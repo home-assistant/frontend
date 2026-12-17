@@ -88,7 +88,7 @@ Built on `ha-expansion-panel`, `ha-input-search` and `ha-list-selectable`.
 
 `[review]`
 
-A `LitElement` with the shared filter panel controller and styles. No custom properties of its own.
+A `LitElement` with the shared filter panel controller and styles. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

@@ -100,6 +100,24 @@ describe("computeAttributeValueDisplay", () => {
     expect(result).toBe("42%");
   });
 
+  it("should not round the lowest light brightness down to 0%", () => {
+    const stateObj = {
+      entity_id: "light.test",
+      attributes: {
+        brightness: 1,
+      },
+    } as unknown as HassEntityStateBase;
+    const result = computeAttributeValueDisplay(
+      localizeMock,
+      stateObj,
+      localeMock,
+      configMock,
+      entitiesMock,
+      "brightness"
+    );
+    expect(result).toBe("1%");
+  });
+
   it("should format a media duration with fractions of a second", () => {
     const stateObj = {
       entity_id: "media_player.test",

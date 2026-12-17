@@ -9,10 +9,7 @@ import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import "../../../../components/ha-trigger-icon";
 import type { TriggerCondition } from "../../../../data/automation";
-import {
-  describeHassFromContexts,
-  describeTrigger,
-} from "../../../../data/automation_i18n";
+import { describeTrigger } from "../../../../data/automation_i18n";
 import {
   configContext,
   entitiesContext,
@@ -59,16 +56,6 @@ export class HaAutomationTriggerReferences extends LitElement {
   @state()
   @consume({ context: automationTriggerContext, subscribe: true })
   private _triggers?: AutomationTriggerContext;
-
-  private get _describeHass() {
-    return describeHassFromContexts(
-      this._i18n,
-      this._states,
-      this._entities,
-      this._config,
-      this._formatters
-    );
-  }
 
   protected render() {
     const options = this._triggers?.options ?? [];
@@ -123,8 +110,13 @@ export class HaAutomationTriggerReferences extends LitElement {
               ${capitalizeFirstLetter(
                 describeTrigger(
                   option.trigger,
-                  this._describeHass,
-                  this._entityReg
+                  this._entityReg,
+                  this._i18n.localize,
+                  this._i18n.locale,
+                  this._config.config,
+                  this._states,
+                  this._entities,
+                  this._formatters
                 )
               )}
             </span>

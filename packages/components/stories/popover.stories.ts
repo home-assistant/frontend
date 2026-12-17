@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
-import { getStorybookHelpers } from "@wc-toolkit/storybook-helpers";
 import { html } from "lit";
 import "../src/components/popover/global";
 import type { HacPopover } from "../src/components/popover/hac-popover";
+import { getHelpers } from "./helpers";
 
-const { args, argTypes, template } =
-  getStorybookHelpers<HacPopover>("hac-popover");
+const { args, argTypes, template } = getHelpers<HacPopover>("hac-popover");
 
 const infoIcon = html`<svg viewBox="0 0 24 24" width="20" height="20">
   <path

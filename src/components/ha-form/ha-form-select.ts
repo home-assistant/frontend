@@ -3,7 +3,7 @@ import { html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { fireEvent } from "../../common/dom/fire_event";
-import type { SelectSelector } from "../../data/selector";
+import type { SelectOption, SelectSelector } from "../../data/selector";
 import type { ValueChangedEvent } from "../../types";
 import "../ha-selector/ha-selector-select";
 import type {
@@ -11,6 +11,18 @@ import type {
   HaFormSelectData,
   HaFormSelectSchema,
 } from "./types";
+
+export const getSelectOptions = (options: HaFormSelectSchema["options"]) => {
+  const byValue = new Map<string, SelectOption>();
+  for (const [rawValue, label] of options) {
+    // Radio groups compare strings. Keep the first match, like matchSelectOptionValue.
+    const value = String(rawValue);
+    if (!byValue.has(value)) {
+      byValue.set(value, { value, label });
+    }
+  }
+  return [...byValue.values()];
+};
 
 /**
  * The underlying select returns option values as strings. Map a selected value
@@ -45,10 +57,7 @@ export class HaFormSelect extends LitElement implements HaFormElement {
     (schema: HaFormSelectSchema): SelectSelector => ({
       select: {
         translation_key: schema.name,
-        options: schema.options.map((option) => ({
-          value: option[0],
-          label: option[1],
-        })),
+        options: getSelectOptions(schema.options),
       },
     })
   );
@@ -63,7 +72,7 @@ export class HaFormSelect extends LitElement implements HaFormElement {
   protected render(): TemplateResult {
     return html`
       <ha-selector-select
-        .value=${this.data}
+        .value=${this.data?.toString()}
         .label=${this.label}
         .helper=${this.helper}
         .disabled=${this.disabled}

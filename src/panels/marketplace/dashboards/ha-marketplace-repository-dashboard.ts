@@ -20,7 +20,6 @@ import memoizeOne from "memoize-one";
 import { relativeTime } from "../../../common/datetime/relative_time";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { formatNumber } from "../../../common/number/format_number";
 import { extractSearchParamsObject } from "../../../common/url/search-params";
@@ -71,11 +70,7 @@ import { showRestartConfirmation } from "../../../dialogs/restart/show-restart-c
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantUI,
-  Route,
-} from "../../../types";
+import type { Route } from "../../../types";
 import { showMarketplaceInstallDialog } from "../dialogs/show-dialog-marketplace-install";
 import type { MarketplaceRepositoryMenuItem } from "../components/ha-marketplace-repository-overflow-menu";
 import {
@@ -161,16 +156,18 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 
@@ -1162,11 +1159,12 @@ type: module</pre>`,
     }
     this._confirmingRestart = true;
     try {
-      await showRestartConfirmation(this, {
-        localize: this._i18n.localize,
-        connection: this._connection.connection,
-        callService: this._api.callService,
-      });
+      await showRestartConfirmation(
+        this,
+        this._i18n.localize,
+        this._connection.connection,
+        this._api.callService
+      );
     } finally {
       this._confirmingRestart = false;
     }

@@ -11,10 +11,20 @@ import { navigate } from "../common/navigate";
 import { deepActiveElement } from "../common/dom/deep-active-element";
 import { deepEqual } from "../common/util/deep-equal";
 import { promiseTimeout } from "../common/util/promise-timeout";
-import { narrowViewportContext } from "../data/context";
+import {
+  configContext,
+  narrowViewportContext,
+  uiContext,
+} from "../data/context";
 import { getDefaultPanel } from "../data/panel";
 import type { CustomPanelInfo } from "../data/panel_custom";
-import type { HomeAssistant, Panels } from "../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantUI,
+  PanelElement,
+  Panels,
+} from "../types";
 import { removeLaunchScreen } from "../util/launch-screen";
 import type { RouteOptions, RouterOptions } from "./hass-router-page";
 import { HassRouterPage } from "./hass-router-page";
@@ -85,13 +95,45 @@ const COMPONENTS = {
   Pick<RouteOptions, "load" | "waitForReady"> & { readyTimeout?: number }
 >;
 
+type ResolverUi = Pick<HomeAssistantUI, "panels" | "suspendWhenHidden">;
+
 @customElement("partial-panel-resolver")
 class PartialPanelResolver extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  // Forwarded straight to the shown panel, so state updates skip the router.
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this.lastChild) {
+      (this.lastChild as PanelElement).hass = hass;
+    }
+  }
 
   @state()
   @consume({ context: narrowViewportContext, subscribe: true })
   private _narrow = false;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: PartialPanelResolver, ui) {
+      return this._ui?.panels === ui?.panels &&
+        this._ui?.suspendWhenHidden === ui?.suspendWhenHidden
+        ? this._ui
+        : { panels: ui?.panels, suspendWhenHidden: ui?.suspendWhenHidden };
+    },
+  })
+  private _ui!: ResolverUi;
 
   private _waitForStart = false;
 
@@ -113,48 +155,44 @@ class PartialPanelResolver extends HassRouterPage {
     document.addEventListener("resume", () => this._checkVisibility());
   }
 
-  public willUpdate(changedProps: PropertyValues<this>) {
+  public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
 
-    if (!changedProps.has("hass")) {
-      return;
-    }
-
-    const oldHass = changedProps.get("hass") as this["hass"];
-
     if (
+      changedProps.has("_hassConfig") &&
       this._waitForStart &&
-      (this.hass.config.state === STATE_STARTING ||
-        this.hass.config.state === STATE_RUNNING)
+      (this._hassConfig.config.state === STATE_STARTING ||
+        this._hassConfig.config.state === STATE_RUNNING)
     ) {
       this._waitForStart = false;
       this.rebuild();
     }
 
-    if (this.hass.panels && (!oldHass || oldHass.panels !== this.hass.panels)) {
-      this._updateRoutes(oldHass?.panels);
+    if (changedProps.has("_ui")) {
+      const oldPanels = (changedProps.get("_ui") as ResolverUi | undefined)
+        ?.panels;
+      if (this._ui.panels && oldPanels !== this._ui.panels) {
+        this._updateRoutes(oldPanels);
+      }
     }
   }
 
   protected createLoadingScreen() {
     const el = super.createLoadingScreen();
     el.rootnav = true;
-    el.hass = this.hass;
     el.narrow = this._narrow;
     return el;
   }
 
   protected updatePageEl(el) {
-    const hass = this.hass;
-
-    el.hass = hass;
+    el.hass = this.hass;
     el.narrow = this._narrow;
     el.route = this.routeTail;
-    el.panel = hass.panels[this._currentPage];
+    el.panel = this._ui.panels[this._currentPage];
   }
 
   private _checkVisibility() {
-    if (this.hass.suspendWhenHidden === false) {
+    if (this._ui.suspendWhenHidden === false) {
       return;
     }
 
@@ -194,7 +232,11 @@ class PartialPanelResolver extends HassRouterPage {
           return undefined;
         }
         if (!page || !routes[page]) {
-          return getDefaultPanel(this.hass).url_path;
+          return getDefaultPanel(
+            this._hassConfig.userData,
+            this._hassConfig.systemData,
+            this._ui.panels
+          ).url_path;
         }
         return undefined;
       },
@@ -211,7 +253,7 @@ class PartialPanelResolver extends HassRouterPage {
       if (!document.hidden) {
         return;
       }
-      const curPanel = this.hass.panels[this._currentPage];
+      const curPanel = this._ui.panels[this._currentPage];
       if (
         this.lastChild &&
         // iFrames will lose their state when disconnected
@@ -250,15 +292,15 @@ class PartialPanelResolver extends HassRouterPage {
     }
   }
 
-  private async _updateRoutes(oldPanels?: HomeAssistant["panels"]) {
-    this.routerOptions = this._getRoutes(this.hass.panels);
+  private async _updateRoutes(oldPanels?: Panels) {
+    this.routerOptions = this._getRoutes(this._ui.panels);
 
     if (
       !this._waitForStart &&
       this._currentPage &&
-      !this.hass.panels[this._currentPage]
+      !this._ui.panels[this._currentPage]
     ) {
-      if (this.hass.config.state === STATE_NOT_RUNNING) {
+      if (this._hassConfig.config.state === STATE_NOT_RUNNING) {
         this._waitForStart = true;
         if (this.lastChild) {
           this.removeChild(this.lastChild);
@@ -272,7 +314,7 @@ class PartialPanelResolver extends HassRouterPage {
       !oldPanels ||
       !deepEqual(
         oldPanels[this._currentPage],
-        this.hass.panels[this._currentPage]
+        this._ui.panels[this._currentPage]
       )
     ) {
       await this.rebuild();
@@ -280,11 +322,11 @@ class PartialPanelResolver extends HassRouterPage {
       // multiple integrations/resources updating panels around startup), so
       // the panel we were about to show may no longer exist. willUpdate will
       // re-run _updateRoutes for the newer panels, so just bail out here.
-      if (!this.hass.panels[this._currentPage]) {
+      if (!this._ui.panels[this._currentPage]) {
         return;
       }
       const component =
-        COMPONENTS[this.hass.panels[this._currentPage].component_name];
+        COMPONENTS[this._ui.panels[this._currentPage].component_name];
       await promiseTimeout(
         component?.readyTimeout ?? PANEL_READY_TIMEOUT,
         this.pageRendered
@@ -292,10 +334,9 @@ class PartialPanelResolver extends HassRouterPage {
       // Only fire frontend/loaded when this call actually removed the launch
       // screen, so later panel updates do not fire it again. Native apps remove
       // it instantly because their own splash screen is still visible.
-      if (
-        removeLaunchScreen(!!this.hass.auth?.external?.config.hasSplashscreen)
-      ) {
-        this.hass.auth?.external?.fireMessage({ type: "frontend/loaded" });
+      const external = this._hassConfig.auth?.external;
+      if (removeLaunchScreen(!!external?.config.hasSplashscreen)) {
+        external?.fireMessage({ type: "frontend/loaded" });
       }
     }
   }

@@ -1,11 +1,15 @@
+import type { ContextType } from "@lit/context";
 import { mdiTextureBox } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/chips/ha-chip-set";
 import "../../../components/chips/ha-input-chip";
 import "../../../components/ha-alert";
@@ -21,13 +25,13 @@ import "../../../components/ha-svg-icon";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
 import { updateAreaRegistryEntry } from "../../../data/area/area_registry";
+import { apiContext, areasContext } from "../../../data/context";
 import type {
   FloorRegistryEntry,
   FloorRegistryEntryMutableParams,
 } from "../../../data/floor_registry";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { showAreaRegistryDetailDialog } from "./show-dialog-area-registry-detail";
 import type { FloorRegistryDetailDialogParams } from "./show-dialog-floor-registry-detail";
 
@@ -44,7 +48,14 @@ interface FloorFormState {
 class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _name!: string;
 
@@ -105,11 +116,11 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
   private _floorAreas = memoizeOne(
     (
       entry: FloorRegistryEntry | undefined,
-      areas: HomeAssistant["areas"],
+      areas: ContextType<typeof areasContext> | undefined,
       added: Set<string>,
       removed: Set<string>
     ) =>
-      Object.values(areas).filter(
+      Object.values(areas ?? {}).filter(
         (area) =>
           (area.floor_id === entry?.floor_id || added.has(area.area_id)) &&
           !removed.has(area.area_id)
@@ -117,25 +128,24 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
   );
 
   protected render() {
-    const areas = this._floorAreas(
-      this._params?.entry,
-      this.hass.areas,
-      this._addedAreas,
-      this._removedAreas
-    );
-
     if (!this._params) {
       return nothing;
     }
     const entry = this._params.entry;
+    const areas = this._floorAreas(
+      entry,
+      this._areas,
+      this._addedAreas,
+      this._removedAreas
+    );
 
     return html`
       <ha-dialog
         .open=${this._open}
         header-title=${
           entry
-            ? this.hass.localize("ui.panel.config.floors.editor.update_floor")
-            : this.hass.localize("ui.panel.config.floors.editor.create_floor")
+            ? this._localize("ui.panel.config.floors.editor.update_floor")
+            : this._localize("ui.panel.config.floors.editor.create_floor")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
@@ -152,7 +162,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
                 ? html`
                     <ha-settings-row>
                       <span slot="heading">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.floors.editor.floor_id"
                         )}
                       </span>
@@ -166,8 +176,8 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
               autofocus
               .value=${this._name}
               @input=${this._nameChanged}
-              .label=${this.hass.localize("ui.panel.config.floors.editor.name")}
-              .validationMessage=${this.hass.localize(
+              .label=${this._localize("ui.panel.config.floors.editor.name")}
+              .validationMessage=${this._localize(
                 "ui.panel.config.floors.editor.name_required"
               )}
               required
@@ -177,11 +187,9 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
             <ha-input
               .value=${this._level}
               @input=${this._levelChanged}
-              .label=${this.hass.localize(
-                "ui.panel.config.floors.editor.level"
-              )}
+              .label=${this._localize("ui.panel.config.floors.editor.level")}
               type="number"
-              .hint=${this.hass.localize(
+              .hint=${this._localize(
                 "ui.panel.config.floors.editor.level_helper"
               )}
             ></ha-input>
@@ -189,7 +197,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
             <ha-icon-picker
               .value=${this._icon}
               @value-changed=${this._iconChanged}
-              .label=${this.hass.localize("ui.panel.config.areas.editor.icon")}
+              .label=${this._localize("ui.panel.config.areas.editor.icon")}
             >
               ${
                 !this._icon
@@ -204,9 +212,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
             </ha-icon-picker>
 
             <h3 class="header">
-              ${this.hass.localize(
-                "ui.panel.config.floors.editor.areas_section"
-              )}
+              ${this._localize("ui.panel.config.floors.editor.areas_section")}
             </h3>
 
             ${
@@ -237,7 +243,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
                     )}
                   </ha-chip-set>`
                 : html`<p class="description">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.floors.editor.areas_description"
                     )}
                   </p>`
@@ -246,19 +252,17 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
               no-add
               @value-changed=${this._addArea}
               .excludeAreas=${areas.map((a) => a.area_id)}
-              .addButtonLabel=${this.hass.localize(
+              .addButtonLabel=${this._localize(
                 "ui.panel.config.floors.editor.add_area"
               )}
             ></ha-area-picker>
 
             <h3 class="header">
-              ${this.hass.localize(
-                "ui.panel.config.floors.editor.aliases_section"
-              )}
+              ${this._localize("ui.panel.config.floors.editor.aliases_section")}
             </h3>
 
             <p class="description">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.floors.editor.aliases_description"
               )}
             </p>
@@ -274,7 +278,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
             slot="secondaryAction"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -286,8 +290,8 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
           >
             ${
               entry
-                ? this.hass.localize("ui.common.save")
-                : this.hass.localize("ui.common.create")
+                ? this._localize("ui.common.save")
+                : this._localize("ui.common.create")
             }
           </ha-button>
         </ha-dialog-footer>
@@ -300,7 +304,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
     showAreaRegistryDetailDialog(this, {
       entry: area,
       updateEntry: (values) =>
-        updateAreaRegistryEntry(this.hass!.callWS, area.area_id, values),
+        updateAreaRegistryEntry(this._api.callWS, area.area_id, values),
     });
   }
 
@@ -357,7 +361,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
 
   private async _updateEntry() {
     if (this._name.trim() === "") {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.floors.editor.name_required"
       );
       return;
@@ -388,7 +392,7 @@ class DialogFloorDetail extends DirtyStateProviderMixin<FloorFormState>()(
     } catch (err: any) {
       this._error =
         err.message ||
-        this.hass.localize("ui.panel.config.floors.editor.unknown_error");
+        this._localize("ui.panel.config.floors.editor.unknown_error");
     } finally {
       this._submitting = false;
     }

@@ -1,7 +1,9 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { clamp } from "../../../../../common/number/clamp";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-expansion-panel";
 import "../../../../../components/ha-select";
 import type { HaSelect } from "../../../../../components/ha-select";
@@ -10,7 +12,7 @@ import type { HaInput } from "../../../../../components/input/ha-input";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/item/ha-row-item";
 import type { BackupConfig, Retention } from "../../../../../data/backup";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 
 export type BackupConfigSchedule = Pick<BackupConfig, "schedule" | "retention">;
 
@@ -40,7 +42,7 @@ export interface RetentionData {
 
 @customElement("ha-backup-config-retention")
 class HaBackupConfigRetention extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public retention?: Retention | null;
 
@@ -109,11 +111,11 @@ class HaBackupConfigRetention extends LitElement {
         <span slot="headline">
           ${
             this.headline ??
-            this.hass.localize(`ui.panel.config.backup.schedule.retention`)
+            this._localize(`ui.panel.config.backup.schedule.retention`)
           }
         </span>
         <span slot="supporting-text">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.backup.schedule.retention_description`
           )}
         </span>
@@ -123,7 +125,7 @@ class HaBackupConfigRetention extends LitElement {
           .value=${this._preset}
           .options=${this.presetOptions.map((option) => ({
             value: option,
-            label: this.hass.localize(
+            label: this._localize(
               `ui.panel.config.backup.schedule.retention_presets.${option}`
             ),
           }))}
@@ -134,14 +136,14 @@ class HaBackupConfigRetention extends LitElement {
         this._preset === RetentionPreset.CUSTOM
           ? html`<ha-expansion-panel
               expanded
-              .header=${this.hass.localize(
+              .header=${this._localize(
                 "ui.panel.config.backup.schedule.custom_retention"
               )}
               outlined
             >
               <ha-row-item>
                 <span slot="headline">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.backup.schedule.custom_retention_label"
                   )}
                 </span>
@@ -164,13 +166,13 @@ class HaBackupConfigRetention extends LitElement {
                   .options=${[
                     {
                       value: "days",
-                      label: this.hass.localize(
+                      label: this._localize(
                         "ui.panel.config.backup.schedule.retention_units.days"
                       ),
                     },
                     {
                       value: "copies",
-                      label: this.hass.localize(
+                      label: this._localize(
                         "ui.panel.config.backup.schedule.retention_units.copies"
                       ),
                     },

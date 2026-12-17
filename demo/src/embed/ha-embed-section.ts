@@ -56,7 +56,6 @@ export class HaEmbedSection extends EmbedElement<LovelaceSectionRawConfig> {
     const config = this._normalizedConfig(this.config);
 
     return renderSectionContainer(
-      hass,
       config,
       html`<hui-section
         .hass=${hass}

@@ -12,7 +12,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { LocalizeFunc } from "../common/translations/localize";
 import {
@@ -40,7 +39,6 @@ import type {
   HomeAssistant,
   HomeAssistantConfig,
   HomeAssistantConnection,
-  HomeAssistantInternationalization,
 } from "../types";
 import { AudioRecorder } from "../util/audio-recorder";
 import {
@@ -120,9 +118,10 @@ export class HaAssistChat extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, string>({
-    transformer: ({ language }) => language,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ language }) => language,
   })
   private _language!: string;
 
@@ -658,7 +657,7 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
     hassMessageProcesser.addMessage();
     try {
       const unsub = await runAssistPipeline(
-        this._connection,
+        this._connection.connection,
         (event) => {
           if (event.type.startsWith("intent-")) {
             hassMessageProcesser.processEvent(event);

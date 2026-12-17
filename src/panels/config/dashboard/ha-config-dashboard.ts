@@ -5,13 +5,24 @@ import {
   mdiPower,
   mdiRefresh,
 } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityStates,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { computeDomain } from "../../../common/entity/compute_domain";
 import { ctrlOrCmdLabel } from "../../../common/keyboard/ctrl-or-cmd";
+import { formatListWithAnds } from "../../../common/string/format-list";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/ha-alert";
+import "../../../components/ha-button";
 import "../../../components/ha-card";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -23,11 +34,24 @@ import "../../../components/ha-tip";
 import "../../../components/ha-tooltip";
 import "../../../components/ha-top-app-bar-fixed";
 import type { CloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  entitiesContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
+import { domainToName } from "../../../data/integration";
 import type { RepairsIssue } from "../../../data/repairs";
 import {
   severitySort,
   subscribeRepairsIssueRegistry,
 } from "../../../data/repairs";
+import type { SystemState } from "../../../data/system_state";
+import { subscribeSystemState } from "../../../data/system_state";
 import type { UpdateEntity } from "../../../data/update";
 import {
   checkForEntityUpdates,
@@ -35,12 +59,21 @@ import {
 } from "../../../data/update";
 import { showQuickBar } from "../../../dialogs/quick-bar/show-dialog-quick-bar";
 import { showRestartDialog } from "../../../dialogs/restart/show-dialog-restart";
+import {
+  showHostActionConfirmation,
+  showRestartConfirmation,
+} from "../../../dialogs/restart/show-restart-confirmation";
 import { showShortcutsDialog } from "../../../dialogs/shortcuts/show-shortcuts-dialog";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import { ChildPanelReady } from "../../../layouts/panel-ready";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { isMobileClient } from "../../../util/is_mobile";
 import "../ha-config-section";
@@ -53,41 +86,48 @@ type DashboardSummary<Key extends string, Item> = Record<Key, Item[]> & {
   total: number;
 };
 
-const randomTip = (openFn: any, hass: HomeAssistant, narrow: boolean) => {
+const randomTip = (
+  openFn: any,
+  localize: LocalizeFunc,
+  hassConfig: HomeAssistantConfig,
+  enableShortcuts: boolean,
+  narrow: boolean,
+  seed: number
+) => {
   const weighted: string[] = [];
   let tips = [
     {
-      content: hass.localize("ui.panel.config.tips.join", {
+      content: localize("ui.panel.config.tips.join", {
         forums: html`<a
           href="https://community.home-assistant.io"
           target="_blank"
           rel="noreferrer"
-          >${hass.localize("ui.panel.config.tips.join_forums")}</a
+          >${localize("ui.panel.config.tips.join_forums")}</a
         >`,
         social_media: html`<a
-          href=${documentationUrl(hass, `/socials`)}
+          href=${documentationUrl(hassConfig, `/socials`)}
           target="_blank"
           rel="noreferrer"
-          >${hass.localize("ui.panel.config.tips.social_media")}</a
+          >${localize("ui.panel.config.tips.social_media")}</a
         >`,
         discord: html`<a
-          href=${documentationUrl(hass, `/join-chat`)}
+          href=${documentationUrl(hassConfig, `/join-chat`)}
           target="_blank"
           rel="noreferrer"
-          >${hass.localize("ui.panel.config.tips.join_chat")}</a
+          >${localize("ui.panel.config.tips.join_chat")}</a
         >`,
         blog: html`<a
-          href=${documentationUrl(hass, `/blog`)}
+          href=${documentationUrl(hassConfig, `/blog`)}
           target="_blank"
           rel="noreferrer"
-          >${hass.localize("ui.panel.config.tips.join_blog")}</a
+          >${localize("ui.panel.config.tips.join_blog")}</a
         >`,
         newsletter: html`<span class="keep-together"
           ><a
             href="https://newsletter.openhomefoundation.org/"
             target="_blank"
             rel="noreferrer"
-            >${hass.localize("ui.panel.config.tips.join_newsletter")}</a
+            >${localize("ui.panel.config.tips.join_newsletter")}</a
           >
         </span>`,
       }),
@@ -96,35 +136,35 @@ const randomTip = (openFn: any, hass: HomeAssistant, narrow: boolean) => {
     },
   ];
 
-  if (hass?.enableShortcuts && !isMobileClient) {
+  if (enableShortcuts && !isMobileClient) {
     const localizeParam = {
       keyboard_shortcut: html`<a href="#" @click=${openFn}
-        >${hass.localize("ui.tips.keyboard_shortcut")}</a
+        >${localize("ui.tips.keyboard_shortcut")}</a
       >`,
     };
 
-    if (hass.user?.is_admin) {
+    if (hassConfig.user?.is_admin) {
       tips.push({
-        content: hass.localize("ui.tips.key_c_tip", localizeParam),
+        content: localize("ui.tips.key_c_tip", localizeParam),
         weight: 1,
         narrow: false,
       });
     }
     tips.push(
       {
-        content: hass.localize("ui.tips.key_m_tip", localizeParam),
+        content: localize("ui.tips.key_m_tip", localizeParam),
         weight: 1,
         narrow: false,
       },
       {
-        content: hass.localize("ui.tips.key_a_tip", localizeParam),
+        content: localize("ui.tips.key_a_tip", localizeParam),
         weight: 1,
         narrow: false,
       },
       {
-        content: hass.localize("ui.tips.key_shortcut_quick_search", {
+        content: localize("ui.tips.key_shortcut_quick_search", {
           ...localizeParam,
-          modifier: ctrlOrCmdLabel(hass.localize),
+          modifier: ctrlOrCmdLabel(localize),
         }),
         weight: 1,
         narrow: false,
@@ -142,25 +182,82 @@ const randomTip = (openFn: any, hass: HomeAssistant, narrow: boolean) => {
     }
   });
 
-  return weighted[Math.floor(Math.random() * weighted.length)];
+  return weighted[Math.floor(seed * weighted.length)];
 };
 
 @customElement("ha-config-dashboard")
-class HaConfigDashboard extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigDashboard extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
-  @state() private _tip?: string;
+  private _tipSeed = Math.random();
 
   @state() private _repairsIssues: DashboardSummary<"issues", RepairsIssue> = {
     issues: [],
     total: 0,
   };
+
+  @state() private _systemState?: SystemState;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => !!value?.enableShortcuts,
+  })
+  private _enableShortcuts = false;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigDashboard, states) {
+      const updates: HassEntityStates = {};
+      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+        if (computeDomain(entityId) === "update") {
+          updates[entityId] = stateObj;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._updateStates, updates);
+    },
+  })
+  private _updateStates: HassEntityStates = {};
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: HomeAssistant["entities"];
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  private _unsubs?: UnsubscribeFunc[];
 
   public constructor() {
     super();
@@ -201,9 +298,24 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
     }
   );
 
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeRepairsIssueRegistry(this.hass.connection!, (repairs) => {
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  private _subscribe(): void {
+    if (this._unsubs || !this._connection || !this.isConnected) {
+      return;
+    }
+    this._unsubs = [
+      subscribeRepairsIssueRegistry(this._connection, (repairs) => {
         const repairsIssues = repairs.issues.filter((issue) => !issue.ignored);
 
         this._repairsIssues = {
@@ -217,16 +329,24 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
         for (const issue of this._repairsIssues.issues) {
           integrations.add(issue.domain);
         }
-        this.hass.loadBackendTranslation("issues", [...integrations]);
+        this._i18n.loadBackendTranslation("issues", [...integrations]);
+      }),
+      subscribeSystemState(this._connection, (systemState) => {
+        this._systemState = systemState;
       }),
     ];
   }
 
+  private _unsubscribe(): void {
+    this._unsubs?.forEach((unsub) => unsub());
+    this._unsubs = undefined;
+  }
+
   protected render(): TemplateResult {
     const quickBarLabel = [
-      this.hass.localize("ui.dialogs.quick-bar.title"),
-      this.hass.enableShortcuts && !isMobileClient
-        ? `(${ctrlOrCmdLabel(this.hass.localize)} + K)`
+      this._i18n.localize("ui.dialogs.quick-bar.title"),
+      this._enableShortcuts && !isMobileClient
+        ? `(${ctrlOrCmdLabel(this._i18n.localize)} + K)`
         : undefined,
     ]
       .filter(Boolean)
@@ -234,17 +354,29 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
 
     const { updates: canInstallUpdates, total: totalUpdates } =
       this._filterUpdateEntitiesParameterized(
-        this.hass.states,
-        this.hass.entities,
-        this.hass.formatEntityName
+        this._updateStates,
+        this._entities,
+        this._formatEntityName
       );
 
     const { issues: repairsIssues, total: totalRepairIssues } =
       this._repairsIssues;
 
+    const tip = this._tip(
+      this._i18n.localize,
+      this._hassConfig,
+      this._enableShortcuts,
+      this.narrow
+    );
+
+    const restartRequired = Boolean(
+      this._systemState?.host_reboot_required ||
+      this._systemState?.home_assistant_restart_required
+    );
+
     return html`
       <ha-top-app-bar-fixed .narrow=${this.narrow}>
-        <div slot="title">${this.hass.localize("panel.config")}</div>
+        <div slot="title">${this._i18n.localize("panel.config")}</div>
 
         <ha-icon-button
           slot="actionItems"
@@ -260,17 +392,17 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
         <ha-dropdown slot="actionItems" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
           <ha-dropdown-item value="check-updates">
-            ${this.hass.localize("ui.panel.config.updates.check_updates")}
+            ${this._i18n.localize("ui.panel.config.updates.check_updates")}
             <ha-svg-icon slot="icon" .path=${mdiRefresh}></ha-svg-icon>
           </ha-dropdown-item>
 
           <ha-dropdown-item value="restart">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.system_dashboard.restart_homeassistant"
             )}
             <ha-svg-icon slot="icon" .path=${mdiPower}></ha-svg-icon>
@@ -283,8 +415,9 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
           full-width
         >
           ${
-            repairsIssues.length || canInstallUpdates.length
+            restartRequired || repairsIssues.length || canInstallUpdates.length
               ? html`<div class="dashboard-alerts">
+                  ${restartRequired ? this._renderRestartRequired() : nothing}
                   ${
                     repairsIssues.length
                       ? html`
@@ -295,7 +428,7 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
                               aria-level="2"
                             >
                               <a href="/config/repairs?historyBack=1">
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.repairs.title",
                                   {
                                     count: totalRepairIssues,
@@ -305,7 +438,6 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
                               </a>
                             </div>
                             <ha-config-repairs
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .repairsIssues=${repairsIssues}
                             ></ha-config-repairs>
@@ -323,7 +455,7 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
                               aria-level="2"
                             >
                               <a href="/config/updates?historyBack=1">
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.updates.title",
                                   {
                                     count: totalUpdates,
@@ -345,36 +477,53 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
           }
           ${this._pages(
             this.cloudStatus,
-            isComponentLoaded(this.hass.config, "cloud"),
-            this.hass.auth.external?.config.hasSettingsScreen,
-            this.hass.userData?.apps_info_dismissed,
-            isComponentLoaded(this.hass.config, "hassio")
+            isComponentLoaded(this._hassConfig.config, "cloud"),
+            this._hassConfig.auth.external?.config.hasSettingsScreen,
+            this._hassConfig.userData?.apps_info_dismissed,
+            isComponentLoaded(this._hassConfig.config, "hassio")
           ).map((categoryPages) =>
             categoryPages.length === 0
               ? nothing
               : html`
                   <ha-card outlined>
                     <ha-config-navigation
-                      .hass=${this.hass}
                       .narrow=${this.narrow}
                       .pages=${categoryPages}
                     ></ha-config-navigation>
                   </ha-card>
                 `
           )}
-          <ha-tip>${this._tip}</ha-tip>
+          <ha-tip>${tip}</ha-tip>
         </ha-config-section>
       </ha-top-app-bar-fixed>
     `;
   }
 
-  protected override updated(changedProps: PropertyValues<this>): void {
+  protected override updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
 
-    if (!this._tip && changedProps.has("hass")) {
-      this._tip = randomTip(this._openShortcutDialog, this.hass, this.narrow);
+    if (changedProps.has("_connection")) {
+      this._unsubscribe();
     }
+    this._subscribe();
   }
+
+  private _tip = memoizeOne(
+    (
+      localize: LocalizeFunc,
+      hassConfig: HomeAssistantConfig,
+      enableShortcuts: boolean,
+      narrow: boolean
+    ) =>
+      randomTip(
+        this._openShortcutDialog,
+        localize,
+        hassConfig,
+        enableShortcuts,
+        narrow,
+        this._tipSeed
+      )
+  );
 
   private _openShortcutDialog(ev: Event) {
     ev.preventDefault();
@@ -384,9 +533,9 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
 
   private _filterUpdateEntitiesParameterized = memoizeOne(
     (
-      entities: HomeAssistant["states"],
+      entities: HassEntityStates,
       entityRegistry: HomeAssistant["entities"],
-      formatEntityName: HomeAssistant["formatEntityName"]
+      formatEntityName: HomeAssistantFormatters["formatEntityName"]
     ): DashboardSummary<"updates", UpdateEntity> => {
       const updates = filterUpdateEntitiesParameterized(
         entities,
@@ -403,14 +552,84 @@ class HaConfigDashboard extends SubscribeMixin(LitElement) {
   );
 
   private _showQuickBar(): void {
-    showQuickBar(this, { showHint: this.hass.enableShortcuts });
+    showQuickBar(this, { showHint: this._enableShortcuts });
+  }
+
+  private _renderRestartRequired() {
+    const reboot = this._systemState!.host_reboot_required;
+    const sources = reboot
+      ? []
+      : this._systemState!.home_assistant_restart_sources.map((domain) =>
+          domainToName(this._i18n.localize, domain)
+        );
+
+    const message = this._i18n.localize(
+      reboot
+        ? "ui.panel.config.dashboard.reboot_required"
+        : "ui.panel.config.dashboard.restart_required"
+    );
+
+    return html`
+      <ha-alert alert-type="warning" .title=${sources.length ? message : ""}>
+        ${
+          sources.length
+            ? this._i18n.localize("ui.panel.config.dashboard.restart_sources", {
+                integrations: formatListWithAnds(this._i18n.locale, sources),
+              })
+            : message
+        }
+        <ha-button
+          appearance="filled"
+          size="s"
+          variant="warning"
+          slot="action"
+          @click=${this._confirmRestart}
+        >
+          ${this._i18n.localize(
+            reboot
+              ? "ui.panel.config.dashboard.reboot"
+              : "ui.panel.config.dashboard.restart"
+          )}
+        </ha-button>
+      </ha-alert>
+    `;
+  }
+
+  private _confirmRestart() {
+    if (!this._connection) {
+      return;
+    }
+    if (this._systemState?.host_reboot_required) {
+      showHostActionConfirmation(
+        this,
+        this._i18n.localize,
+        this._connection,
+        this._api.callWS,
+        "reboot"
+      );
+    } else {
+      showRestartConfirmation(
+        this,
+        this._i18n.localize,
+        this._connection,
+        this._api.callService
+      );
+    }
   }
 
   private async _handleMenuAction(ev: HaDropdownSelectEvent) {
     const action = ev.detail.item.value;
     switch (action) {
       case "check-updates":
-        checkForEntityUpdates(this, this.hass);
+        if (this._connection) {
+          checkForEntityUpdates(
+            this,
+            this._updateStates,
+            this._i18n.localize,
+            this._connection,
+            this._api.callService
+          );
+        }
         break;
       case "restart":
         showRestartDialog(this);

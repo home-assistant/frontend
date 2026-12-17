@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiCogOutline, mdiTextureBox } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -6,9 +7,12 @@ import {
   getAreasFloorHierarchy,
   type AreasFloorHierarchy,
 } from "../../../../common/areas/areas-floor-hierarchy";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeFloorName } from "../../../../common/entity/compute_floor_name";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -18,10 +22,15 @@ import "../../../../components/ha-spinner";
 import "../../../../components/ha-svg-icon";
 import type { AreaRegistryEntry } from "../../../../data/area/area_registry";
 import {
+  apiContext,
+  areasContext,
+  configContext,
+  floorsContext,
+} from "../../../../data/context";
+import {
   getExtendedEntityRegistryEntry,
   type ExtEntityRegistryEntry,
 } from "../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../types";
 import { showVacuumSegmentMappingView } from "./show-view-vacuum-segment-mapping";
 
 interface MappedSection {
@@ -31,8 +40,6 @@ interface MappedSection {
 
 @customElement("ha-more-info-view-vacuum-clean-areas")
 export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public params!: { entityId: string };
 
   @state() private _mappedHierarchy?: AreasFloorHierarchy;
@@ -44,6 +51,27 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
   @state() private _error?: string;
 
   @state() private _submitting = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => Boolean(user?.is_admin),
+  })
+  private _isAdmin = false;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas?: ContextType<typeof areasContext>;
+
+  @state()
+  @consume({ context: floorsContext, subscribe: true })
+  private _floors?: ContextType<typeof floorsContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected firstUpdated() {
     this._loadAreas();
@@ -57,17 +85,17 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
     try {
       const entry: ExtEntityRegistryEntry =
         await getExtendedEntityRegistryEntry(
-          this.hass.callWS,
+          this._api.callWS,
           this.params.entityId
         );
 
       const areaMapping = entry?.options?.vacuum?.area_mapping || {};
       const mappedAreaIds = new Set(Object.keys(areaMapping));
-      const mappedAreas = Object.values(this.hass.areas).filter((area) =>
+      const mappedAreas = Object.values(this._areas ?? {}).filter((area) =>
         mappedAreaIds.has(area.area_id)
       );
       this._mappedHierarchy = getAreasFloorHierarchy(
-        Object.values(this.hass.floors),
+        Object.values(this._floors ?? {}),
         mappedAreas
       );
     } catch (err: any) {
@@ -94,7 +122,7 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
     this._submitting = true;
 
     try {
-      await this.hass.callService("vacuum", "clean_area", {
+      await this._api.callService("vacuum", "clean_area", {
         entity_id: this.params.entityId,
         cleaning_area_id: this._selectedAreaIds,
       });
@@ -108,11 +136,7 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
   }
 
   private _openSegmentMapping() {
-    showVacuumSegmentMappingView(
-      this,
-      this.hass.localize,
-      this.params.entityId
-    );
+    showVacuumSegmentMappingView(this, this._localize, this.params.entityId);
   }
 
   private _getMappedSections(): MappedSection[] {
@@ -127,11 +151,11 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
   }
 
   private _renderSection(section: MappedSection, showLabel: boolean) {
-    const floor = section.floorId ? this.hass.floors[section.floorId] : null;
+    const floor = section.floorId ? this._floors?.[section.floorId] : null;
     const label = showLabel
       ? floor
         ? computeFloorName(floor)
-        : this.hass.localize("ui.dialogs.more_info_control.vacuum.other_areas")
+        : this._localize("ui.dialogs.more_info_control.vacuum.other_areas")
       : null;
 
     return html`
@@ -156,7 +180,7 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
   }
 
   private _renderAreaCard(areaId: string) {
-    const area: AreaRegistryEntry | undefined = this.hass.areas[areaId];
+    const area: AreaRegistryEntry | undefined = this._areas?.[areaId];
     if (!area) return nothing;
 
     const selectionIndex = this._selectedAreaIds.indexOf(areaId);
@@ -210,19 +234,19 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
           <div class="empty">
             <ha-svg-icon .path=${mdiTextureBox}></ha-svg-icon>
             <p class="empty-title">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.dialogs.more_info_control.vacuum.no_areas_header"
               )}
             </p>
             <p>
-              ${this.hass.localize(
-                this.hass.user?.is_admin
+              ${this._localize(
+                this._isAdmin
                   ? "ui.dialogs.more_info_control.vacuum.no_areas_text"
                   : "ui.dialogs.more_info_control.vacuum.no_areas_text_non_admin"
               )}
             </p>
             ${
-              this.hass.user?.is_admin
+              this._isAdmin
                 ? html`
                     <ha-button
                       appearance="plain"
@@ -233,7 +257,7 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
                         slot="start"
                         .path=${mdiCogOutline}
                       ></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.dialogs.more_info_control.vacuum.configure"
                       )}
                     </ha-button>
@@ -253,7 +277,7 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
           this._renderSection(section, showFloorLabels)
         )}
         <p class="hint">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.dialogs.more_info_control.vacuum.clean_areas_order_hint"
           )}
         </p>
@@ -264,7 +288,7 @@ export class HaMoreInfoViewVacuumCleanAreas extends LitElement {
           @click=${this._startCleaning}
           .disabled=${this._selectedAreaIds.length === 0 || this._submitting}
         >
-          ${this.hass.localize(
+          ${this._localize(
             "ui.dialogs.more_info_control.vacuum.start_cleaning_areas"
           )}
           ${

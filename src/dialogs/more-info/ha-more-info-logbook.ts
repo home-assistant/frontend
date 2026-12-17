@@ -1,19 +1,38 @@
 import { startOfYesterday } from "date-fns";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { createSearchParam } from "../../common/url/search-params";
+import { configContext } from "../../data/context";
 import "../../panels/logbook/ha-logbook";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-more-info-logbook")
 export class MoreInfoLogbook extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entityId!: string;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  private _stateObj?: HassEntityState;
 
   private _showMoreHref = "";
 
@@ -22,24 +41,23 @@ export class MoreInfoLogbook extends LitElement {
   private _entityIdAsList = memoizeOne((entityId: string) => [entityId]);
 
   protected render() {
-    if (!isComponentLoaded(this.hass.config, "logbook") || !this.entityId) {
-      return nothing;
-    }
-    const stateObj = this.hass.states[this.entityId];
-
-    if (!stateObj) {
+    if (
+      !this._hassConfig ||
+      !isComponentLoaded(this._hassConfig, "logbook") ||
+      !this.entityId ||
+      !this._stateObj
+    ) {
       return nothing;
     }
 
     return html`
       <div class="header">
-        <h2>${this.hass.localize("ui.dialogs.more_info_control.logbook")}</h2>
+        <h2>${this._localize("ui.dialogs.more_info_control.logbook")}</h2>
         <a href=${this._showMoreHref}
-          >${this.hass.localize("ui.dialogs.more_info_control.show_more")}</a
+          >${this._localize("ui.dialogs.more_info_control.show_more")}</a
         >
       </div>
       <ha-logbook
-        .hass=${this.hass}
         .time=${this._time}
         .entityIds=${this._entityIdAsList(this.entityId)}
         name-detail="none"

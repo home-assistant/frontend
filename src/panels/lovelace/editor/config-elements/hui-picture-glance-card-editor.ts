@@ -1,7 +1,7 @@
 import { mdiGestureTap } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -13,6 +13,7 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
@@ -20,7 +21,6 @@ import "../hui-sub-element-editor";
 import type { EditDetailElementEvent, SubElementEditorConfig } from "../types";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { PictureGlanceCardConfig } from "../../cards/types";
 import "../../components/hui-entity-editor";
 import type { EntityConfig } from "../../entity-rows/types";
@@ -59,7 +59,7 @@ export class HuiPictureGlanceCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: PictureGlanceCardConfig;
 
@@ -223,14 +223,13 @@ export class HuiPictureGlanceCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     if (this._subElementEditorConfig) {
       return html`
         <hui-sub-element-editor
-          .hass=${this.hass}
           .config=${this._subElementEditorConfig}
           .form=${this._subForm(
             (this._subElementEditorConfig.elementConfig! as EntityConfig).entity
@@ -242,17 +241,14 @@ export class HuiPictureGlanceCardEditor
       `;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     const schema = this._schema(
-      this.hass.localize(
-        "ui.panel.lovelace.editor.card.picture.content_id_helper"
-      )
+      this._localize("ui.panel.lovelace.editor.card.picture.content_id_helper")
     );
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._processData(this._config)}
         .schema=${schema}
         .computeLabel=${translations.computeLabel}
@@ -313,7 +309,7 @@ export class HuiPictureGlanceCardEditor
   }
 
   private _changed(ev: CustomEvent): void {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
     if (ev.detail && ev.detail.entities) {
@@ -327,12 +323,12 @@ export class HuiPictureGlanceCardEditor
   private _computeHelper = (schema: HaFormSchema) => {
     if (schema.name === "aspect_ratio") {
       return typeof this._config?.grid_options?.rows === "number"
-        ? this.hass!.localize(
+        ? this._localize(
             "ui.panel.lovelace.editor.card.generic.aspect_ratio_ignored"
           )
         : "";
     }
-    return this._translations(this.hass!.localize).computeHelper(schema);
+    return this._translations(this._localize).computeHelper(schema);
   };
 
   static styles: CSSResultGroup = configElementStyle;

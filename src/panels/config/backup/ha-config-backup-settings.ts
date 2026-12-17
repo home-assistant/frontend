@@ -3,8 +3,11 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { replaceCurrentUrl } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import { nextRender } from "../../../common/util/render-status";
 import "../../../components/ha-alert";
@@ -20,12 +23,18 @@ import type { BackupAgent, BackupConfig } from "../../../data/backup";
 import { saveBackupConfig } from "../../../data/backup";
 import type { CloudStatus } from "../../../data/cloud";
 import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../data/context";
+import {
   getSupervisorUpdateConfig,
   updateSupervisorUpdateConfig,
   type SupervisorUpdateConfig,
 } from "../../../data/supervisor/update";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrl } from "../../../util/documentation-url";
 import "./components/config/ha-backup-config-agents";
@@ -37,7 +46,27 @@ import { showLocalBackupLocationDialog } from "./dialogs/show-dialog-local-backu
 
 @customElement("ha-config-backup-settings")
 class HaConfigBackupSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
@@ -59,7 +88,10 @@ class HaConfigBackupSettings extends LitElement {
       this._config = this.config;
     }
 
-    if (!this.hasUpdated && isComponentLoaded(this.hass.config, "hassio")) {
+    if (
+      !this.hasUpdated &&
+      isComponentLoaded(this._hassConfig.config, "hassio")
+    ) {
       this._getSupervisorUpdateConfig();
     }
   }
@@ -73,11 +105,13 @@ class HaConfigBackupSettings extends LitElement {
 
   private async _getSupervisorUpdateConfig() {
     try {
-      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(this.hass);
+      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(
+        this._api.callWS
+      );
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error(err);
-      this._supervisorUpdateConfigError = this.hass.localize(
+      this._supervisorUpdateConfigError = this._localize(
         "ui.panel.config.backup.settings.schedule.error_load",
         {
           error: err?.message || err,
@@ -90,7 +124,7 @@ class HaConfigBackupSettings extends LitElement {
     const hash = window.location.hash.substring(1);
     if (
       hash === "locations" &&
-      isComponentLoaded(this.hass.config, "hassio") &&
+      isComponentLoaded(this._hassConfig.config, "hassio") &&
       !this._config?.create_backup.include_all_addons &&
       this._config?.create_backup.include_addons?.length
     ) {
@@ -127,14 +161,13 @@ class HaConfigBackupSettings extends LitElement {
       return nothing;
     }
 
-    const supervisor = isComponentLoaded(this.hass.config, "hassio");
+    const supervisor = isComponentLoaded(this._hassConfig.config, "hassio");
 
     return html`
       <hass-subpage
         back-path="/config/backup"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.backup.settings.header")}
+        .header=${this._localize("ui.panel.config.backup.settings.header")}
       >
         ${
           supervisor
@@ -145,12 +178,12 @@ class HaConfigBackupSettings extends LitElement {
                 >
                   <ha-icon-button
                     slot="trigger"
-                    .label=${this.hass.localize("ui.common.menu")}
+                    .label=${this._localize("ui.common.menu")}
                     .path=${mdiDotsVertical}
                   ></ha-icon-button>
                   <ha-dropdown-item value="change_local_location">
                     <ha-svg-icon slot="icon" .path=${mdiHarddisk}></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.backup.settings.menu.change_default_location"
                     )}
                   </ha-dropdown-item>
@@ -162,13 +195,13 @@ class HaConfigBackupSettings extends LitElement {
         <div class="content">
           <ha-card id="schedule">
             <div class="card-header">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.backup.settings.schedule.title"
               )}
             </div>
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.settings.schedule.description"
                 )}
               </p>
@@ -180,7 +213,6 @@ class HaConfigBackupSettings extends LitElement {
                   : nothing
               }
               <ha-backup-config-schedule
-                .hass=${this.hass}
                 .value=${this._config}
                 .supervisor=${supervisor}
                 .supervisorUpdateConfig=${this._supervisorUpdateConfig}
@@ -191,13 +223,10 @@ class HaConfigBackupSettings extends LitElement {
           </ha-card>
           <ha-card id="data">
             <div class="card-header">
-              ${this.hass.localize(
-                "ui.panel.config.backup.settings.data.title"
-              )}
+              ${this._localize("ui.panel.config.backup.settings.data.title")}
             </div>
             <div class="card-content">
               <ha-backup-config-data
-                .hass=${this.hass}
                 .value=${this._dataConfig}
                 @value-changed=${this._dataConfigChanged}
                 force-home-assistant
@@ -208,18 +237,17 @@ class HaConfigBackupSettings extends LitElement {
 
           <ha-card class="agents" id="locations">
             <div class="card-header">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.backup.settings.locations.title"
               )}
             </div>
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.settings.locations.description"
                 )}
               </p>
               <ha-backup-config-agents
-                .hass=${this.hass}
                 .value=${this._config.create_backup.agent_ids}
                 .agentsConfig=${this._config.agents}
                 .cloudStatus=${this.cloudStatus}
@@ -232,11 +260,11 @@ class HaConfigBackupSettings extends LitElement {
                   ? html`
                       <ha-alert
                         alert-type="warning"
-                        .title=${this.hass.localize(
+                        .title=${this._localize(
                           "ui.panel.config.backup.settings.locations.no_location"
                         )}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.backup.settings.locations.no_location_description"
                         )}
                       </ha-alert>
@@ -247,7 +275,7 @@ class HaConfigBackupSettings extends LitElement {
             </div>
             ${
               !this.cloudStatus?.logged_in &&
-              isComponentLoaded(this.hass.config, "cloud")
+              isComponentLoaded(this._hassConfig.config, "cloud")
                 ? html`<ha-card class="cloud-info">
                     <div class="cloud-header">
                       <img
@@ -255,9 +283,9 @@ class HaConfigBackupSettings extends LitElement {
                           {
                             domain: "cloud",
                             type: "icon",
-                            darkOptimized: this.hass.themes?.darkMode,
+                            darkOptimized: this._darkMode,
                           },
-                          this.hass.auth.data.hassUrl
+                          this._hassConfig.auth.data.hassUrl
                         )}
                         crossorigin="anonymous"
                         referrerpolicy="no-referrer"
@@ -265,7 +293,7 @@ class HaConfigBackupSettings extends LitElement {
                         slot="start"
                       />
                       <span
-                        >${this.hass.localize(
+                        >${this._localize(
                           "ui.panel.config.backup.settings.locations.ha_cloud_backup",
                           {
                             home_assistant_cloud: "Home Assistant Link",
@@ -274,13 +302,13 @@ class HaConfigBackupSettings extends LitElement {
                       >
                     </div>
                     <div class="card-content">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.backup.settings.locations.ha_cloud_description"
                       )}
                     </div>
                     <div class="card-actions">
                       <ha-button appearance="plain" href="/config/cloud/login">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.voice_assistants.assistants.cloud.sign_in"
                         )}
                       </ha-button>
@@ -288,7 +316,7 @@ class HaConfigBackupSettings extends LitElement {
                         href="/config/cloud/register"
                         appearance="filled"
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.voice_assistants.assistants.cloud.try_one_month"
                         )}
                       </ha-button>
@@ -299,13 +327,13 @@ class HaConfigBackupSettings extends LitElement {
             <div class="card-actions">
               <ha-button
                 size="s"
-                href=${documentationUrl(this.hass, "/integrations/#backup")}
+                href=${documentationUrl(this._hassConfig, "/integrations/#backup")}
                 target="_blank"
                 rel="noreferrer"
                 appearance="plain"
               >
                 <ha-svg-icon slot="start" .path=${mdiOpenInNew}></ha-svg-icon>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.settings.locations.more_locations"
                 )}
               </ha-button>
@@ -316,7 +344,7 @@ class HaConfigBackupSettings extends LitElement {
                       appearance="plain"
                       href="/config/storage"
                     >
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.backup.settings.locations.manage_network_storage"
                       )}
                     </ha-button>`
@@ -407,13 +435,13 @@ class HaConfigBackupSettings extends LitElement {
     }
     try {
       await updateSupervisorUpdateConfig(
-        this.hass,
+        this._api.callWS,
         this._supervisorUpdateConfig
       );
     } catch (err: any) {
       // eslint-disable-next-line no-console
       console.error(err);
-      this._supervisorUpdateConfigError = this.hass.localize(
+      this._supervisorUpdateConfigError = this._localize(
         "ui.panel.config.backup.settings.schedule.error_save",
         {
           error: err?.message || err?.toString(),
@@ -425,7 +453,7 @@ class HaConfigBackupSettings extends LitElement {
   private _debounceSave = debounce(() => this._save(), 500);
 
   private async _save() {
-    await saveBackupConfig(this.hass, this._config!);
+    await saveBackupConfig(this._api.callWS, this._config!);
     fireEvent(this, "ha-refresh-backup-config");
   }
 

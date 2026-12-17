@@ -2,9 +2,13 @@ import { mdiBatteryHigh, mdiDelete, mdiPlus } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import memoizeOne from "memoize-one";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-card";
 import "../../../../components/ha-button";
@@ -29,9 +33,17 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  statesContext,
+  uiContext,
+} from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import type { HomeAssistantFormatters } from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -45,8 +57,6 @@ const isBatterySource = (
 
 @customElement("ha-energy-battery-settings")
 export class EnergyBatterySettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -64,10 +74,40 @@ export class EnergyBatterySettings extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey)}
@@ -92,25 +132,22 @@ export class EnergyBatterySettings extends LitElement {
       <ha-card>
         <h1 class="card-header">
           <ha-svg-icon .path=${mdiBatteryHigh}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.energy.battery.title")}
+          ${this._localize("ui.panel.config.energy.battery.title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this.hass.localize("ui.panel.config.energy.battery.sub")}
+            ${this._localize("ui.panel.config.energy.battery.sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrl(this.hass, "/docs/energy/battery/")}
-              >${this.hass.localize(
-                "ui.panel.config.energy.battery.learn_more"
-              )}</a
+              href=${documentationUrlForVersion(this._haVersion ?? "", "/docs/energy/battery/")}
+              >${this._localize("ui.panel.config.energy.battery.learn_more")}</a
             >
           </p>
           ${batteryValidation.map(
             (result) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${result}
               ></ha-energy-validation-result>
             `
@@ -122,7 +159,7 @@ export class EnergyBatterySettings extends LitElement {
                     ${batterySources.map((source) => {
                       const chargeStat =
                         getBatteryEnergyStatIds(source).charge[0];
-                      const toEntityState = this.hass.states[chargeStat];
+                      const toEntityState = this._states[chargeStat];
                       const summary = this._directionsSummary(source);
                       return html`
                         <ha-card outlined>
@@ -155,8 +192,8 @@ export class EnergyBatterySettings extends LitElement {
                                     ? nothing
                                     : html`<span class="label secondary"
                                         >${getStatisticLabel(
-                                          this.hass.states,
-                                          this.hass.formatEntityName,
+                                          this._states,
+                                          this._formatEntityName,
                                           chargeStat,
                                           this.statsMetadata?.[chargeStat]
                                         )}</span
@@ -165,7 +202,7 @@ export class EnergyBatterySettings extends LitElement {
                             </div>
                             <ha-icon-button
                               slot="icons"
-                              .label=${this.hass.localize(
+                              .label=${this._localize(
                                 "ui.panel.config.energy.battery.delete_battery_system"
                               )}
                               .path=${mdiDelete}
@@ -188,7 +225,7 @@ export class EnergyBatterySettings extends LitElement {
             size="s"
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.energy.battery.add_battery_system"
             )}
           </ha-button>
@@ -201,14 +238,14 @@ export class EnergyBatterySettings extends LitElement {
     const primary = getBatteryPrimaryStat(source);
     return (
       getBatteryName(
-        this.hass.states,
-        this.hass.formatEntityName,
+        this._states,
+        this._formatEntityName,
         source,
         this.statsMetadata
       ) ||
       getStatisticLabel(
-        this.hass.states,
-        this.hass.formatEntityName,
+        this._states,
+        this._formatEntityName,
         primary,
         this.statsMetadata?.[primary]
       )
@@ -225,22 +262,22 @@ export class EnergyBatterySettings extends LitElement {
     const key = "ui.panel.config.energy.battery.summary";
     const charge =
       flows.grid_to_battery && flows.solar_to_battery
-        ? this.hass.localize(`${key}.charges_from_grid_and_solar`)
+        ? this._localize(`${key}.charges_from_grid_and_solar`)
         : flows.grid_to_battery
-          ? this.hass.localize(`${key}.charges_from_grid`)
+          ? this._localize(`${key}.charges_from_grid`)
           : flows.solar_to_battery
-            ? this.hass.localize(`${key}.charges_from_solar`)
+            ? this._localize(`${key}.charges_from_solar`)
             : undefined;
     const discharge =
       flows.battery_to_home && flows.battery_to_grid
-        ? this.hass.localize(`${key}.discharges_to_home_and_grid`)
+        ? this._localize(`${key}.discharges_to_home_and_grid`)
         : flows.battery_to_home
-          ? this.hass.localize(`${key}.discharges_to_home`)
+          ? this._localize(`${key}.discharges_to_home`)
           : flows.battery_to_grid
-            ? this.hass.localize(`${key}.discharges_to_grid`)
+            ? this._localize(`${key}.discharges_to_grid`)
             : undefined;
     return charge && discharge
-      ? this.hass.localize(`${key}.directions`, { charge, discharge })
+      ? this._localize(`${key}.directions`, { charge, discharge })
       : charge || discharge;
   }
 
@@ -324,7 +361,7 @@ export class EnergyBatterySettings extends LitElement {
     if (!source) {
       return {
         editor,
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.energy.battery.add_battery_system"
         ),
       };
@@ -333,7 +370,7 @@ export class EnergyBatterySettings extends LitElement {
       editor,
       title: this._sourceName(source),
       delete: {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.panel.config.energy.battery.delete_battery_system"
         ),
         action: () => this._deleteSource(source),
@@ -368,7 +405,7 @@ export class EnergyBatterySettings extends LitElement {
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.delete_source"),
+        title: this._localize("ui.panel.config.energy.delete_source"),
       }))
     ) {
       return false;
@@ -387,7 +424,7 @@ export class EnergyBatterySettings extends LitElement {
       });
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.save_config_failed", {
+        title: this._localize("ui.panel.config.energy.save_config_failed", {
           error: err.message,
         }),
       });
@@ -397,7 +434,12 @@ export class EnergyBatterySettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

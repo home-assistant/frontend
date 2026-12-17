@@ -1,28 +1,39 @@
 import type { TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomTargetEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../components/item/ha-list-item-switch";
+import { uiContext } from "../../data/context";
 import { forwardHaptic } from "../../data/haptics";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-set-vibrate-row")
 class HaSetVibrateRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ vibrate }) => vibrate,
+  })
+  private _vibrate!: boolean;
 
   protected render(): TemplateResult {
     return html`
       <ha-list-item-switch
-        .checked=${this.hass.vibrate}
+        .checked=${this._vibrate}
         @change=${this._checkedChanged}
       >
         <span slot="headline"
-          >${this.hass.localize("ui.panel.profile.vibrate.header")}</span
+          >${this._localize("ui.panel.profile.vibrate.header")}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize("ui.panel.profile.vibrate.description")}</span
+          >${this._localize("ui.panel.profile.vibrate.description")}</span
         >
       </ha-list-item-switch>
     `;
@@ -30,7 +41,7 @@ class HaSetVibrateRow extends LitElement {
 
   private async _checkedChanged(ev: HASSDomTargetEvent<HaListItemSwitch>) {
     const vibrate = ev.target.checked;
-    if (vibrate === this.hass.vibrate) {
+    if (vibrate === this._vibrate) {
       return;
     }
     fireEvent(this, "hass-vibrate", {

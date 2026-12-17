@@ -13,10 +13,10 @@ import { consume } from "../../../common/decorators/consume";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { UNIT_IN } from "../../../common/const";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { FrontendLocaleData } from "../../../data/translation";
 import "../../../components/ha-spinner";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
   configContext,
   connectionContext,
@@ -32,12 +32,7 @@ import {
   getWeatherUnit,
   subscribeForecast,
 } from "../../../data/weather";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import {
   DEFAULT_DAYS_TO_SHOW,
   DEFAULT_HOURS_TO_SHOW,
@@ -90,30 +85,34 @@ class HuiPrecipitationForecastCardFeature
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, LocalizeFunc>({
-    transformer: ({ localize }) => localize,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ localize }) => localize,
   })
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -122,6 +121,16 @@ class HuiPrecipitationForecastCardFeature
   @state() private _forecast?: ForecastAttribute[];
 
   @state() private _error?: string;
+
+  // Only while there's a forecast to wait for
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      !this._forecast &&
+      !this._error &&
+      supportsForecast(this._stateObj) &&
+      this._resolvedForecastType() !== undefined
+  );
 
   private _subscribed?: Promise<UnsubscribeFunc | undefined>;
 
@@ -187,6 +196,16 @@ class HuiPrecipitationForecastCardFeature
     if (changedProps.has("_config")) {
       if (this._resolvedForecastType() !== this._subscribedType) return true;
     }
+
+    // Forecast support or the connection can arrive after the first update,
+    // when there was nothing to subscribe to yet
+    if (
+      !this._subscribed &&
+      !this._error &&
+      (changedProps.has("_stateObj") || changedProps.has("_connection"))
+    ) {
+      return true;
+    }
     return false;
   }
 
@@ -240,7 +259,7 @@ class HuiPrecipitationForecastCardFeature
     }
     if (!this._forecast) {
       return html`
-        <div class="container loading">
+        <div class="container loading" data-skeleton="block">
           <ha-spinner size="small"></ha-spinner>
         </div>
       `;

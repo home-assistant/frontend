@@ -9,12 +9,12 @@ import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { calcDate } from "../../../common/datetime/calc_date";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
   createEntityFinder,
   type EntityFinder,
+  excludeEntities,
 } from "../../../common/entity/entity_filter";
 import { formatNumber } from "../../../common/number/format_number";
 import "../../../components/ha-card";
@@ -39,7 +39,6 @@ import { filterGroupsWithListedMembers } from "../../../data/group";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
 } from "../../../types";
@@ -56,6 +55,7 @@ import {
   filterLowBatteryEntities,
   filterProblemEntities,
   filterUnavailableBatteryEntities,
+  isExcludedFromMaintenance,
 } from "../../maintenance/strategies/maintenance-view-strategy";
 import {
   isSecurityAlertActive,
@@ -97,16 +97,18 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, string>({
-    transformer: function (this: HuiHomeSummaryCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiHomeSummaryCard, states) {
       return this._computeSummaryState(states);
     },
     watch: [
@@ -236,7 +238,10 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       case "light": {
         // Number of lights on
         const lightEntities = filterGroupsWithListedMembers(
-          findSummaryEntities("light"),
+          excludeEntities(
+            findSummaryEntities("light"),
+            this._config.hidden_entities
+          ),
           states
         );
 
@@ -253,12 +258,16 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "climate": {
         // Min/Max temperature of the areas
+        const hiddenEntities = new Set(this._config.hidden_entities);
         const areaSensors = Object.values(areas)
           .map((area) => area.temperature_entity_id)
-          .filter(Boolean);
+          .filter(
+            (entityId): entityId is string =>
+              !!entityId && !hiddenEntities.has(entityId)
+          );
 
         const sensorsValues = areaSensors
-          .map((entityId) => parseFloat(states[entityId!]?.state))
+          .map((entityId) => parseFloat(states[entityId]?.state))
           .filter((value) => Number.isFinite(value));
 
         if (sensorsValues.length === 0) {
@@ -295,7 +304,10 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "security": {
         // Alarm and lock status
-        const securityEntities = findSummaryEntities("security");
+        const securityEntities = excludeEntities(
+          findSummaryEntities("security"),
+          this._config.hidden_entities
+        );
 
         const locks = securityEntities.filter((entityId) => {
           const domain = computeDomain(entityId);
@@ -368,8 +380,16 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
         if (!homeBatteryStateOfChargeEntities) {
           return "";
         }
-        const maintenanceEntities = findSummaryEntities("maintenance").filter(
-          (entityId) => !homeBatteryStateOfChargeEntities.has(entityId)
+        const maintenanceEntities = excludeEntities(
+          findSummaryEntities("maintenance"),
+          this._config.hidden_entities
+        ).filter(
+          (entityId) =>
+            !isExcludedFromMaintenance(
+              entities,
+              homeBatteryStateOfChargeEntities,
+              entityId
+            )
         );
 
         const lowBatteryEntities = filterLowBatteryEntities(

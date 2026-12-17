@@ -4,10 +4,10 @@ import type { Context, HomeAssistant, ServiceCallRequest } from "../types";
 import type { Action } from "./script";
 
 export const callExecuteScript = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   sequence: Action | Action[]
 ): Promise<{ context: Context; response: Record<string, any> | null }> =>
-  hass.callWS({
+  callWS({
     type: "execute_script",
     sequence,
   });

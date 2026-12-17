@@ -1,8 +1,8 @@
 import { mdiDotsVertical } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-button";
@@ -17,8 +17,20 @@ import type {
   AssistPipelineMutableParams,
 } from "../../../data/assist_pipeline";
 import { fetchAssistPipelineLanguages } from "../../../data/assist_pipeline";
+import {
+  apiContext,
+  configContext,
+  entitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../data/context";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import "./assist-pipeline-detail/assist-pipeline-detail-config";
 import "./assist-pipeline-detail/assist-pipeline-detail-conversation";
 import "./assist-pipeline-detail/assist-pipeline-detail-stt";
@@ -31,8 +43,6 @@ import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
   Partial<AssistPipeline>
 >()(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _params?: VoiceAssistantPipelineDetailsDialogParams;
 
   @state() private _open = false;
@@ -49,21 +59,57 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
 
   @state() private _supportedLanguages?: string[];
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogVoiceAssistantPipelineDetail, states) {
+      if (!this._open) {
+        return this._hasWakeWordEntities;
+      }
+      return Object.keys(states ?? {}).some((entityId) =>
+        entityId.startsWith("wake_word.")
+      );
+    },
+    watch: ["_open"],
+  })
+  private _hasWakeWordEntities = false;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig?: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   public showDialog(params: VoiceAssistantPipelineDetailsDialogParams): void {
     this._params = params;
     this._open = true;
     this._error = undefined;
     this._cloudActive = this._params.cloudActiveSubscription;
+  }
 
-    if (
-      this._params.pipeline &&
-      "id" in this._params.pipeline &&
-      this._params.pipeline.id
-    ) {
-      this._data = { ...this._params.pipeline };
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._initData(this._params);
+    }
+    if (changedProps.has("_open") && this._open && !this._supportedLanguages) {
+      this._getSupportedLanguages();
+    }
+  }
 
-      this._hideWakeWord =
-        this._params.hideWakeWord || !this._data.wake_word_entity;
+  private _initData(params: VoiceAssistantPipelineDetailsDialogParams) {
+    if (params.pipeline && "id" in params.pipeline && params.pipeline.id) {
+      this._data = { ...params.pipeline };
+
+      this._hideWakeWord = params.hideWakeWord || !this._data.wake_word_entity;
       this._initDirtyTracking({ type: "deep" }, this._data);
       return;
     }
@@ -73,7 +119,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     let sstDefault: string | undefined;
     let ttsDefault: string | undefined;
     if (this._cloudActive) {
-      for (const entity of Object.values(this.hass.entities)) {
+      for (const entity of Object.values(this._entities ?? {})) {
         if (entity.platform !== "cloud") {
           continue;
         }
@@ -91,15 +137,14 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
       }
     }
     this._data = {
-      ...(this._params.pipeline || {}),
+      ...(params.pipeline || {}),
       language:
-        this._params.pipeline?.language ||
-        (this.hass.config.language || this.hass.locale.language).substring(
-          0,
-          2
-        ),
-      stt_engine: this._params.pipeline?.stt_engine || sstDefault,
-      tts_engine: this._params.pipeline?.tts_engine || ttsDefault,
+        params.pipeline?.language ||
+        (
+          this._hassConfig?.config.language || this._i18n.locale.language
+        ).substring(0, 2),
+      stt_engine: params.pipeline?.stt_engine || sstDefault,
+      tts_engine: params.pipeline?.tts_engine || ttsDefault,
     };
     this._initDirtyTracking({ type: "deep" }, this._data);
   }
@@ -115,18 +160,10 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
-  protected firstUpdated() {
-    this._getSupportedLanguages();
-  }
-
   private async _getSupportedLanguages() {
-    const { languages } = await fetchAssistPipelineLanguages(this.hass);
+    const { languages } = await fetchAssistPipelineLanguages(this._api.callWS);
     this._supportedLanguages = languages ?? undefined;
   }
-
-  private _hasWakeWorkEntities = memoizeOne((states: HomeAssistant["states"]) =>
-    Object.keys(states).some((entityId) => entityId.startsWith("wake_word."))
-  );
 
   protected render() {
     if (!this._params || !this._data) {
@@ -141,7 +178,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
     const title =
       isExistingPipeline && this._params.pipeline?.name
         ? this._params.pipeline.name
-        : this.hass.localize(
+        : this._i18n.localize(
             "ui.panel.config.voice_assistants.assistants.pipeline.detail.add_assistant_title"
           );
 
@@ -155,7 +192,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
         ${
           !this._hideWakeWord ||
           this._params.hideWakeWord ||
-          !this._hasWakeWorkEntities(this.hass.states)
+          !this._hasWakeWordEntities
             ? nothing
             : html`<ha-dropdown
                 slot="headerActionItems"
@@ -164,11 +201,11 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
               >
                 <ha-icon-button
                   .path=${mdiDotsVertical}
-                  .label=${this.hass.localize("ui.common.menu")}
+                  .label=${this._i18n.localize("ui.common.menu")}
                   slot="trigger"
                 ></ha-icon-button>
                 <ha-dropdown-item value="show_wake_word">
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.voice_assistants.assistants.pipeline.detail.add_streaming_wake_word"
                   )}
                 </ha-dropdown-item></ha-dropdown
@@ -181,7 +218,6 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
               : nothing
           }
           <assist-pipeline-detail-config
-            .hass=${this.hass}
             .data=${this._data}
             .supportedLanguages=${this._supportedLanguages}
             keys="name,language"
@@ -189,7 +225,6 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             ?autofocus=${!isExistingPipeline}
           ></assist-pipeline-detail-config>
           <assist-pipeline-detail-conversation
-            .hass=${this.hass}
             .data=${this._data}
             keys="conversation_engine,conversation_language,prefer_local_intents"
             @value-changed=${this._valueChanged}
@@ -200,11 +235,11 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
               this._data.stt_engine === "cloud")
               ? html`
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.voice_assistants.assistants.pipeline.detail.no_cloud_message"
                     )}
                     <ha-button size="s" href="/config/cloud" slot="action">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.voice_assistants.assistants.pipeline.detail.no_cloud_action"
                       )}
                     </ha-button>
@@ -213,13 +248,11 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
               : nothing
           }
           <assist-pipeline-detail-stt
-            .hass=${this.hass}
             .data=${this._data}
             keys="stt_engine,stt_language"
             @value-changed=${this._valueChanged}
           ></assist-pipeline-detail-stt>
           <assist-pipeline-detail-tts
-            .hass=${this.hass}
             .data=${this._data}
             keys="tts_engine,tts_language,tts_voice"
             @value-changed=${this._valueChanged}
@@ -228,7 +261,6 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             this._hideWakeWord
               ? nothing
               : html`<assist-pipeline-detail-wakeword
-                  .hass=${this.hass}
                   .data=${this._data}
                   keys="wake_word_entity,wake_word_id"
                   @value-changed=${this._valueChanged}
@@ -241,7 +273,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -251,10 +283,10 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
           >
             ${
               isExistingPipeline
-                ? this.hass.localize(
+                ? this._i18n.localize(
                     "ui.panel.config.voice_assistants.assistants.pipeline.detail.update_assistant_action"
                   )
-                : this.hass.localize(
+                : this._i18n.localize(
                     "ui.panel.config.voice_assistants.assistants.pipeline.detail.add_assistant_action"
                   )
             }

@@ -9,7 +9,6 @@ import type { BarSeriesOption } from "echarts/charts";
 import { getEnergyColor } from "./common/color";
 import { sumEnergyStatistics } from "./common/sum-statistics";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import "../../../../components/chart/ha-chart-base";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import "../../../../components/ha-card";
@@ -26,6 +25,7 @@ import type {
   HeatSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
+  calculateSourceTypeCost,
   getSuggestedPeriod,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
@@ -34,7 +34,6 @@ import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -93,6 +92,8 @@ export abstract class EnergyMeterGraphCard
 
   @state() private _total?: number;
 
+  @state() private _totalCost?: number;
+
   private _data?: EnergyData;
 
   @state()
@@ -100,9 +101,10 @@ export abstract class EnergyMeterGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -154,6 +156,14 @@ export abstract class EnergyMeterGraphCard
       ? formatNumberWithUnit(this._total, this._unit, this._i18n.locale)
       : undefined;
 
+    const totalCost =
+      this._totalCost !== undefined && this._hassConfig.currency
+        ? formatNumber(this._totalCost, this._i18n.locale, {
+            style: "currency",
+            currency: this._hassConfig.currency,
+          })
+        : undefined;
+
     return html`
       <ha-card>
         ${
@@ -162,15 +172,29 @@ export abstract class EnergyMeterGraphCard
                 <span
                   >${this._config.title ? this._config.title : nothing}</span
                 >
-                ${
-                  this._total
-                    ? html`<hui-energy-graph-chip
-                        .tooltip=${this._formatTotal(this._total)}
-                      >
-                        ${formattedTotal}
-                      </hui-energy-graph-chip>`
-                    : nothing
-                }
+                <div class="chips">
+                  ${
+                    this._total
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._formatTotal(this._total)}
+                        >
+                          ${formattedTotal}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                  ${
+                    totalCost
+                      ? html`<hui-energy-graph-chip
+                          .tooltip=${this._i18n.localize(
+                            `ui.panel.lovelace.cards.energy.energy_${this._resource}_graph.total_cost`,
+                            { cost: totalCost }
+                          )}
+                        >
+                          ${totalCost}
+                        </hui-energy-graph-chip>`
+                      : nothing
+                  }
+                </div>
               </div>`
             : nothing
         }
@@ -192,9 +216,10 @@ export abstract class EnergyMeterGraphCard
               this._yAxisFractionDigits
             )}
             chart-type="bar"
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
-            !this._chartData.length
+            this._data && !this._chartData.length
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)
@@ -339,6 +364,12 @@ export abstract class EnergyMeterGraphCard
     this._yAxisFractionDigits = computeYAxisFractionDigits(yMin, yMax, true);
     this._chartData = datasets;
     this._total = this._processTotal(energyData.stats, sources);
+    this._totalCost = calculateSourceTypeCost(
+      this._resource,
+      energyData.prefs,
+      energyData.info,
+      energyData.stats
+    );
   }
 
   private _processTotal(statistics: Statistics, sources: MeterChartSource[]) {
@@ -454,6 +485,12 @@ export abstract class EnergyMeterGraphCard
       justify-content: space-between;
       align-items: center;
       padding-bottom: 0;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--ha-space-2);
     }
     .content {
       padding: var(--ha-space-4);

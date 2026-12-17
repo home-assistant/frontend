@@ -1,10 +1,5 @@
 import type { ContextType } from "@lit/context";
-import {
-  mdiCheck,
-  mdiInformationOutline,
-  mdiPlus,
-  mdiSwapHorizontal,
-} from "@mdi/js";
+import { mdiCheck, mdiPlus, mdiSwapHorizontal } from "@mdi/js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import {
   customElement,
@@ -17,13 +12,14 @@ import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
+import "@home-assistant/components/info-button";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/animation/ha-fade-in";
 import "../../../../components/ha-svg-icon";
-import "../../../../components/ha-tooltip";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/list/ha-list-base";
 import "../../../../components/skeleton/ha-skeleton";
@@ -76,6 +72,10 @@ export class HaAutomationAddItems extends LitElement {
   @state() private _itemsScrolled = false;
 
   @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: ContextType<typeof registriesContext>;
 
@@ -87,9 +87,10 @@ export class HaAutomationAddItems extends LitElement {
   private _labelRegistry?: LabelRegistryEntry[];
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: function (value) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (value) {
       return value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined;
@@ -214,22 +215,17 @@ export class HaAutomationAddItems extends LitElement {
               }
               ${
                 this.tooltipDescription && item.description
-                  ? html`<ha-svg-icon
-                        tabindex="0"
-                        id=${`description-tooltip-${item.key}`}
-                        slot="end"
-                        .path=${mdiInformationOutline}
-                        @click=${stopPropagation}
-                      ></ha-svg-icon>
-                      <ha-tooltip
-                        slot="end"
-                        .for=${`description-tooltip-${item.key}`}
-                        @wa-show=${stopPropagation}
-                        @wa-hide=${stopPropagation}
-                        @wa-after-hide=${stopPropagation}
-                        @wa-after-show=${stopPropagation}
-                        >${item.description}</ha-tooltip
-                      > `
+                  ? html`<hac-info-button
+                      slot="end"
+                      class="info"
+                      placement="top-end"
+                      .accessibleLabel=${this._localize(
+                        "ui.panel.config.automation.editor.about_item",
+                        { name: item.name }
+                      )}
+                      @click=${stopPropagation}
+                      >${item.description}</hac-info-button
+                    >`
                   : nothing
               }
               <ha-svg-icon
@@ -417,6 +413,16 @@ export class HaAutomationAddItems extends LitElement {
       .scrolled .items-title:first-of-type {
         box-shadow: var(--bar-box-shadow);
         border-bottom: 1px solid var(--ha-color-border-neutral-quiet);
+      }
+
+      /* Stretches the touch target past the icon, keeping the icon where it
+         was and twice the end gap away from the add icon */
+      hac-info-button.info {
+        --hac-info-button-size: var(--ha-space-10);
+        --hac-info-button-icon-size: var(--ha-space-6);
+        --hac-info-button-color: var(--ha-color-on-neutral-quiet);
+        margin: calc(-1 * var(--ha-space-2));
+        margin-inline-end: var(--ha-space-1);
       }
 
       ha-svg-icon.plus {

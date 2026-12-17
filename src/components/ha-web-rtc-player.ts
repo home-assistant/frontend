@@ -374,7 +374,7 @@ export class HaWebRtcPlayer extends LitElement {
     let clientConfig: WebRTCClientConfiguration;
     try {
       clientConfig = await fetchWebRtcClientConfiguration(
-        this._api,
+        this._api.callWS,
         this.entityid
       );
     } catch (err: any) {
@@ -485,7 +485,7 @@ export class HaWebRtcPlayer extends LitElement {
     this._startConnectTimeout(ANSWER_TIMEOUT);
 
     this._unsub = webRtcOffer(
-      this._connection,
+      this._connection.connection,
       this.entityid,
       offer_sdp,
       (event) => this._handleOfferEvent(peerConnection, event)
@@ -571,7 +571,7 @@ export class HaWebRtcPlayer extends LitElement {
       this._sessionId = event.session_id;
       this._candidatesList.forEach((candidate) =>
         addWebRtcCandidate(
-          this._api,
+          this._api.callWS,
           this.entityid!,
           event.session_id,
           // toJSON returns RTCIceCandidateInit
@@ -628,7 +628,7 @@ export class HaWebRtcPlayer extends LitElement {
 
     if (this._sessionId) {
       addWebRtcCandidate(
-        this._api,
+        this._api.callWS,
         this.entityid,
         this._sessionId,
         // toJSON returns RTCIceCandidateInit

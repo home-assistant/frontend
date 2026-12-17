@@ -49,7 +49,12 @@ import type { HaGenericPicker } from "../../../components/ha-generic-picker";
 import type { PickerComboBoxItem } from "../../../components/ha-picker-combo-box";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
-import { manifestsContext } from "../../../data/context";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  manifestsContext,
+} from "../../../data/context";
 import type { DataTableFiltersValue } from "../../../data/data_table_filters";
 import type { LogProvider } from "../../../data/error_log";
 import {
@@ -62,7 +67,11 @@ import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { mdiHomeAssistant } from "../../../resources/home-assistant-logo-svg";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route, ValueChangedEvent } from "../../../types";
+import type {
+  HomeAssistantInternationalization,
+  Route,
+  ValueChangedEvent,
+} from "../../../types";
 import "./error-log-card";
 import "./ha-filter-log-levels";
 import "./system-log-card";
@@ -107,8 +116,6 @@ interface LogProviderPickerItem extends PickerComboBoxItem {
 
 @customElement("ha-config-logs")
 export class HaConfigLogs extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -172,6 +179,21 @@ export class HaConfigLogs extends LitElement {
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: ContextType<typeof manifestsContext>;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   // The add-on providers are only known after loading them, until then the
   // provider a link asks for is kept in the URL
   private _providersLoaded = false;
@@ -221,7 +243,7 @@ export class HaConfigLogs extends LitElement {
     const levels = core && !this._detail ? this._levels : NO_LEVELS;
     const filterCount = integrations.length + levels.length;
     const filtersShown = core && this._showFilters;
-    const filtersLabel = this.hass.localize(
+    const filtersLabel = this._i18n.localize(
       "ui.components.subpage-data-table.filters"
     );
 
@@ -229,13 +251,12 @@ export class HaConfigLogs extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.logs.caption")}
+        .header=${this._i18n.localize("ui.panel.config.logs.caption")}
         back-path="/config/system"
       >
         ${
-          isComponentLoaded(this.hass.config, "hassio") && this._logProviders
+          isComponentLoaded(this._hassConfig, "hassio") && this._logProviders
             ? html`
                 <ha-generic-picker
                   id="provider-picker"
@@ -289,12 +310,12 @@ export class HaConfigLogs extends LitElement {
                               this._filter,
                               undefined,
                               levels,
-                              this.hass.localize,
-                              this.hass.locale,
-                              this.hass.config
+                              this._i18n.localize,
+                              this._i18n.locale,
+                              this._hassConfig
                             ),
                             this._manifests,
-                            this.hass.localize
+                            this._i18n.localize
                           )
                     }
                     @data-table-filter-changed=${this._integrationsChanged}
@@ -317,9 +338,9 @@ export class HaConfigLogs extends LitElement {
                                 this._manifests
                               ),
                               undefined,
-                              this.hass.localize,
-                              this.hass.locale,
-                              this.hass.config
+                              this._i18n.localize,
+                              this._i18n.locale,
+                              this._hassConfig
                             )
                           )}
                           @data-table-filter-changed=${this._levelsChanged}
@@ -347,7 +368,7 @@ export class HaConfigLogs extends LitElement {
                 @input=${this._filterChanged}
                 @blur=${this._flushUrl}
                 .value=${this._filter}
-                .placeholder=${this.hass.localize("ui.panel.config.logs.search")}
+                .placeholder=${this._i18n.localize("ui.panel.config.logs.search")}
               ></ha-input-search>
             </div>
             <div class="content">
@@ -355,7 +376,6 @@ export class HaConfigLogs extends LitElement {
                 core && !this._detail
                   ? html`
                       <system-log-card
-                        .hass=${this.hass}
                         .header=${
                           this._logProviders.find(
                             (p) => p.key === this._selectedLogProvider
@@ -563,7 +583,7 @@ export class HaConfigLogs extends LitElement {
   }
 
   private async _init() {
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (isComponentLoaded(this._hassConfig, "hassio")) {
       await this._getInstalledAddons();
     }
     // Keep a search typed while the apps were loading
@@ -602,14 +622,14 @@ export class HaConfigLogs extends LitElement {
       if (this._providersLoaded) {
         const found =
           link.provider === DEFAULT_LOG_PROVIDER ||
-          (isComponentLoaded(this.hass.config, "hassio") &&
+          (isComponentLoaded(this._hassConfig, "hassio") &&
             this._logProviders.some((p) => p.key === link.provider));
         missingProvider = found ? undefined : link.provider;
         this._selectedLogProvider = found
           ? link.provider
           : DEFAULT_LOG_PROVIDER;
       }
-      const loaded = this._getLoadedIntegrations(this.hass.config.components);
+      const loaded = this._getLoadedIntegrations(this._hassConfig.components);
       this._filter = link.search;
       if (link.provider === DEFAULT_LOG_PROVIDER) {
         this._detail = link.raw;
@@ -632,9 +652,9 @@ export class HaConfigLogs extends LitElement {
     if (missingProvider) {
       showAlertDialog(this, {
         title:
-          this.hass.localize("ui.panel.config.logs.provider_not_found") ||
+          this._i18n.localize("ui.panel.config.logs.provider_not_found") ||
           "Log provider not found",
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.logs.provider_not_available",
           { provider: missingProvider }
         ),
@@ -644,7 +664,7 @@ export class HaConfigLogs extends LitElement {
 
   private async _getInstalledAddons() {
     try {
-      const addonsInfo = await fetchHassioAddonsInfo(this.hass);
+      const addonsInfo = await fetchHassioAddonsInfo(this._api.callWS);
       const sortedAddons = addonsInfo.addons
         .filter((addon) => addon.version)
         .map((addon) => ({
@@ -653,7 +673,7 @@ export class HaConfigLogs extends LitElement {
           addon,
         }))
         .sort((a, b) =>
-          stringCompare(a.name, b.name, this.hass.locale.language)
+          stringCompare(a.name, b.name, this._i18n.locale.language)
         );
 
       this._logProviders = [...this._logProviders, ...sortedAddons];
@@ -810,7 +830,7 @@ export class HaConfigLogs extends LitElement {
       primary: provider.name,
       addon: provider.addon,
       hasAppIcon: provider.addon
-        ? atLeastVersion(this.hass.config.version, 0, 105) &&
+        ? atLeastVersion(this._hassConfig.version, 0, 105) &&
           provider.addon.icon
         : undefined,
       icon_path: provider.addon
@@ -857,7 +877,7 @@ export class HaConfigLogs extends LitElement {
         primary: provider.name,
         addon: provider.addon,
         hasAppIcon: provider.addon
-          ? atLeastVersion(this.hass.config.version, 0, 105) &&
+          ? atLeastVersion(this._hassConfig.version, 0, 105) &&
             provider.addon.icon
           : undefined,
         icon_path: provider.addon

@@ -1,19 +1,51 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/list/ha-list-base";
+import { connectionContext } from "../../../../../data/context";
 import type { ZWaveJSNetwork } from "../../../../../data/zwave_js";
-import { fetchZwaveNetworkStatus } from "../../../../../data/zwave_js";
+import {
+  fetchZwaveNetworkStatus,
+  RFRegion,
+} from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { formatHomeIdAsHex } from "./functions";
+
+const RF_REGION_TRANSLATION_KEYS = {
+  [RFRegion.Europe]: "europe",
+  [RFRegion.USA]: "usa",
+  [RFRegion["Australia/New Zealand"]]: "australia_new_zealand",
+  [RFRegion["Hong Kong"]]: "hong_kong",
+  [RFRegion.India]: "india",
+  [RFRegion.Israel]: "israel",
+  [RFRegion.Russia]: "russia",
+  [RFRegion.China]: "china",
+  [RFRegion["USA (Long Range)"]]: "usa_long_range",
+  [RFRegion["Europe (Long Range)"]]: "europe_long_range",
+  [RFRegion.Japan]: "japan",
+  [RFRegion.Korea]: "korea",
+  [RFRegion.Unknown]: "unknown",
+  [RFRegion["Default (EU)"]]: "default_eu",
+} as const satisfies Record<RFRegion, string>;
 
 @customElement("zwave_js-network-info-page")
 class ZWaveJSNetworkInfoPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -26,8 +58,8 @@ class ZWaveJSNetworkInfoPage extends LitElement {
   @state() private _network?: ZWaveJSNetwork;
 
   protected async firstUpdated() {
-    if (this.hass && this.configEntryId) {
-      this._network = await fetchZwaveNetworkStatus(this.hass.connection, {
+    if (this._connection && this.configEntryId) {
+      this._network = await fetchZwaveNetworkStatus(this._connection, {
         entry_id: this.configEntryId,
       });
     }
@@ -36,9 +68,8 @@ class ZWaveJSNetworkInfoPage extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.zwave_js.dashboard.network_info_title"
         )}
         back-path="/config/zwave_js/dashboard?config_entry=${
@@ -52,7 +83,7 @@ class ZWaveJSNetworkInfoPage extends LitElement {
                 ? html`<ha-list-base>
                     <ha-list-item-base wrap-supporting-text>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.home_id"
                         )}
                       </span>
@@ -68,7 +99,19 @@ class ZWaveJSNetworkInfoPage extends LitElement {
                     </ha-list-item-base>
                     <ha-list-item-base wrap-supporting-text>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._localize(
+                          "ui.panel.config.zwave_js.dashboard.rf_region"
+                        )}
+                      </span>
+                      <span slot="supporting-text">
+                        ${this._localizeRFRegion(
+                          this._network.controller.rf_region
+                        )}
+                      </span>
+                    </ha-list-item-base>
+                    <ha-list-item-base wrap-supporting-text>
+                      <span slot="headline">
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.driver_version"
                         )}
                       </span>
@@ -78,7 +121,7 @@ class ZWaveJSNetworkInfoPage extends LitElement {
                     </ha-list-item-base>
                     <ha-list-item-base wrap-supporting-text>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.server_version"
                         )}
                       </span>
@@ -88,7 +131,7 @@ class ZWaveJSNetworkInfoPage extends LitElement {
                     </ha-list-item-base>
                     <ha-list-item-base wrap-supporting-text>
                       <span slot="headline">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.dashboard.server_url"
                         )}
                       </span>
@@ -103,6 +146,20 @@ class ZWaveJSNetworkInfoPage extends LitElement {
         </div>
       </hass-subpage>
     `;
+  }
+
+  private _localizeRFRegion(rfRegion: RFRegion | null): string {
+    // Core sends null before the adapter reports a region, and zwave-js may
+    // add regions this list doesn't know yet
+    const key =
+      rfRegion === null
+        ? undefined
+        : RF_REGION_TRANSLATION_KEYS[
+            rfRegion as keyof typeof RF_REGION_TRANSLATION_KEYS
+          ];
+    return this._localize(
+      `ui.panel.config.zwave_js.rf_regions.${key ?? "unknown"}`
+    );
   }
 
   static get styles(): CSSResultGroup {

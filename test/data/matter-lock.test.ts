@@ -43,7 +43,7 @@ describe("matter-lock", () => {
       };
       const hass = mockHass(lockInfo);
 
-      const result = await getMatterLockInfo(hass, ENTITY_ID);
+      const result = await getMatterLockInfo(hass.callService, ENTITY_ID);
 
       expect(hass.callService).toHaveBeenCalledWith(
         "matter",
@@ -63,9 +63,9 @@ describe("matter-lock", () => {
           .mockRejectedValue(new Error("Service unavailable")),
       } as unknown as HomeAssistant;
 
-      await expect(getMatterLockInfo(hass, ENTITY_ID)).rejects.toThrow(
-        "Service unavailable"
-      );
+      await expect(
+        getMatterLockInfo(hass.callService, ENTITY_ID)
+      ).rejects.toThrow("Service unavailable");
     });
   });
 
@@ -88,7 +88,7 @@ describe("matter-lock", () => {
       };
       const hass = mockHass(usersResponse);
 
-      const result = await getMatterLockUsers(hass, ENTITY_ID);
+      const result = await getMatterLockUsers(hass.callService, ENTITY_ID);
 
       expect(hass.callService).toHaveBeenCalledWith(
         "matter",
@@ -108,9 +108,9 @@ describe("matter-lock", () => {
         callService: vi.fn().mockRejectedValue(new Error("Not a lock")),
       } as unknown as HomeAssistant;
 
-      await expect(getMatterLockUsers(hass, ENTITY_ID)).rejects.toThrow(
-        "Not a lock"
-      );
+      await expect(
+        getMatterLockUsers(hass.callService, ENTITY_ID)
+      ).rejects.toThrow("Not a lock");
     });
   });
 
@@ -118,7 +118,7 @@ describe("matter-lock", () => {
     it("calls the correct service with params and entity_id target", async () => {
       const hass = mockHass();
 
-      await setMatterLockUser(hass, ENTITY_ID, {
+      await setMatterLockUser(hass.callService, ENTITY_ID, {
         user_index: 1,
         user_name: "Bob",
         user_type: "unrestricted_user",
@@ -135,7 +135,9 @@ describe("matter-lock", () => {
     it("can be called with partial params", async () => {
       const hass = mockHass();
 
-      await setMatterLockUser(hass, ENTITY_ID, { user_name: "Carol" });
+      await setMatterLockUser(hass.callService, ENTITY_ID, {
+        user_name: "Carol",
+      });
 
       expect(hass.callService).toHaveBeenCalledWith(
         "matter",
@@ -150,7 +152,7 @@ describe("matter-lock", () => {
     it("calls the correct service with user_index and entity_id target", async () => {
       const hass = mockHass();
 
-      await clearMatterLockUser(hass, ENTITY_ID, 2);
+      await clearMatterLockUser(hass.callService, ENTITY_ID, 2);
 
       expect(hass.callService).toHaveBeenCalledWith(
         "matter",
@@ -170,11 +172,15 @@ describe("matter-lock", () => {
       };
       const hass = mockHass(credentialResult);
 
-      const result = await setMatterLockCredential(hass, ENTITY_ID, {
-        credential_type: "pin",
-        credential_data: "1234",
-        user_type: "unrestricted_user",
-      });
+      const result = await setMatterLockCredential(
+        hass.callService,
+        ENTITY_ID,
+        {
+          credential_type: "pin",
+          credential_data: "1234",
+          user_type: "unrestricted_user",
+        }
+      );
 
       expect(hass.callService).toHaveBeenCalledWith(
         "matter",
@@ -199,7 +205,7 @@ describe("matter-lock", () => {
       } as unknown as HomeAssistant;
 
       await expect(
-        setMatterLockCredential(hass, ENTITY_ID, {
+        setMatterLockCredential(hass.callService, ENTITY_ID, {
           credential_type: "pin",
           credential_data: "abc",
         })

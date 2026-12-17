@@ -1,7 +1,9 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { formatTime } from "../../../../../common/datetime/format_time";
+import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-checkbox";
 import type { HaCheckbox } from "../../../../../components/ha-checkbox";
@@ -24,9 +26,16 @@ import {
   DEFAULT_OPTIMIZED_BACKUP_START_TIME,
   sortWeekdays,
 } from "../../../../../data/backup";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type { SupervisorUpdateConfig } from "../../../../../data/supervisor/update";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
-import { documentationUrl } from "../../../../../util/documentation-url";
+import type {
+  HomeAssistantConfig,
+  ValueChangedEvent,
+} from "../../../../../types";
+import { documentationUrlForVersion } from "../../../../../util/documentation-url";
 import "./ha-backup-config-retention";
 
 export type BackupConfigSchedule = Pick<BackupConfig, "schedule" | "retention">;
@@ -66,7 +75,17 @@ const INITIAL_FORM_DATA: FormData = {
 
 @customElement("ha-backup-config-schedule")
 class HaBackupConfigSchedule extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
 
   @property({ attribute: false }) public value?: BackupConfigSchedule;
 
@@ -123,12 +142,12 @@ class HaBackupConfigSchedule extends LitElement {
       <ha-list-base>
         <ha-list-item-base wrap-headline wrap-supporting-text>
           <span slot="headline">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.schedule.schedule"
             )}</span
           >
           <span slot="supporting-text">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.schedule.schedule_description"
             )}
           </span>
@@ -139,7 +158,7 @@ class HaBackupConfigSchedule extends LitElement {
             .value=${data.recurrence}
             .options=${SCHEDULE_OPTIONS.map((option) => ({
               value: option,
-              label: this.hass.localize(
+              label: this._i18n.localize(
                 `ui.panel.config.backup.schedule.schedule_options.${option}`
               ),
             }))}
@@ -149,14 +168,14 @@ class HaBackupConfigSchedule extends LitElement {
           data.recurrence === BackupScheduleRecurrence.CUSTOM_DAYS
             ? html`<ha-expansion-panel
                 expanded
-                .header=${this.hass.localize(
+                .header=${this._i18n.localize(
                   "ui.panel.config.backup.schedule.custom_schedule"
                 )}
                 outlined
               >
                 <ha-row-item wrap-headline class="days">
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.backup.schedule.backup_every"
                     )}
                   </span>
@@ -169,7 +188,7 @@ class HaBackupConfigSchedule extends LitElement {
                             .checked=${data.days.includes(day)}
                             .value=${day}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               `ui.panel.config.backup.overview.settings.weekdays.${day}`
                             )}
                           </ha-checkbox>
@@ -188,23 +207,23 @@ class HaBackupConfigSchedule extends LitElement {
             ? html`
                 <ha-list-item-base wrap-headline wrap-supporting-text>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.backup.schedule.time"
                     )}</span
                   >
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.backup.schedule.schedule_time_description",
                       {
                         time_range_start: formatTime(
                           DEFAULT_OPTIMIZED_BACKUP_START_TIME,
-                          this.hass.locale,
-                          this.hass.config
+                          this._i18n.locale,
+                          this._hassConfig
                         ),
                         time_range_end: formatTime(
                           DEFAULT_OPTIMIZED_BACKUP_END_TIME,
-                          this.hass.locale,
-                          this.hass.config
+                          this._i18n.locale,
+                          this._hassConfig
                         ),
                       }
                     )}
@@ -216,7 +235,7 @@ class HaBackupConfigSchedule extends LitElement {
                     .value=${data.time_option}
                     .options=${SCHEDULE_TIME_OPTIONS.map((option) => ({
                       value: option,
-                      label: this.hass.localize(
+                      label: this._i18n.localize(
                         `ui.panel.config.backup.schedule.time_options.${option}`
                       ),
                     }))}
@@ -226,25 +245,25 @@ class HaBackupConfigSchedule extends LitElement {
                   data.time_option === BackupScheduleTime.CUSTOM
                     ? html`<ha-expansion-panel
                         expanded
-                        .header=${this.hass.localize(
+                        .header=${this._i18n.localize(
                           "ui.panel.config.backup.schedule.custom_time"
                         )}
                         outlined
                       >
                         <ha-row-item wrap-headline wrap-supporting-text>
                           <span slot="headline">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.backup.schedule.custom_time_label"
                             )}
                           </span>
                           <span slot="supporting-text">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.backup.schedule.custom_time_description",
                               {
                                 time: formatTime(
                                   DEFAULT_OPTIMIZED_BACKUP_START_TIME,
-                                  this.hass.locale,
-                                  this.hass.config
+                                  this._i18n.locale,
+                                  this._hassConfig
                                 ),
                               }
                             )}
@@ -253,7 +272,7 @@ class HaBackupConfigSchedule extends LitElement {
                             slot="end"
                             @value-changed=${this._timeChanged}
                             .value=${data.time ?? undefined}
-                            .locale=${this.hass.locale}
+                            .locale=${this._i18n.locale}
                           >
                           </ha-time-input>
                         </ha-row-item>
@@ -268,12 +287,12 @@ class HaBackupConfigSchedule extends LitElement {
             ? html`
                 <ha-list-item-base wrap-headline wrap-supporting-text>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       `ui.panel.config.backup.schedule.update_preference.label`
                     )}
                   </span>
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       `ui.panel.config.backup.schedule.update_preference.supporting_text`
                     )}
                   </span>
@@ -287,13 +306,13 @@ class HaBackupConfigSchedule extends LitElement {
                     .options=${[
                       {
                         value: "false",
-                        label: this.hass.localize(
+                        label: this._i18n.localize(
                           `ui.panel.config.backup.schedule.update_preference.skip_backups`
                         ),
                       },
                       {
                         value: "true",
-                        label: this.hass.localize(
+                        label: this._i18n.localize(
                           `ui.panel.config.backup.schedule.update_preference.backup_before_update`
                         ),
                       },
@@ -305,15 +324,14 @@ class HaBackupConfigSchedule extends LitElement {
         }
 
         <ha-backup-config-retention
-          .hass=${this.hass}
           .retention=${data.retention}
           @value-changed=${this._retentionChanged}
         ></ha-backup-config-retention>
         <ha-tip
-          >${this.hass.localize("ui.panel.config.backup.schedule.tip", {
+          >${this._i18n.localize("ui.panel.config.backup.schedule.tip", {
             backup_create: html`<a
-              href=${documentationUrl(
-                this.hass,
+              href=${documentationUrlForVersion(
+                this._hassConfig.version,
                 "/integrations/backup/#action-backupcreate_automatic"
               )}
               target="_blank"

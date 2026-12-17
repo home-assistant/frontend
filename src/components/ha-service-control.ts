@@ -7,7 +7,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
@@ -41,12 +40,7 @@ import {
   type TargetSelector,
 } from "../data/selector";
 import type { HassServiceTargetWithExclude } from "../data/target";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantRegistries,
-  ValueChangedEvent,
-} from "../types";
+import type { HomeAssistantRegistries, ValueChangedEvent } from "../types";
 import { documentationUrlForVersion } from "../util/documentation-url";
 import { getSelectorFallbackValue } from "./ha-form/get-selector-fallback-value";
 import "./ha-checkbox";
@@ -115,8 +109,6 @@ interface ExtHassService extends Omit<HassService, "fields"> {
 
 @customElement("ha-service-control")
 export class HaServiceControl extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public value?: {
     action: string;
     target?: HassServiceTargetWithExclude;
@@ -159,6 +151,7 @@ export class HaServiceControl extends LitElement {
   @consume({ context: servicesContext, subscribe: true })
   private _services?: ContextType<typeof servicesContext>;
 
+  @state()
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
 
@@ -167,9 +160,10 @@ export class HaServiceControl extends LitElement {
   private _registries?: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
@@ -621,7 +615,6 @@ export class HaServiceControl extends LitElement {
       serviceData && "target" in serviceData
         ? html`<ha-selector
               class="target-selector"
-              .hass=${this.hass}
               .selector=${targetSelector}
               .disabled=${this.disabled}
               @value-changed=${this._targetChanged}
@@ -840,7 +833,6 @@ export class HaServiceControl extends LitElement {
                   (!this._value?.data ||
                     this._value.data[dataField.key] === undefined))
               }
-              .hass=${this.hass}
               .selector=${selector}
               .key=${dataField.key}
               @value-changed=${this._serviceDataChanged}

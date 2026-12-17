@@ -57,7 +57,7 @@ Built on `LitElement`. An `ha-picker-field` that opens an `ha-dropdown` with the
 
 - `state.1` Disabled: only the field is rendered, without the menu.
 - `state.2` Clearable: shows a clear button, not when required or disabled.
-- `state.3` Mismatch: the opened state sets `--mdc-text-field-idle-line-color` on the field, which `ha-picker-field` doesn't read, so it has no effect.
+- `state.3` The opened state doesn't change the field's underline.
 
 **Behaviour** `[review]`
 
@@ -97,6 +97,7 @@ A `LitElement` that renders `ha-dropdown` with `ha-picker-field` as its trigger.
 
 ## 5. Decision log
 
-| Date          | Decision                                                      | Reason                                          | By           |
-| ------------- | ------------------------------------------------------------- | ----------------------------------------------- | ------------ |
-| before record | The value is turned into a string before looking up its label | So a number value like 0 isn't treated as empty | code comment |
+| Date          | Decision                                                      | Reason                                                                                                                                    | By           |
+| ------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | The value is turned into a string before looking up its label | So a number value like 0 isn't treated as empty                                                                                           | code comment |
+| 2026-12-16    | Dead underline line removed from the opened state             | A leftover from mwc. If an underline is wanted while the list is open, it belongs in `ha-picker-field`, for all pickers. Agreed on Slack. | bramkragten  |

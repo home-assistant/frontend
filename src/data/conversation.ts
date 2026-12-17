@@ -135,12 +135,12 @@ export const prepareConversation = (
   });
 
 export const debugAgent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   sentences: string[] | string,
   language: string,
   device_id?: string
 ): Promise<AssistDebugResponse> =>
-  hass.callWS({
+  callWS({
     type: "conversation/agent/homeassistant/debug",
     sentences: ensureArray(sentences),
     language,
@@ -156,11 +156,11 @@ export interface LanguageScore {
 export type LanguageScores = Record<string, LanguageScore>;
 
 export const getLanguageScores = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   language?: string,
   country?: string
 ): Promise<{ languages: LanguageScores; preferred_language: string }> =>
-  hass.callWS({
+  callWS({
     type: "conversation/agent/homeassistant/language_scores",
     language,
     country,

@@ -1,3 +1,4 @@
+import type { Connection, HassEntityStates } from "home-assistant-js-websocket";
 import {
   computeCssColor,
   isValidColorString,
@@ -6,7 +7,7 @@ import {
 import { getColorByIndex } from "../common/color/colors";
 import { getContrastedColorHex, isOpaqueColor } from "../common/color/rgb";
 import { computeDomain } from "../common/entity/compute_domain";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
 import type { EntityRegistryEntry } from "./entity/entity_registry";
 
@@ -135,53 +136,54 @@ export const getCalendarColors = (
 };
 
 export const getCalendars = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
   element: Element,
-  entityRegistry?: EntityRegistryEntry[]
+  entityRegistry: EntityRegistryEntry[]
 ): Calendar[] => {
   const computedStyles = getComputedStyle(element);
-  const entityOptionsMap = new Map(
-    entityRegistry?.map((entry) => [entry.entity_id, entry.options]) ?? []
+  const entries = new Map(
+    entityRegistry.map((entry) => [entry.entity_id, entry])
   );
-  return Object.keys(hass.states)
+  return Object.keys(states)
     .filter(
       (eid) =>
         computeDomain(eid) === "calendar" &&
-        hass.states[eid].state !== UNAVAILABLE &&
-        hass.entities[eid]?.hidden !== true
+        states[eid].state !== UNAVAILABLE &&
+        !entries.get(eid)?.hidden_by
     )
     .sort()
     .map((eid, idx) => {
-      const stateObj = hass.states[eid];
-      const entityColor = entityOptionsMap.get(eid)?.calendar?.color;
+      const stateObj = states[eid];
+      const entityColor = entries.get(eid)?.options?.calendar?.color;
       return {
         ...stateObj,
-        name: hass.formatEntityName(stateObj),
+        name: formatEntityName(stateObj),
         ...getCalendarColors(entityColor, idx, computedStyles),
       };
     });
 };
 
 export const createCalendarEvent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   event: CalendarEventMutableParams
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "calendar/event/create",
     entity_id: entityId,
     event: event,
   });
 
 export const updateCalendarEvent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   uid: string,
   event: CalendarEventMutableParams,
   recurrence_id?: string,
   recurrence_range?: RecurrenceRange
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "calendar/event/update",
     entity_id: entityId,
     uid,
@@ -191,13 +193,13 @@ export const updateCalendarEvent = (
   });
 
 export const deleteCalendarEvent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   uid: string,
   recurrence_id?: string,
   recurrence_range?: RecurrenceRange
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "calendar/event/delete",
     entity_id: entityId,
     uid,
@@ -227,13 +229,13 @@ export interface CalendarEventSubscription {
 }
 
 export const subscribeCalendarEvents = (
-  hass: HomeAssistant,
+  connection: Connection,
   entity_id: string,
   start: Date,
   end: Date,
   callback: (update: CalendarEventSubscription) => void
 ) =>
-  hass.connection.subscribeMessage<CalendarEventSubscription>(callback, {
+  connection.subscribeMessage<CalendarEventSubscription>(callback, {
     type: "calendar/event/subscribe",
     entity_id,
     start: start.toISOString(),

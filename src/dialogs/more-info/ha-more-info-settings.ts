@@ -1,20 +1,31 @@
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { dynamicElement } from "../../common/dom/dynamic-element-directive";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-alert";
+import { configContext } from "../../data/context";
 import type {
   EntityRegistryEntry,
   ExtEntityRegistryEntry,
 } from "../../data/entity/entity_registry";
 import { PLATFORMS_WITH_SETTINGS_TAB } from "../../panels/config/entities/const";
 import "../../panels/config/entities/entity-registry-settings";
-import type { HomeAssistant } from "../../types";
-import { documentationUrl } from "../../util/documentation-url";
+import { documentationUrlForVersion } from "../../util/documentation-url";
 
 @customElement("ha-more-info-settings")
 export class HaMoreInfoSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   @property({ attribute: false }) public entityId!: string;
 
@@ -33,13 +44,16 @@ export class HaMoreInfoSettings extends LitElement {
       return html`
         <div class="content">
           <ha-alert alert-type="warning">
-            ${this.hass.localize("ui.dialogs.entity_registry.no_unique_id", {
+            ${this._localize("ui.dialogs.entity_registry.no_unique_id", {
               entity_id: this.entityId,
               faq_link: html`<a
-                href=${documentationUrl(this.hass, "/faq/unique_id")}
+                href=${documentationUrlForVersion(
+                  this._haVersion ?? "",
+                  "/faq/unique_id"
+                )}
                 target="_blank"
                 rel="noreferrer"
-                >${this.hass.localize("ui.dialogs.entity_registry.faq")}</a
+                >${this._localize("ui.dialogs.entity_registry.faq")}</a
               >`,
             })}
           </ha-alert>
@@ -53,7 +67,6 @@ export class HaMoreInfoSettings extends LitElement {
 
     return html`
       ${dynamicElement(this._settingsElementTag, {
-        hass: this.hass,
         entry: this.entry,
         entityId: this.entityId,
       })}

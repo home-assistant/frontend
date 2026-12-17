@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiArrowDown,
@@ -65,13 +66,23 @@ import {
   type InvalidConfig,
   type ValidConfig,
 } from "../../../../data/config";
-import { fullEntitiesContext } from "../../../../data/context";
+import {
+  apiContext,
+  areasContext,
+  configContext,
+  devicesContext,
+  entitiesContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import {
   createCondition,
@@ -109,9 +120,32 @@ export interface ConditionElement extends LitElement {
 
 @customElement("ha-automation-condition-row")
 export default class HaAutomationConditionRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public condition!: Condition;
 
@@ -168,6 +202,10 @@ export default class HaAutomationConditionRow extends LitElement {
   @state()
   @consume({ context: fullEntitiesContext, subscribe: true })
   _entityReg: EntityRegistryEntry[] = [];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
 
   @query("ha-automation-condition-editor")
   public conditionEditor?: HaAutomationConditionEditor;
@@ -229,7 +267,16 @@ export default class HaAutomationConditionRow extends LitElement {
       <ha-automation-condition-summary
         slot="header"
         .label=${capitalizeFirstLetter(
-          describeCondition(this.condition, this.hass, this._entityReg)
+          describeCondition(
+            this.condition,
+            this._entityReg,
+            this._localize,
+            this._i18n.locale,
+            this._config.config,
+            this._states,
+            this._entities,
+            this._formatters
+          )
         )}
         .condition=${this.condition}
         .description=${this.conditionDescriptions[this.condition.condition]}
@@ -483,7 +530,6 @@ export default class HaAutomationConditionRow extends LitElement {
                   : nothing
               }
               <ha-automation-condition-editor
-                .hass=${this.hass}
                 .condition=${this.condition}
                 .description=${
                   this.conditionDescriptions[this.condition.condition]
@@ -553,7 +599,6 @@ export default class HaAutomationConditionRow extends LitElement {
         CONDITION_BUILDING_BLOCKS.includes(this.condition.condition)
           ? html`<ha-automation-condition-editor
               class=${this._collapsed ? "hidden" : ""}
-              .hass=${this.hass}
               .condition=${this.condition}
               .disabled=${this.disabled}
               .uiSupported=${this._uiSupported(
@@ -670,10 +715,10 @@ export default class HaAutomationConditionRow extends LitElement {
           value: portCondition(
             condition,
             createCondition(value, target),
-            this.hass.states,
-            this.hass.entities,
-            this.hass.devices,
-            this.hass.areas,
+            this._states,
+            this._entities,
+            this._devices,
+            this._areas,
             this.conditionDescriptions
           ),
         });
@@ -731,7 +776,7 @@ export default class HaAutomationConditionRow extends LitElement {
 
     let validateResult: Record<"conditions", InvalidConfig | ValidConfig>;
     try {
-      validateResult = await validateConfig(this.hass, {
+      validateResult = await validateConfig(this._api.callWS, {
         conditions: testedCondition,
       });
     } catch (err: any) {
@@ -762,7 +807,7 @@ export default class HaAutomationConditionRow extends LitElement {
 
     let result: { result: boolean };
     try {
-      result = await testCondition(this.hass, testedCondition);
+      result = await testCondition(this._api.callWS, testedCondition);
     } catch (err: any) {
       if (this.condition !== condition) {
         return;
@@ -795,9 +840,17 @@ export default class HaAutomationConditionRow extends LitElement {
       inputWithClear: true,
       inputType: "string",
       placeholder: capitalizeFirstLetter(
-        describeCondition(this.condition, this.hass, this._entityReg, {
-          ignoreAlias: true,
-        })
+        describeCondition(
+          this.condition,
+          this._entityReg,
+          this._localize,
+          this._i18n.locale,
+          this._config.config,
+          this._states,
+          this._entities,
+          this._formatters,
+          { ignoreAlias: true }
+        )
       ),
       defaultValue: this.condition.alias,
       confirmText: this._localize("ui.common.submit"),

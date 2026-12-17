@@ -107,7 +107,7 @@ export class AssistVoiceSession {
 
     try {
       const unsub = await runAssistPipeline(
-        options.connection,
+        options.connection.connection,
         (event) => this._handleEvent(turn, event),
         {
           start_stage: "stt",
