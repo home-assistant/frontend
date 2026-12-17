@@ -178,9 +178,7 @@ export const haStyleDialog = css`
       --mdc-dialog-min-width: 100vw;
       --mdc-dialog-max-width: 100vw;
       --mdc-dialog-min-height: 100vh;
-      --mdc-dialog-min-height: 100svh;
       --mdc-dialog-max-height: 100vh;
-      --mdc-dialog-max-height: 100svh;
       --dialog-container-padding: 0px;
       --dialog-surface-padding: var(--safe-area-inset-top, 0)
         var(--safe-area-inset-right, 0) var(--safe-area-inset-bottom, 0)
@@ -189,6 +187,16 @@ export const haStyleDialog = css`
     }
     ha-dialog {
       --ha-dialog-border-radius: var(--ha-border-radius-square);
+    }
+
+    /* A custom property takes any value, so it can't fall back to the
+       declaration before it. */
+    @supports (height: 1svh) {
+      ha-dialog,
+      ha-adaptive-dialog {
+        --mdc-dialog-min-height: 100svh;
+        --mdc-dialog-max-height: 100svh;
+      }
     }
   }
   .error {
@@ -208,24 +216,32 @@ export const haStyleDialogFixedTop = css`
           0px
         )
     );
-    --mdc-dialog-max-height: calc(
-      100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
-          --safe-area-inset-y,
-          0px
-        )
-    );
     --ha-dialog-max-height: calc(
       100vh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
           --safe-area-inset-y,
           0px
         )
     );
-    --ha-dialog-max-height: calc(
-      100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
-          --safe-area-inset-y,
-          0px
-        )
-    );
+  }
+
+  /* A custom property takes any value, so it can't fall back to the
+     declaration before it. */
+  @supports (height: 1svh) {
+    ha-dialog,
+    ha-adaptive-dialog {
+      --mdc-dialog-max-height: calc(
+        100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
+            --safe-area-inset-y,
+            0px
+          )
+      );
+      --ha-dialog-max-height: calc(
+        100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
+            --safe-area-inset-y,
+            0px
+          )
+      );
+    }
   }
 
   @media all and (max-width: 450px), all and (max-height: 500px) {
@@ -234,11 +250,17 @@ export const haStyleDialogFixedTop = css`
       /* When in fullscreen, dialog should be attached to top */
       --dialog-surface-margin-top: 0px;
       --mdc-dialog-min-height: 100vh;
-      --mdc-dialog-min-height: 100svh;
       --mdc-dialog-max-height: 100vh;
-      --mdc-dialog-max-height: 100svh;
       --ha-dialog-max-height: 100vh;
-      --ha-dialog-max-height: 100svh;
+    }
+
+    @supports (height: 1svh) {
+      ha-dialog,
+      ha-adaptive-dialog {
+        --mdc-dialog-min-height: 100svh;
+        --mdc-dialog-max-height: 100svh;
+        --ha-dialog-max-height: 100svh;
+      }
     }
   }
 `;
