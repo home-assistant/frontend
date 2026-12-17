@@ -137,11 +137,22 @@ export const ConditionalListenerMixin = <
       if (!this.hass) {
         return true;
       }
+      const hass = this.hass;
       const hub = this.__entityStatesHub;
       return (
         evaluateConditionsLocally(
           conditions,
-          hub?.ready ? { ...this.hass, states: hub.states } : this.hass,
+          hub?.ready
+            ? {
+                user: hass.user,
+                locale: hass.locale,
+                config: hass.config,
+                entities: hass.entities,
+                devices: hass.devices,
+                areas: hass.areas,
+                states: hub.states,
+              }
+            : hass,
           this._conditionContext
         ) === true
       );

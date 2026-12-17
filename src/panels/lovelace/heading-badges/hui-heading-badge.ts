@@ -3,6 +3,8 @@ import { ReactiveElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-svg-icon";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import { createHeadingBadgeElement } from "../create-element/create-heading-badge-element";
@@ -28,6 +30,13 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   private _elementConfig?: LovelaceHeadingBadgeConfig;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => {
+      this._element!.hass = hass;
+    },
+  });
 
   public load() {
     if (!this.config) {
@@ -63,15 +72,16 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
   private _loadElement(config: LovelaceHeadingBadgeConfig) {
     this._element = createHeadingBadgeElement(config);
     this._elementConfig = config;
+    this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
     if (this.hass) {
-      this._element.hass = this.hass;
+      this._element.hass = this._legacyHassStates.apply(this.hass);
     }
     this._element.addEventListener(
       "ll-upgrade",
       (ev: Event) => {
         ev.stopPropagation();
         if (this.hass) {
-          this._element!.hass = this.hass;
+          this._element!.hass = this._legacyHassStates.apply(this.hass);
         }
         fireEvent(this, "heading-badge-updated");
       },
@@ -125,7 +135,7 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
       if (changedProps.has("hass")) {
         try {
           if (this.hass) {
-            this._element.hass = this.hass;
+            this._element.hass = this._legacyHassStates.apply(this.hass);
           }
         } catch (_e: any) {
           this._element = undefined;

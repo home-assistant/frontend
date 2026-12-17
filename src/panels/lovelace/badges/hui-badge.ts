@@ -5,6 +5,8 @@ import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-svg-icon";
 import "../../../components/skeleton/ha-skeleton-overlay";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import { getConfigEntityId } from "../common/get-config-entity-id";
@@ -33,6 +35,17 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   private _elementConfig?: LovelaceBadgeConfig;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => {
+      try {
+        this._element!.hass = hass;
+      } catch (e: any) {
+        this._loadElement(createErrorBadgeConfig(e.message, null));
+      }
+    },
+  });
 
   public load() {
     if (!this.config) {
@@ -77,8 +90,9 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
   private _loadElement(config: LovelaceBadgeConfig) {
     this._element = createBadgeElement(config);
     this._elementConfig = config;
+    this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
     if (this.hass) {
-      this._element.hass = this.hass;
+      this._element.hass = this._legacyHassStates.apply(this.hass);
     }
     this._element.preview = this.preview;
     // Update element when the visibility of the badge changes, e.g. custom badge
@@ -91,7 +105,7 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
       (ev: Event) => {
         ev.stopPropagation();
         if (this.hass) {
-          this._element!.hass = this.hass;
+          this._element!.hass = this._legacyHassStates.apply(this.hass);
         }
         fireEvent(this, "badge-updated");
       },
@@ -167,7 +181,7 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
       if (changedProps.has("hass") || changedProps.has("preview")) {
         try {
           if (this.hass) {
-            this._element.hass = this.hass;
+            this._element.hass = this._legacyHassStates.apply(this.hass);
           }
           this._element.preview = this.preview;
         } catch (e: any) {

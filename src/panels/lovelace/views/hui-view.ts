@@ -21,6 +21,8 @@ import type {
 } from "../../../data/lovelace/config/view";
 import { normalizeViewConfig } from "../../../data/lovelace/config/normalize";
 import { isStrategyView } from "../../../data/lovelace/config/view";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import {
   childPanelReadyContext,
@@ -130,7 +132,7 @@ export class HUIView extends ReactiveElement {
         }
       });
 
-      this._layoutElement.hass = hass;
+      this._layoutElement.hass = this._legacyHassStates.apply(hass);
     }
     if (oldHass && hass) {
       this._strategyDependencies.hassUpdated(oldHass, hass);
@@ -154,6 +156,13 @@ export class HUIView extends ReactiveElement {
   private _initializeConfigRevision = 0;
 
   private _layoutElement?: LovelaceViewElement;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      this._layoutElement!.hass = hass;
+    },
+  });
 
   private _config?: LovelaceViewConfig;
 
@@ -474,6 +483,7 @@ export class HUIView extends ReactiveElement {
   }
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
     onRegenerate: () => this._debounceRefreshConfig(),
     regenerateOnLocalize: true,
   });
@@ -596,7 +606,7 @@ export class HUIView extends ReactiveElement {
     this._createCards(viewConfig);
     this._createSections(viewConfig);
     this._layoutElement!.isStrategy = isStrategy;
-    this._layoutElement!.hass = this.hass;
+    this._layoutElement!.hass = this._legacyHassStates.apply(this.hass);
     this._layoutElement!.narrow = this.narrow;
     this._layoutElement!.lovelace = this.lovelace;
     this._layoutElement!.index = this.index;
@@ -639,6 +649,7 @@ export class HUIView extends ReactiveElement {
   private _createLayoutElement(config: LovelaceViewConfig): void {
     this._layoutElement = createViewElement(config) as LovelaceViewElement;
     this._layoutElementType = config.type;
+    this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
     this._layoutElement.addEventListener(
       "ll-rebuild",
       (ev: Event) => {

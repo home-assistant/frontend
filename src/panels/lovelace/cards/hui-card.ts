@@ -6,6 +6,8 @@ import "../../../components/ha-svg-icon";
 import "../../../components/skeleton/ha-skeleton-overlay";
 import { skeletonKey } from "../../../components/skeleton/skeleton-sizes";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import { migrateLayoutToGridOptions } from "../common/compute-card-grid-size";
@@ -52,7 +54,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       return;
     }
     try {
-      this._element.hass = hass;
+      this._element.hass = this._legacyHassStates.apply(hass);
     } catch (e: any) {
       // eslint-disable-next-line no-console
       console.error(this.config?.type, e);
@@ -64,6 +66,19 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
   }
 
   private _elementConfig?: LovelaceCardConfig;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      try {
+        this._element!.hass = hass;
+      } catch (e: any) {
+        // eslint-disable-next-line no-console
+        console.error(this.config?.type, e);
+        this._loadElement({ type: "error" });
+      }
+    },
+  });
 
   public load() {
     if (!this.config) {
@@ -178,8 +193,9 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       this._element = createErrorCardElement(errorConfig);
     }
     this._elementConfig = config;
+    this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
     if (this.hass) {
-      this._element.hass = this.hass;
+      this._element.hass = this._legacyHassStates.apply(this.hass);
     }
     this._element.layout = this.layout;
     this._element.preview = this.preview;
@@ -195,7 +211,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       (ev: Event) => {
         ev.stopPropagation();
         if (this.hass) {
-          this._element!.hass = this.hass;
+          this._element!.hass = this._legacyHassStates.apply(this.hass);
         }
         fireEvent(this, "card-updated");
       },
