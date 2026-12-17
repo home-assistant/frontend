@@ -240,9 +240,11 @@ const createTranslations = async () => {
   // translation as a failsafe for untranslated strings, and merges all parent
   // tags into one file for each specific subtag
   //
-  // TODO: This is a naive interpretation of BCP47 that should be improved.
-  //       Will be OK for now as long as we don't have anything more complicated
-  // than a base translation + region.
+  // Every prefix of the tag is merged, so a script subtag falls back to its
+  // base language even when that uses a different script: sr-Latn falls back
+  // to Cyrillic sr. That's only fine while sr-Latn has every key sr has. If it
+  // lacks one, Latin Serbian shows that string in Cyrillic. zh-Hans and
+  // zh-Hant have no zh file, so they fall back to English.
   const masterStream = gulp
     .src(`${workDir}/en.json`)
     .pipe(new PassThrough({ objectMode: true }));
