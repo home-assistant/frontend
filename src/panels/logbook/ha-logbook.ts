@@ -258,39 +258,37 @@ export class HaLogbook extends LitElement {
       maxEntries ? entries.slice(0, maxEntries) : entries
   );
 
-  private _filterEntriesByCause = memoizeOne(
-    (
-      entries: LogbookEntry[] | undefined,
-      causeFilter: string[] | undefined,
-      userIdToName: Record<string, string>,
-      systemUserIds: Set<string>,
-      personUserIds: Set<string>,
-      hub: EntityStatesHub | undefined,
-      registries: ContextType<typeof registriesContext> | undefined,
-      localize: LocalizeFunc
-    ): LogbookEntry[] | undefined => {
-      if (!entries || !causeFilter?.length || !hub || !registries) {
-        return entries;
-      }
-      const causes = new Set(causeFilter);
-      return entries.filter((entry) =>
-        causes.has(
-          computeLogbookCauseKey(
-            entry,
-            computeRowCause(
-              hub.states,
-              registries,
-              localize,
-              entry,
-              userIdToName,
-              systemUserIds
-            ),
-            personUserIds
-          )
-        )
-      );
+  private _filterEntriesByCause(
+    entries: LogbookEntry[] | undefined,
+    causeFilter: string[] | undefined,
+    userIdToName: Record<string, string>,
+    systemUserIds: Set<string>,
+    personUserIds: Set<string>,
+    hub: EntityStatesHub | undefined,
+    registries: ContextType<typeof registriesContext> | undefined,
+    localize: LocalizeFunc
+  ): LogbookEntry[] | undefined {
+    if (!entries || !causeFilter?.length || !hub || !registries) {
+      return entries;
     }
-  );
+    const causes = new Set(causeFilter);
+    return entries.filter((entry) =>
+      causes.has(
+        computeLogbookCauseKey(
+          entry,
+          computeRowCause(
+            hub.states,
+            registries,
+            localize,
+            entry,
+            userIdToName,
+            systemUserIds
+          ),
+          personUserIds
+        )
+      )
+    );
+  }
 
   public async refresh(force = false) {
     if (!force && (this._unsubLogbook || this._logbookEntries === undefined)) {

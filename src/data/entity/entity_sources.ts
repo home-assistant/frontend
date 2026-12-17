@@ -19,6 +19,8 @@ export const fetchEntitySourcesWithCache = (
     cache = {};
     caches.set(callWS, cache);
   }
+  const stateCount =
+    states instanceof Map ? states.size : Object.keys(states).length;
   return timeCachePromiseFunc(
     "_entitySources",
     // cache for 30 seconds
@@ -26,7 +28,7 @@ export const fetchEntitySourcesWithCache = (
     () => callWS<EntitySources>({ type: "entity/source" }),
     // We base the cache on number of states. If number of states
     // changes we force a refresh
-    () => (states instanceof Map ? states.size : Object.keys(states).length),
+    () => stateCount,
     cache
   );
 };
