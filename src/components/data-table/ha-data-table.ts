@@ -480,6 +480,17 @@ export class HaDataTable extends LitElement {
       return;
     }
 
+    // A column hidden or made fixed mid-drag takes its handle away without
+    // ending the drag, which ends here unsaved
+    if (
+      this._dragStart &&
+      !this._headerCell(this._dragStart.key)?.querySelector(".resize-handle")
+    ) {
+      this._dragStart = undefined;
+      this._liveWidth = undefined;
+      this._guideKey = undefined;
+    }
+
     if (this._resizable && this._headingsChanged) {
       this._headingsChanged = false;
       this._measureHeadings();
