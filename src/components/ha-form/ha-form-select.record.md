@@ -50,7 +50,7 @@ Wraps `ha-selector-select`. The field `ha-form` renders for a `select` schema.
 
 **States** `[review]`
 
-- `state.1` Required: valid only with a value.
+- `state.1` Required: valid only with a value. `0` is a value; `undefined`, `null` and `""` are empty.
 - `state.2` Disabled is passed to the select.
 
 **Behaviour** `[review]`

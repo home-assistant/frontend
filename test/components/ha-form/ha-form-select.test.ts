@@ -3,7 +3,10 @@ import {
   getSelectOptions,
   matchSelectOptionValue,
 } from "../../../src/components/ha-form/ha-form-select";
-import type { HaFormSelectSchema } from "../../../src/components/ha-form/types";
+import type {
+  HaFormSelectData,
+  HaFormSelectSchema,
+} from "../../../src/components/ha-form/types";
 
 // The backend can send non-string option values (e.g. integers from a vol.In
 // schema) even though the type declares strings, so cast in the test.
@@ -64,4 +67,37 @@ describe("matchSelectOptionValue", () => {
     const options = asOptions([["a", "A"]]);
     expect(matchSelectOptionValue(options, "missing")).toBe("missing");
   });
+});
+
+describe("reportValidity", () => {
+  const createSelect = (required: boolean, data: unknown) => {
+    const element = document.createElement("ha-form-select");
+    element.schema = {
+      type: "select",
+      name: "level",
+      required,
+      options: asOptions([
+        [0, "Zero"],
+        [1, "One"],
+        ["auto", "Auto"],
+      ]),
+    };
+    element.data = data as HaFormSelectData;
+    return element;
+  };
+
+  it.each([0, 1, "auto"])("accepts %j for a required field", (data) => {
+    expect(createSelect(true, data).reportValidity()).toBe(true);
+  });
+
+  it.each([undefined, null, ""])("rejects %j for a required field", (data) => {
+    expect(createSelect(true, data).reportValidity()).toBe(false);
+  });
+
+  it.each([undefined, null, "", 0])(
+    "accepts %j for an optional field",
+    (data) => {
+      expect(createSelect(false, data).reportValidity()).toBe(true);
+    }
+  );
 });
