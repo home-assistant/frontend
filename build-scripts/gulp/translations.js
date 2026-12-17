@@ -242,9 +242,8 @@ const createTranslations = async () => {
   //
   // Every prefix of the tag is merged, so a script subtag falls back to its
   // base language even when that uses a different script: sr-Latn falls back
-  // to Cyrillic sr. That's only fine while sr-Latn has every key sr has. If it
-  // lacks one, Latin Serbian shows that string in Cyrillic. zh-Hans and
-  // zh-Hant have no zh file, so they fall back to English.
+  // to Cyrillic sr. A key missing from a script subtag then shows in the base
+  // language's script.
   const masterStream = gulp
     .src(`${workDir}/en.json`)
     .pipe(new PassThrough({ objectMode: true }));
