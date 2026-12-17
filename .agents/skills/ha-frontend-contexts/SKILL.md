@@ -89,6 +89,8 @@ Use `consumeStates` when the component needs every entity matching a predicate, 
 private _configurators: HassEntityStates = {};
 ```
 
+Components that evaluate conditions read states through `ConditionStateReadsController` (`src/common/condition/subscribe-state-reads.ts`). It updates the host only for the entities in its `ConditionStateReads`, plus every person and zone for a `location` condition, and passes `hub.states` to the condition checks. Shared helpers such as `checkConditionsMet`, `resolveEntityIDs` and `generateEntityFilter` take an `EntityStatesLookup`, so they accept the hub's live `Map` as well as a `hass.states` record. The map changes in place, so never memoize on its identity.
+
 For a single field from a grouped context, pass `transform` to `@consume`. Its input type comes from the context:
 
 ```ts
