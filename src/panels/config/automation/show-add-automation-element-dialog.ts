@@ -69,7 +69,6 @@ export const showAddAutomationElementDialog = (
     dialogImport: loadDialog,
     dialogParams,
     addHistory:
-      !!dialogParams.target ||
       params.get(ADD_AUTOMATION_ELEMENT_QUERY_PARAM) !== dialogParams.type,
   });
 };
