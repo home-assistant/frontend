@@ -2,7 +2,6 @@ import type {
   Connection,
   HassConfig,
   HassEntityState,
-  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
@@ -25,9 +24,9 @@ import {
   configContext,
   connectionContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
 import {
@@ -43,6 +42,7 @@ import {
   isExternalStatistic,
 } from "../../../data/recorder";
 import type { FrontendLocaleData } from "../../../data/translation";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type {
   HomeAssistant,
   HomeAssistantApi,
@@ -129,20 +129,11 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: StatisticCardConfig;
 
-  private _states?: HassEntityStates;
+  // Only read to create the energy collection, so it never rerenders the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
-  // Only for the energy collection; flips once to retry its subscription
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiStatisticCard, states) {
-      this._states = states;
-      return !!states;
-    },
-  })
-  // @ts-ignore update trigger only, its value is never read
-  private _hasStates = false;
+  private _unsubHubReady?: UnsubscribeFunc;
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
@@ -237,16 +228,29 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
       !this._connection ||
       !this._api ||
       !this._entities ||
-      !this._states ||
+      !this._hub ||
       !this._locale ||
       !this._hassConfig
     ) {
       return;
     }
+    const hub = this._hub;
+    if (!hub.ready) {
+      this._unsubHubReady ??= hub.subscribe(() => {
+        if (hub.ready) {
+          this._stopWaitingForHub();
+          if (this._useEnergyDateSelect()) {
+            this._subscribeEnergy();
+          }
+        }
+      });
+      return;
+    }
+    this._stopWaitingForHub();
     this._energySub = getEnergyDataCollection(this._connection, {
       callWS: this._api.callWS,
       entities: this._entities,
-      states: this._states,
+      states: hub.states,
       locale: this._locale,
       config: this._hassConfig,
       panelUrl: this._ui?.panelUrl ?? "",
@@ -271,7 +275,13 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     });
   }
 
+  private _stopWaitingForHub() {
+    this._unsubHubReady?.();
+    this._unsubHubReady = undefined;
+  }
+
   private _unsubscribeEnergy() {
+    this._stopWaitingForHub();
     if (this._energySub) {
       this._energySub();
       this._energySub = undefined;
