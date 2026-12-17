@@ -65,7 +65,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 
 - `behaviour.1` Without a stored order, dashboards come first, then built-in panels in a fixed order, then the rest by name.
 - `behaviour.2` Tooltips are only shown when not always expanded, and not on mobile.
-- `behaviour.3` The update count is recalculated at most every few seconds.
+- `behaviour.3` The update count is recalculated when an `update.*` entity state or the entity registry changes.
 - `behaviour.4` Transitions are cut short when reduced motion is asked for.
 
 **Content** `[review]`
@@ -80,7 +80,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 **Integration** `[review]`
 
 - `integration.1` Uses the action handler directive from `src/panels/lovelace/`.
-- `integration.2` Uses the legacy `hass` property instead of context.
+- `integration.2` Keeps the legacy `hass` property for compatibility, while reading `update.*` entity states from the entity states hub through `consumeStates`.
 - `integration.3` Reads the panel order from user data, with older `localStorage` values as fallback.
 
 ### Ruled out
