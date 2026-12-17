@@ -87,7 +87,8 @@ export const fullCalendarStyles = [
       text-transform: uppercase;
     }
 
-    /* Margins instead of flex gap, which needs Chrome 84. Use gap when the
+    /* Margins instead of flex gap, which needs Chrome 84. Safari (14.1) and
+       Firefox (63) have it below their [legacy] floors. Use gap when the
        [legacy] Chrome floor is 84. */
     .ha-fc-list-event {
       gap: 0;

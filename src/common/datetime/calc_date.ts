@@ -69,8 +69,9 @@ export const shiftToServerTimeZone = (
     date.getMilliseconds(),
     config.time_zone
   ).getTime();
-  // TZDate is invalid where Intl lacks "longOffset" (Chrome before 95).
-  // Remove when the [legacy] Chrome floor is 95.
+  // TZDate is invalid where Intl lacks "longOffset": Chrome before 95. Safari
+  // (15.4) and Firefox (91) have it at their [legacy] floors. Remove when the
+  // [legacy] Chrome floor is 95.
   return Number.isNaN(shifted) ? date : new Date(shifted);
 };
 
