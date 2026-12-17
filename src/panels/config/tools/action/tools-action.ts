@@ -1,6 +1,5 @@
 import type { ContextType } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
-import type { HassService } from "home-assistant-js-websocket";
 import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import { dump, JSON_SCHEMA, load } from "js-yaml";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
@@ -45,15 +44,15 @@ import {
   internationalizationContext,
   servicesContext,
 } from "../../../../data/context";
+import { getHiddenFieldKeys } from "../../../../data/field_visibility";
 import { forwardHaptic } from "../../../../data/haptics";
 import type { Action, ServiceAction } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
 import {
   callExecuteScript,
-  getServiceFieldDefaults,
-  getServiceFieldVisibility,
-  getServiceHiddenFields,
+  getServiceFlatFields,
   serviceCallWillDisconnect,
+  type ServiceField,
 } from "../../../../data/service";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant, ToggleButton } from "../../../../types";
@@ -430,10 +429,8 @@ class HaPanelDevAction extends MatchMinHeightMixin(
 
   private _validateServiceData = (
     serviceData: ServiceAction | undefined,
-    fields,
+    fields: (ServiceField & { key: string })[],
     target,
-    visibility: ReturnType<typeof getServiceFieldVisibility>,
-    defaults: ReturnType<typeof getServiceFieldDefaults>,
     yamlMode: boolean,
     localize: LocalizeFunc
   ): string | undefined => {
@@ -454,7 +451,10 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       typeof serviceData.data === "string" && isTemplate(serviceData.data);
     const hidden = dataIsTemplate
       ? new Set<string>()
-      : getServiceHiddenFields(visibility, defaults, serviceData.data);
+      : getHiddenFieldKeys(
+          fields.map((field) => [field.key, field]),
+          serviceData.data
+        );
     if (
       target &&
       !dataIsTemplate &&
@@ -489,48 +489,25 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       domainService: string | undefined
     ): {
       target: boolean;
-      fields: any[];
-      visibility: ReturnType<typeof getServiceFieldVisibility>;
-      defaults: ReturnType<typeof getServiceFieldDefaults>;
+      fields: (ServiceField & { key: string })[];
     } => {
       if (!serviceDomains || !domainService) {
-        return { target: false, fields: [], visibility: [], defaults: {} };
+        return { target: false, fields: [] };
       }
       const domain = computeDomain(domainService);
       const service = computeObjectId(domainService);
       if (!(domain in serviceDomains)) {
-        return { target: false, fields: [], visibility: [], defaults: {} };
+        return { target: false, fields: [] };
       }
       if (!(service in serviceDomains[domain])) {
-        return { target: false, fields: [], visibility: [], defaults: {} };
+        return { target: false, fields: [] };
       }
       const target = "target" in serviceDomains[domain][service];
-      const fields = serviceDomains[domain][service].fields;
-      const result: (HassService["fields"] & { key: string })[] = [];
+      const fields = getServiceFlatFields(
+        serviceDomains[domain][service].fields
+      ).map(([key, field]) => ({ ...field, key }));
 
-      // TODO: replace any by proper type when updated in home-assistant-js-websocket
-      const getFields = (flds: any) => {
-        Object.keys(flds).forEach((field) => {
-          const fieldData = flds[field];
-          if (fieldData.fields) {
-            getFields(fieldData.fields);
-          } else {
-            result.push({
-              key: field,
-              ...fieldData,
-            });
-          }
-        });
-      };
-
-      getFields(fields);
-
-      return {
-        target,
-        fields: result,
-        visibility: getServiceFieldVisibility(fields),
-        defaults: getServiceFieldDefaults(fields),
-      };
+      return { target, fields };
     }
   );
 
@@ -546,7 +523,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       return;
     }
 
-    const { target, fields, visibility, defaults } = this._fields(
+    const { target, fields } = this._fields(
       this._services,
       this._serviceData?.action
     );
@@ -555,8 +532,6 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       this._serviceData,
       fields,
       target,
-      visibility,
-      defaults,
       this._yamlMode,
       this._i18n.localize
     );
@@ -757,7 +732,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       if (field.example) {
         let value: any;
         try {
-          value = load(field.example, { schema: JSON_SCHEMA });
+          value = load(String(field.example), { schema: JSON_SCHEMA });
         } catch (_err: any) {
           value =
             this._i18n.localize(
