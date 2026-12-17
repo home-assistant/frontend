@@ -45,6 +45,7 @@ export const stopSession = () => {
     return;
   }
   session.pc.close();
+  session.video.srcObject = null;
   session.video.remove();
   session = undefined;
   setMediaPlayerHidden(false);
@@ -70,7 +71,20 @@ const startSession = async (
     stopSession();
   };
 
-  const pc = new RTCPeerConnection(configuration);
+  let pc: RTCPeerConnection;
+  try {
+    pc = new RTCPeerConnection(configuration);
+  } catch (err) {
+    send({ type: "failed", reason: errorReason(err) });
+    return;
+  }
+
+  // Core starts a camera straight away when the app is already playing media.
+  const playerManager = castContext.getPlayerManager();
+  if (playerManager.getPlayerState() !== "IDLE") {
+    playerManager.stop();
+  }
+
   // Created per session and appended last, so the framework never picks it as
   // the media element for the HLS flow.
   const video = document.createElement("video");
@@ -87,9 +101,15 @@ const startSession = async (
   onSessionChange?.();
 
   pc.ontrack = (ev) => stream.addTrack(ev.track);
-  video.addEventListener("loadeddata", () => send({ type: "playing" }), {
-    once: true,
-  });
+  video.addEventListener(
+    "loadeddata",
+    () => {
+      if (session === current) {
+        send({ type: "playing" });
+      }
+    },
+    { once: true }
+  );
 
   const onStateChange = () => {
     const reason =
@@ -162,8 +182,18 @@ export const setupWebRtc = (onChange: () => void) => {
           type: "answer",
           sdp: msg.answer,
         });
-      } else if (msg.type === "candidate") {
-        await current.pc.addIceCandidate(msg.candidate);
+      } else if (msg.type === "candidate" && msg.candidate) {
+        const { candidate } = msg;
+        // One of sdpMid and sdpMLineIndex is required, and the backend doesn't
+        // always send them. A rejected candidate is not fatal: a dead
+        // connection reports itself through its state.
+        await current.pc
+          .addIceCandidate(
+            candidate.sdpMid || candidate.sdpMLineIndex != null
+              ? candidate
+              : { ...candidate, sdpMid: "0" }
+          )
+          .catch(() => undefined);
       } else if (msg.type === "error") {
         stopSession();
       }
