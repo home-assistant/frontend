@@ -102,6 +102,7 @@ export class AssistPref extends LitElement {
   @consume({ context: configContext, subscribe: true })
   private _hassConfig!: HomeAssistantConfig;
 
+  @state()
   @consume({ context: entitiesContext, subscribe: true })
   private _entities?: HomeAssistant["entities"];
 
