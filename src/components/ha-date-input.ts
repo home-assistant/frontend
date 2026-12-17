@@ -134,6 +134,9 @@ export class HaDateInput extends LitElement {
       min-width: 0px;
     }
     ha-input::part(wa-label) {
+      display: block;
+      box-sizing: border-box;
+      max-width: 100%;
       padding-inline-end: calc(var(--end-slot-width, 0px) + var(--ha-space-4));
       white-space: nowrap;
       overflow: hidden;
