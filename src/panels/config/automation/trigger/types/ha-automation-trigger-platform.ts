@@ -548,10 +548,15 @@ export class HaPlatformTrigger extends LitElement {
       }
 
       const [behaviorFieldName, behaviorField] = behaviorFieldEntry;
+      const hiddenFields = this._hiddenFields(
+        this.description?.fields,
+        this.trigger?.options
+      );
       if (
         this.trigger?.target &&
         this._resolvedTargetEntityCount > 1 &&
-        this.trigger.options?.[behaviorFieldName] === undefined
+        this.trigger.options?.[behaviorFieldName] === undefined &&
+        !hiddenFields.has(behaviorFieldName)
       ) {
         const behaviorDefault = behaviorField.default;
         if (behaviorDefault !== undefined) {

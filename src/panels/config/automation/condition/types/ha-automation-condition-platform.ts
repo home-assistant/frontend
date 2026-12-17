@@ -561,10 +561,15 @@ export class HaPlatformCondition extends LitElement {
       }
 
       const [behaviorFieldName, behaviorField] = behaviorFieldEntry;
+      const hiddenFields = this._hiddenFields(
+        this.description?.fields,
+        this.condition?.options
+      );
       if (
         this.condition?.target &&
         this._resolvedTargetEntityCount > 1 &&
-        this.condition.options?.[behaviorFieldName] === undefined
+        this.condition.options?.[behaviorFieldName] === undefined &&
+        !hiddenFields.has(behaviorFieldName)
       ) {
         const behaviorDefault = behaviorField.default;
         if (behaviorDefault !== undefined) {
