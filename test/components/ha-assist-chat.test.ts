@@ -3,6 +3,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -32,6 +33,28 @@ vi.mock("../../src/util/common-translation", () => ({
 
 // jsdom has no Worker, which the markdown renderer needs.
 vi.mock("../../src/components/ha-markdown", () => ({}));
+
+const { runAssistPipeline, showAlertDialog } = vi.hoisted(() => ({
+  runAssistPipeline: vi.fn(),
+  showAlertDialog: vi.fn(),
+}));
+
+vi.mock("../../src/data/assist_pipeline", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  runAssistPipeline,
+}));
+
+vi.mock("../../src/dialogs/generic/show-dialog-box", () => ({
+  showAlertDialog,
+}));
+
+vi.mock("../../src/util/audio-recorder", () => ({
+  AudioRecorder: class {
+    public start = async () => undefined;
+
+    public stop = async () => undefined;
+  },
+}));
 
 describe("initialPromptToSubmit", () => {
   it("returns a trimmed prompt when submission is requested", () => {
@@ -177,5 +200,93 @@ describe("ha-assist-chat scrolling", () => {
     const messages = el.shadowRoot!.querySelectorAll(".message");
     expect(messages).toHaveLength(3);
     expect([...messages].indexOf(scrolled[scrolled.length - 1])).toBe(2);
+  });
+});
+
+describe("ha-assist-chat spoken response errors", () => {
+  class FakeAudio extends EventTarget {
+    public play = vi.fn();
+
+    public pause = vi.fn();
+
+    public removeAttribute = vi.fn();
+  }
+
+  const runStart = {
+    type: "run-start",
+    data: {
+      runner_data: { stt_binary_handler_id: 1 },
+      tts_output: { url: "/speech.mp3" },
+    },
+  };
+  const ttsStart = { type: "tts-start", data: {} };
+  const streamStart = {
+    type: "intent-progress",
+    data: { tts_start_streaming: true },
+  };
+  const textDelta = {
+    type: "intent-progress",
+    data: { chat_log_delta: { role: "assistant" } },
+  };
+  const error = { type: "error", data: { message: "No text recognized" } };
+  const runEnd = { type: "run-end", data: null };
+  const audioError = "audio-error";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["the run fails", [runStart, error, audioError], 0],
+    ["the run has no response", [runStart, textDelta, audioError, runEnd], 0],
+    [
+      "the run fails during speech",
+      [runStart, streamStart, error, audioError],
+      0,
+    ],
+    ["the audio fails during speech", [runStart, ttsStart, audioError], 1],
+    ["the audio fails while streaming", [runStart, streamStart, audioError], 1],
+    [
+      "the audio fails before speech",
+      [runStart, audioError, streamStart, ttsStart],
+      1,
+    ],
+  ])("when %s", async (_name, steps, expectedAlerts) => {
+    const audios: FakeAudio[] = [];
+    vi.stubGlobal(
+      "Audio",
+      class extends FakeAudio {
+        constructor() {
+          super();
+          audios.push(this);
+        }
+      }
+    );
+    let send: (event: unknown) => void;
+    runAssistPipeline.mockImplementation(async (_connection, callback) => {
+      send = callback;
+      return vi.fn();
+    });
+    const el = document.createElement("ha-assist-chat") as any;
+    Object.assign(el, {
+      _connection: { connection: {}, hassUrl: (url: string) => url },
+      _localize: { localize: (key: string) => key },
+      _conversation: [],
+    });
+    await el._startListening();
+
+    for (const step of steps) {
+      if (step === audioError) {
+        audios[0].dispatchEvent(new Event("error"));
+      } else {
+        send!(step);
+      }
+    }
+
+    expect(showAlertDialog).toHaveBeenCalledTimes(expectedAlerts);
   });
 });
