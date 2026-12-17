@@ -297,6 +297,29 @@ const templateCallRe = (
       .join("")}$`
   );
 
+// The exact keys a template names, when every substitution is a known literal,
+// such as `ui.x.${on ? "stop" : "start"}`. Undefined when one is open or the
+// keys would run past maxKeys.
+const expandTemplateKeys = (
+  relPath: string,
+  parts: TemplatePart[],
+  maxKeys = 64
+): string[] | undefined => {
+  let keys = [""];
+
+  for (const part of parts) {
+    const options = "dynamic" in part ? part.values : [part.literal];
+
+    if (!options?.length || keys.length * options.length > maxKeys) {
+      return undefined;
+    }
+
+    keys = keys.flatMap((key) => options.map((option) => `${key}${option}`));
+  }
+
+  return [...new Set(keys.map((key) => normalizeCallKey(relPath, key)))];
+};
+
 const lineAt = (s: string, idx: number) => s.slice(0, idx).split("\n").length;
 
 const snippetAt = (s: string, idx: number) => {
@@ -376,16 +399,33 @@ export function loadTsIndex(
         const keyPrefix = keyPrefixFor(file, node.head.text);
 
         if (keyPrefix !== undefined) {
+          const headText = `${keyPrefix}${node.head.text}`;
+
           const chunks = [
-            `${keyPrefix}${node.head.text}`,
+            headText,
             ...node.templateSpans.map((span) => span.literal.text),
           ];
+
+          const pattern = [
+            escapeRe(headText),
+            ...node.templateSpans.map((span) => {
+              const vals = ts.isTemplateExpression(node)
+                ? literalValues(span.expression)
+                : undefined;
+
+              const hole = vals?.length
+                ? `(?:${vals.map(escapeRe).join("|")})`
+                : "[^\\s]+";
+
+              return `${hole}${escapeRe(span.literal.text)}`;
+            }),
+          ].join("");
 
           const start = node.getStart(sf);
 
           dynamicTemplates.push({
-            re: new RegExp(`^${chunks.map(escapeRe).join("[^\\s]+")}$`),
-            prefix: chunks[0],
+            re: new RegExp(`^${pattern}$`),
+            prefix: headText,
             specificity: chunks.reduce((sum, c) => sum + c.length, 0),
             file,
             line: lineAt(content, start),
@@ -1151,16 +1191,16 @@ function cmdCheckDiff(
     const landingShort = landingShortKey(key, parsed.topNamespaces);
     const sharedShort = landingShort?.shared ? landingShort.short : undefined;
 
+    // Closed templates, such as `ui.x.${on ? "stop" : "start"}`, name their
+    // keys exactly, so removed keys look for them too.
     const templateFiles = new Set(
-      includeTemplates
-        ? tsIndex.dynamicTemplates
-            .filter(
-              (tpl) =>
-                tpl.re?.test(key) ||
-                (sharedShort !== undefined && tpl.re?.test(sharedShort))
-            )
-            .map((tpl) => tpl.file)
-        : []
+      tsIndex.dynamicTemplates
+        .filter(
+          (tpl) =>
+            tpl.re?.test(key) ||
+            (sharedShort !== undefined && tpl.re?.test(sharedShort))
+        )
+        .map((tpl) => tpl.file)
     );
 
     const matches: { relPath: string; call: LocalizeCall }[] = [];
@@ -1201,11 +1241,24 @@ function cmdCheckDiff(
           continue;
         }
 
+        if (!call.templateParts) {
+          continue;
+        }
+
+        const expanded = expandTemplateKeys(file.relPath, call.templateParts);
+
+        if (expanded) {
+          if (callKeys.some((k) => expanded.includes(k))) {
+            matches.push({ relPath: file.relPath, call });
+          }
+
+          continue;
+        }
+
         // A template without a literal head, such as `${base}.name`, could
         // be any key, so it can't be tied to this one.
         if (
           !includeTemplates ||
-          !call.templateParts ||
           !("literal" in call.templateParts[0]) ||
           !call.templateParts[0].literal
         ) {
@@ -1365,9 +1418,17 @@ function cmdCheckDiff(
   const allKeys = [...parsed.leaves.keys()];
   const checkedSites = new Set<string>();
 
+  const placeholdersOf = (leaf: EnLeaf) =>
+    extractPlaceholders(
+      resolveLokaliseValue(leaf.value, parsed.leaves).resolved
+    );
+
+  // allowed: what the call may pass besides expected, or null to leave extra
+  // arguments to another key's check.
   const placeholderMismatch = (
     call: LocalizeCall,
-    expected: string[]
+    expected: string[],
+    allowed: ReadonlySet<string> | null = new Set(expected)
   ): string | undefined => {
     const required = expected.filter((p) => !AUTO_PLACEHOLDERS.has(p));
 
@@ -1380,12 +1441,12 @@ function cmdCheckDiff(
     }
 
     const passed = new Set(call.passedKeys);
-    const expSet = new Set(expected);
     const missing = required.filter((p) => !passed.has(p));
 
-    const extra = call.fromConditional
-      ? []
-      : call.passedKeys.filter((p) => !expSet.has(p));
+    const extra =
+      call.fromConditional || !allowed
+        ? []
+        : call.passedKeys.filter((p) => !allowed.has(p));
 
     if (!missing.length && !extra.length) {
       return undefined;
@@ -1403,7 +1464,8 @@ function cmdCheckDiff(
     rel: string,
     call: LocalizeCall,
     key: string,
-    leaf: EnLeaf
+    leaf: EnLeaf,
+    allowed?: ReadonlySet<string> | null
   ): void => {
     const id = `${rel}:${call.line}:${key}`;
 
@@ -1413,17 +1475,25 @@ function cmdCheckDiff(
 
     checkedSites.add(id);
 
-    const mismatch = placeholderMismatch(
-      call,
-      extractPlaceholders(
-        resolveLokaliseValue(leaf.value, parsed.leaves).resolved
-      )
-    );
+    const mismatch = placeholderMismatch(call, placeholdersOf(leaf), allowed);
 
     if (mismatch) {
       findings.push(
         `placeholder mismatch at ${rel}:${call.line} (${key}): ${mismatch}`
       );
+    }
+  };
+
+  const reportMissingKey = (rel: string, call: LocalizeCall, key: string) => {
+    if (call.localWrapper && !parsed.topNamespaces.has(key.split(".")[0])) {
+      return;
+    }
+
+    const siteId = `${rel}:${call.line}:${key}`;
+
+    if (!reportedMissing.has(siteId)) {
+      reportedMissing.add(siteId);
+      findings.push(`missing translation key in ${rel}:${call.line}: ${key}`);
     }
   };
 
@@ -1456,47 +1526,71 @@ function cmdCheckDiff(
         const leaf = parsed.leaves.get(resolvedKey);
 
         if (!leaf) {
-          if (
-            !call.localWrapper ||
-            parsed.topNamespaces.has(resolvedKey.split(".")[0])
-          ) {
-            const siteId = `${rel}:${call.line}:${resolvedKey}`;
-
-            if (!reportedMissing.has(siteId)) {
-              reportedMissing.add(siteId);
-              findings.push(
-                `missing translation key in ${rel}:${call.line}: ${resolvedKey}`
-              );
-            }
-          }
-
+          reportMissingKey(rel, call, resolvedKey);
           continue;
         }
 
         checkPh(rel, call, resolvedKey, leaf);
       } else if (call.templateParts) {
-        const firstLit =
-          "literal" in call.templateParts[0]
-            ? call.templateParts[0].literal
-            : "";
+        const expanded = expandTemplateKeys(rel, call.templateParts);
 
-        if (
-          !firstLit ||
-          firstLit.startsWith("component.") ||
-          (call.localWrapper &&
-            !parsed.topNamespaces.has(
-              normalizeCallKey(rel, firstLit).split(".")[0]
-            ))
-        ) {
+        if (!expanded) {
+          const firstLit =
+            "literal" in call.templateParts[0]
+              ? call.templateParts[0].literal
+              : "";
+
+          if (
+            !firstLit ||
+            firstLit.startsWith("component.") ||
+            (call.localWrapper &&
+              !parsed.topNamespaces.has(
+                normalizeCallKey(rel, firstLit).split(".")[0]
+              ))
+          ) {
+            continue;
+          }
+
+          const re = templateCallRe(rel, call.templateParts);
+
+          if (!allKeys.some((k) => re.test(k))) {
+            findings.push(
+              `dynamic key matches 0 keys in en.json at ${rel}:${call.line}: ${call.rawKey}`
+            );
+          }
+
           continue;
         }
 
-        const re = templateCallRe(rel, call.templateParts);
+        const found: [string, EnLeaf][] = [];
 
-        if (!allKeys.some((k) => re.test(k))) {
-          findings.push(
-            `dynamic key matches 0 keys in en.json at ${rel}:${call.line}: ${call.rawKey}`
-          );
+        for (const key of expanded) {
+          const leaf = parsed.leaves.get(key);
+
+          if (leaf) {
+            found.push([key, leaf]);
+          } else if (!key.startsWith("component.")) {
+            reportMissingKey(rel, call, key);
+          }
+        }
+
+        // The arguments serve every key, so one passed for any of them is
+        // expected, and the first unchecked key reports the rest once. Skip
+        // extras when any alternative is missing, as it may own them.
+        let allowed: Set<string> | null =
+          found.length === expanded.length
+            ? new Set(found.flatMap(([, leaf]) => placeholdersOf(leaf)))
+            : null;
+
+        for (const [key, leaf] of found) {
+          const siteId = `${rel}:${call.line}:${key}`;
+
+          if (checkedSites.has(siteId)) {
+            continue;
+          }
+
+          checkPh(rel, call, key, leaf, allowed);
+          allowed = null;
         }
       }
     }
