@@ -258,14 +258,41 @@ describe("applyServiceFieldVisibility", () => {
     });
   });
 
-  it("gives required fields that show again their default", () => {
+  it("gives fields that show again their default", () => {
     expect(
       applyServiceFieldVisibility(
         playbackFields,
         { until_end: true },
         { until_end: false }
       )
-    ).toEqual({ data: { until_end: false, loop: false }, hidden: new Set() });
+    ).toEqual({
+      data: { until_end: false, duration: { seconds: 10 }, loop: false },
+      hidden: new Set(),
+    });
+  });
+
+  it("keeps the value of a field that stays visible", () => {
+    const fields = {
+      a: { selector: { boolean: {} } },
+      m: {
+        required: true,
+        selector: { boolean: {} },
+        visible: { field: "a", value: true },
+      },
+      x: {
+        selector: { number: {} },
+        visible: {
+          condition: "or",
+          conditions: [
+            { field: "a", value: false },
+            { field: "m", value: false },
+          ],
+        },
+      },
+    } as unknown as HassService["fields"];
+    expect(
+      applyServiceFieldVisibility(fields, { a: false, x: 5 }, { a: true, x: 5 })
+    ).toEqual({ data: { a: true, m: false, x: 5 }, hidden: new Set() });
   });
 
   it("gives defaults to fields shown by a restored default", () => {

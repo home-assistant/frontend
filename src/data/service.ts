@@ -114,6 +114,13 @@ export const getServiceFieldDefaults = (
   for (const [key, field] of getServiceFlatFields(fields)) {
     if (field.default !== undefined) {
       defaults[key] = field.default as HaFormDataContainer[string];
+    } else if (
+      field.required &&
+      field.selector &&
+      "boolean" in field.selector
+    ) {
+      // fillFieldDefaults sets these to false, evaluate them the same way
+      defaults[key] = false;
     }
   }
   return defaults;
@@ -181,8 +188,8 @@ export const fillServiceFieldDefaults = (
   return { values, changed: !deepEqual(values, data) };
 };
 
-// Hidden fields lose their value, and required fields that show again get
-// their default back.
+// Hidden fields lose their value, and fields that show again get their default
+// back, like in a new action.
 export const applyServiceFieldVisibility = (
   fields: HassService["fields"],
   oldData: ServiceData | undefined,
@@ -201,8 +208,7 @@ export const applyServiceFieldVisibility = (
     const next = fillFieldDefaults(
       visibleData,
       flatFields.filter(([key]) => wasHidden.has(key) && !hidden.has(key)),
-      true,
-      (field) => !field.required
+      true
     ).values;
     if (deepEqual(next, current)) {
       return { data: next, hidden };

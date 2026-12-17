@@ -73,7 +73,7 @@ Built on `LitElement`. Edits an action call: the action, its target and its data
 - `behaviour.4` In narrow mode, fields stack below their name, except switches. Target-like selectors always stack.
 - `behaviour.5` Errors for fields that aren't shown are listed at the end with the field key.
 - `behaviour.6` A field or section can have a `visible` condition. It is hidden when the condition does not match. If the condition reads a field that holds a template, the field stays visible.
-- `behaviour.7` When the user changes a field, the values of hidden fields are removed. A required field that shows again gets its default value back.
+- `behaviour.7` When the user changes a field, the values of hidden fields are removed. A field that shows again gets its default value back, like in a new action.
 
 **Content** `[review]`
 
