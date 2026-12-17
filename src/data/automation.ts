@@ -3,6 +3,7 @@ import type {
   HassEntityStateAttributeBase,
   HassEntityStateBase,
 } from "home-assistant-js-websocket";
+import type { HaDurationData } from "../components/ha-duration-input";
 import { ensureArray } from "../common/array/ensure-array";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import { applyDurationSign } from "../common/datetime/normalize_duration";
@@ -406,6 +407,16 @@ export const triggerAutomationActions = (
     skip_condition: true,
   });
 };
+
+export const disableAutomationFor = (
+  callService: HomeAssistant["callService"],
+  entityId: string,
+  duration: HaDurationData
+) =>
+  callService("automation", "turn_off", {
+    entity_id: entityId,
+    duration,
+  });
 
 export const deleteAutomation = (
   callApi: HomeAssistant["callApi"],

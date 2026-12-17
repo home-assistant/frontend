@@ -19,6 +19,7 @@ import {
   mdiToggleSwitch,
   mdiToggleSwitchOffOutline,
   mdiTransitConnection,
+  mdiTimerPauseOutline,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
@@ -74,10 +75,12 @@ import "../../../components/ha-svg-icon";
 import "../../../components/ha-switch";
 import type { HaSwitch } from "../../../components/ha-switch";
 import "../../../components/ha-tooltip";
+import { showAutomationDisableDialog } from "./automation-disable-dialog/show-dialog-automation-disable";
 import { createAreaRegistryEntry } from "../../../data/area/area_registry";
 import type { AutomationEntity } from "../../../data/automation";
 import {
   deleteAutomation,
+  disableAutomationFor,
   duplicateAutomation,
   fetchAutomationFileConfig,
   getAutomationStateConfig,
@@ -938,6 +941,19 @@ class HaAutomationPicker extends LitElement {
               : this._i18n.localize("ui.panel.config.automation.editor.disable")
           }
         </ha-dropdown-item>
+        ${
+          this._overflowAutomation?.state === "off"
+            ? nothing
+            : html`<ha-dropdown-item value="disable_for">
+                <ha-svg-icon
+                  .path=${mdiTimerPauseOutline}
+                  slot="icon"
+                ></ha-svg-icon>
+                ${this._i18n.localize(
+                  "ui.panel.config.automation.editor.disable_for.menu"
+                )}
+              </ha-dropdown-item>`
+        }
         <ha-dropdown-item value="delete" variant="danger">
           <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.automation.picker.delete")}
@@ -1145,6 +1161,9 @@ class HaAutomationPicker extends LitElement {
       case "toggle":
         this._toggle(this._overflowAutomation);
         break;
+      case "disable_for":
+        this._disableFor(this._overflowAutomation);
+        break;
       case "delete":
         this._deleteConfirm(this._overflowAutomation);
         break;
@@ -1217,6 +1236,18 @@ class HaAutomationPicker extends LitElement {
     const service = automation.state === "off" ? "turn_on" : "turn_off";
     await this._api.callService("automation", service, {
       entity_id: automation.entity_id,
+    });
+  };
+
+  private _disableFor = (automation: AutomationItem) => {
+    showAutomationDisableDialog(this, {
+      name: automation.name,
+      disable: (duration) =>
+        disableAutomationFor(
+          this._api.callService,
+          automation.entity_id,
+          duration
+        ),
     });
   };
 

@@ -6207,6 +6207,22 @@
             "enable": "[%key:ui::common::enable%]",
             "disable": "[%key:ui::common::disable%]",
             "disabled": "Automation is disabled",
+            "disabled_until": "Automation is disabled until",
+            "disable_for": {
+              "menu": "Disable for…",
+              "title": "Disable automation for",
+              "description": "The automation turns back on automatically when the time is up, also after a restart.",
+              "custom_label": "Duration",
+              "presets": {
+                "30m": "30 minutes",
+                "1h": "1 hour",
+                "2h": "2 hours",
+                "4h": "4 hours",
+                "8h": "8 hours",
+                "1d": "1 day",
+                "custom": "Custom"
+              }
+            },
             "read_only": "This automation cannot be edited from the UI, because it is not stored in the automations.yaml file, or doesn't have an ID.",
             "unavailable": "Automation is unavailable",
             "errors": {

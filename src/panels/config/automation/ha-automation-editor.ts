@@ -16,10 +16,11 @@ import {
   mdiRobotConfused,
   mdiStopCircleOutline,
   mdiTag,
+  mdiTimerPauseOutline,
   mdiTransitConnection,
   mdiUndo,
 } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { UnsubscribeFunc, HassEntity } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
@@ -29,6 +30,7 @@ import { fireEvent } from "../../../common/dom/fire_event";
 import { isNavigationClick } from "../../../common/dom/is-navigation-click";
 import { goBack, navigate } from "../../../common/navigate";
 import { promiseTimeout } from "../../../common/util/promise-timeout";
+import "../../../components/ha-absolute-time";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
@@ -47,6 +49,7 @@ import type {
 } from "../../../data/automation";
 import {
   deleteAutomation,
+  disableAutomationFor,
   fetchAutomationFileConfig,
   getAutomationEditorInitData,
   getAutomationStateConfig,
@@ -74,6 +77,7 @@ import type { ValueChangedEvent } from "../../../types";
 import { isMac } from "../../../util/is_mac";
 import { showEditorToast } from "./editor-toast";
 import { showAssignCategoryDialog } from "../category/show-dialog-assign-category";
+import { showAutomationDisableDialog } from "./automation-disable-dialog/show-dialog-automation-disable";
 import { showAutomationModeDialog } from "./automation-mode-dialog/show-dialog-automation-mode";
 import { showAutomationSaveDialog } from "./automation-save-dialog/show-dialog-automation-save";
 import { showAutomationSaveTimeoutDialog } from "./automation-save-timeout-dialog/show-dialog-automation-save-timeout";
@@ -476,6 +480,19 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
               }
             ></ha-svg-icon>
           </ha-dropdown-item>
+          ${
+            stateObj && stateObj.state !== "off"
+              ? html`<ha-dropdown-item value="disable_for">
+                  ${this.i18n.localize(
+                    "ui.panel.config.automation.editor.disable_for.menu"
+                  )}
+                  <ha-svg-icon
+                    slot="icon"
+                    .path=${mdiTimerPauseOutline}
+                  ></ha-svg-icon>
+                </ha-dropdown-item>`
+              : nothing
+          }
 
           <ha-dropdown-item
             .disabled=${!this.automationId}
@@ -597,9 +614,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                                   stateObj?.state === "off"
                                     ? html`
                                         <ha-alert alert-type="info">
-                                          ${this.i18n.localize(
-                                            "ui.panel.config.automation.editor.disabled"
-                                          )}
+                                          ${this._renderDisabledMessage(stateObj)}
                                           <ha-button
                                             size="s"
                                             slot="action"
@@ -626,9 +641,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                       stateObj?.state === "off"
                         ? html`
                             <ha-alert alert-type="info">
-                              ${this.i18n.localize(
-                                "ui.panel.config.automation.editor.disabled"
-                              )}
+                              ${this._renderDisabledMessage(stateObj)}
                               <ha-button
                                 appearance="filled"
                                 size="s"
@@ -858,6 +871,32 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     await this.api.callService("automation", service, {
       entity_id: stateObj.entity_id,
     });
+  }
+
+  private _disableFor(): void {
+    const stateObj = this.currentStateObj;
+    if (!stateObj) {
+      return;
+    }
+    showAutomationDisableDialog(this, {
+      name: this.config?.alias || stateObj.entity_id,
+      disable: (duration) =>
+        disableAutomationFor(
+          this.api.callService,
+          stateObj.entity_id,
+          duration
+        ),
+    });
+  }
+
+  private _renderDisabledMessage(stateObj: HassEntity) {
+    const until = stateObj.attributes.disabled_until;
+    if (!until) {
+      return this.i18n.localize("ui.panel.config.automation.editor.disabled");
+    }
+    return html`${this.i18n.localize(
+        "ui.panel.config.automation.editor.disabled_until"
+      )} <ha-absolute-time .datetime=${until}></ha-absolute-time>`;
   }
 
   private _preprocessYaml() {
@@ -1279,6 +1318,9 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
         break;
       case "disable":
         this._toggle();
+        break;
+      case "disable_for":
+        this._disableFor();
         break;
       case "delete":
         this._deleteConfirm();
