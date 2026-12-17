@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { formatLanguageCode } from "../../common/language/format_language";
@@ -31,7 +30,6 @@ import { listSTTEngines } from "../../data/stt";
 import { listTTSEngines, listTTSVoices } from "../../data/tts";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
   ValueChangedEvent,
 } from "../../types";
@@ -71,9 +69,10 @@ export class HaVoiceAssistantSetupStepPipeline extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistant["config"] | undefined>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig?: HomeAssistant["config"];
 

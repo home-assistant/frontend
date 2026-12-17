@@ -3,7 +3,6 @@ import { html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -35,9 +34,10 @@ class HaSetSuspendRow extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ suspendWhenHidden }) => suspendWhenHidden,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ suspendWhenHidden }) => suspendWhenHidden,
   })
   private _suspendWhenHidden!: boolean;
 

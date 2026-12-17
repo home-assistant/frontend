@@ -14,7 +14,6 @@ import { consume } from "../../../common/decorators/consume";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { UNIT_F } from "../../../common/const";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { FrontendLocaleData } from "../../../data/translation";
 import "../../../components/ha-spinner";
@@ -30,12 +29,7 @@ import type {
   WeatherEntity,
 } from "../../../data/weather";
 import { getWeatherUnit, subscribeForecast } from "../../../data/weather";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import {
   DEFAULT_DAYS_TO_SHOW,
   DEFAULT_HOURS_TO_SHOW,
@@ -86,30 +80,34 @@ class HuiTemperatureForecastCardFeature
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, LocalizeFunc>({
-    transformer: ({ localize }) => localize,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ localize }) => localize,
   })
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 

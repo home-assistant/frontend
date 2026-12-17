@@ -11,7 +11,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../../../common/dom/fire_event";
 import { getDeviceArea } from "../../../../../common/entity/context/get_device_context";
 import { navigate } from "../../../../../common/navigate";
@@ -48,7 +47,7 @@ import {
   subscribeZwaveNodeStatistics,
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
-import type { HomeAssistantConnection, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 
 @customElement("zwave_js-network-visualization")
@@ -56,9 +55,10 @@ export class ZWaveJSNetworkVisualization extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

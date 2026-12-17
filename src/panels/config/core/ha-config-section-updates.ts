@@ -18,7 +18,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { supportsFeature } from "../../../common/entity/supports-feature";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
@@ -70,8 +69,6 @@ import "../../../layouts/hass-subpage";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../types";
@@ -108,18 +105,20 @@ class HaConfigSectionUpdates extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig?: HassConfig;
 
   private _allStates: HassEntityStates = {};
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaConfigSectionUpdates, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigSectionUpdates, states) {
       this._allStates = states ?? {};
       const updates: HassEntityStates = {};
       for (const [entityId, stateObj] of Object.entries(this._allStates)) {
@@ -137,19 +136,18 @@ class HaConfigSectionUpdates extends LitElement {
   private _entities!: HomeAssistant["entities"];
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (value) => value?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

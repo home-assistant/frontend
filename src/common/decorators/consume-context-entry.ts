@@ -1,4 +1,5 @@
 import type { Context } from "@lit/context";
+import type { ReactiveElement } from "lit";
 import type {
   HassEntityStates,
   HassEntityState,
@@ -16,7 +17,6 @@ import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_regist
 import type { LocalizeFunc } from "../translations/localize";
 import { ensureArray } from "../array/ensure-array";
 import { consume } from "./consume";
-import { transform } from "./transform";
 
 interface ConsumeEntryConfig {
   entityIdPath: readonly string[];
@@ -53,34 +53,27 @@ export const preserveUnchangedEntityStatesRecord = <
   return previous;
 };
 
-/**
- * `@consume({ subscribe: true })` without forced host updates — see
- * {@link consume}. Pair with {@link transform} so an update is scheduled only
- * when the derived value actually changes.
- */
-const subscribeContext = <ValueType>(context: Context<unknown, ValueType>) =>
-  consume({ context, subscribe: true }) as (
-    proto: object,
-    propertyKey: string
-  ) => void;
+type HostRecord = Record<string, unknown>;
 
-const composeDecorator = <T, V>(
-  context: Context<unknown, T>,
-  watchKey: string | undefined,
-  select: (this: unknown, value: T) => V | undefined
-) => {
-  const transformDec = transform<T, V | undefined>({
-    transformer: function (this: unknown, value) {
-      return select.call(this, value);
-    },
-    watch: watchKey ? [watchKey] : [],
-  });
-  const consumeDec = subscribeContext<T>(context);
-  return (proto: any, propertyKey: string) => {
-    transformDec(proto, propertyKey);
-    consumeDec(proto, propertyKey);
+// `consume` with a `transform` that receives the host and the field's
+// previous value, so callers can keep the old result when nothing changed.
+const consumeTransformed =
+  <T, V>(
+    context: Context<unknown, T>,
+    watch: PropertyKey[],
+    select: (value: T, host: HostRecord, previous: V | undefined) => V
+  ) =>
+  (proto: object, propertyKey: string): void => {
+    consume({
+      context,
+      subscribe: true,
+      transform: function (value) {
+        const host = this as unknown as HostRecord;
+        return select(value, host, host[propertyKey] as V | undefined);
+      },
+      watch,
+    })(proto as ReactiveElement, propertyKey);
   };
-};
 
 /**
  * Consumes `statesContext` and narrows it to the `HassEntityState` for the entity
@@ -91,11 +84,11 @@ const composeDecorator = <T, V>(
  * nullish values.
  */
 export const consumeEntityState = (config: ConsumeEntryConfig) =>
-  composeDecorator<HassEntityStates, HassEntityState>(
+  consumeTransformed<HassEntityStates, HassEntityState | undefined>(
     statesContext,
-    config.entityIdPath[0],
-    function (states) {
-      const id = resolveAtPath(this, config.entityIdPath);
+    config.entityIdPath.slice(0, 1),
+    (states, host) => {
+      const id = resolveAtPath(host, config.entityIdPath);
       return typeof id === "string" ? states?.[id] : undefined;
     }
   );
@@ -107,43 +100,57 @@ export const consumeEntityState = (config: ConsumeEntryConfig) =>
  * entities (missing entities and non-string IDs are filtered out). Returns the
  * previous record when none of the selected entities changed.
  */
-export const consumeEntityStates = (config: ConsumeEntryConfig) => {
-  const watchKey = config.entityIdPath[0];
-  const buildRecord = function (this: unknown, states: HassEntityStates) {
-    const ids = ensureArray(resolveAtPath(this, config.entityIdPath));
-    if (!ids || !states) return undefined;
-    const result: Record<string, HassEntityState> = {};
-    for (const id of ids) {
-      if (typeof id !== "string") continue;
-      const state = states[id];
-      if (state !== undefined) result[id] = state;
+export const consumeEntityStates = (config: ConsumeEntryConfig) =>
+  consumeTransformed<
+    HassEntityStates,
+    Record<string, HassEntityState> | undefined
+  >(
+    statesContext,
+    config.entityIdPath.slice(0, 1),
+    (states, host, previous) => {
+      const ids = ensureArray(resolveAtPath(host, config.entityIdPath));
+      if (!ids || !states) return undefined;
+      const next: Record<string, HassEntityState> = {};
+      for (const id of ids) {
+        if (typeof id !== "string") continue;
+        const state = states[id];
+        if (state !== undefined) next[id] = state;
+      }
+      return preserveUnchangedEntityStatesRecord(previous, next);
     }
-    return result;
-  };
+  );
 
-  return (proto: unknown, propertyKey: string) => {
-    const key = String(propertyKey);
-    const transformDec = transform<
-      HassEntityStates,
-      Record<string, HassEntityState> | undefined
-    >({
-      transformer: function (this: unknown, states: HassEntityStates) {
-        const next = buildRecord.call(this, states);
-        if (next === undefined) {
-          return undefined;
+/**
+ * Consumes `statesContext` and narrows it to the entities matching `filter`.
+ * Returns the previous record when no matching entity was added, removed or
+ * changed, so the host only rerenders for matching entities.
+ *
+ * While `when` returns false, the states are not scanned and the previous
+ * record is kept. List the host properties that `filter` or `when` read in
+ * `watch` to re-run against the latest states when they change.
+ */
+export const consumeStates = <Host = unknown>(config: {
+  filter: (entityId: string, stateObj: HassEntityState, host: Host) => boolean;
+  when?: (host: Host) => boolean;
+  watch?: readonly PropertyKey[];
+}) =>
+  consumeTransformed<HassEntityStates, HassEntityStates>(
+    statesContext,
+    [...(config.watch ?? [])],
+    (states, record, previous) => {
+      const host = record as Host;
+      if (config.when && !config.when(host)) {
+        return previous ?? {};
+      }
+      const next: HassEntityStates = {};
+      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+        if (config.filter(entityId, stateObj, host)) {
+          next[entityId] = stateObj;
         }
-        const previous = (this as Record<string, unknown>)[
-          `__transform_${key}`
-        ] as Record<string, HassEntityState> | undefined;
-        return preserveUnchangedEntityStatesRecord(previous, next);
-      },
-      watch: watchKey ? [watchKey] : [],
-    });
-    const consumeDec = subscribeContext<HassEntityStates>(statesContext);
-    transformDec(proto as never, propertyKey);
-    consumeDec(proto as never, propertyKey);
-  };
-};
+      }
+      return preserveUnchangedEntityStatesRecord(previous, next);
+    }
+  );
 
 /**
  * Consumes `entitiesContext` and narrows it to the
@@ -151,14 +158,13 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) => {
  * the host. See {@link consumeEntityState} for semantics.
  */
 export const consumeEntityRegistryEntry = (config: ConsumeEntryConfig) =>
-  composeDecorator<HomeAssistant["entities"], EntityRegistryDisplayEntry>(
-    entitiesContext,
-    config.entityIdPath[0],
-    function (entities) {
-      const id = resolveAtPath(this, config.entityIdPath);
-      return typeof id === "string" ? entities?.[id] : undefined;
-    }
-  );
+  consumeTransformed<
+    HomeAssistant["entities"],
+    EntityRegistryDisplayEntry | undefined
+  >(entitiesContext, config.entityIdPath.slice(0, 1), (entities, host) => {
+    const id = resolveAtPath(host, config.entityIdPath);
+    return typeof id === "string" ? entities?.[id] : undefined;
+  });
 
 /**
  * Consumes `internationalizationContext` and narrows it to the `localize`
@@ -166,8 +172,8 @@ export const consumeEntityRegistryEntry = (config: ConsumeEntryConfig) =>
  * whenever `localize` changes.
  */
 export const consumeLocalize = () =>
-  composeDecorator<HomeAssistantInternationalization, LocalizeFunc>(
+  consumeTransformed<HomeAssistantInternationalization, LocalizeFunc>(
     internationalizationContext,
-    undefined,
+    [],
     (i18n) => i18n?.localize
   );

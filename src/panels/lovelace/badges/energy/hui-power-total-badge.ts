@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
@@ -28,9 +27,10 @@ import type { PowerTotalBadgeConfig } from "../types";
 @customElement("hui-power-total-badge")
 export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiPowerTotalBadge, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiPowerTotalBadge, states) {
       const tracked: HassEntityStates = {};
       this._data?.prefs.sources.forEach((source) => {
         if (

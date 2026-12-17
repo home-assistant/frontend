@@ -6,7 +6,6 @@ import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { connectionContext } from "../../../../../data/context";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { DataTableColumnContainer } from "../../../../../components/data-table/ha-data-table";
@@ -15,7 +14,7 @@ import { extractSearchParamsObject } from "../../../../../common/url/search-para
 import "../../../../../components/ha-icon-button";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantConnection, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import type { DHCPDiscoveryData } from "../../../../../data/dhcp";
 
 import { subscribeDHCPDiscovery } from "../../../../../data/dhcp";
@@ -35,9 +34,10 @@ export class DHCPConfigPanel extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

@@ -11,6 +11,10 @@ Cross-load `ha-frontend-events` when component work includes event listener typi
 
 Before creating, changing or renaming a component in `src/components/`, read its record and load `ha-frontend-component-records`.
 
+## Missing Translations
+
+When a translation is missing or empty, fall back to the English string. The build fills every language with English, so in the app a translation is only missing while translations load, in the gallery, and in custom cards or panels.
+
 ## Dialogs
 
 Open dialogs through the fire-event pattern:

@@ -14,7 +14,6 @@ import {
   formatTimeWithSeconds,
 } from "../../common/datetime/format_time";
 import { UNIT_KM } from "../../common/const";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import {
@@ -75,7 +74,6 @@ import { ensureMapTilesToken } from "../../data/map_tiles";
 import "../ha-tooltip";
 import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 import type {
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
@@ -330,9 +328,10 @@ export class HaMap extends ReactiveElement {
   private _states!: HassEntityStates;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

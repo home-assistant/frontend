@@ -21,7 +21,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import { goBack } from "../../../../../common/navigate";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
@@ -69,7 +68,7 @@ import { showConfigFlowDialog } from "../../../../../dialogs/config-flow/show-di
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantUI, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { fileDownload } from "../../../../../util/file_download";
 import { showZWaveJSAddNodeDialog } from "./add-node/show-dialog-zwave_js-add-node";
@@ -89,9 +88,10 @@ class ZWaveJSConfigDashboard extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

@@ -11,7 +11,6 @@ import memoizeOne from "memoize-one";
 import { formatDateWeekdayDay } from "../../../common/datetime/format_date";
 import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-spinner";
@@ -29,12 +28,7 @@ import type { FrontendLocaleData } from "../../../data/translation";
 import type { Themes } from "../../../data/ws-themes";
 import "../../../panels/calendar/ha-full-calendar";
 import { haStyle } from "../../../resources/styles";
-import type {
-  CalendarViewChanged,
-  FullCalendarView,
-  HomeAssistantConfig,
-  HomeAssistantUI,
-} from "../../../types";
+import type { CalendarViewChanged, FullCalendarView } from "../../../types";
 
 // A fixed list of the next 7 days, the calendar panel has the other views
 const VIEWS: FullCalendarView[] = ["listWeek"];
@@ -50,15 +44,19 @@ class MoreInfoCalendar extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
+  })
   private _themes?: Themes;
 
   @consume({ context: connectionContext, subscribe: true })

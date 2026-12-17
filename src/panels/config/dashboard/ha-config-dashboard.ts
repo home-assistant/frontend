@@ -17,7 +17,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { ctrlOrCmdLabel } from "../../../common/keyboard/ctrl-or-cmd";
 import { formatListWithAnds } from "../../../common/string/format-list";
@@ -72,10 +71,8 @@ import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { isMobileClient } from "../../../util/is_mobile";
@@ -214,16 +211,18 @@ class HaConfigDashboard extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: (value) => !!value?.enableShortcuts,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => !!value?.enableShortcuts,
   })
   private _enableShortcuts = false;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaConfigDashboard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigDashboard, states) {
       const updates: HassEntityStates = {};
       for (const [entityId, stateObj] of Object.entries(states ?? {})) {
         if (computeDomain(entityId) === "update") {
@@ -240,19 +239,18 @@ class HaConfigDashboard extends LitElement {
   private _entities!: HomeAssistant["entities"];
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (value) => value?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

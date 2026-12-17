@@ -7,7 +7,6 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption } from "echarts/charts";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   formatNumber,
   formatNumberWithUnit,
@@ -31,7 +30,6 @@ import { EnergyCollectionController } from "../../../../data/energy-collection-c
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -108,16 +106,18 @@ export class HuiEnergyResourceGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, string>>({
-    transformer: function (this: HuiEnergyResourceGraphCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyResourceGraphCard, states) {
       const units: Record<string, string> = {};
       this._statIds?.forEach((statId) => {
         const unit = states[statId]?.attributes.unit_of_measurement;
@@ -132,9 +132,10 @@ export class HuiEnergyResourceGraphCard
   private _units?: Record<string, string>;
 
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<HomeAssistant["entities"], Record<string, number>>({
-    transformer: function (this: HuiEnergyResourceGraphCard, entities) {
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyResourceGraphCard, entities) {
       const precisions: Record<string, number> = {};
       this._statIds?.forEach((statId) => {
         const precision = entities[statId]?.display_precision;

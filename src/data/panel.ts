@@ -29,8 +29,8 @@ export const SYSTEM_PANELS = [MY_REDIRECT_PANEL, NOT_FOUND_PANEL, APP_PANEL];
 /** Panel to show when no panel is picked. */
 export const DEFAULT_PANEL = HOME_PANEL;
 
-export const hasLegacyOverviewPanel = (hass: HomeAssistant): boolean =>
-  Boolean(hass.panels.lovelace?.config);
+export const hasLegacyOverviewPanel = (panels: Panels): boolean =>
+  Boolean(panels.lovelace?.config);
 
 export const getLegacyDefaultPanelUrlPath = (): string | null => {
   const defaultPanel = window.localStorage.getItem("defaultPanel");
@@ -48,7 +48,7 @@ export const getDefaultPanelUrlPath = (
     getLegacyDefaultPanelUrlPath() ||
     DEFAULT_PANEL;
   // If default panel is lovelace and no old overview exists, fall back to home
-  if (defaultPanel === LOVELACE_PANEL && !panels.lovelace?.config) {
+  if (defaultPanel === LOVELACE_PANEL && !hasLegacyOverviewPanel(panels)) {
     return DEFAULT_PANEL;
   }
   return defaultPanel;

@@ -11,7 +11,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/ha-entity-toggle";
@@ -20,10 +19,7 @@ import {
   formattersContext,
   statesContext,
 } from "../../../data/context";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
@@ -59,9 +55,10 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean>({
-    transformer: function (this: HuiGroupEntityRow, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiGroupEntityRow, states) {
       const entityId = this._config?.entity;
       if (!states || !entityId) {
         return false;
@@ -83,9 +80,10 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
   private _formatters?: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 

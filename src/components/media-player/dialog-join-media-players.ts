@@ -10,7 +10,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -35,9 +34,10 @@ import type { JoinMediaPlayersDialogParams } from "./show-join-media-players-dia
 @customElement("dialog-join-media-players")
 class DialogJoinMediaPlayers extends LitElement {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: DialogJoinMediaPlayers, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogJoinMediaPlayers, states) {
       const mediaPlayers: HassEntityStates = {};
       Object.entries(states ?? {}).forEach(([entityId, stateObj]) => {
         if (computeDomain(entityId) === "media_player") {

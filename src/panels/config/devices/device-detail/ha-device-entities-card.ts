@@ -18,7 +18,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { computeEntityEntryName } from "../../../../common/entity/compute_entity_name_display";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -30,10 +29,6 @@ import {
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import { entryIcon } from "../../../../data/icons";
 import { showMoreInfoDialog } from "../../../../dialogs/more-info/show-ha-more-info-dialog";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../../../types";
 import type { EntityRegistryStateEntry } from "../ha-config-device-page";
 import { entityRowElement } from "../../../lovelace/entity-rows/entity-row-element-directive";
 
@@ -52,9 +47,10 @@ export class HaDeviceEntitiesCard extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaDeviceEntitiesCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaDeviceEntitiesCard, states) {
       const picked: HassEntityStates = {};
       if (states) {
         for (const entry of this.entities ?? []) {
@@ -70,16 +66,18 @@ export class HaDeviceEntitiesCard extends LitElement {
   private _states: HassEntityStates = {};
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection | undefined>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 
@@ -277,7 +275,8 @@ export class HaDeviceEntitiesCard extends LitElement {
       --ha-list-gap: var(--ha-space-2);
     }
     #entities > ha-list-base {
-      margin: 0 16px 0 8px;
+      --ha-list-padding: var(--ha-space-4) var(--ha-space-2);
+      margin-inline-end: var(--ha-space-2);
     }
     #entities ha-list-item-button {
       --ha-row-item-padding-inline: var(--ha-space-2) var(--ha-space-4);

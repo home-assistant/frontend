@@ -4,7 +4,6 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-icon-button";
 import {
@@ -24,9 +23,10 @@ export class HaMoreInfoViewVacuumCleanAreasHeaderAction extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<ContextType<typeof configContext>, boolean>({
-    transformer: ({ user }) => Boolean(user?.is_admin),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => Boolean(user?.is_admin),
   })
   private _isAdmin = false;
 

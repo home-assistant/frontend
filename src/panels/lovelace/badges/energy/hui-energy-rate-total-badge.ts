@@ -4,7 +4,6 @@ import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import type { LocalizeKeys } from "../../../../common/translations/localize";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
@@ -33,9 +32,10 @@ export class HuiEnergyRateTotalBadge
   protected readonly defaultResource?: MeteredResourceType;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiEnergyRateTotalBadge, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyRateTotalBadge, states) {
       const tracked: HassEntityStates = {};
       if (this._data && this._resource) {
         getResourceSources(this._data.prefs, this._resource).forEach(

@@ -3,7 +3,6 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-card";
 import "../../../components/tile/ha-tile-container";
@@ -24,7 +23,6 @@ import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { showAddIntegrationDialog } from "../../config/integrations/show-add-integration-dialog";
 import type {
   CurrentUser,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../../types";
 import { hasAction } from "../common/has-action";
@@ -48,9 +46,10 @@ export class HuiDiscoveredDevicesCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 

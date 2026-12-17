@@ -3,13 +3,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
-import {
-  customElement,
-  property,
-  query,
-  queryAll,
-  state,
-} from "lit/decorators";
+import { customElement, query, queryAll, state } from "lit/decorators";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -17,12 +11,15 @@ import type {
 import { getTopModal, subscribeOpenModals } from "../common/dom/open-modals";
 import { stopKeydownEnterSpacePropagation } from "../common/dom/stop_propagation";
 import { popoverSupported } from "../common/feature-detect/support-popover";
-import type { LocalizeKeys } from "../common/translations/localize";
+import { consumeLocalize } from "../common/decorators/consume-context-entry";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../common/translations/localize";
 import "../components/ha-button";
 import "../components/ha-icon-button";
 import "../components/ha-toast";
 import type { ToastClosedEventDetail } from "../components/ha-toast";
-import type { HomeAssistant } from "../types";
 
 export type ToastText =
   | string
@@ -57,7 +54,7 @@ interface Notification {
 
 @customElement("notification-manager")
 class NotificationManager extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   @state() private _notifications: Notification[] = [];
 
@@ -196,7 +193,7 @@ class NotificationManager extends LitElement {
                   ? html`
                       <ha-icon-button
                         data-notification-key=${key}
-                        .label=${this.hass.localize("ui.common.close")}
+                        .label=${this._localize?.("ui.common.close") ?? ""}
                         .path=${mdiClose}
                         slot="dismiss"
                         @click=${this._dismissClicked}
@@ -252,7 +249,7 @@ class NotificationManager extends LitElement {
 
   private _localizeText(text: ToastText | undefined) {
     return typeof text === "object"
-      ? this.hass.localize(text.translationKey, text.args)
+      ? (this._localize?.(text.translationKey, text.args) ?? "")
       : text;
   }
 

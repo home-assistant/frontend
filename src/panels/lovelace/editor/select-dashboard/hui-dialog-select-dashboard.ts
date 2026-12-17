@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
@@ -19,11 +18,7 @@ import { fetchDashboards } from "../../../../data/lovelace/dashboard";
 import { getDefaultPanelUrlPath } from "../../../../data/panel";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../../resources/styles";
-import type {
-  HomeAssistantUI,
-  Panels,
-  ValueChangedEvent,
-} from "../../../../types";
+import type { Panels, ValueChangedEvent } from "../../../../types";
 import type { SelectDashboardDialogParams } from "./show-select-dashboard-dialog";
 
 @customElement("hui-dialog-select-dashboard")
@@ -36,8 +31,11 @@ export class HuiDialogSelectDashboard extends LitElement {
   @consume({ context: configContext, subscribe: true })
   private _hassConfig!: ContextType<typeof configContext>;
 
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Panels>({ transformer: ({ panels }) => panels })
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => panels,
+  })
   private _panels!: Panels;
 
   @state() private _params?: SelectDashboardDialogParams;

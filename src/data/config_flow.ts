@@ -44,8 +44,11 @@ export const createConfigFlow = (
     HEADERS
   );
 
-export const fetchConfigFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi<DataEntryFlowStep>(
+export const fetchConfigFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) =>
+  callApi<DataEntryFlowStep>(
     "GET",
     `config/config_entries/flow/${flowId}`,
     undefined,
@@ -74,9 +77,9 @@ export const ignoreConfigFlow = (
 ) => callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
 
 export const deleteConfigFlow = (
-  hass: Pick<HomeAssistant, "callApi">,
+  callApi: HomeAssistant["callApi"],
   flowId: string
-) => hass.callApi("DELETE", `config/config_entries/flow/${flowId}`);
+) => callApi("DELETE", `config/config_entries/flow/${flowId}`);
 
 // The backend indexes a single key, and only these two exist.
 export const getConfigFlowHandlers = (

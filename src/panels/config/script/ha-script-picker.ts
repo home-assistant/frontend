@@ -28,7 +28,6 @@ import { DataTableSettingsController } from "../../../common/controllers/data-ta
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
@@ -126,7 +125,6 @@ import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-
 import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistant,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantUI,
   Route,
@@ -187,9 +185,10 @@ class HaScriptPicker extends LitElement {
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
-    transformer: (value) => value?.dockedSidebar,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.dockedSidebar,
   })
   private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
 
@@ -200,9 +199,10 @@ class HaScriptPicker extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

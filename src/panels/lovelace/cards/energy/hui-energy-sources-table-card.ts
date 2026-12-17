@@ -5,7 +5,6 @@ import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   formatNumber,
   formatNumberWithUnit,
@@ -53,10 +52,8 @@ import {
 import type { Themes } from "../../../../data/ws-themes";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
 import type { EnergySourcesTableCardConfig } from "../types";
@@ -110,26 +107,26 @@ export class HuiEnergySourcesTableCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -138,9 +135,10 @@ export class HuiEnergySourcesTableCard
   private _states!: HassEntityStates;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, string | undefined>>({
-    transformer: function (this: HuiEnergySourcesTableCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergySourcesTableCard, states) {
       const next: Record<string, string | undefined> = {};
       if (this._data) {
         for (const source of this._data.prefs.sources.filter(isMeterSource)) {
@@ -155,9 +153,10 @@ export class HuiEnergySourcesTableCard
   private _meterUnits?: Record<string, string | undefined>;
 
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<HomeAssistant["entities"], Record<string, number | undefined>>({
-    transformer: function (this: HuiEnergySourcesTableCard, entities) {
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergySourcesTableCard, entities) {
       const next: Record<string, number | undefined> = {};
       if (this._data) {
         for (const source of this._data.prefs.sources.filter(isMeterSource)) {

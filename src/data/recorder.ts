@@ -3,6 +3,7 @@ import { DEFAULT_ENTITY_NAME } from "../common/entity/entity_name_config";
 import type { HaDurationData } from "../components/ha-duration-input";
 import type { HomeAssistant } from "../types";
 import { firstWeekday } from "../common/datetime/first_weekday";
+import type { FrontendLocaleData } from "./translation";
 
 export interface RecorderInfo {
   backlog: number;
@@ -265,7 +266,8 @@ export const fetchStatistics = (
   });
 
 export const fetchStatistic = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  locale: FrontendLocaleData,
   statistic_id: string,
   period: {
     fixed_period?: { start: string | Date; end: string | Date };
@@ -274,7 +276,7 @@ export const fetchStatistic = (
   },
   units?: StatisticsUnitConfiguration
 ) =>
-  hass.callWS<Statistic>({
+  callWS<Statistic>({
     type: "recorder/statistic_during_period",
     statistic_id,
     units,
@@ -293,7 +295,7 @@ export const fetchStatistic = (
     calendar: period.calendar
       ? {
           ...(period.calendar.period === "week"
-            ? { first_weekday: firstWeekday(hass.locale).substring(0, 3) }
+            ? { first_weekday: firstWeekday(locale).substring(0, 3) }
             : {}),
           ...period.calendar,
         }

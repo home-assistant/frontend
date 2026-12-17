@@ -11,7 +11,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
@@ -40,11 +39,7 @@ import {
   isStreamingMedia,
   resolveMediaSource,
 } from "../../../data/media_source";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConnection,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistantApi, HomeAssistantConnection } from "../../../types";
 
 const UPDATE_INTERVAL = 10000;
 const DEFAULT_FILTER = "grayscale(100%)";
@@ -98,9 +93,10 @@ export class HuiImage extends LitElement {
   private _connection?: HomeAssistantConnection;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

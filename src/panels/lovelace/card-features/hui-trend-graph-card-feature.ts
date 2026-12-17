@@ -15,7 +15,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { isNumericFromAttributes } from "../../../common/number/format_number";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -30,11 +29,7 @@ import {
   limitedHistoryFromStateObj,
   subscribeHistoryStatesTimeWindow,
 } from "../../../data/history";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import { coordinatesMinimalResponseCompressedState } from "../common/graph/coordinates";
 import "../components/hui-graph-base";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
@@ -77,9 +72,10 @@ class HuiHistoryChartCardFeature
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -88,9 +84,10 @@ class HuiHistoryChartCardFeature
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
@@ -100,9 +97,10 @@ class HuiHistoryChartCardFeature
 
   // Only to retry the subscription once the states exist
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, boolean>({
-    transformer: (states) => !!states,
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: (states) => !!states,
   })
   private _hasStates = false;
 
