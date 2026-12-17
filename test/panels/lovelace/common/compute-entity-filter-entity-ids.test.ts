@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { computeEntityFilterEntityIds } from "../../../../src/panels/lovelace/common/compute-entity-filter-entity-ids";
+import {
+  computeEntityFilterEntityIds,
+  computeEntityFilterStateReads,
+} from "../../../../src/panels/lovelace/common/compute-entity-filter-entity-ids";
 
 describe("computeEntityFilterEntityIds", () => {
   it("collects filtered entities and the entities their conditions read", () => {
@@ -22,5 +25,30 @@ describe("computeEntityFilterEntityIds", () => {
         ]
       ).sort()
     ).toEqual(["light.a", "light.b", "sensor.threshold", "sun.sun"]);
+  });
+
+  it("follows the location when a nested condition checks it", () => {
+    expect(
+      computeEntityFilterStateReads(
+        [
+          {
+            entity: "light.a",
+            conditions: [
+              {
+                condition: "or",
+                conditions: [{ condition: "location", away: true }],
+              },
+            ],
+          },
+        ],
+        undefined
+      ).location
+    ).toBe(true);
+    expect(
+      computeEntityFilterStateReads(
+        [{ entity: "light.a" }],
+        [{ condition: "state", state: "on" }]
+      ).location
+    ).toBe(false);
   });
 });
