@@ -232,6 +232,35 @@ describe("formatSelectorValue state selector", () => {
     ).toBe("state:heat, state:cool");
   });
 
+  it("formats each value with the entity that offers it", () => {
+    const suction = {
+      ...entity,
+      entity_id: "select.suction",
+      attributes: { options: ["quiet"] },
+    };
+    const mop = {
+      ...entity,
+      entity_id: "select.mop",
+      attributes: { options: ["deep_plus"] },
+    };
+
+    expect(
+      formatSelectorValue(
+        {
+          ...formatOptions,
+          states: { [suction.entity_id]: suction, [mop.entity_id]: mop },
+          entityId: [suction.entity_id, mop.entity_id],
+          formatEntityState: (state, value) =>
+            state.entity_id === mop.entity_id && value === "deep_plus"
+              ? "Deep+"
+              : (value ?? state.state),
+        },
+        ["quiet", "deep_plus"],
+        { state: {} }
+      )
+    ).toBe("quiet, Deep+");
+  });
+
   it("prefers an explicit entity ID over the context entity", () => {
     expect(
       formatSelectorValue(formatOptions, "heat", {

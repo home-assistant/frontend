@@ -5,7 +5,6 @@ import memoizeOne from "memoize-one";
 import { ensureArray } from "../../../common/array/ensure-array";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { createDurationData } from "../../../common/datetime/create_duration_data";
 import { formatDurationNarrow } from "../../../common/datetime/format_duration";
 import { normalizeDuration } from "../../../common/datetime/normalize_duration";
@@ -81,10 +80,11 @@ export class HaAutomationRowOptions extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, string | undefined>({
+  @consume({
+    context: statesContext,
+    subscribe: true,
     watch: ["config", "description", "_registries"],
-    transformer(this: HaAutomationRowOptions, states) {
+    transform(this: HaAutomationRowOptions, states) {
       const fields = Object.entries(this.description?.fields || {});
       const needsTarget = fields.some(
         ([name, field]) =>
@@ -93,19 +93,25 @@ export class HaAutomationRowOptions extends LitElement {
           "state" in field.selector &&
           field.selector.state?.entity_id === undefined
       );
-      return needsTarget && this.config?.target && states && this._registries
-        ? resolveEntityIDs(
-            { ...this._registries, states },
-            this.config.target,
-            this._registries.entities,
-            this._registries.devices,
-            this._registries.areas,
-            { target: this.description?.target || {} }
-          )[0]
-        : undefined;
+      const ids =
+        needsTarget && this.config?.target && states && this._registries
+          ? resolveEntityIDs(
+              states,
+              this.config.target,
+              this._registries.entities,
+              this._registries.devices,
+              this._registries.areas,
+              { target: this.description?.target || {} }
+            )
+          : [];
+      const previous = this._targetIds;
+      return previous?.length === ids.length &&
+        ids.every((id, index) => id === previous[index])
+        ? previous
+        : ids;
     },
   })
-  private _targetId?: string;
+  private _targetIds: string[] = [];
 
   @state() private _entityIds: string[] = [];
 
@@ -115,7 +121,7 @@ export class HaAutomationRowOptions extends LitElement {
 
   private _syncEntityIds(): void {
     const fields = Object.entries(this.description?.fields || {});
-    const ids = this._targetId ? [this._targetId] : [];
+    const ids = [...this._targetIds];
     for (const [name, field] of fields) {
       const selector = field.selector;
       const value = this.config.options?.[name];
@@ -246,7 +252,9 @@ export class HaAutomationRowOptions extends LitElement {
       const entityIds = contextEntity
         ? this.config.options?.[contextEntity]
         : undefined;
-      const entityId = ensureArray(entityIds || [])[0];
+      const contextIds = ensureArray(entityIds || []).filter(
+        (id): id is string => typeof id === "string"
+      );
       const label = formatSelectorValue(
         {
           ...this._i18n,
@@ -254,7 +262,7 @@ export class HaAutomationRowOptions extends LitElement {
           ...this._formatters,
           states: this._states || {},
           translationDomain: this.translationDomain,
-          entityId: typeof entityId === "string" ? entityId : this._targetId,
+          entityId: contextIds.length ? contextIds : this._targetIds,
         },
         value,
         selector
