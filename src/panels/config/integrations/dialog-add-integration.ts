@@ -77,7 +77,6 @@ import {
   filterIntegrationsByDomains,
   findIntegration,
   getIntegrationDescriptions,
-  mergeCustomIntegrations,
 } from "../../../data/integrations";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { DialogHistoryMixin } from "../../../dialogs/dialog-history-mixin";
@@ -1825,11 +1824,19 @@ class AddIntegrationDialog extends DialogHistoryMixin<
         continue;
       }
       descriptions.custom.integration[integration].is_built_in = false;
+      const brand = descriptions.core.integration[integration];
+      if (brand && !("integration_type" in brand)) {
+        brand.integrations = {
+          ...brand.integrations,
+          [integration]: descriptions.custom.integration[integration],
+        };
+        delete descriptions.custom.integration[integration];
+      }
     }
-    this._integrations = mergeCustomIntegrations(
-      descriptions.core.integration,
-      descriptions.custom.integration
-    );
+    this._integrations = {
+      ...descriptions.core.integration,
+      ...descriptions.custom.integration,
+    };
     for (const integration in descriptions.custom.helper) {
       if (
         !Object.prototype.hasOwnProperty.call(
