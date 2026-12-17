@@ -142,8 +142,9 @@ const startSession = async (
   };
 
   try {
-    pc.addTransceiver("video", { direction: "recvonly" });
+    // Nest requires the m-lines in the order audio, video, data channel.
     pc.addTransceiver("audio", { direction: "recvonly" });
+    pc.addTransceiver("video", { direction: "recvonly" });
     if (dataChannel) {
       pc.createDataChannel(dataChannel);
     }

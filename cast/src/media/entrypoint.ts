@@ -15,11 +15,13 @@ let mediaActive = false;
 let idleTimer: number | undefined;
 
 const updateIdleTimer = () => {
-  window.clearTimeout(idleTimer);
-  idleTimer =
-    mediaActive || isWebRtcActive()
-      ? undefined
-      : window.setTimeout(() => castContext.stop(), IDLE_CLOSE_MS);
+  if (mediaActive || isWebRtcActive()) {
+    window.clearTimeout(idleTimer);
+    idleTimer = undefined;
+  } else {
+    // Status updates while idle must not push the close back.
+    idleTimer ??= window.setTimeout(() => castContext.stop(), IDLE_CLOSE_MS);
+  }
 };
 
 playerManager.addEventListener("MEDIA_STATUS", (event) => {
