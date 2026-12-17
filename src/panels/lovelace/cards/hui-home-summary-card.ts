@@ -1,5 +1,9 @@
 import { endOfDay, startOfDay } from "date-fns";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -8,11 +12,14 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { calcDate } from "../../../common/datetime/calc_date";
+import { ensureArray } from "../../../common/array/ensure-array";
 import { consume } from "../../../common/decorators/consume";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
   createEntityFinder,
+  type EntityFilter,
   type EntityFinder,
   excludeEntities,
 } from "../../../common/entity/entity_filter";
@@ -26,7 +33,6 @@ import {
   configContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../../data/context";
 import type { EnergyData } from "../../../data/energy";
 import {
@@ -76,6 +82,23 @@ const getSummaryEntityFinder = (summary: HomeSummary): EntityFinder => {
   return finder;
 };
 
+type StateFilter = (entityId: string, stateObj: HassEntityState) => boolean;
+
+// A superset of the filters: the summary checks their registry part
+const matchesStateFilters = (
+  filters: EntityFilter[],
+  entityId: string,
+  stateObj: HassEntityState
+) =>
+  filters.some(
+    ({ domain, device_class }) =>
+      (!domain || ensureArray(domain).includes(computeDomain(entityId))) &&
+      (!device_class ||
+        ensureArray(device_class).includes(
+          stateObj.attributes.device_class || "none"
+        ))
+  );
+
 @customElement("hui-home-summary-card")
 export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
   public connectedWhileHidden = true;
@@ -106,21 +129,16 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
   })
   private _hassConfig!: HassConfig;
 
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiHomeSummaryCard, states) {
-      return this._computeSummaryState(states);
-    },
-    watch: [
-      "_config",
-      "_registries",
-      "_i18n",
-      "_energyData",
-      "_homeBatteryStateOfChargeEntities",
-    ],
+  private _stateFilter?: StateFilter;
+
+  @consumeStates<HuiHomeSummaryCard>({
+    filter: (entityId, stateObj, host) =>
+      host._stateFilter!(entityId, stateObj),
+    when: (host) => host._stateFilter !== undefined,
+    watch: ["_stateFilter"],
   })
+  private _summaryStates: HassEntityStates = {};
+
   private _summaryState?: string;
 
   constructor() {
@@ -159,6 +177,13 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
+    this._stateFilter = this._config
+      ? this._computeStateFilter(
+          this._config,
+          this._registries,
+          this._homeBatteryStateOfChargeEntities
+        )
+      : undefined;
     if (
       this._config?.summary === "maintenance" &&
       this._api &&
@@ -170,6 +195,8 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
   }
 
   protected update(changedProps: PropertyValues<this>): void {
+    // Not in willUpdate: the states only change after it, in hostUpdate
+    this._summaryState = this._computeSummaryState(this._summaryStates);
     if (this._config) {
       this._updateVisibility();
     }
@@ -243,8 +270,65 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       (summary === "maintenance" && !homeBatteryStateOfChargeEntities)
   );
 
-  private _computeSummaryState(states: HassEntityStates | undefined): string {
-    if (!this._config || !states || !this._registries || !this._i18n) {
+  private _computeStateFilter = memoizeOne(
+    (
+      config: HomeSummaryCard,
+      registries: HomeAssistantRegistries | undefined,
+      homeBatteryStateOfChargeEntities: Set<string> | undefined
+    ): StateFilter | undefined => {
+      const hiddenEntities = new Set(config.hidden_entities);
+      const alertEntities = new Set(
+        config.alert_entities?.map((alertEntity) => alertEntity.entity)
+      );
+      const filters = HOME_SUMMARIES_FILTERS[config.summary];
+      switch (config.summary) {
+        case "energy":
+          return undefined;
+        case "alerts":
+          return (entityId) => alertEntities.has(entityId);
+        case "climate": {
+          if (!registries?.areas) {
+            return undefined;
+          }
+          const sensors = new Set(
+            Object.values(registries.areas).map(
+              (area) => area.temperature_entity_id
+            )
+          );
+          return (entityId) =>
+            sensors.has(entityId) && !hiddenEntities.has(entityId);
+        }
+        case "security":
+          return (entityId, stateObj) =>
+            alertEntities.has(entityId) ||
+            (!hiddenEntities.has(entityId) &&
+              matchesStateFilters(filters, entityId, stateObj));
+        case "maintenance": {
+          const entities = registries?.entities;
+          if (!entities || !homeBatteryStateOfChargeEntities) {
+            return undefined;
+          }
+          // Low batteries that are charging don't count
+          return (entityId, stateObj) =>
+            stateObj.attributes.device_class === "battery_charging" ||
+            (!hiddenEntities.has(entityId) &&
+              !isExcludedFromMaintenance(
+                entities,
+                homeBatteryStateOfChargeEntities,
+                entityId
+              ) &&
+              matchesStateFilters(filters, entityId, stateObj));
+        }
+        default:
+          // Hidden lights stay in: light groups read their members
+          return (entityId, stateObj) =>
+            matchesStateFilters(filters, entityId, stateObj);
+      }
+    }
+  );
+
+  private _computeSummaryState(states: HassEntityStates): string {
+    if (!this._config || !this._registries || !this._i18n) {
       return "";
     }
     const { entities, devices, areas, floors } = this._registries;
