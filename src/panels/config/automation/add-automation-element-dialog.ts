@@ -406,10 +406,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     );
   }
 
-  // The target tree selects it once loaded, which adds its history level
   private _selectStartTarget(target: SingleHassServiceTarget) {
     this._selectedTarget = target;
     this._tab = "targets";
+    this.pushHistoryLevel({ target });
     this._fetchTargetElements();
   }
 
@@ -1231,10 +1231,14 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _handleTargetSelected(
     ev: ValueChangedEvent<SingleHassServiceTarget>
   ) {
+    const target = ev.detail.value;
+    // The tree confirms the start target once loaded, which has its level
+    if (!deepEqual(target, this._selectedTarget)) {
+      this.pushHistoryLevel({ target });
+    }
     this._selectedGroup = undefined;
     this._selectedCollectionIndex = undefined;
-    this._selectedTarget = ev.detail.value;
-    this.pushHistoryLevel({ target: this._selectedTarget });
+    this._selectedTarget = target;
     this._scrollToTop(this._narrow);
     this._fetchTargetElements();
   }
