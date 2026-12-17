@@ -34,7 +34,7 @@ this._localize("ui.panel.config.updates.updates_refreshed", {
 - Spell out terms when possible.
 - Use sentence case for titles, headings, buttons, labels, and UI elements.
 - Use the Oxford comma in lists.
-- Don't use "e.g.", "i.e." or "etc."; use "like", "for example" or "such as" instead.
+- Prefer "like" over "e.g." and "for example" over "i.e.".
 - Avoid all caps for emphasis. Use wording, bold, or italics instead.
 - Write for both technical and non-technical users.
 
@@ -49,7 +49,7 @@ Sentence case examples:
 
 Use "integration" instead of "component" for user-facing product language unless referring to a frontend component in developer context.
 
-Technical product terms are lowercase in prose: automation, entity, device, action. Services are now called actions; "service" only means an outside service or the Service device type.
+Technical product terms are lowercase in prose: automation, entity, device, action.
 
 ## Delete, Remove, Create, Add
 
