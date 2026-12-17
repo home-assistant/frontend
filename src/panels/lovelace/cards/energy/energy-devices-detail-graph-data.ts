@@ -1,18 +1,22 @@
 import type { BarSeriesOption } from "echarts/charts";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { CallbackDataParams } from "echarts/types/dist/shared";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../../../common/color/colors";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import type {
   DeviceConsumptionEnergyPreference,
+  DeviceConsumptionResource,
   EnergyData,
 } from "../../../../data/energy";
 import {
   computeConsumptionData,
   computeEnergyDeviceLabels,
+  energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
+  getWaterGasHeatDevices,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
@@ -20,7 +24,7 @@ import {
   isExternalStatistic,
 } from "../../../../data/recorder";
 import type { HomeAssistantFormatters } from "../../../../types";
-import type { EnergyDevicesDetailGraphCardConfig } from "../types";
+import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import {
   computeStatMidpoint,
   type EnergyDataPoint,
@@ -36,13 +40,15 @@ import type { FrontendLocaleData } from "../../../../data/translation";
 
 const UNIT = "kWh";
 export interface EnergyDevicesDetailGraphDataParams {
+  /** Which devices to show and what to measure them against. */
+  resource?: DeviceConsumptionResource;
   localize: LocalizeFunc;
   locale: FrontendLocaleData;
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
-  config: EnergyDevicesDetailGraphCardConfig;
+  config: EnergyCardDevicesDetailGraphConfig;
   computedStyles: CSSStyleDeclaration;
   now: Date;
   /**
@@ -58,6 +64,7 @@ export interface EnergyDevicesDetailGraphData {
   chartData: BarSeriesOption[];
   yAxisFractionDigits: number;
   legendData: CustomLegendOption["data"];
+  unit: string;
   start: Date;
   end: Date;
   compareStart?: Date;
@@ -72,7 +79,7 @@ const getStatIdFromId = (id: string): string =>
 interface ProcessContext {
   localize: LocalizeFunc;
   darkMode: boolean;
-  config: EnergyDevicesDetailGraphCardConfig;
+  config: EnergyCardDevicesDetailGraphConfig;
   start: Date;
   end: Date;
   compareStart?: Date;
@@ -321,18 +328,44 @@ function processUntracked(
 // entity, so the label isn't clickable, and paired with its compare series.
 const untrackedLegendItem = (
   dataset: BarSeriesOption,
-  locale: FrontendLocaleData
+  locale: FrontendLocaleData,
+  unit: string
 ): NonNullable<CustomLegendOption["data"]>[number] => ({
   id: dataset.id as string,
   secondaryIds: [`compare-${dataset.id}`],
   name: dataset.name as string,
-  value: formatSeriesTotal(dataset, locale, UNIT),
+  value: formatSeriesTotal(dataset, locale, unit),
   itemStyle: {
     color: dataset.color as string,
     borderColor: dataset.itemStyle?.borderColor as string,
   },
   noLabelClick: true,
 });
+
+// Counterpart of computeConsumptionData for gas: the devices are measured
+// against what their sources used per period.
+const computeSourceConsumption = (
+  sources: { stat_energy_from: string }[],
+  stats: Statistics,
+  compareStats?: Statistics
+) => {
+  const usedTotal = (s: Statistics) => {
+    const used_total: Record<number, number> = {};
+    sources.forEach((source) =>
+      s[source.stat_energy_from]?.forEach((point) => {
+        if (point.change != null) {
+          used_total[point.start] =
+            (used_total[point.start] ?? 0) + point.change;
+        }
+      })
+    );
+    return { used_total };
+  };
+  return {
+    consumption: usedTotal(stats),
+    compareConsumption: compareStats && usedTotal(compareStats),
+  };
+};
 
 /**
  * Transforms an `EnergyData` collection update into the ECharts bar series and
@@ -345,6 +378,7 @@ export function generateEnergyDevicesDetailGraphData(
   params: EnergyDevicesDetailGraphDataParams
 ): EnergyDevicesDetailGraphData {
   const {
+    resource = "electricity",
     localize,
     locale,
     states,
@@ -366,7 +400,16 @@ export function generateEnergyDevicesDetailGraphData(
   const data = energyData.stats;
   const compareData = energyData.statsCompare;
 
-  const devices = energyData.prefs.device_consumption;
+  const isElectricity = resource === "electricity";
+  const devices = isElectricity
+    ? energyData.prefs.device_consumption
+    : getWaterGasHeatDevices(energyData.prefs, resource);
+  const unit =
+    resource === "water"
+      ? energyData.waterUnit
+      : resource === "gas"
+        ? energyData.gasUnit
+        : UNIT;
 
   const ctx: ProcessContext = {
     localize,
@@ -393,7 +436,7 @@ export function generateEnergyDevicesDetailGraphData(
   });
 
   const growthValues = {};
-  energyData.prefs.device_consumption.forEach((device) => {
+  devices.forEach((device) => {
     const value =
       device.stat_consumption in data
         ? calculateStatisticSumGrowth(data[device.stat_consumption]) || 0
@@ -402,7 +445,7 @@ export function generateEnergyDevicesDetailGraphData(
     growthValues[device.stat_consumption] = value;
   });
   const growthValuesExChildren = {};
-  energyData.prefs.device_consumption.forEach((device) => {
+  devices.forEach((device) => {
     growthValuesExChildren[device.stat_consumption] = (
       childMap[device.stat_consumption] || []
     ).reduce(
@@ -411,9 +454,7 @@ export function generateEnergyDevicesDetailGraphData(
     );
   });
 
-  const sorted_devices = energyData.prefs.device_consumption.map(
-    (device) => device.stat_consumption
-  );
+  const sorted_devices = devices.map((device) => device.stat_consumption);
   sorted_devices.sort(
     (a, b) => growthValuesExChildren[b] - growthValuesExChildren[a]
   );
@@ -429,16 +470,24 @@ export function generateEnergyDevicesDetailGraphData(
 
   const { summedData, compareSummedData } = getSummedData(energyData);
 
-  const showUntracked =
-    "from_grid" in summedData ||
-    "solar" in summedData ||
-    "from_battery" in summedData;
+  const sources = isElectricity
+    ? []
+    : (energySourcesByType(energyData.prefs)[resource] ?? []);
+
+  const showUntracked = isElectricity
+    ? "from_grid" in summedData ||
+      "solar" in summedData ||
+      "from_battery" in summedData ||
+      "home" in summedData
+    : sources.length > 0;
 
   const {
     consumption: consumptionData,
     compareConsumption: consumptionCompareData,
   } = showUntracked
-    ? computeConsumptionData(summedData, compareSummedData)
+    ? isElectricity
+      ? computeConsumptionData(summedData, compareSummedData)
+      : computeSourceConsumption(sources, data, compareData)
     : { consumption: undefined, compareConsumption: undefined };
 
   let compareNegativeDataset: BarSeriesOption | undefined;
@@ -447,7 +496,7 @@ export function generateEnergyDevicesDetailGraphData(
       ctx,
       computedStyles,
       compareData,
-      energyData.prefs.device_consumption,
+      devices,
       sorted_devices,
       childMap,
       trackY,
@@ -489,7 +538,7 @@ export function generateEnergyDevicesDetailGraphData(
     ctx,
     computedStyles,
     data,
-    energyData.prefs.device_consumption,
+    devices,
     sorted_devices,
     childMap,
     trackY
@@ -502,7 +551,7 @@ export function generateEnergyDevicesDetailGraphData(
       id: d.id as string,
       secondaryIds: [`compare-${d.id}`],
       name: d.name as string,
-      value: formatSeriesTotal(d, locale, UNIT),
+      value: formatSeriesTotal(d, locale, unit),
       itemStyle: {
         color: d.color as string,
         borderColor: d.itemStyle?.borderColor as string,
@@ -521,7 +570,7 @@ export function generateEnergyDevicesDetailGraphData(
       false
     );
     datasets.push(untrackedData);
-    legendData.push(untrackedLegendItem(untrackedData, locale));
+    legendData.push(untrackedLegendItem(untrackedData, locale, unit));
 
     // Only surface the negative untracked series (and its legend item) when
     // either the main or compare period actually has negative values, so users
@@ -533,7 +582,7 @@ export function generateEnergyDevicesDetailGraphData(
       datasets.push(negativeDataset);
     }
     if (hasNegative || hasCompareNegative) {
-      legendData.push(untrackedLegendItem(negativeDataset, locale));
+      legendData.push(untrackedLegendItem(negativeDataset, locale, unit));
     }
   }
 
@@ -548,11 +597,79 @@ export function generateEnergyDevicesDetailGraphData(
     chartData: datasets,
     yAxisFractionDigits,
     legendData,
+    unit,
     start,
     end,
     compareStart,
     compareEnd,
   };
 }
+
+const limitPeriodTooltipParams = (
+  params: CallbackDataParams[],
+  maxRows: number,
+  otherName: (count: number) => string,
+  otherId: string
+): CallbackDataParams[] => {
+  const devices: CallbackDataParams[] = [];
+  const rest: CallbackDataParams[] = [];
+  for (const param of params) {
+    const y = (param.value as number[] | undefined)?.[1];
+    // The tooltip formatter hides values that round to 0 at 3 decimals
+    if (
+      (y ?? 0) >= 0.0005 &&
+      !/^(compare-)?untracked-/.test(param.seriesId ?? "")
+    ) {
+      devices.push(param);
+    } else {
+      rest.push(param);
+    }
+  }
+  devices.sort((a, b) => (b.value as number[])[1] - (a.value as number[])[1]);
+  if (devices.length < maxRows + 2) {
+    return [...devices, ...rest];
+  }
+  const folded = devices.slice(maxRows);
+  const [x, , originalStart] = folded[0].value as number[];
+  const other: CallbackDataParams = {
+    ...folded[0],
+    seriesId: otherId,
+    seriesName: otherName(folded.length),
+    color: "transparent",
+    value: [
+      x,
+      folded.reduce((sum, p) => sum + (p.value as number[])[1], 0),
+      originalStart,
+    ],
+  };
+  return [...devices.slice(0, maxRows), other, ...rest];
+};
+
+/**
+ * Sorts the device rows of each period largest first and folds all but the
+ * largest `maxRows` into one row. Untracked rows are never folded.
+ */
+export const limitTooltipParams = (
+  params: CallbackDataParams[],
+  maxRows: number,
+  otherName: (count: number) => string
+): CallbackDataParams[] => {
+  const isCompare = (p: CallbackDataParams) =>
+    p.seriesId?.startsWith("compare-");
+  return [
+    ...limitPeriodTooltipParams(
+      params.filter((p) => !isCompare(p)),
+      maxRows,
+      otherName,
+      "other-devices"
+    ),
+    ...limitPeriodTooltipParams(
+      params.filter(isCompare),
+      maxRows,
+      otherName,
+      "compare-other-devices"
+    ),
+  ];
+};
 
 export { getStatIdFromId, UNIT };

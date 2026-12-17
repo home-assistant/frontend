@@ -2,15 +2,15 @@ import type {
   BarSeriesOption,
   LineSeriesOption,
 } from "echarts/types/dist/shared";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
+import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 
@@ -19,17 +19,17 @@ import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_tim
 import { formatTimeWithSeconds } from "../../common/datetime/format_time";
 import {
   formatNumber,
+  formatNumberWithUnit,
   getNumberFormatOptions,
 } from "../../common/number/format_number";
-import { blankBeforeUnit } from "../../common/translations/blank_before_unit";
 import { bidiIsolate } from "../../common/bidi";
 import {
   apiContext,
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../data/context";
 import type {
@@ -39,22 +39,29 @@ import type {
 } from "../../data/recorder";
 import { getStatisticMetadata, isExternalStatistic } from "../../data/recorder";
 import type { Themes } from "../../data/ws-themes";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { HaECOption } from "../../resources/echarts/echarts";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../types";
 import { getPeriodicAxisLabelConfig } from "./axis-label";
-import type { CustomLegendOption } from "./ha-chart-base";
+import type {
+  ChartSelectMode,
+  ChartTimeRange,
+  CustomLegendOption,
+  HaChartBase,
+  ZoomSliderMode,
+} from "./ha-chart-base";
 import "./ha-chart-base";
+import { chartPlaceholderStyles } from "./chart-placeholder";
 import { sideTooltipPosition } from "./chart-tooltip-position";
 import "./ha-chart-tooltip-marker";
 import { generateStatisticsChartData } from "./statistics-chart-data";
 import { createYAxisPrecisionBounds } from "./y-axis-fraction-digits";
+import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 
 export const supportedStatTypeMap: Record<StatisticType, StatisticType> = {
   mean: "mean",
@@ -115,6 +122,14 @@ export class StatisticsChart extends LitElement {
   @property({ attribute: "is-loading-data", type: Boolean })
   public isLoadingData = false;
 
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      isComponentLoaded(this._hassConfig, "history") &&
+      this.isLoadingData &&
+      !this.statisticsData
+  );
+
   @property({ attribute: "click-for-more-info", type: Boolean })
   public clickForMoreInfo = true;
 
@@ -127,6 +142,16 @@ export class StatisticsChart extends LitElement {
 
   @property({ attribute: "expand-legend", type: Boolean })
   public expandLegend?: boolean;
+
+  @property({ attribute: "select-mode" })
+  public selectMode: ChartSelectMode = "none";
+
+  @property({ attribute: "zoom-slider" })
+  public zoomSlider: ZoomSliderMode = "auto";
+
+  @property({ attribute: false }) public highlight?: ChartTimeRange;
+
+  @query("ha-chart-base") private _chartBase?: HaChartBase;
 
   @state() private _chartData: (LineSeriesOption | BarSeriesOption)[] = [];
 
@@ -143,34 +168,34 @@ export class StatisticsChart extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   // Series names are cached in _chartData, so a formatters swap (registries
   // changed) has to regenerate them.
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   // @ts-ignore regeneration trigger only, its value is never read
   private _themes!: Themes;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entities!: HomeAssistant["entities"];
@@ -226,10 +251,30 @@ export class StatisticsChart extends LitElement {
     }
 
     if (this.isLoadingData && !this.statisticsData) {
-      return html`<div class="info">
-        ${this._i18n.localize(
-          "ui.components.statistics_charts.loading_statistics"
-        )}
+      const label = this._i18n.localize(
+        "ui.components.statistics_charts.loading_statistics"
+      );
+
+      // A chart given a height holds its space already, and its skeleton
+      // fills it
+      if (this.height) {
+        return html`<div
+          class="info"
+          data-skeleton="block"
+          style=${styleMap({ height: this.height })}
+        >
+          ${label}
+        </div>`;
+      }
+
+      // Takes the space the chart will, so nothing moves when it arrives
+      return html`<div class="placeholder-container">
+        <div class="info placeholder" data-skeleton="block">${label}</div>
+        ${
+          this.hideLegend
+            ? nothing
+            : html`<div class="legend-placeholder" data-skeleton="text"></div>`
+        }
       </div>`;
     }
 
@@ -244,8 +289,12 @@ export class StatisticsChart extends LitElement {
     return html`
       <ha-chart-base
         .data=${this._chartData}
+        .highlight=${this.highlight}
+        .snapSelection=${this._snapSelection}
         .options=${this._chartOptions}
         .height=${this.height}
+        .selectMode=${this.selectMode}
+        .zoomSlider=${this.zoomSlider}
         style=${styleMap({ height: this.height })}
         @dataset-hidden=${this._datasetHidden}
         @dataset-unhidden=${this._datasetUnhidden}
@@ -258,6 +307,39 @@ export class StatisticsChart extends LitElement {
       ></ha-chart-base>
     `;
   }
+
+  public resetZoom() {
+    this._chartBase?.zoom(0, 100);
+  }
+
+  // A click selects the period that contains it, a drag every period it
+  // touches
+  private _snapSelection = (
+    range: ChartTimeRange
+  ): ChartTimeRange | undefined => {
+    let start: number | undefined;
+    let end: number | undefined;
+    Object.entries(this.statisticsData ?? {}).forEach(
+      ([statisticId, values]) => {
+        if (this._hiddenStats.has(statisticId)) {
+          return;
+        }
+        values.forEach((value) => {
+          const touched =
+            range.start === range.end
+              ? value.start <= range.start && range.start < value.end
+              : value.start < range.end && value.end > range.start;
+          if (touched) {
+            start = Math.min(start ?? value.start, value.start);
+            end = Math.max(end ?? value.end, value.end);
+          }
+        });
+      }
+    );
+    return start === undefined || end === undefined
+      ? undefined
+      : { start, end };
+  };
 
   private _datasetHidden(ev: HASSDomEvent<HASSDomEvents["dataset-hidden"]>) {
     this._hiddenStats.add(ev.detail.id);
@@ -280,7 +362,7 @@ export class StatisticsChart extends LitElement {
       return;
     }
     let entityId = id;
-    if (!this._states[entityId]) {
+    if (!this._hub?.get(entityId)) {
       for (const suffix of STAT_TYPE_SUFFIXES) {
         if (id.endsWith(suffix)) {
           entityId = id.slice(0, -suffix.length);
@@ -288,7 +370,7 @@ export class StatisticsChart extends LitElement {
         }
       }
     }
-    if (this._states[entityId]) {
+    if (this._hub?.get(entityId)) {
       fireEvent(this, "hass-more-info", { entityId });
     }
   }
@@ -297,9 +379,6 @@ export class StatisticsChart extends LitElement {
     const rendered: Record<string, boolean> = {};
     const chartIsBar = this.chartType.startsWith("bar");
     const period = this.period;
-    const unit = this.unit
-      ? `${blankBeforeUnit(this.unit, this._i18n.locale)}${this.unit}`
-      : "";
     const rows: {
       time?: string;
       color: string;
@@ -313,7 +392,7 @@ export class StatisticsChart extends LitElement {
       rendered[param.seriesIndex] = true;
 
       const statisticId = this._statisticIds[param.seriesIndex];
-      const stateObj = this._states[statisticId];
+      const stateObj = this._hub?.get(statisticId);
       const entry = this._entities[statisticId];
       let rawValue: string;
       let rawTime: string;
@@ -375,7 +454,12 @@ export class StatisticsChart extends LitElement {
         maximumFractionDigits: 2,
       };
 
-      const value = `${formatNumber(rawValue, this._i18n.locale, options)}${unit}`;
+      const value = formatNumberWithUnit(
+        rawValue,
+        this.unit,
+        this._i18n.locale,
+        options
+      );
 
       rows.push({
         time: rows.length === 0 ? rawTime : undefined,
@@ -560,7 +644,7 @@ export class StatisticsChart extends LitElement {
       (await this._getStatisticsMetaData(Object.keys(this.statisticsData)));
 
     const data = generateStatisticsChartData({
-      states: this._states,
+      states: pickEntityStates(this._hub, Object.keys(this.statisticsData)),
       formatEntityName: this._formatEntityName,
       localize: this._i18n.localize,
       statisticsData: this.statisticsData,
@@ -642,6 +726,7 @@ export class StatisticsChart extends LitElement {
       line-height: 60px;
       color: var(--secondary-text-color);
     }
+    ${chartPlaceholderStyles}
   `;
 }
 

@@ -5,6 +5,7 @@ import type { ConditionEvaluation } from "../common/controllers/condition-evalua
 import { ConditionEvaluatorController } from "../common/controllers/condition-evaluator-controller";
 import { maxColumnsContext } from "../panels/lovelace/common/context";
 import { evaluateConditionsLocally } from "../common/condition/evaluate-locally";
+import { dropInvalidConditions } from "../common/condition/sanitize";
 import type {
   ConditionContext,
   VisibilityCondition,
@@ -107,7 +108,6 @@ export const ConditionalListenerMixin = <
       super.updated(changedProperties);
       // After willUpdate so consumers can set `_conditionContext.entity_id`.
       if (
-        changedProperties.has("hass") ||
         changedProperties.has("config") ||
         changedProperties.has("_config") ||
         changedProperties.has("_maxColumns")
@@ -153,32 +153,32 @@ export const ConditionalListenerMixin = <
       const finalConditions = conditions ?? config?.visibility;
       const entityId = this._conditionContext.entity_id;
 
-      this.__conditions = finalConditions;
-
       // Fold in the host entity and keep a stable array across hass updates.
       if (
         finalConditions !== this.__observedSource ||
         entityId !== this.__observedEntityId
       ) {
+        const validConditions =
+          finalConditions && dropInvalidConditions(finalConditions);
         // Tree content changed; don't keep the previous result for a frame.
-        const signature = finalConditions
-          ? JSON.stringify(finalConditions)
+        const signature = validConditions
+          ? JSON.stringify(validConditions)
           : undefined;
         if (signature !== this.__conditionsSignature) {
           this.__conditionsSignature = signature;
           this.__conditionResult = "unknown";
         }
+        this.__conditions = validConditions;
         this.__observedSource = finalConditions;
         this.__observedEntityId = entityId;
         this.__observed =
-          finalConditions && entityId
-            ? finalConditions.map((c) => addEntityToCondition(c, entityId))
-            : finalConditions;
+          validConditions && entityId
+            ? validConditions.map((c) => addEntityToCondition(c, entityId))
+            : validConditions;
       }
 
       this.__conditionEvaluator.observe(
         this.__observed,
-        this.hass,
         () => this._conditionContext
       );
     }

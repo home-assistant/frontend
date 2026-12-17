@@ -11,11 +11,15 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import { cache } from "lit/directives/cache";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { storage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import { ctrlOrCmdLabel } from "../../../../common/keyboard/ctrl-or-cmd";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { withViewTransition } from "../../../../common/util/view-transition";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
@@ -28,6 +32,7 @@ import "../../../../components/ha-tab-group";
 import "../../../../components/ha-tab-group-tab";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
+import { apiContext } from "../../../../data/context";
 import type { LovelaceSectionRawConfig } from "../../../../data/lovelace/config/section";
 import {
   DEFAULT_SECTION_COLUMN_SPAN,
@@ -46,7 +51,11 @@ import {
   haStyleDialogFixedTop,
   haStyleScrollbar,
 } from "../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  ValueChangedEvent,
+} from "../../../../types";
 import { cleanLegacyStrategyConfig } from "../../strategies/legacy-strategy";
 import type { Lovelace } from "../../types";
 import { addSection } from "../config-util";
@@ -54,6 +63,7 @@ import {
   deleteAtPath,
   getAtPath,
   getViewPath,
+  insertAtPath,
   moveAtPath,
   setAtPath,
 } from "../lovelace-path";
@@ -69,6 +79,7 @@ import type { EditSectionDialogParams } from "./show-edit-section-dialog";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import { getViewType } from "../../views/get-view-type";
 import { DEFAULT_MAX_COLUMNS, SECTIONS_VIEW_LAYOUT } from "../../views/const";
+import { KeyboardShortcutMixin } from "../../../../mixins/keyboard-shortcut-mixin";
 import { LOVELACE_EDIT_TOAST_ID } from "../../types";
 
 const TABS = ["tab-strategy", "tab-appearance", "tab-visibility"] as const;
@@ -84,14 +95,19 @@ const TWO_COLUMNS_MIN_WIDTH = 2 * 320 + 3 * 32;
 
 @customElement("hui-dialog-edit-section")
 export class HuiDialogEditSection
-  extends DirtyStateProviderMixin<LovelaceSectionRawConfig>()(LitElement)
+  extends DirtyStateProviderMixin<LovelaceSectionRawConfig>()(
+    KeyboardShortcutMixin(LitElement)
+  )
   implements HassDialog<EditSectionDialogParams>
 {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public lovelace?: Lovelace;
 
-  @property({ type: Boolean, reflect: true }) public large = false;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _params?: EditSectionDialogParams;
 
@@ -108,6 +124,8 @@ export class HuiDialogEditSection
   @state() private _strategyError = false;
 
   @state() private _yamlError = false;
+
+  @state() private _animateWidth = false;
 
   @storage({
     key: "dashboardSectionPreviewMode",
@@ -139,10 +157,9 @@ export class HuiDialogEditSection
 
     this.lovelace = params.lovelace;
 
-    this._config = getAtPath<LovelaceSectionRawConfig>(
-      params.lovelaceConfig,
-      params.path
-    );
+    this._config =
+      params.newSection ??
+      getAtPath<LovelaceSectionRawConfig>(params.lovelaceConfig, params.path);
     this._currTab =
       this._config && isStrategySection(this._config)
         ? "tab-strategy"
@@ -152,7 +169,12 @@ export class HuiDialogEditSection
       params.lovelaceConfig,
       viewPath
     );
-    this._initDirtyTracking({ type: "deep" }, this._config);
+    if (params.newSection) {
+      this._initDirtyTracking({ type: "deep" }, {});
+      this._updateDirtyState(params.newSection);
+    } else {
+      this._initDirtyTracking({ type: "deep" }, this._config);
+    }
     this._defaultPreviewMode =
       window.innerWidth >= TWO_COLUMNS_MIN_WIDTH ? "desktop" : "mobile";
   }
@@ -168,12 +190,13 @@ export class HuiDialogEditSection
 
   private _dialogClosed(): void {
     this._params = undefined;
-    this.large = false;
+    this._animateWidth = false;
     this._yamlMode = false;
     this._config = undefined;
     this._currTab = TABS[0];
     this._strategyError = false;
     this._yamlError = false;
+    this._discardDirtyStateChanges();
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
@@ -192,8 +215,14 @@ export class HuiDialogEditSection
         ? "tab-appearance"
         : this._currTab;
 
+    // YAML mode accepts any value, and the dialog width depends on it
+    const configColumnSpan = this._config.column_span;
     const columnSpan = Math.min(
-      this._config.column_span ?? DEFAULT_SECTION_COLUMN_SPAN,
+      typeof configColumnSpan === "number" &&
+        Number.isInteger(configColumnSpan) &&
+        configColumnSpan >= 1
+        ? configColumnSpan
+        : DEFAULT_SECTION_COLUMN_SPAN,
       this._viewConfig?.max_columns || DEFAULT_MAX_COLUMNS
     );
     const singleColumn = columnSpan === 1;
@@ -204,7 +233,6 @@ export class HuiDialogEditSection
     if (this._yamlMode) {
       content = html`
         <ha-yaml-editor
-          autofocus
           in-dialog
           @value-changed=${this._viewYamlChanged}
         ></ha-yaml-editor>
@@ -224,7 +252,6 @@ export class HuiDialogEditSection
         case "tab-visibility":
           content = html`
             <hui-section-visibility-editor
-              .hass=${this.hass}
               .config=${this._config}
               @value-changed=${this._configChanged}
             >
@@ -248,7 +275,14 @@ export class HuiDialogEditSection
     return html`
       <ha-dialog
         .open=${this._open}
-        .width=${this.large ? "full" : "large"}
+        .accessibleLabel=${heading}
+        .width=${this._yamlMode ? "full" : "large"}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": this._yamlMode,
+        })}
+        style=${styleMap({ "--preview-column-span": previewColumnSpan })}
+        @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isDirtyState}
         @keydown=${this._ignoreKeydown}
         @closed=${this._dialogClosed}
@@ -256,33 +290,37 @@ export class HuiDialogEditSection
         <ha-icon-button
           slot="headerNavigationIcon"
           @click=${this._cancel}
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._localize("ui.common.close")}
           .path=${mdiClose}
         ></ha-icon-button>
-        <span
-          slot="headerTitle"
-          class="title-enlargeable"
-          @click=${this._enlarge}
-          >${heading}</span
-        >
-        <ha-dropdown
-          slot="headerActionItems"
-          placement="bottom-end"
-          @closed=${stopPropagation}
-          @wa-select=${this._handleAction}
-        >
-          <ha-icon-button
-            slot="trigger"
-            .label=${this.hass!.localize("ui.common.menu")}
-            .path=${mdiDotsVertical}
-          ></ha-icon-button>
-          <ha-dropdown-item value="move-to-view">
-            <ha-svg-icon slot="icon" .path=${mdiFileMoveOutline}></ha-svg-icon>
-            ${this.hass!.localize(
-              "ui.panel.lovelace.editor.edit_view.move_to_view"
-            )}
-          </ha-dropdown-item>
-        </ha-dropdown>
+        <span slot="headerTitle">${heading}</span>
+        ${
+          this._params.newSection
+            ? nothing
+            : html`
+                <ha-dropdown
+                  slot="headerActionItems"
+                  placement="bottom-end"
+                  @closed=${stopPropagation}
+                  @wa-select=${this._handleAction}
+                >
+                  <ha-icon-button
+                    slot="trigger"
+                    .label=${this._localize("ui.common.menu")}
+                    .path=${mdiDotsVertical}
+                  ></ha-icon-button>
+                  <ha-dropdown-item value="move-to-view">
+                    <ha-svg-icon
+                      slot="icon"
+                      .path=${mdiFileMoveOutline}
+                    ></ha-svg-icon>
+                    ${this._localize(
+                      "ui.panel.lovelace.editor.edit_view.move_to_view"
+                    )}
+                  </ha-dropdown-item>
+                </ha-dropdown>
+              `
+        }
         <div class="content">
           <div class="element-editor ha-scrollbar">
             ${
@@ -296,7 +334,7 @@ export class HuiDialogEditSection
                             .panel=${tab}
                             .active=${currentTab === tab}
                           >
-                            ${this.hass!.localize(
+                            ${this._localize(
                               `ui.panel.lovelace.editor.edit_section.${tab.replace("-", "_")}`
                             )}
                           </ha-tab-group-tab>
@@ -311,7 +349,7 @@ export class HuiDialogEditSection
           <div class="element-preview ha-scrollbar">
             <div class="preview-header">
               <span id="preview-label">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.lovelace.editor.edit_section.preview"
                 )}
               </span>
@@ -333,7 +371,7 @@ export class HuiDialogEditSection
                                 active: this._previewMode === mode,
                               })}
                               aria-pressed=${this._previewMode === mode}
-                              aria-label=${this.hass.localize(
+                              aria-label=${this._localize(
                                 `ui.panel.lovelace.editor.edit_section.preview_${mode}`
                               )}
                               .mode=${mode}
@@ -345,7 +383,7 @@ export class HuiDialogEditSection
                               for="preview-mode-${mode}"
                               placement="bottom"
                             >
-                              ${this.hass.localize(
+                              ${this._localize(
                                 `ui.panel.lovelace.editor.edit_section.preview_${mode}`
                               )}
                             </ha-tooltip>
@@ -376,7 +414,6 @@ export class HuiDialogEditSection
                     this._config.background !== undefined
                       ? html`
                           <hui-section-background
-                            .hass=${this.hass}
                             .background=${this._config.background}
                             .theme=${this._config.theme}
                           ></hui-section-background>
@@ -397,22 +434,30 @@ export class HuiDialogEditSection
           <ha-button
             slot="secondaryAction"
             class="gui-mode-button"
+            id="toggle-editor-mode"
             appearance="plain"
             @click=${this._toggleMode}
             .disabled=${this._yamlMode && this._yamlError}
           >
-            ${this.hass.localize(
+            ${this._localize(
               this._yamlMode
                 ? "ui.panel.lovelace.editor.edit_card.show_visual_editor"
                 : "ui.panel.lovelace.editor.edit_card.show_code_editor"
             )}
           </ha-button>
+          <ha-tooltip
+            slot="secondaryAction"
+            for="toggle-editor-mode"
+            association="description"
+          >
+            ${ctrlOrCmdLabel(this._localize)}+Shift+Y
+          </ha-tooltip>
           <ha-button
             slot="secondaryAction"
             appearance="plain"
             @click=${this._cancel}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
 
           <ha-button
@@ -420,7 +465,7 @@ export class HuiDialogEditSection
             @click=${this._save}
             ?disabled=${!this.isDirtyState || this._yamlError || this._strategyError}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -431,6 +476,7 @@ export class HuiDialogEditSection
     ev: ValueChangedEvent<LovelaceSectionRawConfig>
   ): void {
     ev.stopPropagation();
+    this._animateWidth = true;
     this._config = ev.detail.value;
     this._updateDirtyState(this._config!);
   }
@@ -452,34 +498,34 @@ export class HuiDialogEditSection
   }
 
   private _computeHeading(strategy?: LovelaceStrategyConfig) {
-    const header = this.hass.localize(
+    const header = this._localize(
       "ui.panel.lovelace.editor.edit_section.header"
     );
     if (!strategy) {
       return header;
     }
-    const strategyName = this.hass.localize(
+    const strategyName = this._localize(
       `ui.panel.lovelace.editor.section_strategy.${strategy.type}.name`
     );
     if (!strategyName) {
       return header;
     }
-    return this.hass.localize(
+    return this._localize(
       "ui.panel.lovelace.editor.edit_section.typed_header",
       { type: strategyName }
     );
   }
 
   private _previewModeClicked(ev: Event) {
+    this._animateWidth = true;
     this._storedPreviewMode = (
       ev.currentTarget as HTMLElement & { mode: PreviewMode }
     ).mode;
   }
 
-  private _enlarge() {
-    withViewTransition(() => {
-      this.large = !this.large;
-    });
+  // The code editor's fullscreen changes the height at once, so the width must not lag behind
+  private _stopWidthAnimation() {
+    this._animateWidth = false;
   }
 
   private _handleTabChanged(ev: CustomEvent): void {
@@ -499,11 +545,22 @@ export class HuiDialogEditSection
     }
   }
 
-  private _toggleMode(): void {
+  private async _toggleMode(): Promise<void> {
     if (this._yamlMode && this._yamlError) return;
-    withViewTransition(() => {
+    this._animateWidth = true;
+    await withViewTransition(() => {
       this._yamlMode = !this._yamlMode;
     });
+    if (this._yamlMode) {
+      await this.updateComplete;
+      this._editor?.focus();
+    }
+  }
+
+  protected supportedShortcutsInInput(): SupportedShortcuts {
+    return this._params && !(this._yamlMode && this._yamlError)
+      ? { Y: () => this._toggleMode() }
+      : {};
   }
 
   private _openSelectView(): void {
@@ -515,9 +572,7 @@ export class HuiDialogEditSection
       lovelaceConfig: this._params.lovelaceConfig,
       urlPath: this.lovelace.urlPath,
       allowDashboardChange: true,
-      header: this.hass!.localize(
-        "ui.panel.lovelace.editor.move_section.header"
-      ),
+      header: this._localize("ui.panel.lovelace.editor.move_section.header"),
       viewSelectedCallback: this._moveSectionToView,
     });
   }
@@ -538,10 +593,10 @@ export class HuiDialogEditSection
       getViewType(toView) !== SECTIONS_VIEW_LAYOUT
     ) {
       showAlertDialog(this, {
-        title: this.hass!.localize(
+        title: this._localize(
           "ui.panel.lovelace.editor.move_section.error_title"
         ),
-        text: this.hass!.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.move_section.error_text"
         ),
         warning: true,
@@ -566,7 +621,7 @@ export class HuiDialogEditSection
         );
         this.lovelace.showToast({
           id: LOVELACE_EDIT_TOAST_ID,
-          message: this.hass!.localize(
+          message: this._localize(
             "ui.panel.lovelace.editor.move_section.success"
           ),
           duration: 4000,
@@ -574,7 +629,7 @@ export class HuiDialogEditSection
             action: async () => {
               await this.lovelace!.saveConfig(oldConfig);
             },
-            text: this.hass!.localize("ui.common.undo"),
+            text: this._localize("ui.common.undo"),
           },
         });
 
@@ -582,7 +637,7 @@ export class HuiDialogEditSection
       } catch (err: any) {
         this.lovelace.showToast({
           id: LOVELACE_EDIT_TOAST_ID,
-          message: this.hass!.localize(
+          message: this._localize(
             "ui.panel.lovelace.editor.move_section.error"
           ),
         });
@@ -602,7 +657,7 @@ export class HuiDialogEditSection
       )!;
 
       await saveConfig(
-        this.hass!,
+        this._api.callWS,
         urlPath,
         addSection(oldToConfig, ["views", viewIndex], section)
       );
@@ -611,16 +666,16 @@ export class HuiDialogEditSection
 
       this.lovelace.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass!.localize(
+        message: this._localize(
           "ui.panel.lovelace.editor.move_section.success"
         ),
         duration: 4000,
         action: {
           action: async () => {
-            await saveConfig(this.hass!, urlPath, oldToConfig);
+            await saveConfig(this._api.callWS, urlPath, oldToConfig);
             await this.lovelace!.saveConfig(oldFromConfig);
           },
-          text: this.hass!.localize("ui.common.undo"),
+          text: this._localize("ui.common.undo"),
         },
       });
 
@@ -628,9 +683,7 @@ export class HuiDialogEditSection
     } catch (err: any) {
       this.lovelace.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass!.localize(
-          "ui.panel.lovelace.editor.move_section.error"
-        ),
+        message: this._localize("ui.panel.lovelace.editor.move_section.error"),
       });
       // eslint-disable-next-line no-console
       console.error(err);
@@ -679,11 +732,13 @@ export class HuiDialogEditSection
     ) {
       return;
     }
-    const newConfig = setAtPath(
-      this._params.lovelaceConfig,
-      this._params.path,
-      this._config
-    );
+    const newConfig = this._params.newSection
+      ? insertAtPath(
+          this._params.lovelaceConfig,
+          this._params.path,
+          this._config
+        )
+      : setAtPath(this._params.lovelaceConfig, this._params.path, this._config);
 
     this._params.saveConfig(newConfig);
     this._markDirtyStateClean();
@@ -702,6 +757,29 @@ export class HuiDialogEditSection
 
         ha-dialog {
           --dialog-content-padding: var(--ha-space-2);
+          --preview-column-width: 390px;
+          --preview-width: calc(
+            var(--preview-column-span) * var(--preview-column-width) +
+              (var(--preview-column-span) - 1) *
+              var(--ha-view-sections-column-gap, 32px)
+          );
+        }
+
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
+        ha-dialog.animate-width {
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
         }
 
         .content {
@@ -717,29 +795,18 @@ export class HuiDialogEditSection
           }
         }
 
-        @media all and (min-width: 451px) and (min-height: 501px) {
-          :host([large]) .content {
-            max-width: none;
-          }
-        }
-
         .content .preview-frame {
           padding: 4px;
           overflow-x: auto;
         }
         .content .section-preview {
-          --preview-column-width: 390px;
           display: block;
           margin: 0 auto;
           max-width: var(--preview-column-width);
         }
         .content .section-preview.wide {
           max-width: none;
-          width: calc(
-            var(--column-span) * var(--preview-column-width) +
-              (var(--column-span) - 1) *
-              var(--ha-view-sections-column-gap, 32px)
-          );
+          width: var(--preview-width);
         }
         .preview-header {
           display: flex;
@@ -793,19 +860,36 @@ export class HuiDialogEditSection
         }
 
         @media (min-width: 1000px) {
+          ha-dialog {
+            --editor-column-width: 520px;
+            /* Plus the paddings of the preview */
+            --preview-column-total-width: calc(var(--preview-width) + 28px);
+            --ha-dialog-width-lg: calc(
+              var(--editor-column-width) + var(--preview-column-total-width) +
+                2 * var(--dialog-content-padding)
+            );
+          }
           .content {
             flex-direction: row;
             max-height: var(--code-mirror-max-height);
           }
           .content > .element-editor {
+            box-sizing: border-box;
+            flex: 0 1 var(--editor-column-width);
             padding-inline-end: var(--ha-space-4);
-            max-width: 500px;
+          }
+          .content > .element-preview {
+            flex: 1 1 0;
+          }
+          ha-dialog.yaml-mode .content > .element-editor {
+            flex: 1 0 var(--editor-column-width);
+          }
+          ha-dialog.yaml-mode .content > .element-preview {
+            box-sizing: border-box;
+            flex: 0 1 var(--preview-column-total-width);
           }
           .content > .element-editor,
           .content > .element-preview {
-            flex-basis: 0;
-            flex-grow: 1;
-            flex-shrink: 1;
             min-width: 0;
             height: auto;
           }
@@ -853,9 +937,6 @@ export class HuiDialogEditSection
           margin-right: auto;
           margin-inline-end: auto;
           margin-inline-start: initial;
-        }
-        .title-enlargeable {
-          display: block;
         }
       `,
     ];

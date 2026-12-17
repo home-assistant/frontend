@@ -3,12 +3,9 @@ import { customElement, property } from "lit/decorators";
 import type { PropertyValues } from "lit";
 import type { RouterOptions } from "../../layouts/hass-router-page";
 import { HassRouterPage } from "../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-panel-profile")
 class HaPanelProfile extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   protected routerOptions: RouterOptions = {
@@ -39,7 +36,6 @@ class HaPanelProfile extends HassRouterPage {
 
   protected updatePageEl(el) {
     el.route = this.routeTail;
-    el.hass = this.hass;
     el.narrow = this.narrow;
   }
 

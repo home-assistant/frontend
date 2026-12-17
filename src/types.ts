@@ -3,8 +3,8 @@ import type {
   Auth,
   Connection,
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
   HassServices,
   HassServiceTarget,
   MessageBase,
@@ -41,6 +41,11 @@ declare global {
   var __HASS_URL__: string;
   // Read by intl-polyfill before a polyfill replaces Intl.DateTimeFormat
   var __haNativeTimeZone: string | undefined;
+  // Shared by every legacy entry bundle so the Intl polyfills load once
+  var __haIntlPolyfill: Promise<void> | undefined;
+  // Handshake between the app entry and the extra modules in index.html
+  var __haScopedRegistryReady: boolean | undefined;
+  var __haLoadExtraModules: (() => void) | undefined;
   /* eslint-enable @typescript-eslint/naming-convention */
 
   interface Window {
@@ -274,21 +279,27 @@ export interface HomeAssistantApi {
 }
 
 export interface HomeAssistantFormatters {
-  formatEntityState(stateObj: HassEntity, state?: string): string;
-  formatEntityStateToParts(stateObj: HassEntity, state?: string): ValuePart[];
+  formatEntityState(stateObj: HassEntityState, state?: string): string;
+  formatEntityStateToParts(
+    stateObj: HassEntityState,
+    state?: string
+  ): ValuePart[];
   formatEntityAttributeValue(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     attribute: string,
     value?: any
   ): string;
   formatEntityAttributeValueToParts(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     attribute: string,
     value?: any
   ): ValuePart[];
-  formatEntityAttributeName(stateObj: HassEntity, attribute: string): string;
+  formatEntityAttributeName(
+    stateObj: HassEntityState,
+    attribute: string
+  ): string;
   formatEntityName(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     name?: string | EntityNameItem | EntityNameItem[],
     options?: EntityNameOptions
   ): string;
@@ -336,7 +347,7 @@ export interface HomeAssistant
     HomeAssistantConnection,
     HomeAssistantUI,
     HomeAssistantConfig {
-  states: HassEntities;
+  states: HassEntityStates;
   services: HassServices;
 }
 

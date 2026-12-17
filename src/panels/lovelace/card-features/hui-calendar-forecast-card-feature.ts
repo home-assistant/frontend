@@ -15,7 +15,6 @@ import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
 import { useAmPm } from "../../../common/datetime/use_am_pm";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateColorCss } from "../../../common/entity/state_color";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -30,13 +29,7 @@ import {
 import type { ScheduleDay } from "../../../data/schedule";
 import { weekdays } from "../../../data/schedule";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import type {
   CalendarForecastCardFeatureConfig,
@@ -275,30 +268,34 @@ class HuiCalendarForecastCardFeature
   private _stateObj?: HassEntity;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, LocalizeFunc>({
-    transformer: ({ localize }) => localize,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ localize }) => localize,
   })
   private _localize?: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
@@ -499,7 +496,7 @@ class HuiCalendarForecastCardFeature
     this._unsubscribeCalendar();
     const request = ++this._request;
     this._unsubCalendar = subscribeCalendarEvents(
-      { connection: this._connection! },
+      this._connection!,
       range.entityId,
       new Date(range.start),
       new Date(range.end),

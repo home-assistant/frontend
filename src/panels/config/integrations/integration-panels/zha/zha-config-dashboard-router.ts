@@ -1,12 +1,9 @@
 import { customElement, property } from "lit/decorators";
 import type { RouterOptions } from "../../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../../../types";
 
 @customElement("zha-config-dashboard-router")
 class ZHAConfigDashboardRouter extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -51,6 +48,10 @@ class ZHAConfigDashboardRouter extends HassRouterPage {
         tag: "zha-network-info-page",
         load: () => import("./zha-network-info-page"),
       },
+      "network-health": {
+        tag: "zha-network-health-page",
+        load: () => import("./zha-network-health-page"),
+      },
       section: {
         tag: "zha-config-section-page",
         load: () => import("./zha-config-section-page"),
@@ -60,7 +61,6 @@ class ZHAConfigDashboardRouter extends HassRouterPage {
 
   protected updatePageEl(el): void {
     el.route = this.routeTail;
-    el.hass = this.hass;
     el.isWide = this.isWide;
     el.narrow = this.narrow;
     if (this._currentPage === "group") {
@@ -68,7 +68,7 @@ class ZHAConfigDashboardRouter extends HassRouterPage {
     } else if (this._currentPage === "device") {
       el.ieee = this.routeTail.path.split("/")[1];
     } else if (this._currentPage === "visualization") {
-      el.zoomedDeviceIdFromURL = this.routeTail.path.substr(1);
+      el.deviceId = this.routeTail.path.substr(1);
     } else if (this._currentPage === "section") {
       el.sectionId = this.routeTail.path.substr(1);
     }

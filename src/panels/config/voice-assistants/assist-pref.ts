@@ -10,9 +10,11 @@ import {
   mdiTrashCan,
 } from "@mdi/js";
 import type { PropertyValues } from "lit";
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { formatLanguageCode } from "../../../common/language/format_language";
@@ -25,39 +27,60 @@ import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
-import "../../../components/ha-switch";
-import type { HaSwitch } from "../../../components/ha-switch";
 import "../../../components/item/ha-list-item-button";
-import "../../../components/item/ha-row-item";
+import "../../../components/item/ha-list-item-switch";
+import type { HaListItemSwitch } from "../../../components/item/ha-list-item-switch";
 import "../../../components/list/ha-list-base";
 import "../../../components/voice-assistant-brand-icon";
 import type { AssistPipeline } from "../../../data/assist_pipeline";
 import {
   createAssistPipeline,
   deleteAssistPipeline,
+  isConversationEntityPipeline,
   listAssistPipelines,
   setAssistPipelinePreferred,
   updateAssistPipeline,
 } from "../../../data/assist_pipeline";
 import type { CloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  entitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../data/context";
+import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import {
   getExposeNewEntities,
   setExposeNewEntities,
 } from "../../../data/expose";
+import { domainToName } from "../../../data/integration";
+import {
+  fetchEntityConfigFlow,
+  showEntityConfigFlow,
+} from "../../../dialogs/config-flow/entity-config-flow";
 import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import { showVoiceCommandDialog } from "../../../dialogs/voice-command-dialog/show-ha-voice-command-dialog";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showVoiceAssistantPipelineDetailDialog } from "./show-dialog-voice-assistant-pipeline-detail";
+
+interface AssistPrefCounts {
+  exposed: number;
+  satellites: number;
+}
 
 @customElement("assist-pref")
 export class AssistPref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public exposedEntities?: Record<
     string,
     ExposeEntitySettings
@@ -69,13 +92,59 @@ export class AssistPref extends LitElement {
 
   @state() private _preferred: string | null = null;
 
-  @state() private _pipelineEntitiesCount = 0;
-
   @state() private _exposeNew?: boolean;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: AssistPref, states) {
+      const exposed =
+        this.exposedEntities && states
+          ? Object.entries(this.exposedEntities).filter(
+              ([entityId, expose]) => expose.conversation && entityId in states
+            ).length
+          : 0;
+      const satellites = states
+        ? this._satelliteEntityIds(this._entities).filter(
+            (entityId) =>
+              states[entityId] && states[entityId].state !== UNAVAILABLE
+          ).length
+        : 0;
+      return this._counts?.exposed === exposed &&
+        this._counts.satellites === satellites
+        ? this._counts
+        : { exposed, satellites };
+    },
+    watch: ["exposedEntities"],
+  })
+  private _counts?: AssistPrefCounts;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  private _satelliteEntityIds = memoizeOne(
+    (entities?: HomeAssistant["entities"]) =>
+      Object.keys(entities ?? {}).filter(
+        (entityId) => computeDomain(entityId) === "assist_satellite"
+      )
+  );
 
   protected willUpdate() {
     if (!this.hasUpdated) {
-      getExposeNewEntities(this.hass, "conversation").then((value) => {
+      getExposeNewEntities(this._api.callWS, "conversation").then((value) => {
         this._exposeNew = value.expose_new;
       });
     }
@@ -84,24 +153,15 @@ export class AssistPref extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
 
-    listAssistPipelines(this.hass).then((pipelines) => {
+    listAssistPipelines(this._api.callWS).then((pipelines) => {
       this._pipelines = pipelines.pipelines;
       this._preferred = pipelines.preferred_pipeline;
+      if (pipelines.pipelines.some(isConversationEntityPipeline)) {
+        // A conversation entity shows the name of its integration
+        this._i18n.loadBackendTranslation("title");
+      }
     });
-    this._pipelineEntitiesCount = Object.values(this.hass.entities).filter(
-      (entity) =>
-        computeDomain(entity.entity_id) === "assist_satellite" &&
-        this.hass.states[entity.entity_id].state !== "unavailable"
-    ).length;
   }
-
-  private _exposedEntitiesCount = memoizeOne(
-    (exposedEntities: Record<string, ExposeEntitySettings>) =>
-      Object.entries(exposedEntities).filter(
-        ([entityId, expose]) =>
-          expose.conversation && entityId in this.hass.states
-      ).length
-  );
 
   protected render() {
     return html`
@@ -113,11 +173,14 @@ export class AssistPref extends LitElement {
         </h1>
         <div class="header-actions">
           <ha-icon-button
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.voice_assistants.assistants.pipeline.link_learn_how_it_works"
             )}
             .path=${mdiHelpCircleOutline}
-            href=${documentationUrl(this.hass, "/docs/assist/")}
+            href=${documentationUrlForVersion(
+              this._hassConfig.config.version,
+              "/docs/assist/"
+            )}
             target="_blank"
             rel="noreferrer noopener"
             class="icon-link"
@@ -139,7 +202,11 @@ export class AssistPref extends LitElement {
                   }
                 </span>
                 <span slot="supporting-text">
-                  ${formatLanguageCode(pipeline.language, this.hass.locale)}
+                  ${
+                    isConversationEntityPipeline(pipeline)
+                      ? this._integrationName(pipeline.id)
+                      : formatLanguageCode(pipeline.language, this._i18n.locale)
+                  }
                 </span>
                 <ha-dropdown
                   slot="end"
@@ -150,13 +217,13 @@ export class AssistPref extends LitElement {
                 >
                   <ha-icon-button
                     slot="trigger"
-                    .label=${this.hass!.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.lovelace.editor.menu.open"
                     )}
                     .path=${mdiDotsVertical}
                   ></ha-icon-button>
                   <ha-dropdown-item value="talk" .data=${pipeline.id}>
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.voice_assistants.assistants.pipeline.start_conversation"
                     )}
                     <ha-svg-icon
@@ -164,38 +231,55 @@ export class AssistPref extends LitElement {
                       .path=${mdiCommentProcessingOutline}
                     ></ha-svg-icon>
                   </ha-dropdown-item>
-                  <ha-dropdown-item
-                    value="set-preferred"
-                    .data=${pipeline.id}
-                    .disabled=${this._preferred === pipeline.id}
-                  >
-                    ${this.hass.localize(
-                      "ui.panel.config.voice_assistants.assistants.pipeline.detail.set_as_preferred"
-                    )}
-                    <ha-svg-icon slot="icon" .path=${mdiStar}></ha-svg-icon>
-                  </ha-dropdown-item>
+                  ${
+                    isConversationEntityPipeline(pipeline)
+                      ? nothing
+                      : html`<ha-dropdown-item
+                          value="set-preferred"
+                          .data=${pipeline.id}
+                          .disabled=${this._preferred === pipeline.id}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.voice_assistants.assistants.pipeline.detail.set_as_preferred"
+                          )}
+                          <ha-svg-icon
+                            slot="icon"
+                            .path=${mdiStar}
+                          ></ha-svg-icon>
+                        </ha-dropdown-item>`
+                  }
                   <ha-dropdown-item value="debug" .data=${pipeline.id}>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.voice_assistants.assistants.pipeline.detail.debug"
                     )}
                     <ha-svg-icon slot="icon" .path=${mdiBug}></ha-svg-icon>
                   </ha-dropdown-item>
-                  <ha-dropdown-item value="duplicate" .data=${pipeline.id}>
-                    ${this.hass.localize("ui.common.duplicate")}
-                    <ha-svg-icon
-                      slot="icon"
-                      .path=${mdiContentDuplicate}
-                    ></ha-svg-icon>
-                  </ha-dropdown-item>
-                  <wa-divider></wa-divider>
-                  <ha-dropdown-item
-                    variant="danger"
-                    value="delete"
-                    .data=${pipeline.id}
-                  >
-                    ${this.hass.localize("ui.common.delete")}
-                    <ha-svg-icon slot="icon" .path=${mdiTrashCan}></ha-svg-icon>
-                  </ha-dropdown-item>
+                  ${
+                    isConversationEntityPipeline(pipeline)
+                      ? nothing
+                      : html`<ha-dropdown-item
+                            value="duplicate"
+                            .data=${pipeline.id}
+                          >
+                            ${this._i18n.localize("ui.common.duplicate")}
+                            <ha-svg-icon
+                              slot="icon"
+                              .path=${mdiContentDuplicate}
+                            ></ha-svg-icon>
+                          </ha-dropdown-item>
+                          <wa-divider></wa-divider>
+                          <ha-dropdown-item
+                            variant="danger"
+                            value="delete"
+                            .data=${pipeline.id}
+                          >
+                            ${this._i18n.localize("ui.common.delete")}
+                            <ha-svg-icon
+                              slot="icon"
+                              .path=${mdiTrashCan}
+                            ></ha-svg-icon>
+                          </ha-dropdown-item>`
+                  }
                 </ha-dropdown>
               </ha-list-item-button>
             `
@@ -207,53 +291,51 @@ export class AssistPref extends LitElement {
           class="add"
           size="s"
         >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.voice_assistants.assistants.pipeline.add_assistant"
           )}
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
         </ha-button>
-        <ha-row-item>
+        <ha-list-item-switch
+          wrap-headline
+          wrap-supporting-text
+          .checked=${this._exposeNew}
+          .disabled=${this._exposeNew === undefined}
+          @change=${this._exposeNewToggleChanged}
+        >
           <span slot="headline"
-            >${this.hass!.localize(
+            >${this._i18n.localize(
               "ui.panel.config.voice_assistants.expose.expose_new_entities"
             )}</span
           >
           <span slot="supporting-text"
-            >${this.hass!.localize(
+            >${this._i18n.localize(
               "ui.panel.config.voice_assistants.expose.expose_new_entities_info"
             )}</span
           >
-          <ha-switch
-            slot="end"
-            .checked=${this._exposeNew}
-            .disabled=${this._exposeNew === undefined}
-            @change=${this._exposeNewToggleChanged}
-          ></ha-switch>
-        </ha-row-item>
+        </ha-list-item-switch>
         <div class="card-actions">
           <ha-button
             appearance="plain"
             href="/config/voice-assistants/expose?assistants=conversation&historyBack"
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.voice_assistants.assistants.pipeline.exposed_entities",
               {
-                number: this.exposedEntities
-                  ? this._exposedEntitiesCount(this.exposedEntities)
-                  : 0,
+                number: this._counts?.exposed ?? 0,
               }
             )}
           </ha-button>
           ${
-            this._pipelineEntitiesCount > 0
+            this._counts?.satellites
               ? html`
                   <ha-button
                     appearance="plain"
                     href="/config/voice-assistants/assist/devices"
                   >
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.voice_assistants.assistants.pipeline.assist_devices",
-                      { number: this._pipelineEntitiesCount }
+                      { number: this._counts.satellites }
                     )}
                   </ha-button>
                 `
@@ -264,13 +346,19 @@ export class AssistPref extends LitElement {
     `;
   }
 
-  private async _exposeNewToggleChanged(ev) {
-    const toggle = ev.target as HaSwitch;
+  private async _exposeNewToggleChanged(
+    ev: HASSDomTargetEvent<HaListItemSwitch>
+  ) {
+    const toggle = ev.target;
     if (this._exposeNew === undefined || this._exposeNew === toggle.checked) {
       return;
     }
     try {
-      await setExposeNewEntities(this.hass, "conversation", toggle.checked);
+      await setExposeNewEntities(
+        this._api.callWS,
+        "conversation",
+        toggle.checked
+      );
     } catch (_err: any) {
       toggle.checked = !toggle.checked;
     }
@@ -299,11 +387,13 @@ export class AssistPref extends LitElement {
   }
 
   private _talkWithPipeline(id: string) {
-    showVoiceCommandDialog(this, this.hass, { pipeline_id: id });
+    showVoiceCommandDialog(this, this._hassConfig.auth.external, {
+      pipeline_id: id,
+    });
   }
 
   private async _setPreferredPipeline(id: string) {
-    await setAssistPipelinePreferred(this.hass!, id);
+    await setAssistPipelinePreferred(this._api.callWS, id);
     this._preferred = id;
   }
 
@@ -315,7 +405,7 @@ export class AssistPref extends LitElement {
     const pipeline = this._pipelines.find((res) => res.id === id);
     if (!pipeline) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.voice_assistants.assistants.pipeline.duplicate.error_pipeline_not_found"
         ),
       });
@@ -325,7 +415,7 @@ export class AssistPref extends LitElement {
     const { id: _id, ...pipelineWithoutId } = pipeline;
     const newPipeline = {
       ...pipelineWithoutId,
-      name: this.hass.localize(
+      name: this._i18n.localize(
         "ui.panel.config.voice_assistants.assistants.pipeline.duplicate.name",
         { name: pipeline.name }
       ),
@@ -337,7 +427,7 @@ export class AssistPref extends LitElement {
   private async _deletePipeline(id: string) {
     if (this._preferred === id) {
       showAlertDialog(this, {
-        text: this.hass!.localize(
+        text: this._i18n.localize(
           "ui.panel.config.voice_assistants.assistants.pipeline.delete.error_preferred"
         ),
       });
@@ -346,30 +436,47 @@ export class AssistPref extends LitElement {
     const pipeline = this._pipelines.find((res) => res.id === id);
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass!.localize(
+        title: this._i18n.localize(
           "ui.panel.config.voice_assistants.assistants.pipeline.delete.confirm_title",
           { name: pipeline!.name }
         ),
-        text: this.hass!.localize(
+        text: this._i18n.localize(
           "ui.panel.config.voice_assistants.assistants.pipeline.delete.confirm_text",
           { name: pipeline!.name }
         ),
-        confirmText: this.hass!.localize("ui.common.delete"),
+        confirmText: this._i18n.localize("ui.common.delete"),
         destructive: true,
       }))
     ) {
       return;
     }
 
-    await deleteAssistPipeline(this.hass!, pipeline!.id);
+    await deleteAssistPipeline(this._api.callWS, pipeline!.id);
     this._pipelines = this._pipelines!.filter((res) => res !== pipeline);
   }
 
-  private _editPipeline(ev) {
+  private async _editPipeline(ev) {
     const id = ev.currentTarget.id as string;
 
     const pipeline = this._pipelines.find((res) => res.id === id);
+    if (pipeline && isConversationEntityPipeline(pipeline)) {
+      // The integration of the entity holds its settings
+      const configFlow = await fetchEntityConfigFlow(
+        this._api.callWS,
+        this._entities,
+        pipeline.id
+      );
+      if (configFlow) {
+        showEntityConfigFlow(this, this._api, configFlow);
+      }
+      return;
+    }
     this._openDialog(pipeline);
+  }
+
+  private _integrationName(entityId: string) {
+    const integration = this._entities?.[entityId]?.platform;
+    return integration ? domainToName(this._i18n.localize, integration) : "";
   }
 
   private _addPipeline() {
@@ -384,14 +491,14 @@ export class AssistPref extends LitElement {
         this.cloudStatus?.logged_in && this.cloudStatus.active_subscription,
       pipeline,
       createPipeline: async (values) => {
-        const created = await createAssistPipeline(this.hass!, values);
+        const created = await createAssistPipeline(this._api.callWS, values);
         this._pipelines = this._pipelines!.concat(created);
       },
       ...(pipeline && "id" in pipeline
         ? {
             updatePipeline: async (values) => {
               const updated = await updateAssistPipeline(
-                this.hass,
+                this._api.callWS,
                 pipeline.id,
                 values
               );
@@ -414,10 +521,6 @@ export class AssistPref extends LitElement {
   static styles = css`
     a {
       color: var(--primary-color);
-    }
-    ha-row-item::part(headline),
-    ha-row-item::part(supporting-text) {
-      white-space: normal;
     }
     .header-actions {
       position: absolute;

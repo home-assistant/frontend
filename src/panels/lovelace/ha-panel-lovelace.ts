@@ -1,9 +1,12 @@
+import type { ContextType } from "@lit/context";
 import deepFreeze from "deep-freeze";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
 import { navigate, replaceCurrentUrl } from "../../common/navigate";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { constructUrlCurrentPath } from "../../common/url/construct-url";
@@ -13,6 +16,12 @@ import {
 } from "../../common/url/search-params";
 import { debounce } from "../../common/util/debounce";
 import "../../components/ha-button";
+import {
+  apiContext,
+  connectionContext,
+  internationalizationContext,
+  registriesContext,
+} from "../../data/context";
 import { domainToName } from "../../data/integration";
 import { subscribeLovelaceUpdates } from "../../data/lovelace";
 import { normalizeLovelaceConfig } from "../../data/lovelace/config/normalize";
@@ -26,19 +35,24 @@ import {
   saveConfig,
 } from "../../data/lovelace/config/types";
 import { fetchResources } from "../../data/lovelace/resource";
+import { LOVELACE_PANEL } from "../../data/panel";
 import type { WindowWithPreloads } from "../../data/preloads";
 import "../../layouts/hass-error-screen";
-import "../../layouts/hass-loading-screen";
 import type { ShowToastParams } from "../../managers/notification-manager";
-import type { HomeAssistant, PanelInfo, Route } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  PanelInfo,
+  Route,
+} from "../../types";
 import { showToast } from "../../util/toast";
 import { loadLovelaceResources } from "./common/load-resources";
 import { showSaveDialog } from "./editor/show-save-config-dialog";
+import "./components/hui-dashboard-loading";
+import type { HuiDashboardLoading } from "./components/hui-dashboard-loading";
 import "./hui-root";
-import {
-  checkStrategyShouldRegenerate,
-  generateLovelaceDashboardStrategy,
-} from "./strategies/get-strategy";
+import { generateLovelaceDashboardStrategy } from "./strategies/get-strategy";
+import { StrategyDependenciesController } from "./strategies/strategy-dependencies-controller";
 import type { Lovelace } from "./types";
 import { generateDefaultView } from "./views/default-view";
 import { fetchDashboards } from "../../data/lovelace/dashboard";
@@ -51,6 +65,10 @@ interface LovelacePanelConfig {
 
 const EXTERNALLY_UPDATED_TOAST_ID = "lovelace-externally-updated";
 
+/* How long the cards' skeletons show straight away after the dashboard's
+   skeleton, long enough for the cards to have been made */
+const SKELETON_CARRY_ON_TIME = 2000;
+
 let editorLoaded = false;
 let resourcesLoaded = false;
 
@@ -60,11 +78,52 @@ export class LovelacePanel extends LitElement {
     LovelacePanelConfig | undefined
   >;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @query("hui-root") private _huiRoot?: HTMLElement & { hass?: HomeAssistant };
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (this._huiRoot) {
+      this._huiRoot.hass = hass;
+    }
+    if (oldHass && hass) {
+      this._strategyDependencies.hassUpdated(oldHass, hass);
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route?: Route;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: registriesContext,
+    subscribe: true,
+    transform: ({ entities, devices, areas }) =>
+      Boolean(entities && devices && areas),
+  })
+  private _registriesReady = false;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  private _strategyDependencies = new StrategyDependenciesController(this, {
+    onRegenerate: () => this._debounceRegenerateStrategy(),
+  });
 
   @state() private _panelState: "loading" | "loaded" | "error" | "yaml-editor" =
     "loading";
@@ -81,30 +140,36 @@ export class LovelacePanel extends LitElement {
 
   private _loading = false;
 
+  @query("hui-dashboard-loading")
+  private _loadingScreen?: HuiDashboardLoading;
+
+  /* Set for a moment after the dashboard's skeleton gave way to its cards */
+  @state() private _skeletonCarriesOn = false;
+
+  private _skeletonCarryOnTimeout?: number;
+
   public connectedCallback(): void {
     super.connectedCallback();
-    if (
-      this.lovelace &&
-      this.hass &&
-      this.lovelace.locale !== this.hass.locale
-    ) {
+    if (this._fetchConfigOnConnect) {
+      // Config was changed when we were not at the lovelace panel
+      this._fetchConfigOnConnect = false;
+      this._fetchConfig(false);
+    } else if (this.lovelace && this.lovelace.locale !== this._i18n.locale) {
       // language has been changed, rebuild UI
       this._setLovelaceConfig(
         this.lovelace.config,
         this.lovelace.rawConfig,
         this.lovelace.mode
       );
-    } else if (this._fetchConfigOnConnect) {
-      // Config was changed when we were not at the lovelace panel
-      this._fetchConfig(false);
     }
     window.addEventListener("connection-status", this._handleConnectionStatus);
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    // On the main dashboard we want to stay subscribed as that one is cached.
-    if (this.urlPath !== null && this._unsubUpdates) {
+    // The "lovelace" panel is cached by the panel resolver, stay subscribed so
+    // we refetch its config when it is shown again.
+    if (this.urlPath !== LOVELACE_PANEL && this._unsubUpdates) {
       this._unsubUpdates.then((unsub) => unsub());
       this._unsubUpdates = undefined;
     }
@@ -126,6 +191,11 @@ export class LovelacePanel extends LitElement {
           .lovelace=${this.lovelace}
           .route=${this.route}
           .narrow=${this.narrow}
+          style=${styleMap({
+            "--ha-skeleton-overlay-appear": this._skeletonCarriesOn
+              ? "none"
+              : undefined,
+          })}
           @config-refresh=${this._forceFetchConfig}
         ></hui-root>
       `;
@@ -134,12 +204,11 @@ export class LovelacePanel extends LitElement {
     if (panelState === "error") {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
-          title=${domainToName(this.hass!.localize, "lovelace")}
+          title=${domainToName(this._i18n.localize, "lovelace")}
           .error=${this._errorMsg}
         >
           <ha-button @click=${this._forceFetchConfig}>
-            ${this.hass!.localize("ui.panel.lovelace.reload_lovelace")}
+            ${this._i18n.localize("ui.panel.lovelace.reload_lovelace")}
           </ha-button>
         </hass-error-screen>
       `;
@@ -149,7 +218,6 @@ export class LovelacePanel extends LitElement {
       return html`
         <hui-editor
           .narrow=${this.narrow}
-          .hass=${this.hass}
           .lovelace=${this.lovelace}
           .closeEditor=${this._closeEditor}
         ></hui-editor>
@@ -157,16 +225,25 @@ export class LovelacePanel extends LitElement {
     }
 
     return html`
-      <hass-loading-screen
-        rootnav
-        .hass=${this.hass}
+      <hui-dashboard-loading
         .narrow=${this.narrow}
-      ></hass-loading-screen>
+        .layoutKey=${`${this.urlPath}/${this.route?.path.split("/")[1] ?? ""}`}
+      ></hui-dashboard-loading>
     `;
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>) {
+  protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
+    if (changedProps.has("lovelace")) {
+      if (this.lovelace && isStrategyDashboard(this.lovelace.rawConfig)) {
+        this._strategyDependencies.setStrategy(
+          "dashboard",
+          this.lovelace.rawConfig.strategy
+        );
+      } else {
+        this._strategyDependencies.clear();
+      }
+    }
     if (!this.lovelace && this._panelState !== "error" && !this._loading) {
       this._fetchConfig(false);
     }
@@ -176,34 +253,6 @@ export class LovelacePanel extends LitElement {
     super.firstUpdated(changedProps);
     if (!this._unsubUpdates) {
       this._subscribeUpdates();
-    }
-  }
-
-  protected updated(changedProperties: PropertyValues<this>): void {
-    super.updated(changedProperties);
-    if (!changedProperties.has("hass")) {
-      return;
-    }
-
-    const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
-    if (
-      oldHass &&
-      this.hass &&
-      this.lovelace &&
-      isStrategyDashboard(this.lovelace.rawConfig)
-    ) {
-      if (
-        this.hass.config.state === "RUNNING" &&
-        (oldHass.config.state !== "RUNNING" ||
-          checkStrategyShouldRegenerate(
-            "dashboard",
-            this.lovelace.rawConfig.strategy,
-            oldHass,
-            this.hass
-          ))
-      ) {
-        this._debounceRegenerateStrategy();
-      }
     }
   }
 
@@ -241,7 +290,7 @@ export class LovelacePanel extends LitElement {
 
   private async _subscribeUpdates() {
     this._unsubUpdates = subscribeLovelaceUpdates(
-      this.hass!.connection,
+      this._connection.connection,
       this.urlPath,
       () => this._lovelaceChanged()
     );
@@ -268,12 +317,12 @@ export class LovelacePanel extends LitElement {
     }
     showToast(this, {
       id: EXTERNALLY_UPDATED_TOAST_ID,
-      message: this.hass!.localize(
+      message: this._i18n.localize(
         "ui.panel.lovelace.externally_updated_toast.message"
       ),
       action: {
         action: () => this._fetchConfig(false),
-        text: this.hass!.localize("ui.common.refresh"),
+        text: this._i18n.localize("ui.common.refresh"),
       },
       duration: -1,
       dismissable: false,
@@ -288,6 +337,12 @@ export class LovelacePanel extends LitElement {
     this._fetchConfig(true);
   }
 
+  private _redirectToHome() {
+    // Keeps the query and any open dialog: a more-info deep link may be
+    // restored from the URL around this redirect.
+    navigate(`/home${location.search}`, { replace: true, keepDialogs: true });
+  }
+
   private async _fetchConfig(forceDiskRefresh: boolean) {
     this._loading = true;
 
@@ -297,7 +352,7 @@ export class LovelacePanel extends LitElement {
 
     // If no mode, redirect to /home as there is no "lovelace" dashboard
     if (!confMode) {
-      navigate("/home", { replace: true });
+      this._redirectToHome();
       return;
     }
 
@@ -306,36 +361,41 @@ export class LovelacePanel extends LitElement {
 
     // On first load, we speed up loading page by having LL promise ready
     if (preloadWindow.llConfProm) {
-      confProm = preloadWindow.llConfProm;
+      if (preloadWindow.llConfUrlPath === this.urlPath) {
+        confProm = preloadWindow.llConfProm;
+      }
       preloadWindow.llConfProm = undefined;
     }
     if (!resourcesLoaded) {
       resourcesLoaded = true;
-      (preloadWindow.llResProm || fetchResources(this.hass!.connection)).then(
-        (resources) => loadLovelaceResources(resources, this.hass!)
+      const fetchDashboardResources = () =>
+        fetchResources(this._connection.connection);
+      const resourcesProm =
+        preloadWindow.llResProm?.catch(fetchDashboardResources) ??
+        fetchDashboardResources();
+      resourcesProm.then((resources) =>
+        loadLovelaceResources(resources, this._connection.hassUrl)
       );
     }
-    if (this.urlPath !== null || !confProm) {
-      // Refreshing a YAML config can trigger an update event. We will ignore
-      // all update events while fetching the config and for 2 seconds after the config is back.
-      // We ignore because we already have the latest config.
-      if (this.lovelace && this.lovelace.mode === "yaml") {
-        this._ignoreNextUpdateEvent = true;
-      }
+    // Refreshing a YAML config can trigger an update event. We will ignore
+    // all update events while fetching the config and for 2 seconds after the config is back.
+    // We ignore because we already have the latest config.
+    if (confMode === "yaml") {
+      this._ignoreNextUpdateEvent = true;
+    }
 
-      confProm = fetchConfig(
-        this.hass!.connection,
-        this.urlPath,
-        forceDiskRefresh
-      );
-    }
+    const fetchDashboardConfig = () =>
+      fetchConfig(this._connection.connection, this.urlPath, forceDiskRefresh);
+    // The preload is the config of the dashboard in the URL. Fetch it again if
+    // it failed, for example because the connection dropped before it came back.
+    confProm = confProm?.catch(fetchDashboardConfig) ?? fetchDashboardConfig();
 
     try {
       rawConf = await confProm;
 
       // If strategy defined, apply it here.
       if (isStrategyDashboard(rawConf)) {
-        if (!this.hass?.entities || !this.hass.devices || !this.hass.areas) {
+        if (!this._registriesReady) {
           // We need these to generate a dashboard, wait for them
           return;
         }
@@ -354,24 +414,34 @@ export class LovelacePanel extends LitElement {
 
       // If there is no dashboard called "lovelace", redirect to /home
       if (this.urlPath === "lovelace") {
-        const dashboards = await fetchDashboards(this.hass!);
+        const dashboards = await fetchDashboards(this._api.callWS);
         const dashboard = dashboards.find((d) => d.url_path === "lovelace");
         if (!dashboard) {
-          navigate("/home", { replace: true });
+          this._redirectToHome();
           return;
         }
       }
       // Config not found, create a default one
-      conf = this._generateDefaultConfig(this.hass!.localize);
+      conf = this._generateDefaultConfig(this._i18n.localize);
       rawConf = conf;
     } finally {
       this._loading = false;
       // Ignore updates for another 2 seconds.
-      if (this.lovelace && this.lovelace.mode === "yaml") {
+      if (confMode === "yaml") {
         setTimeout(() => {
           this._ignoreNextUpdateEvent = false;
         }, 2000);
       }
+    }
+
+    if (this._loadingScreen?.skeletonShowing) {
+      // The cards' skeletons take over from the dashboard's own straight away
+      // rather than waiting as they usually do, which would leave a gap
+      clearTimeout(this._skeletonCarryOnTimeout);
+      this._skeletonCarriesOn = true;
+      this._skeletonCarryOnTimeout = window.setTimeout(() => {
+        this._skeletonCarriesOn = false;
+      }, SKELETON_CARRY_ON_TIME);
     }
 
     this._panelState =
@@ -397,7 +467,7 @@ export class LovelacePanel extends LitElement {
       mode,
       urlPath: this.urlPath,
       editMode: this.lovelace ? this.lovelace.editMode : false,
-      locale: this.hass!.locale,
+      locale: this._i18n.locale,
       enableFullEditMode: () => {
         if (!editorLoaded) {
           editorLoaded = true;
@@ -454,7 +524,7 @@ export class LovelacePanel extends LitElement {
             mode: "storage",
           });
           this._ignoreNextUpdateEvent = true;
-          await saveConfig(this.hass!, urlPath, newConfig);
+          await saveConfig(this._api.callWS, urlPath, newConfig);
         } catch (err: any) {
           // eslint-disable-next-line
           console.error(err);
@@ -475,7 +545,7 @@ export class LovelacePanel extends LitElement {
         } = this.lovelace!;
         try {
           const defaultConfig = this._generateDefaultConfig(
-            this.hass!.localize
+            this._i18n.localize
           );
           // Optimistic update
           this._updateLovelace({
@@ -484,7 +554,7 @@ export class LovelacePanel extends LitElement {
             mode: "storage",
           });
           this._ignoreNextUpdateEvent = true;
-          await saveConfig(this.hass!, urlPath, defaultConfig);
+          await saveConfig(this._api.callWS, urlPath, defaultConfig);
         } catch (err: any) {
           // eslint-disable-next-line
           console.error(err);

@@ -2,6 +2,7 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LovelaceViewSidebarConfig } from "../../../data/lovelace/config/view";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
@@ -11,7 +12,6 @@ import {
   renderSectionContainer,
   sectionContainerStyles,
 } from "../sections/section-container";
-import type { LovelacePath } from "../editor/lovelace-path";
 import type { Lovelace } from "../types";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 
@@ -25,9 +25,13 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
+  @property({ attribute: false }) public editMode = false;
+
+  @property({ attribute: false }) public isStrategy = false;
+
   @property({ attribute: false }) public config?: LovelaceViewSidebarConfig;
 
-  @property({ attribute: false }) public path!: LovelacePath;
+  @property({ attribute: false }) public path!: ConfigPath;
 
   private _visible = true;
 
@@ -62,7 +66,8 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
     if (!this.lovelace) return nothing;
 
     // Use preview mode instead of setting lovelace to avoid the sections to be
-    // editable as it is not yet supported
+    // editable as it is not yet supported. A strategy view's sections get it,
+    // for the edit controls its strategy declares.
     return html`
       <div class="container">
         ${repeat(
@@ -74,11 +79,13 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
               <hui-section
                 .config=${section}
                 .hass=${this.hass}
-                .preview=${this.lovelace.editMode}
+                .lovelace=${this.isStrategy ? this.lovelace : undefined}
+                .insideStrategy=${this.isStrategy}
+                .preview=${this.editMode}
                 .path=${sectionPath}
               ></hui-section>
             `;
-            return renderSectionContainer(this.hass, section, sectionElement);
+            return renderSectionContainer(section, sectionElement);
           }
         )}
       </div>

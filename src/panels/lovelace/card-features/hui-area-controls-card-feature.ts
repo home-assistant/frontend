@@ -1,10 +1,18 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../../common/array/ensure-array";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeLocalize,
+  consumeStates,
+} from "../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
   computeGroupEntitiesState,
@@ -12,6 +20,7 @@ import {
 } from "../../../common/entity/group_entities";
 import { stateActive } from "../../../common/entity/state_active";
 import { domainColorProperties } from "../../../common/entity/state_color";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-control-button";
 import "../../../components/ha-control-button-group";
 import "../../../components/ha-domain-icon";
@@ -20,12 +29,18 @@ import "../../../components/ha-svg-icon";
 import {
   AREA_CONTROLS_BUTTONS,
   getAreaControlEntities,
+  getAreaEntityIds,
   MAX_DEFAULT_AREA_CONTROLS,
 } from "../../../data/area/area_controls";
 import type { AreaRegistryEntry } from "../../../data/area/area_registry";
+import { apiContext, registriesContext } from "../../../data/context";
 import { forwardHaptic } from "../../../data/haptics";
 import { computeCssVariable } from "../../../resources/css-variables";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantRegistries,
+} from "../../../types";
 import type { AreaCardFeatureContext } from "../cards/hui-area-card";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
@@ -46,6 +61,8 @@ interface ControlButtonElement extends HTMLElement {
   control: NormalizedControl;
 }
 
+const DEFAULT_AREA_CONTROLS: AreaControl[] = [...AREA_CONTROL_DOMAINS];
+
 export const supportsAreaControlsCardFeature = (
   hass: HomeAssistant,
   context: LovelaceCardFeatureContext
@@ -59,8 +76,6 @@ class HuiAreaControlsCardFeature
   extends LitElement
   implements LovelaceCardFeature
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: AreaCardFeatureContext;
 
   @property({ attribute: false })
@@ -68,16 +83,81 @@ class HuiAreaControlsCardFeature
 
   @state() private _config?: AreaControlsCardFeatureConfig;
 
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: HomeAssistantRegistries;
+
+  @state()
+  @consumeStates({
+    filter: (entityId, stateObj, host: HuiAreaControlsCardFeature) =>
+      host._isControlEntity(entityId, stateObj),
+    when: (host: HuiAreaControlsCardFeature) =>
+      Boolean(
+        host._config &&
+        host.context?.area_id &&
+        host._registries?.entities &&
+        host._registries.devices &&
+        host._registries.areas &&
+        host._registries.floors
+      ),
+    watch: ["_config", "context", "_registries"],
+  })
+  private _controlStates: HassEntityStates = {};
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   private get _area() {
-    if (!this.hass || !this.context || !this.context.area_id) {
+    if (!this._registries || !this.context?.area_id) {
       return undefined;
     }
-    return this.hass.areas[this.context.area_id!] as
+    return this._registries.areas[this.context.area_id] as
       AreaRegistryEntry | undefined;
   }
 
+  /** Whether a control can show or toggle the entity. */
+  private _isControlEntity(
+    entityId: string,
+    stateObj: HassEntityState
+  ): boolean {
+    const controls = this._controls;
+    if (
+      controls.some((control) => {
+        const normalized = this._normalizeControl(control);
+        return normalized.type === "entity" && normalized.value === entityId;
+      })
+    ) {
+      return true;
+    }
+    const registries = this._registries!;
+    const areaEntityIds = this._areaEntityIds(
+      registries.entities,
+      registries.devices,
+      this.context!.area_id!,
+      this.context!.exclude_entities
+    );
+    if (!this._areaEntityIdSet(areaEntityIds).has(entityId)) {
+      return false;
+    }
+    const controlEntities = getAreaControlEntities(
+      [entityId],
+      { [entityId]: stateObj },
+      registries.entities,
+      registries.devices,
+      registries.areas,
+      registries.floors,
+      this._domainControls(controls)
+    );
+    return Object.values(controlEntities).some((ids) => ids.length > 0);
+  }
+
   private get _controls(): AreaControl[] {
-    return this._config?.controls || [...AREA_CONTROL_DOMAINS];
+    // Stable default so the memoized lookups hit between renders
+    return this._config?.controls || DEFAULT_AREA_CONTROLS;
   }
 
   private _normalizeControl(control: AreaControl): NormalizedControl {
@@ -116,22 +196,22 @@ class HuiAreaControlsCardFeature
   private _handleButtonTap(ev: MouseEvent) {
     ev.stopPropagation();
 
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return;
     }
 
     const normalized = (ev.currentTarget as ControlButtonElement).control;
 
     if (normalized.type === "entity") {
-      const entity = this.hass.states[normalized.value];
+      const entity = this._controlStates[normalized.value];
       if (entity) {
         forwardHaptic(this, "light");
-        toggleGroupEntities(this.hass, [entity]);
+        toggleGroupEntities(this._api, [entity]);
       }
       return;
     }
 
-    if (!this.context?.area_id) {
+    if (!this.context?.area_id || !this._registries) {
       return;
     }
 
@@ -141,17 +221,16 @@ class HuiAreaControlsCardFeature
       domainControls,
       this.context.area_id,
       this.context.exclude_entities,
-      this.hass.entities,
-      this.hass.devices,
-      this.hass.areas
+      this._registries,
+      this._controlStates
     );
 
     const entities = controlEntities[normalized.value]
-      .map((entityId) => this.hass!.states[entityId] as HassEntity | undefined)
-      .filter((v): v is HassEntity => Boolean(v));
+      .map((entityId) => this._controlStates[entityId])
+      .filter((v): v is HassEntityState => Boolean(v));
 
     forwardHaptic(this, "light");
-    toggleGroupEntities(this.hass, entities);
+    toggleGroupEntities(this._api, entities);
   }
 
   private _domainControls = memoizeOne((controls: AreaControl[]) =>
@@ -164,28 +243,49 @@ class HuiAreaControlsCardFeature
       .map((n) => n.value)
   );
 
+  private _areaEntityIds = memoizeOne(getAreaEntityIds);
+
+  private _areaEntityIdSet = memoizeOne((ids: string[]) => new Set(ids));
+
+  // The filter reads device classes from the control states, so an entity
+  // can only match once its state exists.
   private _controlEntities = memoizeOne(
     (
       controls: AreaControlDomain[],
       areaId: string,
       excludeEntities: string[] | undefined,
-      // needed to update memoized function when entities, devices or areas change
-      _entities: HomeAssistant["entities"],
-      _devices: HomeAssistant["devices"],
-      _areas: HomeAssistant["areas"]
-    ) => getAreaControlEntities(controls, areaId, excludeEntities, this.hass!)
+      registries: HomeAssistantRegistries,
+      states: HassEntityStates
+    ) => {
+      const areaEntities = this._areaEntityIds(
+        registries.entities,
+        registries.devices,
+        areaId,
+        excludeEntities
+      );
+      return getAreaControlEntities(
+        areaEntities,
+        states,
+        registries.entities,
+        registries.devices,
+        registries.areas,
+        registries.floors,
+        controls
+      );
+    }
   );
 
   protected render() {
     if (
       !this._config ||
-      !this.hass ||
-      !this.context ||
-      !this._area ||
-      !supportsAreaControlsCardFeature(this.hass, this.context)
+      !this.context?.area_id ||
+      !this._registries ||
+      !this._area
     ) {
       return nothing;
     }
+
+    const controlStates = this._controlStates;
 
     const normalizedControls = this._controls.map((c) =>
       this._normalizeControl(c)
@@ -196,18 +296,17 @@ class HuiAreaControlsCardFeature
 
     const controlEntities = this._controlEntities(
       domainControls,
-      this.context.area_id!,
+      this.context.area_id,
       this.context.exclude_entities,
-      this.hass!.entities,
-      this.hass!.devices,
-      this.hass!.areas
+      this._registries,
+      controlStates
     );
 
     // Filter controls while preserving original order
     const allControls = normalizedControls.filter((n) =>
       n.type === "domain"
         ? controlEntities[n.value].length > 0
-        : this.hass!.states[n.value] &&
+        : controlStates[n.value] &&
           !this.context?.exclude_entities?.includes(n.value)
     );
 
@@ -231,23 +330,20 @@ class HuiAreaControlsCardFeature
           let domain: string;
           let deviceClass: string | undefined;
           let entityState: string;
-          let entity: HassEntity | undefined;
+          let entity: HassEntityState | undefined;
 
           if (normalized.type === "domain") {
             const button = AREA_CONTROLS_BUTTONS[normalized.value];
             const controlEntityIds = controlEntities[normalized.value];
 
             const entities = controlEntityIds
-              .map(
-                (entityId) =>
-                  this.hass!.states[entityId] as HassEntity | undefined
-              )
-              .filter((v): v is HassEntity => Boolean(v));
+              .map((entityId) => controlStates[entityId])
+              .filter((v): v is HassEntityState => Boolean(v));
 
             const groupState = computeGroupEntitiesState(entities);
 
             active = entities[0] ? stateActive(entities[0], groupState) : false;
-            label = this.hass!.localize(
+            label = this._localize(
               `ui.card_features.area_controls.${normalized.value}.${active ? "off" : "on"}`
             );
             domain = button.filter.domain;
@@ -256,13 +352,13 @@ class HuiAreaControlsCardFeature
               : undefined;
             entityState = groupState;
           } else if (normalized.type === "entity") {
-            entity = this.hass!.states[normalized.value];
+            entity = controlStates[normalized.value];
             if (!entity) {
               return nothing;
             }
 
             active = stateActive(entity);
-            label = this.hass!.localize(
+            label = this._localize(
               `ui.card.common.turn_${active ? "off" : "on"}`
             );
             domain = computeDomain(entity.entity_id);
@@ -280,8 +376,7 @@ class HuiAreaControlsCardFeature
               style=${styleMap({
                 "--active-color": activeColor,
               })}
-              .title=${label}
-              aria-label=${label}
+              .label=${label}
               class=${active ? "active" : ""}
               .control=${normalized}
               @click=${this._handleButtonTap}

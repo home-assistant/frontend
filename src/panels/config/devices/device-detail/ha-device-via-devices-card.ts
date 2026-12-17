@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -7,17 +8,32 @@ import { getDeviceArea } from "../../../../common/entity/context/get_device_cont
 import { caseInsensitiveStringCompare } from "../../../../common/string/compare";
 import "../../../../components/ha-card";
 import "../../../../components/ha-icon-next";
-import "../../../../components/ha-list-item";
-import { fullEntitiesContext } from "../../../../data/context";
+import "../../../../components/item/ha-list-item-button";
+import "../../../../components/list/ha-list-nav";
+import {
+  areasContext,
+  devicesContext,
+  fullEntitiesContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../types";
 
 const MAX_VISIBLE_VIA_DEVICES = 10;
 
 @customElement("ha-device-via-devices-card")
 export class HaDeviceViaDevicesCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
 
   @property({ attribute: false }) public deviceId!: string;
 
@@ -48,15 +64,15 @@ export class HaDeviceViaDevicesCard extends LitElement {
         .filter((device) => device.via_device_id === deviceId)
         .sort((d1, d2) =>
           caseInsensitiveStringCompare(
-            computeDeviceNameDisplay(d1, this.hass.localize),
-            computeDeviceNameDisplay(d2, this.hass.localize),
-            this.hass.locale.language
+            computeDeviceNameDisplay(d1, this._i18n.localize),
+            computeDeviceNameDisplay(d2, this._i18n.localize),
+            this._i18n.locale.language
           )
         )
   );
 
   protected render() {
-    const viaDevices = this._viaDevices(this.deviceId, this.hass.devices);
+    const viaDevices = this._viaDevices(this.deviceId, this._devices);
 
     if (viaDevices.length === 0) {
       return nothing;
@@ -67,50 +83,48 @@ export class HaDeviceViaDevicesCard extends LitElement {
     return html`
       <ha-card>
         <h1 class="card-header">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.devices.connected_devices.heading"
           )}
         </h1>
-        ${(this._showAll
-          ? viaDevices
-          : viaDevices.slice(0, MAX_VISIBLE_VIA_DEVICES)
-        ).map((viaDevice) => {
-          const area = getDeviceArea(
-            viaDevice,
-            this.hass.areas,
-            this.hass.devices
-          );
-          const entityCount = entityCounts[viaDevice.id] ?? 0;
-          const secondary = [
-            area?.name,
-            entityCount
-              ? this.hass.localize(
-                  "ui.panel.config.common.quick_links.entities",
-                  { count: entityCount }
-                )
-              : undefined,
-          ]
-            .filter(Boolean)
-            .join(" • ");
-          return html`
-            <a href=${`/config/devices/device/${viaDevice.id}`}>
-              <ha-list-item hasMeta .twoline=${!!secondary}>
-                ${computeDeviceNameDisplay(viaDevice, this.hass.localize)}
-                ${
-                  secondary
-                    ? html`<span slot="secondary">${secondary}</span>`
-                    : nothing
-                }
-                <ha-icon-next slot="meta"></ha-icon-next>
-              </ha-list-item>
-            </a>
-          `;
-        })}
+        <ha-list-nav
+          .ariaLabel=${this._i18n.localize(
+            "ui.panel.config.devices.connected_devices.heading"
+          )}
+        >
+          ${(this._showAll
+            ? viaDevices
+            : viaDevices.slice(0, MAX_VISIBLE_VIA_DEVICES)
+          ).map((viaDevice) => {
+            const area = getDeviceArea(viaDevice, this._areas, this._devices);
+            const entityCount = entityCounts[viaDevice.id] ?? 0;
+            const secondary = [
+              area?.name,
+              entityCount
+                ? this._i18n.localize(
+                    "ui.panel.config.common.quick_links.entities",
+                    { count: entityCount }
+                  )
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(" • ");
+            return html`
+              <ha-list-item-button
+                .href=${`/config/devices/device/${viaDevice.id}`}
+                .headline=${computeDeviceNameDisplay(viaDevice, this._i18n.localize)}
+                .supportingText=${secondary || undefined}
+              >
+                <ha-icon-next slot="end"></ha-icon-next>
+              </ha-list-item-button>
+            `;
+          })}
+        </ha-list-nav>
         ${
           !this._showAll && viaDevices.length > MAX_VISIBLE_VIA_DEVICES
             ? html`
                 <button class="show-more" @click=${this._toggleShowAll}>
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.devices.connected_devices.show_more",
                     { count: viaDevices.length - MAX_VISIBLE_VIA_DEVICES }
                   )}
@@ -135,9 +149,8 @@ export class HaDeviceViaDevicesCard extends LitElement {
       padding-bottom: 0;
     }
 
-    a {
-      text-decoration: none;
-      color: var(--primary-text-color);
+    ha-list-item-button ha-icon-next {
+      color: var(--secondary-text-color);
     }
 
     button.show-more {

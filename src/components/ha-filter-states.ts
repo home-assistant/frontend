@@ -1,36 +1,69 @@
-import type { SelectedDetail } from "@material/mwc-list";
+import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
+import memoizeOne from "memoize-one";
 import {
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
-import { haStyleScrollbar } from "../resources/styles";
-import "./ha-check-list-item";
+import { consume } from "../common/decorators/consume";
+import { internationalizationContext } from "../data/context";
+import type { ListFilterValue } from "../data/data_table_filters";
+import {
+  listFilterCount,
+  listFilterEventValue,
+  listFilterValue,
+} from "../data/data_table_filters";
 import "./ha-expansion-panel";
+import "./ha-filter-list";
+import type { FilterListItem } from "./ha-filter-list";
 import "./ha-icon";
 import "./ha-icon-button";
-import "./ha-list";
+import "./ha-svg-icon";
+
+export interface FilterStateOption {
+  value: any;
+  label?: string;
+  /** A second line under the label, matched by the search too */
+  description?: string;
+  /** More words the search matches, not shown */
+  keywords?: string[];
+  /** An icon name, like `mdi:eye` */
+  icon?: string;
+  /** An icon path, like `mdiEye` */
+  iconPath?: string;
+}
 
 @customElement("ha-filter-states")
 export class HaFilterStates extends LitElement {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  protected _i18n!: ContextType<typeof internationalizationContext>;
+
   @property() public label?: string;
 
-  @property({ attribute: false }) public value?: string[];
+  /** Adds an option for the items without any value, labelled with this */
+  @property({ attribute: "none-label" }) public noneLabel?: string;
 
-  @property({ attribute: false }) public states?: {
-    value: any;
-    label?: string;
-    icon?: string;
-  }[];
+  // A plain list of ids is still accepted
+  @property({ attribute: false }) public value?: string[] | ListFilterValue;
+
+  @property({ attribute: false }) public states?: FilterStateOption[];
 
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
+
+  /** Lets free text be picked too */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
+
+  @state() private _search = "";
 
   private _content = createRef<HTMLElement>();
 
@@ -40,7 +73,6 @@ export class HaFilterStates extends LitElement {
     if (!this.states) {
       return nothing;
     }
-    const hasIcon = this.states.find((item) => item.icon);
     return html`
       <ha-expansion-panel
         left-chevron
@@ -50,10 +82,13 @@ export class HaFilterStates extends LitElement {
         <div slot="header" class="header">
           ${this.label}
           ${
-            this.value?.length
-              ? html`<div class="badge">${this.value?.length}</div>
+            this._count
+              ? html`<div class="badge">${this._count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
+                    .label=${this._i18n.localize(
+                      "ui.components.subpage-data-table.clear_filter"
+                    )}
                     @click=${this._clearFilter}
                   ></ha-icon-button>`
               : nothing
@@ -64,30 +99,16 @@ export class HaFilterStates extends LitElement {
         this._panel.showContent
           ? html`
               <div class="content" ${ref(this._content)}>
-                <ha-list
-                  @selected=${this._statesSelected}
-                  multi
-                  class="ha-scrollbar"
-                >
-                  ${this.states.map(
-                    (item) =>
-                      html`<ha-check-list-item
-                        .value=${item.value}
-                        .selected=${this.value?.includes(item.value) ?? false}
-                        .graphic=${hasIcon ? "icon" : null}
-                      >
-                        ${
-                          item.icon
-                            ? html`<ha-icon
-                                slot="graphic"
-                                .icon=${item.icon}
-                              ></ha-icon>`
-                            : nothing
-                        }
-                        ${item.label}
-                      </ha-check-list-item>`
-                  )}
-                </ha-list>
+                <ha-filter-list
+                  .items=${this._items(this.states)}
+                  .value=${this._listValue}
+                  .noneLabel=${this.noneLabel}
+                  .label=${this.label}
+                  .search=${this._search}
+                  .allowPatterns=${this.allowPatterns}
+                  @filter-list-search-changed=${this._searchChanged}
+                  @filter-list-value-changed=${this._valueChanged}
+                ></ha-filter-list>
               </div>
             `
           : nothing
@@ -95,32 +116,46 @@ export class HaFilterStates extends LitElement {
     `;
   }
 
-  private _expandedChanged(ev) {
-    this.expanded = ev.detail.expanded;
+  private _items = memoizeOne((states: FilterStateOption[]): FilterListItem[] =>
+    states.map((item) => ({
+      value: String(item.value),
+      label: item.label ?? "",
+      secondary: item.description,
+      keywords: [String(item.value), ...(item.keywords ?? [])],
+      icon: item.iconPath
+        ? html`<ha-svg-icon slot="start" .path=${item.iconPath}></ha-svg-icon>`
+        : item.icon
+          ? html`<ha-icon slot="start" .icon=${item.icon}></ha-icon>`
+          : undefined,
+    }))
+  );
+
+  private get _listValue(): ListFilterValue | undefined {
+    return listFilterValue(this.value);
   }
 
-  private async _statesSelected(ev: CustomEvent<SelectedDetail<Set<number>>>) {
-    if (!ev.detail.index.size) {
-      fireEvent(this, "data-table-filter-changed", {
-        value: [],
-        items: undefined,
-      });
-      this.value = [];
-      return;
-    }
+  private get _count(): number {
+    return listFilterCount(this._listValue);
+  }
 
-    const value: string[] = [];
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._search = ev.detail.search;
+  }
 
-    for (const index of ev.detail.index) {
-      const val = this.states![index].value;
-      value.push(val);
-    }
+  private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    this._setValue(ev.detail.value);
+  }
+
+  private _setValue(value: ListFilterValue) {
     this.value = value;
-
     fireEvent(this, "data-table-filter-changed", {
-      value,
+      value: listFilterEventValue(value),
       items: undefined,
     });
+  }
+
+  private _expandedChanged(ev) {
+    this.expanded = ev.detail.expanded;
   }
 
   private _clearFilter(ev) {
@@ -134,13 +169,8 @@ export class HaFilterStates extends LitElement {
 
   static get styles(): CSSResultGroup {
     return [
-      haStyleScrollbar,
       filterPanelStyles,
       css`
-        ha-list {
-          flex: 1;
-          min-height: 0;
-        }
         .header {
           display: flex;
           align-items: center;

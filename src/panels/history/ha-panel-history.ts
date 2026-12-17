@@ -7,6 +7,7 @@ import {
   mdiTuneVariant,
 } from "@mdi/js";
 import { differenceInHours } from "date-fns";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type {
   HassServiceTarget,
   UnsubscribeFunc,
@@ -17,8 +18,10 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../common/array/ensure-array";
+import { consume } from "../../common/decorators/consume";
 import { storage } from "../../common/decorators/storage";
 import type {
+  HASSDomCurrentTargetEvent,
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../common/dom/fire_event";
@@ -35,6 +38,7 @@ import {
   extractSearchParamsObject,
   removeSearchParam,
 } from "../../common/url/search-params";
+import { computeRTL } from "../../common/util/compute_rtl";
 import { shallowEqual } from "../../common/util/shallow-equal";
 import {
   DEFAULT_CHART_WIDTH,
@@ -66,6 +70,16 @@ import {
 } from "../../components/ha-sources-picker";
 import "../../components/ha-spinner";
 import "../../components/ha-top-app-bar-fixed";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+  registriesContext,
+  statesContext,
+  uiContext,
+} from "../../data/context";
 import type { EntitySources } from "../../data/entity/entity_sources";
 import { fetchEntitySourcesWithCache } from "../../data/entity/entity_sources";
 import { entityTypesNeedStates } from "../../data/entity/entity_type";
@@ -78,20 +92,31 @@ import {
   mergeHistoryResults,
   subscribeHistory,
 } from "../../data/history";
-import { fetchStatistics } from "../../data/recorder";
+import {
+  fetchStatistics,
+  getStatisticMetadata,
+  isExternalStatistic,
+  type StatisticsMetaData,
+} from "../../data/recorder";
 import { resolveEntityIDs } from "../../data/selector";
 import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+  HomeAssistantUI,
+} from "../../types";
 import { csvDownload, csvSafeString } from "../../util/csv";
 import { addEntitiesToLovelaceView } from "../lovelace/editor/add-entities-to-view";
 
-const EMPTY_STATES: HomeAssistant["states"] = {};
+const EMPTY_STATES: HassEntityStates = {};
 
 @customElement("ha-panel-history")
 class HaPanelHistory extends LitElement {
-  @property({ attribute: false }) hass!: HomeAssistant;
-
   @property({ reflect: true, type: Boolean }) public narrow = false;
 
   @property({ reflect: true, type: Boolean }) rtl = false;
@@ -117,7 +142,49 @@ class HaPanelHistory extends LitElement {
   // The zoom window shared by all charts, in percent of their x-axis
   @state() private _zoomRange: [number, number] = [0, 100];
 
+  @state() private _zoomBarHeld = false;
+
   @state() private _filters: SourceFilters = {};
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  private _allStates: HassEntityStates = {};
+
+  // Only a device class narrows down using the states.
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaPanelHistory, states) {
+      this._allStates = states ?? {};
+      return entityTypesNeedStates(this._filters?.types)
+        ? this._allStates
+        : EMPTY_STATES;
+    },
+    watch: ["_filters"],
+  })
+  private _filterStates: HassEntityStates = EMPTY_STATES;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: HomeAssistantUI;
 
   // Only one filter is expanded at a time, so that it can use the height
   // that is left in the pane.
@@ -197,12 +264,13 @@ class HaPanelHistory extends LitElement {
       !!this._mungedStateHistory &&
       (this._mungedStateHistory.line.length > 0 ||
         this._mungedStateHistory.timeline.length > 0);
-    const showZoomBar = !loading && hasTargets && hasResults;
+    const hasCharts = !loading && hasTargets && hasResults;
+    const showZoomBar = hasCharts && (this._isZoomed() || this._zoomBarHeld);
     const sourcesLabel = sourceCount
-      ? this.hass.localize("ui.panel.history.sources_count", {
+      ? this._i18n.localize("ui.panel.history.sources_count", {
           count: entityIds.length,
         })
-      : this.hass.localize("ui.panel.history.sources");
+      : this._i18n.localize("ui.panel.history.sources");
 
     return html`
       <ha-top-app-bar-fixed
@@ -210,22 +278,22 @@ class HaPanelHistory extends LitElement {
         .backButton=${!!this._showBack}
       >
         <h1 class="page-title" slot="title">
-          ${this.hass.localize("panel.history")}
+          ${this._i18n.localize("panel.history")}
         </h1>
         <ha-dropdown slot="actionItems" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
           <ha-dropdown-item value="download" .disabled=${this._isLoading}>
-            ${this.hass.localize("ui.panel.history.download_data")}
+            ${this._i18n.localize("ui.panel.history.download_data")}
             <ha-svg-icon slot="icon" .path=${mdiDownload}></ha-svg-icon>
           </ha-dropdown-item>
 
           <ha-dropdown-item value="add-card" .disabled=${this._isLoading}>
-            ${this.hass.localize("ui.panel.history.add_card")}
+            ${this._i18n.localize("ui.panel.history.add_card")}
             <ha-svg-icon slot="icon" .path=${mdiImagePlus}></ha-svg-icon>
           </ha-dropdown-item>
         </ha-dropdown>
@@ -245,12 +313,11 @@ class HaPanelHistory extends LitElement {
                     @clear-filter=${this._clearSources}
                   >
                     <ha-sources-picker
-                      .hass=${this.hass}
                       .value=${this._targetPickerValue}
                       .filters=${this._filters}
                       .entitySources=${this._entitySources}
                       .disabled=${this._isLoading}
-                      .description=${this.hass.localize(
+                      .description=${this._i18n.localize(
                         "ui.panel.history.no_targets"
                       )}
                       @value-changed=${this._targetsChanged}
@@ -318,7 +385,6 @@ class HaPanelHistory extends LitElement {
                       ? this._renderEmptyState(hasTargets)
                       : html`
                           <state-history-charts
-                            .hass=${this.hass}
                             .historyData=${this._mungedStateHistory}
                             .startTime=${this._startDate}
                             .endTime=${this._endDate}
@@ -332,11 +398,16 @@ class HaPanelHistory extends LitElement {
                 }
               </div>
               ${
-                showZoomBar
-                  ? html`<ha-card class="zoom-bar">
+                hasCharts
+                  ? html`<ha-card
+                      class=${classMap({
+                        "zoom-bar": true,
+                        "keyboard-only": !showZoomBar,
+                      })}
+                    >
                       <ha-icon-button
                         .disabled=${!this._isZoomed()}
-                        .label=${this.hass.localize(
+                        .label=${this._i18n.localize(
                           "ui.components.history_charts.zoom_reset"
                         )}
                         .path=${mdiRestart}
@@ -347,6 +418,11 @@ class HaPanelHistory extends LitElement {
                         .end=${this._zoomRange[1]}
                         @zoom-slider-changed=${this._zoomSliderChanged}
                         @zoom-slider-reset=${this._resetZoom}
+                        @pointerdown=${this._holdZoomBar}
+                        @focusin=${this._holdZoomBar}
+                        @pointerup=${this._releaseZoomBar}
+                        @pointercancel=${this._releaseZoomBar}
+                        @focusout=${this._releaseZoomBar}
                       ></ha-chart-zoom-slider>
                     </ha-card>`
                   : nothing
@@ -367,6 +443,7 @@ class HaPanelHistory extends LitElement {
     ev: HASSDomEvent<HASSDomEvents["history-charts-zoom"]>
   ) {
     this._zoomRange = [ev.detail.start, ev.detail.end];
+    this._zoomBarHeld = false;
   }
 
   private _zoomSliderChanged(
@@ -377,7 +454,18 @@ class HaPanelHistory extends LitElement {
     this._stateHistoryCharts?.zoom(start, end);
   }
 
+  private _holdZoomBar() {
+    this._zoomBarHeld = true;
+  }
+
+  private _releaseZoomBar(ev: Event & HASSDomCurrentTargetEvent<HTMLElement>) {
+    // A mouse press focuses the slider, so it is kept until it loses focus
+    this._zoomBarHeld =
+      ev.type !== "focusout" && ev.currentTarget.matches(":focus-within");
+  }
+
   private _resetZoom() {
+    this._zoomBarHeld = false;
     this._zoomRange = [0, 100];
     this._stateHistoryCharts?.zoom(0, 100);
   }
@@ -386,19 +474,19 @@ class HaPanelHistory extends LitElement {
     return html`
       <ha-empty-state
         .icon=${mdiChartBoxOutline}
-        .heading=${this.hass.localize(
+        .heading=${this._i18n.localize(
           hasTargets
             ? "ui.panel.history.no_results_title"
             : "ui.panel.history.start_search_title"
         )}
-        .description=${this.hass.localize(
+        .description=${this._i18n.localize(
           hasTargets
             ? "ui.panel.history.no_results"
             : "ui.panel.history.start_search"
         )}
       >
         <ha-button appearance="plain" @click=${this._openSources}>
-          ${this.hass.localize("ui.panel.history.change_sources")}
+          ${this._i18n.localize("ui.panel.history.change_sources")}
         </ha-button>
       </ha-empty-state>
     `;
@@ -459,10 +547,12 @@ class HaPanelHistory extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     // The filters label themselves with keys from the config panel.
-    this.hass.loadFragmentTranslation("config");
-    fetchEntitySourcesWithCache(this.hass).then((sources) => {
-      this._entitySources = sources;
-    });
+    this._i18n.loadFragmentTranslation("config");
+    fetchEntitySourcesWithCache(this._api.callWS, this._allStates).then(
+      (sources) => {
+        this._entitySources = sources;
+      }
+    );
     const searchParams = extractSearchParamsObject();
     if (searchParams.back === "1" && history.length > 1) {
       this._showBack = true;
@@ -552,8 +642,11 @@ class HaPanelHistory extends LitElement {
     this._fetchedEntityIds = statisticIds;
     const fetchId = ++this._statsFetchId;
 
+    // The previous statistics would otherwise show under the new selection
+    // until the request is done, and with only external statistics nothing
+    // else shows the loading.
+    this._statisticsHistory = undefined;
     if (statisticIds.length === 0) {
-      this._statisticsHistory = undefined;
       return;
     }
 
@@ -562,18 +655,32 @@ class HaPanelHistory extends LitElement {
     // graph to start at 7AM, need to fetch the statistic from 6AM.
     statsStartDate.setHours(statsStartDate.getHours() - 1);
 
+    const externalIds = statisticIds.filter(isExternalStatistic);
+
     let statistics;
+    let metadata: StatisticsMetaData[];
     try {
-      statistics = await fetchStatistics(
-        this.hass!.callWS,
-        statsStartDate,
-        this._endDate,
-        statisticIds,
-        "hour",
-        undefined,
-        ["mean", "state"]
-      );
+      [statistics, metadata] = await Promise.all([
+        fetchStatistics(
+          this._api.callWS,
+          statsStartDate,
+          this._endDate,
+          statisticIds,
+          "hour",
+          undefined,
+          ["mean", "state"]
+        ),
+        // External statistics take name and unit from the metadata. Without
+        // it they are still shown, under their ID.
+        externalIds.length
+          ? getStatisticMetadata(this._api.callWS, externalIds).catch(() => [])
+          : Promise.resolve([]),
+      ]);
     } catch (_err) {
+      // External statistics have no state history that would end the loading
+      if (fetchId === this._statsFetchId) {
+        this._statisticsHistory = { line: [], timeline: [] };
+      }
       return;
     }
 
@@ -582,28 +689,42 @@ class HaPanelHistory extends LitElement {
     }
 
     this._statisticsHistory = convertStatisticsToHistory(
-      this.hass!,
+      this._allStates,
+      this._registries.entities,
+      this._hassConfig.config,
+      this._i18n.locale,
+      this._i18n.localize,
+      this._formatters.formatEntityName,
+      computeRTL(
+        this._i18n.language,
+        this._i18n.translationMetadata.translations
+      ),
       statistics,
       statisticIds,
-      true
+      true,
+      Object.fromEntries(metadata.map((meta) => [meta.statistic_id, meta]))
     );
   }
 
   private async _getHistory() {
-    const entityIds = this._getEntityIds();
-    this._fetchedEntityIds = entityIds;
+    const sourceIds = this._getEntityIds();
+    this._fetchedEntityIds = sourceIds;
+    const entityIds = sourceIds.filter((id) => !isExternalStatistic(id));
 
     if (entityIds.length === 0) {
       // The running subscription would keep pushing the previous entities.
       this._unsubscribeHistory();
       this._stateHistory = undefined;
       this._isLoading = false;
+      // Charts of external statistics stay mounted, so reset their zoom too
+      this._resetZoom();
       return;
     }
 
     this._isLoading = true;
     // The charts are rebuilt once loaded, so they start unzoomed.
     this._zoomRange = [0, 100];
+    this._zoomBarHeld = false;
 
     if (this._subscribed) {
       this._unsubscribeHistory();
@@ -619,16 +740,25 @@ class HaPanelHistory extends LitElement {
       lastApplied = Date.now();
       this._isLoading = false;
       this._stateHistory = computeHistory(
-        this.hass,
+        this._allStates,
+        this._registries.entities,
+        this._hassConfig.config,
+        this._i18n.locale,
+        this._i18n.localize,
+        this._formatters.formatEntityName,
+        computeRTL(
+          this._i18n.language,
+          this._i18n.translationMetadata.translations
+        ),
         history,
         entityIds,
-        this.hass.localize,
         true
       );
     };
 
     this._subscribed = subscribeHistory(
-      this.hass,
+      this._connection.connection,
+      () => this._allStates,
       (history) => {
         // A replaced subscription can still deliver until its unsubscribe is acknowledged
         if (generation !== this._historyGeneration) {
@@ -714,16 +844,13 @@ class HaPanelHistory extends LitElement {
     return this.__filterEntityIds(
       this.__resolveTargetEntityIds(
         this._targetPickerValue,
-        this.hass.entities,
-        this.hass.devices,
-        this.hass.areas
+        this._registries.entities,
+        this._registries.devices,
+        this._registries.areas
       ),
       this._filters,
-      // Only a device class narrows down using the states.
-      entityTypesNeedStates(this._filters.types)
-        ? this.hass.states
-        : EMPTY_STATES,
-      this.hass.entities,
+      this._filterStates,
+      this._registries.entities,
       this._entitySources
     );
   }
@@ -732,13 +859,13 @@ class HaPanelHistory extends LitElement {
   private __resolveTargetEntityIds = memoizeOne(
     (
       targetPickerValue: HassServiceTarget,
-      entities: HomeAssistant["entities"],
-      devices: HomeAssistant["devices"],
-      areas: HomeAssistant["areas"]
+      entities: HomeAssistantRegistries["entities"],
+      devices: HomeAssistantRegistries["devices"],
+      areas: HomeAssistantRegistries["areas"]
     ): string[] => {
       const picked = new Set(ensureArray(targetPickerValue.entity_id));
       return resolveEntityIDs(
-        this.hass,
+        this._allStates,
         targetPickerValue,
         entities,
         devices,
@@ -792,8 +919,8 @@ class HaPanelHistory extends LitElement {
     const entities = [...this._getEntityIds()].sort();
     if (entities.length === 0 || !this._mungedStateHistory) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.history.download_data_error"),
-        text: this.hass.localize("ui.panel.history.error_no_data"),
+        title: this._i18n.localize("ui.panel.history.download_data_error"),
+        text: this._i18n.localize("ui.panel.history.error_no_data"),
         warning: true,
       });
       return;
@@ -822,6 +949,9 @@ class HaPanelHistory extends LitElement {
       },
     };
     const formatDate = (number) => new Date(number).toISOString();
+    // Entities without recorded states in the range get their current state
+    // added, which can be after the selected end
+    const end = this._endDate.getTime();
 
     for (const line of this._mungedStateHistory.line) {
       for (const entity of line.data) {
@@ -842,11 +972,17 @@ class HaPanelHistory extends LitElement {
 
         if (entity.statistics) {
           for (const s of entity.statistics) {
+            if (s.last_changed > end) {
+              continue;
+            }
             csv.push([entityId, s.state, formatDate(s.last_changed)]);
           }
         }
 
         for (const s of entity.states) {
+          if (s.last_changed > end) {
+            continue;
+          }
           const lastChanged = formatDate(s.last_changed);
           const data = [entityId, s.state, lastChanged];
 
@@ -866,6 +1002,9 @@ class HaPanelHistory extends LitElement {
     for (const timeline of this._mungedStateHistory.timeline) {
       const entityId = timeline.entity_id;
       for (const s of timeline.data) {
+        if (s.last_changed > end) {
+          continue;
+        }
         csv.push([
           entityId,
           csvSafeString(s.state),
@@ -881,8 +1020,8 @@ class HaPanelHistory extends LitElement {
     const entities = this._getEntityIds();
     if (entities.length === 0 || !this._mungedStateHistory) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.history.add_card_error"),
-        text: this.hass.localize("ui.panel.history.error_no_data"),
+        title: this._i18n.localize("ui.panel.history.add_card_error"),
+        text: this._i18n.localize("ui.panel.history.error_no_data"),
         warning: true,
       });
       return;
@@ -892,7 +1031,7 @@ class HaPanelHistory extends LitElement {
     const endDateTime = Math.min(this._endDate.getTime(), Date.now());
     const cards = [
       {
-        title: this.hass.localize("panel.history"),
+        title: this._i18n.localize("panel.history"),
         type: "history-graph",
         hours_to_show: Math.round(
           (endDateTime - this._startDate.getTime()) / 1000 / 60 / 60
@@ -902,13 +1041,19 @@ class HaPanelHistory extends LitElement {
     ];
     addEntitiesToLovelaceView(
       this,
-      this.hass,
-      cards,
+      this._api.callWS,
+      this._connection.connection,
+      this._i18n.localize,
+      this._i18n.loadFragmentTranslation,
+      this._ui.panels,
       {
-        title: this.hass.localize("panel.history"),
-        cards,
-      },
-      entities
+        cardConfig: cards,
+        sectionConfig: {
+          title: this._i18n.localize("panel.history"),
+          cards,
+        },
+        entities,
+      }
     );
   }
 
@@ -1005,6 +1150,11 @@ class HaPanelHistory extends LitElement {
           padding-bottom: calc(
             56px + var(--zoom-bar-bottom) + var(--ha-space-4)
           );
+        }
+
+        /* Kept in the tab order, as zooming from the keyboard starts here */
+        .zoom-bar.keyboard-only {
+          clip-path: inset(50%);
         }
 
         /* Floats like the energy dashboard's date bar */

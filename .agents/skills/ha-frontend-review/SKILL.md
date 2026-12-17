@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-review
-description: Home Assistant frontend PR and review guidance, including implementation quality, existing review feedback, established design patterns, and the authority of UI/UX evidence. Use when reviewing frontend changes, preparing a PR, checking recurring review issues, or applying the PR template.
+description: Home Assistant frontend PR and review guidance, including implementation quality, existing review feedback, established design patterns, the authority of UI/UX evidence, screenshots for visible changes, and documentation needed in other repositories. Use when reviewing frontend changes, preparing a PR, checking recurring review issues, applying the PR template, or working out which docs a change needs.
 ---
 
 # HA Frontend Review
@@ -13,16 +13,54 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 2. Before identifying findings, use the [project skill catalogue](../../../AGENTS.md#project-skills) to load every matching companion's `SKILL.md`. Follow applicable companion references in those skills as well; this review skill supplies the workflow, and companions supply the domain-specific criteria.
 3. Apply all loaded guidance within that scope. Report only problems introduced or worsened by the changeset, anchored to changed lines. Read surrounding code to understand affected behavior, not to generate unrelated cleanup or migration requests.
 
+## Findings
+
+- Report a problem only when someone can run into it in normal use, and say which steps or data lead to it. Leave out a case that needs data nobody writes, data the backend never stores, or a sequence nobody does, such as acting within a few milliseconds. Security problems are the exception: report them even when only crafted data triggers them.
+- Do not report as a bug a behaviour that the description, a code comment or a test shows is intended, or that matches what the code next to it already does. If the choice looks wrong, ask about it once, as a question.
+- Report each problem once, on the first place it shows, and list the other places in the same comment. When the cause is in a shared component that the change only uses, report it once, not on every pull request that uses the component.
+- Flag a finding as pre-existing when the issue already exists on the base branch and the change only touches, moves or sits next to that code. Confirm against the base branch before flagging.
+- Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval.
+- Read the description before asking for something it could hold, such as screenshots, a documentation link or the reason for a choice. Do not ask for what is already there.
+- Needing a person to try the change on screen is true of every visible change. It is not a finding and does not change the overall assessment. `ha-frontend-ux-readiness` decides when further UI/UX input is needed.
+
+## Changes That Need the Backend
+
+When a pull request depends on a pull request in Core or another repository, it waits until that one is merged, as [Review and release](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-the-backend) says. Say so first in the review, suggest the `wait for backend` label, and keep the frontend review short until then. Whether the backend change needs an architecture decision is for that pull request's review.
+
+A linked task or epic shows the work is wanted, not that its design is settled: `ha-frontend-ux-readiness` decides that for what users see.
+
 ## Pull Request Body
 
-When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the body.
+Follow [Pull Requests](../../../AGENTS.md#pull-requests) for the body, and explain what the change does for users, not only implementation details.
 
-- Do not omit, reorder, or rewrite template sections.
-- Check the appropriate "Type of change" box based on the actual change.
-- Do not check checklist items on behalf of the user.
-- If the PR includes UI changes, remind the user to add screenshots or a short video.
-- Explain what the change does for users, not only implementation details.
-- Use Markdown.
+## Documentation Elsewhere
+
+A frontend change that adds or changes something users see or configure, or an API others build on, needs companion documentation in the user or contributor docs, or the docs miss it. Spot this while making the change, and recommend the documentation changes it needs.
+
+- home-assistant.io documents what users see and configure: a new card, badge, card feature, or heading entity; a new, changed, or removed option or default; a renamed label or menu path; and anything visible that its pages show, in screenshots or in live demos of the demo embed.
+- contributors.home-assistant.io documents the design of components and cards in its Design area, and the APIs that custom cards, badges, card features, strategies, and themes use. When a change touches something they could rely on, search its custom UI and Marketplace pages for it. Announce a removal or rename there in a blog post.
+
+To make the change:
+
+- Read the other repository's agent instructions and skills first, and follow them for where and how the change goes.
+- Docs follow what people can use. User docs can wait until a feature is usable, such as the last pull request of a stack, and an API still being tried out may stay undocumented, so recommend the docs.
+- When a documentation pull request goes with a frontend one, link them to each other, and say in the description when one needs the other merged first.
+
+## Screenshots
+
+Reviewers need to see what a change does on screen. When a pull request changes something users see, its description needs screenshots, or a short video for animations, drags, loading sequences and flows across screens. Ask for before and after when it changes something that exists, and just the after for something new. When they are missing, ask for them on a line that changes what users see, and name the screen or component to capture.
+
+Ask when the description has no screenshots or video, or only says they will follow, and the change affects:
+
+- What a card, badge, dialog, panel, form or other component renders, or its styles, layout or spacing.
+- Text users read: labels, helpers, errors, notifications, or formatted values such as dates, durations and numbers.
+- Behaviour users see: focus, hover, tooltips, animations, drag and drop, loading states, or navigation between screens.
+
+Do not ask when:
+
+- The change fixes one property or removes one text, and the description says so in a sentence.
+- Nothing on screen shows the change yet, or it only changes which results a search returns.
+- A linked pull request of the same stack already shows the screen.
 
 ## Pre-Submission Checklist
 
@@ -31,11 +69,13 @@ When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the body
 - Each test added by the change protects real logic, not the look of a component.
 - User-facing text is localized and follows `ha-frontend-user-facing-text` guidance.
 - Components handle loading, error, unavailable, and missing-entity states.
-- Entity existence is checked before property access.
-- Event listeners and subscriptions are cleaned up.
 - UI is accessible to screen readers and keyboard users.
+- Documentation the change needs in other repositories is linked.
+- Visible changes have screenshots or a short video in the description, with before and after when something that exists changed.
 
 ## Recurring Review Issues
+
+Use this list to know where to look. An item is a finding only when it passes [Findings](#findings).
 
 Scope and public surface:
 
@@ -67,8 +107,6 @@ Repository-owned contracts:
 User experience and accessibility:
 
 - Forms need proper labels, helper text, and validation feedback.
-- Form markup should not cause password managers to identify fields incorrectly.
-- Clickable areas should be large enough for touch interaction.
 - Hover, active, disabled, loading, and focus states should be clear.
 
 Dialog and modal patterns:
@@ -76,27 +114,13 @@ Dialog and modal patterns:
 - Multi-step operations should show progress.
 - Dialog state should survive background operations correctly.
 - Cancel and close buttons should behave consistently.
-- Defaults should be helpful without blocking user override.
-
-Component design patterns:
-
-- Terminology should be consistent. Use words like "Join" or "Apply" instead of "Group" when that better matches the user action.
-- Visual hierarchy should use appropriate font sizes, weights, and spacing ratios.
-- Components should align to the design grid.
-- Badges and indicators should be placed consistently.
 
 Code quality:
 
 - Null and undefined paths should be handled explicitly.
 - Potentially undefined array and object access should be guarded.
 - Event handlers, timers, observers, and subscriptions should be cleaned up.
-
-Configuration and props:
-
-- Make configuration fields optional when sensible.
-- Provide reasonable defaults.
-- Keep APIs extensible without adding speculative abstractions.
-- Validate configuration before applying changes.
+- Configuration should be validated before it is applied.
 
 ## UI/UX Evidence
 
@@ -104,6 +128,7 @@ For user-facing changes, establish the existing design context as part of fronte
 
 - Treat an applicable gallery specification as the authoritative repository source for the documented component or interaction. Inspect its written guidance and demos when present.
 - Note relevant production designs, approved designs, and shared `ha-*` components so the implementation can also be compared with established frontend behaviour.
+- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records`.
 - Require the applicable gallery documentation or demo to change when the implementation intentionally changes behaviour documented there.
 - Prefer an established input layout or appropriate shared component over a raw input or ad hoc control.
 - Treat explicit UI/UX approval, current repository guidance, and direct human or workflow instructions as stronger evidence than inference.
@@ -115,12 +140,14 @@ For user-facing changes, establish the existing design context as part of fronte
 
 ## Review Flow
 
-- Before reviewing a pull request, read its existing comments, reviews, and threads, including their status, resolver, and Copilot resolution reason when available.
+- Before reviewing a pull request, read its existing comments, reviews, and threads, including their status, resolver, and Copilot resolution reason when available. A comment outside a thread still counts: a request for screenshots with no reply and none added since is still open.
 - Prioritise substantive human feedback, especially from authors marked `MEMBER`, and validate agent-generated feedback against the code and repository guidance.
 - Do not duplicate unresolved findings as new inline comments; reference any that still need action in the review summary. Treat resolved feedback as closed only when the resolution reason or surrounding discussion supports that outcome; otherwise validate it against the current code before suppressing it. Respect **Won't fix** and **Incorrect** reasons.
+- When the author declined a finding and gave a reason, do not raise it again, and do not raise a variant of it. If the reason does not hold, say why in the review summary instead of opening a new thread.
+- When a review is requested again and no commit was added since the last one, only check the open threads and the author's replies. Do not look for new findings in code that was already reviewed. When commits were added, review what they change.
 - When a later commit addresses an unresolved thread, note in the review summary that it looks addressed, linking the thread and the commit, so it can be resolved. Do not report it as still open.
 - Identify behavioral regressions, bugs, accessibility issues, and missing tests that `ha-frontend-testing` calls for first.
-- Do not ask for new tests on visual components. If the visuals clearly changed and the PR has no screenshots or videos, suggest adding them instead.
+- Do not ask for new tests on visual components. Ask for screenshots instead, as described in [Screenshots](#screenshots).
 - When the change adds something repository guidance rules out, such as a rendering test, open the comment with the removal ("Remove this test file") and cite the guidance in one sentence. Do not critique how the unwanted code is written, as that reads as a request to fix it.
 - Record the applicable UI/UX evidence for user-facing changes, whether or not further input is needed.
 - Keep style-only comments secondary unless they affect maintainability or user experience.

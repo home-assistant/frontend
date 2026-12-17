@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
@@ -51,18 +50,17 @@ class HaConfigUpdates extends LitElement {
   private _entities: ContextType<typeof fullEntitiesContext> = [];
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
-  private _renderUpdateProgress(entity: UpdateEntity) {
+  private _renderUpdateProgress(entity: UpdateEntity, slot?: string) {
     if (entity.attributes.update_percentage != null) {
       return html`<ha-progress-ring
+        slot=${ifDefined(slot)}
         size="small"
         .value=${entity.attributes.update_percentage}
         .label=${this._localize("ui.panel.config.updates.update_in_progress")}
@@ -71,14 +69,15 @@ class HaConfigUpdates extends LitElement {
 
     if (entity.attributes.in_progress) {
       return html`<ha-spinner
+        slot=${ifDefined(slot)}
         size="small"
-        .ariaLabel=${this._localize(
+        .accessibleLabel=${this._localize(
           "ui.panel.config.updates.update_in_progress"
         )}
       ></ha-spinner>`;
     }
 
-    return html`<ha-icon-next></ha-icon-next>`;
+    return html`<ha-icon-next slot=${ifDefined(slot)}></ha-icon-next>`;
   }
 
   protected render() {
@@ -102,8 +101,7 @@ class HaConfigUpdates extends LitElement {
 
           const areaName =
             deviceEntry && deviceEntry.entry_type !== "service"
-              ? getDeviceArea(deviceEntry, this._areas, this._devices)?.name ||
-                this._localize("ui.panel.config.updates.no_area")
+              ? getDeviceArea(deviceEntry, this._areas, this._devices)?.name
               : undefined;
 
           return html`
@@ -150,9 +148,7 @@ class HaConfigUpdates extends LitElement {
               </span>
               ${
                 !this.narrow
-                  ? html`<div slot="end">
-                      ${this._renderUpdateProgress(entity)}
-                    </div>`
+                  ? this._renderUpdateProgress(entity, "end")
                   : nothing
               }
             </ha-list-item-button>

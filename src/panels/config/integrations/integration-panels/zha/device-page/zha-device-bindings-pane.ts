@@ -1,20 +1,26 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-card";
 import "../../../../../../components/ha-spinner";
+import { apiContext } from "../../../../../../data/context";
 import type { ZHADevice, ZHAGroup } from "../../../../../../data/zha";
-import { fetchBindableDevices, fetchGroups } from "../../../../../../data/zha";
+import {
+  fetchBindableDevices,
+  fetchGroups,
+  ZHADeviceType,
+} from "../../../../../../data/zha";
 import { haStyle } from "../../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../../types";
 import "../zha-device-binding";
 import { sortZHADevices, sortZHAGroups } from "../functions";
 import "../zha-group-binding";
 
 @customElement("zha-device-bindings-pane")
 export class ZHADeviceBindingsPane extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public device?: ZHADevice;
 
   @state() private _bindableDevices: ZHADevice[] = [];
@@ -24,6 +30,11 @@ export class ZHADeviceBindingsPane extends LitElement {
   @state() private _loaded = false;
 
   @state() private _error?: string;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
@@ -61,7 +72,7 @@ export class ZHADeviceBindingsPane extends LitElement {
     if (!this._bindableDevices.length && !this._groups.length) {
       return html`
         <ha-card class="empty-card">
-          ${this.hass.localize("ui.panel.config.zha.device_page.no_bindings")}
+          ${this._localize("ui.panel.config.zha.device_page.no_bindings")}
         </ha-card>
       `;
     }
@@ -73,18 +84,17 @@ export class ZHADeviceBindingsPane extends LitElement {
               <ha-card class="binding-card">
                 <div class="binding-section-header">
                   <div class="binding-section-title">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zha.device_binding.header"
                     )}
                   </div>
                   <div class="binding-section-description">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zha.device_binding.introduction"
                     )}
                   </div>
                 </div>
                 <zha-device-binding-control
-                  .hass=${this.hass}
                   .device=${this.device}
                   .bindableDevices=${this._bindableDevices}
                 ></zha-device-binding-control>
@@ -98,18 +108,17 @@ export class ZHADeviceBindingsPane extends LitElement {
               <ha-card class="binding-card">
                 <div class="binding-section-header">
                   <div class="binding-section-title">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zha.group_binding.header"
                     )}
                   </div>
                   <div class="binding-section-description">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zha.group_binding.introduction"
                     )}
                   </div>
                 </div>
                 <zha-group-binding-control
-                  .hass=${this.hass}
                   .device=${this.device}
                   .groups=${this._groups}
                 ></zha-group-binding-control>
@@ -121,7 +130,7 @@ export class ZHADeviceBindingsPane extends LitElement {
   }
 
   private async _fetchBindings(): Promise<void> {
-    if (!this.device || !this.hass) {
+    if (!this.device) {
       return;
     }
 
@@ -129,10 +138,10 @@ export class ZHADeviceBindingsPane extends LitElement {
 
     try {
       const [bindableDevices, groups] = await Promise.all([
-        this.device.device_type !== "Coordinator"
-          ? fetchBindableDevices(this.hass, ieee)
+        this.device.device_type !== ZHADeviceType.Coordinator
+          ? fetchBindableDevices(this._api.callWS, ieee)
           : Promise.resolve([]),
-        fetchGroups(this.hass),
+        fetchGroups(this._api.callWS),
       ]);
 
       if (this.device?.ieee !== ieee) {
@@ -143,7 +152,7 @@ export class ZHADeviceBindingsPane extends LitElement {
       this._groups = groups.sort(sortZHAGroups);
     } catch (_err: any) {
       if (this.device?.ieee === ieee) {
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.zha.device_page.bindings_error"
         );
       }

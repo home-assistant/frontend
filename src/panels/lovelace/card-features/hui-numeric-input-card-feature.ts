@@ -1,11 +1,15 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { live } from "lit/directives/live";
 import { consume } from "../../../common/decorators/consume";
-import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-control-button";
 import "../../../components/ha-control-number-buttons";
 import "../../../components/ha-control-slider";
@@ -13,11 +17,7 @@ import "../../../components/ha-icon";
 import { apiContext, internationalizationContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type {
@@ -25,7 +25,9 @@ import type {
   NumericInputCardFeatureConfig,
 } from "./types";
 
-const supportsNumericInputCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsNumericInputCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "input_number" || domain === "number";
 };
@@ -50,16 +52,21 @@ class HuiNumericInputCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
@@ -119,10 +126,19 @@ class HuiNumericInputCardFeature
     const parsedState = Number(stateObj.state);
     const value = !isNaN(parsedState) ? parsedState : undefined;
 
+    const deviceClass = stateObj.attributes.device_class;
+    const label =
+      (deviceClass &&
+        this._localize(
+          `component.number.entity_component.${deviceClass}.name`
+        )) ||
+      this._localize("ui.card.common.value");
+
     if (this._config.style === "buttons") {
       return html`
         <ha-control-number-buttons
-          .value=${value}
+          .label=${label}
+          .value=${live(value)}
           .min=${stateObj.attributes.min}
           .max=${stateObj.attributes.max}
           .step=${stateObj.attributes.step}
@@ -135,7 +151,8 @@ class HuiNumericInputCardFeature
     }
     return html`
       <ha-control-slider
-        .value=${value}
+        .label=${label}
+        .value=${live(value)}
         .min=${stateObj.attributes.min}
         .max=${stateObj.attributes.max}
         .step=${stateObj.attributes.step}

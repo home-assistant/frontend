@@ -26,7 +26,7 @@ export type HaDropdownSelectEvent<TValue = string, TData = undefined> = [
  * @extends {Dropdown}
  *
  * @summary
- * A stylable dropdown component supporting Home Assistant theming, variants, and appearances based on webawesome dropdown.
+ * A dropdown based on the webawesome dropdown, with Home Assistant theming.
  *
  */
 @customElement("ha-dropdown")
@@ -73,6 +73,15 @@ export class HaDropdown extends Dropdown {
   // @ts-ignore
   // eslint-disable-next-line @typescript-eslint/naming-convention
   private override async showMenu() {
+    // Flip away from the safe areas instead of opening into them, where the
+    // max-height below would squeeze the menu.
+    const styles = getComputedStyle(this);
+    // @ts-ignore flipPadding is typed as a number, floating-ui accepts sides
+    this.popup.flipPadding = {
+      top: parseFloat(styles.getPropertyValue("--safe-area-inset-top")) || 0,
+      bottom:
+        parseFloat(styles.getPropertyValue("--safe-area-inset-bottom")) || 0,
+    };
     // @ts-ignore
     await super.showMenu();
     const triggerElement = this.getTrigger();
@@ -100,7 +109,7 @@ export class HaDropdown extends Dropdown {
           font-size: var(--ha-dropdown-font-size, var(--ha-font-size-m));
           --wa-color-surface-raised: var(
             --card-background-color,
-            var(--ha-dialog-surface-background, var(--mdc-theme-surface, #fff)),
+            var(--ha-dialog-surface-background, var(--mdc-theme-surface, #fff))
           );
         }
 

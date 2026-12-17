@@ -8,6 +8,9 @@ import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import type { ConfigPath } from "../../../common/util/config-path";
 import { clamp } from "../../../common/number/clamp";
 import { getHistoryState, updateHistoryState } from "../../../common/navigate";
 import "../../../components/ha-icon-button";
@@ -28,8 +31,8 @@ import type { HuiBadge } from "../badges/hui-badge";
 import type { HuiCard } from "../cards/hui-card";
 import "../components/hui-section-edit-mode";
 import { addSection } from "../editor/config-util";
-import type { LovelacePath } from "../editor/lovelace-path";
 import { getAtPath, moveAtPath } from "../editor/lovelace-path";
+import { showCreateSectionDialog } from "../editor/section-editor/show-create-section-dialog";
 import type { HuiSection } from "../sections/hui-section";
 import {
   renderSectionContainer,
@@ -48,9 +51,11 @@ const parsePx = (value: string) => parseInt(value.replace("px", ""));
 export class SectionsView extends LitElement implements LovelaceViewElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public lovelace?: Lovelace;
 
-  @property({ attribute: false }) public path?: LovelacePath;
+  @property({ attribute: false }) public path?: ConfigPath;
 
   @property({ attribute: false }) public isStrategy = false;
 
@@ -78,36 +83,47 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
 
   @state() private _sidebarVisible = true;
 
+  // Set on connecting, so that the next update reads the sidebar tab from the
+  // page's history state, once `lovelace` has been set
+  private _readSidebarTab = false;
+
   private _contentScrollTop = 0;
 
   private _sidebarScrollTop = 0;
 
-  private _columnsController = new ResizeController(this, {
-    callback: (entries) => {
-      const totalWidth = entries[0]?.contentRect.width;
+  private _measuredColumns?: number;
 
-      if (!totalWidth) return 1;
+  constructor() {
+    super();
+    new ResizeController(this, {
+      skipInitial: true,
+      callback: (entries) => {
+        const totalWidth = entries[0]?.contentRect.width;
 
-      const style = getComputedStyle(this);
-      const wrapper = this.shadowRoot!.querySelector(".wrapper")!;
-      const wrapperStyle = getComputedStyle(wrapper);
-      const container = this.shadowRoot!.querySelector(".container")!;
-      const containerStyle = getComputedStyle(container);
+        if (totalWidth) {
+          this._measuredColumns = this._computeColumnCount(totalWidth);
+        }
+      },
+    });
+  }
 
-      const paddingLeft = parsePx(wrapperStyle.paddingLeft);
-      const paddingRight = parsePx(wrapperStyle.paddingRight);
-      const padding = paddingLeft + paddingRight;
-      const minColumnWidth = parsePx(
-        style.getPropertyValue("--column-min-width")
-      );
-      const columnGap = parsePx(containerStyle.columnGap);
+  private _computeColumnCount(totalWidth: number): number {
+    const style = getComputedStyle(this);
+    const minColumnWidth = parsePx(
+      style.getPropertyValue("--column-min-width")
+    );
+    const columnGap = parsePx(style.columnGap);
 
-      const columns = Math.floor(
-        (totalWidth - padding + columnGap) / (minColumnWidth + columnGap)
-      );
-      return Math.max(columns, 1);
-    },
-  });
+    if (!totalWidth || !minColumnWidth || Number.isNaN(columnGap)) {
+      return 1;
+    }
+
+    // The wrapper's side padding is one column gap on each side
+    const columns = Math.floor(
+      (totalWidth - columnGap) / (minColumnWidth + columnGap)
+    );
+    return Math.max(columns, 1);
+  }
 
   public setConfig(config: LovelaceViewConfig): void {
     this._config = config;
@@ -141,11 +157,13 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
       "section-visibility-changed",
       this._sectionVisibilityChanged
     );
-    this._sidebarTabActive = Boolean(getHistoryState()?.sidebar);
+    this._readSidebarTab = true;
+    this.requestUpdate();
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._measuredColumns = undefined;
     this.removeEventListener(
       "section-visibility-changed",
       this._sectionVisibilityChanged
@@ -153,6 +171,12 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
   }
 
   willUpdate(changedProperties: PropertyValues<this>): void {
+    // An embedded dashboard leaves the page's history state alone
+    if (this._readSidebarTab) {
+      this._readSidebarTab = false;
+      this._sidebarTabActive =
+        !this.lovelace?.embedded && Boolean(getHistoryState()?.sidebar);
+    }
     if (changedProperties.has("sections")) {
       this._computeSectionsCount();
     }
@@ -163,11 +187,10 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     // The column count is clamped here instead of in the resize callback, so
     // that it follows the config of the view the element is currently used for
     const maxColumns = this._config?.max_columns ?? DEFAULT_MAX_COLUMNS;
-    const maxColumnCount = clamp(
-      this._columnsController.value ?? 1,
-      1,
-      maxColumns
-    );
+    const availableColumns =
+      this._measuredColumns ??
+      (this.isConnected ? this._computeColumnCount(this.clientWidth) : 1);
+    const maxColumnCount = clamp(availableColumns, 1, maxColumns);
 
     if (maxColumnCount !== this._maxColumns) {
       this._maxColumns = maxColumnCount;
@@ -179,7 +202,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     if (!this.lovelace) return nothing;
 
     const sections = this.sections;
-    const editMode = this.lovelace.editMode;
+    const editMode = this.lovelace.editMode && !this.isStrategy;
     const hasSidebar =
       this._config?.sidebar && (this._sidebarVisible || editMode);
     const singleColumn = this._maxColumns <= 1;
@@ -227,6 +250,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
           .hass=${this.hass}
           .badges=${this.badges}
           .lovelace=${this.lovelace}
+          .editMode=${editMode}
           .path=${this.path!}
           .config=${this._config?.header}
         ></hui-view-header>
@@ -321,7 +345,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                         <div class="create-section-container">
                           <div class="drop-helper" aria-hidden="true">
                             <p>
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.lovelace.editor.section.drop_card_create_section"
                               )}
                             </p>
@@ -329,10 +353,10 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                           <button
                             class="create-section"
                             @click=${this._createSection}
-                            aria-label=${this.hass.localize(
+                            aria-label=${this._localize(
                               "ui.panel.lovelace.editor.section.create_section"
                             )}
-                            .title=${this.hass.localize(
+                            .title=${this._localize(
                               "ui.panel.lovelace.editor.section.create_section"
                             )}
                           >
@@ -358,6 +382,8 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                     .hass=${this.hass}
                     .badges=${this.badges}
                     .lovelace=${this.lovelace}
+                    .editMode=${editMode}
+                    .isStrategy=${this.isStrategy}
                     .path=${this.path!}
                     .config=${this._config.sidebar}
                     @sidebar-visibility-changed=${
@@ -371,6 +397,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
         <hui-view-footer
           .hass=${this.hass}
           .lovelace=${this.lovelace}
+          .editMode=${editMode}
           .path=${this.path!}
           .config=${this._config?.footer}
         ></hui-view-footer>
@@ -382,12 +409,12 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                     <div class="imported-card-header">
                       <p class="title">
                         <ha-svg-icon .path=${mdiEyeOff}></ha-svg-icon>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.lovelace.editor.section.imported_cards_title"
                         )}
                       </p>
                       <p class="subtitle">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.lovelace.editor.section.imported_cards_description"
                         )}
                       </p>
@@ -415,7 +442,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     ev.stopPropagation();
     // The dropped node only serves as a drop target, the new section renders the card from the config
     (ev.detail.item as HTMLElement).remove();
-    const oldPath = ev.detail.data as LovelacePath;
+    const oldPath = ev.detail.data as ConfigPath;
     const config = this.lovelace!.config;
     const cardConfig = getAtPath<LovelaceCardConfig>(config, oldPath);
     if (!cardConfig) {
@@ -425,7 +452,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
     const configWithNewSection = addSection(
       config,
       this.path!,
-      generateDefaultSection(this.hass.localize, cardConfig.type !== "heading") // If we move a heading card, we don't want to include a heading in the new section
+      generateDefaultSection(this._localize, cardConfig.type !== "heading") // If we move a heading card, we don't want to include a heading in the new section
     );
     const sectionsPath = [...this.path!, "sections"];
     const newIndex =
@@ -453,21 +480,14 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
   );
 
   private _renderSection(section: HuiSection, alignBackground: boolean) {
-    return renderSectionContainer(
-      this.hass,
-      section.config,
-      section,
-      alignBackground
-    );
+    return renderSectionContainer(section.config, section, alignBackground);
   }
 
   private _createSection(): void {
-    const newConfig = addSection(
-      this.lovelace!.config,
-      this.path!,
-      generateDefaultSection(this.hass.localize, true)
-    );
-    this.lovelace!.saveConfig(newConfig);
+    showCreateSectionDialog(this, {
+      lovelace: this.lovelace!,
+      containerPath: this.path!,
+    });
   }
 
   private _sectionMoved(ev: CustomEvent) {
@@ -492,6 +512,14 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
   }
 
   private _toggleView() {
+    // The page around an embedded dashboard owns the window's history and
+    // scroll position
+    if (this.lovelace?.embedded) {
+      this._sidebarTabActive = !this._sidebarTabActive;
+
+      return;
+    }
+
     // Save current scroll position
     if (this._sidebarTabActive) {
       this._sidebarScrollTop = window.scrollY;
@@ -534,6 +562,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
         --column-min-width: var(--ha-view-sections-column-min-width, 320px);
         --narrow-column-gap: var(--ha-view-sections-narrow-column-gap, 8px);
         --top-margin: var(--ha-view-sections-extra-top-margin, 80px);
+        column-gap: var(--column-gap);
         display: block;
         flex: 1;
       }
@@ -726,6 +755,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
           var(--ha-border-radius-xl)
         );
         border: 2px dashed var(--primary-color);
+        color: var(--primary-text-color);
         order: 1;
         height: calc(var(--row-height) + 2 * (var(--row-gap) + 2px));
         padding: 8px;

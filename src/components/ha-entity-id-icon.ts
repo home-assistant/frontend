@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consumeEntityState } from "../common/decorators/consume-context-entry";
@@ -10,7 +10,7 @@ import "./ha-state-icon";
 export class HaEntityIdIcon extends LitElement {
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private stateObj?: HassEntity;
+  private stateObj?: HassEntityState;
 
   @property({ attribute: false }) public entityId!: string;
 

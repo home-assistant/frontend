@@ -1,8 +1,11 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../types";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -14,7 +17,7 @@ export class HuiCardFeatureMoreInfoHintEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
 
@@ -25,7 +28,7 @@ export class HuiCardFeatureMoreInfoHintEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -33,9 +36,7 @@ export class HuiCardFeatureMoreInfoHintEditor
       `ui.panel.lovelace.editor.features.types.${this._config.type}.description` satisfies LocalizeKeys;
 
     return html`
-      <ha-alert alert-type="info">
-        ${this.hass.localize(descriptionKey)}
-      </ha-alert>
+      <ha-alert alert-type="info"> ${this._localize(descriptionKey)} </ha-alert>
     `;
   }
 }

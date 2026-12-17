@@ -1,16 +1,20 @@
-import type { CSSResultGroup } from "lit";
+import type { HassConfig } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-dialog";
 import "../../../components/ha-form/ha-form";
 import "../../../components/ha-button";
+import { configContext, statesContext } from "../../../data/context";
 import type { HomeZoneMutableParams } from "../../../data/zone";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import type { HomeZoneDetailDialogParams } from "./show-dialog-home-zone-detail";
 import {
   HOME_ZONE_ENTITY_ID,
@@ -32,7 +36,23 @@ const SCHEMA = memoizeOne(
 class DialogHomeZoneDetail extends DirtyStateProviderMixin<HomeZoneMutableParams>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: (states) => states?.[HOME_ZONE_ENTITY_ID]?.attributes.icon,
+  })
+  private _homeIcon?: string;
 
   @state() private _error?: Record<string, string>;
 
@@ -47,14 +67,21 @@ class DialogHomeZoneDetail extends DirtyStateProviderMixin<HomeZoneMutableParams
   public showDialog(params: HomeZoneDetailDialogParams): void {
     this._params = params;
     this._error = undefined;
-    this._data = {
-      name: this.hass.config.location_name,
-      latitude: this.hass.config.latitude,
-      longitude: this.hass.config.longitude,
-      radius: this.hass.config.radius,
-    };
-    this._initDirtyTracking({ type: "deep" }, this._data);
+    this._data = undefined;
     this._open = true;
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (this._params && !this._data && this._hassConfig) {
+      this._data = {
+        name: this._hassConfig.location_name,
+        latitude: this._hassConfig.latitude,
+        longitude: this._hassConfig.longitude,
+        radius: this._hassConfig.radius,
+      };
+      this._initDirtyTracking({ type: "deep" }, this._data);
+    }
   }
 
   public closeDialog(): void {
@@ -79,7 +106,7 @@ class DialogHomeZoneDetail extends DirtyStateProviderMixin<HomeZoneMutableParams
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass!.localize("ui.common.edit_item", {
+        header-title=${this._localize("ui.common.edit_item", {
           name: this._data.name,
         })}
         .preventScrimClose=${this.isDirtyState}
@@ -87,10 +114,8 @@ class DialogHomeZoneDetail extends DirtyStateProviderMixin<HomeZoneMutableParams
       >
         <ha-form
           autofocus
-          .hass=${this.hass}
           .schema=${SCHEMA(
-            this.hass.states[HOME_ZONE_ENTITY_ID]?.attributes.icon ||
-              "mdi:home",
+            this._homeIcon || "mdi:home",
             zoneColor(HOME_ZONE_ENTITY_ID, false, [], getComputedStyle(this))
           )}
           .data=${this._formData(this._data)}
@@ -104,14 +129,14 @@ class DialogHomeZoneDetail extends DirtyStateProviderMixin<HomeZoneMutableParams
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._updateEntry}
             .disabled=${!valid || this._submitting || !this.isDirtyState}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

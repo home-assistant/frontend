@@ -1,9 +1,11 @@
 import { mdiAlertOutline, mdiClose } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-dialog";
 import "../../components/ha-dialog-footer";
@@ -14,7 +16,6 @@ import type { HaTextArea } from "../../components/ha-textarea";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
-import type { HomeAssistant } from "../../types";
 import type { DialogBoxParams } from "./show-dialog-box";
 
 interface DialogBoxDirtyState {
@@ -25,7 +26,7 @@ interface DialogBoxDirtyState {
 class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   @state() private _params?: DialogBoxParams;
 
@@ -43,9 +44,14 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
 
   private _closeResolve?: () => void;
 
+  // Set while a new opening waits for the previous one to finish closing
+  private _reopening = false;
+
   public async showDialog(params: DialogBoxParams): Promise<void> {
     if (this._closePromise) {
+      this._reopening = true;
       await this._closePromise;
+      this._reopening = false;
     }
     this._params = params;
     this._validInput = true;
@@ -82,7 +88,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
     const dialogTitle =
       this._params.title ||
       (this._params.confirmation &&
-        this.hass.localize("ui.dialogs.generic.default_confirmation_title"));
+        this._localize?.("ui.dialogs.generic.default_confirmation_title"));
 
     return html`
       <ha-dialog
@@ -99,7 +105,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
               ? html`<slot name="headerNavigationIcon" slot="navigationIcon">
                   <ha-icon-button
                     data-dialog="close"
-                    .label=${this.hass?.localize("ui.common.close") ?? "Close"}
+                    .label=${this._localize?.("ui.common.close") ?? "Close"}
                     .path=${mdiClose}
                   ></ha-icon-button
                 ></slot>`
@@ -144,16 +150,10 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
                     .min=${this._params.inputMin}
                     .max=${this._params.inputMax}
                     .disabled=${this._loading}
+                    .inputSuffix=${this._params.inputSuffix}
+                    .withClear=${this._params.inputWithClear ?? false}
                     @input=${this._validateInput}
-                  >
-                    ${
-                      this._params.inputSuffix
-                        ? html`<span slot="end"
-                            >${this._params.inputSuffix}</span
-                          >`
-                        : nothing
-                    }
-                  </ha-input>
+                  ></ha-input>
                 `
               : this._params.prompt && this._params.multiline
                 ? html`
@@ -191,7 +191,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
                     ${
                       this._params.dismissText
                         ? this._params.dismissText
-                        : this.hass.localize("ui.common.cancel")
+                        : this._localize?.("ui.common.cancel")
                     }
                   </ha-button>
                 `
@@ -210,7 +210,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
             ${
               this._params.confirmText
                 ? this._params.confirmText
-                : this.hass.localize("ui.common.ok")
+                : this._localize?.("ui.common.ok")
             }
           </ha-button>
         </ha-dialog-footer>
@@ -281,7 +281,11 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
   }
 
   private _dialogClosed() {
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
+    // The dialog manager already tracks the new opening, which this close
+    // must not end
+    if (!this._reopening) {
+      fireEvent(this, "dialog-closed", { dialog: this.localName });
+    }
     if (!this._closeState) {
       this._cancel();
     }

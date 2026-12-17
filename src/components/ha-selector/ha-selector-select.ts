@@ -1,37 +1,50 @@
-import { mdiDragHorizontalVariant } from "@mdi/js";
+import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { ensureArray } from "../../common/array/ensure-array";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import { internationalizationContext } from "../../data/context";
 import type { SelectOption, SelectSelector } from "../../data/selector";
-import type { FrontendLocaleData } from "../../data/translation";
 import type { HomeAssistantInternationalization } from "../../types";
 import "../chips/ha-chip-set";
 import "../chips/ha-input-chip";
 import "../ha-checkbox";
 import "../ha-dropdown-item";
 import "../ha-generic-picker";
+import type { HaGenericPicker } from "../ha-generic-picker";
+import "../ha-button";
 import "../ha-input-helper-text";
 import "../ha-select";
 import "../ha-select-box";
 import "../ha-sortable";
+import "../ha-svg-icon";
 import "../radio/ha-radio-group";
 import "../radio/ha-radio-option";
+
+const SEARCH_MIN_OPTIONS = 12;
+
+const SEARCH_KEYS = [{ name: "primary", weight: 1 }];
+
+// Every value gets the prefix, so "" has a non-empty ID and no value can
+// collide with another value's ID.
+const PICKER_ID_PREFIX = "option:";
+
+export const toPickerId = (value: string | number) =>
+  `${PICKER_ID_PREFIX}${value}`;
+
+export const findPickerOption = (options: SelectOption[], id?: string) =>
+  options.find((option) => toPickerId(option.value) === id);
 
 @customElement("ha-selector-select")
 export class HaSelectSelector extends LitElement {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
-  })
-  private _locale!: FrontendLocaleData;
+  private _i18n!: HomeAssistantInternationalization;
 
   @property({ attribute: false }) public selector!: SelectSelector;
 
@@ -47,6 +60,8 @@ export class HaSelectSelector extends LitElement {
   @property({ type: Boolean }) public disabled = false;
 
   @property({ type: Boolean }) public required = true;
+
+  @query("ha-generic-picker") private _picker?: HaGenericPicker;
 
   private _itemMoved(ev: CustomEvent): void {
     ev.stopPropagation();
@@ -66,26 +81,11 @@ export class HaSelectSelector extends LitElement {
   }
 
   protected render() {
-    const options = this._getOptions(this.selector);
-
-    const translationKey = this.selector.select?.translation_key;
-
-    if (this.localizeValue && translationKey) {
-      options.forEach((option) => {
-        const localizedLabel = this.localizeValue!(
-          `${translationKey}.options.${option.value}`
-        );
-        if (localizedLabel) {
-          option.label = localizedLabel;
-        }
-      });
-    }
-
-    if (this.selector.select?.sort) {
-      options.sort((a, b) =>
-        caseInsensitiveStringCompare(a.label, b.label, this._locale.language)
-      );
-    }
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n
+    );
 
     if (
       !this.selector.select?.multiple &&
@@ -136,8 +136,8 @@ export class HaSelectSelector extends LitElement {
       const value =
         !this.value || this.value === "" ? [] : ensureArray(this.value);
       return html`
-        <div>
-          ${this.label}
+        <div class="checkbox-list">
+          ${this.label} ${this._renderHelper()}
           ${options.map(
             (item: SelectOption) => html`
               <ha-checkbox
@@ -151,7 +151,6 @@ export class HaSelectSelector extends LitElement {
             `
           )}
         </div>
-        ${this._renderHelper()}
       `;
     }
 
@@ -159,67 +158,81 @@ export class HaSelectSelector extends LitElement {
       const value =
         !this.value || this.value === "" ? [] : ensureArray(this.value);
 
+      const addLabel = this._i18n.localize("ui.common.add");
+
       return html`
         ${
-          value?.length
-            ? html`
-                <ha-sortable
-                  no-style
-                  .disabled=${!this.selector.select.reorder}
-                  @item-moved=${this._itemMoved}
-                  handle-selector="button.primary.action"
-                >
-                  <ha-chip-set>
-                    ${repeat(
-                      value,
-                      (item) => item,
-                      (item, idx) => {
-                        const label =
-                          options.find((option) => option.value === item)
-                            ?.label || item;
-                        return html`
-                          <ha-input-chip
-                            .idx=${idx}
-                            @remove=${this._removeItem}
-                            .label=${label}
-                            .title=${label}
-                            selected
-                          >
-                            ${
-                              this.selector.select?.reorder
-                                ? html`
-                                    <ha-svg-icon
-                                      slot="icon"
-                                      .path=${mdiDragHorizontalVariant}
-                                    ></ha-svg-icon>
-                                  `
-                                : nothing
-                            }
-                            ${
-                              options.find((option) => option.value === item)
-                                ?.label || item
-                            }
-                          </ha-input-chip>
-                        `;
-                      }
-                    )}
-                  </ha-chip-set>
-                </ha-sortable>
-              `
+          this.label
+            ? html`<span id="label" class="label chips-label"
+                >${this.label}</span
+              >`
             : nothing
         }
-
         <ha-generic-picker
           no-sort
-          .helper=${this.helper}
+          .label=${this.label}
           .disabled=${this.disabled}
           .required=${this.required && !value.length}
           .value=${""}
-          .addButtonLabel=${this.label}
           .getItems=${this._getItems(options, value, true)}
           .allowCustomValue=${this.selector.select.custom_value ?? false}
           @value-changed=${this._comboBoxValueChanged}
-        ></ha-generic-picker>
+        >
+          <ha-sortable
+            slot="field"
+            no-style
+            .disabled=${!this.selector.select.reorder || this.disabled}
+            @item-moved=${this._itemMoved}
+            draggable-selector="ha-input-chip"
+            handle-selector="button.primary.action"
+          >
+            <ha-chip-set
+              aria-labelledby=${ifDefined(this.label ? "label" : undefined)}
+            >
+              ${repeat(
+                value,
+                (item) => item,
+                (item, idx) => {
+                  const label =
+                    options.find((option) => option.value === item)?.label ||
+                    item;
+                  return html`
+                    <ha-input-chip
+                      .idx=${idx}
+                      @remove=${this._removeItem}
+                      .disabled=${this.disabled}
+                      .label=${label}
+                      .title=${label}
+                      selected
+                    >
+                      ${
+                        this.selector.select?.reorder
+                          ? html`
+                              <ha-svg-icon
+                                slot="icon"
+                                .path=${mdiDragHorizontalVariant}
+                              ></ha-svg-icon>
+                            `
+                          : nothing
+                      }
+                      ${label}
+                    </ha-input-chip>
+                  `;
+                }
+              )}
+              <ha-button
+                size="s"
+                appearance="filled"
+                .disabled=${this.disabled}
+                @click=${this._openPicker}
+              >
+                <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
+                ${addLabel}
+              </ha-button>
+            </ha-chip-set>
+          </ha-sortable>
+        </ha-generic-picker>
+        ${this._renderHelper()}
       `;
     }
 
@@ -233,8 +246,26 @@ export class HaSelectSelector extends LitElement {
           .required=${this.required}
           .getItems=${this._getItems(options)}
           .value=${typeof this.value === "string" ? this.value : undefined}
+          .valueRenderer=${this._customValueRenderer(options)}
           @value-changed=${this._comboBoxValueChanged}
           allow-custom-value
+        ></ha-generic-picker>
+      `;
+    }
+
+    if (options.length > SEARCH_MIN_OPTIONS) {
+      return html`
+        <ha-generic-picker
+          no-sort
+          .label=${this.label}
+          .helper=${this.helper}
+          .disabled=${this.disabled}
+          .required=${this.required}
+          .getItems=${this._getSearchItems(options)}
+          .value=${this._pickerValue(options)}
+          .valueRenderer=${this._valueRenderer(options)}
+          .searchKeys=${SEARCH_KEYS}
+          @value-changed=${this._searchPickerChanged}
         ></ha-generic-picker>
       `;
     }
@@ -264,13 +295,51 @@ export class HaSelectSelector extends LitElement {
       : "";
   }
 
+  private _openPicker(ev: Event) {
+    ev.stopPropagation();
+    this._picker?.open();
+  }
+
   private _getOptions = memoizeOne(
-    (selector: SelectSelector) =>
-      selector.select?.options?.map((option) =>
-        typeof option === "object"
-          ? (option as SelectOption)
-          : ({ value: String(option), label: option } as SelectOption)
-      ) || []
+    (
+      selector: SelectSelector,
+      localizeValue: ((key: string) => string) | undefined,
+      i18n: HomeAssistantInternationalization
+    ) => {
+      const translationKey = selector.select?.translation_key;
+
+      const options = (selector.select?.options ?? []).map((option) => {
+        const baseOption =
+          typeof option === "object"
+            ? { ...option, label: option.label ?? option.value }
+            : { value: String(option), label: option };
+
+        if (!localizeValue || !translationKey) {
+          return baseOption;
+        }
+
+        const localizedLabel = localizeValue(
+          `${translationKey}.options.${baseOption.value}`
+        );
+        const localizedDescription = localizeValue(
+          `${translationKey}.options_description.${baseOption.value}`
+        );
+
+        return {
+          ...baseOption,
+          label: localizedLabel || baseOption.label,
+          description: localizedDescription || baseOption.description,
+        };
+      });
+
+      if (selector.select?.sort) {
+        options.sort((a, b) =>
+          caseInsensitiveStringCompare(a.label, b.label, i18n.locale.language)
+        );
+      }
+
+      return options;
+    }
   );
 
   private _getItems = memoizeOne(
@@ -285,6 +354,45 @@ export class HaSelectSelector extends LitElement {
           primary: option.label,
           sorting_label: option.label,
         }));
+    }
+  );
+
+  private _getSearchItems = memoizeOne(
+    (options: SelectOption[]) => () =>
+      options.map((option) => ({
+        id: toPickerId(option.value),
+        primary: option.label,
+        sorting_label: option.label,
+        disabled: option.disabled,
+      }))
+  );
+
+  private _pickerValue(options: SelectOption[]): string | undefined {
+    const value = this.value as string | number | undefined;
+    if (typeof value !== "string" && typeof value !== "number") {
+      return undefined;
+    }
+    if (value === "" && !options.some((option) => option.value === "")) {
+      return undefined;
+    }
+    return toPickerId(value);
+  }
+
+  private _valueRenderer = memoizeOne(
+    (options: SelectOption[]) => (id: string) =>
+      html`<span slot="headline"
+        >${
+          findPickerOption(options, id)?.label ??
+          id.slice(PICKER_ID_PREFIX.length)
+        }</span
+      >`
+  );
+
+  private _customValueRenderer = memoizeOne(
+    (options: SelectOption[]) => (value: string) => {
+      const label =
+        options.find((option) => option.value === value)?.label ?? value;
+      return html`<span slot="headline">${label}</span>`;
     }
   );
 
@@ -362,6 +470,41 @@ export class HaSelectSelector extends LitElement {
     });
   }
 
+  private _searchPickerChanged(ev: CustomEvent): void {
+    ev.stopPropagation();
+
+    if (this.disabled) {
+      return;
+    }
+
+    const id: string | undefined = ev.detail.value;
+
+    if (id === undefined) {
+      if (this.value !== undefined) {
+        fireEvent(this, "value-changed", { value: undefined });
+      }
+      return;
+    }
+
+    // Look the pick up in the current options: the open list can be older.
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n
+    );
+    const option = findPickerOption(options, id);
+
+    if (
+      !option ||
+      option.disabled ||
+      (this.value != null && String(option.value) === String(this.value))
+    ) {
+      return;
+    }
+
+    fireEvent(this, "value-changed", { value: option.value });
+  }
+
   private _comboBoxValueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
     const newValue = ev.detail.value;
@@ -404,16 +547,34 @@ export class HaSelectSelector extends LitElement {
     ha-dropdown-item[disabled] {
       --mdc-theme-text-primary-on-background: var(--disabled-text-color);
     }
-    ha-chip-set {
-      padding: 8px 0;
-    }
-
     .label {
       display: block;
       margin: 0 0 8px;
     }
 
+    .chips-label {
+      font-weight: var(--ha-font-weight-medium);
+    }
+
+    ha-sortable ha-chip-set {
+      background-color: var(--mdc-text-field-fill-color);
+      border-bottom: 1px solid var(--ha-color-border-neutral-normal);
+      border-top-right-radius: var(--ha-border-radius-sm);
+      border-top-left-radius: var(--ha-border-radius-sm);
+      padding: var(--ha-space-3);
+    }
+
     ha-select-box + ha-input-helper-text {
+      margin-top: 4px;
+    }
+
+    ha-generic-picker + ha-input-helper-text {
+      padding: 0;
+      margin-top: 4px;
+    }
+
+    .checkbox-list ha-input-helper-text {
+      padding: 0;
       margin-top: 4px;
     }
 

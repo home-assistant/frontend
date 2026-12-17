@@ -25,18 +25,15 @@ import type {
   LovelaceSectionStrategy,
   LovelaceStrategy,
   LovelaceStrategyDependency,
+  LovelaceStrategyGenerateOptions,
   LovelaceViewStrategy,
 } from "./types";
 
 const MAX_WAIT_STRATEGY_LOAD = 5000;
 const CUSTOM_PREFIX = "custom:";
 
-const DEFAULT_REGISTRY_DEPENDENCIES: readonly LovelaceStrategyDependency[] = [
-  "entities",
-  "devices",
-  "areas",
-  "floors",
-];
+export const DEFAULT_REGISTRY_DEPENDENCIES: readonly LovelaceStrategyDependency[] =
+  ["entities", "devices", "areas", "floors"];
 
 const STRATEGIES: Record<LovelaceStrategyConfigType, Record<string, any>> = {
   dashboard: {
@@ -56,6 +53,7 @@ const STRATEGIES: Record<LovelaceStrategyConfigType, Record<string, any>> = {
     energy: () => import("../../energy/strategies/energy-view-strategy"),
     water: () => import("../../energy/strategies/water-view-strategy"),
     gas: () => import("../../energy/strategies/gas-view-strategy"),
+    heat: () => import("../../energy/strategies/heat-view-strategy"),
     power: () => import("../../energy/strategies/power-view-strategy"),
     map: () => import("./map/map-view-strategy"),
     iframe: () => import("./iframe/iframe-view-strategy"),
@@ -77,6 +75,7 @@ const STRATEGIES: Record<LovelaceStrategyConfigType, Record<string, any>> = {
     "common-controls": () =>
       import("./usage_prediction/common-controls-section-strategy"),
     device: () => import("./device/device-section-strategy"),
+    entities: () => import("./entities/entities-section-strategy"),
   },
 };
 
@@ -156,7 +155,8 @@ const generateStrategy = async <T extends LovelaceStrategyConfigType>(
   configType: T,
   renderError: (err: string | Error) => StrategyConfig<T>,
   strategyConfig: LovelaceStrategyConfig,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  options?: LovelaceStrategyGenerateOptions
 ): Promise<StrategyConfig<T>> => {
   const strategyType = strategyConfig.type;
   if (!strategyType) {
@@ -186,7 +186,7 @@ const generateStrategy = async <T extends LovelaceStrategyConfigType>(
 
     const config = cleanLegacyStrategyConfig(strategyConfig);
 
-    return await strategy.generate(config, hass);
+    return await strategy.generate(config, hass, options);
   } catch (err: any) {
     if (err.message !== "timeout") {
       // eslint-disable-next-line
@@ -228,7 +228,8 @@ export const generateLovelaceDashboardStrategy = async (
 
 export const generateLovelaceViewStrategy = async (
   config: LovelaceStrategyViewConfig,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  options?: LovelaceStrategyGenerateOptions
 ): Promise<LovelaceViewConfig> => {
   const { strategy, ...base } = config;
   const generated = await generateStrategy(
@@ -242,7 +243,8 @@ export const generateLovelaceViewStrategy = async (
       ],
     }),
     strategy,
-    hass
+    hass,
+    options
   );
   return {
     ...base,
@@ -252,19 +254,25 @@ export const generateLovelaceViewStrategy = async (
 
 export const generateLovelaceSectionStrategy = async (
   config: LovelaceStrategySectionConfig,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  throwOnError = false
 ): Promise<LovelaceSectionConfig> => {
   const { strategy, ...base } = config;
   const generated = await generateStrategy(
     "section",
-    (err) => ({
-      cards: [
-        {
-          type: "markdown",
-          content: `Error loading the section strategy:\n> ${err}`,
-        },
-      ],
-    }),
+    (err) => {
+      if (throwOnError) {
+        throw err instanceof Error ? err : new Error(err);
+      }
+      return {
+        cards: [
+          {
+            type: "markdown",
+            content: `Error loading the section strategy:\n> ${err}`,
+          },
+        ],
+      };
+    },
     strategy,
     hass
   );
@@ -274,53 +282,69 @@ export const generateLovelaceSectionStrategy = async (
   };
 };
 
-/**
- * Synchronously checks whether a strategy needs regeneration.
- * Strategies can implement `shouldRegenerate` for custom logic or declare
- * `registryDependencies` to opt in to the default reference-equality check.
- * The default list (entities, devices, areas, floors) is used when neither is
- * provided, preserving the previous behavior for third-party strategies.
- */
-export const checkStrategyShouldRegenerate = (
+export const getLoadedLovelaceStrategy = (
   configType: LovelaceStrategyConfigType,
-  strategyConfig: LovelaceStrategyConfig,
-  oldHass: HomeAssistant,
-  newHass: HomeAssistant
-): boolean => {
-  const strategyType = strategyConfig.type;
-  if (!strategyType) {
-    return false;
-  }
-
+  strategyType: string
+): LovelaceStrategy | undefined => {
   const tags = getStrategyTag(configType, strategyType);
-  const strategy = tags
-    ? ((customElements.get(tags.tag) ??
-        (tags.type === "custom"
-          ? customElements.get(tags.legacyTag)
-          : undefined)) as unknown as LovelaceStrategy | undefined)
-    : undefined;
-
-  if (strategy?.shouldRegenerate) {
-    return strategy.shouldRegenerate(strategyConfig, oldHass, newHass);
+  if (!tags) {
+    return undefined;
   }
-
-  const dependencies =
-    strategy?.registryDependencies ?? DEFAULT_REGISTRY_DEPENDENCIES;
-  return dependencies.some((key) => oldHass[key] !== newHass[key]);
+  return (customElements.get(tags.tag) ??
+    (tags.type === "custom"
+      ? customElements.get(tags.legacyTag)
+      : undefined)) as unknown as LovelaceStrategy | undefined;
 };
 
-const expandLovelaceSectionStrategies = async (
+export const whenLovelaceStrategyDefined = async (
+  configType: LovelaceStrategyConfigType,
+  strategyType: string
+): Promise<LovelaceStrategy | undefined> => {
+  const existing = getLoadedLovelaceStrategy(configType, strategyType);
+  if (existing) {
+    return existing;
+  }
+  const tags = getStrategyTag(configType, strategyType);
+  if (!tags) {
+    return undefined;
+  }
+  if (tags.type === "builtin") {
+    await customElements.whenDefined(tags.tag);
+    return getLoadedLovelaceStrategy(configType, strategyType);
+  }
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      customElements.whenDefined(tags.tag),
+      customElements.whenDefined(tags.legacyTag),
+      new Promise<void>((resolve) => {
+        timeoutId = setTimeout(resolve, MAX_WAIT_STRATEGY_LOAD);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+  return getLoadedLovelaceStrategy(configType, strategyType);
+};
+
+export const expandLovelaceSectionStrategies = async (
   section: LovelaceSectionRawConfig,
-  hass: HomeAssistant
+  hass: HomeAssistant,
+  throwOnError = false
 ): Promise<LovelaceSectionConfig> => {
-  const newSection = isStrategySection(section)
-    ? await generateLovelaceSectionStrategy(section, hass)
-    : { ...section };
+  let newSection: LovelaceSectionConfig;
+  if (isStrategySection(section)) {
+    const { disabled: _disabled, ...generated } =
+      await generateLovelaceSectionStrategy(section, hass, throwOnError);
+    newSection = generated;
+  } else {
+    newSection = { ...section };
+  }
 
   if (newSection.sections) {
     newSection.sections = await Promise.all(
       newSection.sections.map((childSection) =>
-        expandLovelaceSectionStrategies(childSection, hass)
+        expandLovelaceSectionStrategies(childSection, hass, throwOnError)
       )
     );
   }

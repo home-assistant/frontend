@@ -1,9 +1,22 @@
+import type { HassEntity } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
+import { supportsFeature } from "../common/entity/supports-feature";
 import type { HomeAssistant } from "../types";
 
 export enum ConversationEntityFeature {
   CONTROL = 1,
+  AUDIO_INPUT = 2,
+  AUDIO_OUTPUT = 4,
 }
+
+// A conversation entity that hears and speaks itself replaces speech-to-text
+// and text-to-speech. Core only uses it like that when it supports both.
+export const conversationAgentHandlesAudio = (
+  stateObj: HassEntity | undefined
+): boolean =>
+  !!stateObj &&
+  supportsFeature(stateObj, ConversationEntityFeature.AUDIO_INPUT) &&
+  supportsFeature(stateObj, ConversationEntityFeature.AUDIO_OUTPUT);
 
 interface IntentTarget {
   type:
@@ -102,11 +115,11 @@ export const processConversationInput = (
   });
 
 export const listAgents = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   language?: string,
   country?: string
 ): Promise<{ agents: Agent[] }> =>
-  hass.callWS({
+  callWS({
     type: "conversation/agent/list",
     language,
     country,
@@ -122,12 +135,12 @@ export const prepareConversation = (
   });
 
 export const debugAgent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   sentences: string[] | string,
   language: string,
   device_id?: string
 ): Promise<AssistDebugResponse> =>
-  hass.callWS({
+  callWS({
     type: "conversation/agent/homeassistant/debug",
     sentences: ensureArray(sentences),
     language,
@@ -143,11 +156,11 @@ export interface LanguageScore {
 export type LanguageScores = Record<string, LanguageScore>;
 
 export const getLanguageScores = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   language?: string,
   country?: string
 ): Promise<{ languages: LanguageScores; preferred_language: string }> =>
-  hass.callWS({
+  callWS({
     type: "conversation/agent/homeassistant/language_scores",
     language,
     country,

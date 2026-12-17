@@ -1,24 +1,34 @@
+import type {
+  Connection,
+  HassConfig,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { until } from "lit/directives/until";
-import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-icon";
-import "../../../../components/ha-list";
-import "../../../../components/ha-list-item";
+import "../../../../components/item/ha-list-item-button";
+import "../../../../components/list/ha-list-base";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeLocalize,
+  preserveUnchangedEntityStatesRecord,
+} from "../../../../common/decorators/consume-context-entry";
+import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { computeEntityEntryName } from "../../../../common/entity/compute_entity_name_display";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import {
+  configContext,
+  connectionContext,
+  statesContext,
+} from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import { entryIcon } from "../../../../data/icons";
 import { showMoreInfoDialog } from "../../../../dialogs/more-info/show-ha-more-info-dialog";
-import type { HomeAssistant } from "../../../../types";
-import {
-  computeCards,
-  computeSection,
-} from "../../../lovelace/common/generate-lovelace-config";
-import { addEntitiesToLovelaceView } from "../../../lovelace/editor/add-entities-to-view";
 import type { EntityRegistryStateEntry } from "../ha-config-device-page";
 import { entityRowElement } from "../../../lovelace/entity-rows/entity-row-element-directive";
 
@@ -28,20 +38,55 @@ export class HaDeviceEntitiesCard extends LitElement {
 
   @property({ attribute: false }) public deviceName!: string;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public entities!: EntityRegistryStateEntry[];
 
   @property({ attribute: "show-hidden", type: Boolean })
   public showHidden = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaDeviceEntitiesCard, states) {
+      const picked: HassEntityStates = {};
+      if (states) {
+        for (const entry of this.entities ?? []) {
+          if (states[entry.entity_id]) {
+            picked[entry.entity_id] = states[entry.entity_id];
+          }
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._states, picked);
+    },
+    watch: ["entities"],
+  })
+  private _states: HassEntityStates = {};
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
   protected render(): TemplateResult {
     if (!this.entities.length) {
       return html`
         <ha-card outlined .header=${this.header}>
           <div class="empty card-content">
-            ${this.hass.localize("ui.panel.config.devices.entities.none")}
+            ${this._localize("ui.panel.config.devices.entities.none")}
           </div>
         </ha-card>
       `;
@@ -76,15 +121,15 @@ export class HaDeviceEntitiesCard extends LitElement {
           enabledEntities.length
             ? html`
                 <div id="entities" class="move-up">
-                  <ha-list>
+                  <ha-list-base .ariaLabel=${this.header}>
                     ${this._renderEntities(mainEntities)}
                     ${
                       mainEntities.length && additionalEntities.length
-                        ? html`<div class="divider" role="separator"></div>`
+                        ? html`<div class="divider" aria-hidden="true"></div>`
                         : nothing
                     }
                     ${this._renderEntities(additionalEntities)}
-                  </ha-list>
+                  </ha-list-base>
                 </div>
               `
             : nothing
@@ -101,23 +146,27 @@ export class HaDeviceEntitiesCard extends LitElement {
                           class="show-more"
                           @click=${this._toggleShowHidden}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.devices.entities.disabled_entities",
                             { count: disabledEntities.length }
                           )}
                         </button>
                       `
                     : html`
-                        <ha-list>
+                        <ha-list-base
+                          .ariaLabel=${this._localize(
+                            "ui.panel.config.devices.entities.disabled_entities_list"
+                          )}
+                        >
                           ${disabledEntities.map((entry) =>
                             this._renderUnavailableEntity(entry)
                           )}
-                        </ha-list>
+                        </ha-list-base>
                         <button
                           class="show-more"
                           @click=${this._toggleShowHidden}
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.devices.entities.show_less"
                           )}
                         </button>
@@ -126,13 +175,6 @@ export class HaDeviceEntitiesCard extends LitElement {
               </div>`
             : nothing
         }
-        <div class="card-actions">
-          <ha-button appearance="plain" @click=${this._addToLovelaceView}>
-            ${this.hass.localize(
-              "ui.panel.config.devices.entities.add_entities_lovelace"
-            )}
-          </ha-button>
-        </div>
       </ha-card>
     `;
   }
@@ -146,7 +188,7 @@ export class HaDeviceEntitiesCard extends LitElement {
       entries,
       (entry) => entry.entity_id,
       (entry) =>
-        this.hass.states[entry.entity_id]
+        this._states[entry.entity_id]
           ? this._renderEntity(entry)
           : this._renderUnavailableEntity(entry)
     );
@@ -155,12 +197,10 @@ export class HaDeviceEntitiesCard extends LitElement {
   private _renderEntity(entry: EntityRegistryStateEntry): TemplateResult {
     let name = entry.stateName || this.deviceName;
     if (entry.hidden_by) {
-      name += ` (${this.hass.localize(
-        "ui.panel.config.devices.entities.hidden"
-      )})`;
+      name += ` (${this._localize("ui.panel.config.devices.entities.hidden")})`;
     }
-    return html`<div>
-      ${entityRowElement(entry.entity_id, name, this.hass)}
+    return html`<div role="listitem" @keydown=${stopPropagation}>
+      ${entityRowElement(entry.entity_id, name)}
     </div>`;
   }
 
@@ -169,18 +209,27 @@ export class HaDeviceEntitiesCard extends LitElement {
   ): TemplateResult {
     const name = entry.stateName || this.deviceName;
 
-    const icon = until(entryIcon(this.hass, entry));
+    const icon =
+      this._hassConfig && this._connection
+        ? until(
+            entryIcon(
+              this._hassConfig,
+              this._connection,
+              entry,
+              this._states[entry.entity_id]
+            )
+          )
+        : undefined;
 
     return html`
-      <ha-list-item
-        graphic="icon"
+      <ha-list-item-button
         class="disabled-entry"
         .entry=${entry}
         @click=${this._openEditEntry}
       >
-        <ha-icon slot="graphic" .icon=${icon}></ha-icon>
-        <div class="name">${name}</div>
-      </ha-list-item>
+        <ha-icon slot="start" .icon=${icon}></ha-icon>
+        <span slot="headline" class="name">${name}</span>
+      </ha-list-item-button>
     `;
   }
 
@@ -189,33 +238,9 @@ export class HaDeviceEntitiesCard extends LitElement {
     showMoreInfoDialog(this, { entityId: entry.entity_id });
   }
 
-  private _addToLovelaceView(): void {
-    const entities = this.entities
-      .filter((entity) => !entity.disabled_by)
-      .map((entity) => entity.entity_id);
-
-    addEntitiesToLovelaceView(
-      this,
-      this.hass,
-      computeCards(
-        this.hass,
-        entities,
-        { title: this.deviceName },
-        { entityName: { type: "entity" } }
-      ),
-      computeSection(entities, {
-        title: this.deviceName,
-      }),
-      entities
-    );
-  }
-
   static styles = css`
     :host {
       display: block;
-    }
-    ha-icon {
-      margin-left: -8px;
     }
     .entity-id {
       color: var(--secondary-text-color);
@@ -235,21 +260,26 @@ export class HaDeviceEntitiesCard extends LitElement {
     .move-up {
       margin-top: -13px;
     }
-    .move-up:has(> ha-list) {
+    .move-up:has(> ha-list-base) {
       margin-top: -24px;
     }
-    :not(.move-up) > ha-list {
+    :not(.move-up) > ha-list-base {
       margin-top: -24px;
     }
-    ha-list + button.show-more,
-    .move-up + :not(:has(ha-list)) > button.show-more {
+    ha-list-base + button.show-more,
+    .move-up + :not(:has(ha-list-base)) > button.show-more {
       margin-top: -12px;
     }
-    #entities > ha-list {
-      margin: 0 16px 0 8px;
+    ha-list-base {
+      --ha-list-padding: var(--ha-space-4) 0;
+      --ha-list-gap: var(--ha-space-2);
     }
-    #entities > ha-list > ha-list-item {
-      padding: 0 16px 0 12px;
+    #entities > ha-list-base {
+      --ha-list-padding: var(--ha-space-4) var(--ha-space-2);
+      margin-inline-end: var(--ha-space-2);
+    }
+    #entities ha-list-item-button {
+      --ha-row-item-padding-inline: var(--ha-space-2) var(--ha-space-4);
     }
     .name {
       font-size: var(--ha-font-size-m);
@@ -276,15 +306,10 @@ export class HaDeviceEntitiesCard extends LitElement {
       outline: none;
       text-decoration: underline;
     }
-    ha-list > * {
-      margin: 8px 0px;
-    }
-    ha-list-item {
-      height: 40px;
-      --mdc-ripple-color: transparent;
-    }
-    .card-actions {
-      padding: 4px 16px 4px 4px;
+    ha-list-item-button {
+      --ha-row-item-min-height: 40px;
+      --ha-row-item-padding-block: 0;
+      --ha-row-item-gap: var(--ha-space-6);
     }
   `;
 }

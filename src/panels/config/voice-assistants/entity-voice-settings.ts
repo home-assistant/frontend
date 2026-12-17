@@ -3,7 +3,10 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import {
   computeEntityEntryNameParts,
@@ -17,10 +20,12 @@ import {
   generateEntityDomainFilter,
   isEmptyEntityDomainFilter,
 } from "../../../common/entity/entity_domain_filter";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-aliases-editor";
 import "../../../components/ha-checkbox";
 import "../../../components/ha-switch";
+import "../../../components/item/ha-list-item-switch";
 import "../../../components/item/ha-row-item";
 import "../../../components/voice-assistant-brand-icon";
 import { fetchCloudAlexaEntity } from "../../../data/alexa";
@@ -29,6 +34,11 @@ import {
   fetchCloudStatus,
   updateCloudGoogleEntityConfig,
 } from "../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  registriesContext,
+} from "../../../data/context";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import {
   getExtendedEntityRegistryEntry,
@@ -38,16 +48,13 @@ import type { ExposeEntitySettings } from "../../../data/expose";
 import { exposeEntities, voiceAssistants } from "../../../data/expose";
 import type { GoogleEntity } from "../../../data/google_assistant";
 import { fetchCloudGoogleEntity } from "../../../data/google_assistant";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type { HomeAssistantApi, HomeAssistantRegistries } from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import type { EntityRegistrySettings } from "../entities/entity-registry-settings";
 
 @customElement("entity-voice-settings")
-export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class EntityVoiceSettings extends LitElement {
   @property({ attribute: false }) public entityId!: string;
 
   @property({ attribute: false }) public exposed!: ExposeEntitySettings;
@@ -64,15 +71,32 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     Record<"cloud.google_assistant" | "cloud.alexa" | "conversation", boolean>
   > = {};
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   protected willUpdate(changedProps: PropertyValues<this>) {
-    if (!isComponentLoaded(this.hass.config, "cloud")) {
+    if (!isComponentLoaded(this._config, "cloud")) {
       return;
     }
     if (changedProps.has("entityId") && this.entityId) {
       this._fetchEntities();
     }
     if (!this.hasUpdated) {
-      fetchCloudStatus(this.hass).then((status) => {
+      fetchCloudStatus(this._api.callWS).then((status) => {
         this._cloudStatus = status;
       });
     }
@@ -81,7 +105,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
   private async _fetchEntities() {
     try {
       const googleEntity = await fetchCloudGoogleEntity(
-        this.hass,
+        this._api.callWS,
         this.entityId
       );
       this._googleEntity = googleEntity;
@@ -94,7 +118,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     }
 
     try {
-      await fetchCloudAlexaEntity(this.hass, this.entityId);
+      await fetchCloudAlexaEntity(this._api.callWS, this.entityId);
     } catch (err: any) {
       if (err.code === "not_supported") {
         this._unsupported["cloud.alexa"] = true;
@@ -193,12 +217,15 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
     const exposedToAssist = this.exposed.conversation;
 
     return html`
-      <ha-row-item>
+      <ha-row-item wrap-headline>
         <h3 slot="headline">
-          ${this.hass.localize("ui.dialogs.voice-settings.expose_header")}
+          ${this._localize("ui.dialogs.voice-settings.expose_header")}
         </h3>
         <ha-switch
           slot="end"
+          .accessibleLabel=${this._localize(
+            "ui.dialogs.voice-settings.expose_header"
+          )}
           @change=${this._toggleAll}
           .assistants=${uiAssistants}
           .checked=${anyExposed}
@@ -227,7 +254,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
                 this._googleEntity?.might_2fa;
 
               return html`
-                <ha-row-item>
+                <ha-row-item wrap-headline wrap-supporting-text>
                   <voice-assistant-brand-icon
                     slot="start"
                     .voiceAssistantId=${key}
@@ -238,7 +265,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
                     !supported
                       ? html`<div slot="supporting-text" class="unsupported">
                           <ha-svg-icon .path=${mdiAlertCircle}></ha-svg-icon>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.dialogs.voice-settings.unsupported"
                           )}
                         </div>`
@@ -248,7 +275,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
                     manualConfig
                       ? html`
                           <div slot="supporting-text">
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.dialogs.voice-settings.manual_config"
                             )}
                           </div>
@@ -263,7 +290,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
                             .checked=${!this._googleEntity!.disable_2fa}
                             @change=${this._2faChanged}
                           >
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.dialogs.voice-settings.ask_pin"
                             )}
                           </ha-checkbox>
@@ -272,6 +299,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
                   }
                   <ha-switch
                     slot="end"
+                    .accessibleLabel=${voiceAssistants[key].name}
                     .assistant=${key}
                     @change=${this._toggleAssistant}
                     .disabled=${manualConfig || (!exposed && !supported)}
@@ -284,23 +312,23 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       }
 
       <h3 class="header">
-        ${this.hass.localize("ui.dialogs.voice-settings.aliases_header")}
+        ${this._localize("ui.dialogs.voice-settings.aliases_header")}
       </h3>
 
       <p class="description">
         ${[
-          this.hass.localize("ui.dialogs.voice-settings.aliases_description"),
+          this._localize("ui.dialogs.voice-settings.aliases_description"),
           exposedToAlexa &&
-            this.hass.localize(
+            this._localize(
               "ui.dialogs.voice-settings.aliases_description_alexa"
             ),
           exposedToGoogle &&
-            this.hass.localize(
+            this._localize(
               "ui.dialogs.voice-settings.aliases_description_google"
             ),
           exposedToAssist &&
             (exposedToAlexa || exposedToGoogle) &&
-            this.hass.localize(
+            this._localize(
               "ui.dialogs.voice-settings.aliases_description_assist"
             ),
         ]
@@ -311,32 +339,35 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       ${
         !this.entry
           ? html`<ha-alert alert-type="warning">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.dialogs.voice-settings.aliases_no_unique_id",
                 {
                   faq_link: html`<a
-                    href=${documentationUrl(this.hass, "/faq/unique_id")}
+                    href=${documentationUrlForVersion(
+                      this._config.version,
+                      "/faq/unique_id"
+                    )}
                     target="_blank"
                     rel="noreferrer"
-                    >${this.hass.localize("ui.dialogs.entity_registry.faq")}</a
+                    >${this._localize("ui.dialogs.entity_registry.faq")}</a
                   >`,
                 }
               )}
             </ha-alert>`
           : html`
-              <ha-row-item>
+              <ha-list-item-switch
+                wrap-headline
+                wrap-supporting-text
+                .checked=${(this._aliases ?? this.entry.aliases).includes(null)}
+                @change=${this._toggleEntityNameAlias}
+              >
                 <span slot="headline">${this._computedName(this.entry)}</span>
                 <span slot="supporting-text">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.dialogs.voice-settings.entity_name_alias_description"
                   )}
                 </span>
-                <ha-switch
-                  slot="end"
-                  .checked=${(this._aliases ?? this.entry.aliases).includes(null)}
-                  @change=${this._toggleEntityNameAlias}
-                ></ha-switch>
-              </ha-row-item>
+              </ha-list-item-switch>
               <ha-aliases-editor
                 .aliases=${(this._aliases ?? this.entry.aliases).filter(
                   (a): a is string => a !== null
@@ -351,7 +382,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
 
   // Same composition as the backend's computed name alias
   private _computedName(entry: ExtEntityRegistryEntry): string {
-    const parts = computeEntityEntryNameParts(entry, this.hass);
+    const parts = computeEntityEntryNameParts(entry, this._registries);
     return DEFAULT_ENTITY_NAME.map((item) => parts[item.type])
       .filter(Boolean)
       .join(" ");
@@ -381,7 +412,7 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
   private async _2faChanged(ev) {
     try {
       await updateCloudGoogleEntityConfig(
-        this.hass,
+        this._api.callWS,
         this.entityId,
         !ev.target.checked
       );
@@ -400,22 +431,26 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       .filter((a): a is string => a !== null)
       .map((alias) => alias.trim())
       .filter((alias) => alias);
-    const result = await updateEntityRegistryEntry(this.hass, this.entityId, {
-      aliases: [...nullAliases, ...stringAliases],
-    });
+    const result = await updateEntityRegistryEntry(
+      this._api.callWS,
+      this.entityId,
+      {
+        aliases: [...nullAliases, ...stringAliases],
+      }
+    );
     fireEvent(this, "entity-entry-updated", result.entity_entry);
   }
 
   private async _toggleAssistant(ev) {
     exposeEntities(
-      this.hass,
+      this._api.callWS,
       [ev.target.assistant],
       [this.entityId],
       ev.target.checked
     );
     if (this.entry) {
       const entry = await getExtendedEntityRegistryEntry(
-        this.hass,
+        this._api.callWS,
         this.entityId
       );
       fireEvent(this, "entity-entry-updated", entry);
@@ -430,10 +465,15 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
       ? ev.target.assistants.filter((key) => !this._unsupported[key])
       : ev.target.assistants;
 
-    exposeEntities(this.hass, assistants, [this.entityId], ev.target.checked);
+    exposeEntities(
+      this._api.callWS,
+      assistants,
+      [this.entityId],
+      ev.target.checked
+    );
     if (this.entry) {
       const entry = await getExtendedEntityRegistryEntry(
-        this.hass,
+        this._api.callWS,
         this.entityId
       );
       fireEvent(this, "entity-entry-updated", entry);
@@ -450,12 +490,9 @@ export class EntityVoiceSettings extends SubscribeMixin(LitElement) {
           margin: 32px;
           margin-top: 0;
         }
-        ha-row-item {
+        ha-row-item,
+        ha-list-item-switch {
           --ha-row-item-padding-inline: 0;
-        }
-        ha-row-item::part(headline),
-        ha-row-item::part(supporting-text) {
-          white-space: normal;
         }
         img {
           height: 32px;

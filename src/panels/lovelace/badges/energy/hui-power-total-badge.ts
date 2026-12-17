@@ -1,11 +1,10 @@
 import { mdiHomeLightningBolt } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
-import { formatNumber } from "../../../../common/number/format_number";
+import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
 import {
@@ -22,13 +21,15 @@ import type { PowerTotalBadgeConfig } from "../types";
 @customElement("hui-power-total-badge")
 export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HuiPowerTotalBadge, states) {
-      const tracked: HassEntities = {};
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiPowerTotalBadge, states) {
+      const tracked: HassEntityStates = {};
       this._data?.prefs.energy_sources.forEach((source) => {
         if (
           (source.type === "solar" ||
+            source.type === "home" ||
             source.type === "grid" ||
             source.type === "battery") &&
           source.stat_rate &&
@@ -41,7 +42,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
     },
     watch: ["_data"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -70,6 +71,15 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   }
 
   private _computeTotalPower(prefs: EnergyPreferences): number {
+    const homeSource = prefs.energy_sources.find(
+      (source) => source.type === "home" && source.stat_rate
+    );
+    if (homeSource?.type === "home" && homeSource.stat_rate) {
+      const home = getPowerFromState(this._states[homeSource.stat_rate]);
+      if (home !== undefined) {
+        return Math.max(0, home);
+      }
+    }
     let solar = 0;
     let fromGrid = 0;
     let toGrid = 0;
@@ -104,13 +114,18 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
 
     let displayValue: string;
     if (power >= 1000) {
-      displayValue = `${formatNumber(power / 1000, this._i18n.locale, {
-        maximumFractionDigits: 2,
-      })} kW`;
+      displayValue = formatNumberWithUnit(
+        power / 1000,
+        "kW",
+        this._i18n.locale,
+        {
+          maximumFractionDigits: 2,
+        }
+      );
     } else {
-      displayValue = `${formatNumber(power, this._i18n.locale, {
+      displayValue = formatNumberWithUnit(power, "W", this._i18n.locale, {
         maximumFractionDigits: 0,
-      })} W`;
+      });
     }
 
     const name =

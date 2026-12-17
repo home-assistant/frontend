@@ -1,9 +1,13 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiAccount,
+  mdiArrowLeft,
+  mdiArrowRight,
   mdiCodeBraces,
   mdiCommentProcessingOutline,
   mdiDevices,
   mdiDotsVertical,
+  mdiDragHorizontalVariant,
   mdiFileMultiple,
   mdiFormatListBulletedTriangle,
   mdiHelpCircleOutline,
@@ -18,6 +22,7 @@ import {
   mdiUndo,
   mdiViewDashboard,
 } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -26,8 +31,12 @@ import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { UndoRedoController } from "../../common/controllers/undo-redo-controller";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { ctrlOrCmdLabel } from "../../common/keyboard/ctrl-or-cmd";
+import { renderMoveShortcutHint } from "../../common/keyboard/render-move-shortcut-hint";
+import type { NavigateOptions } from "../../common/navigate";
 import { goBack, navigate, replaceCurrentUrl } from "../../common/navigate";
 import type { LocalizeKeys } from "../../common/translations/localize";
 import { constructUrlCurrentPath } from "../../common/url/construct-url";
@@ -37,6 +46,7 @@ import {
   extractSearchParamsObject,
   removeSearchParam,
 } from "../../common/url/search-params";
+import { computeRTL } from "../../common/util/compute_rtl";
 import { afterNextRender } from "../../common/util/render-status";
 import "../../components/ha-button";
 import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
@@ -44,7 +54,6 @@ import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon";
 import "../../components/ha-icon-button";
-import "../../components/ha-icon-button-arrow-next";
 import "../../components/ha-icon-button-arrow-prev";
 import "../../components/ha-menu-button";
 import "../../components/ha-svg-icon";
@@ -52,6 +61,12 @@ import "../../components/ha-tab-group";
 import "../../components/ha-tab-group-tab";
 import "../../components/ha-tooltip";
 import { createAreaRegistryEntry } from "../../data/area/area_registry";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../../data/context";
 import type {
   LovelaceConfig,
   LovelaceRawConfig,
@@ -76,7 +91,13 @@ import { showVoiceCommandDialog } from "../../dialogs/voice-command-dialog/show-
 import { haStyle } from "../../resources/styles";
 import { handleBackClick } from "../../layouts/back-navigation";
 import { ChildPanelReady } from "../../layouts/panel-ready";
-import type { HomeAssistant, PanelInfo } from "../../types";
+import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  PanelInfo,
+} from "../../types";
 import { documentationUrl } from "../../util/documentation-url";
 import { isMobileClient } from "../../util/is_mobile";
 import { showToast } from "../../util/toast";
@@ -85,8 +106,13 @@ import { showNewAutomationDialog } from "../config/automation/show-dialog-new-au
 import { showAddIntegrationDialog } from "../config/integrations/show-add-integration-dialog";
 import { showDashboardDetailDialog } from "../config/lovelace/dashboards/show-dialog-lovelace-dashboard-detail";
 import { showPersonDetailDialog } from "../config/person/show-dialog-person-detail";
-import { swapView } from "./editor/config-util";
+import { indexAfterMove, moveView } from "./editor/config-util";
 import { showDashboardStrategyEditorDialog } from "./editor/dashboard-strategy-editor/dialogs/show-dialog-dashboard-strategy-editor";
+import {
+  readViewLayout,
+  rememberViewLayout,
+  viewBlockElements,
+} from "./common/view-skeleton-layout";
 import { showSaveDialog } from "./editor/show-save-config-dialog";
 import { showEditViewDialog } from "./editor/view-editor/show-edit-view-dialog";
 import { getLovelaceStrategy } from "./strategies/get-strategy";
@@ -129,11 +155,30 @@ interface UndoStackItem {
   config: LovelaceRawConfig;
 }
 
+/* How long a view's size has to stay the same before its layout is
+   remembered, so cards still loading have settled */
+const LAYOUT_SETTLE_TIME = 2000;
+
 @customElement("hui-root")
-class HUIRoot extends LitElement {
+class HUIRoot extends KeyboardShortcutMixin(LitElement) {
   @property({ attribute: false }) public panel?: PanelInfo;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  // Passed straight to the view, so state changes don't render the toolbar
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    const view = this.shadowRoot?.getElementById("view")?.lastChild as
+      HUIView | null | undefined;
+    if (view?.localName === "hui-view") {
+      view.hass = hass;
+    }
+  }
 
   @property({ attribute: false }) public lovelace?: Lovelace;
 
@@ -152,6 +197,38 @@ class HUIRoot extends LitElement {
 
   @property({ attribute: false }) public backPath?: string;
 
+  /**
+   * Inside another page, such as the demo embed. Views change through
+   * `view-navigate` instead of the page's URL, the page's scroll position and
+   * history stay untouched, and only the tabs and titles show in the toolbar.
+   */
+  @property({ type: Boolean, reflect: true }) public embedded = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: HUIRoot, { kioskMode, enableShortcuts }) {
+      const current = this._uiSettings;
+      return current?.kioskMode === kioskMode &&
+        current.enableShortcuts === enableShortcuts
+        ? current
+        : { kioskMode, enableShortcuts };
+    },
+  })
+  private _uiSettings!: { kioskMode: boolean; enableShortcuts: boolean };
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   @state() private _curView?: number | "hass-unused-entities";
 
   @state() private _resourceMode: "yaml" | "storage" = "storage";
@@ -166,6 +243,34 @@ class HUIRoot extends LitElement {
 
   private _childPanelReady?: ChildPanelReady;
 
+  /* Remembers where the view's cards are once they settle, for the skeleton
+     the dashboard shows while it loads next time */
+  private _layoutObserver = new ResizeObserver(() =>
+    this._scheduleRememberLayout()
+  );
+
+  private _rememberLayoutTimeout?: number;
+
+  private _scheduleRememberLayout() {
+    clearTimeout(this._rememberLayoutTimeout);
+    this._rememberLayoutTimeout = window.setTimeout(
+      () => this._rememberLayout(),
+      LAYOUT_SETTLE_TIME
+    );
+  }
+
+  /* A card or badge that arrives after the last scan has nothing watching it
+     yet, and in a view as tall as the window it moves nothing the view's own
+     size shows, so what it says about settling starts the next scan */
+  private _viewSettling = () => {
+    if (!this.embedded) {
+      this._scheduleRememberLayout();
+    }
+  };
+
+  /* The cards and badges `_layoutObserver` watches, besides the view */
+  private _layoutWatched = new Set<Element>();
+
   private _undoRedoController = new UndoRedoController<UndoStackItem>(this, {
     apply: (config) => this._applyUndoRedo(config),
     currentConfig: () => ({
@@ -174,8 +279,8 @@ class HUIRoot extends LitElement {
     }),
   });
 
-  private _conversation = memoizeOne((_components) =>
-    isComponentLoaded(this.hass.config, "conversation")
+  private _conversation = memoizeOne((config: HassConfig) =>
+    isComponentLoaded(config, "conversation")
   );
 
   private _renderActionItems(): TemplateResult {
@@ -186,24 +291,28 @@ class HUIRoot extends LitElement {
         html`<ha-icon-button
             slot="toolbar-icon"
             .path=${mdiUndo}
+            .label=${this._i18n.localize("ui.common.undo")}
+            hide-title
             @click=${this._undo}
             .disabled=${!this._undoRedoController.canUndo}
             id="button-undo"
           >
           </ha-icon-button>
           <ha-tooltip placement="bottom" for="button-undo">
-            ${this.hass.localize("ui.common.undo")}
+            ${this._i18n.localize("ui.common.undo")}
           </ha-tooltip>
           <ha-icon-button
             slot="toolbar-icon"
             .path=${mdiRedo}
+            .label=${this._i18n.localize("ui.common.redo")}
+            hide-title
             @click=${this._redo}
             .disabled=${!this._undoRedoController.canRedo}
             id="button-redo"
           >
           </ha-icon-button>
           <ha-tooltip placement="bottom" for="button-redo">
-            ${this.hass.localize("ui.common.redo")}
+            ${this._i18n.localize("ui.common.redo")}
           </ha-tooltip>
           <ha-button
             appearance="filled"
@@ -211,7 +320,7 @@ class HUIRoot extends LitElement {
             class="exit-edit-mode"
             @click=${this._editModeDisable}
           >
-            ${this.hass!.localize("ui.panel.lovelace.menu.exit_edit_mode")}
+            ${this._i18n.localize("ui.panel.lovelace.menu.exit_edit_mode")}
           </ha-button>`
       );
     }
@@ -258,12 +367,14 @@ class HUIRoot extends LitElement {
         icon: mdiPlus,
         key: "ui.panel.lovelace.menu.add",
         visible:
-          !this._editMode && this.hass.user?.is_admin && !this.hass.kioskMode,
+          !this._editMode &&
+          this._hassConfig.user?.is_admin &&
+          !this._uiSettings.kioskMode,
         overflow: this.narrow,
         subItems: [
           {
             icon: mdiDevices,
-            key: "ui.panel.lovelace.menu.add_device",
+            key: "ui.panel.lovelace.menu.add_device_or_integration",
             visible: true,
             action: this._addDevice,
             overflowAction: this._addDevice,
@@ -296,10 +407,10 @@ class HUIRoot extends LitElement {
         buttonAction: this._showQuickBar,
         overflowAction: this._showQuickBar,
         suffix:
-          this.hass.enableShortcuts && !isMobileClient
-            ? `(${ctrlOrCmdLabel(this.hass.localize)} + K)`
+          this._uiSettings.enableShortcuts && !isMobileClient
+            ? `(${ctrlOrCmdLabel(this._i18n.localize)} + K)`
             : undefined,
-        visible: !this._editMode && !this.hass.kioskMode,
+        visible: !this._editMode && !this._uiSettings.kioskMode,
         overflow: this.narrow,
       },
       {
@@ -308,9 +419,10 @@ class HUIRoot extends LitElement {
         buttonAction: this._showVoiceCommandDialog,
         overflowAction: this._showVoiceCommandDialog,
         suffix:
-          this.hass.enableShortcuts && !isMobileClient ? "(A)" : undefined,
-        visible:
-          !this._editMode && this._conversation(this.hass.config.components),
+          this._uiSettings.enableShortcuts && !isMobileClient
+            ? "(A)"
+            : undefined,
+        visible: !this._editMode && this._conversation(this._hassConfig.config),
         overflow: this.narrow,
       },
       {
@@ -344,9 +456,9 @@ class HUIRoot extends LitElement {
         buttonAction: this._enableEditMode,
         visible:
           !this._editMode &&
-          this.hass!.user?.is_admin &&
-          !this.hass!.config.recovery_mode &&
-          !this.hass.kioskMode &&
+          this._hassConfig.user?.is_admin &&
+          !this._hassConfig.config.recovery_mode &&
+          !this._uiSettings.kioskMode &&
           !this.noEdit,
         overflow: true,
         overflow_can_promote: true,
@@ -375,7 +487,7 @@ class HUIRoot extends LitElement {
     );
 
     buttonItems.forEach((item, index) => {
-      const label = [this.hass!.localize(item.key), item.suffix].join(" ");
+      const label = [this._i18n.localize(item.key), item.suffix].join(" ");
       const button = item.subItems
         ? html`
             <ha-dropdown
@@ -397,7 +509,7 @@ class HUIRoot extends LitElement {
                     <ha-dropdown-item .value=${subItem.key} .data=${subItem}>
                       <ha-svg-icon slot="icon" .path=${subItem.icon}>
                       </ha-svg-icon>
-                      ${this.hass!.localize(subItem.key)}
+                      ${this._i18n.localize(subItem.key)}
                     </ha-dropdown-item>
                   `
                 )}
@@ -432,11 +544,11 @@ class HUIRoot extends LitElement {
             slot="trigger"
             id="dashboardmenu"
             .path=${mdiDotsVertical}
-            .label=${this.hass!.localize("ui.panel.lovelace.editor.menu.open")}
+            .label=${this._i18n.localize("ui.panel.lovelace.editor.menu.open")}
             hide-title
           ></ha-icon-button>
           ${overflowItems.map((i) => {
-            const title = [this.hass!.localize(i.key), i.suffix].join(" ");
+            const title = [this._i18n.localize(i.key), i.suffix].join(" ");
             return html`<ha-dropdown-item .value=${i.key} .data=${i}>
               <ha-svg-icon slot="icon" .path=${i.icon}></ha-svg-icon>
               ${title}
@@ -455,7 +567,7 @@ class HUIRoot extends LitElement {
       typeof this._curView === "number" ? views[this._curView] : undefined;
 
     const dashboardTitle = this.panel
-      ? getPanelTitle(this.hass, this.panel)
+      ? getPanelTitle(this._i18n.localize, this.panel)
       : undefined;
 
     const background = curViewConfig?.background || this.config.background;
@@ -463,12 +575,21 @@ class HUIRoot extends LitElement {
     const _isTabHiddenForUser = (view: LovelaceViewConfig) =>
       view.visible !== undefined &&
       ((Array.isArray(view.visible) &&
-        !view.visible.some((e) => e.user === this.hass!.user?.id)) ||
+        !view.visible.some((e) => e.user === this._hassConfig.user?.id)) ||
         view.visible === false);
+
+    // The move buttons point and are labelled in the on-screen direction.
+    const rtl = computeRTL(
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
+    );
 
     const tabs = html`<ha-tab-group
       .active=${typeof this._curView === "number" ? String(this._curView) : ""}
+      .sortable=${this._editMode}
+      handle-selector=".handle"
       @wa-tab-show=${this._handleViewSelected}
+      @item-moved=${this._viewMoved}
     >
       ${views.map((view, index) => {
         const icon_and_title =
@@ -496,17 +617,21 @@ class HUIRoot extends LitElement {
           ${
             title_only
               ? view.title ||
-                this.hass.localize("ui.panel.lovelace.views.unnamed_view")
+                this._i18n.localize("ui.panel.lovelace.views.unnamed_view")
               : nothing
           }
         `;
         return html`
           <ha-tab-group-tab
+            id="move-view-${index}"
             slot="nav"
             panel=${index}
             .active=${current}
             .disabled=${hidden}
             aria-label=${ifDefined(view.title)}
+            aria-keyshortcuts=${ifDefined(
+              this._editMode ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+            )}
             data-path=${view.path || index}
             @auxclick=${this._handleViewTabNewTabClick}
             @click=${this._handleViewTabNewTabClick}
@@ -519,31 +644,51 @@ class HUIRoot extends LitElement {
             ${
               this._editMode
                 ? html`
-                    <ha-icon-button-arrow-prev
-                      .label=${this.hass!.localize(
-                        "ui.panel.lovelace.editor.edit_view.move_left"
+                    <ha-svg-icon
+                      class="edit-icon view handle"
+                      .path=${mdiDragHorizontalVariant}
+                    ></ha-svg-icon>
+                    <ha-tooltip
+                      trigger="focus"
+                      association="description"
+                      for="move-view-${index}"
+                    >
+                      ${renderMoveShortcutHint(
+                        this._i18n.localize(
+                          `ui.panel.lovelace.editor.edit_view.${rtl ? "move_right" : "move_left"}`
+                        ),
+                        this._i18n.localize(
+                          `ui.panel.lovelace.editor.edit_view.${rtl ? "move_left" : "move_right"}`
+                        )
                       )}
-                      class="edit-icon view"
-                      @click=${this._moveViewLeft}
-                      .disabled=${this._curView === 0}
-                    ></ha-icon-button-arrow-prev>
+                    </ha-tooltip>
+                    <ha-icon-button
+                      .label=${this._i18n.localize(
+                        `ui.panel.lovelace.editor.edit_view.${rtl ? "move_right" : "move_left"}`
+                      )}
+                      .path=${rtl ? mdiArrowRight : mdiArrowLeft}
+                      class="edit-icon view move move-prev"
+                      @click=${this._moveViewPrev}
+                      .disabled=${index === 0}
+                    ></ha-icon-button>
                     ${tabContent}
                     <ha-icon-button
-                      .title=${this.hass!.localize(
+                      .label=${this._i18n.localize(
                         "ui.panel.lovelace.editor.edit_view.edit"
                       )}
                       class="edit-icon view"
                       .path=${mdiPencil}
                       @click=${this._editView}
                     ></ha-icon-button>
-                    <ha-icon-button-arrow-next
-                      .label=${this.hass!.localize(
-                        "ui.panel.lovelace.editor.edit_view.move_right"
+                    <ha-icon-button
+                      .label=${this._i18n.localize(
+                        `ui.panel.lovelace.editor.edit_view.${rtl ? "move_left" : "move_right"}`
                       )}
-                      class="edit-icon view"
-                      @click=${this._moveViewRight}
-                      .disabled=${(this._curView! as number) + 1 === views.length}
-                    ></ha-icon-button-arrow-next>
+                      .path=${rtl ? mdiArrowLeft : mdiArrowRight}
+                      class="edit-icon view move move-next"
+                      @click=${this._moveViewNext}
+                      .disabled=${index === views.length - 1}
+                    ></ha-icon-button>
                   `
                 : tabContent
             }
@@ -560,6 +705,7 @@ class HUIRoot extends LitElement {
         class=${classMap({
           "edit-mode": this._editMode,
           narrow: this.narrow,
+          embedded: this.embedded,
         })}
       >
         <div class="header">
@@ -571,11 +717,11 @@ class HUIRoot extends LitElement {
                       <div class="main-title">
                         ${
                           dashboardTitle ||
-                          this.hass!.localize("ui.panel.lovelace.editor.header")
+                          this._i18n.localize("ui.panel.lovelace.editor.header")
                         }
                         <ha-icon-button
                           slot="actionItems"
-                          .label=${this.hass!.localize(
+                          .label=${this._i18n.localize(
                             "ui.panel.lovelace.editor.edit_lovelace.edit_title"
                           )}
                           .path=${mdiPencil}
@@ -589,19 +735,23 @@ class HUIRoot extends LitElement {
                     `
                   : html`
                       ${
-                        isSubview || this.backButton
-                          ? html`
-                              <ha-icon-button-arrow-prev
-                                slot="navigationIcon"
-                                .href=${this._backPath}
-                                @click=${this._handleBackClick}
-                              ></ha-icon-button-arrow-prev>
-                            `
-                          : html`
-                              <ha-menu-button
-                                slot="navigationIcon"
-                              ></ha-menu-button>
-                            `
+                        this.embedded && !isSubview
+                          ? nothing
+                          : isSubview || this.backButton
+                            ? html`
+                                <ha-icon-button-arrow-prev
+                                  slot="navigationIcon"
+                                  .href=${
+                                    this.embedded ? undefined : this._backPath
+                                  }
+                                  @click=${this._handleBackClick}
+                                ></ha-icon-button-arrow-prev>
+                              `
+                            : html`
+                                <ha-menu-button
+                                  slot="navigationIcon"
+                                ></ha-menu-button>
+                              `
                       }
                       ${
                         isSubview
@@ -618,9 +768,13 @@ class HUIRoot extends LitElement {
                                 </div>
                               `
                       }
-                      <div class="action-items">
-                        ${this._renderActionItems()}
-                      </div>
+                      ${
+                        this.embedded
+                          ? nothing
+                          : html`<div class="action-items">
+                              ${this._renderActionItems()}
+                            </div>`
+                      }
                     `
               }
             </div>
@@ -633,7 +787,7 @@ class HUIRoot extends LitElement {
                         slot="nav"
                         id="add-view"
                         @click=${this._addView}
-                        .label=${this.hass!.localize(
+                        .label=${this._i18n.localize(
                           "ui.panel.lovelace.editor.edit_view.add"
                         )}
                         .path=${mdiPlus}
@@ -646,12 +800,11 @@ class HUIRoot extends LitElement {
         </div>
         <hui-view-container
           class=${this._editMode ? "has-tab-bar" : ""}
-          .hass=${this.hass}
           .theme=${curViewConfig?.theme}
           id="view"
+          @skeleton-settling=${this._viewSettling}
         >
-          <hui-view-background .hass=${this.hass} .background=${background}>
-          </hui-view-background>
+          <hui-view-background .background=${background}> </hui-view-background>
         </hui-view-container>
       </div>
     `;
@@ -667,6 +820,13 @@ class HUIRoot extends LitElement {
 
   private _handlePopState = () => {
     this._restoreScroll = true;
+    // Edit mode is not part of history. An entry left while editing keeps
+    // ?edit=1, so going back to it after leaving edit mode must not enter it
+    // again: sync the URL to the current mode instead.
+    if (!this.lovelace?.editMode && extractSearchParamsObject().edit === "1") {
+      this._clearParam("edit");
+      return;
+    }
     this._handleUrlChanged();
   };
 
@@ -676,7 +836,7 @@ class HUIRoot extends LitElement {
       view.visible === undefined ||
       view.visible === true ||
       (Array.isArray(view.visible) &&
-        view.visible.some((show) => show.user === this.hass!.user?.id))
+        view.visible.some((show) => show.user === this._hassConfig.user?.id))
     );
 
   private _clearParam(param: string) {
@@ -685,17 +845,37 @@ class HUIRoot extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
+
+    // The page's URL and scroll position belong to the page around it, and
+    // the action items that need the resource mode aren't shown
+    if (this.embedded) {
+      return;
+    }
+
+    fetchLovelaceInfo(this._api.callWS).then((info) => {
+      this._resourceMode = info.resource_mode;
+    });
+
     window.addEventListener("scroll", this._handleWindowScroll, {
       passive: true,
     });
     this._handleUrlChanged();
-    fetchLovelaceInfo(this.hass).then((info) => {
-      this._resourceMode = info.resource_mode;
-    });
   }
 
   public connectedCallback(): void {
     super.connectedCallback();
+
+    if (this.embedded) {
+      return;
+    }
+
+    // Put back, such as a cached dashboard shown again
+    const view = this.hasUpdated ? this._viewRoot.lastChild : undefined;
+
+    if (view instanceof HTMLElement) {
+      this._layoutObserver.observe(view);
+    }
+
     window.addEventListener("scroll", this._handleWindowScroll, {
       passive: true,
     });
@@ -707,6 +887,12 @@ class HUIRoot extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopRememberingLayout();
+
+    if (this.embedded) {
+      return;
+    }
+
     window.removeEventListener("scroll", this._handleWindowScroll);
     window.removeEventListener("popstate", this._handlePopState);
     window.removeEventListener("location-changed", this._locationChanged);
@@ -720,7 +906,10 @@ class HUIRoot extends LitElement {
     const searchParams = extractSearchParamsObject();
     if (searchParams.edit === "1") {
       this._clearParam("edit");
-      if (this.hass!.user?.is_admin && this.lovelace!.mode === "storage") {
+      if (
+        this._hassConfig.user?.is_admin &&
+        this.lovelace!.mode === "storage"
+      ) {
         this.lovelace!.setEditMode(true);
       }
     } else if (searchParams.conversation === "1") {
@@ -756,10 +945,6 @@ class HUIRoot extends LitElement {
     const view = this._viewRoot;
     const huiView = view.lastChild as HUIView;
 
-    if (changedProperties.has("hass") && huiView) {
-      huiView.hass = this.hass;
-    }
-
     if (changedProperties.has("narrow") && huiView) {
       huiView.narrow = this.narrow;
     }
@@ -774,7 +959,12 @@ class HUIRoot extends LitElement {
 
       if (!viewPath && views.length) {
         newSelectView = views.findIndex(this._isVisible);
-        this._navigateToView(views[newSelectView].path || newSelectView, true);
+        // Filling in the default view keeps the entry as is: a dialog restored
+        // from the URL, like a more-info deep link, can already be open.
+        this._navigateToView(views[newSelectView].path || newSelectView, {
+          replace: true,
+          keepDialogs: true,
+        });
       } else if (viewPath === "hass-unused-entities") {
         newSelectView = "hass-unused-entities";
       } else if (viewPath) {
@@ -808,14 +998,15 @@ class HUIRoot extends LitElement {
           viewPath === "hass-unused-entities"
         ) {
           newSelectView = views.findIndex(this._isVisible);
-          this._navigateToView(
-            views[newSelectView].path || newSelectView,
-            true
-          );
+          this._navigateToView(views[newSelectView].path || newSelectView, {
+            replace: true,
+          });
         }
       }
 
-      if (huiView) {
+      // A view the new configuration no longer has keeps its old one until
+      // another view is selected, instead of failing to find its config
+      if (huiView && !(huiView.index >= this.config.views.length)) {
         huiView.lovelace = this.lovelace!;
       }
     }
@@ -823,7 +1014,7 @@ class HUIRoot extends LitElement {
     if (newSelectView !== undefined) {
       // Will allow for ripples to start rendering
       afterNextRender(() => {
-        if (changedProperties.has("route")) {
+        if (changedProperties.has("route") && !this.embedded) {
           const position =
             (this._restoreScroll && this._viewScrollPositions[newSelectView]) ||
             0;
@@ -858,22 +1049,22 @@ class HUIRoot extends LitElement {
   };
 
   private _handleReloadResources = () => {
-    this.hass.callService("lovelace", "reload_resources");
+    this._api.callService("lovelace", "reload_resources");
     showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._i18n.localize(
         "ui.panel.lovelace.reload_resources.refresh_header"
       ),
-      text: this.hass!.localize(
+      text: this._i18n.localize(
         "ui.panel.lovelace.reload_resources.refresh_body"
       ),
-      confirmText: this.hass.localize("ui.common.refresh"),
-      dismissText: this.hass.localize("ui.common.not_now"),
+      confirmText: this._i18n.localize("ui.common.refresh"),
+      dismissText: this._i18n.localize("ui.common.not_now"),
       confirm: () => location.reload(),
     });
   };
 
   private _showQuickBar = () => {
-    showQuickBar(this, { showHint: this.hass.enableShortcuts });
+    showQuickBar(this, { showHint: this._uiSettings.enableShortcuts });
   };
 
   private _goBack(): void {
@@ -890,6 +1081,23 @@ class HUIRoot extends LitElement {
   }
 
   private _handleBackClick(ev: MouseEvent): void {
+    if (this.embedded) {
+      // The view the subview goes back to, without the page's history
+      const views = this.lovelace?.config.views ?? [];
+
+      const curViewConfig =
+        this._curView === "hass-unused-entities" || this._curView === undefined
+          ? undefined
+          : views[this._curView];
+
+      fireEvent(this, "view-navigate", {
+        path: curViewConfig?.back_path ?? "",
+        back: true,
+      });
+
+      return;
+    }
+
     handleBackClick(ev, this._backPath, () => this._goBack());
   }
 
@@ -914,32 +1122,32 @@ class HUIRoot extends LitElement {
   }
 
   private _addDevice = async () => {
-    await this.hass.loadFragmentTranslation("config");
+    await this._i18n.loadFragmentTranslation("config");
     showAddIntegrationDialog(this, { navigateToResult: true });
   };
 
   private _createAutomation = async () => {
-    await this.hass.loadFragmentTranslation("config");
+    await this._i18n.loadFragmentTranslation("config");
     showNewAutomationDialog(this, { mode: "automation" });
   };
 
   private _createArea = async () => {
-    await this.hass.loadFragmentTranslation("config");
+    await this._i18n.loadFragmentTranslation("config");
     showAreaRegistryDetailDialog(this, {
       createEntry: async (values) => {
-        const area = await createAreaRegistryEntry(this.hass, values);
+        const area = await createAreaRegistryEntry(this._api, values);
         if (isStrategyDashboard(this.lovelace!.rawConfig)) {
           fireEvent(this, "config-refresh");
         }
         showToast(this, {
-          message: this.hass.localize(
+          message: this._i18n.localize(
             "ui.panel.lovelace.menu.create_area_success"
           ),
           action: {
             action: () => {
               navigate(`/config/areas/area/${area.area_id}`);
             },
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.panel.lovelace.menu.create_area_action"
             ),
           },
@@ -949,20 +1157,20 @@ class HUIRoot extends LitElement {
   };
 
   private _addPerson = async () => {
-    await this.hass.loadFragmentTranslation("config");
+    await this._i18n.loadFragmentTranslation("config");
     showPersonDetailDialog(this, {
       users: [],
       createEntry: async (values) => {
-        await createPerson(this.hass!, values);
+        await createPerson(this._api.callWS, values);
         showToast(this, {
-          message: this.hass.localize(
+          message: this._i18n.localize(
             "ui.panel.lovelace.menu.add_person_success"
           ),
           action: {
             action: () => {
               navigate(`/config/person`);
             },
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.panel.lovelace.menu.add_person_action"
             ),
           },
@@ -974,6 +1182,10 @@ class HUIRoot extends LitElement {
   private _handleRawEditor = () => {
     this.lovelace!.enableFullEditMode();
   };
+
+  protected supportedShortcutsInInput(): SupportedShortcuts {
+    return this.lovelace?.editMode ? { Y: this._handleRawEditor } : {};
+  }
 
   private _handleManageDashboards = () => {
     navigate("/config/lovelace/dashboards");
@@ -988,13 +1200,15 @@ class HUIRoot extends LitElement {
   };
 
   private _showVoiceCommandDialog = () => {
-    showVoiceCommandDialog(this, this.hass, { pipeline_id: "last_used" });
+    showVoiceCommandDialog(this, this._hassConfig.auth.external, {
+      pipeline_id: "last_used",
+    });
   };
 
   private _enableEditMode = async () => {
     if (this._yamlMode) {
       showAlertDialog(this, {
-        text: this.hass!.localize("ui.panel.lovelace.editor.yaml_unsupported"),
+        text: this._i18n.localize("ui.panel.lovelace.editor.yaml_unsupported"),
       });
       return;
     }
@@ -1016,13 +1230,15 @@ class HUIRoot extends LitElement {
       }
 
       const urlPath = this.route?.prefix.slice(1);
-      await this.hass.loadFragmentTranslation("config");
-      const dashboards = await fetchDashboards(this.hass);
+      await this._i18n.loadFragmentTranslation("config");
+      const dashboards = await fetchDashboards(this._api.callWS);
       const dashboard = dashboards.find((d) => d.url_path === urlPath);
 
       showDashboardStrategyEditorDialog(this, {
         config: this.lovelace!.rawConfig,
-        title: this.panel ? getPanelTitle(this.hass, this.panel) : undefined,
+        title: this.panel
+          ? getPanelTitle(this._i18n.localize, this.panel)
+          : undefined,
         saveConfig: this.lovelace!.saveConfig,
         takeControl: () => {
           showSaveDialog(this, {
@@ -1033,21 +1249,21 @@ class HUIRoot extends LitElement {
         },
         deleteDashboard: async () => {
           const confirm = await showConfirmationDialog(this, {
-            title: this.hass!.localize(
+            title: this._i18n.localize(
               "ui.panel.config.lovelace.dashboards.confirm_delete_title",
               { dashboard_title: dashboard!.title }
             ),
-            text: this.hass!.localize(
+            text: this._i18n.localize(
               "ui.panel.config.lovelace.dashboards.confirm_delete_text"
             ),
-            confirmText: this.hass!.localize("ui.common.delete"),
+            confirmText: this._i18n.localize("ui.common.delete"),
             destructive: true,
           });
           if (!confirm) {
             return false;
           }
           try {
-            await deleteDashboard(this.hass!, dashboard!.id);
+            await deleteDashboard(this._api.callWS, dashboard!.id);
             return true;
           } catch (_err: any) {
             return false;
@@ -1061,7 +1277,7 @@ class HUIRoot extends LitElement {
 
   private _handleHelp = () => {
     window.open(
-      documentationUrl(this.hass, "/dashboards/"),
+      documentationUrl(this._hassConfig, "/dashboards/"),
       "_blank",
       "noreferrer"
     );
@@ -1074,8 +1290,8 @@ class HUIRoot extends LitElement {
 
   private async _editDashboard() {
     const urlPath = this.route?.prefix.slice(1);
-    await this.hass.loadFragmentTranslation("config");
-    const dashboards = await fetchDashboards(this.hass);
+    await this._i18n.loadFragmentTranslation("config");
+    const dashboards = await fetchDashboards(this._api.callWS);
     const dashboard = dashboards.find((d) => d.url_path === urlPath);
     const lovelace = this.lovelace;
     const lovelaceConfig =
@@ -1090,25 +1306,25 @@ class HUIRoot extends LitElement {
         ? { lovelaceConfig, saveConfig: lovelace.saveConfig }
         : {}),
       updateDashboard: async (values) => {
-        await updateDashboard(this.hass!, dashboard!.id, values);
+        await updateDashboard(this._api.callWS, dashboard!.id, values);
       },
       removeDashboard: async () => {
         const confirm = await showConfirmationDialog(this, {
-          title: this.hass!.localize(
+          title: this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.confirm_delete_title",
             { dashboard_title: dashboard!.title }
           ),
-          text: this.hass!.localize(
+          text: this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.confirm_delete_text"
           ),
-          confirmText: this.hass!.localize("ui.common.delete"),
+          confirmText: this._i18n.localize("ui.common.delete"),
           destructive: true,
         });
         if (!confirm) {
           return false;
         }
         try {
-          await deleteDashboard(this.hass!, dashboard!.id);
+          await deleteDashboard(this._api.callWS, dashboard!.id);
           return true;
         } catch (_err: any) {
           return false;
@@ -1117,12 +1333,18 @@ class HUIRoot extends LitElement {
     });
   }
 
-  private _navigateToView(path: string | number, replace?: boolean) {
+  private _navigateToView(path: string | number, options?: NavigateOptions) {
+    if (this.embedded) {
+      fireEvent(this, "view-navigate", { path: String(path) });
+
+      return;
+    }
+
     const url = this._viewUrl(path);
 
     const currentUrl = `${location.pathname}${location.search}`;
     if (currentUrl !== url) {
-      navigate(url, { replace });
+      navigate(url, options);
     }
   }
 
@@ -1135,6 +1357,7 @@ class HUIRoot extends LitElement {
   private _handleViewTabNewTabClick(ev: MouseEvent): void {
     if (
       this._editMode ||
+      this.embedded ||
       (ev.button !== 1 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey)
     ) {
       return;
@@ -1161,34 +1384,62 @@ class HUIRoot extends LitElement {
     });
   }
 
-  private _moveViewLeft(ev) {
+  private _viewMoved(ev: HASSDomEvent<HASSDomEvents["item-moved"]>) {
     ev.stopPropagation();
-    if (this._curView === 0) {
-      return;
-    }
-    const lovelace = this.lovelace!;
-    const oldIndex = this._curView as number;
-    const newIndex = (this._curView as number) - 1;
-    if (!this.config.views[oldIndex].path) {
-      this._navigateToView(newIndex, true);
-    }
-    lovelace.saveConfig(swapView(lovelace.config, oldIndex, newIndex));
-    this._selectView(newIndex);
+    this._moveView(ev.detail.oldIndex, ev.detail.newIndex);
   }
 
-  private _moveViewRight(ev) {
+  private _moveViewPrev(ev: Event) {
     ev.stopPropagation();
-    if ((this._curView! as number) + 1 === this.lovelace!.config.views.length) {
+    const index = this._curView as number;
+    this._moveView(index, index - 1);
+  }
+
+  private _moveViewNext(ev: Event) {
+    ev.stopPropagation();
+    const index = this._curView as number;
+    this._moveView(index, index + 1);
+  }
+
+  private async _moveView(oldIndex: number, newIndex: number) {
+    if (oldIndex === newIndex) {
       return;
     }
+    const focused = this.shadowRoot!.activeElement;
+    const focusedTab = focused?.closest("ha-tab-group-tab");
     const lovelace = this.lovelace!;
-    const oldIndex = this._curView as number;
-    const newIndex = (this._curView as number) + 1;
-    if (!this.config.views[oldIndex].path) {
-      this._navigateToView(newIndex, true);
+    const curView = this._curView;
+    let newCurView = curView;
+    if (typeof curView === "number") {
+      newCurView = indexAfterMove(curView, oldIndex, newIndex);
+      // Views without a path are addressed by their index in the URL
+      if (newCurView !== curView && !this.config.views[curView].path) {
+        this._navigateToView(newCurView, { replace: true });
+      }
     }
-    lovelace.saveConfig(swapView(lovelace.config, oldIndex, newIndex));
-    this._selectView(newIndex);
+    lovelace.saveConfig(moveView(lovelace.config, oldIndex, newIndex));
+    this._selectView(newCurView);
+
+    // Tabs are rendered by position, so focus has to follow the moved view.
+    if (!focusedTab) {
+      return;
+    }
+    const focusedIndex = indexAfterMove(
+      Number(focusedTab.getAttribute("panel")),
+      oldIndex,
+      newIndex
+    );
+    await this.updateComplete;
+    const tab = this.shadowRoot!.querySelector<HTMLElement>(
+      `ha-tab-group-tab[panel="${focusedIndex}"]`
+    );
+    const moveClass = ["move-prev", "move-next"].find((cls) =>
+      focused!.classList.contains(cls)
+    );
+    const button = moveClass
+      ? tab?.querySelector<HTMLElement & { disabled: boolean }>(`.${moveClass}`)
+      : undefined;
+    (button && !button.disabled ? button : tab)?.focus();
   }
 
   private _addView() {
@@ -1227,7 +1478,7 @@ class HUIRoot extends LitElement {
     }
 
     // Save scroll position of current view
-    if (this._curView != null) {
+    if (this._curView != null && !this.embedded) {
       this._viewScrollPositions[this._curView] = window.scrollY;
     }
 
@@ -1242,11 +1493,12 @@ class HUIRoot extends LitElement {
       root.removeChild(root.lastChild);
     }
 
+    this._stopRememberingLayout();
+
     if (viewIndex === "hass-unused-entities") {
       const unusedEntities = document.createElement("hui-unused-entities");
       // Wait for promise to resolve so that the element has been upgraded.
       import("./editor/unused-entities/hui-unused-entities").then(() => {
-        unusedEntities.hass = this.hass!;
         unusedEntities.lovelace = this.lovelace!;
         unusedEntities.narrow = this.narrow;
       });
@@ -1279,6 +1531,83 @@ class HUIRoot extends LitElement {
     view.narrow = this.narrow;
 
     root.appendChild(view);
+
+    if (!this.embedded) {
+      this._layoutObserver.observe(view);
+    }
+  }
+
+  private _stopRememberingLayout() {
+    this._layoutObserver.disconnect();
+    this._layoutWatched.clear();
+    clearTimeout(this._rememberLayoutTimeout);
+    this._rememberLayoutTimeout = undefined;
+  }
+
+  /* Remember where the view's cards and badges are, as they are outside edit
+     mode, under the view's path and, for the view a dashboard opens on, the
+     dashboard's own */
+  private _rememberLayout() {
+    this._rememberLayoutTimeout = undefined;
+    const container = this._viewRoot;
+    const view = container?.lastChild;
+    const urlPath = this.panel?.url_path;
+
+    if (
+      this.panel?.component_name !== "lovelace" ||
+      !urlPath ||
+      this._editMode ||
+      this._curView === undefined ||
+      this._curView === "hass-unused-entities" ||
+      !(view instanceof HTMLElement)
+    ) {
+      return;
+    }
+
+    // A view as tall as the window keeps its size while what's inside moves,
+    // such as a card arriving late or a badge hidden, so each card and badge
+    // is watched too. Watching one again would report it again, and remember
+    // the layout again, so only new ones are watched. Ones no longer in the
+    // view, such as cards a saved view replaced, stop being watched, so the
+    // observer doesn't keep them.
+    const elements = new Set(viewBlockElements(view));
+
+    this._layoutWatched.forEach((element) => {
+      if (!elements.has(element)) {
+        this._layoutWatched.delete(element);
+        this._layoutObserver.unobserve(element);
+      }
+    });
+
+    elements.forEach((element) => {
+      if (!this._layoutWatched.has(element)) {
+        this._layoutWatched.add(element);
+        this._layoutObserver.observe(element);
+      }
+    });
+
+    // The view is drawn inside the container's padding, below the toolbar
+    const rect = container.getBoundingClientRect();
+    const style = getComputedStyle(container);
+
+    const blocks = readViewLayout(
+      view,
+      {
+        x: rect.left + parseFloat(style.paddingLeft),
+        y: rect.top + parseFloat(style.paddingTop),
+      },
+      window.innerHeight * 2
+    );
+
+    const keys = [`${urlPath}/${this.route?.path.split("/")[1] ?? ""}`];
+
+    if (this._curView === this.config.views.findIndex(this._isVisible)) {
+      keys.push(`${urlPath}/`);
+    }
+
+    // A view with nothing showing is remembered too, so it loads with the
+    // spinner rather than cards it no longer shows
+    rememberViewLayout(keys, rect.width, blocks);
   }
 
   private async _applyUndoRedo(item: UndoStackItem) {
@@ -1289,7 +1618,7 @@ class HUIRoot extends LitElement {
       this._configChangedByUndo = false;
       showToast(this, {
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.lovelace.editor.undo_redo_failed_to_apply_changes",
           {
             error: err.message,
@@ -1328,13 +1657,13 @@ class HUIRoot extends LitElement {
   ) {
     const item = ev.detail.item.data;
     if (item?.subItems) {
-      const title = [this.hass!.localize(item.key), item.suffix].join(" ");
+      const title = [this._i18n.localize(item.key), item.suffix].join(" ");
       showListItemsDialog(this, {
         title: title,
-        mode: this.narrow ? "bottom-sheet" : "dialog",
         items: item.subItems!.map((si) => ({
           iconPath: si.icon,
-          label: this.hass!.localize(si.key),
+          label: this._i18n.localize(si.key),
+          next: true,
           action: si.action,
         })),
       });
@@ -1520,6 +1849,24 @@ class HUIRoot extends LitElement {
         .edit-icon.view {
           display: none;
         }
+        /* Only shown while focused, for keyboard and screen reader users */
+        .edit-icon.move:not(:focus-within) {
+          position: absolute;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          height: 1px;
+          width: 1px;
+          margin: -1px;
+          padding: 0;
+          border: 0;
+        }
+        .edit-icon.handle {
+          padding: var(--ha-space-3);
+          cursor: move; /* fallback if grab cursor is unsupported */
+          cursor: grab;
+          /* Drag the tab instead of scrolling the tab bar */
+          touch-action: none;
+        }
         #add-view {
           white-space: nowrap;
           display: flex;
@@ -1549,6 +1896,19 @@ class HUIRoot extends LitElement {
             var(--view-container-inset-bottom) +
               var(--view-container-padding-bottom, 0px)
           );
+        }
+        /* At least as high as the element it is embedded in, rather than the
+           window, so that panel views fill it */
+        :host([embedded]),
+        .embedded {
+          display: block;
+          height: 100%;
+        }
+        /* The view background sits below the view, above the opaque
+           background of the element it is embedded in */
+        :host([embedded]) hui-view-container {
+          min-height: 100%;
+          isolation: isolate;
         }
         .narrow hui-view-container {
           --view-container-inset-left: var(--safe-area-inset-left);
@@ -1588,5 +1948,15 @@ class HUIRoot extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "hui-root": HUIRoot;
+  }
+
+  interface HASSDomEvents {
+    // A view to show, fired instead of navigating when embedded. `back` is
+    // set for the back button of a subview.
+    "view-navigate": { path: string; back?: boolean };
+  }
+
+  interface HTMLElementEventMap {
+    "view-navigate": HASSDomEvent<HASSDomEvents["view-navigate"]>;
   }
 }

@@ -3,14 +3,14 @@ import {
   mdiAccountGroup,
   mdiAlertCircleOutline,
   mdiArrowUpBoldCircleOutline,
-  mdiBug,
   mdiCheckCircle,
   mdiCheckCircleOutline,
   mdiDotsVertical,
-  mdiDownload,
-  mdiGithub,
+  mdiDownloadMultiple,
+  mdiPackageVariantClosed,
   mdiRestart,
   mdiStar,
+  mdiTestTube,
   mdiUpdate,
 } from "@mdi/js";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -20,11 +20,12 @@ import memoizeOne from "memoize-one";
 import { relativeTime } from "../../../common/datetime/relative_time";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { formatNumber } from "../../../common/number/format_number";
 import { extractSearchParamsObject } from "../../../common/url/search-params";
 import { deepEqual } from "../../../common/util/deep-equal";
+import "../../../components/chips/ha-assist-chip";
+import "../../../components/chips/ha-chip-set";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-button";
@@ -33,12 +34,31 @@ import "@home-assistant/webawesome/dist/components/divider/divider";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
+import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import { getConfigEntries } from "../../../data/config_entries";
+import type {
+  IntegrationCategoryIcons,
+  IntegrationConnectivityIcons,
+} from "../../../data/icons";
+import {
+  getIntegrationCategoryIcons,
+  getIntegrationConnectivityIcons,
+} from "../../../data/icons";
+import {
+  integrationCategoryIcon,
+  integrationCategoryName,
+} from "../../../data/integration_category";
+import {
+  integrationConnectivityIcon,
+  integrationConnectivityName,
+} from "../../../data/integration_connectivity";
 import {
   apiContext,
+  brandsAccessTokenContext,
   configContext,
+  connectionContext,
   internationalizationContext,
   uiContext,
 } from "../../../data/context";
@@ -46,15 +66,11 @@ import type { UpdateEntity } from "../../../data/update";
 import { latestVersionIsSkipped } from "../../../data/update";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
-import { showRestartDialog } from "../../../dialogs/restart/show-dialog-restart";
+import { showRestartConfirmation } from "../../../dialogs/restart/show-restart-confirmation";
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantUI,
-  Route,
-} from "../../../types";
+import type { Route } from "../../../types";
 import { showMarketplaceInstallDialog } from "../dialogs/show-dialog-marketplace-install";
 import type { MarketplaceRepositoryMenuItem } from "../components/ha-marketplace-repository-overflow-menu";
 import {
@@ -71,6 +87,7 @@ import {
   addMarketplaceRepository,
   fetchMarketplaceRepositories,
   fetchMarketplaceRepository,
+  setMarketplaceRepositoryBeta,
 } from "../../../data/marketplace/repository";
 import {
   ERROR_GITHUB_RATE_LIMITED,
@@ -89,11 +106,17 @@ import { marketplaceBrandsUrl } from "../../../util/brands-url";
 import { generateFrontendResourceURL } from "../tools/frontend-resource";
 import { installBlockedReason } from "../tools/install-blocked-reason";
 import { typeIcon } from "../tools/type-icon";
+import {
+  browseUrl,
+  CONNECTIVITY_FILTER,
+  INTEGRATION_CATEGORY_FILTER,
+} from "./dashboard-repositories";
 import { isCommunityOrganization, repositoryAuthors } from "../tools/authors";
 import {
   markdownWithRepositoryContext,
   repositoryUrl,
 } from "../tools/markdown";
+import { MARKETPLACE_NAME } from "../../../common/translations/name-placeholders";
 
 // Repository pages live at /<id> below /repository, my links at /repository itself.
 const repositoryIdFromRoute = (route: Route): string => route.path.substring(1);
@@ -133,21 +156,37 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state() private _confirmingRestart = false;
+
+  @state() private _integrationCategoryIcons?: IntegrationCategoryIcons;
+
+  @state() private _connectivityIcons?: IntegrationConnectivityIcons;
 
   @state()
   @consumeEntityState({ entityIdPath: ["_repository", "update_entity_id"] })
@@ -166,6 +205,12 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
 
   // Only the newest request counts, also one for the same repository
   private _request = 0;
+
+  private _settingPreReleases = new Set<string>();
+
+  private _loadingIntegrationCategoryIcons = false;
+
+  private _loadingConnectivityIcons = false;
 
   protected async firstUpdated(
     changedProperties: PropertyValues<this>
@@ -291,24 +336,36 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
     this._fetchRepository(existing.id);
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>): void {
+  protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
     // The router reuses this element when going from one repository to
     // another, the first one is loaded by firstUpdated.
-    const previousRoute = changedProps.get("route");
+    const previousRoute = changedProps.get("route") as Route | undefined;
     if (
-      !this.hasUpdated ||
-      !previousRoute ||
-      repositoryIdFromRoute(previousRoute) === repositoryIdFromRoute(this.route)
+      this.hasUpdated &&
+      previousRoute &&
+      repositoryIdFromRoute(previousRoute) !== repositoryIdFromRoute(this.route)
     ) {
-      return;
+      this._repository = undefined;
+      this._error = undefined;
+      this._refreshError = undefined;
+      this._loadRepositoryFromRoute();
     }
 
-    this._repository = undefined;
-    this._error = undefined;
-    this._refreshError = undefined;
-    this._loadRepositoryFromRoute();
+    if (
+      changedProps.has("_repository") &&
+      this._repository?.integration_categories?.length
+    ) {
+      this._loadIntegrationCategoryIcons();
+    }
+
+    if (
+      changedProps.has("_repository") &&
+      this._repository?.connectivity?.length
+    ) {
+      this._loadConnectivityIcons();
+    }
   }
 
   protected updated(changedProps: PropertyValues<this>): void {
@@ -336,6 +393,64 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
   // The list does not carry the fields only this page shows, those need a fetch
   public reloadRepository(): void {
     this._fetchRepository();
+  }
+
+  // Core fetches the repository from GitHub again before answering
+  public async includePreReleases(include: boolean): Promise<void> {
+    const repositoryId = this._repository!.id;
+    if (this._settingPreReleases.has(repositoryId)) {
+      return;
+    }
+    this._repository = { ...this._repository!, beta: include };
+    this._settingPreReleases.add(repositoryId);
+
+    try {
+      await setMarketplaceRepositoryBeta(this._api, repositoryId, include);
+    } catch (err: unknown) {
+      if (this._repository?.id === repositoryId) {
+        this._repository = { ...this._repository, beta: !include };
+      }
+      throw err;
+    } finally {
+      this._settingPreReleases.delete(repositoryId);
+    }
+
+    if (this._repository?.id === repositoryId) {
+      this._fetchRepository();
+    }
+  }
+
+  // Only integrations have categories, other repositories don't need them
+  private async _loadIntegrationCategoryIcons(): Promise<void> {
+    if (
+      this._integrationCategoryIcons ||
+      this._loadingIntegrationCategoryIcons
+    ) {
+      return;
+    }
+    this._loadingIntegrationCategoryIcons = true;
+    try {
+      this._integrationCategoryIcons = await getIntegrationCategoryIcons(
+        this._connection.connection
+      );
+    } finally {
+      this._loadingIntegrationCategoryIcons = false;
+    }
+  }
+
+  // Only integrations have a connectivity, other repositories don't need them
+  private async _loadConnectivityIcons(): Promise<void> {
+    if (this._connectivityIcons || this._loadingConnectivityIcons) {
+      return;
+    }
+    this._loadingConnectivityIcons = true;
+    try {
+      this._connectivityIcons = await getIntegrationConnectivityIcons(
+        this._connection.connection
+      );
+    } finally {
+      this._loadingConnectivityIcons = false;
+    }
   }
 
   private _loadRepositoryFromRoute(): void {
@@ -460,7 +575,7 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
       <hass-subpage
         .narrow=${this.narrow}
         back-path="/marketplace"
-        .header=${this._i18n.localize("ui.panel.marketplace.title")}
+        .header=${MARKETPLACE_NAME}
       >
         <ha-dropdown
           slot="toolbar-icon"
@@ -560,9 +675,79 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
             ? html`<p class="description">${repository.description}</p>`
             : nothing
         }
+        ${this._renderIntegrationCategories(repository)}
+        ${this._renderConnectivity(repository)}
       </div>
       ${this._renderStatus(repository)}
     </ha-card>`;
+  }
+
+  // Each links to the other integrations in that category
+  private _renderIntegrationCategories(repository: RepositoryInfo) {
+    const categories = (repository.integration_categories ?? [])
+      .map((slug) => ({
+        slug,
+        name: integrationCategoryName(this._i18n.localize, slug),
+        icon: integrationCategoryIcon(this._integrationCategoryIcons, slug),
+      }))
+      // Ones this Home Assistant doesn't know are left out
+      .filter((category) => category.name);
+
+    if (!categories.length) {
+      return nothing;
+    }
+
+    return html`<ha-chip-set class="categories">
+      ${categories.map(
+        (category) =>
+          html`<ha-assist-chip
+            .label=${category.name}
+            .href=${browseUrl({
+              filters: { [INTEGRATION_CATEGORY_FILTER]: [category.slug] },
+            })}
+          >
+            ${
+              category.icon
+                ? html`<ha-icon slot="icon" .icon=${category.icon}></ha-icon>`
+                : nothing
+            }
+          </ha-assist-chip>`
+      )}
+    </ha-chip-set>`;
+  }
+
+  // Each links to the other integrations that connect the same way
+  private _renderConnectivity(repository: RepositoryInfo) {
+    const connectivity = (repository.connectivity ?? [])
+      .map((slug) => ({
+        slug,
+        name: integrationConnectivityName(this._i18n.localize, slug),
+        icon: integrationConnectivityIcon(this._connectivityIcons, slug),
+      }))
+      // Ones this Home Assistant doesn't know are left out
+      .filter((item) => item.name);
+
+    if (!connectivity.length) {
+      return nothing;
+    }
+
+    return html`<ha-chip-set class="connectivity">
+      ${connectivity.map(
+        (item) =>
+          html`<ha-assist-chip
+            .label=${item.name}
+            .href=${browseUrl({
+              filters: { [CONNECTIVITY_FILTER]: [item.slug] },
+            })}
+          >
+            ${
+              item.icon
+                ? html`<ha-icon slot="icon" .icon=${item.icon}></ha-icon>`
+                : nothing
+            }
+          </ha-assist-chip>`
+      )}
+    </ha-chip-set>`;
   }
 
   // Where it stands, and the one thing to do next
@@ -591,13 +776,12 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
     if (!repository.installed) {
       return {
         kind: "available",
-        icon: mdiDownload,
+        icon: mdiPackageVariantClosed,
         title: localize("ui.panel.marketplace.repository.status.not_installed"),
         detail: localize("ui.panel.marketplace.repository.status.available", {
           version: repository.available_version,
         }),
         action: this._installButton(
-          mdiDownload,
           localize("ui.panel.marketplace.common.install")
         ),
       };
@@ -619,11 +803,7 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
           installed: repository.installed_version,
           version: repository.available_version,
         }),
-        action: this._installButton(
-          mdiArrowUpBoldCircleOutline,
-          localize("ui.common.update"),
-          this._update
-        ),
+        action: this._installButton(localize("ui.common.update"), this._update),
       };
     }
 
@@ -640,9 +820,9 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
         action: html`<ha-button
           variant="warning"
           appearance="filled"
+          .loading=${this._confirmingRestart}
           @click=${this._restart}
         >
-          <ha-svg-icon slot="start" .path=${mdiRestart}></ha-svg-icon>
           ${localize("ui.panel.marketplace.repository.next_step.restart_button")}
         </ha-button>`,
       };
@@ -685,12 +865,10 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
   }
 
   private _installButton(
-    icon: string,
     label: string,
     handler: () => void = this._installRepositoryDialog
   ) {
     return html`<ha-button appearance="filled" @click=${handler}>
-      <ha-svg-icon slot="start" .path=${icon}></ha-svg-icon>
       ${label}
     </ha-button>`;
   }
@@ -823,7 +1001,6 @@ type: module</pre>`,
           target="_blank"
           rel="noreferrer"
         >
-          <ha-svg-icon slot="start" .path=${mdiGithub}></ha-svg-icon>
           ${localize("ui.panel.marketplace.repository.details.source_code")}
         </ha-button>
         <ha-button
@@ -832,7 +1009,6 @@ type: module</pre>`,
           target="_blank"
           rel="noreferrer"
         >
-          <ha-svg-icon slot="start" .path=${mdiBug}></ha-svg-icon>
           ${localize("ui.panel.marketplace.repository.details.issue_tracker")}
         </ha-button>
       </div>
@@ -890,6 +1066,14 @@ type: module</pre>`,
         }),
       });
     }
+    if (repository.beta) {
+      signals.push({
+        icon: mdiTestTube,
+        text: localize(
+          "ui.panel.marketplace.repository.details.pre_releases_included"
+        ),
+      });
+    }
     const lastChange = this._relativeTime(repository.last_updated);
     if (lastChange) {
       signals.push({
@@ -904,7 +1088,7 @@ type: module</pre>`,
     }
     if (repository.downloads) {
       signals.push({
-        icon: mdiDownload,
+        icon: mdiDownloadMultiple,
         text: localize("ui.panel.marketplace.repository.community.downloads", {
           number: repository.downloads,
           count: html`<strong
@@ -925,7 +1109,7 @@ type: module</pre>`,
         ? {
             icon: mdiAlertCircleOutline,
             text: localize(
-              "ui.panel.marketplace.repository.community.open_issues",
+              "ui.panel.marketplace.repository.community.open_issues_and_prs",
               {
                 number: repository.issues,
                 count: html`<strong
@@ -937,7 +1121,7 @@ type: module</pre>`,
         : {
             icon: mdiCheckCircleOutline,
             text: localize(
-              "ui.panel.marketplace.repository.community.no_open_issues"
+              "ui.panel.marketplace.repository.community.no_open_issues_and_prs"
             ),
           }
     );
@@ -969,8 +1153,21 @@ type: module</pre>`,
     this._installRepositoryDialog();
   }
 
-  private _restart() {
-    showRestartDialog(this);
+  private async _restart() {
+    if (this._confirmingRestart) {
+      return;
+    }
+    this._confirmingRestart = true;
+    try {
+      await showRestartConfirmation(
+        this,
+        this._i18n.localize,
+        this._connection.connection,
+        this._api.callService
+      );
+    } finally {
+      this._confirmingRestart = false;
+    }
   }
 
   private _setUp() {
@@ -1010,8 +1207,8 @@ type: module</pre>`,
           flex-direction: column;
           gap: var(--ha-space-4);
           margin: auto;
-          padding: var(--ha-space-4);
-          max-width: 1200px;
+          padding: var(--ha-space-4) var(--ha-content-gutter);
+          max-width: var(--ha-content-width-wide);
         }
         .header {
           display: flex;
@@ -1037,6 +1234,10 @@ type: module</pre>`,
         }
         .description {
           margin-block: var(--ha-space-4) 0;
+        }
+        .categories,
+        .connectivity {
+          margin-block-start: var(--ha-space-4);
         }
         .status {
           display: flex;

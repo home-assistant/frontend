@@ -1,6 +1,17 @@
+import type {
+  Connection,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
+import { supportsFeature } from "../common/entity/supports-feature";
 import { stringCompare } from "../common/string/compare";
-import type { HomeAssistant, ServiceCallResponse } from "../types";
+import { isDateOrDateTime } from "../common/string/is_date";
+import type {
+  HomeAssistant,
+  HomeAssistantFormatters,
+  ServiceCallResponse,
+} from "../types";
 import { UNAVAILABLE } from "./entity/entity";
 
 export interface TodoList {
@@ -41,32 +52,35 @@ export enum TodoListEntityFeature {
 }
 
 export const getTodoLists = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  entities: HomeAssistant["entities"],
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
+  language: string,
   includeHidden = true
 ): TodoList[] =>
-  Object.keys(hass.states)
+  Object.keys(states)
     .filter(
       (entityId) =>
         computeDomain(entityId) === "todo" &&
-        hass.states[entityId].state !== UNAVAILABLE &&
-        (includeHidden || hass.entities[entityId]?.hidden !== true)
+        states[entityId].state !== UNAVAILABLE &&
+        (includeHidden || entities[entityId]?.hidden !== true)
     )
     .map((entityId) => ({
-      ...hass.states[entityId],
+      ...states[entityId],
       entity_id: entityId,
-      name: hass.formatEntityName(hass.states[entityId]),
+      name: formatEntityName(states[entityId]),
     }))
-    .sort((a, b) => stringCompare(a.name, b.name, hass.locale.language));
+    .sort((a, b) => stringCompare(a.name, b.name, language));
 
 export interface TodoItems {
   items: TodoItem[];
 }
 
 export const fetchItems = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
 ): Promise<TodoItem[]> => {
-  const result = await hass.callWS<TodoItems>({
+  const result = await callWS<TodoItems>({
     type: "todo/item/list",
     entity_id,
   });
@@ -74,26 +88,26 @@ export const fetchItems = async (
 };
 
 export const subscribeItems = (
-  hass: HomeAssistant,
+  connection: Connection,
   entity_id: string,
   callback: (update: TodoItems) => void
 ) =>
-  hass.connection.subscribeMessage<TodoItems>(callback, {
+  connection.subscribeMessage<TodoItems>(callback, {
     type: "todo/item/subscribe",
     entity_id,
   });
 
 export const updateItem = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   item: TodoItem
 ): Promise<ServiceCallResponse> =>
-  hass.callService(
+  callService(
     "todo",
     "update_item",
     {
       item: item.uid,
-      rename: item.summary,
+      rename: item.summary || undefined,
       status: item.status,
       description: item.description,
       due_datetime: item.due?.includes("T") ? item.due : undefined,
@@ -106,11 +120,11 @@ export const updateItem = (
   );
 
 export const createItem = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   item: Omit<TodoItem, "uid" | "status">
 ): Promise<ServiceCallResponse> =>
-  hass.callService(
+  callService(
     "todo",
     "add_item",
     {
@@ -126,11 +140,11 @@ export const createItem = (
   );
 
 export const deleteItems = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   uids: string[]
 ): Promise<ServiceCallResponse> =>
-  hass.callService(
+  callService(
     "todo",
     "remove_item",
     {
@@ -140,14 +154,59 @@ export const deleteItems = (
   );
 
 export const moveItem = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string,
   uid: string,
   previous_uid: string | undefined
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "todo/item/move",
     entity_id,
     uid,
     previous_uid,
   });
+
+const dueForList = (
+  due: string | undefined,
+  stateObj: HassEntityState
+): string | undefined => {
+  if (!due || !isDateOrDateTime(due)) {
+    return undefined;
+  }
+  const supportsDate = supportsFeature(
+    stateObj,
+    TodoListEntityFeature.SET_DUE_DATE_ON_ITEM
+  );
+  if (!due.includes("T")) {
+    return supportsDate ? due : undefined;
+  }
+  if (
+    supportsFeature(stateObj, TodoListEntityFeature.SET_DUE_DATETIME_ON_ITEM)
+  ) {
+    return due;
+  }
+  return supportsDate ? due.slice(0, 10) : undefined;
+};
+
+/**
+ * The new item an add item link fills in, leaving out a due date that isn't
+ * valid and what the list can't store.
+ */
+export const todoItemFromQueryParams = (
+  {
+    summary,
+    description,
+    due,
+  }: { summary?: string; description?: string; due?: string },
+  stateObj: HassEntityState
+): Omit<TodoItem, "uid"> => ({
+  summary: summary ?? "",
+  status: TodoItemStatus.NeedsAction,
+  description: supportsFeature(
+    stateObj,
+    TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
+  )
+    ? description
+    : undefined,
+  due: dueForList(due, stateObj),
+});

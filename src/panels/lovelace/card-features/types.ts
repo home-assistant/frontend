@@ -1,5 +1,7 @@
 import type { AlarmMode } from "../../../data/alarm_control_panel";
 import type { HvacMode } from "../../../data/climate";
+import type { FanSpeedStyle } from "../../../data/fan";
+import type { TimeFormat } from "../../../data/translation";
 import type { OperationMode } from "../../../data/water_heater";
 import type { ForecastPrecipitationType } from "../../../data/weather";
 
@@ -156,6 +158,7 @@ export interface FanPresetModesCardFeatureConfig {
 
 export interface FanSpeedCardFeatureConfig {
   type: "fan-speed";
+  style?: FanSpeedStyle;
 }
 
 export interface AlarmModesCardFeatureConfig {
@@ -227,6 +230,11 @@ export interface TargetTemperatureCardFeatureConfig {
   style?: "buttons" | "slider";
 }
 
+export interface TimeSetCardFeatureConfig {
+  type: "time-set";
+  time_format?: TimeFormat;
+}
+
 export interface ToggleCardFeatureConfig {
   type: "toggle";
 }
@@ -249,6 +257,10 @@ export interface TimerActionsCardFeatureConfig {
 export interface TimerPresetsCardFeatureConfig {
   type: "timer-presets";
   style?: "buttons" | "dropdown";
+}
+
+export interface TimerProgressCardFeatureConfig {
+  type: "timer-progress";
 }
 
 export interface WaterHeaterOperationModesCardFeatureConfig {
@@ -369,6 +381,8 @@ export interface BarGaugeCardFeatureConfig {
   type: "bar-gauge";
   min?: number;
   max?: number;
+  severity?: Partial<Record<"green" | "yellow" | "red", number>>;
+  segments?: { from: number; color: string }[];
 }
 
 export type LovelaceCardFeaturePosition = "bottom" | "inline";
@@ -417,8 +431,10 @@ export type LovelaceCardFeatureConfig =
   | TrendGraphCardFeatureConfig
   | TargetHumidityCardFeatureConfig
   | TargetTemperatureCardFeatureConfig
+  | TimeSetCardFeatureConfig
   | TimerActionsCardFeatureConfig
   | TimerPresetsCardFeatureConfig
+  | TimerProgressCardFeatureConfig
   | ToggleCardFeatureConfig
   | UpdateActionsCardFeatureConfig
   | VacuumCommandsCardFeatureConfig

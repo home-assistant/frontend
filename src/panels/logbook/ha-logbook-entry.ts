@@ -1,6 +1,8 @@
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
@@ -8,13 +10,25 @@ import { computeTimelineColor } from "../../components/chart/timeline-color";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { formatTimeWithSeconds } from "../../common/datetime/format_time";
 import { useAmPm } from "../../common/datetime/use_am_pm";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
+import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-icon-next";
 import "../../components/ha-tooltip";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  entityStatesHubContext,
+  formattersContext,
+  internationalizationContext,
+  registriesContext,
+  uiContext,
+} from "../../data/context";
 import { UNAVAILABLE } from "../../data/entity/entity";
 import type { LogbookEntry } from "../../data/logbook";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type {
   LogbookCause,
   LogbookCauseType,
@@ -22,7 +36,11 @@ import type {
   LogbookNameDetail,
   LogbookValue,
 } from "./logbook-entry-model";
-import { computeLogbookItem, nodeColor } from "./logbook-entry-model";
+import {
+  computeCausePhrase,
+  computeLogbookItem,
+  nodeColor,
+} from "./logbook-entry-model";
 import {
   renderLogbookCauseIcon,
   renderLogbookGlyph,
@@ -34,6 +52,7 @@ type EntryLayout = "timeline" | "list" | "inline";
 interface LogbookRenderItem extends LogbookItem {
   renderedTime: string;
   renderedValue: TemplateResult | string;
+  isRTL: boolean;
 }
 
 export interface LogbookEntrySelectedDetail {
@@ -48,8 +67,6 @@ declare global {
 
 @customElement("ha-logbook-entry")
 class HaLogbookEntry extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public item!: LogbookEntry;
 
   @property({ attribute: false }) public userIdToName: Record<string, string> =
@@ -78,6 +95,47 @@ class HaLogbookEntry extends LitElement {
   @property({ type: Boolean, attribute: "show-cause" }) public showCause =
     false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  // Not reactive: rows keep the names they rendered with instead of
+  // rerendering on every state change.
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
   // Reading custom properties forces a style recalc, costly to repeat per row
   // while scrolling — resolve once and cache.
   private _computedStyle?: CSSStyleDeclaration;
@@ -86,11 +144,23 @@ class HaLogbookEntry extends LitElement {
     const entry = this.item;
     const seenEntityIds: string[] = [];
 
-    const item = computeLogbookItem(this.hass, entry, {
-      nameDetail: this.nameDetail,
-      userIdToName: this.userIdToName,
-      systemUserIds: this.systemUserIds,
-    });
+    const isRTL = computeRTL(
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
+    );
+    const item = computeLogbookItem(
+      this._hub?.states ?? {},
+      this._registries,
+      this._i18n.localize,
+      this._formatters,
+      entry,
+      {
+        nameDetail: this.nameDetail,
+        isRTL,
+        userIdToName: this.userIdToName,
+        systemUserIds: this.systemUserIds,
+      }
+    );
 
     const hideName = this.nameDetail === "none";
     const layout: EntryLayout =
@@ -99,14 +169,15 @@ class HaLogbookEntry extends LitElement {
 
     const renderedTime = formatTimeWithSeconds(
       new Date(item.when),
-      this.hass.locale,
-      this.hass.config
+      this._i18n.locale,
+      this._config
     );
 
     const ctx: LogbookRenderItem = {
       ...item,
       renderedTime,
       renderedValue: this._renderValue(item.value, seenEntityIds),
+      isRTL,
     };
 
     const clickable = !this.noDetail;
@@ -121,7 +192,7 @@ class HaLogbookEntry extends LitElement {
           [`node-${node}`]: true,
           "last-of-day": this.lastOfDay,
           [`category-${ctx.category}`]: true,
-          "time-am-pm": useAmPm(this.hass.locale),
+          "time-am-pm": useAmPm(this._i18n.locale),
           clickable,
         })}"
         role=${ifDefined(clickable ? "button" : undefined)}
@@ -209,7 +280,7 @@ class HaLogbookEntry extends LitElement {
                     ctx.renderedValue
                       ? valueIsState
                         ? html`<span class="arrow"
-                            >${transitionArrow(this.hass)}</span
+                            >${transitionArrow(ctx.isRTL)}</span
                           >`
                         : " "
                       : nothing
@@ -261,7 +332,7 @@ class HaLogbookEntry extends LitElement {
   }
 
   private _renderCauseLine(cause: LogbookCause) {
-    const { localize } = this.hass;
+    const { localize } = this._i18n;
     if (cause.entityId) {
       const prefixMap: Partial<Record<LogbookCauseType, string>> = {
         automation: localize("ui.components.logbook.cause.by_automation", {
@@ -280,7 +351,7 @@ class HaLogbookEntry extends LitElement {
       </span>`;
     }
     return html`<span class="cause-line"
-      >${this._renderCausePhrase(cause)}</span
+      >${computeCausePhrase(localize, cause)}</span
     >`;
   }
 
@@ -309,44 +380,11 @@ class HaLogbookEntry extends LitElement {
     entityId: string | undefined,
     entityName: string | undefined
   ) {
+    const stateObj = entityId ? this._hub?.get(entityId) : undefined;
     return (
       entityName ||
-      (entityId && entityId in this.hass.states
-        ? this.hass.formatEntityName(this.hass.states[entityId])
-        : entityId)
+      (stateObj ? this._formatters.formatEntityName(stateObj) : entityId)
     );
-  }
-
-  private _renderCausePhrase(cause: LogbookCause): string {
-    const { localize } = this.hass;
-    switch (cause.type) {
-      case "user":
-        return localize("ui.components.logbook.cause.by", {
-          name: cause.name,
-        });
-      case "automation":
-        return localize("ui.components.logbook.cause.by_automation", {
-          name: cause.name,
-        });
-      case "script":
-        return localize("ui.components.logbook.cause.by_script", {
-          name: cause.name,
-        });
-      case "state":
-        return localize("ui.components.logbook.cause.by_state_change", {
-          name: cause.name,
-        });
-      case "scheduled":
-        return localize("ui.components.logbook.cause.scheduled");
-      case "homeassistant":
-        return cause.name;
-      case "integration":
-        return localize("ui.components.logbook.cause.via", {
-          name: cause.name,
-        });
-      default:
-        return cause.name;
-    }
   }
 
   private _formatMessageWithPossibleEntity(
@@ -356,7 +394,8 @@ class HaLogbookEntry extends LitElement {
     if (message.indexOf(".") !== -1) {
       const messageParts = message.split(" ");
       for (let i = 0, size = messageParts.length; i < size; i++) {
-        if (messageParts[i] in this.hass.states) {
+        const stateObj = this._hub?.get(messageParts[i]);
+        if (stateObj) {
           const entityId = messageParts[i];
           if (seenEntities.includes(entityId)) {
             return "";
@@ -365,8 +404,7 @@ class HaLogbookEntry extends LitElement {
           const messageEnd = messageParts.splice(i);
           messageEnd.shift();
           return html`${messageParts.join(" ")}
-          ${this.hass.formatEntityName(this.hass.states[entityId])}
-          ${messageEnd.join(" ")}`;
+          ${this._formatters.formatEntityName(stateObj)} ${messageEnd.join(" ")}`;
         }
       }
     }
@@ -402,7 +440,13 @@ class HaLogbookEntry extends LitElement {
     const unavailable =
       item.glyph.type === "state" && item.glyph.stateObj.state === UNAVAILABLE;
     return html`<div class="node-glyph" style=${style}>
-      ${renderLogbookGlyph(this.hass, this.item, item.glyph)}
+      ${renderLogbookGlyph(
+        this._config,
+        this._connection.hassUrl(),
+        this._darkMode,
+        this.item,
+        item.glyph
+      )}
       ${unavailable ? html`<span class="node-badge"></span>` : nothing}
     </div>`;
   }

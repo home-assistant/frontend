@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   devicesFilterQueryParamConfig,
   devicesFilterQueryParams,
+  devicesFilterQueryString,
   devicesLinkFromUrl,
 } from "../../../src/common/url/devices-query-params";
 import { createQueryString } from "../../../src/common/url/query-params";
@@ -49,6 +50,47 @@ describe("devices query params", () => {
     ).toEqual({ search: "", filters });
   });
 
+  // Without it in the URL, reading the URL back drops the "No area" choice
+  it("round trips the no area choice on its own", () => {
+    const query = createQueryString(
+      devicesFilterQueryParams({
+        "ha-filter-floor-areas": {
+          value: { no_area: true },
+          items: undefined,
+        },
+      }),
+      devicesFilterQueryParamConfig
+    );
+
+    expect(query).toBe("no_area=1");
+    // The page stores a filter as the user's choice when this string changes
+    expect(
+      devicesFilterQueryString({
+        "ha-filter-floor-areas": { value: { no_area: true }, items: undefined },
+      })
+    ).toBe("no_area=1");
+    expect(
+      devicesLinkFromUrl(query)?.filters["ha-filter-floor-areas"].value
+    ).toEqual({ floors: [], areas: [], no_area: true });
+  });
+
+  // Without it in the URL, a link drops the "No label" choice
+  it("round trips no label", () => {
+    const filters = {
+      "ha-filter-labels": {
+        value: { ids: ["a"], none: true },
+        items: undefined,
+      },
+    };
+    const query = createQueryString(
+      devicesFilterQueryParams(filters),
+      devicesFilterQueryParamConfig
+    );
+
+    expect(query).toBe("label=a&no_label=1");
+    expect(devicesLinkFromUrl(query)?.filters).toMatchObject(filters);
+  });
+
   it("writes the values, not the items the filters found", () => {
     expect(
       devicesFilterQueryParams({
@@ -63,6 +105,8 @@ describe("devices query params", () => {
       area: ["kitchen"],
       domain: undefined,
       label: undefined,
+      no_area: undefined,
+      no_label: false,
       config_entry: undefined,
       sub_entry: undefined,
     });

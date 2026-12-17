@@ -2,18 +2,20 @@ import { mdiKey } from "@mdi/js";
 import { getConfigEntries } from "../../../../../../data/config_entries";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
 import { fetchESPHomeEncryptionKey } from "../../../../../../data/esphome";
-import type { HomeAssistant } from "../../../../../../types";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
+import type { HomeAssistantApi } from "../../../../../../types";
 import { showESPHomeEncryptionKeyDialog } from "../../../../integrations/integration-panels/esphome/show-dialog-esphome-encryption-key";
 import type { DeviceAction } from "../../../ha-config-device-page";
 
 export const getESPHomeDeviceActions = async (
   el: HTMLElement,
-  hass: HomeAssistant,
+  api: HomeAssistantApi,
+  localize: LocalizeFunc,
   device: DeviceRegistryEntry
 ): Promise<DeviceAction[]> => {
   const actions: DeviceAction[] = [];
 
-  const configEntries = await getConfigEntries(hass, {
+  const configEntries = await getConfigEntries(api, {
     domain: "esphome",
   });
 
@@ -29,15 +31,13 @@ export const getESPHomeDeviceActions = async (
 
   try {
     const { encryption_key: encryptionKey } = await fetchESPHomeEncryptionKey(
-      hass,
+      api.callWS,
       entryId
     );
 
     if (encryptionKey) {
       actions.push({
-        label: hass.localize(
-          "ui.panel.config.devices.esphome.show_encryption_key"
-        ),
+        label: localize("ui.panel.config.devices.esphome.show_encryption_key"),
         icon: mdiKey,
         action: () =>
           showESPHomeEncryptionKeyDialog(el, {

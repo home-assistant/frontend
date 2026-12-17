@@ -1,11 +1,22 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
+import { configContext, connectionContext } from "../../../data/context";
 import type { HistoryStates } from "../../../data/history";
 import {
   limitedHistoryFromStateObj,
@@ -41,7 +52,7 @@ export class HuiGraphHeaderFooter
     entitiesFallback: string[]
   ): GraphHeaderFooterConfig {
     const maxEntities = 1;
-    const entityFilter = (stateObj: HassEntity): boolean =>
+    const entityFilter = (stateObj: HassEntityState): boolean =>
       !isNaN(Number(stateObj.state)) &&
       !!stateObj.attributes.unit_of_measurement;
 
@@ -60,11 +71,32 @@ export class HuiGraphHeaderFooter
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property() public type!: "header" | "footer";
 
   @state() protected _config?: GraphHeaderFooterConfig;
+
+  @consumeEntityStates({ entityIdPath: ["_config", "entity"] })
+  private _states?: HassEntityStates;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) =>
+      !!value?.config && isComponentLoaded(value.config, "history"),
+  })
+  private _historyLoaded = false;
+
+  @state()
+  @consumeLocalize()
+  private _localize?: LocalizeFunc;
 
   @state() private _coordinates?: [number, number][];
 
@@ -106,14 +138,14 @@ export class HuiGraphHeaderFooter
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._localize) {
       return nothing;
     }
 
     if (this._error) {
       return html`
         <ha-alert alert-type="error">
-          ${this.hass.localize("ui.components.history_charts.error")}:
+          ${this._localize("ui.components.history_charts.error")}:
           ${this._error.message || this._error.code}
         </ha-alert>
       `;
@@ -123,9 +155,7 @@ export class HuiGraphHeaderFooter
       return html`
         <div class="container">
           <div class="info">
-            ${this.hass!.localize(
-              "ui.components.history_charts.no_history_found"
-            )}
+            ${this._localize("ui.components.history_charts.no_history_found")}
           </div>
         </div>
       `;
@@ -160,16 +190,17 @@ export class HuiGraphHeaderFooter
 
   private _subscribeHistory() {
     if (
-      !this.hass ||
+      !this._connection ||
       !this._config ||
       this._subscribed ||
-      !isComponentLoaded(this.hass.config, "history")
+      !this._historyLoaded
     ) {
       return;
     }
     this._setLoadingCoordinates();
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      this.hass,
+      this._connection,
+      () => this._states ?? {},
       (combinedHistory) => {
         if (!this._subscribed || !this._config) {
           // Message came in before we had a chance to unload
@@ -177,7 +208,7 @@ export class HuiGraphHeaderFooter
         }
         this._history = combinedHistory;
         if (!this._history[this._config.entity]?.length) {
-          const stateObj = this.hass!.states[this._config.entity];
+          const stateObj = this._states?.[this._config.entity];
           if (stateObj) {
             this._history[this._config.entity] =
               limitedHistoryFromStateObj(stateObj);
@@ -196,10 +227,10 @@ export class HuiGraphHeaderFooter
   }
 
   private _setLoadingCoordinates() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
-    const stateObj = this.hass.states[this._config.entity];
+    const stateObj = this._states?.[this._config.entity];
     if (!stateObj) {
       return;
     }
@@ -302,7 +333,7 @@ export class HuiGraphHeaderFooter
   }
 
   protected updated(changedProps: PropertyValues) {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -320,7 +351,7 @@ export class HuiGraphHeaderFooter
       this.isConnected &&
       !this._subscribed &&
       !this._error &&
-      changedProps.has("hass")
+      (changedProps.has("_historyLoaded") || changedProps.has("_connection"))
     ) {
       // Retry subscription when components become available after backend restart
       this._subscribeHistory();

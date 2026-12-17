@@ -1,12 +1,18 @@
+import type { ContextType } from "@lit/context";
 import { mdiDelete } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
-import "../../../../../components/ha-list";
-import "../../../../../components/ha-list-item";
-import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-dialog";
+import "../../../../../components/ha-icon-button";
+import "../../../../../components/ha-spinner";
+import "../../../../../components/item/ha-list-item-base";
+import "../../../../../components/list/ha-list-base";
+import { apiContext } from "../../../../../data/context";
 import type {
   MatterFabricData,
   MatterNodeDiagnostics,
@@ -20,12 +26,14 @@ import {
   showConfirmationDialog,
 } from "../../../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { MatterManageFabricsDialogParams } from "./show-dialog-matter-manage-fabrics";
 
 @customElement("dialog-matter-manage-fabrics")
 class DialogMatterManageFabrics extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private device_id?: string;
 
@@ -38,7 +46,13 @@ class DialogMatterManageFabrics extends LitElement {
   ): Promise<void> {
     this.device_id = params.device_id;
     this._open = true;
-    this._fetchNodeDetails();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("device_id") && this.device_id) {
+      this._fetchNodeDetails();
+    }
   }
 
   protected render() {
@@ -49,40 +63,46 @@ class DialogMatterManageFabrics extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.matter.manage_fabrics.title"
         )}
         @closed=${this._dialogClosed}
       >
         <p>
-          ${this.hass.localize("ui.panel.config.matter.manage_fabrics.fabrics")}
+          ${this._localize("ui.panel.config.matter.manage_fabrics.fabrics")}
         </p>
         ${
           this._nodeDiagnostics
-            ? html`<ha-list>
+            ? html`<ha-list-base
+                aria-label=${this._localize(
+                  "ui.panel.config.matter.manage_fabrics.title"
+                )}
+              >
                 ${this._nodeDiagnostics.active_fabrics.map(
                   (fabric) =>
-                    html`<ha-list-item
-                      noninteractive
-                      .hasMeta=${
+                    html`<ha-list-item-base
+                      .headline=${String(
+                        fabric.vendor_name ||
+                          fabric.fabric_label ||
+                          fabric.vendor_id
+                      )}
+                    >
+                      ${
                         this._nodeDiagnostics!.available &&
                         fabric.fabric_index !==
                           this._nodeDiagnostics!.active_fabric_index
+                          ? html`<ha-icon-button
+                              slot="end"
+                              .label=${this._localize("ui.common.remove")}
+                              .path=${mdiDelete}
+                              .fabric=${fabric}
+                              @click=${this._removeFabric}
+                            ></ha-icon-button>`
+                          : nothing
                       }
-                      >${
-                        fabric.vendor_name ||
-                        fabric.fabric_label ||
-                        fabric.vendor_id
-                      }
-                      <ha-icon-button
-                        @click=${this._removeFabric}
-                        slot="meta"
-                        .fabric=${fabric}
-                        .path=${mdiDelete}
-                      ></ha-icon-button>
-                    </ha-list-item>`
+                    </ha-list-item-base>`
                 )}
-              </ha-list>`
+              </ha-list-base>`
             : html`<div class="center">
                 <ha-spinner></ha-spinner>
               </div>`
@@ -98,7 +118,7 @@ class DialogMatterManageFabrics extends LitElement {
 
     try {
       this._nodeDiagnostics = await getMatterNodeDiagnostics(
-        this.hass,
+        this._api.callWS,
         this.device_id
       );
     } catch (_err: any) {
@@ -114,11 +134,11 @@ class DialogMatterManageFabrics extends LitElement {
     const fabricName =
       fabric.vendor_name || fabric.fabric_label || fabric.vendor_id.toString();
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.matter.manage_fabrics.remove_fabric_confirm_header",
         { fabric: fabricName }
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.matter.manage_fabrics.remove_fabric_confirm_text",
         { fabric: fabricName }
       ),
@@ -130,15 +150,19 @@ class DialogMatterManageFabrics extends LitElement {
     }
 
     try {
-      await removeMatterFabric(this.hass, this.device_id!, fabric.fabric_index);
+      await removeMatterFabric(
+        this._api.callWS,
+        this.device_id!,
+        fabric.fabric_index
+      );
       this._fetchNodeDetails();
     } catch (_err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.matter.manage_fabrics.remove_fabric_failed_header",
           { fabric: fabricName }
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.matter.manage_fabrics.remove_fabric_failed_text"
         ),
       });
@@ -161,9 +185,10 @@ class DialogMatterManageFabrics extends LitElement {
       css`
         ha-dialog {
           --dialog-content-padding: 0;
-          --mdc-list-side-padding: 24px;
-          --mdc-list-side-padding-right: 16px;
-          --mdc-list-item-meta-size: 48px;
+        }
+        ha-list-item-base {
+          --ha-row-item-padding-inline: var(--ha-space-6) var(--ha-space-4);
+          --ha-row-item-padding-block: 0;
         }
         p {
           margin: 8px 24px;

@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../types";
+import type { HomeAssistantApi } from "../types";
 
 export interface InputBoolean {
   id: string;
@@ -13,31 +13,34 @@ export interface InputBooleanMutableParams {
   initial: boolean;
 }
 
-export const fetchInputBoolean = (hass: HomeAssistant) =>
-  hass.callWS<InputBoolean[]>({ type: "input_boolean/list" });
+export const fetchInputBoolean = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<InputBoolean[]>({ type: "input_boolean/list" });
 
 export const createInputBoolean = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   values: InputBooleanMutableParams
 ) =>
-  hass.callWS<InputBoolean>({
+  callWS<InputBoolean>({
     type: "input_boolean/create",
     ...values,
   });
 
 export const updateInputBoolean = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<InputBooleanMutableParams>
 ) =>
-  hass.callWS<InputBoolean>({
+  callWS<InputBoolean>({
     type: "input_boolean/update",
     input_boolean_id: id,
     ...updates,
   });
 
-export const deleteInputBoolean = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteInputBoolean = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "input_boolean/delete",
     input_boolean_id: id,
   });

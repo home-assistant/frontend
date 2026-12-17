@@ -35,8 +35,12 @@ import "../../../components/ha-card";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-spinner";
 import "../../../components/ha-svg-icon";
+import "../../../components/skeleton/ha-skeleton-log";
+import {
+  fadeInArrival,
+  skeletonArrivalStyles,
+} from "../../../components/skeleton/skeleton-arrival";
 
 import { getSignedPath } from "../../../data/auth";
 
@@ -159,6 +163,13 @@ class ErrorLogCard extends LitElement {
 
   @state() private _loadingPrevState?: "loading" | "end" | "loaded";
 
+  // Whether the skeleton showed and the log hasn't arrived since, so it fades
+  // in once it takes the skeleton's place, even when the waiting message
+  // showed in between
+  private _awaitingLog = false;
+
+  private _logArriving = false;
+
   @state() private _noSearchResults = false;
 
   @state() private _numberOfLines?: number;
@@ -195,7 +206,7 @@ class ErrorLogCard extends LitElement {
     const localize = this._localize;
     const logFileDownloadUnavailableReason =
       !integrationLog && (!this.provider || this.provider === "core")
-        ? getCoreLogFileDownloadUnavailableReason(this._config)
+        ? getCoreLogFileDownloadUnavailableReason(this._config.config)
         : undefined;
 
     return html`
@@ -337,9 +348,10 @@ class ErrorLogCard extends LitElement {
             <div id="scroll-top-marker"></div>
             ${
               this._loadingPrevState === "loading"
-                ? html`<div class="loading-old">
-                    <ha-spinner></ha-spinner>
-                  </div>`
+                ? html`<ha-skeleton-log
+                    lines="3"
+                    .label=${localize("ui.panel.config.logs.loading_log")}
+                  ></ha-skeleton-log>`
                 : nothing
             }
             ${
@@ -350,11 +362,15 @@ class ErrorLogCard extends LitElement {
                     )}
                   </ha-alert>`
                 : this._loadingState === "loading"
-                  ? html`<div>
-                      ${localize("ui.panel.config.logs.loading_log")}
-                    </div>`
+                  ? // Lines kept while reconnecting stay visible, unless the search hides them all
+                    this._ansiToHtmlElement?.hasLines &&
+                    !(this.filter && this._noSearchResults)
+                    ? nothing
+                    : html`<ha-skeleton-log
+                        .label=${localize("ui.panel.config.logs.loading_log")}
+                      ></ha-skeleton-log>`
                   : this._loadingState === "empty"
-                    ? html`<div>
+                    ? html`<div class="arriving">
                         ${
                           integrationLog
                             ? localize(
@@ -446,6 +462,25 @@ class ErrorLogCard extends LitElement {
       this._boot = 0;
       this._loadLogs();
     }
+
+    // As render decides: lines kept while reconnecting show instead
+    const showSkeleton =
+      this._loadingState === "loading" &&
+      !(
+        this._ansiToHtmlElement?.hasLines &&
+        !(this.filter && this._noSearchResults)
+      );
+
+    if (showSkeleton) {
+      this._awaitingLog = true;
+    }
+
+    this._logArriving =
+      this._awaitingLog && !showSkeleton && this._loadingState === "loaded";
+
+    if (this._loadingState === "loaded") {
+      this._awaitingLog = false;
+    }
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
@@ -459,6 +494,11 @@ class ErrorLogCard extends LitElement {
 
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
+
+    if (this._logArriving && this._ansiToHtmlElement) {
+      this._logArriving = false;
+      fadeInArrival(this._ansiToHtmlElement);
+    }
 
     if (this._newLogsIndicator && this._scrolledToBottomController.value) {
       this._newLogsIndicator = false;
@@ -526,7 +566,7 @@ class ErrorLogCard extends LitElement {
 
     if (
       (!this.provider || this.provider === "core") &&
-      getCoreLogFileDownloadUnavailableReason(this._config)
+      getCoreLogFileDownloadUnavailableReason(this._config.config)
     ) {
       return;
     }
@@ -543,13 +583,13 @@ class ErrorLogCard extends LitElement {
       const downloadUrl =
         this.provider && this.provider !== "core"
           ? getHassioLogDownloadUrl(this.provider)
-          : getErrorLogDownloadUrl(this._config);
+          : getErrorLogDownloadUrl(this._config.config);
       const logFileName =
         this.provider && this.provider !== "core"
           ? `${this.provider}_${timeString}.log`
           : `home-assistant_${timeString}.log`;
 
-      const signedUrl = await getSignedPath(this._api, downloadUrl);
+      const signedUrl = await getSignedPath(this._api.callWS, downloadUrl);
       fileDownload(signedUrl.path, logFileName);
     }
   }
@@ -579,7 +619,7 @@ class ErrorLogCard extends LitElement {
 
     if (
       (!this.provider || this.provider === "core") &&
-      getCoreLogFileDownloadUnavailableReason(this._config)
+      getCoreLogFileDownloadUnavailableReason(this._config.config)
     ) {
       this._loadingState = "loaded";
       return;
@@ -678,8 +718,18 @@ class ErrorLogCard extends LitElement {
             }
 
             if (lines.length) {
+              const hadLines = this._ansiToHtmlElement?.hasLines;
               this._ansiToHtmlElement?.parseLinesToColoredPre(lines);
               this._numberOfLines += lines.length;
+
+              // A stream's first lines take the place of what showed while it
+              // opened, so they fade in as they're written. Later chunks, and
+              // lines kept through a reconnect, show as they are.
+              if (!hadLines && this._ansiToHtmlElement) {
+                fadeInArrival(this._ansiToHtmlElement);
+                // Faded in here, so not again once the state says loaded
+                this._awaitingLog = false;
+              }
 
               if (this._loadingState === "empty") {
                 // delay to avoid loading older logs immediately
@@ -749,6 +799,8 @@ class ErrorLogCard extends LitElement {
     // The backlog is sent again on every subscription
     this._integrationLines = [];
     this._ansiToHtmlElement?.clear();
+    // Show the skeleton again now the retained lines are gone
+    this.requestUpdate();
 
     // Each subscription starts with the integration's backlog, which are
     // merged in time order with the lines sent meanwhile once all arrived.
@@ -1034,6 +1086,7 @@ class ErrorLogCard extends LitElement {
 
   static styles: CSSResultGroup = css`
     ${haStyleScrollbar}
+    ${skeletonArrivalStyles}
 
     :host {
       direction: var(--direction);
@@ -1106,6 +1159,14 @@ class ErrorLogCard extends LitElement {
       overflow-wrap: break-word;
     }
 
+    ha-skeleton-log {
+      --ha-skeleton-log-padding: var(--ha-space-4);
+    }
+
+    ha-skeleton-log[lines] {
+      --ha-skeleton-log-padding: var(--ha-space-2) 0;
+    }
+
     .error-log > div:hover {
       background-color: var(--secondary-background-color);
     }
@@ -1129,13 +1190,6 @@ class ErrorLogCard extends LitElement {
 
     .warning {
       color: var(--warning-color);
-    }
-
-    .loading-old {
-      display: flex;
-      width: 100%;
-      justify-content: center;
-      padding: 16px;
     }
 
     ha-assist-chip {

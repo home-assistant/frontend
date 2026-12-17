@@ -1,5 +1,4 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -11,11 +10,10 @@ import {
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import { stringCompare } from "../common/string/compare";
-import type { LocalizeFunc } from "../common/translations/localize";
 import { deepEqual } from "../common/util/deep-equal";
 import {
   apiContext,
@@ -23,28 +21,21 @@ import {
   internationalizationContext,
   statesContext,
 } from "../data/context";
+import type { ListFilterValue } from "../data/data_table_filters";
+import {
+  hasFilterSelection,
+  listFilterCount,
+  listFilterValue,
+} from "../data/data_table_filters";
 import type { RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
-import { haStyleScrollbar } from "../resources/styles";
-import { loadVirtualizer } from "../resources/virtualizer";
-import "./ha-check-list-item";
 import "./ha-expansion-panel";
-import "./ha-list";
+import "./ha-filter-list";
+import type { FilterListItem } from "./ha-filter-list";
 import "./ha-state-icon";
-import "./input/ha-input-search";
-import type { HaInputSearch } from "./input/ha-input-search";
-
-interface EntityItem {
-  stateObj: HassEntity;
-  name: string;
-}
 
 @customElement("ha-filter-entities")
 export class HaFilterEntities extends LitElement {
-  @state()
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
-
   @consume({ context: statesContext, subscribe: true })
   @state()
   private _states!: ContextType<typeof statesContext>;
@@ -60,7 +51,8 @@ export class HaFilterEntities extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  @property({ attribute: false }) public value?: string[];
+  // A plain list of entity ids is sent while patterns are off
+  @property({ attribute: false }) public value?: string[] | ListFilterValue;
 
   @property() public type?: keyof RelatedResult;
 
@@ -68,7 +60,11 @@ export class HaFilterEntities extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
 
-  @state() private _filter?: string;
+  /** Lets free text be picked too, which sends a list filter value */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
+
+  @state() private _search = "";
 
   private _content = createRef<HTMLElement>();
 
@@ -76,12 +72,18 @@ export class HaFilterEntities extends LitElement {
 
   private _relatedRequestId = 0;
 
+  public connectedCallback() {
+    super.connectedCallback();
+
+    // The config pages are cached, so an item may have been edited while this
+    // filter was not on screen
+    if (this.hasUpdated && hasFilterSelection(this.value)) {
+      this._findRelated();
+    }
+  }
+
   public willUpdate(properties: PropertyValues<this>) {
     super.willUpdate(properties);
-
-    if (!this.hasUpdated) {
-      loadVirtualizer();
-    }
 
     if (
       properties.has("value") &&
@@ -92,6 +94,7 @@ export class HaFilterEntities extends LitElement {
   }
 
   protected render() {
+    const count = listFilterCount(listFilterValue(this.value));
     return html`
       <ha-expansion-panel
         left-chevron
@@ -99,12 +102,15 @@ export class HaFilterEntities extends LitElement {
         @expanded-changed=${this._expandedChanged}
       >
         <div slot="header" class="header">
-          ${this._localize("ui.panel.config.entities.caption")}
+          ${this._i18n.localize("ui.panel.config.entities.caption")}
           ${
-            this.value?.length
-              ? html`<div class="badge">${this.value?.length}</div>
+            count
+              ? html`<div class="badge">${count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
+                    .label=${this._i18n.localize(
+                      "ui.components.subpage-data-table.clear_filter"
+                    )}
                     @click=${this._clearFilter}
                   ></ha-icon-button>`
               : nothing
@@ -115,29 +121,21 @@ export class HaFilterEntities extends LitElement {
         this._panel.showContent
           ? html`
               <div class="content" ${ref(this._content)}>
-                <ha-input-search
-                  appearance="outlined"
-                  .value=${this._filter}
-                  @input=${this._handleSearchChange}
-                >
-                </ha-input-search>
-                <ha-list class="ha-scrollbar" multi>
-                  <lit-virtualizer
-                    .items=${this._entities(
-                      this._states,
-                      this._formatters,
-                      this.type,
-                      this._filter || "",
-                      this._i18n.locale.language,
-                      this.value
-                    )}
-                    .keyFunction=${this._keyFunction}
-                    .renderItem=${this._renderItem}
-                    @click=${this._handleItemClick}
-                    @keydown=${this._handleItemKeydown}
-                  >
-                  </lit-virtualizer>
-                </ha-list>
+                <ha-filter-list
+                  virtualized
+                  .items=${this._entities(
+                    this._states,
+                    this._formatters,
+                    this.type,
+                    this._i18n.locale.language
+                  )}
+                  .value=${listFilterValue(this.value)}
+                  .label=${this._i18n.localize("ui.panel.config.entities.caption")}
+                  .search=${this._search}
+                  .allowPatterns=${this.allowPatterns}
+                  @filter-list-search-changed=${this._searchChanged}
+                  @filter-list-value-changed=${this._valueChanged}
+                ></ha-filter-list>
               </div>
             `
           : nothing
@@ -145,52 +143,17 @@ export class HaFilterEntities extends LitElement {
     `;
   }
 
-  private _keyFunction = (item?: EntityItem) => item?.stateObj.entity_id;
-
-  private _renderItem = (item?: EntityItem) =>
-    !item
-      ? nothing
-      : html`<ha-check-list-item
-          tabindex="0"
-          .value=${item.stateObj.entity_id}
-          .selected=${this.value?.includes(item.stateObj.entity_id) ?? false}
-          graphic="icon"
-        >
-          <ha-state-icon
-            slot="graphic"
-            .stateObj=${item.stateObj}
-          ></ha-state-icon>
-          ${item.name}
-        </ha-check-list-item>`;
-
-  private _handleItemKeydown(ev: KeyboardEvent) {
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      this._handleItemClick(ev);
-    }
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._search = ev.detail.search;
   }
 
-  private _handleItemClick(ev) {
-    const listItem = ev.target.closest("ha-check-list-item");
-    const value = listItem?.value;
-    if (!value) {
-      return;
-    }
-    if (this.value?.includes(value)) {
-      this.value = this.value?.filter((val) => val !== value);
-    } else {
-      this.value = [...(this.value || []), value];
-    }
-    listItem.selected = this.value?.includes(value);
+  private _valueChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    const value = ev.detail.value;
+    this.value = this.allowPatterns ? value : (value.ids ?? []);
   }
 
   private _expandedChanged(ev) {
     this.expanded = ev.detail.expanded;
-  }
-
-  private _handleSearchChange(ev: InputEvent) {
-    const target = ev.target as HaInputSearch;
-    this._filter = (target.value ?? "").toLowerCase();
   }
 
   private _entities = memoizeOne(
@@ -198,40 +161,38 @@ export class HaFilterEntities extends LitElement {
       states: ContextType<typeof statesContext>,
       formatters: ContextType<typeof formattersContext>,
       type: this["type"],
-      filter: string,
-      language: string | undefined,
-      _value
-    ): EntityItem[] =>
+      language: string | undefined
+    ): FilterListItem[] =>
       Object.values(states)
         .filter((stateObj) => !type || computeStateDomain(stateObj) !== type)
         .map((stateObj) => ({
-          stateObj,
-          name: formatters.formatEntityName(stateObj),
+          value: stateObj.entity_id,
+          label: formatters.formatEntityName(stateObj),
+          keywords: [stateObj.entity_id],
+          icon: html`<ha-state-icon
+            slot="start"
+            .stateObj=${stateObj}
+          ></ha-state-icon>`,
         }))
-        .filter(
-          (item) =>
-            !filter ||
-            item.stateObj.entity_id.toLowerCase().includes(filter) ||
-            item.name.toLowerCase().includes(filter)
-        )
-        .sort((a, b) => stringCompare(a.name, b.name, language))
+        .sort((a, b) => stringCompare(a.label, b.label, language))
   );
 
   private async _findRelated() {
     const requestId = ++this._relatedRequestId;
     const relatedPromises: Promise<RelatedResult>[] = [];
+    const value = listFilterValue(this.value);
 
-    if (!this.value?.length) {
-      this.value = [];
+    if (!hasFilterSelection(value)) {
+      this.value = this.allowPatterns ? undefined : [];
       fireEvent(this, "data-table-filter-changed", {
-        value: [],
+        value: this.allowPatterns ? undefined : [],
         items: undefined,
       });
       return;
     }
 
-    for (const entityId of this.value) {
-      if (this.type) {
+    if (this.type) {
+      for (const entityId of value?.ids ?? []) {
         relatedPromises.push(findRelated(this._api, "entity", entityId));
       }
     }
@@ -251,7 +212,7 @@ export class HaFilterEntities extends LitElement {
     }
 
     fireEvent(this, "data-table-filter-changed", {
-      value: this.value,
+      value: this.allowPatterns ? value : this.value,
       items: this.type ? items : undefined,
     });
   }
@@ -267,13 +228,8 @@ export class HaFilterEntities extends LitElement {
 
   static get styles(): CSSResultGroup {
     return [
-      haStyleScrollbar,
       filterPanelStyles,
       css`
-        ha-list {
-          flex: 1;
-          min-height: 0;
-        }
         .header {
           display: flex;
           align-items: center;
@@ -297,14 +253,6 @@ export class HaFilterEntities extends LitElement {
           text-align: center;
           padding: 0px 2px;
           color: var(--text-primary-color);
-        }
-        ha-check-list-item {
-          --mdc-list-item-graphic-margin: 16px;
-          width: 100%;
-        }
-        ha-input-search {
-          display: block;
-          padding: var(--ha-space-1) var(--ha-space-2) 0;
         }
       `,
     ];

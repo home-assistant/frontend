@@ -1,10 +1,12 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
-import { formatNumber } from "../common/number/format_number";
+import {
+  formatNumber,
+  formatNumberWithUnit,
+} from "../common/number/format_number";
 import {
   configContext,
   formattersContext,
@@ -12,11 +14,7 @@ import {
 } from "../data/context";
 import type { FrontendLocaleData } from "../data/translation";
 import { haStyle } from "../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantInternationalization,
-} from "../types";
+import type { HomeAssistantConfig, HomeAssistantFormatters } from "../types";
 
 @customElement("ha-water_heater-state")
 export class HaWaterHeaterState extends LitElement {
@@ -25,9 +23,10 @@ export class HaWaterHeaterState extends LitElement {
   private _formatters?: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
@@ -35,7 +34,7 @@ export class HaWaterHeaterState extends LitElement {
   @consume({ context: configContext, subscribe: true })
   private _hassConfig?: HomeAssistantConfig;
 
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   protected render(): TemplateResult {
     return html`
@@ -51,25 +50,30 @@ export class HaWaterHeaterState extends LitElement {
   private _computeTarget() {
     if (!this._locale || !this._hassConfig || !this.stateObj) return null;
     const stateObj = this.stateObj;
+    const unit = this._hassConfig.config.unit_system.temperature;
     // We're using "!= null" on purpose so that we match both null and undefined.
 
     if (
       stateObj.attributes.target_temp_low != null &&
       stateObj.attributes.target_temp_high != null
     ) {
-      return `${formatNumber(
+      const low = formatNumber(
         stateObj.attributes.target_temp_low,
         this._locale
-      )} – ${formatNumber(
+      );
+      const high = formatNumberWithUnit(
         stateObj.attributes.target_temp_high,
+        unit,
         this._locale
-      )} ${this._hassConfig.config.unit_system.temperature}`;
+      );
+      return `${low} – ${high}`;
     }
     if (stateObj.attributes.temperature != null) {
-      return `${formatNumber(
+      return formatNumberWithUnit(
         stateObj.attributes.temperature,
+        unit,
         this._locale
-      )} ${this._hassConfig.config.unit_system.temperature}`;
+      );
     }
 
     return "";

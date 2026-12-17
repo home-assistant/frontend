@@ -1,13 +1,16 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
-import { formatNumber } from "../../../../common/number/format_number";
+import {
+  formatNumber,
+  formatNumberWithUnit,
+} from "../../../../common/number/format_number";
 import "../../../../components/chart/ha-chart-base";
 import "../../../../components/ha-card";
 import {
@@ -32,7 +35,6 @@ import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -81,14 +83,22 @@ export class HuiEnergySolarGraphCard
 
   @state() private _total?: number;
 
+  @state() private _data?: {
+    energyData: EnergyData;
+    forecasts: EnergySolarForecasts | undefined;
+  };
+
+  private _forecastsRequest = 0;
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -96,7 +106,7 @@ export class HuiEnergySolarGraphCard
   private _api!: HomeAssistantApi;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -108,7 +118,8 @@ export class HuiEnergySolarGraphCard
     super();
     new EnergyCollectionController(this, {
       config: () => this._config,
-      onData: (data) => this._getStatistics(data),
+      onData: (data) => this._fetchForecasts(data),
+      loading: () => !this._data,
     });
   }
 
@@ -123,10 +134,20 @@ export class HuiEnergySolarGraphCard
     this._config = config;
   }
 
+  protected willUpdate(changedProps: PropertyValues) {
+    if (changedProps.has("_config") || changedProps.has("_data")) {
+      this._processStatistics();
+    }
+  }
+
   protected render() {
     if (!this._config) {
       return nothing;
     }
+
+    const formattedTotal = this._total
+      ? formatNumberWithUnit(this._total, "kWh", this._i18n.locale)
+      : undefined;
 
     return html`
       <ha-card>
@@ -139,7 +160,7 @@ export class HuiEnergySolarGraphCard
                     ? html`<hui-energy-graph-chip
                         .tooltip=${this._formatTotal(this._total)}
                       >
-                        ${formatNumber(this._total, this._i18n.locale)} kWh
+                        ${formattedTotal}
                       </hui-energy-graph-chip>`
                     : nothing
                 }
@@ -163,9 +184,10 @@ export class HuiEnergySolarGraphCard
               this._yAxisFractionDigits
             )}
             chart-type="bar"
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
-            !this._chartData.length
+            this._data && !this._chartData.length
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)
@@ -214,11 +236,18 @@ export class HuiEnergySolarGraphCard
       )
   );
 
-  private async _getStatistics(energyData: EnergyData): Promise<void> {
+  private async _fetchForecasts(energyData: EnergyData): Promise<void> {
+    const request = ++this._forecastsRequest;
     const solarSources: SolarSourceTypeEnergyPreference[] =
       energyData.prefs.energy_sources.filter(
         (source) => source.type === "solar"
       ) as SolarSourceTypeEnergyPreference[];
+
+    // A settings-only re-publish keeps the same statistics and forecasts
+    if (this._data && energyData.stats === this._data.energyData.stats) {
+      this._data = { energyData, forecasts: this._data.forecasts };
+      return;
+    }
 
     let forecasts: EnergySolarForecasts | undefined;
     if (
@@ -231,6 +260,17 @@ export class HuiEnergySolarGraphCard
       }
     }
 
+    if (request === this._forecastsRequest) {
+      this._data = { energyData, forecasts };
+    }
+  }
+
+  private _processStatistics() {
+    if (!this._config || !this._data) {
+      return;
+    }
+    const { energyData, forecasts } = this._data;
+
     const result = generateEnergySolarGraphData({
       localize: this._i18n.localize,
       states: this._states,
@@ -240,6 +280,8 @@ export class HuiEnergySolarGraphCard
       forecasts,
       computedStyles: getComputedStyle(this),
       now: endOfToday(),
+      combineSources:
+        this._config.combine_sources ?? energyData.combineSources ?? false,
     });
 
     this._start = result.start;

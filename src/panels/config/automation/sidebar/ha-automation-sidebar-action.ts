@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiCheckboxBlankOutline,
@@ -11,17 +12,24 @@ import {
   mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
-  mdiRenameBox,
+  mdiRename,
   mdiStopCircleOutline,
+  mdiSwapHorizontal,
 } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
+import { consume } from "../../../../common/decorators/consume";
+import { servicesContext } from "../../../../data/context";
 import { STRINGS_SEPARATOR_DOT } from "../../../../common/const";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { handleStructError } from "../../../../common/structs/handle-errors";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import {
@@ -38,7 +46,6 @@ import type {
   RepeatAction,
   ServiceAction,
 } from "../../../../data/script";
-import type { HomeAssistant } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import type HaAutomationConditionEditor from "../action/ha-automation-action-editor";
 import { getRepeatType } from "../action/types/ha-automation-action-repeat";
@@ -51,7 +58,11 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-action")
 export default class HaAutomationSidebarAction extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
 
   @property({ attribute: false }) public config!: ActionSidebarConfig;
 
@@ -65,8 +76,8 @@ export default class HaAutomationSidebarAction extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ type: Number, attribute: "sidebar-key" })
-  public sidebarKey?: number;
+  @property({ attribute: "sidebar-key" })
+  public sidebarKey?: string;
 
   @state() private _warnings?: string[];
 
@@ -103,12 +114,12 @@ export default class HaAutomationSidebarAction extends LitElement {
 
     const isBuildingBlock = ACTION_BUILDING_BLOCKS.includes(type || "");
 
-    const subtitle = this.hass.localize(
+    const subtitle = this._localize(
       "ui.panel.config.automation.editor.actions.action"
     );
 
     let title =
-      this.hass.localize(
+      this._localize(
         `ui.panel.config.automation.editor.actions.type.${type}.label` as LocalizeKeys
       ) || type;
 
@@ -119,11 +130,11 @@ export default class HaAutomationSidebarAction extends LitElement {
       );
 
       const serviceName =
-        this.hass.localize(
+        this._localize(
           `component.${domain}.services.${service}.name`,
-          this.hass.services[domain]?.[service]?.description_placeholders
+          this._services[domain]?.[service]?.description_placeholders
         ) ||
-        this.hass.services[domain]?.[service]?.name ||
+        this._services[domain]?.[service]?.name ||
         title;
 
       const manifest = this.manifests?.[domain];
@@ -134,36 +145,43 @@ export default class HaAutomationSidebarAction extends LitElement {
         !manifest.is_built_in;
 
       title = showDomainPrefix
-        ? `${domainToName(this.hass.localize, domain)}: ${serviceName}`
+        ? `${domainToName(this._localize, domain)}: ${serviceName}`
         : serviceName;
     }
 
     const description = isBuildingBlock
-      ? this.hass.localize(
+      ? this._localize(
           `ui.panel.config.automation.editor.actions.type.${type}.description.picker` as LocalizeKeys
         )
       : "";
 
+    const alias = actionConfig.alias;
+    const subtitleText = alias
+      ? this._localize("ui.panel.config.automation.editor.sidebar_subtitle", {
+          name: title,
+          type: subtitle,
+        })
+      : subtitle;
+
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .yamlMode=${this.yamlMode}
       .warnings=${this._warnings}
       .narrow=${this.narrow}
       @wa-select=${this._handleDropdownSelect}
     >
-      <span slot="title">${title}</span>
+      <span slot="title">${alias || title}</span>
       <span slot="subtitle"
-        >${subtitle}${
+        >${subtitleText}${
           rowDisabled
-            ? html` (${this.hass.localize(
+            ? html` (${this._localize(
                 "ui.panel.config.automation.editor.actions.disabled"
               )})`
             : ""
         }${
           type !== "condition" &&
           (this.config.config.action as NonConditionAction).continue_on_error
-            ? `${STRINGS_SEPARATOR_DOT}${this.hass.localize(
+            ? `${STRINGS_SEPARATOR_DOT}${this._localize(
                 "ui.panel.config.automation.editor.actions.continue_on_error"
               )}`
             : nothing
@@ -173,27 +191,42 @@ export default class HaAutomationSidebarAction extends LitElement {
       <ha-dropdown-item slot="menu-items" value="run">
         <ha-svg-icon slot="icon" .path=${mdiPlay}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize("ui.panel.config.automation.editor.actions.run")}
+          ${this._localize("ui.panel.config.automation.editor.actions.run")}
           <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
         </div>
       </ha-dropdown-item>
+      ${
+        this.config.replace
+          ? html`<ha-dropdown-item
+              slot="menu-items"
+              value="replace"
+              .disabled=${this.disabled}
+            >
+              <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
+              <div class="overflow-label">
+                ${this._localize(
+                  "ui.panel.config.automation.editor.actions.replace"
+                )}
+                <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
+              </div>
+            </ha-dropdown-item>`
+          : nothing
+      }
       <ha-dropdown-item
         slot="menu-items"
         value="rename"
         .disabled=${this.disabled}
       >
-        <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
+        <ha-svg-icon slot="icon" .path=${mdiRename}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
-            "ui.panel.config.automation.editor.triggers.rename"
-          )}
+          ${this._localize("ui.panel.config.automation.editor.triggers.rename")}
           <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
         </div>
       </ha-dropdown-item>
       <ha-dropdown-item slot="menu-items" value="edit_note">
         <ha-svg-icon slot="icon" .path=${mdiCommentEditOutline}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.automation.editor.note.${this.config.config.action.note ? "edit" : "add"}`
           )}
           <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
@@ -211,7 +244,7 @@ export default class HaAutomationSidebarAction extends LitElement {
           .path=${mdiPlusCircleMultipleOutline}
         ></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.automation.editor.actions.duplicate"
           )}
           <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
@@ -220,13 +253,11 @@ export default class HaAutomationSidebarAction extends LitElement {
       <ha-dropdown-item slot="menu-items" value="copy">
         <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
-            "ui.panel.config.automation.editor.triggers.copy"
-          )}
+          ${this._localize("ui.panel.config.automation.editor.triggers.copy")}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span>C</span>
                 </span>`
@@ -241,13 +272,11 @@ export default class HaAutomationSidebarAction extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${mdiContentCut}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
-            "ui.panel.config.automation.editor.triggers.cut"
-          )}
+          ${this._localize("ui.panel.config.automation.editor.triggers.cut")}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span>X</span>
                 </span>`
@@ -265,13 +294,13 @@ export default class HaAutomationSidebarAction extends LitElement {
               >
                 <ha-svg-icon slot="icon" .path=${mdiContentPaste}></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.automation.editor.actions.paste"
                   )}
                   ${
                     !this.narrow
                       ? html`<span class="shortcut">
-                          <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                          <span>${renderCtrlOrCmd(this._localize)}</span>
                           <span>+</span>
                           <span>V</span>
                         </span>`
@@ -285,14 +314,24 @@ export default class HaAutomationSidebarAction extends LitElement {
       <ha-dropdown-item
         slot="menu-items"
         value="toggle_yaml_mode"
-        .disabled=${!this.config.uiSupported || !!this._warnings}
+        .disabled=${!this.canToggleYamlMode}
       >
         <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.automation.editor.edit_${!this.yamlMode ? "yaml" : "ui"}`
           )}
-          <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
+          ${
+            !this.narrow
+              ? html`<span class="shortcut">
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
+                  <span>+</span>
+                  <span>Shift</span>
+                  <span>+</span>
+                  <span>Y</span>
+                </span>`
+              : nothing
+          }
         </div>
       </ha-dropdown-item>
 
@@ -307,7 +346,7 @@ export default class HaAutomationSidebarAction extends LitElement {
           .path=${rowDisabled ? mdiPlayCircleOutline : mdiStopCircleOutline}
         ></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.automation.editor.actions.${rowDisabled ? "enable" : "disable"}`
           )}
           <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
@@ -330,7 +369,7 @@ export default class HaAutomationSidebarAction extends LitElement {
                   }
                 ></ha-svg-icon>
                 <div class="overflow-label">
-                  ${this.hass.localize(
+                  ${this._localize(
                     `ui.panel.config.automation.editor.actions.continue_on_error`
                   )}
                   <span
@@ -349,16 +388,14 @@ export default class HaAutomationSidebarAction extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
-            "ui.panel.config.automation.editor.actions.delete"
-          )}
+          ${this._localize("ui.panel.config.automation.editor.actions.delete")}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span
-                    >${this.hass.localize(
+                    >${this._localize(
                       "ui.panel.config.automation.editor.del"
                     )}</span
                   >
@@ -374,7 +411,6 @@ export default class HaAutomationSidebarAction extends LitElement {
               this.sidebarKey,
               html`<ha-automation-action-editor
                 class="sidebar-editor"
-                .hass=${this.hass}
                 .action=${actionConfig}
                 .yamlMode=${this.yamlMode}
                 .uiSupported=${this.config.uiSupported}
@@ -399,7 +435,7 @@ export default class HaAutomationSidebarAction extends LitElement {
   }
 
   private _handleUiModeNotAvailable(ev: CustomEvent) {
-    this._warnings = handleStructError(this.hass.localize, ev.detail).warnings;
+    this._warnings = handleStructError(this._localize, ev.detail).warnings;
     if (!this.yamlMode) {
       this.yamlMode = true;
     }
@@ -438,15 +474,28 @@ export default class HaAutomationSidebarAction extends LitElement {
       return undefined;
     }
     return getUiSupportWarnings(
-      this.hass.localize,
+      this._localize,
       `ha-automation-action-${type}`,
       action
     );
   }
 
-  private _toggleYamlMode = () => {
+  public get canToggleYamlMode(): boolean {
+    return this.config.uiSupported && !this._warnings;
+  }
+
+  public toggleYamlMode() {
+    if (!this.canToggleYamlMode) {
+      return;
+    }
     fireEvent(this, "toggle-yaml-mode", { yamlMode: !this.yamlMode });
-  };
+  }
+
+  public async focusYamlEditor() {
+    await this.updateComplete;
+    await this.editor?.updateComplete;
+    this.editor?.yamlEditor?.focus();
+  }
 
   private _handleDropdownSelect(ev: HaDropdownSelectEvent) {
     const action = ev.detail?.item?.value;
@@ -456,6 +505,9 @@ export default class HaAutomationSidebarAction extends LitElement {
     }
 
     switch (action) {
+      case "replace":
+        this.config.replace?.();
+        break;
       case "rename":
         this.config.rename();
         break;
@@ -478,7 +530,7 @@ export default class HaAutomationSidebarAction extends LitElement {
         this.config.paste();
         break;
       case "toggle_yaml_mode":
-        this._toggleYamlMode();
+        this.toggleYamlMode();
         break;
       case "disable":
         this.config.disable();

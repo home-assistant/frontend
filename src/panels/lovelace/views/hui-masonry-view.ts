@@ -2,18 +2,22 @@ import { mdiPlus } from "@mdi/js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { nextRender } from "../../../common/util/render-status";
 import "../../../components/ha-button";
 import "../../../components/ha-svg-icon";
+import { uiContext } from "../../../data/context";
 import type { LovelaceViewElement } from "../../../data/lovelace";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantUI } from "../../../types";
 import type { HuiBadge } from "../badges/hui-badge";
 import "../badges/hui-view-badges";
 import type { HuiCard } from "../cards/hui-card";
 import { computeCardSize } from "../common/compute-card-size";
-import type { LovelacePath } from "../editor/lovelace-path";
 import type { Lovelace } from "../types";
 
 // Find column with < 5 size, else smallest column
@@ -36,13 +40,11 @@ const getColumnIndex = (columnSizes: number[], size: number) => {
 
 @customElement("hui-masonry-view")
 export class MasonryView extends LitElement implements LovelaceViewElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ attribute: false }) public path?: LovelacePath;
+  @property({ attribute: false }) public path?: ConfigPath;
 
   @property({ attribute: false }) public isStrategy = false;
 
@@ -52,7 +54,19 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
 
   @state() private _columns?: number;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ dockedSidebar }) => dockedSidebar,
+  })
+  private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
+
   private _createColumnsIteration = 0;
+
+  private _renderedColumns?: number;
 
   private _mqls?: MediaQueryList[];
 
@@ -82,23 +96,22 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
   public setConfig(_config: LovelaceViewConfig): void {}
 
   protected render(): TemplateResult {
+    const editMode = Boolean(this.lovelace?.editMode) && !this.isStrategy;
     return html`
       <hui-view-badges
         .badges=${this.badges}
         .lovelace=${this.lovelace}
+        .editMode=${editMode}
         .path=${[...this.path!, "badges"]}
         show-add-label
       ></hui-view-badges>
-      <div
-        id="columns"
-        class=${this.lovelace?.editMode ? "edit-mode" : ""}
-      ></div>
+      <div id="columns" class=${editMode ? "edit-mode" : ""}></div>
       ${
-        this.lovelace?.editMode
+        editMode
           ? html`
               <ha-button size="l" @click=${this._addCard}>
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                ${this.hass!.localize("ui.panel.lovelace.editor.edit_card.add")}
+                ${this._localize("ui.panel.lovelace.editor.edit_card.add")}
               </ha-button>
             `
           : ""
@@ -124,24 +137,17 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     return this._mqls!;
   }
 
-  public willUpdate(changedProperties: PropertyValues<this>) {
+  public willUpdate(changedProperties: PropertyValues) {
     super.willUpdate(changedProperties);
 
     if (this.lovelace?.editMode) {
       import("./default-view-editable");
     }
 
-    if (changedProperties.has("hass")) {
-      const oldHass = changedProperties.get("hass") as
-        HomeAssistant | undefined;
-
-      if (this.hass!.dockedSidebar !== oldHass?.dockedSidebar) {
-        this._updateColumns();
-        return;
-      }
-    }
-
-    if (changedProperties.has("narrow")) {
+    if (
+      changedProperties.has("_dockedSidebar") ||
+      changedProperties.has("narrow")
+    ) {
       this._updateColumns();
       return;
     }
@@ -164,23 +170,6 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     fireEvent(this, "ll-create-card", { path: [...this.path!, "cards"] });
   }
 
-  private _createRootElement(columns: HTMLDivElement[]) {
-    const root = this.shadowRoot!.getElementById("columns") as HTMLDivElement;
-
-    // Remove old columns
-    while (root.lastChild) {
-      root.removeChild(root.lastChild);
-    }
-
-    columns.forEach((column) => {
-      root.appendChild(column);
-    });
-    if (this.cards.length === 0 || columns.some((column) => column.lastChild)) {
-      this._resolveInitialRender?.();
-      this._resolveInitialRender = undefined;
-    }
-  }
-
   private async _createColumns() {
     if (!this._columns) {
       return;
@@ -189,23 +178,58 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     this._createColumnsIteration++;
     const iteration = this._createColumnsIteration;
 
+    await this.updateComplete;
+    if (iteration !== this._createColumnsIteration) {
+      return;
+    }
+
+    const root = this.shadowRoot!.getElementById("columns") as HTMLDivElement;
+
+    // Remove old columns, unless only card sizes changed. Then the columns are
+    // reused, so cards that keep their place are not removed from the DOM.
+    if (this.lovelace!.editMode || this._columns !== this._renderedColumns) {
+      while (root.lastChild) {
+        root.removeChild(root.lastChild);
+      }
+      // Keep all columns at full width until every card is placed
+      root.classList.add("placing");
+    }
+    this._renderedColumns = this._columns;
+
+    // Remove cards that are no longer in the view, and edit mode wrappers
+    const cards = new Set<Element>(this.cards);
+    for (const column of root.children) {
+      for (const child of Array.from(column.children)) {
+        if (!cards.has(child)) {
+          child.remove();
+        }
+      }
+    }
+
     // Track the total height of cards in a columns
     const columnSizes: number[] = [];
     const columnElements: HTMLDivElement[] = [];
+    // Track the number of cards placed in a column
+    const columnCardCounts: number[] = [];
     // Add columns to DOM, limit number of columns to the number of cards
     for (let i = 0; i < Math.min(this._columns, this.cards.length); i++) {
-      const columnEl = document.createElement("div");
-      columnEl.classList.add("column");
+      let columnEl = root.children[i] as HTMLDivElement | undefined;
+      if (!columnEl) {
+        columnEl = document.createElement("div");
+        columnEl.classList.add("column");
+        root.appendChild(columnEl);
+      }
       columnSizes.push(0);
       columnElements.push(columnEl);
+      columnCardCounts.push(0);
     }
 
-    if (!this.hasUpdated) {
-      this.updateComplete.then(() => {
-        this._createRootElement(columnElements);
-      });
-    } else {
-      this._createRootElement(columnElements);
+    if (
+      this.cards.length === 0 ||
+      columnElements.some((column) => column.lastChild)
+    ) {
+      this._resolveInitialRender?.();
+      this._resolveInitialRender = undefined;
     }
 
     let tillNextRender: Promise<unknown> | undefined;
@@ -241,10 +265,12 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
         return;
       }
       // Calculate in which column the card should go based on the size and the cards already in there
+      const columnIndex = getColumnIndex(columnSizes, cardSize as number);
       this._addCardToColumn(
-        columnElements[getColumnIndex(columnSizes, cardSize as number)],
+        columnElements[columnIndex],
         index,
-        this.lovelace!.editMode
+        this.lovelace!.editMode,
+        columnCardCounts[columnIndex]++
       );
       if (columnElements.some((column) => column.isConnected)) {
         this._resolveInitialRender?.();
@@ -253,21 +279,25 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     }
 
     // Remove empty columns
-    columnElements.forEach((column) => {
+    Array.from(root.children).forEach((column) => {
       if (!column.lastChild) {
-        column.parentElement!.removeChild(column);
+        root.removeChild(column);
       }
     });
+    root.classList.remove("placing");
   }
 
-  private _addCardToColumn(columnEl, index, preview) {
+  private _addCardToColumn(columnEl, index, preview, position) {
     const card: HuiCard = this.cards[index];
     if (!preview || this.isStrategy) {
       card.preview = false;
-      columnEl.appendChild(card);
+      // Only move the card when it is not already in place
+      const before = columnEl.children[position] ?? null;
+      if (before !== card) {
+        columnEl.insertBefore(card, before);
+      }
     } else {
       const wrapper = document.createElement("hui-card-options");
-      wrapper.hass = this.hass;
       wrapper.lovelace = this.lovelace;
       wrapper.path = [...this.path!, "cards", index];
       card.preview = true;
@@ -284,8 +314,7 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     // Do -1 column if the menu is docked and open
     const newColumns = Math.max(
       1,
-      matchColumns -
-        Number(!this.narrow && this.hass!.dockedSidebar === "docked")
+      matchColumns - Number(!this.narrow && this._dockedSidebar === "docked")
     );
     if (newColumns === this._columns) {
       return;
@@ -331,6 +360,10 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
 
     .column:not(:has(> *:not([hidden]))) {
       flex-grow: 0;
+    }
+
+    #columns.placing > .column {
+      flex-grow: 1;
     }
 
     .column > *:not([hidden]) {

@@ -1,23 +1,29 @@
 import { mdiChartBox, mdiChevronDown, mdiChevronUp } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
+import { LegendFitController } from "../../../common/controllers/legend-fit-controller";
 import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { getGraphColorByIndex } from "../../../common/color/colors";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { normalizeValueBySIPrefix } from "../../../common/number/normalize-by-si-prefix";
 import type { LocalizeFunc } from "../../../common/translations/localize";
-import { MobileAwareMixin } from "../../../mixins/mobile-aware-mixin";
 import type { EntityNameItem } from "../../../common/entity/compute_entity_name_display";
 import "../../../components/chips/ha-assist-chip";
 import "../../../components/ha-card";
@@ -30,12 +36,7 @@ import {
   uiContext,
 } from "../../../data/context";
 import type { Themes } from "../../../data/ws-themes";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import { processConfigEntities } from "../common/process-config-entities";
 import { findEntities } from "../common/find-entities";
@@ -45,9 +46,6 @@ import type {
   LovelaceGridOptions,
 } from "../types";
 import type { DistributionCardConfig, DistributionEntityConfig } from "./types";
-
-const LEGEND_OVERFLOW_LIMIT = 10;
-const LEGEND_OVERFLOW_LIMIT_MOBILE = 6;
 
 interface ProcessedEntity {
   entity: string;
@@ -66,10 +64,7 @@ interface LegendItem {
 }
 
 @customElement("hui-distribution-card")
-export class HuiDistributionCard
-  extends MobileAwareMixin(LitElement)
-  implements LovelaceCard
-{
+export class HuiDistributionCard extends LitElement implements LovelaceCard {
   public static async getConfigElement(): Promise<LovelaceCardEditor> {
     await import("../editor/config-elements/hui-distribution-card-editor");
     return document.createElement("hui-distribution-card-editor");
@@ -84,7 +79,7 @@ export class HuiDistributionCard
     const maxEntities = 3;
 
     // Strategy 1: Try to find power sensors (W, kW) - most common use case
-    const powerFilter = (stateObj: HassEntity): boolean => {
+    const powerFilter = (stateObj: HassEntityState): boolean => {
       const stateValue = Number(stateObj.state);
       const deviceClass = stateObj.attributes.device_class;
       return deviceClass === "power" && !isNaN(stateValue);
@@ -149,7 +144,7 @@ export class HuiDistributionCard
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -158,16 +153,18 @@ export class HuiDistributionCard
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   // @ts-ignore re-render trigger only, its value is never read
   private _themes!: Themes;
@@ -176,8 +173,11 @@ export class HuiDistributionCard
 
   @state() private _expandLegend = false;
 
+  private _legendFit = new LegendFitController(this);
+
   public setConfig(config: DistributionCardConfig): void {
     this._config = config;
+    this._expandLegend = config.expand_legend ?? false;
 
     // Handle empty entities gracefully
     if (!config.entities || config.entities.length === 0) {
@@ -213,7 +213,7 @@ export class HuiDistributionCard
   private _validateDeviceClasses = memoizeOne(
     (
       entityIds: string[],
-      stateObjs: Record<string, HassEntity>,
+      stateObjs: Record<string, HassEntityState>,
       localize: LocalizeFunc
     ): string | null => {
       const domains = new Set<string>();
@@ -388,22 +388,18 @@ export class HuiDistributionCard
 
   private _renderLegend(): TemplateResult {
     const legendItems = this._computeLegendItems();
-    const overflowLimit = this._isMobileSize
-      ? LEGEND_OVERFLOW_LIMIT_MOBILE
-      : LEGEND_OVERFLOW_LIMIT;
+    const fit = this._legendFit.fit ?? legendItems.length;
 
     return html`
-      <ul class="legend">
-        ${legendItems.map((item, index) => {
-          if (!this._expandLegend && index >= overflowLimit) {
-            return nothing;
-          }
-          return html`
+      <ul class="legend" ${this._legendFit.target()}>
+        ${legendItems.map(
+          (item, index) => html`
             <li
               class=${classMap({
                 "legend-item": true,
                 hidden: item.isHidden,
                 disabled: item.isDisabled,
+                overflow: !this._expandLegend && index >= fit,
               })}
               data-entity=${item.entity}
               data-disabled=${item.isDisabled}
@@ -432,12 +428,17 @@ export class HuiDistributionCard
                   : nothing
               }
             </li>
-          `;
-        })}
+          `
+        )}
         ${
-          legendItems.length > overflowLimit
+          legendItems.length
             ? html`
-                <li>
+                <li
+                  class=${classMap({
+                    "legend-more": true,
+                    overflow: fit >= legendItems.length,
+                  })}
+                >
                   <ha-assist-chip
                     @click=${this._toggleExpandLegend}
                     filled
@@ -448,7 +449,7 @@ export class HuiDistributionCard
                           )
                         : `${this._localize(
                             "ui.components.history_charts.expand_legend"
-                          )} (${legendItems.length - overflowLimit})`
+                          )} (${legendItems.length - fit})`
                     }
                   >
                     <ha-svg-icon
@@ -462,6 +463,13 @@ export class HuiDistributionCard
         }
       </ul>
     `;
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_configEntities")) {
+      this._legendFit.refit();
+    }
   }
 
   protected render(): TemplateResult | typeof nothing {
@@ -570,6 +578,7 @@ export class HuiDistributionCard
     }
 
     .legend {
+      position: relative;
       display: flex;
       flex-direction: row;
       flex-wrap: wrap;
@@ -577,6 +586,11 @@ export class HuiDistributionCard
       margin: var(--ha-space-3) 0 0 0;
       padding: 0;
       list-style: none;
+    }
+
+    .legend > .overflow {
+      position: absolute;
+      visibility: hidden;
     }
 
     .legend-item {

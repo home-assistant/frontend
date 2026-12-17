@@ -1,25 +1,19 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 
-interface SelectEntityAttributes extends HassEntityAttributeBase {
+interface SelectEntityAttributes extends HassEntityStateAttributeBase {
   options: string[];
 }
 
-export interface SelectEntity extends HassEntityBase {
+export interface SelectEntity extends HassEntityStateBase {
   attributes: SelectEntityAttributes;
 }
 
 export const setSelectOption = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity: string,
   option: string
-) =>
-  hass.callService(
-    "select",
-    "select_option",
-    { option },
-    { entity_id: entity }
-  );
+) => callService("select", "select_option", { option }, { entity_id: entity });

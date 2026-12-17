@@ -1,4 +1,5 @@
 import { ContextProvider } from "@lit/context";
+import { getEntityStatesStore } from "home-assistant-js-websocket";
 import type { ConditionDescriptions } from "../data/condition";
 import { subscribeConditions } from "../data/condition";
 import {
@@ -9,6 +10,7 @@ import {
   apiContext,
   areasContext,
   authContext,
+  brandsAccessTokenContext,
   conditionDescriptionsContext,
   configContext,
   configEntriesContext,
@@ -17,6 +19,7 @@ import {
   connectionSingleContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   fullEntitiesContext,
@@ -49,7 +52,9 @@ import type {
   HomeAssistant,
   HomeAssistantInternationalization,
 } from "../types";
+import { subscribeBrandsAccessToken } from "../util/brands-url";
 import type { HassBaseEl } from "./hass-base-mixin";
+import { EntityStatesHub } from "./entity-states-hub";
 import { LazyContextProvider } from "./lazy-context-provider";
 import { RelatedContextProvider } from "./related-context-provider";
 
@@ -240,6 +245,10 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     private __relatedContextProvider = new RelatedContextProvider(this);
 
+    private __entityStatesHubProvider = new ContextProvider(this, {
+      context: entityStatesHubContext,
+    });
+
     private __reducedMotionProvider = new ContextProvider(this, {
       context: reducedMotionContext,
       initialValue: false,
@@ -247,11 +256,20 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     private __unsubReducedMotion?: () => void;
 
+    private __brandsAccessTokenProvider = new ContextProvider(this, {
+      context: brandsAccessTokenContext,
+    });
+
+    private __unsubBrandsAccessToken?: () => void;
+
     public connectedCallback() {
       super.connectedCallback();
       this.__unsubReducedMotion = listenMediaQuery(
         "(prefers-reduced-motion: reduce)",
         (matches) => this.__reducedMotionProvider.setValue(matches)
+      );
+      this.__unsubBrandsAccessToken = subscribeBrandsAccessToken((token) =>
+        this.__brandsAccessTokenProvider.setValue(token)
       );
     }
 
@@ -265,6 +283,11 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
       // Provide connection to lazy providers so they can subscribe on demand
       const connection = this.hass!.connection!;
+      this.__entityStatesHubProvider.setValue(
+        new EntityStatesHub(
+          getEntityStatesStore(connection, { batchUpdates: true })
+        )
+      );
       for (const provider of Object.values(this.__lazyContextProviders)) {
         provider.setConnection(connection);
       }
@@ -309,6 +332,8 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
       super.disconnectedCallback();
       this.__unsubReducedMotion?.();
       this.__unsubReducedMotion = undefined;
+      this.__unsubBrandsAccessToken?.();
+      this.__unsubBrandsAccessToken = undefined;
       for (const provider of Object.values(this.__lazyContextProviders)) {
         provider.unsubscribe();
       }

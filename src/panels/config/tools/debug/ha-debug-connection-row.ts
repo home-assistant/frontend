@@ -1,47 +1,57 @@
 import type { TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
-import "../../../../components/item/ha-list-item-base";
-import "../../../../components/ha-switch";
-import type { HaSwitch } from "../../../../components/ha-switch";
-import type { HomeAssistant } from "../../../../types";
-import { storeState } from "../../../../util/ha-pref-storage";
-import { setDebugConnection } from "../../../../util/websocket";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
+import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import "../../../../components/item/ha-list-item-switch";
+import type { HaListItemSwitch } from "../../../../components/item/ha-list-item-switch";
+import { connectionContext } from "../../../../data/context";
 
 @customElement("ha-debug-connection-row")
 class HaDebugConnectionRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (connection) => connection?.debugConnection ?? false,
+  })
+  private _debugConnection = false;
 
   protected render(): TemplateResult {
     return html`
-      <ha-list-item-base>
+      <ha-list-item-switch
+        wrap-headline
+        wrap-supporting-text
+        .checked=${this._debugConnection}
+        @change=${this._checkedChanged}
+      >
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.tools.tabs.debug.debug_connection.title"
           )}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.tools.tabs.debug.debug_connection.description"
           )}</span
         >
-        <ha-switch
-          slot="end"
-          .checked=${this.hass.debugConnection}
-          @change=${this._checkedChanged}
-        ></ha-switch>
-      </ha-list-item-base>
+      </ha-list-item-switch>
     `;
   }
 
-  private async _checkedChanged(ev: Event) {
-    const debugConnection = (ev.target as HaSwitch).checked;
-    if (debugConnection === this.hass.debugConnection) {
+  private _checkedChanged(ev: HASSDomTargetEvent<HaListItemSwitch>) {
+    const debugConnection = ev.target.checked;
+    if (debugConnection === this._debugConnection) {
       return;
     }
-    this.hass.debugConnection = debugConnection;
-    setDebugConnection(debugConnection);
-    storeState(this.hass);
+    fireEvent(this, "hass-debug-connection", { debugConnection });
   }
 }
 

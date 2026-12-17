@@ -1,10 +1,10 @@
-import { formatNumber } from "../common/number/format_number";
+import { formatNumberWithUnit } from "../common/number/format_number";
 import type { FrontendLocaleData } from "./translation";
 import type { HomeAssistant } from "../types";
 
 export const DOMAIN = "radio_frequency";
 
-export interface RadioFrequencyTransmitter {
+export interface RadioFrequencyEntity {
   entity_id: string;
   device_id: string | null;
   config_entry_id: string | null;
@@ -12,16 +12,34 @@ export interface RadioFrequencyTransmitter {
   supported_modulations: string[];
 }
 
-interface RadioFrequencyTransmitterList {
-  transmitters: RadioFrequencyTransmitter[];
+export type RadioFrequencyDeviceType = "transmitter" | "receiver";
+
+export interface RadioFrequencyDevice extends RadioFrequencyEntity {
+  type: RadioFrequencyDeviceType;
 }
 
-export const fetchRadioFrequencyTransmitters = (
-  hass: HomeAssistant
-): Promise<RadioFrequencyTransmitterList> =>
-  hass.callWS({
+interface RadioFrequencyEntityList {
+  transmitters: RadioFrequencyEntity[];
+  receivers: RadioFrequencyEntity[];
+}
+
+export const fetchRadioFrequencyDevices = async (
+  callWS: HomeAssistant["callWS"]
+): Promise<RadioFrequencyDevice[]> => {
+  const { transmitters, receivers } = await callWS<RadioFrequencyEntityList>({
     type: "radio_frequency/list",
   });
+  return [
+    ...transmitters.map<RadioFrequencyDevice>((entity) => ({
+      ...entity,
+      type: "transmitter",
+    })),
+    ...receivers.map<RadioFrequencyDevice>((entity) => ({
+      ...entity,
+      type: "receiver",
+    })),
+  ];
+};
 
 const FREQUENCY_UNITS: [number, string][] = [
   [1e9, "GHz"],
@@ -38,9 +56,9 @@ export const formatFrequency = (
   const [divisor, unit] = FREQUENCY_UNITS.find(
     ([threshold]) => Math.abs(hz) >= threshold
   ) ?? [1, "Hz"];
-  return `${formatNumber(hz / divisor, locale, {
+  return formatNumberWithUnit(hz / divisor, unit, locale, {
     maximumFractionDigits: 3,
-  })} ${unit}`;
+  });
 };
 
 // Format a single [min, max] range; collapses to a single value when min === max.

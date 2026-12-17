@@ -12,17 +12,19 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { until } from "lit/directives/until";
-import { fireEvent } from "../../common/dom/fire_event";
+import { MediaProgressController } from "../../common/controllers/media-progress-controller";
+import { consume } from "../../common/decorators/consume";
+import { consumeEntityState } from "../../common/decorators/consume-context-entry";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../common/dom/fire_event";
+import { fireEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeEntityPickerDisplay } from "../../common/entity/compute_entity_name_display";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import { debounce } from "../../common/util/debounce";
-import { MediaProgressController } from "../../common/controllers/media-progress-controller";
 import { VolumeSliderController } from "../../common/util/volume-slider";
 import "../../components/ha-button";
 import "../../components/ha-domain-icon";
@@ -34,6 +36,12 @@ import "../../components/ha-spinner";
 import "../../components/ha-state-icon";
 import "../../components/ha-svg-icon";
 import "../../components/media-player/ha-media-player-picker";
+import {
+  apiContext,
+  connectionContext,
+  internationalizationContext,
+  registriesContext,
+} from "../../data/context";
 import type {
   ControlButton,
   MediaPlayerEntity,
@@ -47,12 +55,17 @@ import {
   computeMediaDescription,
   formatMediaTime,
   handleMediaControlClick,
+  removeSecondaryStopControl,
   setMediaPlayerVolume,
 } from "../../data/media-player";
 import type { ResolvedMediaSource } from "../../data/media_source";
 import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
-import { SubscribeMixin } from "../../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../types";
 import "../lovelace/components/hui-marquee";
 import { BrowserMediaPlayer } from "./browser-media-player";
 
@@ -63,9 +76,7 @@ declare global {
 }
 
 @customElement("ha-bar-media-player")
-export class BarMediaPlayer extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class BarMediaPlayer extends LitElement {
   @property({ attribute: false }) public entityId!: string;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -79,6 +90,29 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
   @state() private _newMediaExpected = false;
 
   @state() private _browserPlayer?: BrowserMediaPlayer;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  private _entityStateObj?: MediaPlayerEntity;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
+  })
+  private _hassUrl!: HomeAssistantConnection["hassUrl"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   private _volumeValue = 0;
 
@@ -98,7 +132,12 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
   private _volumeController = new VolumeSliderController({
     getSlider: () => this._volumeSlider,
     step: this._volumeStep,
-    onSetVolume: (value) => this._setVolume(value),
+    onSetVolume: (value) => {
+      // The final value is set right away, so drop the pending update from
+      // the input events before it, or the same value is sent twice
+      this._debouncedVolumeSet.cancel();
+      this._setVolume(value);
+    },
     onSetVolumeDebounced: (value) => this._debouncedVolumeSet(value),
     onValueUpdated: (value) => {
       this._volumeValue = value;
@@ -131,7 +170,6 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
     }
     this._tearDownBrowserPlayer();
     this._browserPlayer = new BrowserMediaPlayer(
-      this.hass,
       item,
       resolved,
       this._browserPlayerVolume,
@@ -139,7 +177,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
       () => {
         this._tearDownBrowserPlayer();
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._i18n.localize(
             "ui.components.media-browser.media_not_supported"
           ),
         });
@@ -170,7 +208,10 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
     }
 
     const controls: ControlButton[] | undefined = !this.narrow
-      ? computeMediaControls(stateObj, true)
+      ? removeSecondaryStopControl(
+          stateObj,
+          computeMediaControls(stateObj, true)
+        )
       : (stateObj.state === "playing" &&
             (supportsFeature(stateObj, MediaPlayerEntityFeature.PAUSE) ||
               supportsFeature(stateObj, MediaPlayerEntityFeature.STOP))) ||
@@ -215,18 +256,14 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
         })}
         @click=${this._openMoreInfo}
       >
-        ${
-          mediaArt
-            ? html`<img alt="" src=${this.hass.hassUrl(mediaArt)} />`
-            : ""
-        }
+        ${mediaArt ? html`<img alt="" src=${this._hassUrl(mediaArt)} />` : ""}
         <div class="media-info">
           <hui-marquee
             .text=${
               mediaTitleClean ||
               mediaDescription ||
               (stateObj.state !== "playing" && stateObj.state !== "on"
-                ? this.hass.localize(`ui.card.media_player.nothing_playing`)
+                ? this._i18n.localize(`ui.card.media_player.nothing_playing`)
                 : "")
             }
             .active=${this._marqueeActive}
@@ -254,7 +291,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
                       : controls.map(
                           (control) => html`
                             <ha-icon-button
-                              .label=${this.hass.localize(
+                              .label=${this._i18n.localize(
                                 `ui.card.media_player.${control.action}`
                               )}
                               .path=${control.icon}
@@ -277,7 +314,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
                           step="1"
                           .withTooltip=${false}
                           size="s"
-                          .accessibleLabel=${this.hass.localize(
+                          .accessibleLabel=${this._i18n.localize(
                             "ui.card.media_player.track_position"
                           )}
                           ?disabled=${!supportsFeature(
@@ -300,7 +337,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
                               step="1"
                               .withTooltip=${false}
                               size="s"
-                              .accessibleLabel=${this.hass.localize(
+                              .accessibleLabel=${this._i18n.localize(
                                 "ui.card.media_player.track_position"
                               )}
                               ?disabled=${!supportsFeature(
@@ -336,6 +373,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
                 <ha-icon-button
                   slot="trigger"
                   .path=${mdiVolumeHigh}
+                  .label=${this._i18n.localize("ui.card.media_player.volume")}
                 ></ha-icon-button>
                 <div
                   class="volume-slider-container"
@@ -371,13 +409,21 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
               <span slot="start">${this._renderIcon(isBrowser, stateObj)}</span>
               ${
                 isBrowser
-                  ? this.hass.localize(
-                      "ui.components.media-browser.web-browser"
+                  ? this._i18n.localize(
+                      "ui.components.media-browser.this_device"
                     )
                   : stateObj
                     ? (() => {
                         const { primary, secondary } =
-                          computeEntityPickerDisplay(this.hass, stateObj);
+                          computeEntityPickerDisplay(
+                            {
+                              ...this._registries,
+                              language: this._i18n.language,
+                              translationMetadata:
+                                this._i18n.translationMetadata,
+                            },
+                            stateObj
+                          );
                         return html`<div class="player-label">
                           <div>${primary}</div>
                           ${
@@ -412,25 +458,21 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
     `;
   }
 
-  public willUpdate(changedProps: PropertyValues<this>) {
+  public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
     if (changedProps.has("entityId")) {
       this._tearDownBrowserPlayer();
+      this._newMediaExpected = false;
     }
-    if (!changedProps.has("hass") || this.entityId === BROWSER_PLAYER) {
+    if (
+      !changedProps.has("_entityStateObj") ||
+      this.entityId === BROWSER_PLAYER
+    ) {
       return;
     }
     // Reset new media expected if media player state changes
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    if (
-      !oldHass ||
-      oldHass.states[this.entityId] !== this.hass.states[this.entityId]
-    ) {
-      this._newMediaExpected = false;
-    }
-    if (changedProps.has("hass")) {
-      this._updateVolumeValueFromState(this._stateObj);
-    }
+    this._newMediaExpected = false;
+    this._updateVolumeValueFromState(this._stateObj);
   }
 
   protected updated(changedProps: PropertyValues) {
@@ -440,17 +482,10 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
       if (!changedProps.has("_browserPlayer")) {
         return;
       }
-    } else {
-      const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-      if (oldHass && oldHass.states[this.entityId] === this._stateObj) {
-        return;
-      }
-    }
-
-    const stateObj = this._stateObj;
-
-    if (this.entityId === BROWSER_PLAYER) {
-      this._updateVolumeValueFromState(stateObj);
+      this._updateVolumeValueFromState(this._stateObj);
+    } else if (changedProps.has("_entityStateObj")) {
+      // A new entityId only resolves its state after willUpdate
+      this._updateVolumeValueFromState(this._stateObj);
     }
 
     this._syncVolumeSlider();
@@ -462,7 +497,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
         ? this._browserPlayer.toStateObj()
         : BrowserMediaPlayer.idleStateObj();
     }
-    return this.hass!.states[this.entityId] as MediaPlayerEntity | undefined;
+    return this._entityStateObj;
   }
 
   private _tearDownBrowserPlayer() {
@@ -503,7 +538,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
     const action = e.currentTarget.getAttribute("action")!;
     if (!this._browserPlayer) {
       handleMediaControlClick(
-        this.hass!,
+        this._api.callService,
         this._stateObj!,
         e.currentTarget.getAttribute("action")!
       );
@@ -529,7 +564,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
       return;
     }
 
-    this.hass.callService("media_player", "media_seek", {
+    this._api.callService("media_player", "media_seek", {
       entity_id: this._stateObj.entity_id,
       seek_position: newValue,
     });
@@ -563,7 +598,7 @@ export class BarMediaPlayer extends SubscribeMixin(LitElement) {
       this._browserPlayer.setVolume(volume);
       return;
     }
-    setMediaPlayerVolume(this.hass, this.entityId, volume);
+    setMediaPlayerVolume(this._api.callService, this.entityId, volume);
   }
 
   static styles = css`

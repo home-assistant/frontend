@@ -3,11 +3,11 @@ import "../../../../components/skeleton/ha-skeleton-text";
 import type { HassConfig } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { skeletonOr } from "../../../../components/skeleton/skeleton-arrival";
 import { consume } from "../../../../common/decorators/consume";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { relativeTime } from "../../../../common/datetime/relative_time";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/animation/ha-fade-in";
@@ -31,12 +31,7 @@ import {
   UpdateEntityFeature,
   updateIsInstalling,
 } from "../../../../data/update";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../../types";
 
 @customElement("ha-more-info-update-backup")
 export class HaMoreInfoUpdateBackup extends LitElement {
@@ -49,9 +44,10 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale!: FrontendLocaleData;
 
@@ -71,9 +67,10 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   @consume({ context: statesContext, subscribe: true })
   private _states!: HomeAssistant["states"];
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -106,31 +103,36 @@ export class HaMoreInfoUpdateBackup extends LitElement {
     }
 
     return html`
-      <ha-row-item
-        .headline=${createBackupTexts ? createBackupTexts.title : undefined}
-        .supportingText=${
-          createBackupTexts ? createBackupTexts.description : undefined
-        }
-      >
-        ${
-          !createBackupTexts
-            ? html`<ha-fade-in slot="headline" .delay=${500}
-                ><ha-skeleton-text></ha-skeleton-text
-              ></ha-fade-in>`
-            : nothing
-        }
-        ${
-          this._createBackupLoading
-            ? html`<ha-fade-in class="skeleton-end" slot="end" .delay=${500}
-                ><ha-skeleton></ha-skeleton
-              ></ha-fade-in>`
-            : html`<ha-switch
-                slot="end"
-                .checked=${this._createBackup}
-                @change=${this._createBackupChanged}
-                .disabled=${this.disabled || updateIsInstalling(this.stateObj)}
-              ></ha-switch>`
-        }
+      <ha-row-item>
+        ${skeletonOr(
+          !createBackupTexts,
+          html`<ha-fade-in slot="headline" .delay=${500}
+            ><ha-skeleton-text></ha-skeleton-text
+          ></ha-fade-in>`,
+          // Only text that took the skeleton's place fades in
+          () =>
+            html`<span slot="headline">${createBackupTexts?.title}</span>${
+                createBackupTexts?.description
+                  ? html`<span slot="supporting-text"
+                      >${createBackupTexts.description}</span
+                    >`
+                  : nothing
+              }`
+        )}
+        ${skeletonOr(
+          this._createBackupLoading,
+          html`<ha-fade-in class="skeleton-end" slot="end" .delay=${500}
+            ><ha-skeleton></ha-skeleton
+          ></ha-fade-in>`,
+          () =>
+            html`<ha-switch
+              slot="end"
+              .accessibleLabel=${createBackupTexts?.title ?? ""}
+              .checked=${this._createBackup}
+              @change=${this._createBackupChanged}
+              .disabled=${this.disabled || updateIsInstalling(this.stateObj!)}
+            ></ha-switch>`
+        )}
       </ha-row-item>
     `;
   }
@@ -145,10 +147,10 @@ export class HaMoreInfoUpdateBackup extends LitElement {
     let type: UpdateType | undefined = undefined;
 
     try {
-      this._entitySources = await fetchEntitySourcesWithCache({
-        callWS: this._api.callWS,
-        states: this._states,
-      });
+      this._entitySources = await fetchEntitySourcesWithCache(
+        this._api.callWS,
+        this._states
+      );
       type = getUpdateType(this.stateObj!, this._entitySources!);
     } catch (err) {
       // ignore error, because the generic backup option remains available
@@ -172,7 +174,7 @@ export class HaMoreInfoUpdateBackup extends LitElement {
         isComponentLoaded(this._config, "hassio") &&
         ["addon", "home_assistant", "home_assistant_os"].includes(type)
       ) {
-        const config = await getSupervisorUpdateConfig(this._api);
+        const config = await getSupervisorUpdateConfig(this._api.callWS);
 
         // for home assistant and OS updates
         if (this._isHaOrOsUpdate(type)) {
@@ -197,7 +199,7 @@ export class HaMoreInfoUpdateBackup extends LitElement {
   private async _fetchBackupConfig(type: UpdateType): Promise<void> {
     try {
       if (this._isHaOrOsUpdate(type)) {
-        const { config } = await fetchBackupConfig(this._api);
+        const { config } = await fetchBackupConfig(this._api.callWS);
         this._backupConfig = config;
       }
     } catch (err) {

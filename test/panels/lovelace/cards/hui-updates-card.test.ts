@@ -1,11 +1,23 @@
+import { ContextProvider } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  configContext,
+  entityStatesHubContext,
+  internationalizationContext,
+} from "../../../../src/data/context";
+import { EntityStatesHub } from "../../../../src/state/entity-states-hub";
+import { createMockEntityStatesStore } from "../../../state/mock-entity-states-store";
 import "../../../../src/panels/lovelace/cards/hui-updates-card";
 import type { HuiUpdatesCard } from "../../../../src/panels/lovelace/cards/hui-updates-card";
 import type { UpdatesCardConfig } from "../../../../src/panels/lovelace/cards/types";
-import type { HomeAssistant } from "../../../../src/types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../../../src/types";
 
-const { filterUpdateEntities } = vi.hoisted(() => ({
-  filterUpdateEntities: vi.fn(() => []),
+const { countInstallableUpdates } = vi.hoisted(() => ({
+  countInstallableUpdates: vi.fn((): number => 0),
 }));
 
 // Bundler-defined globals the card's import graph reads at eval time.
@@ -22,61 +34,84 @@ vi.hoisted(() => {
 });
 
 vi.mock("../../../../src/data/update", () => ({
-  filterUpdateEntities,
-  updateCanInstall: vi.fn(() => true),
+  countInstallableUpdates,
 }));
 
-const createHass = (): HomeAssistant =>
-  ({
-    states: {},
-    locale: {
-      language: "en",
-    },
-    user: {
-      is_admin: true,
-    },
-    localize: vi.fn((key: string) => key),
-  }) as unknown as HomeAssistant;
+const makeEntity = (entityId: string, state: string): HassEntityState =>
+  ({ entity_id: entityId, state, attributes: {} }) as HassEntityState;
 
-let elements: HuiUpdatesCard[] = [];
+interface Mounted {
+  element: HuiUpdatesCard;
+  store: ReturnType<typeof createMockEntityStatesStore>;
+}
 
-const mount = async (): Promise<HuiUpdatesCard> => {
-  const el = document.createElement("hui-updates-card") as HuiUpdatesCard;
-  el.hass = createHass();
-  el.setConfig({
+let hosts: HTMLElement[] = [];
+
+const mount = async (
+  config: Partial<UpdatesCardConfig> = {}
+): Promise<Mounted> => {
+  const host = document.createElement("div");
+  new ContextProvider(host, {
+    context: internationalizationContext,
+    initialValue: {
+      locale: { language: "en" },
+      localize: vi.fn((key: string) => key),
+    } as unknown as HomeAssistantInternationalization,
+  });
+  new ContextProvider(host, {
+    context: configContext,
+    initialValue: { user: { is_admin: true } } as HomeAssistantConfig,
+  });
+  const store = createMockEntityStatesStore({});
+  new ContextProvider(host, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(store),
+  });
+
+  const element = document.createElement("hui-updates-card") as HuiUpdatesCard;
+  element.setConfig({
     type: "updates",
     hide_empty: false,
+    ...config,
   } as UpdatesCardConfig);
+  host.appendChild(element);
+  document.body.appendChild(host);
+  hosts.push(host);
+  await element.updateComplete;
 
-  document.body.appendChild(el);
-  elements.push(el);
-  await el.updateComplete;
-
-  return el;
+  return { element, store };
 };
 
 afterEach(() => {
-  elements.forEach((el) => el.remove());
-  elements = [];
+  hosts.forEach((host) => host.remove());
+  hosts = [];
   vi.restoreAllMocks();
 });
 
 describe("hui-updates-card", () => {
-  // willUpdate() and render() previously each called _getUpdateEntities()
-  // independently; this pins the count to one call per update cycle so a
-  // future edit can't silently reintroduce the duplicate.
-  it("computes update entities once per update cycle", async () => {
-    const element = await mount();
+  it("counts updates once per update entity change and skips other entities", async () => {
+    const { element, store } = await mount();
 
-    filterUpdateEntities.mockClear();
+    countInstallableUpdates.mockClear();
+    store.set(makeEntity("light.kitchen", "on"));
+    await element.updateComplete;
+    expect(countInstallableUpdates).not.toHaveBeenCalled();
 
-    element.hass = {
-      ...element.hass!,
-      states: { ...element.hass!.states },
-    };
+    countInstallableUpdates.mockReturnValueOnce(1);
+    store.set(makeEntity("update.core", "on"));
+    await element.updateComplete;
+    expect(countInstallableUpdates).toHaveBeenCalledTimes(1);
+  });
 
+  it("shows the card once an update is found", async () => {
+    const { element, store } = await mount({ hide_empty: true });
+
+    expect(element.hidden).toBe(true);
+
+    countInstallableUpdates.mockReturnValueOnce(1);
+    store.set(makeEntity("update.core", "on"));
     await element.updateComplete;
 
-    expect(filterUpdateEntities).toHaveBeenCalledTimes(1);
+    expect(element.hidden).toBe(false);
   });
 });

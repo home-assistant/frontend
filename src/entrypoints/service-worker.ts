@@ -9,73 +9,23 @@ import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
 import { registerRoute, setCatchHandler } from "workbox-routing";
 import {
   CacheFirst,
-  NetworkOnly,
+  NetworkFirst,
   StaleWhileRevalidate,
 } from "workbox-strategies";
+import {
+  createNavigationFallbackPlugin,
+  getInvalidProxyCredentialReason,
+  noFallBackRegEx,
+  shouldBypassServiceWorker,
+} from "../util/service-worker-navigation";
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
 declare const __WB_MANIFEST__: Parameters<typeof precacheAndRoute>[0];
 
-const noFallBackRegEx =
-  /\/(api|static|auth|frontend_latest|frontend_es5|local)\/.*/;
-
-// Camera / image proxy endpoints that carry credentials in the URL.
-// We pre-validate the credential in the service worker so obviously invalid
-// requests (signature expired, token missing) never reach the server and
-// don't trigger spurious "Login attempt" warnings from http.ban after BFCache
-// restore, tab resume, network change, or any other browser-initiated replay
-// of a stale `<img>` URL.
-const proxyPathRegEx =
-  /^\/api\/(camera_proxy_stream|camera_proxy|image_proxy)\//;
-
-// Reject signatures this many ms before their nominal expiry to absorb small
-// client/server clock differences. Erring this direction only ever turns a
-// would-be valid request into a local 401; we cannot err the other way without
-// re-introducing the warnings this filter exists to prevent.
-const JWT_EXPIRY_SKEW_MS = 5000;
-
-const base64UrlDecode = (input: string): string => {
-  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-  return atob(padded);
-};
-
-const isJwtExpired = (jwt: string): boolean => {
-  try {
-    const parts = jwt.split(".");
-    if (parts.length !== 3) {
-      return false;
-    }
-    const payload = JSON.parse(base64UrlDecode(parts[1]));
-    if (typeof payload.exp !== "number") {
-      return false;
-    }
-    return payload.exp * 1000 < Date.now() + JWT_EXPIRY_SKEW_MS;
-  } catch (_err) {
-    // If we can't parse the JWT for any reason, defer to the server.
-    return false;
-  }
-};
-
-const handleProxyRequest: RouteHandler = async ({ request }) => {
-  const req = request as Request;
-  const url = new URL(req.url);
-
-  const token = url.searchParams.get("token");
-  if (token === "undefined" || token === "null" || token === "") {
-    return new Response(null, { status: 401, statusText: "Invalid token" });
-  }
-
-  const authSig = url.searchParams.get("authSig");
-  if (authSig && isJwtExpired(authSig)) {
-    return new Response(null, {
-      status: 401,
-      statusText: "Signature expired",
-    });
-  }
-
-  return fetch(req);
-};
+const NAVIGATION_CACHE = "navigation-cache";
+const NAVIGATION_TIMEOUT_SECONDS = 3;
+const NAVIGATION_MAX_ENTRIES = 50;
+const FILE_CACHE_MAX_ENTRIES = 500;
 
 // The access token rotates, so keying on the full URL empties the cache every
 // rotation. Other params (such as brands' "placeholder") stay in the key.
@@ -180,45 +130,57 @@ const initRouting = () => {
 
   // Short-circuit camera/image proxy requests with an expired signature or a
   // missing/undefined token so they don't hit core and get logged as invalid
-  // login attempts. Registered before the generic /api route below so it wins.
+  // login attempts. Only match invalid credentials so valid streams (such as
+  // MJPEG camera_proxy_stream) bypass event.respondWith() completely.
+  registerRoute(
+    ({ url, request, sameOrigin }) => {
+      if (!sameOrigin || request.method !== "GET") {
+        return false;
+      }
+      const reason = getInvalidProxyCredentialReason(url);
+      return reason ? { reason } : false;
+    },
+    async ({ params }) =>
+      new Response(null, {
+        status: 401,
+        statusText: (params as { reason: string }).reason,
+      })
+  );
+
+  // A stale index imports deleted bundles, so the cache is only a fallback;
+  // keyed by path so query params don't add entries. Only a 200 may replace
+  // the cached shell: a proxy redirect is status 0 and would be replayed.
   registerRoute(
     ({ url, request }) =>
-      proxyPathRegEx.test(url.pathname) && request.method === "GET",
-    handleProxyRequest
-  );
-
-  // Get api from network.
-  registerRoute(/\/(api|auth)\/.*/, new NetworkOnly());
-
-  // Signed URLs (such as media files under /media/ with an authSig) differ on
-  // every request, so caching them never produces a hit. With the catch-all
-  // route below, a photo slideshow would store one full-size image per slide
-  // until the browser's storage quota runs out.
-  registerRoute(
-    ({ url }) =>
-      url.origin === location.origin && url.searchParams.has("authSig"),
-    new NetworkOnly()
-  );
-
-  // Get manifest and onboarding from network.
-  registerRoute(/\/(?:manifest\.json|onboarding\.html)/, new NetworkOnly());
-
-  // For the root "/" we ignore search
-  registerRoute(
-    /\/(\?.*)?$/,
-    new StaleWhileRevalidate({ matchOptions: { ignoreSearch: true } })
+      request.mode === "navigate" && !shouldBypassServiceWorker(url),
+    new NetworkFirst({
+      cacheName: NAVIGATION_CACHE,
+      networkTimeoutSeconds: NAVIGATION_TIMEOUT_SECONDS,
+      plugins: [
+        createNavigationFallbackPlugin(NAVIGATION_CACHE),
+        new CacheableResponsePlugin({ statuses: [200] }),
+        new ExpirationPlugin({
+          maxEntries: NAVIGATION_MAX_ENTRIES,
+          purgeOnQuotaError: true,
+        }),
+      ],
+    })
   );
 
   // For rest of the files (on Home Assistant domain only) try both cache and network.
   // This includes "/states" response and user files from "/local".
   // First access might bring stale data from cache, but a single refresh will bring updated
   // file.
+  // Every distinct URL is a new entry, like a /local image with a
+  // cache-busting query, so cap the count rather than wait for the quota.
   registerRoute(
-    /\/.*/,
+    ({ url }) =>
+      url.origin === location.origin && !shouldBypassServiceWorker(url),
     new StaleWhileRevalidate({
       cacheName: "file-cache",
       plugins: [
         new ExpirationPlugin({
+          maxEntries: FILE_CACHE_MAX_ENTRIES,
           maxAgeSeconds: 60 * 60 * 24,
           purgeOnQuotaError: true,
         }),
@@ -345,29 +307,37 @@ const catchHandler: RouteHandler = async (options) => {
   // eslint-disable-next-line no-console
   console.log("Using fallback for:", url);
 
-  return (await caches.match("/", { ignoreSearch: true })) || Response.error();
+  return (
+    (await caches.match("/", { cacheName: NAVIGATION_CACHE })) ||
+    Response.error()
+  );
 };
 
 self.addEventListener("install", (event) => {
-  // Delete all runtime caching, so that index.html has to be refetched.
-  // And add the new index.html back to the runtime cache
-  const cacheName = cacheNames.runtime;
+  // Cached indexes import the previous build's bundles.
   event.waitUntil(
-    caches.delete(cacheName).then(() =>
-      caches.open(cacheName).then((cache) => {
-        cache.add("/");
-      })
-    )
+    (async () => {
+      await Promise.all([
+        caches.delete(cacheNames.runtime),
+        caches.delete(NAVIGATION_CACHE),
+      ]);
+      try {
+        const cache = await caches.open(NAVIGATION_CACHE);
+        await cache.add("/");
+      } catch (_err) {
+        // Offline or restarting; the first navigation fills it.
+      }
+    })()
   );
 });
 
-self.addEventListener("activate", () => {
-  // Attach the service worker to any page of the app
-  // that didn't have a service worker loaded.
-  // Happens the first time they open the app without any
-  // service worker registered.
-  // This will serve code split bundles from SW.
-  clients.claim();
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    Promise.all([
+      self.registration.navigationPreload?.enable(),
+      clients.claim(),
+    ])
+  );
 });
 
 self.addEventListener("message", (message) => {

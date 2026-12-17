@@ -2,7 +2,10 @@ import deepFreeze from "deep-freeze";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import type { ConfigPath } from "../../../../common/util/config-path";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-yaml-editor";
 import "../../../../components/ha-dialog-footer";
@@ -17,12 +20,10 @@ import type { LovelaceViewRawConfig } from "../../../../data/lovelace/config/vie
 import { isStrategyView } from "../../../../data/lovelace/config/view";
 import { haStyleDialog } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
-import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
 import "../../cards/hui-card";
 import "../../sections/hui-section";
 import { getViewType } from "../../views/get-view-type";
 import { addCards, addSection } from "../config-util";
-import type { LovelacePath } from "../lovelace-path";
 import { getAtPath, getParentPath, getViewPath } from "../lovelace-path";
 import { showCreateCardDialog } from "./show-create-card-dialog";
 import type { SuggestCardDialogParams } from "./show-suggest-card-dialog";
@@ -30,6 +31,8 @@ import type { SuggestCardDialogParams } from "./show-suggest-card-dialog";
 @customElement("hui-dialog-suggest-card")
 export class HuiDialogSuggestCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: SuggestCardDialogParams;
 
@@ -125,7 +128,7 @@ export class HuiDialogSuggestCard extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass!.localize(
+        header-title=${this._localize(
           "ui.panel.lovelace.editor.suggest_card.header"
         )}
         @closed=${this._dialogClosed}
@@ -154,8 +157,8 @@ export class HuiDialogSuggestCard extends LitElement {
           >
             ${
               this._params.yaml
-                ? this.hass!.localize("ui.common.close")
-                : this.hass!.localize("ui.common.cancel")
+                ? this._localize("ui.common.close")
+                : this._localize("ui.common.cancel")
             }
           </ha-button>
           ${
@@ -169,7 +172,7 @@ export class HuiDialogSuggestCard extends LitElement {
                             slot="secondaryAction"
                             @click=${this._pickCard}
                           >
-                            ${this.hass!.localize(
+                            ${this._localize(
                               "ui.panel.lovelace.editor.suggest_card.create_own"
                             )}
                           </ha-button>
@@ -182,7 +185,7 @@ export class HuiDialogSuggestCard extends LitElement {
                     @click=${this._save}
                     .loading=${this._saving}
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.suggest_card.add"
                     )}
                   </ha-button>
@@ -242,7 +245,7 @@ export class HuiDialogSuggestCard extends LitElement {
 
   private _computeNewConfig(
     config: LovelaceConfig,
-    path: LovelacePath
+    path: ConfigPath
   ): LovelaceConfig {
     if (!this._viewSupportsSection) {
       return addCards(config, path, this._cardConfig!);
@@ -282,7 +285,6 @@ export class HuiDialogSuggestCard extends LitElement {
     );
     await this._params!.saveConfig(newConfig);
     this._saving = false;
-    showSaveSuccessToast(this, this.hass);
     this.closeDialog();
   }
 }

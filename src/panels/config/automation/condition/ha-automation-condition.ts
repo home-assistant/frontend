@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
@@ -5,20 +6,26 @@ import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, queryAll, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import { ifDefined } from "lit/directives/if-defined";
+import { renderMoveShortcutHint } from "../../../../common/keyboard/render-move-shortcut-hint";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import "../../../../components/ha-button";
 import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
-import {
-  getValueFromDynamic,
-  isDynamic,
-  type Condition,
-} from "../../../../data/automation";
+import "../../../../components/ha-tooltip";
+import type { Condition } from "../../../../data/automation";
 import type { ConditionDescriptions } from "../../../../data/condition";
 import { CONDITION_BUILDING_BLOCKS } from "../../../../data/condition";
-import { conditionDescriptionsContext } from "../../../../data/context";
+import {
+  areasContext,
+  conditionDescriptionsContext,
+  devicesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
+import { createCondition } from "../automation-element-config";
 import { EDITOR_SAVE_FAB_TOAST_BOTTOM_OFFSET } from "../editor-toast";
 import {
   getAddAutomationElementTargetFromQuery,
@@ -34,6 +41,19 @@ import type HaAutomationConditionRow from "./ha-automation-condition-row";
 export default class HaAutomationCondition extends AutomationSortableListMixin<Condition>(
   LitElement
 ) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
   @property({ attribute: false }) public conditions!: Condition[];
 
   @property({ attribute: false }) public highlightedConditions?: Condition[];
@@ -65,18 +85,18 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("conditions");
+    this._i18n.loadBackendTranslation("conditions");
   }
 
   protected updated(changedProperties: PropertyValues<this>) {
-    if (!this.hass) {
+    if (!this._states || !this._devices || !this._areas) {
       return;
     }
 
     const addConditionTargetFromQuery = getAddAutomationElementTargetFromQuery(
-      this.hass.states,
-      this.hass.devices,
-      this.hass.areas,
+      this._states,
+      this._devices,
+      this._areas,
       "condition"
     );
 
@@ -201,10 +221,10 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
                 @duplicate=${this.duplicateItem}
                 @paste=${this.pasteItem}
                 @insert-after=${this.insertAfter}
+                @replace-item=${this.replaceItem}
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .highlight=${this.highlightedConditions?.includes(cond)}
                 .optionsInSidebar=${this.optionsInSidebar}
                 .sortSelected=${this.rowSortSelected === idx}
@@ -215,6 +235,8 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
                     ? html`
                         <div
                           tabindex="0"
+                          id="move-row-${idx}"
+                          aria-keyshortcuts=${ifDefined(this.optionsInSidebar ? "Alt+ArrowUp Alt+ArrowDown" : undefined)}
                           class="handle ${
                             this.rowSortSelected === idx ? "active" : ""
                           }"
@@ -226,6 +248,20 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
                           <ha-svg-icon
                             .path=${mdiDragHorizontalVariant}
                           ></ha-svg-icon>
+                          ${
+                            this.optionsInSidebar
+                              ? html`<ha-tooltip
+                                  trigger="focus"
+                                  association="description"
+                                  for="move-row-${idx}"
+                                >
+                                  ${renderMoveShortcutHint(
+                                    this._i18n.localize("ui.common.move_up"),
+                                    this._i18n.localize("ui.common.move_down")
+                                  )}
+                                </ha-tooltip>`
+                              : nothing
+                          }
                         </div>
                       `
                     : nothing
@@ -241,7 +277,7 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
               .size=${this.root ? "m" : "s"}
             >
               <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.conditions.add"
               )}
             </ha-button>
@@ -266,30 +302,14 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
   }
 
   private _addCondition = (value: string, target?: HassServiceTarget) => {
-    let conditions: Condition[];
-    if (value === PASTE_VALUE) {
-      conditions = this.conditions.concat(
-        deepClone(this._clipboard!.condition!)
-      );
-    } else if (isDynamic(value)) {
-      conditions = this.conditions.concat({
-        condition: getValueFromDynamic(value),
-        target,
-      });
-    } else {
-      const condition = value as Condition["condition"];
-      const elClass = customElements.get(
-        `ha-automation-condition-${condition}`
-      ) as CustomElementConstructor & {
-        defaultConfig: Condition;
-      };
-      conditions = this.conditions.concat({
-        ...elClass.defaultConfig,
-        ...(target?.entity_id ? { entity_id: target.entity_id } : {}),
-      });
-    }
+    const condition =
+      value === PASTE_VALUE
+        ? deepClone(this._clipboard!.condition!)
+        : createCondition(value, target);
     this.focusLastItemOnChange = true;
-    fireEvent(this, "value-changed", { value: conditions });
+    fireEvent(this, "value-changed", {
+      value: this.conditions.concat(condition),
+    });
   };
 
   static styles = automationRowsStyles;

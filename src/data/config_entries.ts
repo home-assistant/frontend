@@ -1,4 +1,4 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 import type { IntegrationType } from "./integration";
 
@@ -38,19 +38,22 @@ export interface SubEntry {
   unique_id: string | null;
 }
 
-export const getSubEntries = (hass: HomeAssistant, entry_id: string) =>
-  hass.callWS<SubEntry[]>({
+export const getSubEntries = (
+  callWS: HomeAssistant["callWS"],
+  entry_id: string
+) =>
+  callWS<SubEntry[]>({
     type: "config_entries/subentries/list",
     entry_id,
   });
 
 export const updateSubEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   subentry_id: string,
   updatedValues: SubEntryMutableParams
 ) =>
-  hass.callWS({
+  callWS({
     type: "config_entries/subentries/update",
     entry_id,
     subentry_id,
@@ -58,11 +61,11 @@ export const updateSubEntry = (
   });
 
 export const deleteSubEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string,
   subentry_id: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config_entries/subentries/delete",
     entry_id,
     subentry_id,
@@ -99,7 +102,7 @@ export interface ConfigEntryUpdate {
 }
 
 export const subscribeConfigEntries = (
-  hass: HomeAssistant,
+  connection: Connection,
   callbackFunction: (message: ConfigEntryUpdate[]) => void,
   filters?: {
     type?: IntegrationType[];
@@ -111,7 +114,7 @@ export const subscribeConfigEntries = (
   if (filters && filters.type) {
     params.type_filter = filters.type;
   }
-  return hass.connection.subscribeMessage<ConfigEntryUpdate[]>((message) => {
+  return connection.subscribeMessage<ConfigEntryUpdate[]>((message) => {
     callbackFunction(message);
   }, params);
 };
@@ -138,18 +141,21 @@ export const getConfigEntries = (
   });
 };
 
-export const getConfigEntry = (hass: HomeAssistant, configEntryId: string) =>
-  hass.callWS<{ config_entry: ConfigEntry }>({
+export const getConfigEntry = (
+  callWS: HomeAssistant["callWS"],
+  configEntryId: string
+) =>
+  callWS<{ config_entry: ConfigEntry }>({
     type: "config_entries/get_single",
     entry_id: configEntryId,
   });
 
 export const updateConfigEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string,
   updatedValues: ConfigEntryMutableParams
 ) =>
-  hass.callWS<{ require_restart: boolean; config_entry: ConfigEntry }>({
+  callWS<{ require_restart: boolean; config_entry: ConfigEntry }>({
     type: "config_entries/update",
     entry_id: configEntryId,
     ...updatedValues,
@@ -163,8 +169,11 @@ export const deleteConfigEntry = (
     require_restart: boolean;
   }>("DELETE", `config/config_entries/entry/${configEntryId}`);
 
-export const reloadConfigEntry = (hass: HomeAssistant, configEntryId: string) =>
-  hass.callApi<{
+export const reloadConfigEntry = (
+  callApi: HomeAssistant["callApi"],
+  configEntryId: string
+) =>
+  callApi<{
     require_restart: boolean;
   }>("POST", `config/config_entries/entry/${configEntryId}/reload`);
 
@@ -173,17 +182,20 @@ export interface DisableConfigEntryResult {
 }
 
 export const disableConfigEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string
 ) =>
-  hass.callWS<DisableConfigEntryResult>({
+  callWS<DisableConfigEntryResult>({
     type: "config_entries/disable",
     entry_id: configEntryId,
     disabled_by: "user",
   });
 
-export const enableConfigEntry = (hass: HomeAssistant, configEntryId: string) =>
-  hass.callWS<{
+export const enableConfigEntry = (
+  callWS: HomeAssistant["callWS"],
+  configEntryId: string
+) =>
+  callWS<{
     require_restart: boolean;
   }>({
     type: "config_entries/disable",
@@ -214,24 +226,30 @@ export class ConfigEntryStream {
   private _entries: ConfigEntry[] = [];
 
   processMessage(message: ConfigEntryUpdate[]) {
+    let entries =
+      message.length === 0 ||
+      message.some((configEntry) => configEntry.type === null)
+        ? []
+        : [...this._entries];
     message.forEach((configEntry) => {
       if (configEntry.type === null || configEntry.type === "added") {
-        this._entries.push(configEntry.entry);
+        entries.push(configEntry.entry);
         return;
       }
       if (configEntry.type === "removed") {
-        this._entries = this._entries.filter(
+        entries = entries.filter(
           (entry) => entry.entry_id !== configEntry.entry.entry_id
         );
         return;
       }
       if (configEntry.type === "updated") {
         const newEntry = configEntry.entry;
-        this._entries = this._entries.map((entry) =>
+        entries = entries.map((entry) =>
           entry.entry_id === newEntry.entry_id ? newEntry : entry
         );
       }
     });
-    return this._entries;
+    this._entries = entries;
+    return entries;
   }
 }

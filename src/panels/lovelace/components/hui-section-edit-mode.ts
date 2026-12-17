@@ -9,11 +9,15 @@ import {
   mdiDragHorizontalVariant,
   mdiPencil,
   mdiPlusCircleMultipleOutline,
+  mdiViewGridOutline,
 } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import type { ConfigPath } from "../../../common/util/config-path";
 import { storage } from "../../../common/decorators/storage";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-dropdown";
@@ -28,14 +32,15 @@ import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant } from "../../../types";
 import { duplicateSection } from "../editor/config-util";
-import type { LovelacePath } from "../editor/lovelace-path";
 import {
   deleteAtPath,
   getAtPath,
   getParentPath,
   insertAtPath,
+  setAtPath,
 } from "../editor/lovelace-path";
 import { showEditSectionDialog } from "../editor/section-editor/show-edit-section-dialog";
+import { expandLovelaceSectionStrategies } from "../strategies/get-strategy";
 import type { Lovelace } from "../types";
 import { LOVELACE_EDIT_TOAST_ID } from "../types";
 
@@ -43,9 +48,11 @@ import { LOVELACE_EDIT_TOAST_ID } from "../types";
 export class HuiSectionEditMode extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public lovelace!: Lovelace;
 
-  @property({ attribute: false }) public path!: LovelacePath;
+  @property({ attribute: false }) public path!: ConfigPath;
 
   @property({ type: Boolean, attribute: "is-strategy", reflect: true })
   public isStrategy = false;
@@ -72,12 +79,12 @@ export class HuiSectionEditMode extends LitElement {
                     id="strategy-icon"
                     .path=${mdiAutoFix}
                     role="img"
-                    aria-label=${this.hass.localize(
+                    aria-label=${this._localize(
                       "ui.panel.lovelace.editor.section.automatic"
                     )}
                   ></ha-svg-icon>
                   <ha-tooltip for="strategy-icon">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.section.automatic"
                     )}
                   </ha-tooltip>
@@ -95,27 +102,42 @@ export class HuiSectionEditMode extends LitElement {
           >
             <ha-icon-button
               slot="trigger"
-              .label=${this.hass.localize("ui.common.menu")}
+              .label=${this._localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
             <ha-dropdown-item value="edit">
               <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
-              ${this.hass.localize("ui.common.edit")}
+              ${this._localize("ui.common.edit")}
             </ha-dropdown-item>
+            ${
+              this.isStrategy
+                ? html`
+                    <ha-dropdown-item value="convert_to_manual">
+                      <ha-svg-icon
+                        slot="icon"
+                        .path=${mdiViewGridOutline}
+                      ></ha-svg-icon>
+                      ${this._localize(
+                        "ui.panel.lovelace.editor.section.convert_to_manual"
+                      )}
+                    </ha-dropdown-item>
+                  `
+                : nothing
+            }
             <ha-dropdown-item value="duplicate">
               <ha-svg-icon
                 slot="icon"
                 .path=${mdiPlusCircleMultipleOutline}
               ></ha-svg-icon>
-              ${this.hass.localize("ui.common.duplicate")}
+              ${this._localize("ui.common.duplicate")}
             </ha-dropdown-item>
             <ha-dropdown-item value="copy">
               <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
-              ${this.hass.localize("ui.common.copy")}
+              ${this._localize("ui.common.copy")}
             </ha-dropdown-item>
             <ha-dropdown-item value="cut">
               <ha-svg-icon slot="icon" .path=${mdiContentCut}></ha-svg-icon>
-              ${this.hass.localize("ui.panel.lovelace.editor.section.cut")}
+              ${this._localize("ui.panel.lovelace.editor.section.cut")}
             </ha-dropdown-item>
             ${
               this._clipboard
@@ -125,7 +147,7 @@ export class HuiSectionEditMode extends LitElement {
                         slot="icon"
                         .path=${mdiContentPaste}
                       ></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.lovelace.editor.section.paste"
                       )}
                     </ha-dropdown-item>
@@ -135,7 +157,7 @@ export class HuiSectionEditMode extends LitElement {
             <wa-divider></wa-divider>
             <ha-dropdown-item value="delete" variant="danger">
               <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-              ${this.hass.localize("ui.common.delete")}
+              ${this._localize("ui.common.delete")}
             </ha-dropdown-item>
           </ha-dropdown>
         </div>
@@ -150,7 +172,7 @@ export class HuiSectionEditMode extends LitElement {
                 <button
                   class="edit-overlay"
                   type="button"
-                  aria-label=${this.hass.localize(
+                  aria-label=${this._localize(
                     "ui.panel.lovelace.editor.section.edit_automatic"
                   )}
                   @click=${this._editSection}
@@ -170,6 +192,9 @@ export class HuiSectionEditMode extends LitElement {
     switch (action) {
       case "edit":
         this._editSection();
+        break;
+      case "convert_to_manual":
+        this._convertToManual();
         break;
       case "duplicate":
         this._duplicateSection();
@@ -200,6 +225,43 @@ export class HuiSectionEditMode extends LitElement {
     });
   }
 
+  private async _convertToManual(): Promise<void> {
+    const section = this._getSection();
+    if (!section || !isStrategySection(section)) return;
+
+    const confirm = await showConfirmationDialog(this, {
+      title: this._localize(
+        "ui.panel.lovelace.editor.section.convert_to_manual"
+      ),
+      text: this._localize(
+        "ui.panel.lovelace.editor.section.convert_to_manual_text"
+      ),
+      confirmText: this._localize(
+        "ui.panel.lovelace.editor.section.convert_to_manual_confirm"
+      ),
+    });
+    if (!confirm) return;
+
+    try {
+      const manualSection = await expandLovelaceSectionStrategies(
+        section,
+        this.hass,
+        true
+      );
+      if (!this.isConnected || this._getSection() !== section) return;
+      await this.lovelace!.saveConfig(
+        setAtPath(this.lovelace!.config, this.path, manualSection)
+      );
+    } catch (_err: unknown) {
+      this.lovelace!.showToast({
+        id: LOVELACE_EDIT_TOAST_ID,
+        message: this._localize(
+          "ui.panel.lovelace.editor.section.convert_to_manual_error"
+        ),
+      });
+    }
+  }
+
   private _duplicateSection(): void {
     const newConfig = duplicateSection(this.lovelace!.config, this.path);
     this.lovelace!.saveConfig(newConfig);
@@ -218,7 +280,7 @@ export class HuiSectionEditMode extends LitElement {
     this._clipboard = deepClone(section);
     this.lovelace!.showToast({
       id: LOVELACE_EDIT_TOAST_ID,
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.lovelace.editor.section.copied_to_clipboard"
       ),
     });
@@ -236,22 +298,20 @@ export class HuiSectionEditMode extends LitElement {
       // cut does not turn into a copy.
       this.lovelace!.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass.localize(
-          "ui.panel.lovelace.editor.section.cut_error"
-        ),
+        message: this._localize("ui.panel.lovelace.editor.section.cut_error"),
       });
       return;
     }
     this._clipboard = deepClone(section);
     this.lovelace!.showToast({
       id: LOVELACE_EDIT_TOAST_ID,
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.lovelace.editor.section.cut_to_clipboard"
       ),
       duration: 8000,
       action: {
         action: () => fireEvent(window, "undo-change"),
-        text: this.hass.localize("ui.common.undo"),
+        text: this._localize("ui.common.undo"),
       },
     });
   }
@@ -270,9 +330,7 @@ export class HuiSectionEditMode extends LitElement {
     } catch (_err: unknown) {
       this.lovelace!.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass.localize(
-          "ui.panel.lovelace.editor.section.paste_error"
-        ),
+        message: this._localize("ui.panel.lovelace.editor.section.paste_error"),
       });
     }
   }
@@ -292,13 +350,9 @@ export class HuiSectionEditMode extends LitElement {
 
     if (hasContent) {
       const confirm = await showConfirmationDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.lovelace.editor.delete_section.title"
-        ),
-        text: this.hass.localize(
-          `ui.panel.lovelace.editor.delete_section.text`
-        ),
-        confirmText: this.hass.localize("ui.common.delete"),
+        title: this._localize("ui.panel.lovelace.editor.delete_section.title"),
+        text: this._localize(`ui.panel.lovelace.editor.delete_section.text`),
+        confirmText: this._localize("ui.common.delete"),
         destructive: true,
       });
 

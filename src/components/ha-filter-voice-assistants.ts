@@ -1,4 +1,3 @@
-import type { SelectedDetail } from "@material/mwc-list";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -11,15 +10,25 @@ import {
 } from "../common/controllers/filter-panel-controller";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../common/translations/localize";
+import { arrayWith, arrayWithout } from "../common/array/array-with";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
-import { haStyleScrollbar } from "../resources/styles";
-import "./ha-check-list-item";
+import type { ListFilterValue } from "../data/data_table_filters";
+import {
+  listFilterEventValue,
+  listFilterValue,
+  NO_VALUE_ID,
+} from "../data/data_table_filters";
 import "./ha-expansion-panel";
 import "./ha-icon";
 import "./ha-icon-button";
-import "./ha-label";
-import "./ha-list";
-import "./ha-list-item";
+import "./item/ha-list-item-option";
+import type { HaListItemOption } from "./item/ha-list-item-option";
+import "./list/ha-list-selectable";
+import type { HaListSelectable } from "./list/ha-list-selectable";
 import "./voice-assistant-brand-icon";
 import { voiceAssistants } from "../data/expose";
 
@@ -30,7 +39,8 @@ export class HaFilterVoiceAssistants extends LitElement {
   private _localize!: LocalizeFunc;
 
   // the list of selected voiceAssistantIds
-  @property({ attribute: false }) public value: string[] = [];
+  // A plain list of ids is still accepted
+  @property({ attribute: false }) public value?: string[] | ListFilterValue;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -52,10 +62,13 @@ export class HaFilterVoiceAssistants extends LitElement {
         <div slot="header" class="header">
           ${this._localize("ui.panel.config.dashboard.voice_assistants.main")}
           ${
-            this.value?.length
-              ? html`<div class="badge">${this.value?.length}</div>
+            this._count
+              ? html`<div class="badge">${this._count}</div>
                   <ha-icon-button
                     .path=${mdiFilterVariantRemove}
+                    .label=${this._localize(
+                      "ui.components.subpage-data-table.clear_filter"
+                    )}
                     @click=${this._clearFilter}
                   ></ha-icon-button>`
               : nothing
@@ -65,30 +78,47 @@ export class HaFilterVoiceAssistants extends LitElement {
       ${
         this._panel.showContent
           ? html`<div class="content" ${ref(this._content)}>
-              <ha-list
-                @selected=${this._assistantsSelected}
-                class="ha-scrollbar"
+              <ha-list-selectable
                 multi
+                aria-label=${this._localize(
+                  "ui.panel.config.dashboard.voice_assistants.main"
+                )}
+                @ha-list-item-selected=${this._handleItemToggled}
+                @ha-list-item-deselected=${this._handleItemToggled}
               >
+                <ha-list-item-option
+                  appearance="checkbox"
+                  selection-position="end"
+                  .value=${NO_VALUE_ID}
+                  .selected=${this._listValue?.none ?? false}
+                >
+                  <span slot="headline"
+                    >${this._localize(
+                      "ui.components.subpage-data-table.no_voice_assistant"
+                    )}</span
+                  >
+                </ha-list-item-option>
                 ${repeat(
                   this._voiceAssistantOptions,
                   (voiceAssistantId) => voiceAssistantId,
                   (voiceAssistantId) =>
-                    html`<ha-check-list-item
+                    html`<ha-list-item-option
+                      appearance="checkbox"
+                      selection-position="end"
                       .value=${voiceAssistantId}
-                      .selected=${(this.value || []).includes(voiceAssistantId)}
-                      hasMeta
-                      graphic="icon"
+                      .selected=${this._listValue?.ids?.includes(voiceAssistantId) ?? false}
                     >
                       <voice-assistant-brand-icon
-                        slot="graphic"
+                        slot="start"
                         .voiceAssistantId=${voiceAssistantId}
                       >
                       </voice-assistant-brand-icon>
-                      ${voiceAssistants[voiceAssistantId].name}
-                    </ha-check-list-item>`
+                      <span slot="headline"
+                        >${voiceAssistants[voiceAssistantId].name}</span
+                      >
+                    </ha-list-item-option>`
                 )}
-              </ha-list>
+              </ha-list-selectable>
             </div>`
           : nothing
       }
@@ -100,37 +130,58 @@ export class HaFilterVoiceAssistants extends LitElement {
     this._voiceAssistantOptions = Object.keys(voiceAssistants);
   }
 
+  private get _listValue(): ListFilterValue | undefined {
+    return listFilterValue(this.value);
+  }
+
+  private get _count(): number {
+    const value = this._listValue;
+    return (value?.ids?.length || 0) + (value?.none ? 1 : 0);
+  }
+
+  private _setValue(value: ListFilterValue) {
+    this.value = value;
+    fireEvent(this, "data-table-filter-changed", {
+      value: listFilterEventValue(value),
+      items: undefined,
+    });
+  }
+
   private _expandedChanged(ev) {
     this.expanded = ev.detail.expanded;
   }
 
-  private async _assistantsSelected(
-    ev: CustomEvent<SelectedDetail<Set<number>>>
+  private _handleItemToggled(
+    ev: HASSDomEvent<number> & HASSDomCurrentTargetEvent<HaListSelectable>
   ) {
-    if (!ev.detail.index) {
-      fireEvent(this, "data-table-filter-changed", {
-        value: [],
-        items: undefined,
-      });
-      this.value = [];
+    const voiceAssistantId = (
+      ev.currentTarget.items[ev.detail] as HaListItemOption | undefined
+    )?.value;
+    if (!voiceAssistantId) {
       return;
     }
 
-    const newvalue: string[] = [];
-    for (const index of ev.detail.index) {
-      newvalue.push(this._voiceAssistantOptions![index]);
+    if (voiceAssistantId === NO_VALUE_ID) {
+      this._setValue({
+        ...this._listValue,
+        none: ev.type === "ha-list-item-selected",
+      });
+      return;
     }
-    this.value = newvalue;
 
-    fireEvent(this, "data-table-filter-changed", {
-      value: this.value,
-      items: undefined,
+    const value = this._listValue ?? {};
+    this._setValue({
+      ...value,
+      ids:
+        ev.type === "ha-list-item-selected"
+          ? arrayWith(value.ids, voiceAssistantId)
+          : arrayWithout(value.ids, voiceAssistantId),
     });
   }
 
   private _clearFilter(ev) {
     ev.preventDefault();
-    this.value = [];
+    this.value = undefined;
     fireEvent(this, "data-table-filter-changed", {
       value: undefined,
       items: undefined,
@@ -139,10 +190,14 @@ export class HaFilterVoiceAssistants extends LitElement {
 
   static get styles(): CSSResultGroup {
     return [
-      haStyleScrollbar,
       filterPanelStyles,
       css`
-        ha-list {
+        ha-list-selectable {
+          display: flex;
+          flex: 1;
+          min-height: 0;
+        }
+        ha-list-selectable::part(base) {
           flex: 1;
           min-height: 0;
         }
@@ -153,9 +208,6 @@ export class HaFilterVoiceAssistants extends LitElement {
         .header ha-icon-button {
           margin-inline-start: auto;
           margin-inline-end: 8px;
-        }
-        ha-check-list-item {
-          --mdc-list-item-graphic-margin: var(--ha-space-4);
         }
         .badge {
           display: inline-block;

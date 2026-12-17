@@ -16,6 +16,9 @@ export interface HardwareBrandsOptions {
 
 let _brandsAccessToken: string | undefined;
 let _brandsRefreshInterval: ReturnType<typeof setInterval> | undefined;
+const _brandsAccessTokenListeners = new Set<
+  (token: string | undefined) => void
+>();
 
 // Token refreshes every 30 minutes and is valid for 1 hour.
 // Re-fetch every 30 minutes to always have a valid token.
@@ -31,7 +34,7 @@ const FETCH_DELAYS_MS = [0, 500, 1000, 2000, 5000, 10000, 15000];
 // Returns true if the cached token changed as a result of this call, so
 // callers can decide whether they need to trigger a re-render.
 export const fetchAndScheduleBrandsAccessToken = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<boolean> => {
   const previousToken = _brandsAccessToken;
   /* eslint-disable no-await-in-loop -- retries are intentionally sequential */
@@ -40,8 +43,8 @@ export const fetchAndScheduleBrandsAccessToken = async (
       await waitForMs(delay);
     }
     try {
-      await fetchBrandsAccessToken(hass);
-      scheduleBrandsTokenRefresh(hass);
+      await fetchBrandsAccessToken(callWS);
+      scheduleBrandsTokenRefresh(callWS);
       return _brandsAccessToken !== previousToken;
     } catch {
       // try next delay
@@ -52,18 +55,36 @@ export const fetchAndScheduleBrandsAccessToken = async (
 };
 
 export const fetchBrandsAccessToken = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<void> => {
-  const result = await hass.callWS<{ token: string }>({
+  const result = await callWS<{ token: string }>({
     type: "brands/access_token",
   });
+  if (result.token === _brandsAccessToken) {
+    return;
+  }
   _brandsAccessToken = result.token;
+  _brandsAccessTokenListeners.forEach((listener) => listener(result.token));
 };
 
-export const scheduleBrandsTokenRefresh = (hass: HomeAssistant): void => {
+// Calls the listener with the current token and again whenever it changes, so
+// brand images can re-render with a loadable URL (see brandsAccessTokenContext).
+export const subscribeBrandsAccessToken = (
+  listener: (token: string | undefined) => void
+): (() => void) => {
+  _brandsAccessTokenListeners.add(listener);
+  listener(_brandsAccessToken);
+  return () => {
+    _brandsAccessTokenListeners.delete(listener);
+  };
+};
+
+export const scheduleBrandsTokenRefresh = (
+  callWS: HomeAssistant["callWS"]
+): void => {
   clearBrandsTokenRefresh();
   _brandsRefreshInterval = setInterval(() => {
-    fetchBrandsAccessToken(hass).catch(() => {
+    fetchBrandsAccessToken(callWS).catch(() => {
       // Ignore failures; older backends may not support this command
     });
   }, TOKEN_REFRESH_MS);
@@ -93,7 +114,8 @@ const integrationBrandsUrl = (
 
   // The brands API requires a token; without one the request 401s. Return an
   // empty src so no request fires until the token is available. Components
-  // re-render once the token arrives (see connection-mixin) and recompute this.
+  // re-render once the token arrives (see connection-mixin and
+  // brandsAccessTokenContext) and recompute this.
   if (!_brandsAccessToken) {
     return "";
   }
@@ -193,3 +215,13 @@ export const isBrandUrl = (thumbnail: string | ""): boolean => {
     return false;
   }
 };
+
+// Point a brand image URL at its dark-optimized variant, e.g.
+// /api/brands/integration/{domain}/icon.png -> .../dark_icon.png. Everything
+// else in the URL (host, category, query such as the token) is kept. Both the
+// brands API and the CDN fall back to the light image when a brand has no dark
+// variant. Non-brand URLs and URLs that are already dark are returned unchanged.
+export const darkBrandUrl = (url: string): string =>
+  isBrandUrl(url)
+    ? url.replace(/\/(icon|logo)(@2x)?\.png(?=$|[?#])/, "/dark_$1$2.png")
+    : url;

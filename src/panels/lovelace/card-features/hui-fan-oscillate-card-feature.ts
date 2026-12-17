@@ -1,5 +1,5 @@
 import { mdiArrowOscillating, mdiArrowOscillatingOff } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -28,7 +28,9 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsFanOscillateCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsFanOscillateCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "fan" && supportsFeature(stateObj, FanEntityFeature.OSCILLATE)

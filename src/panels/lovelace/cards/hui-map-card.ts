@@ -3,23 +3,30 @@ import {
   mdiGoogleCirclesCommunities,
   mdiImageFilterCenterFocus,
 } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassConfig,
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
-import type { ContextType } from "@lit/context";
 import {
   consume,
   ContextSubscriptionController,
 } from "../../../common/decorators/consume";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { resolveThemeColor } from "../../../common/color/compute-color";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { computeRTL } from "../../../common/util/compute_rtl";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
+import type { EntityStatesLookup } from "../../../common/entity/entity_state_lookup";
+import { entityStateValues } from "../../../common/entity/entity_state_lookup";
 import { getEntityLocation } from "../../../common/entity/get_entity_location";
 import { deepEqual } from "../../../common/util/deep-equal";
 import parseAspectRatio from "../../../common/util/parse-aspect-ratio";
@@ -39,6 +46,7 @@ import {
   circleBoundsPoints,
   pixelDistance,
 } from "../../../common/map/map-engine";
+import { isDarkMapStyle } from "../../../common/map/map-styles";
 import {
   entityMapColor,
   zoneColor,
@@ -46,10 +54,26 @@ import {
 import type { HistoryStates } from "../../../data/history";
 import { subscribeHistoryStatesTimeWindow } from "../../../data/history";
 import type { Themes } from "../../../data/ws-themes";
-import { fullEntitiesContext, uiContext } from "../../../data/context";
-import { transform } from "../../../common/decorators/transform";
+import {
+  areasContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+  entityStatesHubContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantConfig,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import type { OverviewTab } from "./map/hui-map-overview";
 import { PANEL_VIEW_LAYOUT } from "../views/const";
@@ -62,18 +86,26 @@ import {
   extractSearchParam,
   removeSearchParam,
 } from "../../../common/url/search-params";
+import { ensureArray } from "../../../common/array/ensure-array";
 import { findEntities } from "../common/find-entities";
-import {
-  hasConfigChanged,
-  hasConfigOrEntitiesChanged,
-} from "../common/has-changed";
 import { processConfigEntities } from "../common/process-config-entities";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import type { MapCardConfig, MapEntityConfig } from "./types";
+import type { Condition } from "../common/validate-condition";
 import {
   addEntityToCondition,
   checkConditionsMet,
+  extractConditionEntityIds,
 } from "../common/validate-condition";
+
+const hasLocationCondition = (
+  conditions: Condition[] | Condition | undefined
+): boolean =>
+  (ensureArray(conditions) ?? []).some((condition) =>
+    "conditions" in condition && condition.conditions
+      ? hasLocationCondition(condition.conditions)
+      : condition.condition === "location"
+  );
 
 export const DEFAULT_HOURS_TO_SHOW = 0;
 export const DEFAULT_ZOOM = 14;
@@ -103,8 +135,6 @@ class HuiMapCard extends LitElement implements LovelaceCard {
       this._mapEntities = this._getMapEntities();
     });
   }
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public layout?: string;
 
@@ -136,11 +166,65 @@ class HuiMapCard extends LitElement implements LovelaceCard {
 
   // Palette colors are read from the theme when the entities are built
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<ContextType<typeof uiContext>, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes?: Themes;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
+  })
+  private _user?: HomeAssistantConfig["user"];
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection!: Connection;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: HomeAssistant["entities"];
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: HomeAssistant["devices"];
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: HomeAssistant["areas"];
+
+  // Read on demand; rerenders come from _trackedStates
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
+  // The states the markers, trails and conditions are built from, so only
+  // changes to those rerender the card
+  @state()
+  @consumeStates<HuiMapCard>({
+    filter: (entityId, stateObj, host) => host._isTracked(entityId, stateObj),
+    when: (host) => Boolean(host._config),
+    watch: ["_config", "_user"],
+  })
+  private _trackedStates: HassEntityStates = {};
 
   @state() private _clusterMarkers = true;
 
@@ -161,23 +245,72 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   private _subscribed?: Promise<(() => Promise<void>) | undefined>;
 
   private _getAllEntities(): string[] {
-    const hass = this.hass!;
+    const states = this._hub?.states;
+    if (!states) {
+      return [];
+    }
     const personSources = new Set<string>();
     const locationEntities: string[] = [];
-    Object.values(hass.states).forEach((entity) => {
-      if (!getEntityLocation(entity, hass.states)) {
-        return;
+    for (const entity of states.values()) {
+      if (!getEntityLocation(entity, states)) {
+        continue;
       }
       locationEntities.push(entity.entity_id);
       if (computeStateDomain(entity) === "person" && entity.attributes.source) {
         personSources.add(entity.attributes.source);
       }
-    });
+    }
 
     return locationEntities.filter(
       (entityId) =>
-        !hass.entities?.[entityId]?.hidden && !personSources.has(entityId)
+        !this._entities?.[entityId]?.hidden && !personSources.has(entityId)
     );
+  }
+
+  private _trackedConfig = memoizeOne(
+    (
+      configEntities: MapEntityConfig[] | undefined,
+      conditions: Condition[] | undefined
+    ) => ({
+      entityIds: new Set([
+        ...(configEntities ?? []).map((entity) => entity.entity),
+        ...extractConditionEntityIds(conditions),
+      ]),
+      location: hasLocationCondition(conditions),
+    })
+  );
+
+  private _isTracked(entityId: string, stateObj: HassEntityState): boolean {
+    const config = this._config!;
+    const { entityIds, location } = this._trackedConfig(
+      this._configEntities,
+      config.conditions
+    );
+    if (entityIds.has(entityId)) {
+      return true;
+    }
+    const domain = computeDomain(entityId);
+    if (config.geo_location_sources && domain === "geo_location") {
+      return true;
+    }
+    if (config.show_all) {
+      return (
+        domain === "person" ||
+        domain === "device_tracker" ||
+        domain === "zone" ||
+        (typeof stateObj.attributes.latitude === "number" &&
+          typeof stateObj.attributes.longitude === "number")
+      );
+    }
+    if (location) {
+      return (
+        domain === "zone" ||
+        (domain === "person" &&
+          !!this._user?.id &&
+          stateObj.attributes.user_id === this._user.id)
+      );
+    }
+    return false;
   }
 
   public setConfig(config: MapCardConfig): void {
@@ -209,7 +342,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
       );
     }
     this._config = { ...config };
-    if (this.hass && config.show_all) {
+    if (this._hub?.ready && config.show_all) {
       this._config.entities = this._getAllEntities();
     }
     this._configEntities = this._config.entities
@@ -261,13 +394,13 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   }
 
   protected render() {
-    if (!this._config) {
+    if (!this._config || !this._i18n) {
       return nothing;
     }
     if (this._error) {
       return html`<ha-alert alert-type="error">
-        ${this.hass.localize("ui.components.map.error")}: ${this._error.message}
-        (${this._error.code})
+        ${this._i18n.localize("ui.components.map.error")}:
+        ${this._error.message} (${this._error.code})
       </ha-alert>`;
     }
 
@@ -276,10 +409,17 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         ? true
         : this._config.theme_mode === "light"
           ? false
-          : this.hass.themes.darkMode;
+          : !!this._themes?.darkMode;
+
+    const rtl = computeRTL(
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
+    );
 
     const themeMode =
       this._config.theme_mode || (this._config.dark_mode ? "dark" : "auto");
+    // The buttons sit on the map, which a style can make dark on its own
+    const buttonsDark = isDarkMapStyle(this._config.map_style, isDarkMode);
 
     return html`
       <ha-card id="card" .header=${this._config.title}>
@@ -287,10 +427,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
           id="root"
           class=${classMap({
             "panel-layout": this.layout === PANEL_VIEW_LAYOUT,
-            rtl: computeRTL(
-              this.hass.language,
-              this.hass.translationMetadata.translations
-            ),
+            rtl,
           })}
           @hass-more-info=${this._handleMapMoreInfo}
         >
@@ -306,19 +443,13 @@ class HuiMapCard extends LitElement implements LovelaceCard {
               this._stateHistory,
               this._entityReg,
               this._themes,
-              this.hass.formatEntityName
+              this._formatters.formatEntityName
             )}
             .autoFit=${this._config.auto_fit || false}
             .fitPadding=${this._overviewPadding()}
             .fitZones=${this._config.fit_zones || false}
             .zoomPosition=${
-              this.layout === PANEL_VIEW_LAYOUT &&
-              !computeRTL(
-                this.hass.language,
-                this.hass.translationMetadata.translations
-              )
-                ? "topright"
-                : "topleft"
+              this.layout === PANEL_VIEW_LAYOUT && !rtl ? "topright" : "topleft"
             }
             .themeMode=${themeMode}
             .mapStyle=${this._config.map_style}
@@ -326,6 +457,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
             .scaleRuler=${this._config.scale_ruler || false}
             @map-clicked=${this._handleMapClicked}
             interactive-zones
+            data-skeleton="block"
             .renderPassive=${this.layout !== PANEL_VIEW_LAYOUT}
           ></ha-map>
           <div id="buttons">
@@ -333,7 +465,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
               this._filteredMapEntities.length > 1
                 ? html`
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._i18n.localize(
                         "ui.panel.lovelace.cards.map.toggle_grouping"
                       )}
                       .path=${
@@ -341,7 +473,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
                           ? mdiGoogleCirclesCommunities
                           : mdiDotsHexagon
                       }
-                      style=${isDarkMode ? "color:#ffffff" : "color:#000000"}
+                      style=${buttonsDark ? "color:#ffffff" : "color:#000000"}
                       @click=${this._toggleClusterMarkers}
                       tabindex="0"
                     ></ha-icon-button>
@@ -349,11 +481,11 @@ class HuiMapCard extends LitElement implements LovelaceCard {
                 : nothing
             }
             <ha-icon-button
-              .label=${this.hass!.localize(
+              .label=${this._i18n.localize(
                 "ui.panel.lovelace.cards.map.reset_focus"
               )}
               .path=${mdiImageFilterCenterFocus}
-              style=${isDarkMode ? "color:#ffffff" : "color:#000000"}
+              style=${buttonsDark ? "color:#ffffff" : "color:#000000"}
               @click=${this._resetFocus}
               tabindex="0"
             ></ha-icon-button>
@@ -376,46 +508,6 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues) {
-    if (!changedProps.has("hass") || changedProps.size > 1) {
-      return true;
-    }
-
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-
-    if (!oldHass || !this._configEntities) {
-      return true;
-    }
-
-    if (oldHass.themes.darkMode !== this.hass.themes.darkMode) {
-      return true;
-    }
-
-    // Allow update when components list changes so we can retry subscription
-    if (
-      !this._subscribed &&
-      !this._error &&
-      this._config &&
-      oldHass.config.components !== this.hass.config.components
-    ) {
-      return true;
-    }
-
-    if (changedProps.has("_stateHistory")) {
-      return true;
-    }
-
-    if (this._config?.geo_location_sources) {
-      if (oldHass.states !== this.hass.states) {
-        return true;
-      }
-    }
-
-    return this._config?.entities
-      ? hasConfigOrEntitiesChanged(this, changedProps)
-      : hasConfigChanged(this, changedProps);
-  }
-
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (changedProps.has("layout")) {
@@ -424,30 +516,35 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     if (changedProps.has("preview") && this.preview) {
       this._overviewSize = { width: 0, height: 0 };
     }
+    // Private state is not in keyof this
+    const changed = changedProps as PropertyValues;
     if (
       this._config?.show_all &&
-      !this._config?.entities &&
-      this.hass &&
-      changedProps.has("hass")
+      this._hub?.ready &&
+      changed.has("_trackedStates")
     ) {
-      this._config.entities = this._getAllEntities();
-      this._configEntities = processConfigEntities<MapEntityConfig>(
-        this._config.entities
-      );
-      this._mapEntities = this._getMapEntities();
+      const entities = this._getAllEntities();
+      if (!deepEqual(entities, this._config.entities)) {
+        this._config.entities = entities;
+        this._configEntities = processConfigEntities<MapEntityConfig>(entities);
+        this._mapEntities = this._getMapEntities();
+        this._unsubscribeHistory();
+        this._stateHistory = undefined;
+      }
     }
     if (
-      changedProps.has("hass") &&
+      changed.has("_trackedStates") &&
       this._config?.geo_location_sources &&
       !deepEqual(
-        this._getSourceEntities(changedProps.get("hass")?.states),
-        this._getSourceEntities(this.hass.states)
+        this._getSourceEntities(
+          changed.get("_trackedStates") as HassEntityStates | undefined
+        ),
+        this._getSourceEntities(this._trackedStates)
       )
     ) {
       this._mapEntities = this._getMapEntities();
     }
-    // Private state is not in keyof this
-    if ((changedProps as PropertyValues).has("_themes") && this.hasUpdated) {
+    if (changed.has("_themes") && this.hasUpdated) {
       this._mapEntities = this._getMapEntities();
     }
 
@@ -495,7 +592,15 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     }
     return checkConditionsMet(
       conditions.map((condition) => addEntityToCondition(condition, entityId)),
-      this.hass!,
+      {
+        states: this._hub?.states ?? {},
+        user: this._user,
+        locale: this._i18n.locale,
+        config: this._hassConfig,
+        entities: this._entities,
+        devices: this._devices,
+        areas: this._areas,
+      },
       {}
     );
   }
@@ -505,22 +610,22 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   // overview skip it until it has coordinates. Trackers owned by a person are
   // shown through that person, so they are left out here.
   private _withMissingTracked(entities: HaMapEntity[]): HaMapEntity[] {
-    const hass = this.hass;
-    if (!hass) {
+    const states = this._hub?.states;
+    if (!states) {
       return entities;
     }
     const present = new Set(entities.map((entity) => entity.entity_id));
     const personSources = new Set<string>();
-    Object.values(hass.states).forEach((stateObj) => {
+    for (const stateObj of states.values()) {
       if (
         computeStateDomain(stateObj) === "person" &&
         stateObj.attributes.source
       ) {
         personSources.add(stateObj.attributes.source);
       }
-    });
+    }
     const extra: HaMapEntity[] = [];
-    Object.values(hass.states).forEach((stateObj) => {
+    for (const stateObj of states.values()) {
       const entityId = stateObj.entity_id;
       const domain = computeStateDomain(stateObj);
       const eligible =
@@ -529,12 +634,12 @@ class HuiMapCard extends LitElement implements LovelaceCard {
       if (
         eligible &&
         !present.has(entityId) &&
-        !hass.entities?.[entityId]?.hidden &&
+        !this._entities?.[entityId]?.hidden &&
         this._meetsConditions(entityId)
       ) {
         extra.push({ entity_id: entityId, color: this._getColor(entityId) });
       }
-    });
+    }
     return extra.length ? [...entities, ...extra] : entities;
   }
 
@@ -611,14 +716,17 @@ class HuiMapCard extends LitElement implements LovelaceCard {
 
   private _subscribeHistory() {
     if (
-      !isComponentLoaded(this.hass!.config, "history") ||
+      !this._connection ||
+      !this._hassConfig ||
+      !isComponentLoaded(this._hassConfig, "history") ||
       this._subscribed ||
       !(this._config?.hours_to_show ?? DEFAULT_HOURS_TO_SHOW)
     ) {
       return;
     }
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      this.hass!,
+      this._connection,
+      () => this._hub?.states ?? {},
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload
@@ -774,7 +882,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   }
 
   private _focusEntity(entityId: string) {
-    const stateObj = this.hass.states[entityId];
+    const stateObj = this._hub?.get(entityId);
     const center = this._entityCenter(entityId);
     if (!stateObj || !center) {
       return;
@@ -795,8 +903,9 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   }
 
   private _entityCenter(entityId: string): MapLatLng | undefined {
-    const stateObj = this.hass.states[entityId];
-    const location = stateObj && getEntityLocation(stateObj, this.hass.states);
+    const hub = this._hub;
+    const stateObj = hub?.get(entityId);
+    const location = stateObj && getEntityLocation(stateObj, hub!.states);
     return location && [location.latitude, location.longitude];
   }
 
@@ -833,8 +942,8 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     return this._paddingFor(
       phone,
       phone ? (fitHeight ?? height) : width,
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
   }
 
@@ -863,7 +972,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   private _getColor(entityId: string): string {
     const computedStyles = getComputedStyle(this);
     if (computeDomain(entityId) === "zone") {
-      const stateObj = this.hass?.states[entityId];
+      const stateObj = this._hub?.get(entityId);
       return zoneColor(
         entityId,
         !!stateObj?.attributes.passive,
@@ -874,7 +983,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     return entityMapColor(entityId, this._entityReg, computedStyles);
   }
 
-  private _getSourceEntities(states?: HassEntities): GeoEntity[] {
+  private _getSourceEntities(states?: EntityStatesLookup): GeoEntity[] {
     if (!states || !this._config?.geo_location_sources) {
       return [];
     }
@@ -886,7 +995,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     const geoEntities: GeoEntity[] = [];
     // Calculate visible geo location sources
     const allSource = sourceObjs.find((s) => s.source === "all");
-    for (const stateObj of Object.values(states)) {
+    for (const stateObj of entityStateValues(states)) {
       const sourceObj = sourceObjs.find(
         (s) => s.source === stateObj.attributes.source
       );
@@ -921,7 +1030,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         focus: entityConf.focus,
         name: entityConf.name,
       })),
-      ...this._getSourceEntities(this.hass?.states).map((entity) => ({
+      ...this._getSourceEntities(this._hub?.states).map((entity) => ({
         ...entity,
         color: this._getColor(entity.entity_id),
       })),
@@ -968,11 +1077,10 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         const entityConfig = this._configEntities?.find(
           (e) => e.entity === entityId
         );
+        const stateObj = this._hub?.get(entityId);
         const name =
           entityConfig?.name ??
-          (entityId in this.hass.states
-            ? formatEntityName(this.hass.states[entityId])
-            : entityId);
+          (stateObj ? formatEntityName(stateObj) : entityId);
 
         paths.push({
           points,

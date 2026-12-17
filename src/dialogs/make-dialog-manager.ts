@@ -1,5 +1,6 @@
 import type { LitElement } from "lit";
 import { ancestorsWithProperty } from "../common/dom/ancestors-with-property";
+import { composedAncestors } from "../common/dom/composed-ancestors";
 import { deepActiveElement } from "../common/dom/deep-active-element";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
@@ -52,6 +53,9 @@ export interface DialogState {
   dialogParams: unknown;
   dialogImport?: () => Promise<unknown>;
   addHistory?: boolean;
+  // The history entry of a level of the dialog below (see
+  // DialogHistoryMixin), which the entry of this dialog replaced
+  replacedLevel?: unknown;
 }
 
 interface LoadedDialogInfo {
@@ -63,7 +67,99 @@ type LoadedDialogsDict = Record<string, LoadedDialogInfo>;
 
 const LOADED: LoadedDialogsDict = {};
 const OPEN_DIALOG_STACK: DialogState[] = [];
+// Tags of all open dialogs in opening order, including those opened without
+// browser history, which OPEN_DIALOG_STACK doesn't track
+const OPEN_DIALOG_TAGS: string[] = [];
+// Shown through the dialog manager but not modal, and never fire
+// `dialog-closed`, so they must not be tracked as open dialogs
+const NON_MODAL_DIALOG_TAGS = new Set(["notification-manager"]);
 export const FOCUS_TARGET = Symbol.for("HA focus target");
+// Max time to wait for the history to leave a closed dialog's entry
+export const DIALOG_WAIT_TIMEOUT = 500;
+
+interface FocusRestore {
+  targets: Set<Element>;
+  cancelled: boolean;
+}
+
+// The focus restore of the last closed dialog until it runs. A dialog shown
+// before then, like a flow opened by the closed dialog, takes it over.
+let pendingFocusRestore: FocusRestore | undefined;
+
+const _removeOpenDialogTag = (dialogTag: string) => {
+  const index = OPEN_DIALOG_TAGS.indexOf(dialogTag);
+  if (index !== -1) {
+    OPEN_DIALOG_TAGS.splice(index, 1);
+  }
+};
+
+// An entry a dialog pushed for one of its levels (see DialogHistoryMixin),
+// while that dialog is still open
+const isLevelOfOpenDialog = (historyState: any): boolean =>
+  Boolean(historyState?.dialogData && OPEN_DIALOG_STACK.length);
+
+/**
+ * Whether Back went from a dialog to the entry of a dialog below it, which
+ * only has its own entry under its first level (see DialogHistoryMixin).
+ */
+export const isEntryOfDialogBelow = (historyState: any): boolean =>
+  OPEN_DIALOG_STACK.slice(0, -1).some(
+    (dialog) => dialog.dialogTag === historyState?.dialog
+  );
+
+const _removeFromStack = (dialogTag?: string): DialogState | undefined => {
+  const index = OPEN_DIALOG_STACK.findIndex(
+    (state) => state.dialogTag === dialogTag
+  );
+  if (index === -1) {
+    return undefined;
+  }
+  const [removed] = OPEN_DIALOG_STACK.splice(index, 1);
+  const above = OPEN_DIALOG_STACK[index];
+  if (above && removed.replacedLevel) {
+    // The dialog above took over the entry that covers the level
+    above.replacedLevel ??= removed.replacedLevel;
+    removed.replacedLevel = undefined;
+  }
+  return removed;
+};
+
+// Whether Back went from the dialogs over a level to the dialog below, not
+// to a level of the top dialog
+const wentToDialogBelow = (historyState: any) =>
+  OPEN_DIALOG_STACK.some((dialog) => {
+    const level = dialog.replacedLevel as
+      { dialogData: { dialogId: string } } | undefined;
+    return (
+      level &&
+      (historyState?.dialog ||
+        historyState?.dialogData?.dialogId === level.dialogData.dialogId)
+    );
+  });
+
+/**
+ * Whether the current history entry belongs to an open dialog, so leaving
+ * the page must wait until the dialogs closed and went back past it.
+ */
+export const isDialogHistoryEntry = (): boolean => {
+  const { state } = mainWindow.history;
+  return Boolean(state?.dialog) || isLevelOfOpenDialog(state);
+};
+
+/**
+ * Returns the tag name of the topmost open dialog, or `undefined` when no
+ * dialog is open.
+ */
+export const getTopOpenDialogTag = (): string | undefined =>
+  OPEN_DIALOG_TAGS[OPEN_DIALOG_TAGS.length - 1];
+
+/** The params the dialog with this tag was shown with, while it is open. */
+export const getOpenDialogParams = <T>(dialogTag: string): T | undefined =>
+  OPEN_DIALOG_STACK.find((dialog) => dialog.dialogTag === dialogTag)
+    ?.dialogParams as T | undefined;
+
+/** The URL of the last dialog's entry, when the dialog went back to close. */
+let closedDialogUrl: { pathname: string; search: string } | undefined;
 
 /**
  * Shows a dialog element, lazy-loading it if needed, and optionally integrates
@@ -109,7 +205,6 @@ export const showDialog = async (
           }
 
           dialogEl.addEventListener("dialog-closed", _handleClosed);
-          dialogEl.addEventListener("dialog-closed", _handleClosedFocus);
 
           return dialogEl;
         },
@@ -126,39 +221,43 @@ export const showDialog = async (
     };
   }
 
+  // A failed import drops the entry while the history is awaited below
+  const loaded = LOADED[dialogTag];
+  // Before anything is awaited, as the focus may move meanwhile
+  const closedFocusTargets = NON_MODAL_DIALOG_TAGS.has(dialogTag)
+    ? undefined
+    : _getClosedFocusTargets();
+
   if (addHistory) {
     const { history } = mainWindow;
-    if (history.state?.dialog && !OPEN_DIALOG_STACK.length) {
+    const waitStart = Date.now();
+    while (
+      history.state?.dialog &&
+      !OPEN_DIALOG_STACK.length &&
+      Date.now() - waitStart < DIALOG_WAIT_TIMEOUT
+    ) {
       // theres is a dialog state in history, but no dialogs open
-      // wait for history.back() to update the state
+      // wait for history.back() to update the state, or show the dialog in
+      // that entry when it never comes
+      // eslint-disable-next-line no-await-in-loop
       await new Promise((resolve) => {
         setTimeout(resolve);
       });
-      return showDialog(
-        element,
-        dialogTag,
-        dialogParams,
-        dialogImport,
-        parentElement,
-        addHistory,
-        dialogAnchor
-      );
     }
-    const dialogIndex = OPEN_DIALOG_STACK.findIndex(
-      (state) => state.dialogTag === dialogTag
-    );
-    if (dialogIndex !== -1) {
-      OPEN_DIALOG_STACK.splice(dialogIndex, 1);
-    }
+    const shownState = _removeFromStack(dialogTag);
+    const replacedLevel = isLevelOfOpenDialog(history.state)
+      ? history.state
+      : shownState?.replacedLevel;
     OPEN_DIALOG_STACK.push({
       element,
       dialogTag,
       dialogParams,
       dialogImport,
       addHistory,
+      replacedLevel,
     });
     const newState = { dialog: dialogTag };
-    if (history.state?.dialog) {
+    if (history.state?.dialog || replacedLevel) {
       // if a dialog is already open, replace the name
       history.replaceState(newState, "");
     } else {
@@ -168,21 +267,29 @@ export const showDialog = async (
     }
   }
 
-  // Get the focus targets after the dialog closes
-  LOADED[dialogTag].closedFocusTargets = ancestorsWithProperty(
-    deepActiveElement(),
-    FOCUS_TARGET
-  );
+  loaded.closedFocusTargets = closedFocusTargets;
 
   let dialogElement: HassDialogNext | HassDialog | null;
 
-  if (LOADED[dialogTag] && LOADED[dialogTag].element === null) {
+  if (loaded.element === null) {
     dialogElement = document.createElement(dialogTag) as HassDialogNext;
     dialogElement.addEventListener("dialog-closed", _handleClosed);
-    dialogElement.addEventListener("dialog-closed", _handleClosedFocus);
-    LOADED[dialogTag].element = Promise.resolve(dialogElement);
+    loaded.element = Promise.resolve(dialogElement);
   } else {
-    dialogElement = await LOADED[dialogTag].element;
+    try {
+      dialogElement = await loaded.element;
+    } catch (err) {
+      // It may have taken over the focus restore of a dialog closed before it
+      if (closedFocusTargets) {
+        _restoreFocus(closedFocusTargets);
+      }
+      throw err;
+    }
+  }
+
+  if (!NON_MODAL_DIALOG_TAGS.has(dialogTag)) {
+    _removeOpenDialogTag(dialogTag);
+    OPEN_DIALOG_TAGS.push(dialogTag);
   }
 
   if ("dialogNext" in dialogElement! && dialogElement.dialogNext) {
@@ -196,7 +303,11 @@ export const showDialog = async (
   }
 
   const targetParent = (parentElement || element).shadowRoot!;
-  if (dialogElement!.parentNode !== targetParent) {
+  if (
+    dialogElement!.parentNode !== targetParent &&
+    // The notification manager moves itself into the topmost modal.
+    !(NON_MODAL_DIALOG_TAGS.has(dialogTag) && dialogElement!.isConnected)
+  ) {
     targetParent.appendChild(dialogElement!);
   }
 
@@ -212,7 +323,7 @@ export const closeDialog = async (
   }
   const dialogElement = await LOADED[dialogTag].element;
   if (dialogElement && dialogElement.closeDialog) {
-    return dialogElement.closeDialog(historyState) !== false;
+    return (await dialogElement.closeDialog(historyState)) !== false;
   }
   return true;
 };
@@ -225,9 +336,17 @@ export const closeLastDialog = async (historyState?: any) => {
     if (!closed) {
       // if the dialog was not closed, put it back on the stack
       OPEN_DIALOG_STACK.push(lastDialog);
+      if (wentToDialogBelow(historyState)) {
+        mainWindow.history.pushState({ dialog: lastDialog.dialogTag }, "");
+      }
+    } else if (lastDialog.replacedLevel && historyState) {
+      // Back went past the level the dialog below is still on
+      mainWindow.history.pushState(lastDialog.replacedLevel, "");
     } else if (
       OPEN_DIALOG_STACK.length &&
-      mainWindow.history.state?.opensDialog
+      (mainWindow.history.state?.opensDialog ||
+        // Back went past the level a dialog below covers
+        OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
     ) {
       // if there are more dialogs open, push a new state so back() will close the next top dialog
       mainWindow.history.pushState(
@@ -238,6 +357,41 @@ export const closeLastDialog = async (historyState?: any) => {
     return closed;
   }
   return true;
+};
+
+/**
+ * Called on the back() of a dialog that closed itself. The page's entry still
+ * has the URL from before the dialog opened, so a change to the search made
+ * while it was open, like a filter written after a delete, is kept. Must run
+ * before anything else reads the URL on that popstate.
+ */
+export const restoreClosedDialogSearch = () => {
+  const closedUrl = closedDialogUrl;
+  closedDialogUrl = undefined;
+  const { history, location } = mainWindow;
+
+  if (
+    closedUrl?.pathname === location.pathname &&
+    closedUrl.search !== location.search
+  ) {
+    history.replaceState(
+      history.state,
+      "",
+      `${location.pathname}${closedUrl.search}${location.hash}`
+    );
+  }
+};
+
+/**
+ * Called after the current entry's URL is rewritten. Until the back() of a
+ * closed dialog lands, that is still the dialog's entry, so keep its search
+ * for restoreClosedDialogSearch().
+ */
+export const updateClosedDialogSearch = () => {
+  if (closedDialogUrl) {
+    const { pathname, search } = mainWindow.location;
+    closedDialogUrl = { pathname, search };
+  }
 };
 
 export const closeAllDialogs = async () => {
@@ -254,31 +408,46 @@ export const closeAllDialogs = async () => {
 };
 
 const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
-  // If not closed by navigating back, remove the open state from history
-  const dialogIndex = OPEN_DIALOG_STACK.findIndex(
-    (state) => state.dialogTag === ev.detail.dialog
-  );
-  if (dialogIndex !== -1) {
-    OPEN_DIALOG_STACK.splice(dialogIndex, 1);
+  // Not every dialog passes its tag in the event detail. Without it, only
+  // untrack this dialog when it fired the event itself, not a dialog nested in it
+  const closedElement = ev.currentTarget as HTMLElement;
+  const dialogTag =
+    ev.detail.dialog ??
+    (ev.composedPath()[0] === closedElement
+      ? closedElement.localName
+      : undefined);
+  if (dialogTag) {
+    _removeOpenDialogTag(dialogTag);
   }
+  // If not closed by navigating back, remove the open state from history
+  const closedState = _removeFromStack(ev.detail.dialog);
   if (mainWindow.history.state?.dialog === ev.detail.dialog) {
     if (OPEN_DIALOG_STACK.length) {
       // if there are more dialogs open, set the top one in history
       mainWindow.history.replaceState(
-        { dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag },
+        closedState?.replacedLevel ?? {
+          dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
+        },
         ""
       );
-    } else if (dialogIndex !== -1) {
+    } else if (closedState) {
       // if the dialog is the last one and it was indeed open, go back
+      const { pathname, search } = mainWindow.location;
+      closedDialogUrl = { pathname, search };
       mainWindow.history.back();
     }
+  }
+
+  const loaded = ev.detail.dialog ? LOADED[ev.detail.dialog] : undefined;
+  if (loaded?.closedFocusTargets) {
+    _restoreFocus(loaded.closedFocusTargets, closedElement);
+    delete loaded.closedFocusTargets;
   }
 
   // cleanup element
   if (ev.currentTarget && "params" in ev.currentTarget) {
     const dialogElement = ev.currentTarget as HassDialogNext;
     dialogElement.removeEventListener("dialog-closed", _handleClosed);
-    dialogElement.removeEventListener("dialog-closed", _handleClosedFocus);
     LOADED[ev.detail.dialog].element = null;
   }
 };
@@ -309,25 +478,78 @@ export const makeDialogManager = (element: LitElement & ProvideHassElement) => {
   );
 };
 
-const _handleClosedFocus = async (ev: HASSDomEvent<DialogClosedParams>) => {
-  if (!LOADED[ev.detail.dialog]) return;
-  const closedFocusTargets = LOADED[ev.detail.dialog].closedFocusTargets;
-  delete LOADED[ev.detail.dialog].closedFocusTargets;
-  if (!closedFocusTargets) return;
+const _getClosedFocusTargets = () => {
+  const focusedElement = deepActiveElement();
+  const targets = new Set<Element>();
+  const addDialogTargets = (dialogTag?: string) => {
+    if (dialogTag) {
+      LOADED[dialogTag]?.closedFocusTargets?.forEach((target) =>
+        targets.add(target)
+      );
+    }
+  };
+  if (focusedElement && focusedElement !== document.body) {
+    ancestorsWithProperty(focusedElement, FOCUS_TARGET).forEach((target) =>
+      targets.add(target)
+    );
+    // Shown from another dialog: when that one is gone by the time this one
+    // closes, return the focus to where that one would have
+    composedAncestors(focusedElement).forEach((ancestor) =>
+      addDialogTargets(ancestor.localName)
+    );
+  } else {
+    // Nothing focused, like when shown from a dialog that is still loading
+    addDialogTargets(getTopOpenDialogTag());
+  }
+  if (pendingFocusRestore) {
+    pendingFocusRestore.targets.forEach((target) => targets.add(target));
+    pendingFocusRestore.cancelled = true;
+    pendingFocusRestore = undefined;
+  }
+  return targets;
+};
 
-  // Undo whatever the browser focused to provide easy checking
-  let focusedElement = deepActiveElement();
-  if (focusedElement instanceof HTMLElement) focusedElement.blur();
+const _restoreFocus = async (
+  targets: Set<Element>,
+  closedElement?: Element
+) => {
+  const restore: FocusRestore = { targets, cancelled: false };
+  pendingFocusRestore = restore;
 
   // Make sure backdrop is fully updated before trying (especially needed for underlay dialogs)
   await nextRender();
 
+  if (pendingFocusRestore === restore) {
+    pendingFocusRestore = undefined;
+  }
+  if (restore.cancelled) {
+    return;
+  }
+
+  let focusedElement = deepActiveElement();
+  // Leave the focus where the browser or the next dialog put it
+  if (
+    focusedElement &&
+    focusedElement !== document.body &&
+    !(
+      closedElement && composedAncestors(focusedElement).includes(closedElement)
+    )
+  ) {
+    return;
+  }
+  // Undo whatever is still focused in the closed dialog to provide easy checking
+  if (focusedElement instanceof HTMLElement) {
+    focusedElement.blur();
+  }
+
   // Try all targets in order and stop when one works
-  for (const focusTarget of closedFocusTargets) {
+  for (const focusTarget of targets) {
     if (focusTarget instanceof HTMLElement) {
       focusTarget.focus();
       focusedElement = deepActiveElement();
-      if (focusedElement && focusedElement !== document.body) return;
+      if (focusedElement && focusedElement !== document.body) {
+        return;
+      }
     }
   }
 
@@ -335,7 +557,7 @@ const _handleClosedFocus = async (ev: HASSDomEvent<DialogClosedParams>) => {
     // eslint-disable-next-line no-console
     console.warn(
       "Failed to focus any targets after closing dialog: %o",
-      closedFocusTargets
+      targets
     );
   }
 };

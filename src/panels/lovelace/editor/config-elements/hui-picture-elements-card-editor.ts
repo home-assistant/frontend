@@ -1,7 +1,8 @@
 import memoizeOne from "memoize-one";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { keyed } from "lit/directives/keyed";
 import {
   any,
   array,
@@ -13,6 +14,7 @@ import {
   type,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
@@ -22,10 +24,17 @@ import "../../../../components/ha-icon";
 import "../../../../components/ha-switch";
 import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
 import {
-  PREVIEW_CLICK_CALLBACK,
-  type PictureElementsCardConfig,
-} from "../../cards/types";
+  PICTURE_ELEMENTS_EDITOR_BRIDGE,
+  PictureElementsEditorBridge,
+} from "../../cards/picture-elements/editor-bridge";
+import type { ElementPosition } from "../../cards/picture-elements/movable-element";
+import {
+  isMovableElement,
+  movedStyle,
+} from "../../cards/picture-elements/movable-element";
+import type { PictureElementsCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import "../hui-sub-element-editor";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { EditDetailElementEvent, SubElementEditorConfig } from "../types";
@@ -34,6 +43,7 @@ import { configElementStyle } from "./config-elements-style";
 import "../hui-picture-elements-card-row-editor";
 import type { LovelaceElementConfig } from "../../elements/types";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 
 const genericElementConfigStruct = type({
   type: string(),
@@ -63,60 +73,107 @@ export class HuiPictureElementsCardEditor
 
   @state() private _config?: PictureElementsCardConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
+
+  // Bumped when the preview moves an element, as the sub-editor's YAML mode
+  // doesn't pick up outside changes.
+  private _movedFromPreview = 0;
 
   public setConfig(config: PictureElementsCardConfig): void {
     assert(config, cardConfigStruct);
     this._config = config;
+    // The same config can come back without the bridge, so always check.
+    this.requestUpdate();
   }
 
-  private _onPreviewClick = (x: number, y: number): void => {
-    if (this._subElementEditorConfig?.type === "element") {
-      this._handlePositionClick(x, y);
-    }
-  };
+  private _bridge = new PictureElementsEditorBridge({
+    selectElement: (index) => this._selectElement(index),
+    moveElement: (index, position) => this._setElementPosition(index, position),
+  });
 
-  private _handlePositionClick(x: number, y: number): void {
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._updateBridge();
+    // Back from the YAML editor, whose edits come without the bridge.
+    this.requestUpdate();
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // The YAML editor replaces this editor; the preview acts normally then.
+    this._bridge.setState(false);
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_subElementEditorConfig")) {
+      this._updateBridge();
+    }
+    this._handOverBridge();
+  }
+
+  private _handOverBridge(): void {
     if (
-      !this._subElementEditorConfig?.elementConfig ||
-      this._subElementEditorConfig.type !== "element" ||
-      this._subElementEditorConfig.elementConfig.type === "conditional"
+      this.isConnected &&
+      this._config &&
+      this._bridge.needsHandOver(this._config)
     ) {
-      return;
+      this._fireConfigChanged(this._config);
     }
+  }
 
-    const elementConfig = this._subElementEditorConfig
-      .elementConfig as LovelaceElementConfig;
-    const currentPosition = (elementConfig.style as Record<string, string>)
-      ?.position;
-    if (currentPosition && currentPosition !== "absolute") {
-      return;
-    }
+  private _updateBridge(): void {
+    this._bridge.setState(
+      this.isConnected,
+      this._subElementEditorConfig?.type === "element"
+        ? this._subElementEditorConfig.index
+        : undefined
+    );
+  }
 
-    const newElement = {
-      ...elementConfig,
-      style: {
-        ...((elementConfig.style as Record<string, string>) || {}),
-        left: `${Math.round(x)}%`,
-        top: `${Math.round(y)}%`,
-      },
-    };
-
-    const updateEvent = new CustomEvent("config-changed", {
-      detail: { config: newElement },
+  private _fireConfigChanged(config: PictureElementsCardConfig): void {
+    fireEvent(this, "config-changed", {
+      config: { ...config, [PICTURE_ELEMENTS_EDITOR_BRIDGE]: this._bridge },
     });
-    this._handleSubElementChanged(updateEvent);
+  }
+
+  private _selectElement(index: number): void {
+    const elementConfig = this._config?.elements[index];
+    if (!elementConfig || this._subElementEditorConfig?.index === index) {
+      return;
+    }
+    this._subElementEditorConfig = { index, type: "element", elementConfig };
+  }
+
+  // The position is in percent of the image.
+  private _setElementPosition(index: number, position: ElementPosition): void {
+    const elementConfig = this._config?.elements[index];
+    const style = elementConfig && movedStyle(elementConfig, position);
+    if (!elementConfig || !style) {
+      return;
+    }
+    const newElement: LovelaceElementConfig = { ...elementConfig, style };
+    const elements = this._config!.elements.concat();
+    elements[index] = newElement;
+    this._config = { ...this._config!, elements };
+    this._movedFromPreview++;
+    this._subElementEditorConfig = {
+      index,
+      type: "element",
+      elementConfig: newElement,
+    };
+    this._fireConfigChanged(this._config);
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
+    (contentIdHelper: string) =>
       [
         {
-          name: "",
+          name: "card_options",
           type: "expandable",
-          title: localize(
-            "ui.panel.lovelace.editor.card.picture-elements.card_options"
-          ),
+          flatten: true,
           schema: [
             { name: "title", selector: { text: {} } },
             {
@@ -126,9 +183,7 @@ export class HuiPictureElementsCardEditor
                   accept: ["image/*"] as string[],
                   image_upload: true,
                   hide_content_type: true,
-                  content_id_helper: localize(
-                    "ui.panel.lovelace.editor.card.picture.content_id_helper"
-                  ),
+                  content_id_helper: contentIdHelper,
                 },
               },
             },
@@ -139,9 +194,7 @@ export class HuiPictureElementsCardEditor
                   accept: ["image/*"] as string[],
                   image_upload: true,
                   hide_content_type: true,
-                  content_id_helper: localize(
-                    "ui.panel.lovelace.editor.card.picture.content_id_helper"
-                  ),
+                  content_id_helper: contentIdHelper,
                 },
               },
             },
@@ -153,12 +206,8 @@ export class HuiPictureElementsCardEditor
               name: "camera_view",
               selector: {
                 select: {
-                  options: ["auto", "live"].map((value) => ({
-                    value,
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.generic.camera_view_options.${value}`
-                    ),
-                  })),
+                  translation_key: "camera_view",
+                  options: ["auto", "live"],
                   mode: "dropdown",
                 },
               },
@@ -168,46 +217,79 @@ export class HuiPictureElementsCardEditor
             { name: "dark_mode_filter", selector: { object: {} } },
           ],
         },
-      ] as const
+      ] as const satisfies readonly HaFormSchema[]
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.picture-elements"
+    )
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     if (this._subElementEditorConfig) {
+      const elementConfig = this._subElementEditorConfig.elementConfig as
+        LovelaceElementConfig | undefined;
       return html`
         ${
           this._subElementEditorConfig.type === "element" &&
-          this._subElementEditorConfig.elementConfig?.type !== "conditional"
+          elementConfig &&
+          isMovableElement(elementConfig)
             ? html`
                 <ha-alert alert-type="info">
-                  ${this.hass.localize(
-                    "ui.panel.lovelace.editor.card.picture-elements.position_hint"
+                  ${this._localize(
+                    "ui.panel.lovelace.editor.card.picture-elements.move_hint"
                   )}
                 </ha-alert>
               `
             : nothing
         }
-        <hui-sub-element-editor
-          .hass=${this.hass}
-          .config=${this._subElementEditorConfig}
-          @go-back=${this._goBack}
-          @config-changed=${this._handleSubElementChanged}
-        >
-        </hui-sub-element-editor>
+        ${keyed(
+          `${this._subElementEditorConfig.index}-${this._movedFromPreview}`,
+          html`
+            <hui-sub-element-editor
+              .hass=${this.hass}
+              .config=${this._subElementEditorConfig}
+              @go-back=${this._goBack}
+              @config-changed=${this._handleSubElementChanged}
+            >
+            </hui-sub-element-editor>
+          `
+        )}
       `;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._processData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${this._schema(
+          this._localize(
+            "ui.panel.lovelace.editor.card.picture.content_id_helper"
+          )
+        )}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._formChanged}
       ></ha-form>
+      ${
+        this._config.elements.length
+          ? html`
+              <ha-alert alert-type="info">
+                ${this._localize(
+                  "ui.panel.lovelace.editor.card.picture-elements.select_hint"
+                )}
+              </ha-alert>
+            `
+          : nothing
+      }
       <hui-picture-elements-card-row-editor
         .hass=${this.hass}
         .elements=${this._config.elements}
@@ -229,12 +311,11 @@ export class HuiPictureElementsCardEditor
 
   private _formChanged(ev: ValueChangedEvent<PictureElementsCardConfig>): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
-    // no need to attach the preview click callback here, no element is being edited
-    fireEvent(this, "config-changed", { config: ev.detail.value });
+    this._fireConfigChanged(ev.detail.value);
   }
 
   private _elementsChanged(ev: CustomEvent): void {
@@ -244,10 +325,9 @@ export class HuiPictureElementsCardEditor
     const config = {
       ...this._config,
       elements: ev.detail.elements as LovelaceElementConfig[],
-      [PREVIEW_CLICK_CALLBACK]: this._onPreviewClick,
     } as PictureElementsCardConfig;
 
-    fireEvent(this, "config-changed", { config });
+    this._fireConfigChanged(config);
 
     const newLength = ev.detail.elements?.length || 0;
     if (newLength === oldLength + 1) {
@@ -264,7 +344,7 @@ export class HuiPictureElementsCardEditor
     ev: UIConfigChangedEvent<LovelaceElementConfig>
   ): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -288,12 +368,7 @@ export class HuiPictureElementsCardEditor
       elementConfig: value,
     };
 
-    fireEvent(this, "config-changed", {
-      config: {
-        ...this._config,
-        [PREVIEW_CLICK_CALLBACK]: this._onPreviewClick,
-      },
-    });
+    this._fireConfigChanged(this._config);
   }
 
   private _editDetailElement(ev: HASSDomEvent<EditDetailElementEvent>): void {
@@ -303,25 +378,6 @@ export class HuiPictureElementsCardEditor
   private _goBack(): void {
     this._subElementEditorConfig = undefined;
   }
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "dark_mode_image":
-      case "state_filter":
-      case "dark_mode_filter":
-        return (
-          this.hass!.localize(
-            `ui.panel.lovelace.editor.card.picture-elements.${schema.name}`
-          ) || schema.name
-        );
-      default:
-        return (
-          this.hass!.localize(
-            `ui.panel.lovelace.editor.card.generic.${schema.name}`
-          ) || schema.name
-        );
-    }
-  };
 
   static get styles(): CSSResultGroup {
     return [configElementStyle];

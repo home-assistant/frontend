@@ -4,6 +4,7 @@ import { html } from "lit";
 import { customElement, state } from "lit/decorators";
 import { storage } from "../common/decorators/storage";
 import { isNavigationClick } from "../common/dom/is-navigation-click";
+import { whenDocumentVisible } from "../common/dom/when-document-visible";
 import { handleHistoryPop, navigate } from "../common/navigate";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { decodeMoreInfoUrl } from "../common/url/more-info-query-params";
@@ -14,12 +15,15 @@ import type { HttpConfigState } from "../data/http";
 import type { WindowWithPreloads } from "../data/preloads";
 import type { RecorderInfo } from "../data/recorder";
 import { getRecorderInfo } from "../data/recorder";
+import { fetchPanels } from "../data/ws-panels";
 import { showHttpPendingConfigDialog } from "../dialogs/http-pending-config/show-dialog-http-pending-config";
+import { getOpenDialogParams } from "../dialogs/make-dialog-manager";
+import type { MoreInfoDialogParams } from "../dialogs/more-info/ha-more-info-dialog";
 import { showMoreInfoDialog } from "../dialogs/more-info/show-ha-more-info-dialog";
 import "../resources/custom-card-support";
 import { HassElement } from "../state/hass-element";
 import QuickBarMixin from "../state/quick-bar-mixin";
-import type { HomeAssistant, Route } from "../types";
+import type { HomeAssistant, Panels, Route } from "../types";
 import { storeState } from "../util/ha-pref-storage";
 import { renderLaunchScreenContent } from "../util/launch-screen";
 import { checkOnboardingSurveyToast } from "../util/onboarding-survey";
@@ -75,6 +79,8 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
   private _hiddenTimeout?: number;
 
   private _visiblePromiseResolve?: () => void;
+
+  private _cancelVisibilityRecovery?: () => void;
 
   constructor() {
     super();
@@ -261,13 +267,27 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
           if (registration) {
             registration.update();
           } else if (oldVersion) {
-            reloadForUpdate();
+            this._reloadForUpdate(connection);
           }
         });
       } else if (oldVersion) {
-        reloadForUpdate();
+        this._reloadForUpdate(connection);
       }
     }
+  }
+
+  // No service worker handles the reload, so Core answers it. While Core
+  // starts, it serves a 404 for a panel that is not registered yet.
+  private async _reloadForUpdate(connection: Connection) {
+    const panels: Panels | undefined = await fetchPanels(connection).catch(
+      () => undefined
+    );
+    // Navigation closes the dialogs. A page that blocks the reload stays as
+    // it is, and the reload waits for it.
+    if (!window.isDirtyState && panels && !panels[this._panelUrl]) {
+      await navigate("/", { replace: true });
+    }
+    reloadForUpdate();
   }
 
   protected async checkHttpPendingConfig() {
@@ -286,7 +306,7 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     }
     let httpConfig: HttpConfigState;
     try {
-      httpConfig = await fetchHttpConfig(this.hass);
+      httpConfig = await fetchHttpConfig(this.hass.callWS);
     } catch (_err) {
       // The check re-runs on the next reconnect; ignore transient failures.
       return;
@@ -327,6 +347,16 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     // Wait for the next render to ensure the view is fully loaded
     // because the more info dialog is closed when the url changes
     afterNextRender(() => {
+      const current = decodeMoreInfoUrl(window.location.search);
+      if (current.entityId !== entityId || current.view !== view) {
+        return;
+      }
+      if (
+        getOpenDialogParams<MoreInfoDialogParams>("ha-more-info-dialog")
+          ?.entityId === entityId
+      ) {
+        return;
+      }
       showMoreInfoDialog(this, {
         entityId,
         view,
@@ -414,7 +444,9 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
         }
       }, 300000);
     }
-    window.addEventListener("focus", () => this._onVisible(), { once: true });
+    this._cancelVisibilityRecovery = whenDocumentVisible(() =>
+      this._onVisible()
+    );
   }
 
   private _suspendApp() {
@@ -426,6 +458,8 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
   }
 
   private _onVisible() {
+    this._cancelVisibilityRecovery?.();
+    this._cancelVisibilityRecovery = undefined;
     // Clear timer to close the connection
     if (this._hiddenTimeout) {
       clearTimeout(this._hiddenTimeout);

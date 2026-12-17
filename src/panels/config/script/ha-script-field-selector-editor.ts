@@ -3,7 +3,11 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { fireEvent } from "../../../common/dom/fire_event";
-import type { LocalizeKeys } from "../../../common/translations/localize";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-form/ha-form";
 import type { HaForm } from "../../../components/ha-form/ha-form";
@@ -12,15 +16,15 @@ import type { HaSelector } from "../../../components/ha-selector/ha-selector";
 import type { HaActionSelector } from "../../../components/ha-selector/ha-selector-action";
 import type { HaConditionSelector } from "../../../components/ha-selector/ha-selector-condition";
 import "../../../components/ha-yaml-editor";
+import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import type { Field } from "../../../data/script";
 import { SELECTOR_SELECTOR_BUILDING_BLOCKS } from "../../../data/selector/selector_selector";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { indentStyle } from "../automation/styles";
 
 @customElement("ha-script-field-selector-editor")
 export default class HaScriptFieldSelectorEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public field!: Field;
 
@@ -35,6 +39,8 @@ export default class HaScriptFieldSelectorEditor extends LitElement {
   @property({ type: Boolean, attribute: "yaml-mode" }) public yamlMode = false;
 
   @state() private _uiError?: Record<string, string>;
+
+  @query("ha-yaml-editor") public yamlEditor?: HaYamlEditor;
 
   @state() private _yamlError?: undefined | "yaml_error" | "key_not_unique";
 
@@ -83,7 +89,7 @@ export default class HaScriptFieldSelectorEditor extends LitElement {
           ? html`${
                 this._yamlError
                   ? html`<ha-alert alert-type="error">
-                      ${this.hass.localize(
+                      ${this._localize(
                         `ui.panel.config.script.editor.field.${this._yamlError}`
                       )}
                     </ha-alert>`
@@ -97,7 +103,6 @@ export default class HaScriptFieldSelectorEditor extends LitElement {
               .schema=${schema}
               .data=${data}
               .error=${this._uiError}
-              .hass=${this.hass}
               .disabled=${this.disabled}
               .computeLabel=${this._computeLabelCallback}
               .computeError=${this._computeError}
@@ -141,12 +146,12 @@ export default class HaScriptFieldSelectorEditor extends LitElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.script.editor.field.${schema.name}` as LocalizeKeys
     ) ?? schema.name;
 
   private _computeError = (error: string) =>
-    this.hass.localize(`ui.panel.config.script.editor.field.${error}` as any) ||
+    this._localize(`ui.panel.config.script.editor.field.${error}` as any) ||
     error;
 
   private _getSelectorElements() {

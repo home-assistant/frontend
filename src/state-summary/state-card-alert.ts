@@ -1,29 +1,33 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { stateActive } from "../common/entity/state_active";
 import "../components/entity/ha-entity-toggle";
 import "../components/entity/state-info";
 import { haStyle } from "../resources/styles";
-import type { HomeAssistant } from "../types";
+import { consume } from "../common/decorators/consume";
+import { formattersContext } from "../data/context";
+import type { HomeAssistantFormatters } from "../types";
 
 @customElement("state-card-alert")
 class StateCardAlert extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
+  })
+  private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
   protected render(): TemplateResult {
     return html`
       <div class="horizontal justified layout">
-        <state-info
-          .hass=${this.hass}
-          .stateObj=${this.stateObj}
-          .inDialog=${this.inDialog}
-        >
+        <state-info .stateObj=${this.stateObj} .inDialog=${this.inDialog}>
         </state-info>
         <div class="state">
           ${
@@ -31,7 +35,7 @@ class StateCardAlert extends LitElement {
               ? html`<ha-entity-toggle
                   .stateObj=${this.stateObj}
                 ></ha-entity-toggle>`
-              : this.hass.formatEntityState(this.stateObj)
+              : this._formatEntityState?.(this.stateObj)
           }
         </div>
       </div>

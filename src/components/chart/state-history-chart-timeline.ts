@@ -8,10 +8,22 @@ import type {
 } from "echarts/types/dist/shared";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import millisecondsToDuration from "../../common/datetime/milliseconds_to_duration";
+import { consume } from "../../common/decorators/consume";
+import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import { computeRTL } from "../../common/util/compute_rtl";
+import {
+  configContext,
+  entityStatesHubContext,
+  internationalizationContext,
+} from "../../data/context";
 import type { TimelineEntity } from "../../data/history";
-import type { HomeAssistant } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../../types";
 import { DEFAULT_CHART_WIDTH, MIN_TIME_BETWEEN_UPDATES } from "./ha-chart-base";
+import type { ZoomSliderMode } from "./ha-chart-base";
 import { itemTooltipPosition } from "./chart-tooltip-position";
 import "./ha-chart-tooltip-marker";
 import type { HaECOption, HaECSeries } from "../../resources/echarts/echarts";
@@ -25,10 +37,12 @@ const ROW_HEIGHT = 30;
 const ROW_HEIGHT_INSIDE_LABELS = 64;
 const GRID_BOTTOM = 30;
 
+/* How tall a timeline with this many rows is drawn */
+export const timelineHeight = (rows: number, tallRows: boolean) =>
+  rows * (tallRows ? ROW_HEIGHT_INSIDE_LABELS : ROW_HEIGHT) + GRID_BOTTOM;
+
 @customElement("state-history-chart-timeline")
 export class StateHistoryChartTimeline extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public data: TimelineEntity[] = [];
 
   @property({ type: Boolean }) public narrow = false;
@@ -60,8 +74,8 @@ export class StateHistoryChartTimeline extends LitElement {
 
   @property({ attribute: false }) public chartIndex?;
 
-  @property({ attribute: "hide-zoom-controls", type: Boolean })
-  public hideZoomControls = false;
+  @property({ attribute: "zoom-slider" })
+  public zoomSlider: ZoomSliderMode = "auto";
 
   @state() private _chartData: CustomSeriesOption[] = [];
 
@@ -71,23 +85,30 @@ export class StateHistoryChartTimeline extends LitElement {
 
   private _chartTime: Date = new Date();
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
   protected render() {
     return html`
       <ha-chart-base
         .options=${this._chartOptions}
-        .height=${`${
-          this.data.length *
-            (this.insideLabels && (this.chunked || this.showNames)
-              ? ROW_HEIGHT_INSIDE_LABELS
-              : ROW_HEIGHT) +
-          GRID_BOTTOM
-        }px`}
+        .height=${`${timelineHeight(
+          this.data.length,
+          this.insideLabels && (this.chunked || this.showNames)
+        )}px`}
         .data=${this._chartData as HaECSeries}
         small-controls
         grow-for-zoom-slider
         @chart-click=${this._handleChartClick}
         @chart-zoom=${this._handleDataZoom}
-        .hideZoomControls=${this.hideZoomControls}
+        .zoomSlider=${this.zoomSlider}
       ></ha-chart-base>
     `;
   }
@@ -151,13 +172,13 @@ export class StateHistoryChartTimeline extends LitElement {
       ? params[0]
       : params;
     const durationInMs = value![2] - value![1];
-    const formattedDuration = `${this.hass.localize(
+    const formattedDuration = `${this._i18n.localize(
       "ui.components.history_charts.duration"
     )}: ${millisecondsToDuration(durationInMs)}`;
 
     const rtl = computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
     return html`${
         seriesName
@@ -169,12 +190,12 @@ export class StateHistoryChartTimeline extends LitElement {
       ></ha-chart-tooltip-marker
       >${name}<br />${formatDateTimeWithSeconds(
         new Date(value![1]),
-        this.hass.locale,
-        this.hass.config
+        this._i18n.locale,
+        this._hassConfig.config
       )}<br />${formatDateTimeWithSeconds(
         new Date(value![2]),
-        this.hass.locale,
-        this.hass.config
+        this._i18n.locale,
+        this._hassConfig.config
       )}<br />${formattedDuration}`;
   };
 
@@ -199,7 +220,8 @@ export class StateHistoryChartTimeline extends LitElement {
       changedProps.has("showNames") ||
       changedProps.has("insideLabels") ||
       changedProps.has("paddingYAxis") ||
-      changedProps.has("_yWidth")
+      changedProps.has("_yWidth") ||
+      changedProps.has("_i18n")
     ) {
       this._createOptions();
     }
@@ -216,8 +238,8 @@ export class StateHistoryChartTimeline extends LitElement {
         : this.paddingYAxis;
     const labelMargin = 5;
     const rtl = computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
     this._chartOptions = {
       xAxis: {
@@ -322,7 +344,10 @@ export class StateHistoryChartTimeline extends LitElement {
   private _generateData() {
     this._chartTime = new Date();
     this._chartData = generateStateHistoryChartTimelineData({
-      states: this.hass.states,
+      states: pickEntityStates(
+        this._hub,
+        this.data.map((entity) => entity.entity_id)
+      ),
       data: this.data,
       startTime: this.startTime,
       endTime: this.endTime,

@@ -9,7 +9,6 @@ import { consume } from "../../../common/decorators/consume";
 import { DragScrollController } from "../../../common/controllers/drag-scroll-controller";
 import { formatDateWeekdayShort } from "../../../common/datetime/format_date";
 import { formatTime } from "../../../common/datetime/format_time";
-import { transform } from "../../../common/decorators/transform";
 import { formatNumber } from "../../../common/number/format_number";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-alert";
@@ -43,7 +42,6 @@ import {
   weatherSVGStyles,
 } from "../../../data/weather";
 import type {
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
@@ -62,9 +60,10 @@ class MoreInfoWeather extends LitElement {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -227,7 +226,7 @@ class MoreInfoWeather extends LitElement {
                 .datetime=${this.stateObj.last_changed}
                 capitalize
               ></ha-relative-time>
-              <ha-tooltip for="relative-time">
+              <ha-tooltip trigger="hover focus click" for="relative-time">
                 <div class="row">
                   <span class="column-name">
                     ${this._i18n.localize(
@@ -275,11 +274,8 @@ class MoreInfoWeather extends LitElement {
             </div>
             <div class="attribute">
               ${getSecondaryWeatherAttribute(
-                {
-                  formatEntityAttributeValue:
-                    this._formatters.formatEntityAttributeValue,
-                  localize: this._i18n.localize,
-                },
+                this._formatters.formatEntityAttributeValue,
+                this._i18n.localize,
                 this.stateObj,
                 forecast!
               )}
@@ -623,15 +619,14 @@ class MoreInfoWeather extends LitElement {
         }
 
         .temp-attribute .temp {
-          position: relative;
-          margin-right: var(--ha-space-6);
           direction: ltr;
         }
 
         .temp-attribute .temp span {
-          position: absolute;
+          position: relative;
           font-size: var(--ha-font-size-2xl);
           top: 1px;
+          vertical-align: top;
         }
 
         .state,

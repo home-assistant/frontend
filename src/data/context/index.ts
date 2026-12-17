@@ -11,6 +11,7 @@ import type {
   HomeAssistantRegistries,
   HomeAssistantUI,
 } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { RelatedIdSets } from "../../common/search/related-context";
 import type { ConditionDescriptions } from "../condition";
 import type { ConfigEntry } from "../config_entries";
@@ -30,6 +31,13 @@ export const registriesContext =
  * Live map of all entity states, keyed by entity ID.
  */
 export const statesContext = createContext<HomeAssistant["states"]>("states");
+
+/**
+ * Internal entity states hub with per-entity subscriptions.
+ * Not a stable public API for custom cards until the custom card SDK is available.
+ */
+export const entityStatesHubContext =
+  createContext<EntityStatesHub>("entityStatesHub");
 
 /**
  * Provides the map of all available Home Assistant services, keyed by domain.
@@ -108,6 +116,15 @@ export const narrowViewportContext = createContext<boolean>("narrowViewport");
  * Whether the user prefers reduced motion.
  */
 export const reducedMotionContext = createContext<boolean>("reducedMotion");
+
+/**
+ * The token that brand image URLs carry, `undefined` until it is fetched.
+ * Consume it to re-render brand images when it arrives or rotates; the
+ * helpers in `util/brands-url` read the token themselves.
+ */
+export const brandsAccessTokenContext = createContext<string | undefined>(
+  "brandsAccessToken"
+);
 
 // #region lazy-contexts
 

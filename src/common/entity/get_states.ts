@@ -1,6 +1,10 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
+import { HVAC_MODES } from "../../data/climate";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
-import type { HomeAssistant } from "../../types";
+import { OPERATION_MODES } from "../../data/water_heater";
 import { stringCompare } from "../string/compare";
 import { computeDomain } from "./compute_domain";
 import { computeStateDomain } from "./compute_state_domain";
@@ -248,7 +252,8 @@ const FIXED_DOMAIN_ATTRIBUTE_STATES = {
 };
 
 export const getStatesDomain = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  language: string,
   domain: string,
   attribute?: string | undefined
 ): string[] => {
@@ -274,15 +279,13 @@ export const getStatesDomain = (
     case "person":
       if (!attribute) {
         result.push(
-          ...Object.entries(hass.states)
+          ...Object.entries(states)
             .filter(
               ([entityId]) =>
                 computeDomain(entityId) === "zone" && entityId !== "zone.home"
             )
             .map(([_entityId, stateObj]) => computeZoneTrackerState(stateObj))
-            .sort((zone1, zone2) =>
-              stringCompare(zone1, zone2, hass.locale.language)
-            )
+            .sort((zone1, zone2) => stringCompare(zone1, zone2, language))
         );
       }
       break;
@@ -357,6 +360,44 @@ const DOMAIN_VALUE_ATTRIBUTES: Record<
   ])
 );
 
+// Options shown in a fixed order, whatever order the entity lists them in.
+// Keyed like DOMAIN_OPTIONS_ATTRIBUTES (`_` = main state).
+const DOMAIN_OPTIONS_ORDER: Record<
+  string,
+  Record<string, readonly string[]>
+> = {
+  climate: {
+    _: HVAC_MODES,
+  },
+  water_heater: {
+    _: OPERATION_MODES,
+    operation_mode: OPERATION_MODES,
+  },
+};
+
+export const hasFixedStatesOrder = (
+  domain: string,
+  attribute: string | undefined
+): boolean => DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"] !== undefined;
+
+// States missing from the order keep their position.
+export const orderStates = (
+  domain: string,
+  attribute: string | undefined,
+  states: string[]
+): string[] => {
+  const order = DOMAIN_OPTIONS_ORDER[domain]?.[attribute ?? "_"];
+  if (!order) {
+    return states;
+  }
+  const orderedStates = states
+    .filter((state) => order.includes(state))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return states.map((state) =>
+    order.includes(state) ? orderedStates.shift()! : state
+  );
+};
+
 // value attribute (or main state) → its options-list attribute
 export const getOptionsAttribute = (
   domain: string,
@@ -370,23 +411,24 @@ export const getValueAttribute = (
 ): string | undefined => DOMAIN_VALUE_ATTRIBUTES[domain]?.[optionsAttribute];
 
 export const getStates = (
-  hass: HomeAssistant,
-  state: HassEntity,
+  states: HassEntityStates,
+  language: string,
+  stateObj: HassEntityState,
   attribute: string | undefined = undefined
 ): string[] => {
-  const domain = computeStateDomain(state);
+  const domain = computeStateDomain(stateObj);
   const result: string[] = [];
 
   // Fixed values based on a domain
-  result.push(...getStatesDomain(hass, domain, attribute));
+  result.push(...getStatesDomain(states, language, domain, attribute));
 
   // Dynamic values based on the entities
   const optionsAttribute = getOptionsAttribute(domain, attribute);
   if (optionsAttribute) {
-    const options = state.attributes[optionsAttribute];
+    const options = stateObj.attributes[optionsAttribute];
     // Sensors only expose their options when their device class is `enum`.
     const enumSensor =
-      domain !== "sensor" || state.attributes.device_class === "enum";
+      domain !== "sensor" || stateObj.attributes.device_class === "enum";
     if (enumSensor && Array.isArray(options)) {
       result.push(...options);
     }

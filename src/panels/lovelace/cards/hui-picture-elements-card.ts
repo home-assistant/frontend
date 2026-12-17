@@ -1,27 +1,32 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
+import { uiContext } from "../../../data/context";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import type {
   ActionHandlerOptions,
   ActionHandlerResolution,
 } from "../../../data/lovelace/action_handler";
+import type { Themes } from "../../../data/ws-themes";
 import type { HomeAssistant } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import type { LovelaceElement, LovelaceElementConfig } from "../elements/types";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
 import { createStyledHuiElement } from "./picture-elements/create-styled-hui-element";
+import { PICTURE_ELEMENTS_EDITOR_BRIDGE } from "./picture-elements/editor-bridge";
+import { PictureElementsEditorPreviewController } from "./picture-elements/editor-preview-controller";
 import type { HitTarget } from "./picture-elements/nearest-hit";
 import { pickNearestTarget } from "./picture-elements/nearest-hit";
-import {
-  PREVIEW_CLICK_CALLBACK,
-  type PictureElementsCardConfig,
-} from "./types";
+import type { PictureElementsCardConfig } from "./types";
 import type { PersonEntity } from "../../../data/person";
 
 // Point/text elements whose pointer gestures are routed to the nearest target
@@ -49,13 +54,40 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     return document.createElement("hui-picture-elements-card-editor");
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (hass && this._elements) {
+      for (const element of this._elements) {
+        element.hass = hass;
+      }
+    }
+    if (Boolean(oldHass) !== Boolean(hass)) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ type: Boolean }) public preview = false;
 
   @state() private _elements?: LovelaceElement[];
 
   @query("#root") private _root?: HTMLElement;
+
+  private _editorPreview = new PictureElementsEditorPreviewController(
+    this,
+    () => ({
+      root: this._root,
+      elements: this._elements,
+      configs: this._config?.elements,
+    })
+  );
 
   public static getStubConfig(
     hass: HomeAssistant,
@@ -89,6 +121,18 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: PictureElementsCardConfig;
 
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "image_entity"] })
+  private _imageEntity?: HassEntityState;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
+  })
+  private _themes!: Themes;
+
   public getCardSize(): number {
     return 4;
   }
@@ -111,6 +155,7 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     }
 
     this._config = config;
+    this._editorPreview.bridge = config[PICTURE_ELEMENTS_EDITOR_BRIDGE];
 
     this._elements = config.elements.map((element) => {
       const cardElement = this._createElement(element);
@@ -121,14 +166,8 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
   protected updated(changedProps: PropertyValues): void {
     super.updated(changedProps);
 
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
-    }
-
-    if (this._elements && changedProps.has("hass")) {
-      for (const element of this._elements) {
-        element.hass = this.hass;
-      }
     }
 
     if (this._elements && changedProps.has("preview")) {
@@ -137,17 +176,16 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
       }
     }
 
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
       PictureElementsCardConfig | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      oldHass.themes !== this.hass.themes ||
-      oldConfig.theme !== this._config.theme
+      this._themes &&
+      (changedProps.has("_themes") ||
+        (changedProps.has("_config") &&
+          oldConfig?.theme !== this._config.theme))
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -257,9 +295,8 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
         this._config.dark_mode_image.media_content_id) ||
       (this._config.dark_mode_image as string | undefined);
 
-    if (this._config.image_entity) {
-      const stateObj: ImageEntity | PersonEntity | undefined =
-        this.hass.states[this._config.image_entity];
+    if (this._config.image_entity && this._imageEntity) {
+      const stateObj = this._imageEntity as ImageEntity | PersonEntity;
       const domain: string = computeDomain(this._config.image_entity);
       switch (domain) {
         case "image":
@@ -277,10 +314,26 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
       <ha-card .header=${this._config.title}>
         <div
           id="root"
+          class=${classMap({
+            editing: this._editorPreview.editing,
+            dragging: this._editorPreview.dragging,
+          })}
           .actionHandler=${actionHandler({ resolve: this._resolveGesture })}
+          @pointerdown=${this._editorPreview.pointerDown}
+          @pointermove=${this._editorPreview.pointerMove}
+          @pointerup=${this._editorPreview.pointerUp}
+          @pointercancel=${this._editorPreview.pointerCancel}
+          @lostpointercapture=${this._editorPreview.pointerCancel}
+          @keydown=${this._editorPreview.keyDown}
+          @mousedown=${this._editorPreview.blockAction}
+          @click=${this._editorPreview.blockAction}
+          @dblclick=${this._editorPreview.blockAction}
+          @contextmenu=${this._editorPreview.blockAction}
+          @dragstart=${this._editorPreview.blockAction}
+          @touchstart=${this._editorPreview.blockTouch}
+          @touchend=${this._editorPreview.blockTouch}
         >
           <hui-image
-            .hass=${this.hass}
             .image=${image}
             .stateImage=${this._config.state_image}
             .stateFilter=${this._config.state_filter}
@@ -290,7 +343,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
             .aspectRatio=${this._config.aspect_ratio}
             .darkModeFilter=${this._config.dark_mode_filter}
             .darkModeImage=${darkModeImage}
-            @click=${this._handleImageClick}
           ></hui-image>
           ${this._elements}
         </div>
@@ -306,6 +358,32 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     .element {
       position: absolute;
       transform: translate(-50%, -50%);
+    }
+
+    .editing .element {
+      cursor: pointer;
+    }
+
+    .editing .element.movable {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .editing.dragging,
+    .editing.dragging .element {
+      cursor: grabbing;
+    }
+
+    @media (hover: hover) {
+      .editing .element:hover {
+        outline: 1px dashed var(--primary-color);
+      }
+    }
+
+    .editing .element.selected,
+    .editing .selected .element {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
 
     ha-card {
@@ -345,19 +423,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     this._elements = this._elements!.map((curCardEl) =>
       curCardEl === elToReplace ? newCardEl : curCardEl
     );
-  }
-
-  private _handleImageClick(ev: MouseEvent): void {
-    if (!this.preview || !this._config?.[PREVIEW_CLICK_CALLBACK]) {
-      return;
-    }
-
-    const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * 100;
-    const y = ((ev.clientY - rect.top) / rect.height) * 100;
-
-    // only the edited card has this callback
-    this._config[PREVIEW_CLICK_CALLBACK](x, y);
   }
 }
 

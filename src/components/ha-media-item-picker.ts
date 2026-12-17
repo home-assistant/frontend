@@ -1,17 +1,21 @@
 import { mdiDelete, mdiPlayBox, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import memoizeOne from "memoize-one";
+import { consume } from "../common/decorators/consume";
+import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { fireEvent } from "../common/dom/fire_event";
 import { supportsFeature } from "../common/entity/supports-feature";
+import type { LocalizeFunc } from "../common/translations/localize";
+import { statesContext } from "../data/context";
 import type { MediaPickedEvent } from "../data/media-player";
 import {
-  MediaClassBrowserSettings,
+  getMediaItemIcon,
   MediaPlayerEntityFeature,
 } from "../data/media-player";
 import type { MediaSelector, MediaSelectorValue } from "../data/selector";
-import type { HomeAssistant } from "../types";
 import "./ha-alert";
 import "./ha-form/ha-form";
 import type { SchemaUnion } from "./ha-form/types";
@@ -31,8 +35,6 @@ const EMPTY_FORM = {};
 
 @customElement("ha-media-item-picker")
 export class HaMediaItemPicker extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: MediaSelector;
 
   @property({ attribute: false }) public value?: MediaSelectorValue;
@@ -51,6 +53,27 @@ export class HaMediaItemPicker extends LitElement {
     filter_entity?: string | string[];
   };
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaMediaItemPicker, states) {
+      const entityId = this._getActiveEntityId();
+      if (!entityId) {
+        return true;
+      }
+      const stateObj = states?.[entityId];
+      return (
+        !!stateObj &&
+        supportsFeature(stateObj, MediaPlayerEntityFeature.BROWSE_MEDIA)
+      );
+    },
+    watch: ["value", "context"],
+  })
+  private _supportsBrowse?: boolean;
+
   private _contextEntities: string[] | undefined;
 
   private get _hasAccept(): boolean {
@@ -67,13 +90,6 @@ export class HaMediaItemPicker extends LitElement {
 
   protected render() {
     const entityId = this._getActiveEntityId();
-
-    const stateObj = entityId ? this.hass.states[entityId] : undefined;
-
-    const supportsBrowse =
-      !entityId ||
-      (stateObj &&
-        supportsFeature(stateObj, MediaPlayerEntityFeature.BROWSE_MEDIA));
 
     if (this.selector.media?.image_upload && !this.value) {
       return html`${this.label ? html`<label>${this.label}</label>` : nothing}
@@ -98,7 +114,7 @@ export class HaMediaItemPicker extends LitElement {
                 .value=${entityId}
                 .label=${
                   this.label ||
-                  this.hass.localize(
+                  this._localize(
                     "ui.components.selectors.media.pick_media_player"
                   )
                 }
@@ -114,20 +130,19 @@ export class HaMediaItemPicker extends LitElement {
             `
       }
       ${
-        !supportsBrowse
+        this._supportsBrowse === false
           ? html`
               ${this.label ? html`<label>${this.label}</label>` : nothing}
               <ha-alert>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.components.selectors.media.browse_not_supported"
                 )}
               </ha-alert>
               <ha-form
-                .hass=${this.hass}
                 .data=${this.value || EMPTY_FORM}
                 .schema=${MANUAL_SCHEMA}
-                .computeLabel=${this._computeLabelCallback}
-                .computeHelper=${this._computeHelperCallback}
+                .computeLabel=${this._computeLabel(this._localize)}
+                .computeHelper=${this._computeHelper(this._localize)}
               ></ha-form>
             `
           : html`${this.label ? html`<label>${this.label}</label>` : nothing}
@@ -137,9 +152,7 @@ export class HaMediaItemPicker extends LitElement {
                 role="button"
                 aria-label=${
                   !this.value?.media_content_id
-                    ? this.hass.localize(
-                        "ui.components.selectors.media.pick_media"
-                      )
+                    ? this._localize("ui.components.selectors.media.pick_media")
                     : this.value.metadata?.title || this.value.media_content_id
                 }
                 @click=${this._pickMedia}
@@ -166,7 +179,6 @@ export class HaMediaItemPicker extends LitElement {
                           image"
                             >
                               <ha-media-browser-thumbnail
-                                .hass=${this.hass}
                                 .url=${this.value.metadata.thumbnail}
                               ></ha-media-browser-thumbnail>
                             </div>
@@ -179,14 +191,13 @@ export class HaMediaItemPicker extends LitElement {
                                   !this.value?.media_content_id
                                     ? mdiPlus
                                     : this.value?.metadata?.media_class
-                                      ? MediaClassBrowserSettings[
-                                          this.value.metadata.media_class ===
-                                          "directory"
-                                            ? this.value.metadata
-                                                .children_media_class ||
-                                              this.value.metadata.media_class
-                                            : this.value.metadata.media_class
-                                        ].icon
+                                      ? getMediaItemIcon({
+                                          media_class:
+                                            this.value.metadata.media_class,
+                                          children_media_class:
+                                            this.value.metadata
+                                              .children_media_class,
+                                        })
                                       : mdiPlayBox
                                 }
                               ></ha-svg-icon>
@@ -197,7 +208,7 @@ export class HaMediaItemPicker extends LitElement {
                   <div class="title">
                     ${
                       !this.value?.media_content_id
-                        ? this.hass.localize(
+                        ? this._localize(
                             "ui.components.selectors.media.pick_media"
                           )
                         : this.value.metadata?.title ||
@@ -210,7 +221,7 @@ export class HaMediaItemPicker extends LitElement {
                       : html`
                           <div class="delete">
                             <ha-icon-button
-                              .label=${this.hass.localize("ui.common.delete")}
+                              .label=${this._localize("ui.common.delete")}
                               .path=${mdiDelete}
                               @click=${this._clearValue}
                             ></ha-icon-button>
@@ -228,7 +239,7 @@ export class HaMediaItemPicker extends LitElement {
                         variant="danger"
                         @click=${this._clearValue}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.components.picture-upload.clear_picture"
                         )}
                       </ha-button>
@@ -244,15 +255,17 @@ export class HaMediaItemPicker extends LitElement {
     `;
   }
 
-  private _computeLabelCallback = (
-    schema: SchemaUnion<typeof MANUAL_SCHEMA>
-  ): string =>
-    this.hass.localize(`ui.components.selectors.media.${schema.name}`);
+  private _computeLabel = memoizeOne(
+    (localize: LocalizeFunc) =>
+      (schema: SchemaUnion<typeof MANUAL_SCHEMA>): string =>
+        localize(`ui.components.selectors.media.${schema.name}`)
+  );
 
-  private _computeHelperCallback = (
-    schema: SchemaUnion<typeof MANUAL_SCHEMA>
-  ): string =>
-    this.hass.localize(`ui.components.selectors.media.${schema.name}_detail`);
+  private _computeHelper = memoizeOne(
+    (localize: LocalizeFunc) =>
+      (schema: SchemaUnion<typeof MANUAL_SCHEMA>): string =>
+        localize(`ui.components.selectors.media.${schema.name}_detail`)
+  );
 
   private _entityChanged(ev: CustomEvent) {
     ev.stopPropagation();

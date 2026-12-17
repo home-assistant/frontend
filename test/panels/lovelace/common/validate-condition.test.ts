@@ -1,14 +1,23 @@
 import { describe, it, expect, vi } from "vitest";
 import * as selector from "../../../../src/data/selector";
-import type { VisibilityCondition } from "../../../../src/panels/lovelace/common/validate-condition";
+import type {
+  Condition,
+  VisibilityCondition,
+} from "../../../../src/panels/lovelace/common/validate-condition";
 import {
   addEntityToCondition,
   checkConditionsMet,
+  extractConditionEntityIds,
   validateConditionalConfig,
 } from "../../../../src/panels/lovelace/common/validate-condition";
 import type { HomeAssistant } from "../../../../src/types";
 
-const createMockHass = (states: Record<string, { state: string }> = {}) =>
+const createMockHass = (
+  states: Record<
+    string,
+    { state: string; attributes?: Record<string, unknown> }
+  > = {}
+) =>
   ({
     states,
     user: { id: "user1" },
@@ -180,6 +189,37 @@ describe("checkConditionsMet", () => {
     });
   });
 
+  describe("not condition evaluation", () => {
+    const hass = createMockHass({
+      "light.a": { state: "on" },
+      "light.b": { state: "off" },
+    });
+    const notOf = (conditions: Condition[]): Condition[] => [
+      { condition: "not", conditions },
+    ];
+    const isOn = (entity: string): Condition => ({
+      condition: "state",
+      entity,
+      state: "on",
+    });
+
+    it("fails when one of its conditions matches", () => {
+      expect(
+        checkConditionsMet(notOf([isOn("light.a"), isOn("light.b")]), hass, {})
+      ).toBe(false);
+    });
+
+    it("passes when none of its conditions match", () => {
+      expect(
+        checkConditionsMet(notOf([isOn("light.b"), isOn("light.c")]), hass, {})
+      ).toBe(true);
+    });
+
+    it("passes with an empty list", () => {
+      expect(checkConditionsMet(notOf([]), hass, {})).toBe(true);
+    });
+  });
+
   describe("numeric_state condition evaluation", () => {
     it("should return true when value is above threshold", () => {
       const hass = createMockHass({
@@ -187,6 +227,54 @@ describe("checkConditionsMet", () => {
       });
       const conditions = [
         { condition: "numeric_state", entity: "sensor.test", above: 0 },
+      ] as any;
+      expect(checkConditionsMet(conditions, hass, {})).toBe(true);
+    });
+
+    it("should return false when the attribute has no value", () => {
+      // Number(null) is 0, which must not count as a reading below 18
+      const hass = createMockHass({
+        "climate.test": {
+          state: "heat",
+          attributes: { current_temperature: null },
+        },
+      });
+      const conditions = [
+        {
+          condition: "numeric_state",
+          entity: "climate.test",
+          attribute: "current_temperature",
+          below: 18,
+        },
+      ] as any;
+      expect(checkConditionsMet(conditions, hass, {})).toBe(false);
+    });
+
+    it("should return false when the state is empty", () => {
+      // Number("") is 0 as well
+      const hass = createMockHass({
+        "sensor.test": { state: "" },
+      });
+      const conditions = [
+        { condition: "numeric_state", entity: "sensor.test", below: 18 },
+      ] as any;
+      expect(checkConditionsMet(conditions, hass, {})).toBe(false);
+    });
+
+    it("should compare an attribute value of 0", () => {
+      const hass = createMockHass({
+        "climate.test": {
+          state: "heat",
+          attributes: { current_temperature: 0 },
+        },
+      });
+      const conditions = [
+        {
+          condition: "numeric_state",
+          entity: "climate.test",
+          attribute: "current_temperature",
+          below: 18,
+        },
       ] as any;
       expect(checkConditionsMet(conditions, hass, {})).toBe(true);
     });
@@ -674,5 +762,58 @@ describe("addEntityToCondition", () => {
         { condition: "user", users: ["u"] },
       ],
     });
+  });
+});
+
+describe("extractConditionEntityIds", () => {
+  it("collects lovelace entity and core entity_id references", () => {
+    const conditions = [
+      { condition: "state", entity: "light.a", state: "on" },
+      { condition: "state", entity_id: "binary_sensor.alert", state: "on" },
+      {
+        condition: "numeric_state",
+        entity_id: "sensor.temp",
+        above: "input_number.limit",
+      },
+    ] as any;
+    expect([...extractConditionEntityIds(conditions)]).toEqual([
+      "light.a",
+      "binary_sensor.alert",
+      "sensor.temp",
+      "input_number.limit",
+    ]);
+  });
+
+  it("collects legacy conditions without a condition key", () => {
+    const conditions = [{ entity: "switch.a", state_not: "off" }] as any;
+    expect([...extractConditionEntityIds(conditions)]).toEqual(["switch.a"]);
+  });
+
+  it("walks logical groups that hold a single child", () => {
+    const conditions = [
+      {
+        condition: "and",
+        conditions: { condition: "state", entity: "light.a", state: "on" },
+      },
+      {
+        condition: "or",
+        conditions: [
+          { condition: "not", conditions: { entity: "light.b", state: "on" } },
+        ],
+      },
+    ] as any;
+    expect([...extractConditionEntityIds(conditions)]).toEqual([
+      "light.a",
+      "light.b",
+    ]);
+  });
+
+  it("ignores conditions that read no entity", () => {
+    const conditions = [
+      { condition: "user", users: ["user1"] },
+      { condition: "screen", media_query: "(min-width: 600px)" },
+      { condition: "location", state: "home" },
+    ] as any;
+    expect(extractConditionEntityIds(conditions).size).toBe(0);
   });
 });
