@@ -63,7 +63,7 @@ export const formatSelectorValue = (
             options.localize(
               `component.${options.translationDomain}.selector.${key}.options.${text}`
             )) ||
-          (typeof option === "object" ? option.label : text)
+          (typeof option === "object" ? (option.label ?? text) : text)
         );
       })
       .join(", ");

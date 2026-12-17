@@ -22,6 +22,8 @@ import { resolveEntityIDs, type Selector } from "../../../data/selector";
 import { formatSelectorValue } from "../../../data/selector/format_selector_value";
 import { rowSummaryStyles } from "./styles";
 
+const EMPTY_TARGET_IDS: string[] = [];
+
 const SUMMARY_UNITS = {
   enableDay: true,
   enableSecond: true,
@@ -79,39 +81,93 @@ export class HaAutomationRowOptions extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
+  private _targetResolver = memoizeOne(
+    (
+      config: HaAutomationRowOptionsConfig | undefined,
+      description: typeof this.description,
+      registries: typeof this._registries | undefined
+    ) => {
+      const target = config?.target;
+      if (
+        !target ||
+        !registries ||
+        !Object.entries(description?.fields || {}).some(
+          ([name, field]) =>
+            config.options?.[name] != null &&
+            field.selector &&
+            "state" in field.selector &&
+            field.selector.state?.entity_id === undefined
+        )
+      ) {
+        return undefined;
+      }
+
+      type States = NonNullable<ContextType<typeof statesContext>>;
+      let dependencies: Map<string, States[string] | undefined> | undefined;
+      let ids = EMPTY_TARGET_IDS;
+
+      return (states: States): string[] => {
+        if (dependencies) {
+          let changed = false;
+          for (const [id, previousState] of dependencies) {
+            if (states[id] !== previousState) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) {
+            return ids;
+          }
+        }
+
+        // Include missing states and rejected candidates so they can become
+        // eligible when their state changes.
+        const reads = new Map<string, States[string] | undefined>();
+        const trackedStates = new Proxy(states, {
+          get(record, id) {
+            if (typeof id !== "string") {
+              return Reflect.get(record, id);
+            }
+            const entityState = record[id];
+            reads.set(id, entityState);
+            return entityState;
+          },
+        });
+        const resolved = resolveEntityIDs(
+          trackedStates,
+          target,
+          registries.entities,
+          registries.devices,
+          registries.areas,
+          { target: description?.target || {} }
+        );
+        dependencies = reads;
+        if (
+          resolved.length !== ids.length ||
+          resolved.some((id, index) => id !== ids[index])
+        ) {
+          ids = resolved;
+        }
+        return ids;
+      };
+    }
+  );
+
   @state()
   @consume({
     context: statesContext,
     subscribe: true,
     watch: ["config", "description", "_registries"],
     transform(this: HaAutomationRowOptions, states) {
-      const fields = Object.entries(this.description?.fields || {});
-      const needsTarget = fields.some(
-        ([name, field]) =>
-          this.config?.options?.[name] != null &&
-          field.selector &&
-          "state" in field.selector &&
-          field.selector.state?.entity_id === undefined
+      const resolve = this._targetResolver(
+        this.config,
+        this.description,
+        this._registries
       );
-      const ids =
-        needsTarget && this.config?.target && states && this._registries
-          ? resolveEntityIDs(
-              states,
-              this.config.target,
-              this._registries.entities,
-              this._registries.devices,
-              this._registries.areas,
-              { target: this.description?.target || {} }
-            )
-          : [];
-      const previous = this._targetIds;
-      return previous?.length === ids.length &&
-        ids.every((id, index) => id === previous[index])
-        ? previous
-        : ids;
+      return states && resolve ? resolve(states) : EMPTY_TARGET_IDS;
     },
   })
-  private _targetIds: string[] = [];
+  private _targetIds = EMPTY_TARGET_IDS;
 
   @state() private _entityIds: string[] = [];
 

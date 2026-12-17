@@ -19,6 +19,17 @@ describe("formatSelectorValue", () => {
     ).toBe("hello");
   });
 
+  it("uses the value for select options without labels", () => {
+    expect(
+      formatSelectorValue(options, ["heat", "cool"], {
+        select: {
+          multiple: true,
+          options: [{ value: "heat" }, { value: "cool", label: "Cooling" }],
+        },
+      })
+    ).toBe("heat, Cooling");
+  });
+
   it("applies prefix and suffix for text selectors", () => {
     expect(
       formatSelectorValue(options, "5", {

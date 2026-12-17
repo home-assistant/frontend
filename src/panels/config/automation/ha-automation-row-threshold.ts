@@ -115,19 +115,22 @@ export class HaAutomationRowThreshold extends LitElement {
       const fallbackUnit =
         threshold?.unit_of_measurement?.[0] ??
         threshold?.number?.unit_of_measurement;
-      const withUnit = (bound?: ThresholdValueEntry) =>
+      const normalizeBound = (bound?: ThresholdValueEntry) =>
         bound
           ? {
               ...bound,
+              active_choice:
+                bound.active_choice ??
+                (bound.entity !== undefined ? "entity" : "number"),
               unit_of_measurement: bound.unit_of_measurement ?? fallbackUnit,
             }
           : bound;
 
       return {
         ...value,
-        value: withUnit(value.value),
-        value_min: withUnit(value.value_min),
-        value_max: withUnit(value.value_max),
+        value: normalizeBound(value.value),
+        value_min: normalizeBound(value.value_min),
+        value_max: normalizeBound(value.value_max),
       };
     }
   );
