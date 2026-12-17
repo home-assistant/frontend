@@ -12,7 +12,7 @@ import {
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { firstWeekdayIndex } from "../../../../../common/datetime/first_weekday";
+import { weekdaysFromFirst } from "../../../../../common/datetime/sort_weekdays";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { WEEKDAYS_SHORT } from "../../../../../common/datetime/weekday";
 import type { TimeCondition } from "../../../common/validate-condition";
@@ -62,7 +62,7 @@ export class HaCardConditionTime extends LitElement {
   );
 
   private _schema = memoizeOne(
-    (firstDay: number) =>
+    (locale: FrontendLocaleData) =>
       [
         { name: "after", selector: { time: { no_second: true } } },
         { name: "before", selector: { time: { no_second: true } } },
@@ -73,10 +73,7 @@ export class HaCardConditionTime extends LitElement {
               mode: "list",
               multiple: true,
               translation_key: "weekdays",
-              options: [
-                ...WEEKDAYS_SHORT.slice(firstDay),
-                ...WEEKDAYS_SHORT.slice(0, firstDay),
-              ],
+              options: weekdaysFromFirst(locale),
             },
           },
         },
@@ -92,7 +89,7 @@ export class HaCardConditionTime extends LitElement {
         .computeLabel=${translations.computeLabel}
         .computeHelper=${translations.computeHelper}
         .localizeValue=${translations.localizeValue}
-        .schema=${this._schema(firstWeekdayIndex(this._locale))}
+        .schema=${this._schema(this._locale)}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
       ></ha-form>
