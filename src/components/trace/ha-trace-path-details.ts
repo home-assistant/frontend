@@ -212,7 +212,9 @@ export class HaTracePathDetails extends LitElement {
       );
     }
 
-    // Default choice node is not part of paths. We filter them out here by checking parent.
+    // Core traces no step for a choose action's default path, only the steps
+    // inside it, and records `choice: "default"` on the choose step. So for a
+    // selected default node, read the parent choose step's result instead.
     const pathParts = this.selected.path.split("/");
     if (pathParts[pathParts.length - 1] === "default") {
       const parentTraceInfo = paths[

@@ -97,7 +97,8 @@ export const DOMAIN_TO_ELEMENT_TYPE = {
   update: "update",
   vacuum: "toggle",
   valve: "valve",
-  // water_heater reuses the climate row
+  // water_heater reuses the climate row, which shows the state and the
+  // target and current temperatures that both domains have.
   water_heater: "climate",
   weather: "weather",
 };

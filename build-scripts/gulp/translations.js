@@ -240,10 +240,8 @@ const createTranslations = async () => {
   // translation as a failsafe for untranslated strings, and merges all parent
   // tags into one file for each specific subtag
   //
-  // Every prefix of the tag is merged, so a script subtag falls back to its
-  // base language even when that uses a different script: sr-Latn falls back
-  // to Cyrillic sr. A key missing from a script subtag then shows in the base
-  // language's script.
+  // Fallback follows the tag's prefixes, not its script, so a script subtag
+  // can fall back to a base language written in another script.
   const masterStream = gulp
     .src(`${workDir}/en.json`)
     .pipe(new PassThrough({ objectMode: true }));
