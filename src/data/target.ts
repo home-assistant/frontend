@@ -12,9 +12,9 @@ import {
   type DeviceRegistryEntry,
 } from "./device/device_registry";
 import type { HaEntityPickerEntityFilterFunc } from "./entity/entity";
-import type { LabelRegistryEntry } from "./label/label_registry";
 import type { EntityComboBoxItem } from "./entity/entity_picker";
 import type { EntityRegistryDisplayEntry } from "./entity/entity_registry";
+import type { LabelRegistryEntry } from "./label/label_registry";
 import { shareInFlightRequest } from "../common/util/share-in-flight-request";
 
 export const TARGET_SEPARATOR = "________";

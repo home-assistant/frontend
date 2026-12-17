@@ -311,10 +311,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       !replacing && target && this._isExistingTarget(target)
         ? target
         : undefined;
-    this._pendingLabelTarget =
-      !replacing && target?.label_id && !this._labelRegistry
-        ? target
-        : undefined;
     const queryTarget =
       replacing || target
         ? undefined
@@ -356,6 +352,12 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       }
     }
 
+    // After the first history level, which would cancel it
+    this._pendingLabelTarget =
+      !replacing && target?.label_id && !this._labelRegistry
+        ? target
+        : undefined;
+
     this._dialogShown = false;
     this._loadTranslations();
 
@@ -374,7 +376,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
     const startTarget = queryTarget ?? paramTarget;
     if (startTarget) {
-      this._selectStartTarget(startTarget);
+      this._selectTarget(startTarget);
     }
   }
 
@@ -383,14 +385,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     if (this._pendingLabelTarget && this._labelRegistry) {
       const target = this._pendingLabelTarget;
       this._pendingLabelTarget = undefined;
-      if (
-        !this._selectedTarget &&
-        !this._selectedGroup &&
-        !this._filter &&
-        this._tab === "targets" &&
-        this._isExistingTarget(target)
-      ) {
-        this._selectStartTarget(target);
+      if (this._isExistingTarget(target)) {
+        this._selectTarget(target);
       }
     }
   }
@@ -406,11 +402,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     );
   }
 
-  private _selectStartTarget(target: SingleHassServiceTarget) {
-    this._selectedTarget = target;
-    this._tab = "targets";
-    this.pushHistoryLevel({ target });
-    this._fetchTargetElements();
+  // Anything the user picks cancels a label target that still waits
+  protected pushHistoryLevel(level: AddElementHistoryData) {
+    this._pendingLabelTarget = undefined;
+    super.pushHistoryLevel(level);
   }
 
   protected restoreHistoryLevel(level: AddElementHistoryData | undefined) {
@@ -1204,10 +1199,12 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   }
 
   private _switchTab(ev: ValueChangedEvent<AddElementTab>) {
+    this._pendingLabelTarget = undefined;
     this._tab = ev.detail.value;
   }
 
   private _handleFilterInput = (ev: HASSDomTargetEvent<HaInputSearch>) => {
+    this._pendingLabelTarget = undefined;
     this._debounceFilterChanged(ev.target.value ?? "");
   };
 
@@ -1231,11 +1228,16 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _handleTargetSelected(
     ev: ValueChangedEvent<SingleHassServiceTarget>
   ) {
-    const target = ev.detail.value;
-    // The tree confirms the start target once loaded, which has its level
-    if (!deepEqual(target, this._selectedTarget)) {
-      this.pushHistoryLevel({ target });
+    this._selectTarget(ev.detail.value);
+  }
+
+  private _selectTarget(target: SingleHassServiceTarget) {
+    this._tab = "targets";
+    // The tree confirms the selected target once it has loaded
+    if (!this._selectedGroup && deepEqual(target, this._selectedTarget)) {
+      return;
     }
+    this.pushHistoryLevel({ target });
     this._selectedGroup = undefined;
     this._selectedCollectionIndex = undefined;
     this._selectedTarget = target;
@@ -1272,18 +1274,11 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       return;
     }
 
-    // ha-automation-add-from-target confirms the new value with a
-    // value-changed event, which loads the target's elements
     const targetType = getTargetComboBoxItemType(item);
-    const target = {
-      [`${targetType}_id`]: item.id.split(TARGET_SEPARATOR, 2)[1],
-    };
-    if (!deepEqual(target, this._selectedTarget)) {
-      this.pushHistoryLevel({ target });
-    }
     this._filter = "";
-    this._selectedTarget = target;
-    this._tab = "targets";
+    this._selectTarget({
+      [`${targetType}_id`]: item.id.split(TARGET_SEPARATOR, 2)[1],
+    });
   }
 
   private _recentSelected(
