@@ -1167,11 +1167,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     if (this._dialogShown) {
       // The lists only have a layout after the next frame
       await nextRender();
-      this._scrollToSelection();
-      // The dialog's autofocus already ran on the loading view
-      if (!this._narrow) {
-        this._searchElement?.focus();
-      }
+      this._showSelection();
     }
   };
 
@@ -1180,16 +1176,20 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _handleAfterShow() {
     this._dialogShown = true;
     if (this._translationsLoaded) {
-      this._scrollToSelection();
+      this._showSelection();
     }
   }
 
-  private _scrollToSelection() {
+  // The dialog's autofocus may have run on the loading view, so focus too
+  private _showSelection() {
     if (this._selectedGroup) {
       this._groupsElement?.scrollToSelected();
     }
     if (this.params?.replacingItemKey) {
       this._itemsListElement?.scrollToCurrent();
+    }
+    if (!this._narrow) {
+      this._searchElement?.focus();
     }
   }
 
@@ -1275,10 +1275,14 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     // ha-automation-add-from-target confirms the new value with a
     // value-changed event, which loads the target's elements
     const targetType = getTargetComboBoxItemType(item);
-    this._filter = "";
-    this._selectedTarget = {
+    const target = {
       [`${targetType}_id`]: item.id.split(TARGET_SEPARATOR, 2)[1],
     };
+    if (!deepEqual(target, this._selectedTarget)) {
+      this.pushHistoryLevel({ target });
+    }
+    this._filter = "";
+    this._selectedTarget = target;
     this._tab = "targets";
   }
 
