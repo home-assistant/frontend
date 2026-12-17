@@ -16,6 +16,8 @@ node script/lookup/translations.mts refs <dotted.key>
 
 `check-diff [base]` reports added, removed, and changed keys, flags unused added keys and orphaned keys (distinguishing static references, `[%key:...%]` references, and dynamic lookup candidates), checks dynamically constructed frontend keys against `en.json`, and verifies placeholder names against `en.json` and `NAME_PLACEHOLDERS`. Verify any flagged dynamic candidates in their referenced files before reporting them as issues.
 
+`check-diff` is best effort. A clean result does not prove every key is used or every placeholder matches. Missing literal keys are already caught by `pnpm lint:types`.
+
 ## Unused and orphaned keys
 
 - **Unused added keys**: For every translation key added to `src/translations/en.json`, verify that code in the repository actually reads it. Flag keys that are never referenced (for example, form or editor keys added under a new card's namespace when the editor reads labels from a shared namespace).
