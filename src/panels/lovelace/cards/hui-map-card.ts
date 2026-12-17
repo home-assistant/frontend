@@ -520,15 +520,15 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     const changed = changedProps as PropertyValues;
     if (
       this._config?.show_all &&
-      !this._config?.entities &&
       this._hub?.ready &&
       changed.has("_trackedStates")
     ) {
-      this._config.entities = this._getAllEntities();
-      this._configEntities = processConfigEntities<MapEntityConfig>(
-        this._config.entities
-      );
-      this._mapEntities = this._getMapEntities();
+      const entities = this._getAllEntities();
+      if (!deepEqual(entities, this._config.entities)) {
+        this._config.entities = entities;
+        this._configEntities = processConfigEntities<MapEntityConfig>(entities);
+        this._mapEntities = this._getMapEntities();
+      }
     }
     if (
       changed.has("_trackedStates") &&
