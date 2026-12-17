@@ -126,6 +126,37 @@ const fireResizeObservers = () => {
   resizeCallbacks.forEach((cb) => cb([], {} as ResizeObserver));
 };
 
+// Lays the container out before the map loads
+const withSize = async (create: () => Promise<HaMap>) => {
+  const originalWidth = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "clientWidth"
+  );
+  const originalHeight = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "clientHeight"
+  );
+  Object.defineProperty(Element.prototype, "clientWidth", {
+    get: () => 800,
+    configurable: true,
+  });
+  Object.defineProperty(Element.prototype, "clientHeight", {
+    get: () => 500,
+    configurable: true,
+  });
+  try {
+    return await create();
+  } finally {
+    Object.defineProperty(Element.prototype, "clientWidth", originalWidth!);
+    Object.defineProperty(Element.prototype, "clientHeight", originalHeight!);
+  }
+};
+
+const shownBubbles = (el: HaMap) =>
+  [...el.shadowRoot!.querySelectorAll(".cluster-bubble")].filter(
+    (bubble) => bubble.isConnected
+  );
+
 describe("ha-map", () => {
   beforeEach(() => {
     resizeCallbacks.length = 0;
@@ -252,6 +283,61 @@ describe("ha-map", () => {
     expect(circleLngs()[0]).toBeCloseTo(-165.4, 6);
   });
 
+  it("moves clustered entities across the antimeridian to the copy in view", async () => {
+    const el = await withSize(() =>
+      createMap({
+        clusterMarkers: true,
+        states: {
+          "device_tracker.east": tracker("device_tracker.east", 60, 179.9, 500),
+          "device_tracker.west": tracker(
+            "device_tracker.west",
+            60,
+            -179.9,
+            500
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["device_tracker.east", "device_tracker.west"],
+      })
+    );
+    const map = leafletMap(el)!;
+    const leafletModule = (el as any)._engine.Leaflet;
+    const layerLngs = (match: (layer: any) => boolean) => {
+      const lngs: number[] = [];
+      map.eachLayer((layer: any) => {
+        if (match(layer)) {
+          lngs.push(layer.getLatLng().lng);
+        }
+      });
+      return lngs.sort((a, b) => a - b);
+    };
+
+    // The bubble sits where its members are, so it shows whether the members
+    // hidden in it moved to the copy west of the seam
+    map.setView([60, -175], 6, { animate: false });
+    await vi.waitFor(() => expect(shownBubbles(el)).toHaveLength(1));
+    const bubbleLngs = layerLngs(
+      (layer) => typeof layer.getChildCount === "function"
+    );
+    expect(bubbleLngs).toHaveLength(1);
+    expect(bubbleLngs[0]).toBeCloseTo(-180, 1);
+
+    // Zoomed in, the members and their accuracy circles show on that copy
+    map.setView([60, -180], 12, { animate: false });
+    await vi.waitFor(() => expect(shownBubbles(el)).toHaveLength(0));
+    const markerLngs = layerLngs(
+      (layer) => layer.options?.icon && !layer.getChildCount
+    );
+    expect(markerLngs).toHaveLength(2);
+    expect(markerLngs[0]).toBeCloseTo(-180.1, 6);
+    expect(markerLngs[1]).toBeCloseTo(-179.9, 6);
+    const circleLngs = layerLngs(
+      (layer) => layer instanceof leafletModule.Circle
+    );
+    expect(circleLngs).toHaveLength(2);
+    expect(circleLngs[0]).toBeCloseTo(-180.1, 6);
+    expect(circleLngs[1]).toBeCloseTo(-179.9, 6);
+  });
+
   describe("fits across the antimeridian", () => {
     // The bounds handed to Leaflet, after padding
     const spyFit = (el: HaMap) => {
@@ -365,43 +451,9 @@ describe("ha-map", () => {
       },
     } as unknown as HassEntityStates;
 
-    const withSize = async (create: () => Promise<HaMap>) => {
-      const originalWidth = Object.getOwnPropertyDescriptor(
-        Element.prototype,
-        "clientWidth"
-      );
-      const originalHeight = Object.getOwnPropertyDescriptor(
-        Element.prototype,
-        "clientHeight"
-      );
-      Object.defineProperty(Element.prototype, "clientWidth", {
-        get: () => 800,
-        configurable: true,
-      });
-      Object.defineProperty(Element.prototype, "clientHeight", {
-        get: () => 500,
-        configurable: true,
-      });
-      try {
-        return await create();
-      } finally {
-        Object.defineProperty(Element.prototype, "clientWidth", originalWidth!);
-        Object.defineProperty(
-          Element.prototype,
-          "clientHeight",
-          originalHeight!
-        );
-      }
-    };
-
     const marker = (el: HaMap, entityId: string) =>
       el.shadowRoot!.querySelector<HTMLElement>(
         `ha-entity-marker[entity-id="${entityId}"]`
-      );
-
-    const shownBubbles = (el: HaMap) =>
-      [...el.shadowRoot!.querySelectorAll(".cluster-bubble")].filter(
-        (bubble) => bubble.isConnected
       );
 
     // markercluster keeps the outgoing bubble until its animation ends
