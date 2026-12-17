@@ -11,7 +11,6 @@ import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -32,11 +31,7 @@ import {
 import type { HassioHostInfo } from "../../data/hassio/host";
 import { fetchHassioHostInfo } from "../../data/hassio/host";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../types";
+import type { HomeAssistantApi, HomeAssistantConnection } from "../../types";
 import { showToast } from "../../util/toast";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import {
@@ -49,9 +44,10 @@ import {
 class DialogRestart extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (hassConfig) =>
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (hassConfig) =>
       !!hassConfig && isComponentLoaded(hassConfig.config, "hassio"),
   })
   private _isHassioLoaded = false;

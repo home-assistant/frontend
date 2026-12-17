@@ -8,7 +8,6 @@ import {
   consumeContext,
   ContextController,
 } from "../../../src/common/decorators/consume";
-import { transform } from "../../../src/common/decorators/transform";
 
 interface TestValue {
   a: number;
@@ -21,7 +20,6 @@ declare global {
   interface HTMLElementTagNameMap {
     "test-consume-state": TestConsumeState;
     "test-consume-no-state": TestConsumeNoState;
-    "test-consume-transform": TestConsumeTransform;
     "test-consume-once": TestConsumeOnce;
     "test-consume-inline-transform": TestConsumeInlineTransform;
     "test-consume-inline-transform-no-state": TestConsumeInlineTransformNoState;
@@ -58,22 +56,6 @@ class TestConsumeNoState extends RenderCounter {
 
   protected render() {
     return html`static`;
-  }
-}
-
-@customElement("test-consume-transform")
-class TestConsumeTransform extends RenderCounter {
-  @state()
-  @consume({ context: testContext, subscribe: true })
-  @transform<TestValue, number>({ transformer: ({ a }) => a })
-  private _a?: number;
-
-  public get a() {
-    return this._a;
-  }
-
-  protected render() {
-    return html`${this._a}`;
   }
 }
 
@@ -220,23 +202,6 @@ describe("consume", () => {
     await el.updateComplete;
     expect(el.value).toEqual({ a: 2, b: 2 });
     expect(el.renderCount).toBe(1);
-  });
-
-  it("only rerenders when the transformed value changes", async () => {
-    const { el, provider } = await mount<TestConsumeTransform>(
-      "test-consume-transform"
-    );
-    expect(el.a).toBe(1);
-    expect(el.renderCount).toBe(1);
-
-    provider.setValue({ a: 1, b: 2 });
-    await el.updateComplete;
-    expect(el.renderCount).toBe(1);
-
-    provider.setValue({ a: 3, b: 2 });
-    await el.updateComplete;
-    expect(el.a).toBe(3);
-    expect(el.renderCount).toBe(2);
   });
 
   it.each([

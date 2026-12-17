@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { shallowEqual } from "../../../common/util/shallow-equal";
 import "../../../components/ha-card";
 import {
@@ -12,10 +11,6 @@ import {
   internationalizationContext,
 } from "../../../data/context";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../types";
 import type {
   LovelaceCard,
   LovelaceCardEditor,
@@ -43,16 +38,18 @@ export class HuiDateCard extends LitElement implements LovelaceCard {
   }
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 

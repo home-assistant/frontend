@@ -9,7 +9,6 @@ import { arrayWith, arrayWithout } from "../../common/array/array-with";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
@@ -44,7 +43,6 @@ import { haStyle } from "../../resources/styles";
 import type {
   CalendarViewChanged,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
 } from "../../types";
@@ -65,9 +63,10 @@ class PanelCalendar extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) => !!value?.user?.is_admin,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => !!value?.user?.is_admin,
   })
   private _isAdmin!: boolean;
 

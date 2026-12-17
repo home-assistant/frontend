@@ -8,11 +8,11 @@ import {
 } from "@lit/context";
 /* eslint-enable no-restricted-imports */
 import type {
+  PropertyValues,
   ReactiveController,
   ReactiveControllerHost,
   ReactiveElement,
 } from "lit";
-import { transform as transformField, type Transformer } from "./transform";
 
 /**
  * Reactive controller that subscribes to a Lit context and hands each
@@ -21,14 +21,14 @@ import { transform as transformField, type Transformer } from "./transform";
  * `@lit/context`'s built-in `ContextConsumer` calls `host.requestUpdate()`
  * (without a property key) on every provider notification. That makes every
  * consumed field behave as if it was reactive state, even without `@state()`,
- * and bypasses any `hasChanged` / `@transform` gating on the field. For a hot
+ * and bypasses any `hasChanged` / `transform` gating on the field. For a hot
  * context such as `statesContext` (replaced on every entity state change) that
  * means every consumer runs an update/render cycle on every state change.
  *
  * This controller leaves update scheduling to the property itself:
  * - with `@state()`, an update is requested when the value changes
  *   (Lit gates `requestUpdate(key, oldValue)` with `hasChanged`),
- * - with `@transform`, only when the transformed value changes,
+ * - with `transform`, only when the transformed value changes,
  * - without either, the field is a plain non-reactive value that is kept up to
  *   date but never triggers a render. Use this for values only read in event
  *   handlers or callbacks (e.g. `apiContext`).
@@ -91,6 +91,63 @@ export class ContextSubscriptionController<
   };
 }
 
+type Rerun = (host: Record<PropertyKey, unknown>) => void;
+
+const watchReruns = new WeakMap<object, Map<PropertyKey, Rerun[]>>();
+
+// Stores `transformer(value)` instead of the assigned value and requests an
+// update only when the result changes. After `willUpdate`, a change to a
+// `watch` property reruns it on the last assigned value.
+const transformField = (
+  proto: ReactiveElement,
+  key: string,
+  transformer: (value: unknown) => unknown,
+  watch: PropertyKey[] = []
+) => {
+  const transformed = Symbol(key);
+  const source = Symbol(key);
+  Object.defineProperty(proto, key, {
+    get(this: Record<symbol, unknown>) {
+      return this[transformed];
+    },
+    set(this: ReactiveElement & Record<symbol, unknown>, value: unknown) {
+      const oldValue = this[transformed];
+      this[transformed] = transformer.call(this, value);
+      this[source] = value;
+      this.requestUpdate(key, oldValue);
+    },
+    configurable: true,
+    enumerable: true,
+  });
+  if (!watch.length) {
+    return;
+  }
+  let reruns = watchReruns.get(proto);
+  if (!reruns) {
+    const byProperty = new Map<PropertyKey, Rerun[]>();
+    watchReruns.set(proto, byProperty);
+    reruns = byProperty;
+    const element = proto as unknown as {
+      willUpdate(changedProperties: PropertyValues): void;
+    };
+    const willUpdate = element.willUpdate;
+    element.willUpdate = function (changedProperties) {
+      willUpdate.call(this, changedProperties);
+      const pending = new Set<Rerun>();
+      changedProperties.forEach((_value, property) =>
+        byProperty.get(property)?.forEach((rerun) => pending.add(rerun))
+      );
+      pending.forEach((rerun) => rerun(this as Record<PropertyKey, unknown>));
+    };
+  }
+  const rerun: Rerun = (host) => {
+    host[key] = host[source];
+  };
+  for (const property of watch) {
+    reruns.set(property, [...(reruns.get(property) ?? []), rerun]);
+  }
+};
+
 /**
  * Drop-in replacement for `@consume` from `@lit/context` that does not force
  * a host update on every provider notification — see
@@ -100,9 +157,9 @@ export class ContextSubscriptionController<
  * it undecorated when it is only read outside of the render cycle, so context
  * changes do not rerender the component.
  *
- * `transform` stores one part of the context value, like `@transform`, and
- * only updates the host when that part changes. `watch` reruns it when one of
- * the listed host properties changes.
+ * `transform` stores one part of the context value and only updates the host
+ * when that part changes. While it runs, the field still holds the previous
+ * result. `watch` reruns it when one of the listed host properties changes.
  */
 // The `transform` overload comes first so its argument is typed from `context`.
 export function consume<
@@ -130,7 +187,7 @@ export function consume({
 }: {
   context: Context<unknown, unknown>;
   subscribe?: boolean;
-  transform?: Transformer;
+  transform?: (value: unknown) => unknown;
   watch?: PropertyKey[];
 }): unknown {
   return (proto: ReactiveElement, propertyKey: PropertyKey): undefined => {
@@ -143,7 +200,7 @@ export function consume({
           "Transformed @consume fields must have string property keys."
         );
       }
-      transformField({ transformer, watch })(proto, propertyKey);
+      transformField(proto, propertyKey, transformer, watch);
     }
     (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
       new ContextSubscriptionController(

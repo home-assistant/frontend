@@ -20,7 +20,6 @@ import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_regist
 import type { LocalizeFunc } from "../translations/localize";
 import { ensureArray } from "../array/ensure-array";
 import { consume, ContextSubscriptionController } from "./consume";
-import { transform } from "./transform";
 
 interface ConsumeEntryConfig {
   entityIdPath: readonly string[];
@@ -57,34 +56,27 @@ export const preserveUnchangedEntityStatesRecord = <
   return previous;
 };
 
-/**
- * `@consume({ subscribe: true })` without forced host updates — see
- * {@link consume}. Pair with {@link transform} so an update is scheduled only
- * when the derived value actually changes.
- */
-const subscribeContext = <ValueType>(context: Context<unknown, ValueType>) =>
-  consume({ context, subscribe: true }) as (
-    proto: object,
-    propertyKey: string
-  ) => void;
+type HostRecord = Record<string, unknown>;
 
-const composeDecorator = <T, V>(
-  context: Context<unknown, T>,
-  watchKey: string | undefined,
-  select: (this: unknown, value: T) => V | undefined
-) => {
-  const transformDec = transform<T, V | undefined>({
-    transformer: function (this: unknown, value) {
-      return select.call(this, value);
-    },
-    watch: watchKey ? [watchKey] : [],
-  });
-  const consumeDec = subscribeContext<T>(context);
-  return (proto: any, propertyKey: string) => {
-    transformDec(proto, propertyKey);
-    consumeDec(proto, propertyKey);
+// `consume` with a `transform` that receives the host and the field's
+// previous value, so callers can keep the old result when nothing changed.
+const consumeTransformed =
+  <T, V>(
+    context: Context<unknown, T>,
+    watch: PropertyKey[],
+    select: (value: T, host: HostRecord, previous: V | undefined) => V
+  ) =>
+  (proto: object, propertyKey: string): void => {
+    consume({
+      context,
+      subscribe: true,
+      transform: function (value) {
+        const host = this as unknown as HostRecord;
+        return select(value, host, host[propertyKey] as V | undefined);
+      },
+      watch,
+    })(proto as ReactiveElement, propertyKey);
   };
-};
 
 class EntityStatesHubController<V> implements ReactiveController {
   private _hub?: EntityStatesHub;
@@ -243,39 +235,28 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) =>
  * record is kept. List the host properties that `filter` or `when` read in
  * `watch` to re-run against the latest states when they change.
  */
-export const consumeStates =
-  <Host = unknown>(config: {
-    filter: (
-      entityId: string,
-      stateObj: HassEntityState,
-      host: Host
-    ) => boolean;
-    when?: (host: Host) => boolean;
-    watch?: readonly PropertyKey[];
-  }) =>
-  (proto: unknown, propertyKey: string) => {
-    const transformDec = transform<HassEntityStates, HassEntityStates>({
-      transformer: function (this: Host, states) {
-        const previous = (this as Record<string, unknown>)[
-          `__transform_${propertyKey}`
-        ] as HassEntityStates | undefined;
-        if (config.when && !config.when(this)) {
-          return previous ?? {};
+export const consumeStates = <Host = unknown>(config: {
+  filter: (entityId: string, stateObj: HassEntityState, host: Host) => boolean;
+  when?: (host: Host) => boolean;
+  watch?: readonly PropertyKey[];
+}) =>
+  consumeTransformed<HassEntityStates, HassEntityStates>(
+    statesContext,
+    [...(config.watch ?? [])],
+    (states, record, previous) => {
+      const host = record as Host;
+      if (config.when && !config.when(host)) {
+        return previous ?? {};
+      }
+      const next: HassEntityStates = {};
+      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
+        if (config.filter(entityId, stateObj, host)) {
+          next[entityId] = stateObj;
         }
-        const next: HassEntityStates = {};
-        for (const [entityId, stateObj] of Object.entries(states ?? {})) {
-          if (config.filter(entityId, stateObj, this)) {
-            next[entityId] = stateObj;
-          }
-        }
-        return preserveUnchangedEntityStatesRecord(previous, next);
-      },
-      watch: [...(config.watch ?? [])],
-    });
-    const consumeDec = subscribeContext<HassEntityStates>(statesContext);
-    transformDec(proto as never, propertyKey);
-    consumeDec(proto as never, propertyKey);
-  };
+      }
+      return preserveUnchangedEntityStatesRecord(previous, next);
+    }
+  );
 
 /**
  * Consumes `entitiesContext` and narrows it to the
@@ -283,14 +264,13 @@ export const consumeStates =
  * the host. See {@link consumeEntityState} for semantics.
  */
 export const consumeEntityRegistryEntry = (config: ConsumeEntryConfig) =>
-  composeDecorator<HomeAssistant["entities"], EntityRegistryDisplayEntry>(
-    entitiesContext,
-    config.entityIdPath[0],
-    function (entities) {
-      const id = resolveAtPath(this, config.entityIdPath);
-      return typeof id === "string" ? entities?.[id] : undefined;
-    }
-  );
+  consumeTransformed<
+    HomeAssistant["entities"],
+    EntityRegistryDisplayEntry | undefined
+  >(entitiesContext, config.entityIdPath.slice(0, 1), (entities, host) => {
+    const id = resolveAtPath(host, config.entityIdPath);
+    return typeof id === "string" ? entities?.[id] : undefined;
+  });
 
 /**
  * Consumes `internationalizationContext` and narrows it to the `localize`
@@ -298,8 +278,8 @@ export const consumeEntityRegistryEntry = (config: ConsumeEntryConfig) =>
  * whenever `localize` changes.
  */
 export const consumeLocalize = () =>
-  composeDecorator<HomeAssistantInternationalization, LocalizeFunc>(
+  consumeTransformed<HomeAssistantInternationalization, LocalizeFunc>(
     internationalizationContext,
-    undefined,
+    [],
     (i18n) => i18n?.localize
   );

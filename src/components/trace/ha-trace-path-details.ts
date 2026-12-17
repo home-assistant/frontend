@@ -6,7 +6,6 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import type { Trigger, TriggerCondition } from "../../data/automation";
 import { migrateAutomationTrigger } from "../../data/automation";
@@ -49,7 +48,7 @@ import {
 } from "../../panels/config/automation/trigger/automation-trigger-id";
 import "../../panels/config/automation/trigger/ha-automation-trigger-references";
 import "../../panels/logbook/ha-logbook-renderer";
-import type { HomeAssistantConfig, HomeAssistantFormatters } from "../../types";
+import type { HomeAssistantFormatters } from "../../types";
 import "../ha-alert";
 import "../ha-code-editor";
 import "../ha-icon-button";
@@ -97,9 +96,10 @@ export class HaTracePathDetails extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

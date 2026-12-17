@@ -14,7 +14,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { relativeTime } from "../../common/datetime/relative_time";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -54,7 +53,7 @@ import type {
 } from "../../data/trace";
 import { getDataFromPath, isTriggerPath } from "../../data/trace";
 import type { FrontendLocaleData } from "../../data/translation";
-import type { HomeAssistantConfig, HomeAssistantFormatters } from "../../types";
+import type { HomeAssistantFormatters } from "../../types";
 import "./ha-timeline";
 import type { HaTimeline } from "./ha-timeline";
 import { childTraceLinkStyles, renderChildTraceLink } from "./trace-child-link";
@@ -699,9 +698,10 @@ export class HaAutomationTracer extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

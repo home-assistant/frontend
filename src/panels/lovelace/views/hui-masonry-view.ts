@@ -4,7 +4,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -58,9 +57,10 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
-    transformer: ({ dockedSidebar }) => dockedSidebar,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ dockedSidebar }) => dockedSidebar,
   })
   private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
 

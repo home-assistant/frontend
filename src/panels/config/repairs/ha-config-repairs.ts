@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators";
 import { STRINGS_SEPARATOR_DOT } from "../../../common/const";
 import { relativeTime } from "../../../common/datetime/relative_time";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { capitalizeFirstLetter } from "../../../common/string/capitalize-first-letter";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
@@ -28,10 +27,8 @@ import {
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { fixStatisticsIssue } from "../tools/statistics/fix-statistics";
@@ -51,16 +48,18 @@ class HaConfigRepairs extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: ({ auth }) => auth?.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth?.data.hassUrl,
   })
   private _hassUrl?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

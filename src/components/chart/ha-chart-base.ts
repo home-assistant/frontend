@@ -39,7 +39,6 @@ import { LegendFitController } from "../../common/controllers/legend-fit-control
 import { consume } from "../../common/decorators/consume";
 import { ensureArray } from "../../common/array/ensure-array";
 import { getAllGraphColors } from "../../common/color/colors";
-import { transform } from "../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -61,11 +60,7 @@ import type {
   HaECSeriesItem,
   HaTooltipOption,
 } from "../../resources/echarts/echarts";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-  HomeAssistantUI,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { isMac } from "../../util/is_mac";
 import "../chips/ha-assist-chip";
 import "../ha-icon-button";
@@ -220,9 +215,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   public extraComponents?: any[];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -230,9 +226,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -2680,7 +2677,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend .label:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: 2px;
-      border-radius: var(--ha-border-radius-small, 4px);
+      border-radius: var(--ha-border-radius-sm);
     }
     .chart-legend .legend-toggle ha-svg-icon {
       --mdc-icon-size: 18px;

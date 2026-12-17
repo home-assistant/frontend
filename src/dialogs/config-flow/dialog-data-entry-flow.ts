@@ -7,7 +7,6 @@ import { customElement, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { sanitizeHttpUrl } from "../../common/url/sanitize-http-url";
@@ -34,7 +33,6 @@ import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin
 import { haStyleDialog } from "../../resources/styles";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
@@ -114,9 +112,10 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
   private _deviceRegistry?: HomeAssistant["devices"] | null;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

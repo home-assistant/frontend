@@ -6,7 +6,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { stopPropagation } from "../../common/dom/stop_propagation";
 import {
@@ -40,7 +39,6 @@ import type { InputSelectEntity } from "../../data/input_select";
 import { setSelectOption } from "../../data/select";
 import { showVoiceAssistantPipelineDetailDialog } from "../../panels/config/voice-assistants/show-dialog-voice-assistant-pipeline-detail";
 import type {
-  HomeAssistant,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../types";
@@ -66,12 +64,10 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"]
-  >({
-    transformer: (value) => value?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityState,
   })
   private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 
@@ -82,9 +78,10 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
   private _pipelineEntity?: HassEntityState;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<HomeAssistant["devices"], DeviceRegistryEntry | undefined>({
-    transformer: function (this: HaVoiceAssistantSetupStepSuccess, devices) {
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: HaVoiceAssistantSetupStepSuccess, devices) {
       return devices?.[this.deviceId];
     },
     watch: ["deviceId"],

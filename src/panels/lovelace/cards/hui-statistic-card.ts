@@ -9,7 +9,6 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -46,10 +45,7 @@ import type { FrontendLocaleData } from "../../../data/translation";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
-  HomeAssistantInternationalization,
   HomeAssistantUI,
 } from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
@@ -135,9 +131,10 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   private _states?: HassEntityStates;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityState | undefined>({
-    transformer: function (this: HuiStatisticCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiStatisticCard, states) {
       this._states = states;
       const entityId = this._config?.entity;
       return entityId ? states?.[entityId] : undefined;
@@ -147,26 +144,26 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, StatisticCardUI>({
-    transformer: function (this: HuiStatisticCard, { themes, panelUrl }) {
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: HuiStatisticCard, { themes, panelUrl }) {
       const ui = this._ui;
       return ui?.themes === themes && ui.panelUrl === panelUrl
         ? ui
@@ -176,18 +173,20 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   private _ui?: StatisticCardUI;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
   @consume({ context: apiContext, subscribe: true })
   private _api?: HomeAssistantApi;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 

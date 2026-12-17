@@ -3,7 +3,6 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import type { AutomationEntity } from "../../../data/automation";
 import type { CloudStatus } from "../../../data/cloud";
@@ -62,9 +61,10 @@ class HaConfigAutomation extends HassRouterPage {
   };
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, AutomationEntity[] | undefined>({
-    transformer: function (this: HaConfigAutomation, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigAutomation, states) {
       if (!states) {
         return this._automations;
       }

@@ -8,7 +8,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
 import { navigate } from "../../../../common/navigate";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -59,9 +58,10 @@ class AssistDevicesPage extends LitElement {
   private _areaReg!: HomeAssistant["areas"];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, HassEntityStates>({
-    transformer: function (this: AssistDevicesPage, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: AssistDevicesPage, states) {
       const pipelineStates: HassEntityStates = {};
       this._devices?.forEach((device) => {
         const stateObj = device.pipeline_entity
