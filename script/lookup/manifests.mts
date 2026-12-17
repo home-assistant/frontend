@@ -51,7 +51,7 @@ interface ApiItem {
   return?: { type?: { text: string } };
 }
 
-export interface ElementInfo {
+interface ElementInfo {
   tagName: string;
   name: string;
   module: string;
@@ -67,7 +67,7 @@ export interface ElementInfo {
   cssStates?: ApiItem[];
 }
 
-export interface IconEntry {
+interface IconEntry {
   name: string;
   aliases: string[];
   tags: string[];
@@ -75,7 +75,7 @@ export interface IconEntry {
   removed?: boolean;
 }
 
-export function loadElements(manifestPath: string): ElementInfo[] {
+function loadElements(manifestPath: string): ElementInfo[] {
   const { modules } = JSON.parse(readFileSync(manifestPath, "utf8"));
 
   return modules
@@ -86,10 +86,10 @@ export function loadElements(manifestPath: string): ElementInfo[] {
     .sort((a, b) => a.tagName.localeCompare(b.tagName));
 }
 
-export const toMdiCamel = (name: string): string =>
+const toMdiCamel = (name: string): string =>
   `mdi${name.replace(/(?:^|-)(\w)/g, (_, ch: string) => ch.toUpperCase())}`;
 
-export function searchIcons(icons: IconEntry[], query: string): IconEntry[] {
+function searchIcons(icons: IconEntry[], query: string): IconEntry[] {
   const cleaned = query.trim().replace(/^mdi:/i, "");
 
   const normalized = /^mdi[A-Z0-9]/.test(cleaned)

@@ -65,7 +65,7 @@ const landingShortKey = (key: string, topNamespaces: Set<string>) => {
   return { short, shared: topNamespaces.has(short.split(".")[0]) };
 };
 
-export interface LineFilter {
+interface LineFilter {
   addedRanges: [number, number][];
   deletedSeams?: number[];
 }
@@ -87,33 +87,32 @@ const PRIMITIVE_TYPE_KINDS = new Set([
   ts.SyntaxKind.BooleanKeyword,
 ]);
 
-export interface EnLeaf {
+interface EnLeaf {
   value: string;
   line: number;
 }
 
-export interface EnObject {
+interface EnObject {
   startLine: number;
   endLine: number;
   children: string[];
 }
 
-export interface ParsedEnJson {
+interface ParsedEnJson {
   leaves: Map<string, EnLeaf>;
   objects: Map<string, EnObject>;
   backrefs: Map<string, string[]>;
   topNamespaces: Set<string>;
 }
 
-export interface ResolvedValue {
+interface ResolvedValue {
   resolved: string;
   brokenRefs: string[];
 }
 
-export type TemplatePart =
-  { literal: string } | { dynamic: true; values?: string[] };
+type TemplatePart = { literal: string } | { dynamic: true; values?: string[] };
 
-export interface LocalizeCall {
+interface LocalizeCall {
   line: number;
   endLine: number;
   staticKey?: string;
@@ -136,14 +135,14 @@ interface DynamicPattern {
   snippet: string;
 }
 
-export interface TsIndex {
+interface TsIndex {
   corpus: { relPath: string; content: string }[];
   dynamicTemplates: DynamicPattern[];
   dynamicPrefixes: DynamicPattern[];
   topNamespaces: Set<string>;
 }
 
-export function parseEnJson(text: string): ParsedEnJson {
+function parseEnJson(text: string): ParsedEnJson {
   const sf = ts.parseJsonText(EN_JSON_REL, text);
   const leaves = new Map<string, EnLeaf>();
   const objects = new Map<string, EnObject>();
@@ -206,7 +205,7 @@ export function parseEnJson(text: string): ParsedEnJson {
   return { leaves, objects, backrefs, topNamespaces };
 }
 
-export function resolveLokaliseValue(
+function resolveLokaliseValue(
   value: string,
   leaves: Map<string, EnLeaf>,
   seen = new Set<string>()
@@ -248,7 +247,7 @@ export function resolveLokaliseValue(
   return { resolved, brokenRefs };
 }
 
-export function extractPlaceholders(message: string): string[] {
+function extractPlaceholders(message: string): string[] {
   if (!message.includes("{")) {
     return [];
   }
@@ -332,7 +331,7 @@ const snippetAt = (s: string, idx: number) => {
     .slice(0, 120);
 };
 
-export function loadTsIndex(
+function loadTsIndex(
   root: string,
   topNamespaces: Set<string>,
   landingNamespaces = new Set<string>()
@@ -472,7 +471,7 @@ export function loadTsIndex(
   return { corpus, dynamicTemplates, dynamicPrefixes, topNamespaces };
 }
 
-export function findKeyReferences(
+function findKeyReferences(
   key: string,
   tsIndex: TsIndex,
   backrefs: Map<string, string[]>,
@@ -751,7 +750,7 @@ const conditionalBranches = (expr: ts.Expression): ts.Expression[] => {
     : [node];
 };
 
-export function extractLocalizeCalls(
+function extractLocalizeCalls(
   filePath: string,
   content: string,
   filter: LineFilter | null
@@ -1124,11 +1123,7 @@ function cmdCheckDiff(
     options: { "fail-on-findings": { type: "boolean", default: false } },
   });
 
-  const base = resolveDiffBase(
-    root,
-    [EN_JSON_REL, ...CODE_ROOTS],
-    positionals[0]
-  );
+  const base = resolveDiffBase(root, positionals[0]);
 
   const baseLeaves = parseEnJson(
     runGit(root, ["show", `${base}:${EN_JSON_REL}`])

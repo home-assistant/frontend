@@ -55,9 +55,9 @@ const TOKEN_CONTEXTS: readonly TokenContext[] = [
   "reduced-motion",
 ];
 
-export type TokenContext = "light" | "dark" | "reduced-motion";
+type TokenContext = "light" | "dark" | "reduced-motion";
 
-export interface TokenDefinition {
+interface TokenDefinition {
   name: string;
   value: string;
   file: string;
@@ -68,12 +68,12 @@ export interface TokenDefinition {
   note: string;
 }
 
-export interface TokenIndex {
+interface TokenIndex {
   definitions: TokenDefinition[];
   byName: Map<string, TokenDefinition[]>;
 }
 
-export function parseThemeFile(text: string, file: string): TokenDefinition[] {
+function parseThemeFile(text: string, file: string): TokenDefinition[] {
   const definitions: TokenDefinition[] = [];
   let exportName: string | undefined;
   let section = "";
@@ -131,7 +131,7 @@ export function parseThemeFile(text: string, file: string): TokenDefinition[] {
   return definitions;
 }
 
-export function resolveCssVar(
+function resolveCssVar(
   value: string,
   lookup: (name: string) => string | undefined,
   seen: ReadonlySet<string> = new Set()
@@ -158,7 +158,7 @@ export function resolveCssVar(
     : resolved;
 }
 
-export function loadTokens(root: string): TokenIndex {
+function loadTokens(root: string): TokenIndex {
   const definitions = globSync(`${THEME_DIR}/**/*.ts`, { cwd: root })
     .sort()
     .flatMap((file) =>

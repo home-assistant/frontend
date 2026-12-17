@@ -128,11 +128,7 @@ export function listUntracked(root: string, scopePaths: string[]): string[] {
     .filter(Boolean);
 }
 
-export function resolveDiffBase(
-  root: string,
-  scopePaths: string[],
-  explicitBase?: string
-): string {
+export function resolveDiffBase(root: string, explicitBase?: string): string {
   if (explicitBase) {
     // Diff from the fork point, so commits that landed on the base since then
     // don't show up inverted. Unrelated or shallow history keeps the ref.
@@ -146,24 +142,13 @@ export function resolveDiffBase(
     }
   }
 
-  const porcelain = runGit(root, [
-    "status",
-    "--porcelain",
-    "--",
-    ...scopePaths,
-  ]).trim();
-
-  if (porcelain.length > 0) {
-    return "HEAD";
-  }
-
-  const headSha = runGit(root, ["rev-parse", "HEAD"]).trim();
-
+  // `git diff <merge-base>` compares with the working tree, so this covers
+  // both the branch's commits and uncommitted changes.
   for (const ref of ["origin/dev", "dev"]) {
     try {
       const mergeBase = runGit(root, ["merge-base", "HEAD", ref]).trim();
 
-      if (mergeBase && mergeBase !== headSha) {
+      if (mergeBase) {
         return mergeBase;
       }
     } catch {
@@ -171,7 +156,9 @@ export function resolveDiffBase(
     }
   }
 
-  return "HEAD~1";
+  return fail(
+    "Could not find the merge base with origin/dev or dev. Fetch more history (git fetch --deepen=200 origin dev) or pass a base."
+  );
 }
 
 export function gitDiffUnified(

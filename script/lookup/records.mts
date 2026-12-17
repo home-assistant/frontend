@@ -71,7 +71,7 @@ const isFrontmatterField = (
 ): key is keyof typeof RECORD_FRONTMATTER.schema =>
   key in RECORD_FRONTMATTER.schema;
 
-export interface ComponentRecord {
+interface ComponentRecord {
   path: string;
   stem: string;
   component: string;
@@ -90,7 +90,7 @@ export interface ComponentRecord {
   useSomethingElse: string[];
 }
 
-export interface RecordsIndex {
+interface RecordsIndex {
   records: ComponentRecord[];
   byPath: Map<string, ComponentRecord>;
   byElement: Map<string, ComponentRecord>;
@@ -99,7 +99,7 @@ export interface RecordsIndex {
   reverseUseElse: Map<string, string[]>;
 }
 
-export function analyzeRecordBody(body: string) {
+function analyzeRecordBody(body: string) {
   const openItems: string[] = [];
   const driftItems: string[] = [];
   const mismatchItems: string[] = [];
@@ -205,7 +205,7 @@ const readFrontmatter = (relPath: string, yamlText: string) => {
   }
 };
 
-export function parseRecord(relPath: string, content: string): ComponentRecord {
+function parseRecord(relPath: string, content: string): ComponentRecord {
   const { yamlText, body } = splitFrontmatter(content);
   const { loaded, error: yamlError } = readFrontmatter(relPath, yamlText);
   const frontmatterErrors = yamlError ? [yamlError] : [];
@@ -272,7 +272,7 @@ function countOpenMarkers(rec: ComponentRecord): Map<string, number> {
   return counts;
 }
 
-export function loadRecordsIndex(root: string): RecordsIndex {
+function loadRecordsIndex(root: string): RecordsIndex {
   const relPaths = globSync(`${COMPONENTS_DIR}/**/*.record.md`, { cwd: root })
     .map((p) => p.replaceAll("\\", "/"))
     .sort();
@@ -310,11 +310,11 @@ export function loadRecordsIndex(root: string): RecordsIndex {
   return { records, byPath, byElement, byCode, reverseRelated, reverseUseElse };
 }
 
-export const definesCustomElement = (content: string): boolean =>
+const definesCustomElement = (content: string): boolean =>
   /@customElement\s*\(/.test(content) ||
   /customElements\.define\s*\(/.test(content);
 
-export const isDialogComponent = (relPath: string, content: string): boolean =>
+const isDialogComponent = (relPath: string, content: string): boolean =>
   basename(relPath).startsWith("dialog-") ||
   /\b(?:DialogMixin|DialogHistoryMixin)\s*(?:<[^>]+>)?\s*\(/.test(content) ||
   /\bimplements\s+HassDialog\b/.test(content);
@@ -591,7 +591,7 @@ function cmdCheckDiff(args: string[], root: string, index: RecordsIndex): void {
     options: { "fail-on-findings": { type: "boolean", default: false } },
   });
 
-  const base = resolveDiffBase(root, [COMPONENTS_DIR], positionals[0]);
+  const base = resolveDiffBase(root, positionals[0]);
 
   const raw = runGit(root, [
     "diff",
