@@ -108,8 +108,8 @@ const localizeTimeString = (
     const hours = Number(chunks[0]);
     const minutes = Number(chunks[1]);
     const seconds = chunks.length > 2 ? Number(chunks[2]) : 0;
-    // Create the date in the zone the time is meant in, so formatTime converts
-    // it correctly when that zone differs from the display zone.
+    // Create the date in `timeZone`, where the trigger or condition is
+    // evaluated, so formatTime converts it to the display time zone.
     const now = new Date();
     const dt = new TZDate(
       now.getFullYear(),
@@ -185,8 +185,8 @@ const formatNumericLimitValue = (
 export interface DescribeOptions {
   // Skip the user defined alias and describe the underlying config.
   ignoreAlias?: boolean;
-  // Time zone of the literal times in a time condition. Defaults to the
-  // server time zone, where automations evaluate them.
+  // Time zone a time condition is evaluated in. Defaults to the server time
+  // zone, where automations evaluate it.
   timeConditionTimeZone?: string;
 }
 

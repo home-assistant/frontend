@@ -79,7 +79,7 @@ export const parseTimeString = (timeString: string, timezone: string): Date => {
 };
 
 /**
- * Get the time zone that the times of a dashboard time condition are meant in
+ * Get the time zone a dashboard time condition is evaluated in
  */
 export const getTimeConditionTimeZone = (
   hass: Pick<HomeAssistant, "locale" | "config">
