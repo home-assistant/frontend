@@ -99,6 +99,7 @@ import { showNewBackupDialog } from "./dialogs/show-dialog-new-backup";
 import { showUploadBackupDialog } from "./dialogs/show-dialog-upload-backup";
 import { downloadBackup } from "./helper/download_backup";
 import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 interface BackupRow extends DataTableRowData, BackupContent {
   formatted_type: string;
@@ -123,6 +124,12 @@ class HaConfigBackupBackups extends LitElement {
     transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   @consume({ context: brandsAccessTokenContext, subscribe: true })
@@ -588,7 +595,7 @@ class HaConfigBackupBackups extends LitElement {
                   }
                   ${localize("ui.panel.config.backup.backups.new_backup")}
                 </ha-button>
-                ${renderAddShortcutTooltip(this.hass, "fab")}
+                ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
               `
             : nothing
         }

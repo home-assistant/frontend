@@ -62,6 +62,7 @@ import {
   configContext,
   formattersContext,
   statesContext,
+  uiContext,
 } from "../../../data/context";
 import { showScriptEditor } from "../../../data/script";
 import { findRelated } from "../../../data/search";
@@ -156,6 +157,10 @@ class HaBlueprintOverview extends LitElement {
     transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -512,7 +517,7 @@ class HaBlueprintOverview extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
           ${this._localize("ui.panel.config.blueprint.overview.add_blueprint")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"
