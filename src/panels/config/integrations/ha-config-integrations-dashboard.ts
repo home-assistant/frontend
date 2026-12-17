@@ -1153,10 +1153,12 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(LitElement) {
         domain,
         false
       );
-      const supportedIntegration = findIntegration(
-        integrations,
-        integration.supported_by
-      );
+      const supportedIntegration =
+        descriptions.custom.integration[integration.supported_by] ??
+        findIntegration(
+          descriptions.core.integration,
+          integration.supported_by
+        );
 
       if (!supportedIntegration) {
         return;
