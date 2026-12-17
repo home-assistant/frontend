@@ -1153,6 +1153,7 @@ export class HaDataTable extends LitElement {
                   @click=${this._scrollToStart}
                   @focusin=${this._scrollButtonFocused}
                   @focusout=${this._scrollButtonBlurred}
+                  @keydown=${this._scrollButtonKeyDown}
                 ></ha-icon-button>
                 <ha-icon-button
                   class="scroll-button scroll-end ${classMap({
@@ -1170,6 +1171,7 @@ export class HaDataTable extends LitElement {
                   @click=${this._scrollToEnd}
                   @focusin=${this._scrollButtonFocused}
                   @focusout=${this._scrollButtonBlurred}
+                  @keydown=${this._scrollButtonKeyDown}
                 ></ha-icon-button>`
             : nothing
         }
@@ -2091,7 +2093,13 @@ export class HaDataTable extends LitElement {
     }
   }
 
-  private _scrollButtonSide(ev: FocusEvent) {
+  // Focus from a click doesn't move when keys are pressed next, so the keys
+  // draw the button
+  private _scrollButtonKeyDown(ev: KeyboardEvent) {
+    this._keyboardScrollButton = this._scrollButtonSide(ev);
+  }
+
+  private _scrollButtonSide(ev: Event) {
     return ev.currentTarget === this._scrollStartButton ? "start" : "end";
   }
 

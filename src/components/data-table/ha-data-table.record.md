@@ -93,7 +93,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.14` `[open]` A column given a width keeps it, and the other columns share the rest. When they don't fit, the table scrolls sideways.
 - `behaviour.15` `[open]` The table reports each width change, so the page can save the widths.
 - `behaviour.16` `[open]` Reset all widths clears every column's width at once. A page can do the same with `resetColumnWidths`, such as when the table settings' Restore defaults is pressed.
-- `behaviour.17` `[open]` With scroll edges, each scroll button shows only while there's more to scroll its way and the pointer is over the table, or it has keyboard focus, fading in and out. Away from the table it stays in the Tab order. Each press scrolls most of a view, smoothly, or at once when motion is reduced. Touch screens swipe, so they get no buttons. While the buttons can show, they and the fades stand in for the sideways scrollbar, which hides where the browser allows hiding one direction only. With no rows, there are no fades or buttons.
+- `behaviour.17` `[open]` With scroll edges, each scroll button shows only while there's more to scroll its way and the pointer is over the table, or it has keyboard focus (including focus from a click once a key is pressed on it), fading in and out. Away from the table it stays in the Tab order. Each press scrolls most of a view, smoothly, or at once when motion is reduced. Touch screens swipe, so they get no buttons. While the buttons can show, they and the fades stand in for the sideways scrollbar, which hides where the browser allows hiding one direction only. With no rows, there are no fades or buttons.
 
 **Content** `[review]`
 
