@@ -4,6 +4,7 @@ import {
   computeDeviceNameDisplay,
   getDuplicatedDeviceNames,
 } from "../../../src/common/entity/compute_device_name";
+import { mockDevice } from "./context/context-mock";
 
 describe("computeDeviceName", () => {
   it("returns name_by_user if present", () => {
@@ -52,6 +53,12 @@ describe("computeDeviceNameDisplay", () => {
     expect(
       computeDeviceNameDisplay({ name: "Device" } as any, hass.localize)
     ).toBe("Device");
+  });
+
+  it.each([10, 0])("displays numeric device name %i", (name) => {
+    // @ts-expect-error The registry can return a number despite the string type.
+    const device = mockDevice({ name, name_by_user: null });
+    expect(computeDeviceNameDisplay(device, hass.localize)).toBe(String(name));
   });
 
   it("returns localized unnamed device if no name", () => {
