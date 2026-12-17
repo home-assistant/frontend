@@ -1,7 +1,7 @@
-import { ContextEvent, type Context } from "@lit/context";
+import type { Context } from "@lit/context";
 import type { HassConfig } from "home-assistant-js-websocket";
-import type { ReactiveController, ReactiveControllerHost } from "lit";
-import type { LocalizeFunc } from "../../../common/translations/localize";
+import type { ReactiveControllerHost } from "lit";
+import { ContextSubscriptionController } from "../../../common/decorators/consume";
 import {
   areasContext,
   configContext,
@@ -48,7 +48,7 @@ const DEPENDENCY_BINDINGS: Record<
 };
 
 interface ActiveSubscription {
-  unsubscribe?: () => void;
+  controller?: ContextSubscriptionController<any>;
   hasValue: boolean;
   value: unknown;
 }
@@ -69,7 +69,7 @@ export interface StrategyDependenciesControllerOptions {
  * Legacy custom strategies that still implement `shouldRegenerate(config, oldHass, newHass)`
  * are supported via {@link hassUpdated}.
  */
-export class StrategyDependenciesController implements ReactiveController {
+export class StrategyDependenciesController {
   private readonly _host: ReactiveControllerHost & HTMLElement;
 
   private readonly _onRegenerate: () => void;
@@ -77,8 +77,6 @@ export class StrategyDependenciesController implements ReactiveController {
   private readonly _regenerateOnRunning: boolean;
 
   private readonly _regenerateOnLocalize: boolean;
-
-  private _connected: boolean;
 
   private _configType?: LovelaceStrategyConfigType;
 
@@ -110,29 +108,6 @@ export class StrategyDependenciesController implements ReactiveController {
     this._onRegenerate = options.onRegenerate;
     this._regenerateOnRunning = options.regenerateOnRunning ?? true;
     this._regenerateOnLocalize = options.regenerateOnLocalize ?? false;
-    this._connected = host.isConnected;
-    host.addController(this);
-  }
-
-  public hostConnected(): void {
-    this._connected = true;
-    if (!this._configType || !this._strategyConfig) {
-      return;
-    }
-    this._connectBaseSubscriptions();
-    this._connectDependencySubscriptions();
-    if (this._pendingLegacyOldHass && this._pendingLegacyNewHass) {
-      const oldHass = this._pendingLegacyOldHass;
-      const newHass = this._pendingLegacyNewHass;
-      this._pendingLegacyOldHass = undefined;
-      this._pendingLegacyNewHass = undefined;
-      this.hassUpdated(oldHass, newHass);
-    }
-  }
-
-  public hostDisconnected(): void {
-    this._connected = false;
-    this._disconnectSubscriptions();
   }
 
   public setStrategy(
@@ -162,15 +137,7 @@ export class StrategyDependenciesController implements ReactiveController {
     this._pendingLegacyNewHass = undefined;
     this._clearDependencySubscriptions();
 
-    if (!this._configSub) {
-      this._configSub = { hasValue: false, value: undefined };
-    }
-    if (this._regenerateOnLocalize && !this._localizeSub) {
-      this._localizeSub = { hasValue: false, value: undefined };
-    }
-    if (this._connected) {
-      this._connectBaseSubscriptions();
-    }
+    this._ensureBaseSubscriptions();
 
     const loaded = getLoadedLovelaceStrategy(configType, strategyType);
     if (loaded) {
@@ -199,10 +166,11 @@ export class StrategyDependenciesController implements ReactiveController {
     this._pendingLegacyOldHass = undefined;
     this._pendingLegacyNewHass = undefined;
     this._coreState = undefined;
-    this._disconnectSubscriptions();
+    this._removeSubscription(this._configSub);
+    this._removeSubscription(this._localizeSub);
     this._configSub = undefined;
     this._localizeSub = undefined;
-    this._depSubs.clear();
+    this._clearDependencySubscriptions();
   }
 
   /**
@@ -215,7 +183,7 @@ export class StrategyDependenciesController implements ReactiveController {
     if (!strategy?.shouldRegenerate || !this._strategyConfig) {
       return;
     }
-    if (!this._connected) {
+    if (!this._host.isConnected) {
       this._pendingLegacyOldHass ??= oldHass;
       this._pendingLegacyNewHass = newHass;
       return;
@@ -250,164 +218,112 @@ export class StrategyDependenciesController implements ReactiveController {
 
     for (const [dep, sub] of this._depSubs) {
       if (!next.has(dep)) {
-        sub.unsubscribe?.();
-        sub.unsubscribe = undefined;
+        this._removeSubscription(sub);
         this._depSubs.delete(dep);
       }
     }
 
     for (const dep of next) {
-      if (this._depSubs.has(dep)) {
-        continue;
-      }
-      const sub: ActiveSubscription = { hasValue: false, value: undefined };
-      this._depSubs.set(dep, sub);
-      if (this._connected) {
-        this._connectDependency(dep, sub);
+      if (!this._depSubs.has(dep)) {
+        this._addDependency(dep);
       }
     }
   }
 
-  private _connectBaseSubscriptions(): void {
-    if (this._configSub && !this._configSub.unsubscribe) {
-      const sub = this._configSub;
-      sub.unsubscribe = this._subscribeContext(
-        configContext,
-        (value: HomeAssistantConfig | undefined) => {
-          const nextState = value?.config?.state;
-          const prevState = sub.value as HassConfig["state"] | undefined;
-          this._coreState = nextState;
-          if (!sub.hasValue) {
-            sub.hasValue = true;
-            sub.value = nextState;
-            return;
-          }
-          if (nextState === prevState) {
-            return;
-          }
-          sub.value = nextState;
-          if (
-            this._regenerateOnRunning &&
-            prevState !== undefined &&
-            prevState !== "RUNNING" &&
-            nextState === "RUNNING"
-          ) {
-            this._onRegenerate();
-          }
+  // Lit runs `hostConnected()` in registration order, so the config
+  // subscription is created before any dependency one.
+  private _ensureBaseSubscriptions(): void {
+    this._configSub ??= this._subscribe(
+      configContext,
+      (sub, value: HomeAssistantConfig | undefined) => {
+        const nextState = value?.config?.state;
+        const prevState = sub.value as HassConfig["state"] | undefined;
+        this._coreState = nextState;
+        const initial = !sub.hasValue;
+        sub.hasValue = true;
+        sub.value = nextState;
+        if (
+          !initial &&
+          this._regenerateOnRunning &&
+          prevState !== undefined &&
+          prevState !== "RUNNING" &&
+          nextState === "RUNNING"
+        ) {
+          this._onRegenerate();
         }
-      );
-    }
+        this._flushPendingLegacy();
+      }
+    );
 
-    if (
-      this._regenerateOnLocalize &&
-      this._localizeSub &&
-      !this._localizeSub.unsubscribe
-    ) {
-      const sub = this._localizeSub;
-      sub.unsubscribe = this._subscribeContext(
+    if (this._regenerateOnLocalize) {
+      this._localizeSub ??= this._subscribe(
         internationalizationContext,
-        (value: HomeAssistantInternationalization | undefined) => {
-          const nextLocalize: LocalizeFunc | undefined = value?.localize;
-          if (!sub.hasValue) {
-            sub.hasValue = true;
-            sub.value = nextLocalize;
-            return;
-          }
-          if (nextLocalize === sub.value) {
-            return;
-          }
-          sub.value = nextLocalize;
-          if (this._coreState === "RUNNING") {
-            this._onRegenerate();
-          }
+        (sub, value: HomeAssistantInternationalization | undefined) => {
+          this._onValueChanged(sub, value?.localize);
         }
       );
     }
   }
 
-  private _connectDependencySubscriptions(): void {
-    for (const [dep, sub] of this._depSubs) {
-      if (!sub.unsubscribe) {
-        this._connectDependency(dep, sub);
-      }
-    }
-  }
-
-  private _connectDependency(
-    dep: LovelaceStrategyDependency,
-    sub: ActiveSubscription
-  ): void {
+  private _addDependency(dep: LovelaceStrategyDependency): void {
     const binding = DEPENDENCY_BINDINGS[dep];
     if (!binding) {
       return;
     }
-    sub.unsubscribe = this._subscribeContext(binding.context, (raw) => {
-      const next = binding.select(raw);
-      if (!sub.hasValue) {
-        sub.hasValue = true;
-        sub.value = next;
-        return;
-      }
-      if (next === sub.value) {
-        return;
-      }
-      sub.value = next;
-      if (this._coreState === "RUNNING") {
-        this._onRegenerate();
-      }
-    });
+    this._depSubs.set(
+      dep,
+      this._subscribe(binding.context, (sub, raw) => {
+        this._onValueChanged(sub, binding.select(raw));
+      })
+    );
+  }
+
+  private _onValueChanged(sub: ActiveSubscription, next: unknown): void {
+    const initial = !sub.hasValue;
+    const changed = next !== sub.value;
+    sub.hasValue = true;
+    sub.value = next;
+    if (!initial && changed && this._coreState === "RUNNING") {
+      this._onRegenerate();
+    }
+  }
+
+  private _flushPendingLegacy(): void {
+    if (!this._pendingLegacyOldHass || !this._pendingLegacyNewHass) {
+      return;
+    }
+    const oldHass = this._pendingLegacyOldHass;
+    const newHass = this._pendingLegacyNewHass;
+    this._pendingLegacyOldHass = undefined;
+    this._pendingLegacyNewHass = undefined;
+    this.hassUpdated(oldHass, newHass);
   }
 
   private _clearDependencySubscriptions(): void {
     for (const sub of this._depSubs.values()) {
-      sub.unsubscribe?.();
-      sub.unsubscribe = undefined;
+      this._removeSubscription(sub);
     }
     this._depSubs.clear();
   }
 
-  private _disconnectSubscriptions(): void {
-    if (this._configSub) {
-      this._configSub.unsubscribe?.();
-      this._configSub.unsubscribe = undefined;
-    }
-    if (this._localizeSub) {
-      this._localizeSub.unsubscribe?.();
-      this._localizeSub.unsubscribe = undefined;
-    }
-    for (const sub of this._depSubs.values()) {
-      sub.unsubscribe?.();
-      sub.unsubscribe = undefined;
-    }
+  private _subscribe<ValueType>(
+    context: Context<unknown, ValueType>,
+    onValue: (sub: ActiveSubscription, value: ValueType) => void
+  ): ActiveSubscription {
+    const sub: ActiveSubscription = { hasValue: false, value: undefined };
+    sub.controller = new ContextSubscriptionController(
+      this._host,
+      context,
+      (value) => onValue(sub, value)
+    );
+    return sub;
   }
 
-  private _subscribeContext<ValueType>(
-    context: Context<unknown, ValueType>,
-    onValue: (value: ValueType) => void
-  ): () => void {
-    let activeUnsubscribe: (() => void) | undefined;
-    let disposed = false;
-
-    const callback = (value: ValueType, unsubscribe?: () => void) => {
-      if (disposed) {
-        unsubscribe?.();
-        return;
-      }
-      if (activeUnsubscribe && activeUnsubscribe !== unsubscribe) {
-        activeUnsubscribe();
-      }
-      activeUnsubscribe = unsubscribe;
-      onValue(value);
-    };
-
-    this._host.dispatchEvent(
-      new ContextEvent(context, this._host, callback, true)
-    );
-
-    return () => {
-      disposed = true;
-      activeUnsubscribe?.();
-      activeUnsubscribe = undefined;
-    };
+  private _removeSubscription(sub?: ActiveSubscription): void {
+    if (!sub?.controller) {
+      return;
+    }
+    sub.controller.dispose();
+    sub.controller = undefined;
   }
 }
