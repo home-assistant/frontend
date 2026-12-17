@@ -16,6 +16,7 @@ import {
   calculateResourceCost,
   backfillPowerStatsFromHourly,
   computeConsumptionSingle,
+  computeTotalPower,
   computeEnergyLabel,
   computeEnergyDeviceLabels,
   formatConsumptionShort,
@@ -3161,6 +3162,73 @@ describe("heat statistics", () => {
         sources: [prefs.sources[0]],
       }),
       []
+    );
+  });
+
+  it("sums mixed-unit heat sources without counting devices or electricity", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      sources: [
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "sensor.heat_2",
+          stat_rate: "sensor.heat_power_2",
+        },
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "sensor.missing",
+          stat_rate: "sensor.missing_power",
+        },
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "sensor.no_power",
+        },
+        {
+          resource: "electricity",
+          type: "home",
+          stat_energy_to: "sensor.electricity",
+          stat_rate: "sensor.electricity_power",
+        },
+      ],
+      devices: [
+        {
+          resource: "heat",
+          stat_consumption: "sensor.radiator",
+          stat_rate: "sensor.radiator_power",
+        },
+      ],
+    };
+    assert.strictEqual(
+      computeTotalPower("heat", prefs, {
+        "sensor.heat_power": createMockEntityState("sensor.heat_power", "2.5", {
+          unit_of_measurement: "kW",
+        }),
+        "sensor.heat_power_2": createMockEntityState(
+          "sensor.heat_power_2",
+          "500",
+          { unit_of_measurement: "W" }
+        ),
+        "sensor.electricity_power": createMockEntityState(
+          "sensor.electricity_power",
+          "1000",
+          { unit_of_measurement: "W" }
+        ),
+        "sensor.radiator_power": createMockEntityState(
+          "sensor.radiator_power",
+          "2000",
+          { unit_of_measurement: "W" }
+        ),
+      }),
+      3000
     );
   });
 

@@ -13,7 +13,11 @@ import {
   statesContext,
 } from "../../../../data/context";
 import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
-import { computeTotalFlowRate } from "../../../../data/energy";
+import {
+  computeTotalFlowRate,
+  computeTotalPower,
+  formatPowerShort,
+} from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import {
   ENERGY_RESOURCE_MAP,
@@ -76,10 +80,7 @@ export class HuiEnergyRateTotalBadge
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (
-      !resource ||
-      ENERGY_RESOURCE_MAP[resource]?.rateUnitClass !== "volume_flow_rate"
-    ) {
+    if (!resource || !ENERGY_RESOURCE_MAP[resource]?.rateUnitClass) {
       throw new Error(`Unsupported resource: ${resource}`);
     }
     this._resource = resource;
@@ -92,14 +93,22 @@ export class HuiEnergyRateTotalBadge
     }
 
     const definition = ENERGY_RESOURCE_MAP[this._resource];
-    const { value, unit } = computeTotalFlowRate(
-      this._resource,
-      this._data.prefs,
-      this._states
-    );
-    const displayValue = formatNumberWithUnit(value, unit, this._i18n.locale, {
-      maximumFractionDigits: 1,
-    });
+    let displayValue: string;
+    if (definition.rateUnitClass === "power") {
+      displayValue = formatPowerShort(
+        this._i18n.locale,
+        computeTotalPower(this._resource, this._data.prefs, this._states)
+      );
+    } else {
+      const { value, unit } = computeTotalFlowRate(
+        this._resource,
+        this._data.prefs,
+        this._states
+      );
+      displayValue = formatNumberWithUnit(value, unit, this._i18n.locale, {
+        maximumFractionDigits: 1,
+      });
+    }
 
     const name =
       this._config.title ||

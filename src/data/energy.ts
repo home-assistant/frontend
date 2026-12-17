@@ -2670,7 +2670,7 @@ export const getFlowRateInUnit = (
  * @returns Power value in W (watts), or undefined if entity not found or invalid
  */
 export const getPowerFromState = (
-  stateObj: HassEntityState
+  stateObj?: HassEntityState
 ): number | undefined => {
   if (!stateObj) {
     return undefined;
@@ -2685,6 +2685,20 @@ export const getPowerFromState = (
     stateObj.attributes.unit_of_measurement
   );
 };
+
+export const computeTotalPower = (
+  resource: MeteredResourceType,
+  prefs: EnergyPreferences,
+  states: HomeAssistant["states"]
+): number =>
+  getResourceSources(prefs, resource).reduce((total, source) => {
+    if (!source.stat_rate) {
+      return total;
+    }
+    return (
+      total + Math.max(0, getPowerFromState(states[source.stat_rate]) ?? 0)
+    );
+  }, 0);
 
 /**
  * Format power value in watts (W) to a short string with the appropriate unit

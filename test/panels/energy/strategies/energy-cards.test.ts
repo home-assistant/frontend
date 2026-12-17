@@ -412,7 +412,45 @@ describe("heat sources", () => {
       "heat.heat-devices-graph",
       "heat.heat-sankey",
     ]);
-    expect(hasNowViewContent(prefs)).toBe(false);
+    expect(hasNowViewContent(prefs)).toBe(true);
+    expect(applicableEnergyCardKeys("now", prefs)).toEqual([
+      "now.heat-flow-sankey",
+    ]);
+    expect(
+      isEnergyCardVisible("now", "heat-flow-sankey", prefs, [
+        "heat.heat-sankey",
+      ])
+    ).toBe(true);
+    expect(isEnergyViewEmpty("now", prefs, ["now.heat-flow-sankey"])).toBe(
+      true
+    );
+
+    const consumptionOnly = makePrefs({
+      devices: [{ resource: "heat", stat_consumption: "sensor.heat_device" }],
+    });
+    expect(hasNowViewContent(consumptionOnly)).toBe(false);
+    expect(applicableEnergyCardKeys("now", consumptionOnly)).toEqual([]);
+  });
+
+  it("only offers Now for heat sources with a power sensor", () => {
+    const consumption = makePrefs({
+      sources: [
+        { resource: "heat", type: "meter", stat_energy_from: "sensor.heat" },
+      ],
+    });
+    const power = makePrefs({
+      sources: [
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+      ],
+    });
+    expect(hasNowViewContent(consumption)).toBe(false);
+    expect(hasNowViewContent(power)).toBe(true);
+    expect(applicableEnergyCardKeys("now", power)).toEqual([]);
   });
 });
 
@@ -438,18 +476,18 @@ describe("catalog generated from the metered resources", () => {
     }
   });
 
-  it("lists a Now view flow sankey only for resources with live rates", () => {
+  it("lists a Now view flow sankey for every resource with a rate unit class", () => {
     const nowKeys = ENERGY_CARD_CATALOG.filter(
       (card) => card.view === "now"
     ).map((card) => card.key);
     for (const resource of METERED_RESOURCES) {
       expect(nowKeys.includes(`now.${resource.key}-flow-sankey`)).toBe(
-        !!resource.rateUnitClass && resource.fetchRates
+        !!resource.rateUnitClass
       );
     }
     expect(nowKeys).toContain("now.gas-flow-sankey");
     expect(nowKeys).toContain("now.water-flow-sankey");
-    expect(nowKeys).not.toContain("now.heat-flow-sankey");
+    expect(nowKeys).toContain("now.heat-flow-sankey");
   });
 
   it("gates each overview row on sources or devices of its resource", () => {

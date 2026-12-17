@@ -7,6 +7,7 @@
 import { expect, test } from "@playwright/test";
 import { load } from "js-yaml";
 import { readFileSync } from "node:fs";
+import type { HaSankeyChart } from "../../src/components/chart/ha-sankey-chart";
 import {
   appSidebar,
   appSidebarConfig,
@@ -997,6 +998,57 @@ test.describe("Config panel", () => {
 });
 
 test.describe("Heat energy", () => {
+  test("updates heat power in Now when the source state changes", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat-now#/energy/now");
+    const badge = page.locator("hui-energy-rate-total-badge");
+    await expect(badge).toContainText(/3.5\s*kW/, { timeout: PANEL_TIMEOUT });
+    const setSourcePower = async (state: string) => {
+      await page.evaluate((value) => {
+        window.__mockHass!.addEntities({
+          entity_id: "sensor.district_heat_power",
+          state: value,
+          attributes: {
+            device_class: "power",
+            state_class: "measurement",
+            unit_of_measurement: "W",
+            friendly_name: "District heating power",
+          },
+        });
+      }, state);
+    };
+    await setSourcePower("6000");
+    await expect(badge).toContainText(/6\s*kW/);
+    await setSourcePower("unavailable");
+    await expect(badge).toContainText(/0\s*W/);
+
+    const flow = page.locator(
+      "hui-energy-resource-flow-sankey-card ha-sankey-chart"
+    );
+    // Non-positive source readings must preserve the positive device flows.
+    const expectDeviceFallback = async (state: string) => {
+      await setSourcePower("6000");
+      await expect(badge).toContainText(/6\s*kW/);
+      await setSourcePower(state);
+      await expect
+        .poll(() =>
+          flow.evaluate(
+            (element) =>
+              (element as HaSankeyChart).data.nodes.find(
+                (node) => node.id === "home"
+              )?.value
+          )
+        )
+        .toBe(3000);
+      await expect(badge).toContainText(/0\s*W/);
+    };
+    await expectDeviceFallback("0");
+    await expectDeviceFallback("-1000");
+    expectNoPageErrors(errors);
+  });
+
   test("compares heat consumption and costs with the previous period", async ({
     page,
   }) => {

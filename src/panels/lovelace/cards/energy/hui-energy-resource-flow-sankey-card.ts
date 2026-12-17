@@ -16,9 +16,11 @@ import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
   formatFlowRateShort,
+  formatPowerShort,
   getFlowRateFromState,
   getFlowRateInUnit,
   getFlowRateUnit,
+  getPowerFromState,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -152,10 +154,7 @@ export class HuiEnergyResourceFlowSankeyCard
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (
-      !resource ||
-      ENERGY_RESOURCE_MAP[resource]?.rateUnitClass !== "volume_flow_rate"
-    ) {
+    if (!resource || !ENERGY_RESOURCE_MAP[resource]?.rateUnitClass) {
       throw new Error(`Unsupported resource: ${resource}`);
     }
     this.resource = resource;
@@ -178,7 +177,14 @@ export class HuiEnergyResourceFlowSankeyCard
     };
   }
 
+  private get _isPower(): boolean {
+    return ENERGY_RESOURCE_MAP[this.resource].rateUnitClass === "power";
+  }
+
   private _getRateUnit(): string | undefined {
+    if (this._isPower) {
+      return undefined;
+    }
     return ENERGY_RESOURCE_MAP[this.resource].fixedRateUnit || !this._data
       ? undefined
       : getFlowRateUnit(this.resource, this._data.prefs, this._states);
@@ -227,7 +233,9 @@ export class HuiEnergyResourceFlowSankeyCard
       (source) =>
         source.resource === resource &&
         source.stat_rate &&
-        getFlowRateFromState(this._states[source.stat_rate]) !== undefined
+        (this._isPower
+          ? (getPowerFromState(this._states[source.stat_rate]) ?? 0) > 0
+          : getFlowRateFromState(this._states[source.stat_rate]) !== undefined)
     );
 
     // Devices whose parent has no flow move up to the nearest ancestor with flow
@@ -420,6 +428,9 @@ export class HuiEnergyResourceFlowSankeyCard
   }
 
   private _valueFormatter = (value: number) => {
+    if (this._isPower) {
+      return formatPowerShort(this._i18n.locale, value);
+    }
     const rateUnit = this._getRateUnit();
     return rateUnit
       ? formatNumberWithUnit(
@@ -441,6 +452,9 @@ export class HuiEnergyResourceFlowSankeyCard
 
   private _getCurrentFlowRate(entityId: string, rateUnit?: string): number {
     const stateObj = this._states[entityId];
+    if (this._isPower) {
+      return getPowerFromState(stateObj) ?? 0;
+    }
     return (
       (rateUnit
         ? getFlowRateInUnit(stateObj, rateUnit)

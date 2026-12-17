@@ -107,8 +107,8 @@ export const hasResourceRateDevices = (
   getResourceDevices(prefs, resource).some((device) => !!device.stat_rate);
 
 /** Metered resources with live rates on the Now view */
-export const RATE_RESOURCES = METERED_RESOURCES.filter(
-  (resource) => resource.rateUnitClass && resource.fetchRates
+export const RATE_RESOURCES = METERED_RESOURCES.filter((resource) =>
+  Boolean(resource.rateUnitClass)
 );
 
 /** Whether the Now view has any live power or flow-rate content to show. */
