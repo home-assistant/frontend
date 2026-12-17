@@ -274,7 +274,7 @@ export class HistoryStream {
 
 export const subscribeHistoryStatesTimeWindow = (
   connection: HomeAssistant["connection"],
-  getStates: () => HomeAssistant["states"],
+  getStates: () => EntityStatesLookup,
   callbackFunction: (data: HistoryStates) => void,
   hoursToShow: number,
   entityIds: string[],
