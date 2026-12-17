@@ -85,3 +85,30 @@ describe("time condition description", () => {
     );
   });
 });
+
+describe("time condition description across time zones", () => {
+  const describeInTokyoServer = (timeConditionTimeZone?: string) =>
+    describeCondition(
+      { condition: "time", after: "08:00:00", before: "17:00:00" },
+      [],
+      hass.localize,
+      hass.locale,
+      { ...hass.config, time_zone: "Asia/Tokyo" },
+      hass.states,
+      hass.entities,
+      formatters,
+      { timeConditionTimeZone }
+    );
+
+  it("shows server times in the browser time zone by default", () => {
+    expect(describeInTokyoServer()).toBe(
+      "If the time is after 23:00 and before 08:00"
+    );
+  });
+
+  it("shows times as written when they are meant in the display time zone", () => {
+    expect(describeInTokyoServer("Etc/UTC")).toBe(
+      "If the time is after 08:00 and before 17:00"
+    );
+  });
+});

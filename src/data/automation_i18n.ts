@@ -97,7 +97,8 @@ export const describeDuration = (
 const localizeTimeString = (
   time: string,
   locale: FrontendLocaleData,
-  config: HassConfig
+  config: HassConfig,
+  timeZone = config.time_zone
 ) => {
   const chunks = time.split(":");
   if (chunks.length < 2 || chunks.length > 3) {
@@ -107,8 +108,8 @@ const localizeTimeString = (
     const hours = Number(chunks[0]);
     const minutes = Number(chunks[1]);
     const seconds = chunks.length > 2 ? Number(chunks[2]) : 0;
-    // Create date in the server timezone so formatTime converts correctly
-    // when the user's browser timezone differs from the HA server timezone.
+    // Create the date in the zone the time is meant in, so formatTime converts
+    // it correctly when that zone differs from the display zone.
     const now = new Date();
     const dt = new TZDate(
       now.getFullYear(),
@@ -117,7 +118,7 @@ const localizeTimeString = (
       hours,
       minutes,
       seconds,
-      config.time_zone
+      timeZone
     );
     if (chunks.length === 2 || seconds === 0) {
       return formatTime(dt, locale, config);
@@ -184,6 +185,9 @@ const formatNumericLimitValue = (
 export interface DescribeOptions {
   // Skip the user defined alias and describe the underlying config.
   ignoreAlias?: boolean;
+  // Time zone of the literal times in a time condition. Defaults to the
+  // server time zone, where automations evaluate them.
+  timeConditionTimeZone?: string;
 }
 
 export const describeTrigger = (
@@ -1031,7 +1035,8 @@ const tryDescribeCondition = (
     config,
     states,
     entities,
-    formatters
+    formatters,
+    options
   );
 
   if (description) {
@@ -1060,7 +1065,8 @@ const describeLegacyCondition = (
   config: HassConfig,
   states: HassEntityStates,
   entities: HomeAssistant["entities"],
-  formatters: HomeAssistantFormatters
+  formatters: HomeAssistantFormatters,
+  options?: DescribeOptions
 ) => {
   if (condition.condition === "or") {
     const conditions = ensureArray(condition.conditions);
@@ -1225,7 +1231,12 @@ const describeLegacyCondition = (
                   ? formatters.formatEntityName(states[condition.before])
                   : condition.before
               }`
-            : localizeTimeString(condition.before, locale, config);
+            : localizeTimeString(
+                condition.before,
+                locale,
+                config,
+                options?.timeConditionTimeZone
+              );
 
       const after =
         typeof condition.after !== "string"
@@ -1236,7 +1247,12 @@ const describeLegacyCondition = (
                   ? formatters.formatEntityName(states[condition.after])
                   : condition.after
               }`
-            : localizeTimeString(condition.after, locale, config);
+            : localizeTimeString(
+                condition.after,
+                locale,
+                config,
+                options?.timeConditionTimeZone
+              );
 
       let localizedDays: string[] = [];
       if (validWeekdays) {

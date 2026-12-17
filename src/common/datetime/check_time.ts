@@ -79,6 +79,16 @@ export const parseTimeString = (timeString: string, timezone: string): Date => {
 };
 
 /**
+ * Get the time zone that the times of a dashboard time condition are meant in
+ */
+export const getTimeConditionTimeZone = (
+  hass: Pick<HomeAssistant, "locale" | "config">
+): string =>
+  hass.locale.time_zone === TimeZone.server
+    ? hass.config.time_zone
+    : Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
  * Check if the current time matches the time condition (after/before/weekday)
  * @param hass Home Assistant object
  * @param timeCondition Time condition to check
@@ -88,10 +98,7 @@ export const checkTimeInRange = (
   hass: Pick<HomeAssistant, "locale" | "config">,
   { after, before, weekdays }: Omit<TimeCondition, "condition">
 ): boolean => {
-  const timezone =
-    hass.locale.time_zone === TimeZone.server
-      ? hass.config.time_zone
-      : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = getTimeConditionTimeZone(hass);
 
   const now = new TZDate(new Date(), timezone);
 

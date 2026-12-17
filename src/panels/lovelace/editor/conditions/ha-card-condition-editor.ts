@@ -16,6 +16,7 @@ import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { getTimeConditionTimeZone } from "../../../../common/datetime/check_time";
 import { consume } from "../../../../common/decorators/consume";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import {
@@ -555,7 +556,13 @@ export class HaCardConditionEditor extends LitElement {
                       this._hassConfig,
                       this._states,
                       this._entities,
-                      this._formatters
+                      this._formatters,
+                      {
+                        timeConditionTimeZone: getTimeConditionTimeZone({
+                          locale: this._i18n.locale,
+                          config: this._hassConfig,
+                        }),
+                      }
                     )
                   )
                 : this._i18n.localize(
