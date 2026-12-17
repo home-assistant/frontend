@@ -133,7 +133,7 @@ class HuiAreaControlsCardFeature
       this.context!.area_id!,
       this.context!.exclude_entities
     );
-    if (!areaEntityIds.includes(entityId)) {
+    if (!this._areaEntityIdSet(areaEntityIds).has(entityId)) {
       return false;
     }
     const controlEntities = getAreaControlEntities(
@@ -237,6 +237,8 @@ class HuiAreaControlsCardFeature
   );
 
   private _areaEntityIds = memoizeOne(getAreaEntityIds);
+
+  private _areaEntityIdSet = memoizeOne((ids: string[]) => new Set(ids));
 
   // The filter reads device classes from the control states, so an entity
   // can only match once its state exists.

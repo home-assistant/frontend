@@ -327,11 +327,24 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     );
   }
 
+  private _orderedAreaEntityIds = memoizeOne(
+    (
+      areaStates: HassEntityStates,
+      entities: HomeAssistantRegistries["entities"] | undefined
+    ): string[] =>
+      entities
+        ? Object.keys(entities).filter((id) => id in areaStates)
+        : Object.keys(areaStates)
+  );
+
   private _domainEntityIds(
     domains: string[],
     excludeEntities?: string[]
   ): string[] {
-    return Object.keys(this._areaStates).filter(
+    return this._orderedAreaEntityIds(
+      this._areaStates,
+      this._registries?.entities
+    ).filter(
       (id) =>
         domains.includes(computeDomain(id)) && !excludeEntities?.includes(id)
     );
