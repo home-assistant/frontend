@@ -17,7 +17,7 @@ export interface AddAutomationElementDialogParams {
   clipboardItem: string | undefined;
   clipboardPasteToastBottomOffset?: number;
   replacingItemKey?: string;
-  /** Target to start with, ignored when replacing or when it doesn't exist. */
+  /** Entity, device, area or floor to start with, ignored when replacing or when it doesn't exist. */
   target?: SingleHassServiceTarget;
   /** Only offer actions that perform a service, for callers that call the service directly, like dashboards. */
   servicesOnly?: boolean;

@@ -14,7 +14,6 @@ import {
 import type { HaEntityPickerEntityFilterFunc } from "./entity/entity";
 import type { EntityComboBoxItem } from "./entity/entity_picker";
 import type { EntityRegistryDisplayEntry } from "./entity/entity_registry";
-import type { LabelRegistryEntry } from "./label/label_registry";
 import { shareInFlightRequest } from "../common/util/share-in-flight-request";
 
 export const TARGET_SEPARATOR = "________";
@@ -360,14 +359,13 @@ export const getTargetComboBoxItemType = (
   return "label";
 };
 
-/** Whether the entity, device, area, floor or label of the target exists. */
+/** Whether the entity, device, area or floor of the target exists. */
 export const isExistingTarget = (
   target: SingleHassServiceTarget,
   states: HomeAssistant["states"],
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
-  floors: HomeAssistant["floors"],
-  labels: LabelRegistryEntry[] | undefined
+  floors: HomeAssistant["floors"]
 ): boolean => {
   if (target.entity_id) {
     return !!states[target.entity_id];
@@ -380,9 +378,6 @@ export const isExistingTarget = (
   }
   if (target.floor_id) {
     return !!floors[target.floor_id];
-  }
-  if (target.label_id) {
-    return !!labels?.some(({ label_id }) => label_id === target.label_id);
   }
   return false;
 };

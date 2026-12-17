@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiClose, mdiHelpCircleOutline } from "@mdi/js";
-import type { CSSResultGroup, PropertyValues } from "lit";
+import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -268,9 +268,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   @query("ha-input-search")
   private _searchElement?: HaInputSearch;
 
-  // A label target waits for the label registry, which loads lazily
-  private _pendingLabelTarget?: SingleHassServiceTarget;
-
   private _initialized = false;
 
   // The mode is kept while open, resizing would otherwise lose the view state
@@ -352,12 +349,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       }
     }
 
-    // After the first history level, which would cancel it
-    this._pendingLabelTarget =
-      !replacing && target?.label_id && !this._labelRegistry
-        ? target
-        : undefined;
-
     this._dialogShown = false;
     this._loadTranslations();
 
@@ -380,32 +371,14 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     }
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>) {
-    super.willUpdate(changedProps);
-    if (this._pendingLabelTarget && this._labelRegistry) {
-      const target = this._pendingLabelTarget;
-      this._pendingLabelTarget = undefined;
-      if (this._isExistingTarget(target)) {
-        this._selectTarget(target);
-      }
-    }
-  }
-
   private _isExistingTarget(target: SingleHassServiceTarget) {
     return isExistingTarget(
       target,
       this._states,
       this._registries.devices,
       this._registries.areas,
-      this._registries.floors,
-      this._labelRegistry
+      this._registries.floors
     );
-  }
-
-  // Anything the user picks cancels a label target that still waits
-  protected pushHistoryLevel(level: AddElementHistoryData) {
-    this._pendingLabelTarget = undefined;
-    super.pushHistoryLevel(level);
   }
 
   protected restoreHistoryLevel(level: AddElementHistoryData | undefined) {
@@ -1199,12 +1172,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   }
 
   private _switchTab(ev: ValueChangedEvent<AddElementTab>) {
-    this._pendingLabelTarget = undefined;
     this._tab = ev.detail.value;
   }
 
   private _handleFilterInput = (ev: HASSDomTargetEvent<HaInputSearch>) => {
-    this._pendingLabelTarget = undefined;
     this._debounceFilterChanged(ev.target.value ?? "");
   };
 
