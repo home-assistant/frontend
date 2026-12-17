@@ -20,7 +20,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - The frontend uses custom elements built with Lit and TypeScript strict mode.
 - Components communicate with the backend through the Home Assistant WebSocket API.
 - Use `ha-` for Home Assistant components, `hui-` for Lovelace UI components, and `dialog-` for dialogs.
-- Prefer `ha-*` components and current Web Awesome wrappers. Avoid adding new legacy `mwc-*` usage.
+- Prefer `ha-*` components and current Web Awesome wrappers.
 - Leaf components should consume narrow Lit contexts instead of taking the broad `hass` object unless they are containers that own and provide `hass`.
 
 ## Development Standards
@@ -35,6 +35,19 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - All user-facing text must be localized through the translation system.
 - Do not write tests just because you changed some code. Write a test when there is real logic that could break without anyone noticing, and explain what the test protects.
 - Before changing or adding a component in `src/components/`, read its `.record.md` file. When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
+
+## Comments And Workarounds
+
+Agents copy what comments say, so a stale one spreads. Write comments that can be checked:
+
+- A workaround names what it works around, the affected versions and when it can go, with a link: "Chrome before 95; remove when the `[legacy]` Chrome floor in `.browserslistrc` is 95", or "until rhysd/actionlint#711 is fixed".
+- No "currently", "for now", "temporary", "coming soon" or "periodically" without the event that ends it.
+- Name the version in browser support claims: "Safari before 27", not "Safari".
+- An upstream issue link gives the dependency, its version and the issue's state, such as "echarts 6.1.0, closed as not planned".
+- Don't check Core's version in code the main app runs. The frontend ships version-locked with Core, so the check can never fail (home-assistant/frontend#53131). Only code the Cast receiver reaches can meet an older Core; put those checks behind `__BACKWARDS_COMPAT__`.
+- Say why, not how, so a rewrite of the code can't contradict the comment.
+- Delete code instead of commenting it out with "re-enable when".
+- Keep each rule in one place. Skills link to `AGENTS.md`, another skill or the file that defines something instead of copying it.
 
 ## Project Skills
 
