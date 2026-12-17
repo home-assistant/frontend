@@ -45,6 +45,10 @@ const RETRY_START_WAIT_TIME = 5000; // ms
 const UNAUTHORIZED_RELOAD_INTERVAL = 10000; // ms
 // Body the Supervisor (aiohttp) sends for a request without a valid session
 const UNAUTHORIZED_BODY = "401: Unauthorized";
+// sessionStorage key where Grafana keeps the page to return to after a 401.
+// Grafana stores it with the ingress path and adds that path again when it
+// restores it, so it would open a page that doesn't exist.
+const GRAFANA_REDIRECT_KEY = "redirectTo";
 
 @customElement("ha-panel-app")
 class HaPanelApp extends LitElement {
@@ -482,6 +486,11 @@ class HaPanelApp extends LitElement {
       return;
     }
     this._lastUnauthorizedReload = now;
+    try {
+      iframeWindow.sessionStorage.removeItem(GRAFANA_REDIRECT_KEY);
+    } catch (_err: any) {
+      // The iframe is on another origin or storage is blocked
+    }
     // Go back to the app's entry page: the page that got the 401 may be one
     // the app only reaches by redirect (Frigate redirects to its login page).
     iframeWindow.location.replace(this._addon.ingress_url);
