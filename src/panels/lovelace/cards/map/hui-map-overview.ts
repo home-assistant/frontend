@@ -103,13 +103,14 @@ export class HuiMapOverview extends LitElement {
 
   @property({ attribute: false }) public tab: OverviewTab = "people";
 
-  // The listed entities plus every zone, which locations and activity name
+  // The listed entities, any URL-selected entity, plus every zone
   @state()
   @consumeStates<HuiMapOverview>({
     filter: (entityId, _stateObj, host) =>
       computeDomain(entityId) === "zone" ||
+      entityId === host.selected ||
       host._entityIds(host.entities).has(entityId),
-    watch: ["entities"],
+    watch: ["entities", "selected"],
   })
   private _states: HassEntityStates = {};
 
