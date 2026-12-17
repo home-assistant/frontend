@@ -12,15 +12,13 @@ export interface AssistVoiceTurnOptions {
 }
 
 export interface AssistVoiceTurnCallbacks {
-  // The microphone opened or closed
-  listeningChanged: () => void;
   // The microphone is open and the pipeline run starts
   started: () => void;
   // The microphone closed because the response starts
   responseStarted: () => void;
   // An event of the pipeline run
   event: (event: PipelineRunEvent) => void;
-  // The turn is over. No other callback follows.
+  // The turn is over. Every turn gets this once, and no other callback follows.
   ended: (continueConversation: boolean) => void;
   playbackError: () => void;
 }
@@ -45,7 +43,7 @@ interface VoiceTurn {
  *
  * - One turn is current. Events of every other turn are dropped.
  * - `start()` and `end()` end the current turn.
- * - An error of the pipeline run ends the turn.
+ * - A microphone error and an error of the pipeline run end the turn.
  * - The microphone closes at the first of `stt-end` and `intent-start`. A
  *   conversation entity that handles audio can send `stt-end` late or never.
  * - A turn with a spoken response ends when both the audio and the pipeline
@@ -55,6 +53,12 @@ export class AssistVoiceSession {
   private _recorder?: AudioRecorder;
 
   private _turn?: VoiceTurn;
+
+  private _listeningChanged: () => void;
+
+  constructor(listeningChanged: () => void) {
+    this._listeningChanged = listeningChanged;
+  }
 
   public get listening(): boolean {
     return !!this._recorder?.active;
@@ -94,15 +98,15 @@ export class AssistVoiceSession {
       if (recorder !== this._recorder) {
         recorder.close();
       } else if (!this._turn) {
-        recorder.stop();
+        this._closeMicrophone();
       }
       return undefined;
     }
     if (microphoneError) {
-      this._turn = undefined;
+      this._endTurn(turn);
       return microphoneError;
     }
-    callbacks.listeningChanged();
+    this._listeningChanged();
     callbacks.started();
 
     try {
@@ -123,9 +127,7 @@ export class AssistVoiceSession {
         unsub();
       }
     } catch (err) {
-      if (turn === this._turn) {
-        this.end();
-      }
+      this._endTurn(turn);
       throw err;
     }
     return undefined;
@@ -134,7 +136,7 @@ export class AssistVoiceSession {
   /** Close the microphone. The pipeline run continues with the recorded audio. */
   public stopListening(): void {
     const turn = this._turn;
-    this._recorder?.stop();
+    this._closeMicrophone();
     if (!turn) {
       return;
     }
@@ -147,21 +149,13 @@ export class AssistVoiceSession {
       turn.binaryHandlerId = undefined;
     }
     turn.audioBuffer = undefined;
-    turn.callbacks.listeningChanged();
   }
 
   /** End the current turn. */
   public end(): void {
-    const turn = this._turn;
-    if (!turn) {
-      return;
+    if (this._turn) {
+      this._endTurn(this._turn);
     }
-    this._turn = undefined;
-    turn.unsub?.();
-    this._unloadAudio(turn);
-    this._recorder?.stop();
-    turn.callbacks.listeningChanged();
-    turn.callbacks.ended(false);
   }
 
   /** End the current turn and release the microphone. */
@@ -193,8 +187,7 @@ export class AssistVoiceSession {
         turn.responseStarted = true;
         turn.binaryHandlerId = undefined;
         turn.audioBuffer = undefined;
-        this._recorder?.stop();
-        turn.callbacks.listeningChanged();
+        this._closeMicrophone();
         turn.callbacks.responseStarted();
       }
     } else if (event.type === "intent-end") {
@@ -205,19 +198,36 @@ export class AssistVoiceSession {
       turn.binaryHandlerId = undefined;
       turn.unsub?.();
       turn.unsub = undefined;
-      // Without audio there is nothing more to wait for
-      if (turn.audioEnded || !turn.audio) {
-        this._finish(turn);
-      }
+      this._endTurnIfDone(turn);
     } else if (event.type === "error") {
-      this.end();
+      this._endTurn(turn);
     }
   }
 
-  private _finish(turn: VoiceTurn): void {
+  private _endTurnIfDone(turn: VoiceTurn): void {
+    // Wait for both the pipeline run and the audio of the response
+    if (turn.runEnded && !turn.audio) {
+      // Only a spoken response that played to its end starts a new turn
+      this._endTurn(turn, turn.audioEnded && turn.continueConversation);
+    }
+  }
+
+  private _endTurn(turn: VoiceTurn, continueConversation = false): void {
+    if (turn !== this._turn) {
+      return;
+    }
     this._turn = undefined;
-    // Only a spoken response that played to its end starts a new turn
-    turn.callbacks.ended(turn.audioEnded && turn.continueConversation);
+    turn.unsub?.();
+    this._unloadAudio(turn);
+    this._closeMicrophone();
+    turn.callbacks.ended(continueConversation);
+  }
+
+  private _closeMicrophone(): void {
+    if (this._recorder?.active) {
+      this._recorder.stop();
+      this._listeningChanged();
+    }
   }
 
   private _playAudio(turn: VoiceTurn, url: string): void {
@@ -230,9 +240,7 @@ export class AssistVoiceSession {
       }
       turn.audioEnded = playedToEnd;
       this._unloadAudio(turn);
-      if (turn.runEnded) {
-        this._finish(turn);
-      }
+      this._endTurnIfDone(turn);
     };
     audio.addEventListener("ended", () => stopped(true));
     // The browser also sends pause just before ended

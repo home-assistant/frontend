@@ -71,6 +71,8 @@ class FakeAudio extends EventTarget {
 
 let audios: FakeAudio[];
 
+const listeningChanged = vi.fn();
+
 const connection = {
   hassUrl: (path: string) => path,
   connection: { socket: { send: vi.fn() } },
@@ -91,7 +93,6 @@ const intentEnd = (continueConversation: boolean) =>
 
 const startTurn = async (session: AssistVoiceSession, speechOutput = true) => {
   const callbacks = {
-    listeningChanged: vi.fn(),
     started: vi.fn(),
     responseStarted: vi.fn(),
     event: vi.fn(),
@@ -128,29 +129,32 @@ describe("AssistVoiceSession", () => {
 
   it("returns the microphone error and starts no pipeline run", async () => {
     recorder.startError = "permission_denied";
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, result } = await startTurn(session);
 
     expect(result).toBe("permission_denied");
     expect(callbacks.started).not.toHaveBeenCalled();
+    expect(callbacks.ended).toHaveBeenCalledExactlyOnceWith(false);
     expect(runs).toHaveLength(0);
   });
 
   it("closes the microphone once, at the first of stt-end and intent-start", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     expect(session.listening).toBe(true);
 
+    listeningChanged.mockClear();
     run.send(event("intent-start"));
     expect(session.listening).toBe(false);
+    expect(listeningChanged).toHaveBeenCalledTimes(1);
     run.send(event("stt-end", { stt_output: { text: "hello" } }));
 
     expect(callbacks.responseStarted).toHaveBeenCalledTimes(1);
   });
 
   it("continues when the audio ends after the pipeline run", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     run.send(intentEnd(true));
@@ -163,7 +167,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it("continues when the audio ends before the pipeline run", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     audios[0].dispatchEvent(new Event("ended"));
@@ -176,7 +180,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it("does not continue when the conversation does not continue", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     run.send(intentEnd(false));
@@ -187,7 +191,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it("ends without continuing when the turn has no spoken response", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session, false);
     run.send(event("run-start", { runner_data: { stt_binary_handler_id: 1 } }));
     run.send(intentEnd(true));
@@ -199,7 +203,7 @@ describe("AssistVoiceSession", () => {
   it.each(["error", "pause"])(
     "ends without continuing when the audio stops with %s after the pipeline run",
     async (type) => {
-      const session = new AssistVoiceSession();
+      const session = new AssistVoiceSession(listeningChanged);
       const { callbacks, run } = await startTurn(session);
       run.send(runStart);
       run.send(intentEnd(true));
@@ -212,7 +216,7 @@ describe("AssistVoiceSession", () => {
   );
 
   it("continues when the browser sends pause before ended", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     run.send(intentEnd(true));
@@ -226,7 +230,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it("ends the turn on a pipeline error", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     run.send(event("error", { message: "failed" }));
@@ -238,7 +242,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it("drops the events of a turn that ended", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);
     run.send(runStart);
     run.send(intentEnd(true));
@@ -256,7 +260,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it("keeps an older turn away from the newer turn", async () => {
-    const session = new AssistVoiceSession();
+    const session = new AssistVoiceSession(listeningChanged);
     const first = await startTurn(session);
     first.run.send(runStart);
     first.run.send(event("stt-end", { stt_output: { text: "hello" } }));

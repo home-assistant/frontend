@@ -143,7 +143,7 @@ export class HaAssistChat extends LitElement {
 
   private _initialPromptSubmitted = false;
 
-  private _voice = new AssistVoiceSession();
+  private _voice = new AssistVoiceSession(() => this.requestUpdate());
 
   protected willUpdate(changedProperties: PropertyValues<this>): void {
     if (
@@ -575,7 +575,6 @@ ${JSON.stringify(toolCall.result, null, 2)}</pre>
           speechOutput: pipelineHasSpeechOutput(this.pipeline, this._states),
         },
         {
-          listeningChanged: () => this.requestUpdate(),
           started: () => this._addMessage(userMessage),
           responseStarted: () => {
             responseStarted = true;
