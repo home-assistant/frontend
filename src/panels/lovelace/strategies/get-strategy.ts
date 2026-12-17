@@ -308,17 +308,15 @@ export const whenLovelaceStrategyDefined = async (
   if (!tags) {
     return undefined;
   }
+  if (tags.type === "builtin") {
+    await customElements.whenDefined(tags.tag);
+    return getLoadedLovelaceStrategy(configType, strategyType);
+  }
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
-    const waiters: Promise<unknown>[] =
-      tags.type === "builtin"
-        ? [customElements.whenDefined(tags.tag)]
-        : [
-            customElements.whenDefined(tags.tag),
-            customElements.whenDefined(tags.legacyTag),
-          ];
     await Promise.race([
-      ...waiters,
+      customElements.whenDefined(tags.tag),
+      customElements.whenDefined(tags.legacyTag),
       new Promise<void>((resolve) => {
         timeoutId = setTimeout(resolve, MAX_WAIT_STRATEGY_LOAD);
       }),
