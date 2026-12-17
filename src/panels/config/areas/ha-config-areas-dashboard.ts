@@ -581,6 +581,7 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private _showAddDialog() {
     showListItemsDialog(this, {
+      tabNavigation: true,
       title: this._i18n.localize(
         "ui.panel.config.areas.picker.add_dialog.title"
       ),
