@@ -2,7 +2,7 @@ import type {
   BarSeriesOption,
   LineSeriesOption,
 } from "echarts/types/dist/shared";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -10,6 +10,7 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
+import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 
@@ -26,9 +27,9 @@ import {
   apiContext,
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../data/context";
 import type {
@@ -38,6 +39,7 @@ import type {
 } from "../../data/recorder";
 import { getStatisticMetadata, isExternalStatistic } from "../../data/recorder";
 import type { Themes } from "../../data/ws-themes";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { HaECOption } from "../../resources/echarts/echarts";
 import type {
   HomeAssistant,
@@ -192,8 +194,8 @@ export class StatisticsChart extends LitElement {
   // @ts-ignore regeneration trigger only, its value is never read
   private _themes!: Themes;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entities!: HomeAssistant["entities"];
@@ -360,7 +362,7 @@ export class StatisticsChart extends LitElement {
       return;
     }
     let entityId = id;
-    if (!this._states[entityId]) {
+    if (!this._hub?.get(entityId)) {
       for (const suffix of STAT_TYPE_SUFFIXES) {
         if (id.endsWith(suffix)) {
           entityId = id.slice(0, -suffix.length);
@@ -368,7 +370,7 @@ export class StatisticsChart extends LitElement {
         }
       }
     }
-    if (this._states[entityId]) {
+    if (this._hub?.get(entityId)) {
       fireEvent(this, "hass-more-info", { entityId });
     }
   }
@@ -390,7 +392,7 @@ export class StatisticsChart extends LitElement {
       rendered[param.seriesIndex] = true;
 
       const statisticId = this._statisticIds[param.seriesIndex];
-      const stateObj = this._states[statisticId];
+      const stateObj = this._hub?.get(statisticId);
       const entry = this._entities[statisticId];
       let rawValue: string;
       let rawTime: string;
@@ -642,7 +644,7 @@ export class StatisticsChart extends LitElement {
       (await this._getStatisticsMetaData(Object.keys(this.statisticsData)));
 
     const data = generateStatisticsChartData({
-      states: this._states,
+      states: pickEntityStates(this._hub, Object.keys(this.statisticsData)),
       formatEntityName: this._formatEntityName,
       localize: this._i18n.localize,
       statisticsData: this.statisticsData,

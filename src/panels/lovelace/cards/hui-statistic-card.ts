@@ -9,6 +9,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -130,17 +131,21 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   private _states?: HassEntityStates;
 
+  // Only for the energy collection; flips once to retry its subscription
   @state()
   @consume({
     context: statesContext,
     subscribe: true,
     transform: function (this: HuiStatisticCard, states) {
       this._states = states;
-      const entityId = this._config?.entity;
-      return entityId ? states?.[entityId] : undefined;
+      return !!states;
     },
-    watch: ["_config"],
   })
+  // @ts-ignore update trigger only, its value is never read
+  private _hasStates = false;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
   private _stateObj?: HassEntityState;
 
   @state()

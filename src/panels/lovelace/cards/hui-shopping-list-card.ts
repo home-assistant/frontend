@@ -1,9 +1,15 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { customElement } from "lit/decorators";
-import { HuiTodoListCard } from "./hui-todo-list-card";
+import { consume } from "../../../common/decorators/consume";
+import { statesContext } from "../../../data/context";
 import { getTodoLists } from "../../../data/todo";
+import { HuiTodoListCard } from "./hui-todo-list-card";
 
 @customElement("hui-shopping-list-card")
 class HuiShoppingListCard extends HuiTodoListCard {
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
   override checkConfig(): void {
     // skip config check, entity is not required for shopping list card
   }
