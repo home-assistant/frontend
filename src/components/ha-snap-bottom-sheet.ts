@@ -490,7 +490,6 @@ export class HaSnapBottomSheet extends LitElement {
       height: 50vh;
       height: 50dvh;
       max-height: calc(100vh - max(var(--safe-area-inset-top, 0px), 48px));
-      max-height: calc(100dvh - max(var(--safe-area-inset-top, 0px), 48px));
       background-color: var(
         --ha-bottom-sheet-surface-background,
         var(
@@ -584,7 +583,17 @@ export class HaSnapBottomSheet extends LitElement {
 
     .sheet.full {
       height: calc(100vh - max(var(--safe-area-inset-top, 0px), 48px));
-      height: calc(100dvh - max(var(--safe-area-inset-top, 0px), 48px));
+    }
+
+    /* A declaration with var() can't fall back to the one before it */
+    @supports (height: 1dvh) {
+      .sheet {
+        max-height: calc(100dvh - max(var(--safe-area-inset-top, 0px), 48px));
+      }
+
+      .sheet.full {
+        height: calc(100dvh - max(var(--safe-area-inset-top, 0px), 48px));
+      }
     }
 
     .sheet.dragging {
