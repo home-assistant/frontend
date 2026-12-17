@@ -1919,9 +1919,8 @@ export class HaMap extends ReactiveElement {
     .leaflet-tile-pane .leaflet-tile {
       filter: var(--map-filter);
     }
-    /* The Leaflet fallback with WebGL2 renders vectors through the adapter
-       without MapLibre's stylesheet; these are the only two rules its canvas
-       needs. */
+    /* MapLibre's stylesheet loads after the map shows; until then these are
+       the rules its canvas needs. */
     .maplibregl-map {
       position: relative;
       overflow: hidden;
