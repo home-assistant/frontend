@@ -29,7 +29,11 @@ import { QueryParamsController } from "../../../common/controllers/query-params-
 import { consume } from "../../../common/decorators/consume";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { storage } from "../../../common/decorators/storage";
-import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
+import {
+  fireEvent,
+  type HASSDomCurrentTargetEvent,
+  type HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import { mainWindow } from "../../../common/dom/get_main_window";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
@@ -56,9 +60,13 @@ import type {
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/data-table/ha-data-table-labels";
+import "../../../components/chips/ha-assist-chip";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-filter-categories";
 import "../../../components/ha-filter-devices";
@@ -66,10 +74,11 @@ import "../../../components/ha-filter-floor-areas";
 import "../../../components/ha-filter-labels";
 import "../../../components/ha-filter-voice-assistants";
 import "../../../components/ha-icon";
-import "../../../components/ha-icon-overflow-menu";
+import "../../../components/ha-icon-button";
+import type { HaIconButton } from "../../../components/ha-icon-button";
+import "../../../components/ha-label";
 import "../../../components/ha-entity-id-icon";
 import "../../../components/ha-svg-icon";
-import "../../../components/ha-tooltip";
 import { getSignedPath } from "../../../data/auth";
 import type { CategoryRegistryEntry } from "../../../data/category_registry";
 import {
@@ -307,6 +316,12 @@ export class HaConfigHelpers extends LitElement {
 
   @state() private _entitySource?: Record<string, string>;
 
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  @state() private _overflowHelper?: HelperItem;
+
+  private _openingOverflow = false;
+
   @state() private _selected: string[] = [];
 
   @state() private _activeFilters?: string[];
@@ -499,88 +514,12 @@ export class HaConfigHelpers extends LitElement {
         type: "overflow-menu",
         showNarrow: true,
         template: (helper) => html`
-          <ha-icon-overflow-menu
-            narrow
-            .label=${localize("ui.common.overflow_menu_for", {
-              name: helper.name,
-            })}
-            .items=${[
-              ...(helper.configEntry &&
-              ERROR_STATES.includes(helper.configEntry.state)
-                ? [
-                    {
-                      path: mdiAlertCircle,
-                      label: localize(
-                        "ui.panel.config.helpers.picker.error_information"
-                      ),
-                      warning: true,
-                      action: () => this._showError(helper),
-                    },
-                  ]
-                : []),
-              {
-                path: mdiCog,
-                label: localize(
-                  "ui.panel.config.automation.picker.show_settings"
-                ),
-                action: () => this._openSettings(helper),
-              },
-              {
-                path: mdiTag,
-                label: localize(
-                  `ui.panel.config.automation.picker.${helper.category ? "edit_category" : "assign_category"}`
-                ),
-                action: () => this._editCategory(helper),
-              },
-              ...(helper.configEntry &&
-              helper.editable &&
-              ERROR_STATES.includes(helper.configEntry.state) &&
-              helper.entity === undefined
-                ? [
-                    {
-                      path: mdiTrashCan,
-                      label: localize("ui.common.delete"),
-                      warning: true,
-                      action: () => this._deleteEntry(helper),
-                    },
-                  ]
-                : []),
-              ...(this._diagnosticHandlers?.[helper.type] && helper.configEntry
-                ? [
-                    {
-                      path: mdiDownload,
-                      label: localize(
-                        "ui.panel.config.integrations.config_entry.download_diagnostics"
-                      ),
-                      action: () => this._downloadDiagnostics(helper),
-                    },
-                  ]
-                : []),
-              ...(helper.editable && helper.entity_id
-                ? [
-                    {
-                      divider: true,
-                    },
-                    ...(isHelperDomain(helper.type)
-                      ? [
-                          {
-                            path: mdiContentDuplicate,
-                            label: localize("ui.common.duplicate"),
-                            action: () => this._duplicateHelper(helper),
-                          },
-                        ]
-                      : []),
-                    {
-                      path: mdiDelete,
-                      label: localize("ui.common.delete"),
-                      warning: true,
-                      action: () => this._deleteHelper(helper),
-                    },
-                  ]
-                : []),
-            ]}
-          >
-          </ha-icon-overflow-menu>
+          <ha-icon-button
+            .helper=${helper}
+            .label=${localize("ui.common.overflow_menu_for", { name: helper.name })}
+            .path=${mdiDotsVertical}
+            @click=${this._toggleOverflowMenu}
+          ></ha-icon-button>
         `,
       },
       assistants: getAssistantsTableColumn(
@@ -756,6 +695,67 @@ export class HaConfigHelpers extends LitElement {
       []
     );
   }
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton & { helper: HelperItem }>
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowHelper = ev.currentTarget.helper;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowHelper = undefined;
+  };
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const helper = this._overflowHelper;
+    if (!helper) {
+      return;
+    }
+    switch (ev.detail.item.value) {
+      case "error":
+        this._showError(helper);
+        break;
+      case "settings":
+        this._openSettings(helper);
+        break;
+      case "edit_category":
+        this._editCategory(helper);
+        break;
+      case "delete_entry":
+        this._deleteEntry(helper);
+        break;
+      case "diagnostics":
+        this._downloadDiagnostics(helper);
+        break;
+      case "duplicate":
+        this._duplicateHelper(helper);
+        break;
+      case "delete":
+        this._deleteHelper(helper);
+        break;
+    }
+  };
 
   protected render(): TemplateResult {
     if (
@@ -975,6 +975,88 @@ export class HaConfigHelpers extends LitElement {
           ${this._i18n.localize("ui.panel.config.helpers.picker.create_helper")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        ${this._renderOverflowItems()}
+      </ha-dropdown>
+    `;
+  }
+
+  private _renderOverflowItems() {
+    const helper = this._overflowHelper;
+    if (!helper) {
+      return nothing;
+    }
+
+    const hasError =
+      helper.configEntry && ERROR_STATES.includes(helper.configEntry.state);
+    return html`
+      ${
+        hasError
+          ? html`
+              <ha-dropdown-item value="error" variant="danger">
+                <ha-svg-icon .path=${mdiAlertCircle} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.panel.config.helpers.picker.error_information")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
+      <ha-dropdown-item value="settings">
+        <ha-svg-icon .path=${mdiCog} slot="icon"></ha-svg-icon>
+        ${this._i18n.localize("ui.panel.config.automation.picker.show_settings")}
+      </ha-dropdown-item>
+      <ha-dropdown-item value="edit_category">
+        <ha-svg-icon .path=${mdiTag} slot="icon"></ha-svg-icon>
+        ${this._i18n.localize(`ui.panel.config.automation.picker.${helper.category ? "edit_category" : "assign_category"}`)}
+      </ha-dropdown-item>
+      ${
+        hasError && helper.editable && helper.entity === undefined
+          ? html`
+              <ha-dropdown-item value="delete_entry" variant="danger">
+                <ha-svg-icon .path=${mdiTrashCan} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.common.delete")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
+      ${
+        this._diagnosticHandlers?.[helper.type] && helper.configEntry
+          ? html`
+              <ha-dropdown-item value="diagnostics">
+                <ha-svg-icon .path=${mdiDownload} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.panel.config.integrations.config_entry.download_diagnostics")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
+      ${
+        helper.editable && helper.entity_id
+          ? html`
+              <wa-divider></wa-divider>
+              ${
+                isHelperDomain(helper.type)
+                  ? html`
+                      <ha-dropdown-item value="duplicate">
+                        <ha-svg-icon
+                          .path=${mdiContentDuplicate}
+                          slot="icon"
+                        ></ha-svg-icon>
+                        ${this._i18n.localize("ui.common.duplicate")}
+                      </ha-dropdown-item>
+                    `
+                  : nothing
+              }
+              <ha-dropdown-item value="delete" variant="danger">
+                <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.common.delete")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
     `;
   }
 
@@ -1749,8 +1831,8 @@ ${rejected
         ha-assist-chip {
           --ha-assist-chip-container-shape: 10px;
         }
-        ha-dropdown::part(menu),
-        ha-dropdown::part(submenu) {
+        ha-dropdown[slot="selection-bar"]::part(menu),
+        ha-dropdown[slot="selection-bar"]::part(submenu) {
           --auto-size-available-width: calc(50vw - var(--ha-space-4));
         }
         ha-dropdown ha-assist-chip {
