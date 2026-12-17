@@ -18,7 +18,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 - Context definitions: `src/data/context/index.ts`
 - `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
 - Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
-- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly. A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`. A component that only reads states on demand, for labels or click handlers, may `@consume` the hub without `@state()` and read `hub.states`, as the energy cards do)
+- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly. A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`)
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
 - Providers are wired by `contextMixin` on `HassBaseEl`; consumers do not wire providers manually.
 
