@@ -6,7 +6,7 @@ import {
   mdiMenuOpen,
 } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { PropertyValues } from "lit";
+import type { PropertyDeclaration, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -15,7 +15,10 @@ import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
 import { computeRTL } from "../common/util/compute_rtl";
 import { throttle } from "../common/util/throttle";
-import { subscribeFrontendUserData } from "../data/frontend";
+import {
+  getLegacySidebarSetting,
+  subscribeFrontendUserData,
+} from "../data/frontend";
 import type { ActionHandlerEvent } from "../data/lovelace/action_handler";
 import {
   FIXED_PANELS,
@@ -28,8 +31,8 @@ import {
 import type { PersistentNotification } from "../data/persistent_notification";
 import { subscribeNotifications } from "../data/persistent_notification";
 import { subscribeRepairsIssueRegistry } from "../data/repairs";
-import type { UpdateEntity } from "../data/update";
-import { updateCanInstall } from "../data/update";
+import { subscribeSystemState } from "../data/system_state";
+import { countInstallableUpdates } from "../data/update";
 import { showEditSidebarDialog } from "../dialogs/sidebar/show-dialog-edit-sidebar";
 import { ScrollableFadeMixin } from "../mixins/scrollable-fade-mixin";
 import { SubscribeMixin } from "../mixins/subscribe-mixin";
@@ -179,6 +182,8 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
 
   @state() private _issuesCount = 0;
 
+  @state() private _restartRequired = false;
+
   @state() private _panelOrder?: string[];
 
   @state() private _hiddenPanels?: string[];
@@ -202,12 +207,12 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
 
           // fallback to old localStorage values
           if (!this._panelOrder) {
-            const storedOrder = localStorage.getItem("sidebarPanelOrder");
-            this._panelOrder = storedOrder ? JSON.parse(storedOrder) : [];
+            this._panelOrder =
+              getLegacySidebarSetting("sidebarPanelOrder") ?? [];
           }
           if (!this._hiddenPanels) {
-            const storedHidden = localStorage.getItem("sidebarHiddenPanels");
-            this._hiddenPanels = storedHidden ? JSON.parse(storedHidden) : [];
+            this._hiddenPanels =
+              getLegacySidebarSetting("sidebarHiddenPanels") ?? [];
           }
         }
       ),
@@ -218,13 +223,44 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
                 (issue) => !issue.ignored
               ).length;
             }),
+            subscribeSystemState(this.hass.connection!, (systemState) => {
+              this._restartRequired =
+                systemState.home_assistant_restart_required ||
+                systemState.host_reboot_required;
+            }),
           ]
         : []),
     ];
   }
 
+  public connectedCallback() {
+    super.connectedCallback();
+    if (this.hass) {
+      this._calculateCounts();
+    }
+  }
+
   public disconnectedCallback() {
     super.disconnectedCallback();
+    this._calculateCounts.cancel();
+  }
+
+  public override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration
+  ) {
+    if (name === "hass" && this.hass && this.isConnected) {
+      const oldHass = oldValue as HomeAssistant | undefined;
+      if (
+        !oldHass ||
+        this.hass.states !== oldHass.states ||
+        this.hass.entities !== oldHass.entities
+      ) {
+        this._calculateCounts();
+      }
+    }
+    super.requestUpdate(name, oldValue, options);
   }
 
   protected render() {
@@ -244,7 +280,11 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     }
     return computePanels(
       this.hass.panels,
-      getDefaultPanelUrlPath(this.hass),
+      getDefaultPanelUrlPath(
+        this.hass.userData,
+        this.hass.systemData,
+        this.hass.panels
+      ),
       this._panelOrder,
       this._hiddenPanels,
       this.hass.locale
@@ -271,6 +311,7 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       changedProps.has("alwaysExpand") ||
       changedProps.has("_updatesCount") ||
       changedProps.has("_issuesCount") ||
+      changedProps.has("_restartRequired") ||
       changedProps.has("_notifications") ||
       changedProps.has("_hiddenPanels") ||
       changedProps.has("_panelOrder") ||
@@ -306,7 +347,6 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       hass.user !== oldHass.user ||
       hass.localize !== oldHass.localize ||
       hass.locale !== oldHass.locale ||
-      hass.states !== oldHass.states ||
       hass.userData !== oldHass.userData ||
       hass.systemData !== oldHass.systemData ||
       hass.connected !== oldHass.connected
@@ -348,24 +388,16 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     ) {
       this._subscribePersistentNotifications();
     }
-
-    this._calculateCounts();
   }
 
   private _calculateCounts = throttle(() => {
-    let updateCount = 0;
-
-    for (const entityId of Object.keys(this.hass.states)) {
-      if (
-        entityId.startsWith("update.") &&
-        !this.hass.entities[entityId]?.hidden &&
-        updateCanInstall(this.hass.states[entityId] as UpdateEntity)
-      ) {
-        updateCount++;
-      }
+    if (!this.hass?.states) {
+      return;
     }
-
-    this._updatesCount = updateCount;
+    this._updatesCount = countInstallableUpdates(
+      this.hass.states,
+      this.hass.entities
+    );
   }, 5000);
 
   private _renderHeader() {
@@ -504,6 +536,12 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
     return html`<div class="spacer" disabled></div>`;
   }
 
+  private get _configBadgeCount(): number {
+    return (
+      this._updatesCount + this._issuesCount + (this._restartRequired ? 1 : 0)
+    );
+  }
+
   private _renderConfiguration(selectedPanel: string) {
     if (!this.hass.user?.is_admin) {
       return nothing;
@@ -517,10 +555,10 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
       >
         <ha-svg-icon slot="start" .path=${mdiCog}></ha-svg-icon>
         ${
-          this._updatesCount > 0 || this._issuesCount > 0
+          this._configBadgeCount > 0
             ? html`
                 <span class="badge" slot="start">
-                  ${this._updatesCount + this._issuesCount}
+                  ${this._configBadgeCount}
                 </span>
               `
             : nothing
@@ -529,11 +567,9 @@ class HaSidebar extends SubscribeMixin(ScrollableFadeMixin(LitElement)) {
           >${this.hass.localize("panel.config")}</span
         >
         ${
-          this._updatesCount > 0 || this._issuesCount > 0
+          this._configBadgeCount > 0
             ? html`
-                <span class="badge" slot="end"
-                  >${this._updatesCount + this._issuesCount}</span
-                >
+                <span class="badge" slot="end">${this._configBadgeCount}</span>
               `
             : nothing
         }

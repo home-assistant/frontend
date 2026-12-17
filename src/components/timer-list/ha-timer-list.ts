@@ -11,7 +11,6 @@ import { repeat } from "lit/directives/repeat";
 import { formatDurationLong } from "../../common/datetime/format_duration";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityState } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import {
@@ -34,7 +33,6 @@ import {
 } from "../../data/timer_list";
 import type {
   HomeAssistantApi,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
 } from "../../types";
 import "../ha-button";
@@ -65,9 +63,10 @@ export class HaTimerList extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 

@@ -95,6 +95,7 @@ export const mockArea = (
   created_at: 0,
   modified_at: 0,
   humidity_entity_id: null,
+  occupancy_entity_id: null,
   temperature_entity_id: null,
   icon: null,
   labels: [],

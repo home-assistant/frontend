@@ -5,7 +5,7 @@ import { consumeLocalize } from "../../../../common/decorators/consume-context-e
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import {
   DEFAULT_LIGHT_COLOR_CONTROLS,
   LIGHT_COLOR_CONTROLS,
@@ -13,6 +13,21 @@ import {
   type LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
+
+const SCHEMA = [
+  {
+    name: "controls",
+    selector: {
+      select: {
+        multiple: false,
+        mode: "list",
+        translation_key: "controls",
+        options: LIGHT_COLOR_CONTROLS,
+      },
+    },
+  },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-light-color-card-feature-editor")
 export class HuiLightColorCardFeatureEditor
@@ -31,25 +46,11 @@ export class HuiLightColorCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "controls",
-          selector: {
-            select: {
-              multiple: false,
-              mode: "list",
-              options: LIGHT_COLOR_CONTROLS.map((controls) => ({
-                value: controls,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.light-color.controls_list.${controls}`
-                ),
-              })),
-            },
-          },
-        },
-      ] as const
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.light-color"
+    )
   );
 
   protected render() {
@@ -62,11 +63,15 @@ export class HuiLightColorCardFeatureEditor
       ...this._config,
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
-        .schema=${this._schema(this._localize)}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -75,13 +80,6 @@ export class HuiLightColorCardFeatureEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.light-color.${schema.name}`
-    );
 }
 
 declare global {

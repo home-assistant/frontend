@@ -595,55 +595,50 @@ describe("remaining capabilities and continue-setup", () => {
 describe("getESPHomeWizardSwitches", () => {
   const page = (
     title: string,
-    entityIds: (string | null)[]
+    entities: [entity_id: string | null, role: string][]
   ): ESPHomeWizardPage => ({
     title,
     description: "",
-    entities: entityIds.map((entity_id) => ({ entity_id, description: "" })),
+    entities: entities.map(([entity_id, role]) => ({
+      entity_id,
+      description: "",
+      role,
+    })),
   });
 
-  it("takes the switches from the Bluetooth and Sendspin pages by title", () => {
+  it("finds the switches by role on any page", () => {
     expect(
       getESPHomeWizardSwitches({
         pages: [
-          page("Sendspin", [
-            "switch.proxy_sendspin",
-            "switch.proxy_sendspin_unpaired_access",
+          page("Audio", [
+            ["switch.proxy_unpaired_access", "sendspin.unpaired_access"],
+            ["switch.proxy_light", ""],
+            ["switch.proxy_sendspin", "sendspin.enabled"],
           ]),
-          page(" bluetooth ", ["switch.proxy_bluetooth"]),
-          page("Lights", ["switch.proxy_light"]),
+          page("Wireless", [["switch.proxy_bluetooth", "ble.enabled"]]),
         ],
       })
     ).toEqual({
       bluetooth: "switch.proxy_bluetooth",
       sendspin: "switch.proxy_sendspin",
-      sendspinUnpairedAccess: "switch.proxy_sendspin_unpaired_access",
-    });
-  });
-
-  it("skips entities that are not switches, keeping the order", () => {
-    expect(
-      getESPHomeWizardSwitches({
-        pages: [
-          page("Sendspin", [
-            "media_player.proxy_sendspin",
-            "switch.proxy_sendspin_unpaired_access",
-          ]),
-        ],
-      })
-    ).toEqual({
-      bluetooth: undefined,
-      sendspin: undefined,
-      sendspinUnpairedAccess: "switch.proxy_sendspin_unpaired_access",
+      sendspinUnpairedAccess: "switch.proxy_unpaired_access",
     });
   });
 
   it.each([
     ["no wizard", undefined],
-    ["no matching pages", { pages: [page("Lights", ["switch.proxy_light"])] }],
+    [
+      "no known roles",
+      {
+        pages: [
+          page("Bluetooth", [["switch.proxy_bluetooth", ""]]),
+          page("Lights", [["switch.proxy_light", "light.enabled"]]),
+        ],
+      },
+    ],
     [
       "entities without an entity id",
-      { pages: [page("Bluetooth", [null]), page("Sendspin", [])] },
+      { pages: [page("Bluetooth", [[null, "ble.enabled"]])] },
     ],
   ])("finds no switches with %s", (_name, wizard) => {
     expect(getESPHomeWizardSwitches(wizard)).toEqual({

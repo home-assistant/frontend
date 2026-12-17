@@ -648,9 +648,9 @@ export interface WeatherUnits {
 }
 
 export const getWeatherConvertibleUnits = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<{ units: WeatherUnits }> =>
-  hass.callWS({
+  callWS({
     type: "weather/convertible_units",
   });
 

@@ -8,21 +8,25 @@ import {
   mdiRenameBox,
   mdiShapeOutline,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/item/ha-list-item-base";
 import "../../../components/list/ha-list-base";
 import type { ConfigEntry } from "../../../data/config_entries";
 import { deleteSubEntry, updateSubEntry } from "../../../data/config_entries";
+import { apiContext } from "../../../data/context";
 import { groupDevicesByParent } from "../../../data/device/device_registry";
 import type { DiagnosticInfo } from "../../../data/diagnostics";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import type { IntegrationManifest } from "../../../data/integration";
 import { showSubConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-sub-config-flow";
-import type { HomeAssistant } from "../../../types";
 import {
   showConfirmationDialog,
   showPromptDialog,
@@ -32,8 +36,6 @@ import type { SubEntryData } from "./ha-config-integration-page";
 
 @customElement("ha-config-sub-entry-row")
 class HaConfigSubEntryRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public manifest?: IntegrationManifest;
@@ -47,6 +49,13 @@ class HaConfigSubEntryRow extends LitElement {
   @property({ attribute: false }) public data!: SubEntryData;
 
   @state() private _expanded = true;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected render() {
     const subEntry = this.data.subEntry;
@@ -68,7 +77,7 @@ class HaConfigSubEntryRow extends LitElement {
             ? html`<ha-icon-button
                 class="expand-button ${classMap({ expanded: this._expanded })}"
                 .path=${mdiChevronDown}
-                .label=${this.hass.localize(
+                .label=${this._localize(
                   this._expanded ? "ui.common.collapse" : "ui.common.expand"
                 )}
                 slot="start"
@@ -78,7 +87,7 @@ class HaConfigSubEntryRow extends LitElement {
         }
         <span slot="headline">${subEntry.title}</span>
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._localize(
             `component.${configEntry.domain}.config_subentries.${subEntry.subentry_type}.entry_type`
           )}</span
         >
@@ -91,10 +100,10 @@ class HaConfigSubEntryRow extends LitElement {
                   @click=${this._handleReconfigureSub}
                   .path=${mdiCogOutline}
                   .label=${
-                    this.hass.localize(
+                    this._localize(
                       `component.${configEntry.domain}.config_subentries.${subEntry.subentry_type}.initiate_flow.reconfigure`
                     ) ||
-                    this.hass.localize(
+                    this._localize(
                       "ui.panel.config.integrations.config_entry.configure"
                     )
                   }
@@ -106,7 +115,7 @@ class HaConfigSubEntryRow extends LitElement {
         <ha-dropdown slot="end" @wa-select=${this._handleMenuAction}>
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           ${
@@ -124,7 +133,7 @@ class HaConfigSubEntryRow extends LitElement {
                         .path=${mdiDevices}
                         slot="icon"
                       ></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         `ui.panel.config.integrations.config_entry.devices`,
                         { count: devices.length }
                       )}
@@ -149,7 +158,7 @@ class HaConfigSubEntryRow extends LitElement {
                         .path=${mdiHandExtendedOutline}
                         slot="icon"
                       ></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         `ui.panel.config.integrations.config_entry.services`,
                         { count: services.length }
                       )}
@@ -170,7 +179,7 @@ class HaConfigSubEntryRow extends LitElement {
                         .path=${mdiShapeOutline}
                         slot="icon"
                       ></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         `ui.panel.config.integrations.config_entry.entities`,
                         { count: entities.length }
                       )}
@@ -182,13 +191,13 @@ class HaConfigSubEntryRow extends LitElement {
           }
           <ha-dropdown-item value="rename">
             <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.integrations.config_entry.rename"
             )}
           </ha-dropdown-item>
           <ha-dropdown-item variant="danger" value="delete">
             <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.integrations.config_entry.delete"
             )}
           </ha-dropdown-item>
@@ -200,7 +209,6 @@ class HaConfigSubEntryRow extends LitElement {
               ${groupDevicesByParent(devices).map(
                 ({ device, isChild, isLastChild }) =>
                   html`<ha-config-entry-device-row
-                    .hass=${this.hass}
                     .narrow=${this.narrow}
                     .entry=${this.entry}
                     .device=${device}
@@ -212,7 +220,6 @@ class HaConfigSubEntryRow extends LitElement {
               ${services.map(
                 (service) =>
                   html`<ha-config-entry-device-row
-                    .hass=${this.hass}
                     .narrow=${this.narrow}
                     .entry=${this.entry}
                     .device=${service}
@@ -261,9 +268,9 @@ class HaConfigSubEntryRow extends LitElement {
 
   private _handleRenameSub = async (): Promise<void> => {
     const newName = await showPromptDialog(this, {
-      title: this.hass.localize("ui.common.rename"),
+      title: this._localize("ui.common.rename"),
       defaultValue: this.data.subEntry.title,
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.integrations.rename_input_label"
       ),
     });
@@ -271,7 +278,7 @@ class HaConfigSubEntryRow extends LitElement {
       return;
     }
     await updateSubEntry(
-      this.hass,
+      this._api.callWS,
       this.entry.entry_id,
       this.data.subEntry.subentry_id,
       { title: newName }
@@ -280,15 +287,15 @@ class HaConfigSubEntryRow extends LitElement {
 
   private _handleDeleteSub = async (): Promise<void> => {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_title",
         { title: this.data.subEntry.title }
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_text"
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
-      dismissText: this.hass!.localize("ui.common.cancel"),
+      confirmText: this._localize("ui.common.delete"),
+      dismissText: this._localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -296,7 +303,7 @@ class HaConfigSubEntryRow extends LitElement {
       return;
     }
     await deleteSubEntry(
-      this.hass,
+      this._api.callWS,
       this.entry.entry_id,
       this.data.subEntry.subentry_id
     );

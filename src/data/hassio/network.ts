@@ -42,7 +42,7 @@ export interface AccessPoints {
 
 export interface WifiConfiguration {
   mode: "infrastructure" | "mesh" | "adhoc" | "ap";
-  auth: "open" | "wep" | "wpa-psk";
+  auth: "open" | "wep" | "wpa-psk" | "sae";
   ssid: string;
   signal: number | null;
   psk?: string;
@@ -56,20 +56,20 @@ export interface NetworkInfo {
 }
 
 export const fetchNetworkInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<NetworkInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/network/info",
     method: "get",
   });
 
 export const updateNetworkInterface = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   network_interface: string,
   options: Partial<NetworkInterface>
 ) => {
-  await hass.callWS({
+  await callWS({
     type: "supervisor/api",
     endpoint: `/network/interface/${network_interface}/update`,
     method: "post",
@@ -79,10 +79,10 @@ export const updateNetworkInterface = async (
 };
 
 export const accesspointScan = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   network_interface: string
 ): Promise<AccessPoints> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: `/network/interface/${network_interface}/accesspoints`,
     method: "get",

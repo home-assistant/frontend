@@ -1,8 +1,12 @@
+import { ContextProvider } from "@lit/context";
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeEntityNameDisplayWithoutContext } from "../../../src/common/entity/compute_entity_name_display";
 import "../../../src/components/map/ha-map";
 import type { HaMap } from "../../../src/components/map/ha-map";
+import { entityStatesHubContext } from "../../../src/data/context";
+import { EntityStatesHub } from "../../../src/state/entity-states-hub";
+import { createMockEntityStatesStore } from "../../state/mock-entity-states-store";
 
 type ROCallback = (
   entries: ResizeObserverEntry[],
@@ -82,6 +86,8 @@ const zone = (
 // Leaflet map underneath is what the fit assertions read.
 const leafletMap = (el: HaMap) => (el as any)._engine?.leafletMap;
 
+let store: ReturnType<typeof createMockEntityStatesStore>;
+
 const createMap = async (
   options: {
     clusterMarkers?: boolean;
@@ -97,14 +103,20 @@ const createMap = async (
   ];
   el.clusterMarkers = options.clusterMarkers ?? false;
   el.fitZones = options.fitZones ?? false;
-  (el as any)._states = options.states ?? STATES;
+  const host = document.createElement("div");
+  store = createMockEntityStatesStore(options.states ?? STATES);
+  new ContextProvider(host, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(store),
+  });
   (el as any)._formatters = {
     formatEntityName: computeEntityNameDisplayWithoutContext,
   };
   (el as any)._config = {
     config: { latitude: 52.3731339, longitude: 4.8903147 },
   };
-  document.body.appendChild(el);
+  host.appendChild(el);
+  document.body.appendChild(host);
   await vi.waitUntil(() => leafletMap(el) !== undefined && (el as any)._loaded);
   await el.updateComplete;
   return el;
@@ -437,6 +449,45 @@ describe("ha-map", () => {
     }
   });
 
+  it("redraws only for its entities and the zones they are in", async () => {
+    const workZone = (latitude: number) =>
+      zone("zone.work", latitude, 4.8, 100);
+    const gymZone = (latitude: number) => zone("zone.gym", latitude, 4.8, 100);
+    const person = {
+      entity_id: "person.anne",
+      state: "Work",
+      attributes: { in_zones: ["zone.work"] },
+    };
+    const el = await createMap({
+      states: {
+        "person.anne": person,
+        "zone.work": workZone(52.3),
+        "zone.gym": gymZone(52.4),
+        "light.kitchen": { entity_id: "light.kitchen", attributes: {} },
+      } as unknown as HassEntityStates,
+      entities: ["person.anne"],
+    });
+    const draw = vi.spyOn(el as any, "_drawEntities");
+    const change = async (stateObj: object) => {
+      store.set(stateObj as any);
+      await el.updateComplete;
+      return draw.mock.calls.length;
+    };
+
+    expect(await change({ entity_id: "light.kitchen", attributes: {} })).toBe(
+      0
+    );
+    expect(await change(gymZone(52.5))).toBe(0);
+    expect(await change(workZone(52.31))).toBe(1);
+
+    // Moving to another zone tracks that zone instead
+    expect(
+      await change({ ...person, attributes: { in_zones: ["zone.gym"] } })
+    ).toBe(2);
+    expect(await change(workZone(52.32))).toBe(2);
+    expect(await change(gymZone(52.6))).toBe(3);
+  });
+
   describe("marker reuse", () => {
     // Two trackers close enough to share one cluster bubble
     const NEARBY = {
@@ -475,7 +526,7 @@ describe("ha-map", () => {
         "marker: marker-device_tracker-paulus"
       );
 
-      (el as any)._states = {
+      store.sync({
         ...STATES,
         "device_tracker.paulus": {
           ...STATES["device_tracker.paulus"],
@@ -485,7 +536,7 @@ describe("ha-map", () => {
             latitude: 52.4,
           },
         },
-      };
+      } as unknown as HassEntityStates);
       await el.updateComplete;
 
       const after = marker(el, "device_tracker.paulus")!;

@@ -8,7 +8,6 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import type { LightEntity } from "../../../../data/light";
 import type { ValueChangedEvent } from "../../../../types";
 import type {
@@ -16,6 +15,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import {
   customizableListData,
   customizableStateListSchema,
@@ -47,6 +47,13 @@ export class HuiLightEffectCardFeatureEditor
     filter_entity: entityId,
   }));
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.light-effect"
+    )
+  );
+
   protected render() {
     if (!this._config) {
       return nothing;
@@ -54,12 +61,16 @@ export class HuiLightEffectCardFeatureEditor
 
     const data = customizableListData(this._config, "effects");
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
         .schema=${SCHEMA}
         .context=${this._formContext(this.context?.entity_id)}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -76,11 +87,6 @@ export class HuiLightEffectCardFeatureEditor
     );
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this._localize(
-      `ui.panel.lovelace.editor.features.types.light-effect.${schema.name}`
-    );
 }
 
 declare global {

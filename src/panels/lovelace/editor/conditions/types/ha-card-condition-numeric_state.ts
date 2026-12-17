@@ -1,7 +1,4 @@
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -11,14 +8,10 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
-import type {
-  SchemaUnion,
-  HaFormSchema,
-} from "../../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import { formattersContext, statesContext } from "../../../../../data/context";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../../data/entity/entity_attributes";
 import type { HomeAssistantFormatters } from "../../../../../types";
@@ -32,6 +25,7 @@ import {
   CURRENT_ENTITY_ID,
   currentEntityOption,
 } from "../current-entity-option";
+import { editorTranslations } from "../../editor-translations";
 
 const numericStateConditionStruct = object({
   condition: literal("numeric_state"),
@@ -61,9 +55,10 @@ export class HaCardConditionNumericState extends LitElement {
   private _entityContext?: ConditionsEntityContext;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState>>({
-    transformer: function (this: HaCardConditionNumericState, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaCardConditionNumericState, states) {
       const ctx = this._entityContext;
       const next: Record<string, HassEntityState> = {};
       for (const id of [
@@ -81,12 +76,10 @@ export class HaCardConditionNumericState extends LitElement {
   private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
@@ -164,6 +157,13 @@ export class HaCardConditionNumericState extends LitElement {
     }
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.condition-editor.condition.numeric_state"
+    )
+  );
+
   protected render() {
     const ctx = this._entityContext;
     const currentEntityId = ctx?.mode === "current" ? ctx.entityId : undefined;
@@ -193,6 +193,8 @@ export class HaCardConditionNumericState extends LitElement {
       entity: useCurrentEntity ? CURRENT_ENTITY_ID : this.condition.entity,
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
         .data=${data}
@@ -206,7 +208,9 @@ export class HaCardConditionNumericState extends LitElement {
         )}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
       ></ha-form>
     `;
   }
@@ -229,24 +233,4 @@ export class HaCardConditionNumericState extends LitElement {
 
     fireEvent(this, "value-changed", { value: condition });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ): string => {
-    switch (schema.name) {
-      case "entity":
-        return this._localize("ui.components.entity.entity-picker.entity");
-      case "attribute":
-        return this._localize(
-          "ui.panel.lovelace.editor.condition-editor.condition.numeric_state.attribute"
-        );
-      case "below":
-      case "above":
-        return this._localize(
-          `ui.panel.lovelace.editor.condition-editor.condition.numeric_state.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
 }

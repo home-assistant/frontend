@@ -20,7 +20,6 @@ import memoizeOne from "memoize-one";
 import { tinykeys } from "tinykeys";
 import { findSectionTitle } from "../../../../components/list/find-section-title";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   fireEvent,
   type HASSDomEvent,
@@ -172,16 +171,18 @@ export class HaAutomationAddSearch extends LitElement {
   private _states!: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<ContextType<typeof configContext>, boolean | undefined>({
-    transformer: ({ userData }) => userData?.showEntityIdPicker,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ userData }) => userData?.showEntityIdPicker,
   })
   private _showEntityId?: boolean;
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: function (value) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (value) {
       return value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined;

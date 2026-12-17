@@ -11,12 +11,15 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import { cache } from "lit/directives/cache";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { storage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ctrlOrCmdLabel } from "../../../../common/keyboard/ctrl-or-cmd";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { withViewTransition } from "../../../../common/util/view-transition";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
@@ -29,6 +32,7 @@ import "../../../../components/ha-tab-group";
 import "../../../../components/ha-tab-group-tab";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
+import { apiContext } from "../../../../data/context";
 import type { LovelaceSectionRawConfig } from "../../../../data/lovelace/config/section";
 import {
   DEFAULT_SECTION_COLUMN_SPAN,
@@ -47,7 +51,11 @@ import {
   haStyleDialogFixedTop,
   haStyleScrollbar,
 } from "../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  ValueChangedEvent,
+} from "../../../../types";
 import { cleanLegacyStrategyConfig } from "../../strategies/legacy-strategy";
 import type { Lovelace } from "../../types";
 import { addSection } from "../config-util";
@@ -95,6 +103,11 @@ export class HuiDialogEditSection
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public lovelace?: Lovelace;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _params?: EditSectionDialogParams;
 
@@ -239,7 +252,6 @@ export class HuiDialogEditSection
         case "tab-visibility":
           content = html`
             <hui-section-visibility-editor
-              .hass=${this.hass}
               .config=${this._config}
               @value-changed=${this._configChanged}
             >
@@ -278,7 +290,7 @@ export class HuiDialogEditSection
         <ha-icon-button
           slot="headerNavigationIcon"
           @click=${this._cancel}
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._localize("ui.common.close")}
           .path=${mdiClose}
         ></ha-icon-button>
         <span slot="headerTitle">${heading}</span>
@@ -294,7 +306,7 @@ export class HuiDialogEditSection
                 >
                   <ha-icon-button
                     slot="trigger"
-                    .label=${this.hass!.localize("ui.common.menu")}
+                    .label=${this._localize("ui.common.menu")}
                     .path=${mdiDotsVertical}
                   ></ha-icon-button>
                   <ha-dropdown-item value="move-to-view">
@@ -302,7 +314,7 @@ export class HuiDialogEditSection
                       slot="icon"
                       .path=${mdiFileMoveOutline}
                     ></ha-svg-icon>
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.edit_view.move_to_view"
                     )}
                   </ha-dropdown-item>
@@ -322,7 +334,7 @@ export class HuiDialogEditSection
                             .panel=${tab}
                             .active=${currentTab === tab}
                           >
-                            ${this.hass!.localize(
+                            ${this._localize(
                               `ui.panel.lovelace.editor.edit_section.${tab.replace("-", "_")}`
                             )}
                           </ha-tab-group-tab>
@@ -337,7 +349,7 @@ export class HuiDialogEditSection
           <div class="element-preview ha-scrollbar">
             <div class="preview-header">
               <span id="preview-label">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.lovelace.editor.edit_section.preview"
                 )}
               </span>
@@ -359,7 +371,7 @@ export class HuiDialogEditSection
                                 active: this._previewMode === mode,
                               })}
                               aria-pressed=${this._previewMode === mode}
-                              aria-label=${this.hass.localize(
+                              aria-label=${this._localize(
                                 `ui.panel.lovelace.editor.edit_section.preview_${mode}`
                               )}
                               .mode=${mode}
@@ -371,7 +383,7 @@ export class HuiDialogEditSection
                               for="preview-mode-${mode}"
                               placement="bottom"
                             >
-                              ${this.hass.localize(
+                              ${this._localize(
                                 `ui.panel.lovelace.editor.edit_section.preview_${mode}`
                               )}
                             </ha-tooltip>
@@ -402,7 +414,6 @@ export class HuiDialogEditSection
                     this._config.background !== undefined
                       ? html`
                           <hui-section-background
-                            .hass=${this.hass}
                             .background=${this._config.background}
                             .theme=${this._config.theme}
                           ></hui-section-background>
@@ -428,21 +439,25 @@ export class HuiDialogEditSection
             @click=${this._toggleMode}
             .disabled=${this._yamlMode && this._yamlError}
           >
-            ${this.hass.localize(
+            ${this._localize(
               this._yamlMode
                 ? "ui.panel.lovelace.editor.edit_card.show_visual_editor"
                 : "ui.panel.lovelace.editor.edit_card.show_code_editor"
             )}
           </ha-button>
-          <ha-tooltip slot="secondaryAction" for="toggle-editor-mode">
-            ${ctrlOrCmdLabel(this.hass.localize)}+Shift+Y
+          <ha-tooltip
+            slot="secondaryAction"
+            for="toggle-editor-mode"
+            association="description"
+          >
+            ${ctrlOrCmdLabel(this._localize)}+Shift+Y
           </ha-tooltip>
           <ha-button
             slot="secondaryAction"
             appearance="plain"
             @click=${this._cancel}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
 
           <ha-button
@@ -450,7 +465,7 @@ export class HuiDialogEditSection
             @click=${this._save}
             ?disabled=${!this.isDirtyState || this._yamlError || this._strategyError}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -483,19 +498,19 @@ export class HuiDialogEditSection
   }
 
   private _computeHeading(strategy?: LovelaceStrategyConfig) {
-    const header = this.hass.localize(
+    const header = this._localize(
       "ui.panel.lovelace.editor.edit_section.header"
     );
     if (!strategy) {
       return header;
     }
-    const strategyName = this.hass.localize(
+    const strategyName = this._localize(
       `ui.panel.lovelace.editor.section_strategy.${strategy.type}.name`
     );
     if (!strategyName) {
       return header;
     }
-    return this.hass.localize(
+    return this._localize(
       "ui.panel.lovelace.editor.edit_section.typed_header",
       { type: strategyName }
     );
@@ -557,9 +572,7 @@ export class HuiDialogEditSection
       lovelaceConfig: this._params.lovelaceConfig,
       urlPath: this.lovelace.urlPath,
       allowDashboardChange: true,
-      header: this.hass!.localize(
-        "ui.panel.lovelace.editor.move_section.header"
-      ),
+      header: this._localize("ui.panel.lovelace.editor.move_section.header"),
       viewSelectedCallback: this._moveSectionToView,
     });
   }
@@ -580,10 +593,10 @@ export class HuiDialogEditSection
       getViewType(toView) !== SECTIONS_VIEW_LAYOUT
     ) {
       showAlertDialog(this, {
-        title: this.hass!.localize(
+        title: this._localize(
           "ui.panel.lovelace.editor.move_section.error_title"
         ),
-        text: this.hass!.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.move_section.error_text"
         ),
         warning: true,
@@ -608,7 +621,7 @@ export class HuiDialogEditSection
         );
         this.lovelace.showToast({
           id: LOVELACE_EDIT_TOAST_ID,
-          message: this.hass!.localize(
+          message: this._localize(
             "ui.panel.lovelace.editor.move_section.success"
           ),
           duration: 4000,
@@ -616,7 +629,7 @@ export class HuiDialogEditSection
             action: async () => {
               await this.lovelace!.saveConfig(oldConfig);
             },
-            text: this.hass!.localize("ui.common.undo"),
+            text: this._localize("ui.common.undo"),
           },
         });
 
@@ -624,7 +637,7 @@ export class HuiDialogEditSection
       } catch (err: any) {
         this.lovelace.showToast({
           id: LOVELACE_EDIT_TOAST_ID,
-          message: this.hass!.localize(
+          message: this._localize(
             "ui.panel.lovelace.editor.move_section.error"
           ),
         });
@@ -644,7 +657,7 @@ export class HuiDialogEditSection
       )!;
 
       await saveConfig(
-        this.hass!,
+        this._api.callWS,
         urlPath,
         addSection(oldToConfig, ["views", viewIndex], section)
       );
@@ -653,16 +666,16 @@ export class HuiDialogEditSection
 
       this.lovelace.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass!.localize(
+        message: this._localize(
           "ui.panel.lovelace.editor.move_section.success"
         ),
         duration: 4000,
         action: {
           action: async () => {
-            await saveConfig(this.hass!, urlPath, oldToConfig);
+            await saveConfig(this._api.callWS, urlPath, oldToConfig);
             await this.lovelace!.saveConfig(oldFromConfig);
           },
-          text: this.hass!.localize("ui.common.undo"),
+          text: this._localize("ui.common.undo"),
         },
       });
 
@@ -670,9 +683,7 @@ export class HuiDialogEditSection
     } catch (err: any) {
       this.lovelace.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass!.localize(
-          "ui.panel.lovelace.editor.move_section.error"
-        ),
+        message: this._localize("ui.panel.lovelace.editor.move_section.error"),
       });
       // eslint-disable-next-line no-console
       console.error(err);

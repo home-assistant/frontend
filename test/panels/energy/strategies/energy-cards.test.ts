@@ -9,6 +9,8 @@ import {
   energyCardKey,
   hasEnergySource,
   hasGasDevices,
+  hasHeatDevices,
+  hasHeatSource,
   hasGasRateSource,
   hasNowViewContent,
   hasWaterRateSource,
@@ -27,6 +29,7 @@ const makePrefs = (
   device_consumption: [],
   device_consumption_water: [],
   device_consumption_gas: [],
+  device_consumption_heat: [],
   fixed_costs: [],
   ...prefs,
 });
@@ -345,5 +348,54 @@ describe("gas devices", () => {
         makePrefs({ device_consumption_gas: [GAS_DEVICE_RATE] })
       )
     ).toBe(true);
+  });
+});
+
+describe("heat sources", () => {
+  it("provides independent heat cards without adding electricity content", () => {
+    const prefs = makePrefs({
+      energy_sources: [{ type: "heat", stat_energy_from: "sensor.heat" }],
+    });
+    expect(hasHeatSource(prefs)).toBe(true);
+    expect(hasEnergySource(prefs)).toBe(false);
+    expect(applicableEnergyCardKeys("electricity", prefs)).toEqual([]);
+    expect(applicableEnergyCardKeys("heat", prefs)).toEqual([
+      "heat.energy-heat-graph",
+      "heat.energy-sources-table",
+    ]);
+    expect(applicableEnergyCardKeys("overview", prefs)).toEqual([
+      "overview.energy-sources-table",
+      "overview.energy-heat-graph",
+    ]);
+    expect(
+      isEnergyViewEmpty("heat", prefs, [
+        "heat.energy-heat-graph",
+        "heat.energy-sources-table",
+      ])
+    ).toBe(true);
+    expect(
+      isEnergyCardVisible("overview", "energy-heat-graph", prefs, [
+        "heat.energy-heat-graph",
+      ])
+    ).toBe(true);
+  });
+
+  it("shows the heat device cards with heat devices only", () => {
+    const prefs = makePrefs({
+      device_consumption_heat: [
+        {
+          stat_consumption: "sensor.heat_device",
+          stat_rate: "sensor.heat_device_power",
+        },
+      ],
+    });
+    expect(hasHeatDevices(prefs)).toBe(true);
+    expect(hasHeatDevices(makePrefs())).toBe(false);
+    expect(applicableEnergyCardKeys("heat", prefs)).toEqual([
+      "heat.heat-devices-detail-graph",
+      "heat.heat-devices-graph",
+      "heat.heat-sankey",
+    ]);
+    expect(hasNowViewContent(prefs)).toBe(false);
   });
 });

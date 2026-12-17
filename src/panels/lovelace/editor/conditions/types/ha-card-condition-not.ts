@@ -3,7 +3,6 @@ import { customElement, property } from "lit/decorators";
 import { any, array, assert, literal, object, optional } from "superstruct";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-form/ha-form";
-import type { HomeAssistant } from "../../../../../types";
 import type {
   NotCondition,
   Condition,
@@ -18,8 +17,6 @@ const notConditionStruct = object({
 
 @customElement("ha-card-condition-not")
 export class HaCardConditionNot extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: NotCondition;
 
   @property({ type: Boolean }) public disabled = false;
@@ -36,7 +33,6 @@ export class HaCardConditionNot extends LitElement {
     return html`
       <ha-card-conditions-editor
         nested
-        .hass=${this.hass}
         .conditions=${this.condition.conditions}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}

@@ -7,7 +7,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
@@ -18,10 +17,13 @@ import "../../../../components/ha-card";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-svg-icon";
 import {
+  apiContext,
   configContext,
+  connectionContext,
   formattersContext,
   internationalizationContext,
   statesContext,
+  uiContext,
 } from "../../../../data/context";
 import type {
   EnergyPreferences,
@@ -37,11 +39,7 @@ import {
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -53,8 +51,6 @@ type CostElement = HTMLElement & { cost: FixedCostEnergyPreference };
 
 @customElement("ha-energy-fixed-cost-settings")
 export class EnergyFixedCostSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public type!: FixedCostType;
 
   @property({ attribute: false })
@@ -71,32 +67,41 @@ export class EnergyFixedCostSettings extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config.currency,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config.currency,
   })
   private _currency!: string;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   // Only the amount entities, so other state changes don't render
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: EnergyFixedCostSettings, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: EnergyFixedCostSettings, states) {
       const amountStates: HassEntityStates = {};
       for (const cost of this._costs()) {
         const entityId = cost.entity_amount;
@@ -116,7 +121,6 @@ export class EnergyFixedCostSettings extends LitElement {
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey, this.type)}
@@ -152,7 +156,6 @@ export class EnergyFixedCostSettings extends LitElement {
           ${validation.map(
             (issues) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${issues}
               ></ha-energy-validation-result>
             `
@@ -369,7 +372,12 @@ export class EnergyFixedCostSettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

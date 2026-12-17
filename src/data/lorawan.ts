@@ -41,8 +41,8 @@ export interface LoRaWANDevices {
   connections: LoRaWANConnection[];
 }
 
-export const fetchLoRaWANDevices = (hass: HomeAssistant) =>
-  hass.callWS<LoRaWANDevices>({ type: "lorawan/devices/list" });
+export const fetchLoRaWANDevices = (callWS: HomeAssistant["callWS"]) =>
+  callWS<LoRaWANDevices>({ type: "lorawan/devices/list" });
 
 export const subscribeLoRaWANDevices = (
   connection: Connection,

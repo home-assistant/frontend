@@ -7,6 +7,7 @@ import type {
 } from "../../../src/dialogs/form/show-form-dialog";
 import type { DialogForm } from "../../../src/dialogs/form/dialog-form";
 import "../../../src/dialogs/form/dialog-form";
+import { provideHass } from "../../../src/fake_data/provide_hass";
 
 vi.mock("../../../src/components/ha-button", () => {
   customElements.define("ha-button", class extends HTMLElement {});
@@ -111,14 +112,12 @@ const nestedParams = (data: FormDialogData = {}): FormDialogParams => ({
   cancel: vi.fn(),
 });
 
-const hass = {
-  localize: (key: string) => key,
-} as never;
-
 const openDialog = async (params = outerParams()) => {
+  const host = document.createElement("div");
+  provideHass(host, { localize: (key: string) => key });
+  document.body.append(host);
   const dialog = document.createElement("dialog-form") as DialogForm;
-  dialog.hass = hass;
-  document.body.append(dialog);
+  host.append(dialog);
   await dialog.showDialog(params);
   await dialog.updateComplete;
   return dialog;

@@ -348,7 +348,11 @@ export class HuiDialogEditCard
                         : "ui.panel.lovelace.editor.edit_card.show_visual_editor"
                     )}
                   </ha-button>
-                  <ha-tooltip slot="secondaryAction" for="toggle-editor-mode">
+                  <ha-tooltip
+                    slot="secondaryAction"
+                    for="toggle-editor-mode"
+                    association="description"
+                  >
                     ${ctrlOrCmdLabel(this._i18n.localize)}+Shift+Y
                   </ha-tooltip>
                 `
@@ -492,7 +496,7 @@ export class HuiDialogEditCard
       await this._params!.saveCardConfig(this._cardConfig!);
       this._saving = false;
       this._markDirtyStateClean();
-      showSaveSuccessToast(this, this.hass);
+      showSaveSuccessToast(this, this._i18n.localize);
       this.closeDialog();
     } catch (err: any) {
       showToast(this, {

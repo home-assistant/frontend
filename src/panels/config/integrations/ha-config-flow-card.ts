@@ -5,11 +5,15 @@ import {
   mdiDotsVertical,
   mdiOpenInNew,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import {
   isHomeAssistantUrl,
   sanitizeLinkUrl,
@@ -22,9 +26,10 @@ import {
   fetchApplicationCredentialsConfigEntry,
 } from "../../../data/application_credential";
 import { deleteConfigEntry } from "../../../data/config_entries";
+import { apiContext, configContext } from "../../../data/context";
 import {
   ATTENTION_SOURCES,
-  DISCOVERY_SOURCES,
+  canIgnoreConfigFlow,
   ignoreConfigFlow,
   localizeConfigFlowTitle,
 } from "../../../data/config_flow";
@@ -34,7 +39,6 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { DataEntryFlowProgressExtended } from "./ha-config-integrations";
 import "./ha-integration-action-card";
@@ -42,11 +46,20 @@ import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 
 @customElement("ha-config-flow-card")
 export class HaConfigFlowCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public flow!: DataEntryFlowProgressExtended;
 
   @property({ attribute: false }) public manifest?: IntegrationManifest;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected render(): TemplateResult {
     const attention = ATTENTION_SOURCES.includes(this.flow.context.source);
@@ -57,23 +70,24 @@ export class HaConfigFlowCard extends LitElement {
       this.flow.context.configuration_url
     );
     const documentationLink = this.manifest?.is_built_in
-      ? documentationUrl(this.hass, `/integrations/${this.manifest.domain}`)
+      ? documentationUrl(
+          this._hassConfig,
+          `/integrations/${this.manifest.domain}`
+        )
       : this.manifest?.documentation;
     return html`
       <ha-integration-action-card
         class=${classMap({
           attention: attention,
         })}
-        .hass=${this.hass}
         .manifest=${this.manifest}
         .domain=${this.flow.handler}
         .label=${this.flow.localized_title ?? ""}
       >
         ${
-          DISCOVERY_SOURCES.includes(this.flow.context.source) &&
-          this.flow.context.unique_id
+          canIgnoreConfigFlow(this.flow)
             ? html`<ha-button appearance="plain" @click=${this._ignoreFlow}
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.integrations.ignore.ignore"
                 )}</ha-button
               >`
@@ -84,7 +98,7 @@ export class HaConfigFlowCard extends LitElement {
           variant=${attention ? "danger" : "brand"}
           appearance="filled"
         >
-          ${this.hass.localize(
+          ${this._localize(
             attention
               ? "ui.panel.config.integrations.reconfigure"
               : "ui.common.add"
@@ -99,7 +113,7 @@ export class HaConfigFlowCard extends LitElement {
               >
                 <ha-icon-button
                   slot="trigger"
-                  .label=${this.hass.localize("ui.common.menu")}
+                  .label=${this._localize("ui.common.menu")}
                   .path=${mdiDotsVertical}
                 ></ha-icon-button>
                 ${
@@ -112,7 +126,7 @@ export class HaConfigFlowCard extends LitElement {
                         }
                       >
                         <ha-dropdown-item>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.integrations.config_entry.open_configuration_url"
                           )}
                           <ha-svg-icon
@@ -135,7 +149,7 @@ export class HaConfigFlowCard extends LitElement {
                         target="_blank"
                       >
                         <ha-dropdown-item>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.integrations.config_entry.documentation"
                           )}
                           <ha-svg-icon
@@ -157,7 +171,7 @@ export class HaConfigFlowCard extends LitElement {
                           slot="icon"
                           .path=${mdiDelete}
                         ></ha-svg-icon>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.integrations.config_entry.delete"
                         )}
                       </ha-dropdown-item>`
@@ -172,7 +186,7 @@ export class HaConfigFlowCard extends LitElement {
 
   private _continueFlow() {
     if (this.flow.flow_id === "external") {
-      this.hass.auth.external!.fireMessage({
+      this._hassConfig.auth.external!.fireMessage({
         type: "improv/configure_device",
         payload: {
           name:
@@ -194,24 +208,22 @@ export class HaConfigFlowCard extends LitElement {
 
   private async _ignoreFlow() {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._localize(
         "ui.panel.config.integrations.ignore.confirm_ignore_title",
-        { name: localizeConfigFlowTitle(this.hass.localize, this.flow) }
+        { name: localizeConfigFlowTitle(this._localize, this.flow) }
       ),
-      text: this.hass!.localize(
+      text: this._localize(
         "ui.panel.config.integrations.ignore.confirm_ignore"
       ),
-      confirmText: this.hass!.localize(
-        "ui.panel.config.integrations.ignore.ignore"
-      ),
+      confirmText: this._localize("ui.panel.config.integrations.ignore.ignore"),
     });
     if (!confirmed) {
       return;
     }
     await ignoreConfigFlow(
-      this.hass,
+      this._api.callWS,
       this.flow.flow_id,
-      localizeConfigFlowTitle(this.hass.localize, this.flow)
+      localizeConfigFlowTitle(this._localize, this.flow)
     );
     this._handleFlowUpdated();
   }
@@ -227,8 +239,9 @@ export class HaConfigFlowCard extends LitElement {
   // if the integration isn't loaded or there is some other error.
   private async _fetchApplicationCredentials(entryId: string) {
     try {
-      return (await fetchApplicationCredentialsConfigEntry(this.hass, entryId))
-        .application_credentials_id;
+      return (
+        await fetchApplicationCredentialsConfigEntry(this._api.callWS, entryId)
+      ).application_credentials_id;
     } catch (_err: any) {
       // We won't prompt the user to remove credentials
       return null;
@@ -237,15 +250,15 @@ export class HaConfigFlowCard extends LitElement {
 
   private async _removeApplicationCredential(applicationCredentialsId: string) {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.integrations.config_entry.application_credentials.delete_title"
       ),
-      text: html`${this.hass.localize(
+      text: html`${this._localize(
           "ui.panel.config.integrations.config_entry.application_credentials.delete_prompt"
         )},
         <br />
         <br />
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.integrations.config_entry.application_credentials.delete_detail"
         )}
         <br />
@@ -255,12 +268,12 @@ export class HaConfigFlowCard extends LitElement {
           target="_blank"
           rel="noreferrer"
         >
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.integrations.config_entry.application_credentials.learn_more"
           )}
         </a>`,
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._localize("ui.common.delete"),
+      dismissText: this._localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -269,10 +282,13 @@ export class HaConfigFlowCard extends LitElement {
     }
 
     try {
-      await deleteApplicationCredential(this.hass, applicationCredentialsId);
+      await deleteApplicationCredential(
+        this._api.callWS,
+        applicationCredentialsId
+      );
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.integrations.config_entry.application_credentials.delete_error_title"
         ),
         text: err.message,
@@ -292,15 +308,15 @@ export class HaConfigFlowCard extends LitElement {
       await this._fetchApplicationCredentials(entryId);
 
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_title",
-        { title: localizeConfigFlowTitle(this.hass.localize, this.flow) }
+        { title: localizeConfigFlowTitle(this._localize, this.flow) }
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_text"
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
-      dismissText: this.hass!.localize("ui.common.cancel"),
+      confirmText: this._localize("ui.common.delete"),
+      dismissText: this._localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -308,11 +324,11 @@ export class HaConfigFlowCard extends LitElement {
       return;
     }
 
-    const result = await deleteConfigEntry(this.hass, entryId);
+    const result = await deleteConfigEntry(this._api, entryId);
 
     if (result.require_restart) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.integrations.config_entry.restart_confirm"
         ),
       });

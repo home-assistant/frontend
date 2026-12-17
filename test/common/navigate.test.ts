@@ -22,6 +22,7 @@ vi.mock("../../src/dialogs/make-dialog-manager", () => ({
     window.history.replaceState(null, "");
     return true;
   }),
+  isDialogHistoryEntry: () => Boolean(window.history.state?.dialog),
 }));
 
 // Fabricates a raw entry like a document load, which navigate() never produces.

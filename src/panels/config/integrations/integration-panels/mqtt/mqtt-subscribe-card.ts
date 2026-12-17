@@ -1,8 +1,11 @@
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { mdiContentCopy } from "@mdi/js";
 import { formatTime } from "../../../../../common/datetime/format_time";
+import { consume } from "../../../../../common/decorators/consume";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -11,9 +14,14 @@ import "../../../../../components/ha-markdown";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
 import "../../../../../components/ha-select";
 import "../../../../../components/input/ha-input";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type { MQTTMessage } from "../../../../../data/mqtt";
 import { subscribeMQTTTopic } from "../../../../../data/mqtt";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 
 import { storage } from "../../../../../common/decorators/storage";
@@ -23,7 +31,20 @@ const qosLevel = ["0", "1", "2"];
 
 @customElement("mqtt-subscribe-card")
 class MqttSubscribeCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @state()
   @storage({
@@ -71,7 +92,7 @@ class MqttSubscribeCard extends LitElement {
   protected render(): TemplateResult {
     return html`
       <ha-card
-        header=${this.hass.localize("ui.panel.config.mqtt.description_listen")}
+        header=${this._i18n.localize("ui.panel.config.mqtt.description_listen")}
         class="content_subscribe_panel"
       >
         <div class="card-content">
@@ -80,7 +101,7 @@ class MqttSubscribeCard extends LitElement {
               <ha-switch
                 @change=${this._handleJSONFormat}
                 .checked=${this._json_format}
-                >${this.hass!.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.mqtt.json_formatting"
                 )}</ha-switch
               >
@@ -89,15 +110,15 @@ class MqttSubscribeCard extends LitElement {
               <ha-input
                 .label=${
                   this._subscribed
-                    ? this.hass.localize("ui.panel.config.mqtt.listening_to")
-                    : this.hass.localize("ui.panel.config.mqtt.subscribe_to")
+                    ? this._i18n.localize("ui.panel.config.mqtt.listening_to")
+                    : this._i18n.localize("ui.panel.config.mqtt.subscribe_to")
                 }
                 .disabled=${this._subscribed !== undefined}
                 .value=${this._topic}
                 @change=${this._handleTopic}
               ></ha-input>
               <ha-select
-                .label=${this.hass.localize("ui.panel.config.mqtt.qos")}
+                .label=${this._i18n.localize("ui.panel.config.mqtt.qos")}
                 .disabled=${this._subscribed !== undefined}
                 .value=${this._qos}
                 @selected=${this._handleQos}
@@ -112,8 +133,10 @@ class MqttSubscribeCard extends LitElement {
               >
                 ${
                   this._subscribed
-                    ? this.hass.localize("ui.panel.config.mqtt.stop_listening")
-                    : this.hass.localize("ui.panel.config.mqtt.start_listening")
+                    ? this._i18n.localize("ui.panel.config.mqtt.stop_listening")
+                    : this._i18n.localize(
+                        "ui.panel.config.mqtt.start_listening"
+                      )
                 }
               </ha-button>
             </div>
@@ -123,20 +146,16 @@ class MqttSubscribeCard extends LitElement {
           ${this._messages.map(
             (msg) => html`
               <div class="event">
-                ${this.hass.localize("ui.panel.config.mqtt.message_received", {
+                ${this._i18n.localize("ui.panel.config.mqtt.message_received", {
                   id: msg.id,
                   topic: msg.message.topic,
-                  time: formatTime(
-                    msg.time,
-                    this.hass!.locale,
-                    this.hass!.config
-                  ),
+                  time: formatTime(msg.time, this._i18n.locale, this._config),
                 })}
                 <div class="code-block">
                   <ha-icon-button
                     class="copy-button"
                     .path=${mdiContentCopy}
-                    .label=${this.hass.localize("ui.common.copy")}
+                    .label=${this._i18n.localize("ui.common.copy")}
                     @click=${this._handleCopyClick}
                     data-payload=${msg.payload}
                   ></ha-icon-button>
@@ -176,7 +195,7 @@ class MqttSubscribeCard extends LitElement {
     if (payload) {
       await copyToClipboard(payload);
       showToast(this, {
-        message: this.hass.localize("ui.common.copied_clipboard"),
+        message: this._i18n.localize("ui.common.copied_clipboard"),
       });
     }
   }
@@ -187,7 +206,7 @@ class MqttSubscribeCard extends LitElement {
       this._subscribed = undefined;
     } else {
       const unsubscribe = await subscribeMQTTTopic(
-        this.hass!,
+        this._connection.connection,
         this._topic,
         (message) => this._handleMessage(message),
         parseInt(this._qos)

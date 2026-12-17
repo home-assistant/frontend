@@ -8,7 +8,6 @@ import memoizeOne from "memoize-one";
 import type { BarSeriesOption } from "echarts/charts";
 import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import "../../../../components/ha-card";
 import "../../../../components/chart/ha-chart-base";
 import {
@@ -34,17 +33,13 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
   HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
-import type {
-  EnergyCardDevicesDetailGraphConfig,
-  GasDevicesDetailGraphCardConfig,
-} from "../types";
+import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import { getCommonOptions } from "./common/energy-chart-options";
 import { storage } from "../../../../common/decorators/storage";
 import type { HaECOption } from "../../../../resources/echarts/echarts";
@@ -91,6 +86,9 @@ export class HuiEnergyDevicesDetailGraphCard
 
   @state() private _data?: EnergyData;
 
+  // The data the chart was last built from
+  private _processedData?: EnergyData;
+
   @state() private _legendData?: CustomLegendOption["data"];
 
   @state() private _start = startOfToday();
@@ -114,9 +112,10 @@ export class HuiEnergyDevicesDetailGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -132,15 +131,12 @@ export class HuiEnergyDevicesDetailGraphCard
   @consume({ context: uiContext, subscribe: true })
   private _ui!: HomeAssistantUI;
 
-  constructor() {
-    super();
-    new EnergyCollectionController(this, {
-      config: () => this._config,
-      onData: (data) => {
-        this._data = data;
-      },
-    });
-  }
+  private _energy = new EnergyCollectionController(this, {
+    config: () => this._config,
+    onData: (data) => {
+      this._data = data;
+    },
+  });
 
   public getCardSize(): Promise<number> | number {
     return 3;
@@ -154,12 +150,17 @@ export class HuiEnergyDevicesDetailGraphCard
   }
 
   protected willUpdate(changedProps: PropertyValues) {
+    // Until the data comes, the legend lists the configured devices so the
+    // skeleton has as many legend rows as the chart will
+    const energyData = this._data ?? this._energy.placeholderData;
+
     if (
       changedProps.has("_config") ||
-      changedProps.has("_data") ||
-      changedProps.has("_i18n")
+      changedProps.has("_i18n") ||
+      energyData !== this._processedData
     ) {
-      this._processStatistics();
+      this._processedData = energyData;
+      this._processStatistics(energyData);
     }
   }
 
@@ -194,6 +195,7 @@ export class HuiEnergyDevicesDetailGraphCard
               this._legendData
             )}
             .expandLegend=${this._config.expand_legend}
+            ?loading=${!this._data}
             click-label-for-more-info
             @dataset-hidden=${this._datasetHidden}
             @dataset-unhidden=${this._datasetUnhidden}
@@ -320,11 +322,10 @@ export class HuiEnergyDevicesDetailGraphCard
     }
   );
 
-  private _processStatistics() {
-    if (!this._data) {
+  private _processStatistics(energyData?: EnergyData) {
+    if (!energyData) {
       return;
     }
-    const energyData = this._data;
 
     const {
       chartData,
@@ -379,29 +380,8 @@ export class HuiEnergyDevicesDetailGraphCard
   `;
 }
 
-@customElement("hui-gas-devices-detail-graph-card")
-export class HuiGasDevicesDetailGraphCard extends HuiEnergyDevicesDetailGraphCard {
-  protected readonly resource = "gas";
-
-  // Separate from electricity: the untracked series share their ids
-  @state()
-  @storage({
-    key: "gas-devices-hidden-stats",
-    state: true,
-    subscribe: false,
-  })
-  protected _hiddenStats: string[] = [];
-
-  public static getStubConfig(): GasDevicesDetailGraphCardConfig {
-    return {
-      type: "gas-devices-detail-graph",
-    };
-  }
-}
-
 declare global {
   interface HTMLElementTagNameMap {
     "hui-energy-devices-detail-graph-card": HuiEnergyDevicesDetailGraphCard;
-    "hui-gas-devices-detail-graph-card": HuiGasDevicesDetailGraphCard;
   }
 }

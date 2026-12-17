@@ -1,5 +1,5 @@
 import { isToday } from "date-fns";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, ReactiveElement, unsafeCSS } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -14,7 +14,6 @@ import {
   formatTimeWithSeconds,
 } from "../../common/datetime/format_time";
 import { UNIT_KM } from "../../common/const";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import {
@@ -64,18 +63,19 @@ import { filterXSS } from "../../common/util/xss";
 import {
   configContext,
   connectionContext,
+  entityStatesHubContext,
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
 import { ensureMapTilesToken } from "../../data/map_tiles";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import "../ha-tooltip";
+import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 import type {
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
@@ -325,14 +325,20 @@ const takeEntityMarker = (
  */
 @customElement("ha-map")
 export class HaMap extends ReactiveElement {
-  @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Bumped when a drawn entity or a zone it is in changes
+  @state() private _statesRevision = 0;
+
+  private _hub?: EntityStatesHub;
+
+  private _unsubStates?: UnsubscribeFunc;
+
+  private _trackedKey?: string;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -452,6 +458,17 @@ export class HaMap extends ReactiveElement {
 
   private _pendingFit?: () => void;
 
+  constructor() {
+    super();
+    new ContextSubscriptionController(this, entityStatesHubContext, (hub) => {
+      if (hub !== this._hub) {
+        this._unsubscribeStates();
+        this._hub = hub;
+        this._statesChanged();
+      }
+    });
+  }
+
   public connectedCallback(): void {
     this._pauseAutoFit = false;
     document.addEventListener("visibilitychange", this._handleVisibilityChange);
@@ -486,6 +503,8 @@ export class HaMap extends ReactiveElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._unsubscribeStates();
+    this._hub = undefined;
     document.removeEventListener(
       "visibilitychange",
       this._handleVisibilityChange
@@ -517,6 +536,55 @@ export class HaMap extends ReactiveElement {
     }
   }
 
+  private _statesChanged = () => {
+    this._statesRevision++;
+  };
+
+  private _unsubscribeStates(): void {
+    this._unsubStates?.();
+    this._unsubStates = undefined;
+    this._trackedKey = undefined;
+  }
+
+  // Subscribes to the drawn entities and to the zones that people and
+  // trackers are in, so other state changes never wake the map
+  private _syncStatesSubscription(): void {
+    const hub = this._hub;
+    if (!hub) {
+      return;
+    }
+    const ids = new Set<string>();
+    for (const entity of this.entities ?? []) {
+      const entityId = getEntityId(entity);
+      ids.add(entityId);
+      const stateObj = hub.get(entityId);
+      const inZones = stateObj?.attributes.in_zones;
+      if (
+        stateObj &&
+        ["person", "device_tracker"].includes(computeStateDomain(stateObj)) &&
+        Array.isArray(inZones)
+      ) {
+        inZones.forEach((zoneId: string) => ids.add(zoneId));
+      }
+    }
+    const key = [...ids].join(",");
+    if (key === this._trackedKey) {
+      return;
+    }
+    this._unsubscribeStates();
+    this._trackedKey = key;
+    this._unsubStates = ids.size
+      ? hub.subscribeEntities(ids, this._statesChanged)
+      : undefined;
+  }
+
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_statesRevision") || changedProps.has("entities")) {
+      this._syncStatesSubscription();
+    }
+  }
+
   protected update(changedProps: PropertyValues) {
     super.update(changedProps);
 
@@ -524,34 +592,14 @@ export class HaMap extends ReactiveElement {
       return;
     }
     let autoFitRequired = false;
-    const oldStates = changedProps.get("_states") as
-      HassEntityStates | undefined;
 
-    if (changedProps.has("_loaded") || changedProps.has("entities")) {
+    if (
+      changedProps.has("_loaded") ||
+      changedProps.has("entities") ||
+      changedProps.has("_statesRevision")
+    ) {
       this._drawEntities();
       autoFitRequired = !this._pauseAutoFit;
-    } else if (this._loaded && oldStates && this.entities) {
-      // Check if any state has changed
-      for (const entity of this.entities) {
-        const entityId = getEntityId(entity);
-        const stateObj = this._states[entityId];
-        const inZones: string[] | undefined = stateObj?.attributes.in_zones;
-        if (
-          oldStates[entityId] !== stateObj ||
-          (stateObj &&
-            ["person", "device_tracker"].includes(
-              computeStateDomain(stateObj)
-            ) &&
-            Array.isArray(inZones) &&
-            inZones.some(
-              (zoneId) => oldStates[zoneId] !== this._states[zoneId]
-            ))
-        ) {
-          this._drawEntities();
-          autoFitRequired = !this._pauseAutoFit;
-          break;
-        }
-      }
     }
 
     if (
@@ -717,6 +765,15 @@ export class HaMap extends ReactiveElement {
 
   private _drawnFallback?: number;
 
+  /* No engine could start, so no frame will come */
+  private _mapFailed = false;
+
+  // Until the first frame, which the map fades in with
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => this.isConnected && !this._mapDrawn && !this._mapFailed
+  );
+
   private _markDrawn(attempt: number): void {
     if (attempt !== this._setupAttempt || this._mapDrawn) {
       return;
@@ -724,6 +781,7 @@ export class HaMap extends ReactiveElement {
     clearTimeout(this._drawnFallback);
     this._mapDrawn = true;
     this._updateMapAppearance();
+    this.requestUpdate();
   }
 
   private _loading = false;
@@ -762,7 +820,9 @@ export class HaMap extends ReactiveElement {
         return;
       }
       if (onFallback) {
-        // Already on the fallback; nothing left to try
+        // Already on the fallback; nothing left to try, so stop loading
+        this._mapFailed = true;
+        this.requestUpdate();
         throw err;
       }
       this._forceLeaflet = true;
@@ -782,6 +842,10 @@ export class HaMap extends ReactiveElement {
     this.shadowRoot!.append(map);
     this._loading = true;
     this._mapDrawn = false;
+    this._mapFailed = false;
+    // The skeleton controller reads loading after an update, and a map
+    // reattached with unchanged inputs would otherwise not have one
+    this.requestUpdate();
     clearTimeout(this._drawnFallback);
     const attempt = ++this._setupAttempt;
     let engine: MapEngine | undefined;
@@ -1355,7 +1419,7 @@ export class HaMap extends ReactiveElement {
   }
 
   private _drawEntities(): void {
-    const states = this._states;
+    const states = this._hub?.states;
     const engine = this._engine;
 
     if (!states || !engine || !this._formatters) {
@@ -1384,7 +1448,7 @@ export class HaMap extends ReactiveElement {
     this._zonePositions = {};
     this._zoneRadii = {};
     for (const entity of this.entities) {
-      const stateObj = states[getEntityId(entity)];
+      const stateObj = states.get(getEntityId(entity));
       // A zone that is not drawn cannot anchor a bubble either
       if (
         stateObj &&
@@ -1408,7 +1472,7 @@ export class HaMap extends ReactiveElement {
 
     const drawn = new Set<string>();
     for (const entity of this.entities) {
-      const stateObj = states[getEntityId(entity)];
+      const stateObj = states.get(getEntityId(entity));
       if (!stateObj) {
         continue;
       }
@@ -1642,7 +1706,7 @@ export class HaMap extends ReactiveElement {
     let foundRadius = Infinity;
     let foundDistance = Infinity;
     for (const [zoneId, radius] of Object.entries(this._zoneRadii)) {
-      if (this._states[zoneId]?.attributes.passive) {
+      if (this._hub?.get(zoneId)?.attributes.passive) {
         continue;
       }
       const distance = distanceMeters(position, this._zonePositions[zoneId]);
@@ -1911,9 +1975,8 @@ export class HaMap extends ReactiveElement {
     .leaflet-tile-pane .leaflet-tile {
       filter: var(--map-filter);
     }
-    /* The Leaflet fallback with WebGL2 renders vectors through the adapter
-       without MapLibre's stylesheet; these are the only two rules its canvas
-       needs. */
+    /* MapLibre's stylesheet loads after the map shows; until then these are
+       the rules its canvas needs. */
     .maplibregl-map {
       position: relative;
       overflow: hidden;

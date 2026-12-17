@@ -9,10 +9,7 @@ import {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { getSupportedForecastTypes } from "../../../../data/weather";
 import {
   DEFAULT_DAYS_TO_SHOW,
@@ -25,6 +22,7 @@ import type {
   TemperatureForecastCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 @customElement("hui-temperature-forecast-card-feature-editor")
 export class HuiTemperatureForecastCardFeatureEditor
@@ -47,63 +45,64 @@ export class HuiTemperatureForecastCardFeatureEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (stateObj: HassEntityState | undefined, localize: LocalizeFunc) => {
-      const supportedTypes = stateObj
-        ? getSupportedForecastTypes(stateObj)
-        : [];
-      return [
-        {
-          name: "forecast_type",
-          required: true,
-          disabled: supportedTypes.length <= 1,
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: (
-                ["daily", "twice_daily", "hourly"] as ForecastResolution[]
-              ).map((value) => ({
-                value,
-                label: localize(
-                  `ui.panel.lovelace.editor.features.types.temperature-forecast.forecast_type_options.${value}`
-                ),
-                disabled: !supportedTypes.includes(value),
-              })),
-            },
+  private _schema = memoizeOne((stateObj: HassEntityState | undefined) => {
+    const supportedTypes = stateObj ? getSupportedForecastTypes(stateObj) : [];
+    return [
+      {
+        name: "forecast_type",
+        required: true,
+        disabled: supportedTypes.length <= 1,
+        selector: {
+          select: {
+            mode: "dropdown",
+            translation_key: "forecast_type",
+            options: (
+              ["daily", "twice_daily", "hourly"] as ForecastResolution[]
+            ).map((value) => ({
+              value,
+              disabled: !supportedTypes.includes(value),
+            })),
           },
         },
-        {
-          name: "hours_to_show",
-          default: DEFAULT_HOURS_TO_SHOW,
-          visible: { field: "forecast_type", value: "hourly" },
-          selector: { number: { min: 1, mode: "box" } },
+      },
+      {
+        name: "hours_to_show",
+        default: DEFAULT_HOURS_TO_SHOW,
+        visible: { field: "forecast_type", value: "hourly" },
+        selector: { number: { min: 1, mode: "box" } },
+      },
+      {
+        name: "days_to_show",
+        default: DEFAULT_DAYS_TO_SHOW,
+        visible: {
+          field: "forecast_type",
+          operator: "not_eq",
+          value: "hourly",
         },
-        {
-          name: "days_to_show",
-          default: DEFAULT_DAYS_TO_SHOW,
-          visible: {
-            field: "forecast_type",
-            operator: "not_eq",
-            value: "hourly",
+        selector: { number: { min: 1, mode: "box" } },
+      },
+      {
+        name: "color",
+        selector: {
+          ui_color: {
+            default_color: "state",
+            include_state: true,
           },
-          selector: { number: { min: 1, mode: "box" } },
         },
-        {
-          name: "color",
-          selector: {
-            ui_color: {
-              default_color: "state",
-              include_state: true,
-            },
-          },
-        },
-        {
-          name: "show_labels",
-          default: true,
-          selector: { boolean: {} },
-        },
-      ] as const satisfies readonly HaFormSchema[];
-    }
+      },
+      {
+        name: "show_labels",
+        default: true,
+        selector: { boolean: {} },
+      },
+    ] as const satisfies readonly HaFormSchema[];
+  });
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.temperature-forecast"
+    )
   );
 
   protected render() {
@@ -124,13 +123,17 @@ export class HuiTemperatureForecastCardFeatureEditor
         : { days_to_show: this._config.days_to_show ?? DEFAULT_DAYS_TO_SHOW }),
     };
 
-    const schema = this._schema(this._stateObj, this._localize);
+    const schema = this._schema(this._stateObj);
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -139,32 +142,6 @@ export class HuiTemperatureForecastCardFeatureEditor
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "forecast_type":
-        return this._localize(
-          "ui.panel.lovelace.editor.features.types.temperature-forecast.forecast_type"
-        );
-      case "days_to_show":
-      case "hours_to_show":
-        return this._localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-      case "color":
-        return this._localize(
-          "ui.panel.lovelace.editor.features.types.temperature-forecast.color"
-        );
-      case "show_labels":
-        return this._localize(
-          "ui.panel.lovelace.editor.features.types.temperature-forecast.show_labels"
-        );
-      default:
-        return "";
-    }
-  };
 }
 
 declare global {

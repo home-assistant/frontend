@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiCrosshairsGps,
   mdiHome,
@@ -7,16 +8,15 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
+import { consume } from "../common/decorators/consume";
 import { fireEvent } from "../common/dom/fire_event";
 import {
   HOME_ZONE_ENTITY_ID,
   zoneColor,
 } from "../common/map/entity-map-colors";
-import type { LocalizeFunc } from "../common/translations/localize";
 import "../components/ha-alert";
 import "../components/ha-button";
 import "../components/ha-spinner";
@@ -31,6 +31,7 @@ import type {
   HaLocationsEditor,
   MarkerLocation,
 } from "../components/map/ha-locations-editor";
+import { apiContext, internationalizationContext } from "../data/context";
 import type { ConfigUpdateValues } from "../data/core";
 import { detectCoreConfig } from "../data/core";
 import type { OpenStreetMapPlace } from "../data/openstreetmap";
@@ -40,7 +41,7 @@ import {
   searchPlaces,
 } from "../data/openstreetmap";
 import { showConfirmationDialog } from "../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistantInternationalization } from "../types";
 import { onBoardingStyles } from "./styles";
 
 const AMSTERDAM: [number, number] = [52.3731339, 4.8903147];
@@ -49,11 +50,12 @@ const LOCATION_MARKER_ID = "location";
 
 @customElement("onboarding-location")
 class OnboardingLocation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _working = false;
 
@@ -84,7 +86,7 @@ class OnboardingLocation extends LitElement {
   @query("ha-input") private _input?: HaInput;
 
   protected render(): TemplateResult {
-    const addressAttribution = this._localize(
+    const addressAttribution = this._i18n.localize(
       "ui.panel.page-onboarding.core-config.location_address",
       {
         openstreetmap: html`<a
@@ -97,7 +99,7 @@ class OnboardingLocation extends LitElement {
           href="https://wiki.osmfoundation.org/wiki/Privacy_Policy"
           target="_blank"
           rel="noopener noreferrer"
-          >${this._localize(
+          >${this._i18n.localize(
             "ui.panel.page-onboarding.core-config.osm_privacy_policy"
           )}</a
         >`,
@@ -106,7 +108,7 @@ class OnboardingLocation extends LitElement {
 
     return html`
       <h1>
-        ${this._localize(
+        ${this._i18n.localize(
           "ui.panel.page-onboarding.core-config.location_header"
         )}
       </h1>
@@ -117,12 +119,12 @@ class OnboardingLocation extends LitElement {
       }
 
       <p>
-        ${this._localize("ui.panel.page-onboarding.core-config.intro_location")}
+        ${this._i18n.localize("ui.panel.page-onboarding.core-config.intro_location")}
       </p>
 
       <div class="location-search">
         <ha-input
-          label=${this._localize(
+          label=${this._i18n.localize(
             "ui.panel.page-onboarding.core-config.address_label"
           )}
           .readonly=${this._working}
@@ -137,7 +139,7 @@ class OnboardingLocation extends LitElement {
                     @click=${this._handleButtonClick}
                     slot="end"
                     .disabled=${this._working}
-                    .label=${this._localize(
+                    .label=${this._i18n.localize(
                       this._search
                         ? "ui.common.search"
                         : "ui.panel.page-onboarding.core-config.button_detect"
@@ -151,7 +153,7 @@ class OnboardingLocation extends LitElement {
           this._places !== undefined
             ? html`
                 <ha-list-base
-                  aria-label=${this._localize(
+                  aria-label=${this._i18n.localize(
                     "ui.panel.page-onboarding.core-config.search_results"
                   )}
                 >
@@ -180,7 +182,7 @@ class OnboardingLocation extends LitElement {
                             >${
                               this._places === null
                                 ? ""
-                                : this._localize(
+                                : this._i18n.localize(
                                     "ui.components.combo-box.no_match"
                                   )
                             }</span
@@ -212,7 +214,7 @@ class OnboardingLocation extends LitElement {
 
       <div class="footer">
         <ha-button @click=${this._save} .disabled=${this._working}>
-          ${this._localize("ui.panel.page-onboarding.core-config.finish")}
+          ${this._i18n.localize("ui.panel.page-onboarding.core-config.finish")}
         </ha-button>
       </div>
     `;
@@ -317,7 +319,7 @@ class OnboardingLocation extends LitElement {
   }
 
   private _announceSelected(place: OpenStreetMapPlace) {
-    this._status = this._localize(
+    this._status = this._i18n.localize(
       "ui.panel.page-onboarding.core-config.selected_location",
       { location: place.display_name }
     );
@@ -354,7 +356,7 @@ class OnboardingLocation extends LitElement {
     try {
       this._places = await searchPlaces(
         address,
-        this.hass.locale.language,
+        this._i18n.locale.language,
         true,
         3
       );
@@ -371,7 +373,7 @@ class OnboardingLocation extends LitElement {
         address,
         this._places,
         () => true,
-        this._localize
+        this._i18n.localize
       );
     } catch (e: any) {
       this._places = undefined;
@@ -386,7 +388,10 @@ class OnboardingLocation extends LitElement {
       return;
     }
     this._places = null;
-    const reverse = await reverseGeocode(this._location, this.hass);
+    const reverse = await reverseGeocode(
+      this._location,
+      this._i18n.locale.language
+    );
     this._setCountry(reverse.address.country_code);
     this._places = [reverse];
     this._highlightedMarker = reverse.place_id;
@@ -454,10 +459,10 @@ class OnboardingLocation extends LitElement {
 
   private async _whoAmI() {
     const confirm = await showConfirmationDialog(this, {
-      title: this._localize(
+      title: this._i18n.localize(
         "ui.panel.page-onboarding.core-config.title_location_detect"
       ),
-      text: this._localize(
+      text: this._i18n.localize(
         "ui.panel.page-onboarding.core-config.intro_location_detect"
       ),
     });
@@ -467,7 +472,7 @@ class OnboardingLocation extends LitElement {
     this._working = true;
     this._status = undefined;
     try {
-      const values = await detectCoreConfig(this.hass);
+      const values = await detectCoreConfig(this._api.callWS);
 
       if (values.latitude && values.longitude) {
         this.map.addEventListener(
@@ -480,7 +485,7 @@ class OnboardingLocation extends LitElement {
           }
         );
         this._location = [Number(values.latitude), Number(values.longitude)];
-        this._status = this._localize(
+        this._status = this._i18n.localize(
           "ui.panel.page-onboarding.core-config.location_detected"
         );
       }

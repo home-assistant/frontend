@@ -90,7 +90,7 @@ class DialogDashboardStrategyEditor extends DirtyStateProviderMixin<LovelaceStra
       ...this._params!.config,
       strategy: this._strategyConfig!,
     });
-    showSaveSuccessToast(this, this.hass);
+    showSaveSuccessToast(this, this._localize);
     this._markDirtyStateClean();
     this.closeDialog();
   }

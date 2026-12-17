@@ -1,27 +1,17 @@
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, literal, object, optional, string } from "superstruct";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
-import type {
-  SchemaUnion,
-  HaFormSchema,
-} from "../../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import { formattersContext, statesContext } from "../../../../../data/context";
 import { STATE_CONDITION_HIDDEN_ATTRIBUTES } from "../../../../../data/entity/entity_attributes";
-import type {
-  HomeAssistant,
-  HomeAssistantFormatters,
-} from "../../../../../types";
+import type { HomeAssistantFormatters } from "../../../../../types";
 import type { StateCondition } from "../../../common/validate-condition";
 import type { ConditionsEntityContext } from "../context";
 import { conditionsEntityContext } from "../context";
@@ -29,6 +19,7 @@ import {
   CURRENT_ENTITY_ID,
   currentEntityOption,
 } from "../current-entity-option";
+import { editorTranslations } from "../../editor-translations";
 
 const stateConditionStruct = object({
   condition: literal("state"),
@@ -49,8 +40,6 @@ interface StateConditionData {
 // Base for the entity-filter (no-entity) state editor. Not registered itself;
 // dashboard editing uses the automation condition editor.
 export class HaCardConditionState extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: StateCondition;
 
   @property({ type: Boolean }) public disabled = false;
@@ -60,9 +49,10 @@ export class HaCardConditionState extends LitElement {
   private _entityContext?: ConditionsEntityContext;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityState | undefined>({
-    transformer: function (this: HaCardConditionState, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaCardConditionState, states) {
       const ctx = this._entityContext;
       return ctx?.mode === "current" ? states?.[ctx.entityId] : undefined;
     },
@@ -71,12 +61,10 @@ export class HaCardConditionState extends LitElement {
   private _currentStateObj?: HassEntityState;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
@@ -141,20 +129,8 @@ export class HaCardConditionState extends LitElement {
               selector: {
                 select: {
                   mode: "dropdown",
-                  options: [
-                    {
-                      label: localize(
-                        "ui.panel.lovelace.editor.condition-editor.condition.state.state_equal"
-                      ),
-                      value: "false",
-                    },
-                    {
-                      label: localize(
-                        "ui.panel.lovelace.editor.condition-editor.condition.state.state_not_equal"
-                      ),
-                      value: "true",
-                    },
-                  ],
+                  translation_key: "invert",
+                  options: ["false", "true"],
                 },
               },
             },
@@ -170,6 +146,13 @@ export class HaCardConditionState extends LitElement {
         },
       ] as const satisfies readonly HaFormSchema[];
     }
+  );
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.condition-editor.condition.state"
+    )
   );
 
   protected render() {
@@ -192,9 +175,10 @@ export class HaCardConditionState extends LitElement {
       state: this.condition.state_not ?? this.condition.state,
     };
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${this._schema(
           this._localize,
@@ -205,7 +189,9 @@ export class HaCardConditionState extends LitElement {
         )}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
       ></ha-form>
     `;
   }
@@ -238,21 +224,4 @@ export class HaCardConditionState extends LitElement {
 
     fireEvent(this, "value-changed", { value: condition });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ): string => {
-    switch (schema.name) {
-      case "entity":
-        return this._localize("ui.components.entity.entity-picker.entity");
-      case "attribute":
-        return this._localize(
-          "ui.panel.lovelace.editor.condition-editor.condition.state.attribute"
-        );
-      case "state":
-        return this._localize("ui.components.entity.entity-state-picker.state");
-      default:
-        return "";
-    }
-  };
 }

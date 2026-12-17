@@ -17,10 +17,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-area-controls-picker";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/chips/ha-input-chip";
 import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
@@ -43,6 +40,7 @@ import {
 } from "../../card-features/types";
 import type { AreaCardFeatureContext } from "../../cards/hui-area-card";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 type AreaControlsCardFeatureData = AreaControlsCardFeatureConfig & {
   customize_controls: boolean;
@@ -93,6 +91,13 @@ export class HuiAreaControlsCardFeatureEditor
       },
     },
   ] as const satisfies readonly HaFormSchema[];
+
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.area-controls"
+    )
+  );
 
   private _supportedControls = memoizeOne(
     (
@@ -154,6 +159,7 @@ export class HuiAreaControlsCardFeatureEditor
     };
 
     const value = this._config.controls || [];
+    const translations = this._translations(this._localize);
     const excludeValues = value.map((control) =>
       typeof control === "string" ? control : control.entity_id
     );
@@ -162,7 +168,9 @@ export class HuiAreaControlsCardFeatureEditor
       <ha-form
         .data=${data}
         .schema=${this._schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       ${
@@ -299,19 +307,6 @@ export class HuiAreaControlsCardFeatureEditor
 
     fireEvent(this, "config-changed", { config: config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<typeof this._schema>
-  ) => {
-    switch (schema.name) {
-      case "customize_controls":
-        return this._localize(
-          `ui.panel.lovelace.editor.features.types.area-controls.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
 
   static styles = css`
     ha-sortable {

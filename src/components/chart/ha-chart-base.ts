@@ -39,7 +39,6 @@ import { LegendFitController } from "../../common/controllers/legend-fit-control
 import { consume } from "../../common/decorators/consume";
 import { ensureArray } from "../../common/array/ensure-array";
 import { getAllGraphColors } from "../../common/color/colors";
-import { transform } from "../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -61,11 +60,7 @@ import type {
   HaECSeriesItem,
   HaTooltipOption,
 } from "../../resources/echarts/echarts";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-  HomeAssistantUI,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { isMac } from "../../util/is_mac";
 import "../chips/ha-assist-chip";
 import "../ha-icon-button";
@@ -178,6 +173,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   @property({ type: String }) public height?: string;
 
+  // While the data loads, the chart is read as one block and its legend as
+  // one line, or as its items when the legend has them already, so a
+  // skeleton drawn over it takes the size it will have
+  @property({ type: Boolean }) public loading = false;
+
   // Lets cards that key their data on ids have display names announced
   // instead when the chart is navigated with Chart2Music.
   @property({ attribute: false })
@@ -215,9 +215,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   public extraComponents?: any[];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -225,9 +226,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -696,6 +698,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
             class="chart ${classMap({
               "touch-scrub": this._isTouchDevice && this._hasZoomableXAxis(),
             })}"
+            data-skeleton=${ifDefined(this.loading ? "block" : undefined)}
             role=${ifDefined(sonifiable ? "application" : undefined)}
             tabindex=${ifDefined(
               sonifiable ? "0" : this._sonificationFocusHeld ? "-1" : undefined
@@ -776,6 +779,19 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!items) {
       return nothing;
     }
+
+    // A card that knows its legend before its data shows it under the
+    // skeleton, so the skeleton has as many legend rows as it will
+    if (this.loading && !items.length) {
+      return html`<div class="chart-legend">
+        <ul>
+          <li>
+            <span class="legend-placeholder" data-skeleton="text"></span>
+          </li>
+        </ul>
+      </div>`;
+    }
+
     const fit = this._legendFit.fit ?? items.length;
     return html`<div
       class=${classMap({
@@ -2187,12 +2203,20 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         // @ts-ignore private method, getOption() would clone all series data
         ?.getModel()
         .queryComponents({ mainType: "dataZoom", id: "dataZoom" })[0] as
-        { getPercentRange(): [number, number] | undefined } | undefined;
+        | {
+            getPercentRange(): [number, number] | undefined;
+            setRawRange(opt: { start?: number; end?: number }): void;
+          }
+        | undefined;
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
       const pixels =
         ((end - start) / (prevEnd - prevStart)) * this._getXAxisPixelWidth();
       if (pixels < MIN_DRAG_ZOOM_WIDTH) {
+        // Custom series skip stopping transitions when duration is 0
+        this.chart!.getZr().storage.traverse((el) => {
+          el.stopAnimation();
+        });
         this.chart!.dispatchAction(
           {
             type: "dataZoom",
@@ -2204,11 +2228,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         );
         return;
       }
-      // In percent, like every other zoom, so it stays in step with _zoomRange
-      this.chart!.dispatchAction(
-        { type: "dataZoom", start, end },
-        { silent: true }
-      );
+      // Switch to percent mode in place; a second synchronous dataZoom action
+      // restarts update animations before frame 1 and reverses custom transitions
+      dataZoom?.setRawRange({ start, end });
     }
 
     this._setZoomRange(start, end);
@@ -2568,6 +2590,13 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend.multiple-items li {
       max-width: 220px;
     }
+    .chart-legend li:has(.legend-placeholder) {
+      width: 40%;
+    }
+    .legend-placeholder {
+      width: 100%;
+      height: var(--ha-font-size-s);
+    }
     .chart-legend.multiple-items li:has(.value) {
       max-width: 300px;
     }
@@ -2648,7 +2677,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend .label:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: 2px;
-      border-radius: var(--ha-border-radius-small, 4px);
+      border-radius: var(--ha-border-radius-sm);
     }
     .chart-legend .legend-toggle ha-svg-icon {
       --mdc-icon-size: 18px;
@@ -2661,8 +2690,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       .chart-legend ul {
         row-gap: 0;
       }
-      /* Only grow the toggle rows, not the expand/collapse chip's row. */
-      .chart-legend li:has(.legend-toggle) {
+      /* Only grow the toggle rows, not the expand/collapse chip's row. The
+         loading row stands in for toggle rows, so it grows too. */
+      .chart-legend li:has(.legend-toggle),
+      .chart-legend li:has(.legend-placeholder) {
         height: 40px;
         padding: 0;
       }

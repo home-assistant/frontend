@@ -81,36 +81,11 @@ export class HaSelectSelector extends LitElement {
   }
 
   protected render() {
-    const options = this._getOptions(this.selector);
-
-    const translationKey = this.selector.select?.translation_key;
-
-    if (this.localizeValue && translationKey) {
-      options.forEach((option) => {
-        const localizedLabel = this.localizeValue!(
-          `${translationKey}.options.${option.value}`
-        );
-        if (localizedLabel) {
-          option.label = localizedLabel;
-        }
-        const localizedDescription = this.localizeValue!(
-          `${translationKey}.options_description.${option.value}`
-        );
-        if (localizedDescription) {
-          option.description = localizedDescription;
-        }
-      });
-    }
-
-    if (this.selector.select?.sort) {
-      options.sort((a, b) =>
-        caseInsensitiveStringCompare(
-          a.label,
-          b.label,
-          this._i18n.locale.language
-        )
-      );
-    }
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n
+    );
 
     if (
       !this.selector.select?.multiple &&
@@ -271,6 +246,7 @@ export class HaSelectSelector extends LitElement {
           .required=${this.required}
           .getItems=${this._getItems(options)}
           .value=${typeof this.value === "string" ? this.value : undefined}
+          .valueRenderer=${this._customValueRenderer(options)}
           @value-changed=${this._comboBoxValueChanged}
           allow-custom-value
         ></ha-generic-picker>
@@ -325,12 +301,45 @@ export class HaSelectSelector extends LitElement {
   }
 
   private _getOptions = memoizeOne(
-    (selector: SelectSelector) =>
-      selector.select?.options?.map((option) =>
-        typeof option === "object"
-          ? { ...option, label: option.label ?? option.value }
-          : { value: String(option), label: option }
-      ) || []
+    (
+      selector: SelectSelector,
+      localizeValue: ((key: string) => string) | undefined,
+      i18n: HomeAssistantInternationalization
+    ) => {
+      const translationKey = selector.select?.translation_key;
+
+      const options = (selector.select?.options ?? []).map((option) => {
+        const baseOption =
+          typeof option === "object"
+            ? { ...option, label: option.label ?? option.value }
+            : { value: String(option), label: option };
+
+        if (!localizeValue || !translationKey) {
+          return baseOption;
+        }
+
+        const localizedLabel = localizeValue(
+          `${translationKey}.options.${baseOption.value}`
+        );
+        const localizedDescription = localizeValue(
+          `${translationKey}.options_description.${baseOption.value}`
+        );
+
+        return {
+          ...baseOption,
+          label: localizedLabel || baseOption.label,
+          description: localizedDescription || baseOption.description,
+        };
+      });
+
+      if (selector.select?.sort) {
+        options.sort((a, b) =>
+          caseInsensitiveStringCompare(a.label, b.label, i18n.locale.language)
+        );
+      }
+
+      return options;
+    }
   );
 
   private _getItems = memoizeOne(
@@ -377,6 +386,14 @@ export class HaSelectSelector extends LitElement {
           id.slice(PICKER_ID_PREFIX.length)
         }</span
       >`
+  );
+
+  private _customValueRenderer = memoizeOne(
+    (options: SelectOption[]) => (value: string) => {
+      const label =
+        options.find((option) => option.value === value)?.label ?? value;
+      return html`<span slot="headline">${label}</span>`;
+    }
   );
 
   private get _mode(): "list" | "dropdown" | "box" {
@@ -470,7 +487,12 @@ export class HaSelectSelector extends LitElement {
     }
 
     // Look the pick up in the current options: the open list can be older.
-    const option = findPickerOption(this._getOptions(this.selector), id);
+    const options = this._getOptions(
+      this.selector,
+      this.localizeValue,
+      this._i18n
+    );
+    const option = findPickerOption(options, id);
 
     if (
       !option ||

@@ -8,7 +8,6 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateHvacModesCardFea
   {
     featureType: "climate-hvac-modes",
     i18nFeatureId: "climate-hvac-modes",
-    styleListI18nFeatureId: "climate-preset-modes",
     modeField: "hvac_modes",
     defaultStyle: "icons",
     getAvailableModesOrdered: (s) =>

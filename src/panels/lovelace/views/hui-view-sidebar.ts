@@ -25,6 +25,10 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
+  @property({ attribute: false }) public editMode = false;
+
+  @property({ attribute: false }) public isStrategy = false;
+
   @property({ attribute: false }) public config?: LovelaceViewSidebarConfig;
 
   @property({ attribute: false }) public path!: ConfigPath;
@@ -62,7 +66,8 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
     if (!this.lovelace) return nothing;
 
     // Use preview mode instead of setting lovelace to avoid the sections to be
-    // editable as it is not yet supported
+    // editable as it is not yet supported. A strategy view's sections get it,
+    // for the edit controls its strategy declares.
     return html`
       <div class="container">
         ${repeat(
@@ -74,11 +79,13 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
               <hui-section
                 .config=${section}
                 .hass=${this.hass}
-                .preview=${this.lovelace.editMode}
+                .lovelace=${this.isStrategy ? this.lovelace : undefined}
+                .insideStrategy=${this.isStrategy}
+                .preview=${this.editMode}
                 .path=${sectionPath}
               ></hui-section>
             `;
-            return renderSectionContainer(this.hass, section, sectionElement);
+            return renderSectionContainer(section, sectionElement);
           }
         )}
       </div>
