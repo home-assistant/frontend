@@ -108,8 +108,9 @@ const localizeTimeString = (
     const hours = Number(chunks[0]);
     const minutes = Number(chunks[1]);
     const seconds = chunks.length > 2 ? Number(chunks[2]) : 0;
-    // Create the date in `timeZone`, where the trigger or condition is
-    // evaluated, so formatTime converts it to the display time zone.
+    // Create date in `timeZone` so formatTime converts correctly
+    // when the user's browser timezone differs from it. `timeZone` defaults
+    // to the HA server timezone, where automations evaluate times.
     const now = new Date();
     const dt = new TZDate(
       now.getFullYear(),
