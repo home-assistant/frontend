@@ -408,11 +408,12 @@ export class HaPanelLogbook extends LitElement {
     this._i18n.loadBackendTranslation("title");
     // The filters label themselves with keys from the config panel.
     this._i18n.loadFragmentTranslation("config");
-    fetchEntitySourcesWithCache(this._api.callWS, this._states).then(
-      (sources) => {
-        this._entitySources = sources;
-      }
-    );
+    fetchEntitySourcesWithCache(
+      this._api.callWS,
+      this._hub?.states ?? EMPTY_STATES
+    ).then((sources) => {
+      this._entitySources = sources;
+    });
 
     const searchParams = extractSearchParamsObject();
     if (searchParams.back === "1" && history.length > 1) {
