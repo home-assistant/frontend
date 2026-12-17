@@ -778,10 +778,13 @@ export const provideHass = (
     if (!entityStateSubscribers.size) {
       return;
     }
+    const storeStates = getEntityStatesStore(mockConnection).states;
     let a: Record<string, ReturnType<typeof toCompressedState>> | undefined;
     let r: string[] | undefined;
     for (const [id, next] of Object.entries(nextStates)) {
-      if (next && syncedStates[id] !== next) {
+      // connection-mixin writes the store's reconstructed objects back into
+      // hass.states in Demo, so skip entries already matching storeStates.
+      if (next && syncedStates[id] !== next && storeStates.get(id) !== next) {
         (a ??= {})[id] = toCompressedState(next);
       }
     }
