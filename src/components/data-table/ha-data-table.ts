@@ -1148,7 +1148,7 @@ export class HaDataTable extends LitElement {
                       this._rtl
                         ? "ui.components.data-table.scroll_right"
                         : "ui.components.data-table.scroll_left"
-                    ) ?? ""
+                    ) || (this._rtl ? "Scroll right" : "Scroll left")
                   }
                   @click=${this._scrollToStart}
                   @focusin=${this._scrollButtonFocused}
@@ -1165,7 +1165,7 @@ export class HaDataTable extends LitElement {
                       this._rtl
                         ? "ui.components.data-table.scroll_left"
                         : "ui.components.data-table.scroll_right"
-                    ) ?? ""
+                    ) || (this._rtl ? "Scroll left" : "Scroll right")
                   }
                   @click=${this._scrollToEnd}
                   @focusin=${this._scrollButtonFocused}
