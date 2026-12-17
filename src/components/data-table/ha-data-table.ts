@@ -1075,13 +1075,12 @@ export class HaDataTable extends LitElement {
   }
 
   private _resizeMenuItems = memoizeOne(
-    (localize: LocalizeFunc | undefined, rtl: boolean): HaResizeMenuItem[] => [
+    (localize: LocalizeFunc | undefined): HaResizeMenuItem[] => [
       {
         action: "wider",
         label: localize?.("ui.components.data-table.resize.wider") ?? "Wider",
         iconPath: mdiArrowExpandHorizontal,
         keepOpen: true,
-        shortcut: rtl ? "J" : "L",
       },
       {
         action: "narrower",
@@ -1089,7 +1088,6 @@ export class HaDataTable extends LitElement {
           localize?.("ui.components.data-table.resize.narrower") ?? "Narrower",
         iconPath: mdiArrowCollapseHorizontal,
         keepOpen: true,
-        shortcut: rtl ? "L" : "J",
       },
       {
         action: "fit",
@@ -1103,7 +1101,6 @@ export class HaDataTable extends LitElement {
         label:
           localize?.("ui.components.data-table.resize.reset") ?? "Reset width",
         iconPath: mdiRestore,
-        shortcut: "0",
       },
     ]
   );
@@ -1116,7 +1113,6 @@ export class HaDataTable extends LitElement {
         : typeof column.label === "string"
           ? column.label
           : undefined;
-    const rtl = this.isConnected && getComputedStyle(this).direction === "rtl";
 
     // Its appearance is set in the template, not left to the handle's
     // default, so its width applies before it first renders and the
@@ -1135,7 +1131,7 @@ export class HaDataTable extends LitElement {
             )) ?? ""
       }
       .valueMin=${this._headingMins[key]}
-      .menuItems=${this._resizeMenuItems(this._i18n?.localize, rtl)}
+      .menuItems=${this._resizeMenuItems(this._i18n?.localize)}
       double-click-action="fit"
       @resize-start=${this._handleResizeStart}
       @resize-move=${this._handleResizeMove}
