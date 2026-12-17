@@ -28,6 +28,7 @@ import { extractSearchParamsObject } from "../../common/url/search-params";
 import {
   createTodoQueryString,
   decodeTodoQueryParams,
+  todoItemFromQueryParams,
   type TodoQueryParams,
 } from "../../common/url/todo-query-params";
 import "../../components/ha-button";
@@ -220,6 +221,7 @@ class PanelTodo extends LitElement {
       return;
     }
 
+    const addItemParams = this._addItemFromUrl;
     const requestedId = this._addItemFromUrl.entity_id;
     this._addItemFromUrl = undefined;
 
@@ -255,6 +257,10 @@ class PanelTodo extends LitElement {
       }
       showTodoItemEditDialog(this, {
         entity: entityId,
+        item: todoItemFromQueryParams(
+          addItemParams,
+          this._todoStates[entityId]
+        ),
         rejectedList:
           requestedId && requestedId !== entityId
             ? requestedId in this._todoStates
