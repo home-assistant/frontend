@@ -18,6 +18,7 @@ import memoizeOne from "memoize-one";
 import { fromUnixTime } from "date-fns";
 import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
+import { consumeStates } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import type {
   HASSDomEvent,
@@ -60,9 +61,9 @@ import {
 import type { SourceFilters } from "../../components/ha-sources-picker";
 import {
   apiContext,
+  entityStatesHubContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../data/context";
 import { entityTypesNeedStates } from "../../data/entity/entity_type";
 import "../../components/ha-top-app-bar-fixed";
@@ -72,6 +73,7 @@ import { fetchEntitySourcesWithCache } from "../../data/entity/entity_sources";
 import { filterLogbookCompatibleEntities } from "../../data/logbook";
 import { resolveEntityIDs } from "../../data/selector";
 import { haStyle } from "../../resources/styles";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type {
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
@@ -105,9 +107,18 @@ export class HaPanelLogbook extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
+  // Logbook compatible entities, plus the picked ones the target keeps.
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: ContextType<typeof statesContext>;
+  @consumeStates({
+    filter: (entityId, stateObj, host: HaPanelLogbook) =>
+      filterLogbookCompatibleEntities(stateObj) ||
+      ensureArray(host._targetPickerValue.entity_id ?? []).includes(entityId),
+    watch: ["_targetPickerValue"],
+  })
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -397,7 +408,7 @@ export class HaPanelLogbook extends LitElement {
     this._i18n.loadBackendTranslation("title");
     // The filters label themselves with keys from the config panel.
     this._i18n.loadFragmentTranslation("config");
-    fetchEntitySourcesWithCache(this._api.callWS, this._states ?? {}).then(
+    fetchEntitySourcesWithCache(this._api.callWS, this._states).then(
       (sources) => {
         this._entitySources = sources;
       }
@@ -428,7 +439,7 @@ export class HaPanelLogbook extends LitElement {
 
   /** The entities to show activity for, or undefined for all of them. */
   private _getEntityIds(): string[] | undefined {
-    const states = this._states ?? EMPTY_STATES;
+    const states = this._states;
     const entities = this._registries?.entities ?? EMPTY_REGISTRY;
     const hasTargets = countTargets(this._targetPickerValue) > 0;
     const targetEntities = hasTargets
@@ -467,7 +478,7 @@ export class HaPanelLogbook extends LitElement {
       areas: HomeAssistantRegistries["areas"]
     ): string[] =>
       resolveEntityIDs(
-        this._states ?? EMPTY_STATES,
+        this._hub?.states ?? EMPTY_STATES,
         targetPickerValue,
         entities,
         devices,
