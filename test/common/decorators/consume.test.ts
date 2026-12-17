@@ -2,11 +2,12 @@ import { ContextProvider, createContext } from "@lit/context";
 import { html, LitElement } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, state } from "lit/decorators";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   consume,
   consumeContext,
   ContextController,
+  ContextSubscriptionController,
 } from "../../../src/common/decorators/consume";
 
 interface TestValue {
@@ -300,5 +301,71 @@ describe("consumeContext", () => {
     const controller = new TestTypedController(el);
     await Promise.resolve();
     expect(controller.a).toBe(1);
+  });
+});
+
+describe("ContextSubscriptionController.dispose", () => {
+  it("unsubscribes once and does not resubscribe on reconnect", async () => {
+    const { el, provider } = await mount<TestConsumeNoState>(
+      "test-consume-no-state"
+    );
+    const assign = vi.fn();
+    const removeSpy = vi.spyOn(el, "removeController");
+    const controller = new ContextSubscriptionController(
+      el,
+      testContext,
+      assign
+    );
+    expect(assign).toHaveBeenCalledTimes(1);
+
+    controller.dispose();
+    controller.dispose();
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    provider.setValue({ a: 2, b: 2 });
+    el.remove();
+    host!.appendChild(el);
+    provider.setValue({ a: 3, b: 3 });
+
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects and unsubscribes a delayed delivery after disposal", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    let pendingCallback:
+      ((value: TestValue, unsubscribe?: () => void) => void) | undefined;
+    host.addEventListener("context-request", (ev: Event) => {
+      const contextEv = ev as Event & {
+        context: unknown;
+        callback: (value: TestValue, unsubscribe?: () => void) => void;
+      };
+      if (contextEv.context === testContext) {
+        ev.stopPropagation();
+        pendingCallback = contextEv.callback;
+      }
+    });
+
+    const el = document.createElement(
+      "test-consume-no-state"
+    ) as TestConsumeNoState;
+    host.appendChild(el);
+    await el.updateComplete;
+
+    const assign = vi.fn();
+    const controller = new ContextSubscriptionController(
+      el,
+      testContext,
+      assign
+    );
+    expect(pendingCallback).toBeDefined();
+
+    controller.dispose();
+
+    const lateUnsub = vi.fn();
+    pendingCallback!({ a: 9, b: 9 }, lateUnsub);
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(lateUnsub).toHaveBeenCalledTimes(1);
   });
 });
