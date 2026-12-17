@@ -28,7 +28,6 @@ import { extractSearchParamsObject } from "../../common/url/search-params";
 import {
   createTodoQueryString,
   decodeTodoQueryParams,
-  todoItemFromQueryParams,
   type TodoQueryParams,
 } from "../../common/url/todo-query-params";
 import "../../components/ha-button";
@@ -55,7 +54,11 @@ import {
 import { getExtendedEntityRegistryEntry } from "../../data/entity/entity_registry";
 import { fetchIntegrationManifest } from "../../data/integration";
 import type { LovelaceCardConfig } from "../../data/lovelace/config/card";
-import { TodoListEntityFeature, getTodoLists } from "../../data/todo";
+import {
+  TodoListEntityFeature,
+  getTodoLists,
+  todoItemFromQueryParams,
+} from "../../data/todo";
 import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
 import {
   showAlertDialog,
