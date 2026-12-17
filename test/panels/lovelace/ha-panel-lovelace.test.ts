@@ -24,9 +24,13 @@ vi.stubGlobal(
     disconnect = vi.fn();
   }
 );
-vi.mock("../../../src/panels/lovelace/strategies/get-strategy", () => ({
-  generateLovelaceDashboardStrategy: vi.fn(),
-}));
+vi.mock(
+  "../../../src/panels/lovelace/strategies/get-strategy",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    generateLovelaceDashboardStrategy: vi.fn(),
+  })
+);
 vi.mock("../../../src/panels/lovelace/hui-root", () => ({}));
 vi.mock("../../../src/layouts/hass-loading-screen", () => ({}));
 vi.mock("../../../src/layouts/hass-error-screen", () => ({}));
@@ -163,6 +167,31 @@ describe("ha-panel-lovelace config updates", () => {
     vi.mocked(fetchConfig).mockResolvedValueOnce({ views: [{ title: "New" }] });
     await reconnect();
     expect(dashboard(panel).lovelace!.config.views[0].title).toBe("New");
+  });
+
+  it("applies changes to picture element style order on reconnect", async () => {
+    const config = (style: Record<string, string>) => ({
+      views: [
+        {
+          cards: [
+            { type: "picture-elements", elements: [{ type: "icon", style }] },
+          ],
+        },
+      ],
+    });
+    preloadConfig(
+      "dashboard-test",
+      Promise.resolve(config({ margin: "0", "margin-left": "8px" }))
+    );
+    const { panel } = await openPanel("dashboard-test");
+    const { lovelace } = dashboard(panel);
+    vi.mocked(fetchConfig).mockResolvedValueOnce(
+      config({ "margin-left": "8px", margin: "0" })
+    );
+
+    await reconnect();
+
+    expect(dashboard(panel).lovelace!.config).not.toBe(lovelace!.config);
   });
 
   it("applies new views from an unchanged strategy on reconnect", async () => {

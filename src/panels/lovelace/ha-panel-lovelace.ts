@@ -455,9 +455,11 @@ export class LovelacePanel extends LitElement {
       this.lovelace?.mode === confMode &&
       this.lovelace.urlPath === this.urlPath &&
       this.lovelace.locale === this._i18n.locale &&
-      deepEqual(this.lovelace.rawConfig, rawConf) &&
+      deepEqual(this.lovelace.rawConfig, rawConf, { compareKeyOrder: true }) &&
       (!isStrategyDashboard(rawConf) ||
-        deepEqual(this.lovelace.config, normalizeLovelaceConfig(conf)))
+        deepEqual(this.lovelace.config, normalizeLovelaceConfig(conf), {
+          compareKeyOrder: true,
+        }))
     ) {
       return;
     }
