@@ -196,6 +196,8 @@ class HaSceneDashboard extends LitElement {
     transform: (value) => value?.dockedSidebar,
   })
   private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
+  @state()
+  @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

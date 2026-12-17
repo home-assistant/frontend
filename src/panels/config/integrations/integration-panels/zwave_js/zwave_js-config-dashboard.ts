@@ -97,6 +97,8 @@ class ZWaveJSConfigDashboard extends LitElement {
   })
   private _darkMode?: boolean;
 
+  @state()
+  @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

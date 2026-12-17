@@ -167,6 +167,8 @@ export class HaConfigZone extends LitElement {
     transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;

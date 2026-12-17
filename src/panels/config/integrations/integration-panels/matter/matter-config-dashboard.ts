@@ -69,6 +69,8 @@ export class MatterConfigDashboard extends LitElement {
     transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
 
   @state()

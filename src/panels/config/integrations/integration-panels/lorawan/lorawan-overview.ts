@@ -36,10 +36,11 @@ export class LoRaWANOverview extends LitElement {
   @state() private _snapshot?: LoRaWANDevices;
   @state() private _error = false;
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
-  @consume({ context: connectionContext, subscribe: true })
   @state()
   @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;
   private _unsubscribe?: Promise<UnsubscribeFunc>;
 

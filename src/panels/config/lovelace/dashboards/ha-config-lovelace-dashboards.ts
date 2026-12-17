@@ -152,6 +152,8 @@ export class HaConfigLovelaceDashboards extends LitElement {
     transform: (value) => value?.panels ?? {},
   })
   private _panels: HomeAssistantUI["panels"] = {};
+  @state()
+  @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
