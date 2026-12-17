@@ -1,10 +1,37 @@
-import { framework } from "../receiver/cast_framework";
-
-const castContext = framework.CastReceiverContext.getInstance();
+import { castContext } from "../receiver/cast_context";
+import {
+  isWebRtcActive,
+  setupWebRtc,
+  stopSession,
+  WEBRTC_NAMESPACE,
+} from "./webrtc";
 
 const playerManager = castContext.getPlayerManager();
 
+// The framework's own idle timeout also closes the app while a WebRTC camera
+// plays, so it is disabled below and an idle receiver is closed here instead.
+const IDLE_CLOSE_MS = 5 * 60 * 1000;
+let mediaActive = false;
+let idleTimer: number | undefined;
+
+const updateIdleTimer = () => {
+  window.clearTimeout(idleTimer);
+  idleTimer =
+    mediaActive || isWebRtcActive()
+      ? undefined
+      : window.setTimeout(() => castContext.stop(), IDLE_CLOSE_MS);
+};
+
+playerManager.addEventListener("MEDIA_STATUS", (event) => {
+  if (event.mediaStatus) {
+    mediaActive = event.mediaStatus.playerState !== "IDLE";
+    updateIdleTimer();
+  }
+});
+
 playerManager.setMessageInterceptor("LOAD", (loadRequestData) => {
+  // A camera session would otherwise stay on top of the media player.
+  stopSession();
   const media = loadRequestData.media;
   // Special handling if it came from Google Home
   if (media.entity) {
@@ -18,4 +45,12 @@ playerManager.setMessageInterceptor("LOAD", (loadRequestData) => {
   return loadRequestData;
 });
 
-castContext.start();
+setupWebRtc(updateIdleTimer);
+
+castContext.start({
+  // Core reads the declared namespaces from the app status to know the
+  // receiver can play WebRTC. The type definition says "json", it is "JSON".
+  customNamespaces: { [WEBRTC_NAMESPACE]: "JSON" },
+  disableIdleTimeout: true,
+});
+updateIdleTimer();
