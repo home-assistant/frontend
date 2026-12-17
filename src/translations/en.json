@@ -10548,6 +10548,7 @@
             "container_images": "Container images",
             "containers": "Container data",
             "build_cache": "Build cache",
+            "journal": "Journal",
             "swap": "Swap file",
             "reserved": "Reserved space",
             "other": "Other",
