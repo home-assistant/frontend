@@ -76,9 +76,17 @@ import { tileCardStyle } from "./tile/tile-card-style";
 import type { TileCardConfig } from "./types";
 import { LovelaceConfigError } from "../common/lovelace-config-error";
 
-const hasZoneBadge = (entityId: string | undefined) => {
+const needsZoneStates = (
+  entityId: string | undefined,
+  stateObj: HassEntityState | undefined
+) => {
   const domain = entityId ? computeDomain(entityId) : undefined;
-  return domain === "person" || domain === "device_tracker";
+  return (
+    (domain === "person" || domain === "device_tracker") &&
+    stateObj !== undefined &&
+    stateObj.state !== "home" &&
+    stateObj.state !== "not_home"
+  );
 };
 
 @customElement("hui-tile-card")
@@ -142,8 +150,9 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   @state()
   @consumeStates({
     filter: (entityId) => entityId.startsWith("zone."),
-    when: (host: HuiTileCard) => hasZoneBadge(host._config?.entity),
-    watch: ["_config"],
+    when: (host: HuiTileCard) =>
+      needsZoneStates(host._config?.entity, host._stateObj),
+    watch: ["_config", "_stateObj"],
   })
   private _zoneStates: HassEntityStates = {};
 
