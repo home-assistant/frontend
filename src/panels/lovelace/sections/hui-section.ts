@@ -95,6 +95,8 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
   })
   private _themes!: Themes;
 
+  private _initializeConfigRevision = 0;
+
   private _layoutElementType?: string;
 
   private _layoutElement?: LovelaceSectionElement;
@@ -149,6 +151,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
     onRegenerate: () => this._debounceRefreshConfig(),
+    regenerateOnReconnect: true,
   });
 
   public willUpdate(changedProperties: PropertyValues<this>): void {
@@ -176,6 +179,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
       } else {
         this._strategyDependencies.clear();
       }
+      this._debounceRefreshConfig.cancel();
       this._initializeConfig();
     }
   }
@@ -282,6 +286,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
   }
 
   private async _initializeConfig() {
+    const revision = ++this._initializeConfigRevision;
     const config = this.config;
     let sectionConfig = { ...config };
     let isStrategy = false;
@@ -292,7 +297,10 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
         sectionConfig,
         this.hass!
       );
-      if (config !== this.config) {
+      if (
+        revision !== this._initializeConfigRevision ||
+        config !== this.config
+      ) {
         return;
       }
     }
@@ -302,7 +310,10 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
       type: sectionConfig.type || DEFAULT_SECTION_LAYOUT,
     };
 
-    if (isStrategy && deepEqual(sectionConfig, this._config)) {
+    if (
+      isStrategy &&
+      deepEqual(sectionConfig, this._config, { compareKeyOrder: true })
+    ) {
       return;
     }
 

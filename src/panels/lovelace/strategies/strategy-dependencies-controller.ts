@@ -1,10 +1,11 @@
 import type { Context } from "@lit/context";
-import type { HassConfig } from "home-assistant-js-websocket";
+import type { Connection, HassConfig } from "home-assistant-js-websocket";
 import type { ReactiveControllerHost } from "lit";
 import { ContextSubscriptionController } from "../../../common/decorators/consume";
 import {
   areasContext,
   configContext,
+  connectionContext,
   devicesContext,
   entitiesContext,
   floorsContext,
@@ -53,17 +54,25 @@ interface ActiveSubscription {
   value: unknown;
 }
 
+interface ConnectionSubscription {
+  controller?: ContextSubscriptionController<any>;
+  connected?: boolean;
+  socket?: Connection["socket"];
+}
+
 export interface StrategyDependenciesControllerOptions {
   onRegenerate: () => void;
   /** Trigger `onRegenerate` when Home Assistant transitions to `"RUNNING"`. Defaults to `true`. */
   regenerateOnRunning?: boolean;
+  /** Retry the strategy when the WebSocket reconnects while `"RUNNING"`. Defaults to `false`. */
+  regenerateOnReconnect?: boolean;
   /** Trigger `onRegenerate` when `localize` changes while `"RUNNING"`. Defaults to `false`. */
   regenerateOnLocalize?: boolean;
 }
 
 /**
  * Tracks a Lovelace strategy's `registryDependencies` (and core `RUNNING`
- * state / optional `localize`) through Lit contexts so strategy hosts never
+ * state, optional reconnects, and `localize`) through Lit contexts so strategy hosts never
  * react to `hass.states` updates.
  *
  * Legacy custom strategies that still implement `shouldRegenerate(config, oldHass, newHass)`
@@ -75,6 +84,8 @@ export class StrategyDependenciesController {
   private readonly _onRegenerate: () => void;
 
   private readonly _regenerateOnRunning: boolean;
+
+  private readonly _regenerateOnReconnect: boolean;
 
   private readonly _regenerateOnLocalize: boolean;
 
@@ -89,6 +100,8 @@ export class StrategyDependenciesController {
   private _coreState?: HassConfig["state"];
 
   private _configSub?: ActiveSubscription;
+
+  private _connectionSub?: ConnectionSubscription;
 
   private _localizeSub?: ActiveSubscription;
 
@@ -107,6 +120,7 @@ export class StrategyDependenciesController {
     this._host = host;
     this._onRegenerate = options.onRegenerate;
     this._regenerateOnRunning = options.regenerateOnRunning ?? true;
+    this._regenerateOnReconnect = options.regenerateOnReconnect ?? false;
     this._regenerateOnLocalize = options.regenerateOnLocalize ?? false;
   }
 
@@ -167,8 +181,10 @@ export class StrategyDependenciesController {
     this._pendingLegacyNewHass = undefined;
     this._coreState = undefined;
     this._removeSubscription(this._configSub);
+    this._removeSubscription(this._connectionSub);
     this._removeSubscription(this._localizeSub);
     this._configSub = undefined;
+    this._connectionSub = undefined;
     this._localizeSub = undefined;
     this._clearDependencySubscriptions();
   }
@@ -255,6 +271,31 @@ export class StrategyDependenciesController {
       }
     );
 
+    if (this._regenerateOnReconnect && !this._connectionSub) {
+      const sub: ConnectionSubscription = {};
+      this._connectionSub = sub;
+      sub.controller = new ContextSubscriptionController(
+        this._host,
+        connectionContext,
+        (value) => {
+          const socket = value?.connection?.socket;
+          // A cached view can miss the disconnect while detached.
+          const reconnected =
+            sub.connected === false ||
+            (sub.connected === true && sub.socket !== socket);
+          sub.connected = value?.connected;
+          sub.socket = socket;
+          if (
+            reconnected &&
+            value?.connected &&
+            this._coreState === "RUNNING"
+          ) {
+            this._onRegenerate();
+          }
+        }
+      );
+    }
+
     if (this._regenerateOnLocalize) {
       this._localizeSub ??= this._subscribe(
         internationalizationContext,
@@ -319,7 +360,9 @@ export class StrategyDependenciesController {
     return sub;
   }
 
-  private _removeSubscription(sub?: ActiveSubscription): void {
+  private _removeSubscription(sub?: {
+    controller?: ContextSubscriptionController<any>;
+  }): void {
     if (!sub?.controller) {
       return;
     }

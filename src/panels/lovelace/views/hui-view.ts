@@ -475,6 +475,7 @@ export class HUIView extends ReactiveElement {
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
     onRegenerate: () => this._debounceRefreshConfig(),
+    regenerateOnReconnect: true,
     regenerateOnLocalize: true,
   });
 
@@ -509,6 +510,7 @@ export class HUIView extends ReactiveElement {
       } else {
         this._strategyDependencies.clear();
       }
+      this._debounceRefreshConfig.cancel();
       this._initializeConfig();
     }
   }
@@ -577,7 +579,10 @@ export class HUIView extends ReactiveElement {
   }
 
   private _setConfig(viewConfig: LovelaceViewConfig, isStrategy: boolean) {
-    if (isStrategy && deepEqual(viewConfig, this._config)) {
+    if (
+      isStrategy &&
+      deepEqual(viewConfig, this._config, { compareKeyOrder: true })
+    ) {
       return;
     }
 
