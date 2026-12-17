@@ -7,6 +7,7 @@ import { normalizeDuration } from "../../common/datetime/normalize_duration";
 import { computeAreaName } from "../../common/entity/compute_area_name";
 import { DEFAULT_ENTITY_NAME } from "../../common/entity/compute_entity_name_display";
 import { getStates } from "../../common/entity/get_states";
+import { formatListWithOrs } from "../../common/string/format-list";
 import { blankBeforeUnit } from "../../common/translations/blank_before_unit";
 import type {
   LocalizeFunc,
@@ -32,6 +33,7 @@ export interface FormatSelectorValueOptions {
   formatEntityAttributeValue?: HomeAssistantFormatters["formatEntityAttributeValue"];
   translationDomain?: string;
   entityId?: string | string[];
+  stateListDisjunction?: boolean;
 }
 
 export const formatSelectorValue = (
@@ -89,21 +91,22 @@ export const formatSelectorValue = (
         }
       }
     }
-    return ensureArray(value)
-      .map((item) => {
-        const extra = selector.state?.extra_options?.find(
-          (entry) => entry.value === item
-        );
-        if (extra) return extra.label;
-        const text = String(item);
-        const entity = entitiesByValue.get(text) ?? entities[0];
-        if (!entity) return text;
-        return attribute
-          ? (options.formatEntityAttributeValue?.(entity, attribute, item) ??
-              text)
-          : (options.formatEntityState?.(entity, text) ?? text);
-      })
-      .join(", ");
+    const labels = ensureArray(value).map((item) => {
+      const extra = selector.state?.extra_options?.find(
+        (entry) => entry.value === item
+      );
+      if (extra) return extra.label;
+      const text = String(item);
+      const entity = entitiesByValue.get(text) ?? entities[0];
+      if (!entity) return text;
+      return attribute
+        ? (options.formatEntityAttributeValue?.(entity, attribute, item) ??
+            text)
+        : (options.formatEntityState?.(entity, text) ?? text);
+    });
+    return options.stateListDisjunction
+      ? formatListWithOrs(options.locale, labels)
+      : labels.join(", ");
   }
 
   if ("text" in selector) {

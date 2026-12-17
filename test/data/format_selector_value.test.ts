@@ -232,6 +232,20 @@ describe("formatSelectorValue state selector", () => {
     ).toBe("state:heat, state:cool");
   });
 
+  it("joins alternative state labels with a localized disjunction", () => {
+    expect(
+      formatSelectorValue(
+        {
+          ...formatOptions,
+          locale: { ...formatOptions.locale, language: "fr" },
+          stateListDisjunction: true,
+        },
+        ["heat", "cool"],
+        { state: { multiple: true } }
+      )
+    ).toBe("state:heat ou state:cool");
+  });
+
   it("formats each value with the entity that offers it", () => {
     const suction = {
       ...entity,

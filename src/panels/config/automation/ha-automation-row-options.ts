@@ -262,6 +262,7 @@ export class HaAutomationRowOptions extends LitElement {
           ...this._formatters,
           states: this._states || {},
           translationDomain: this.translationDomain,
+          stateListDisjunction: true,
           entityId: contextIds.length ? contextIds : this._targetIds,
         },
         value,
