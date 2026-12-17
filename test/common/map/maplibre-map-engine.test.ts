@@ -1134,6 +1134,27 @@ describe("MapLibreMapEngine", () => {
       expect(Math.abs(location[1])).toBeCloseTo(180, 6);
     });
 
+    // A group can span more than half the world, as at a very low zoom where
+    // members chain within the radius of one another. Its center must not
+    // depend on which member comes first
+    it.each([[[-100, 0, 100]], [[100, -100, 0]], [[0, 100, -100]]])(
+      "centers a group wider than half the world on it with members at %j",
+      async (lngs) => {
+        const { engine, map, ready } = await createEngine();
+        await ready;
+        // 15px per 100°, so the three group in any order
+        map.project = ([lng, lat]) => ({ x: lng * 0.15, y: -lat * 0.15 });
+        lngs.forEach((lng) => addMarker(engine, [0, lng]));
+        engine.setClustering({ radius: 40, iconBuilder });
+
+        expect(iconBuilder).toHaveBeenCalledOnce();
+        expect(iconBuilder.mock.calls[0][0]).toHaveLength(3);
+        const [, location] = iconBuilder.mock.calls[0];
+        expect(location[0]).toBeCloseTo(0, 6);
+        expect(location[1]).toBeCloseTo(0, 6);
+      }
+    );
+
     it("zooms to a group across the antimeridian the short way", async () => {
       const map = await groupAcrossAntimeridian();
 

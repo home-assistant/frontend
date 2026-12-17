@@ -228,19 +228,15 @@ interface ClusterGroup {
   iconMarker?: MapLibreMarker;
 }
 
-// Longitudes are averaged on the first member's world copy, so a group
-// across ±180° is centered on it rather than on the other side of the world.
-// This assumes a group spans less than half the world, as grouped markers
-// sit close together on screen; the center may lie beyond ±180°, which
-// MapLibre takes as is
+// Members are unwrapped as when zooming to them, so a group across ±180° is
+// centered on it rather than on the other side of the world, whatever the
+// order of its members; the center may lie beyond ±180°, which MapLibre
+// takes as is
 const centerOf = (members: ManagedMarker[]): MapLatLng => {
-  const reference = members[0].location[1];
+  const points = unwrapLongitudes(members.map((m) => m.location));
   return [
-    members.reduce((sum, m) => sum + m.location[0], 0) / members.length,
-    members.reduce(
-      (sum, m) => sum + nearestWorldCopy(m.location[1], reference),
-      0
-    ) / members.length,
+    points.reduce((sum, [lat]) => sum + lat, 0) / points.length,
+    points.reduce((sum, [, lng]) => sum + lng, 0) / points.length,
   ];
 };
 
