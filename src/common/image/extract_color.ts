@@ -1,5 +1,3 @@
-// We import the minified bundle because the unminified bundle
-// has some quirks that break wds. See #7784 for unminified version.
 import type { Swatch, Vec3 } from "@vibrant/color";
 import { Vibrant } from "node-vibrant/browser";
 import { getRGBContrastRatio } from "../color/rgb";

@@ -438,7 +438,7 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
       this._hiddenTimeout = window.setTimeout(() => {
         this._hiddenTimeout = undefined;
         // setTimeout can be delayed in the background and only fire
-        // when we switch to the tab or app again (Hey Android!)
+        // when we switch to the tab or app again
         if (document.hidden) {
           this._suspendApp();
         }

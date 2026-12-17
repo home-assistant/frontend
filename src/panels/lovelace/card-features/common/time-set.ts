@@ -29,7 +29,8 @@ export const toZonedDate = (value: string, timeZone?: string): Date => {
 
   const zoned = new TZDate(date, timeZone);
 
-  // TZDate is invalid where Intl lacks "longOffset" (Chrome < 95, Safari < 15.4)
+  // TZDate is invalid where Intl lacks "longOffset" (Chrome before 95).
+  // Remove when the [legacy] Chrome floor is 95.
   return isNaN(zoned.getHours()) ? date : zoned;
 };
 

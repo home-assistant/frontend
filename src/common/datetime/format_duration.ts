@@ -136,7 +136,8 @@ const fallbackDigitalFormat = (
   };
 };
 
-// The Intl.DurationFormat polyfill needs BigInt, which some legacy browsers lack
+// The Intl.DurationFormat polyfill needs BigInt, which browsers below the
+// [legacy] floor lack when they continue past the unsupported browser page
 const createDurationFormat = (
   language: string,
   options: DurationFormatOptions

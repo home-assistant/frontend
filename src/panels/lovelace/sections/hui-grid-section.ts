@@ -299,8 +299,8 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
           display: block;
         }
 
-        /* A class instead of :has(), which older browsers like the one on
-           some Chromecasts don't support. */
+        /* A class instead of :has(), which Chrome before 105 (on some
+           Chromecasts) doesn't support. */
         .card.hidden {
           display: none;
         }
