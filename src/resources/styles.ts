@@ -207,25 +207,10 @@ export const haStyleDialogFixedTop = css`
         )
     );
     --ha-dialog-max-height: calc(
-      100vh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
-          --safe-area-inset-y,
-          0px
-        )
+      var(--ha-small-viewport-height) - var(--dialog-surface-margin-top) - var(
+          --ha-space-2
+        ) - var(--safe-area-inset-y, 0px)
     );
-  }
-
-  /* A custom property takes any value, so it can't fall back to the
-     declaration before it. */
-  @supports (height: 1svh) {
-    ha-dialog,
-    ha-adaptive-dialog {
-      --ha-dialog-max-height: calc(
-        100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
-            --safe-area-inset-y,
-            0px
-          )
-      );
-    }
   }
 
   @media all and (max-width: 450px), all and (max-height: 500px) {
@@ -235,14 +220,7 @@ export const haStyleDialogFixedTop = css`
       --dialog-surface-margin-top: 0px;
       --mdc-dialog-min-height: 100vh;
       --mdc-dialog-max-height: 100vh;
-      --ha-dialog-max-height: 100vh;
-    }
-
-    @supports (height: 1svh) {
-      ha-dialog,
-      ha-adaptive-dialog {
-        --ha-dialog-max-height: 100svh;
-      }
+      --ha-dialog-max-height: var(--ha-small-viewport-height);
     }
   }
 `;
