@@ -46,7 +46,6 @@ import { findMaintenanceEntities } from "../../../maintenance/strategies/mainten
 import {
   computeDefaultSecurityAlertVisibility,
   filterSecurityAlertEntities,
-  resolveSecurityAlertSeverity,
 } from "../../../security/strategies/security-alerts";
 import { findSecurityEntities } from "../../../security/strategies/security-view-strategy";
 import {
@@ -135,28 +134,6 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     "floors",
     "panels",
   ];
-
-  static shouldRegenerate(
-    config: HomeOverviewViewStrategyConfig,
-    oldHass: HomeAssistant,
-    newHass: HomeAssistant
-  ) {
-    return (
-      this.registryDependencies.some((key) => oldHass[key] !== newHass[key]) ||
-      (config.alert_entities?.some(
-        (alertEntity) =>
-          resolveSecurityAlertSeverity(
-            alertEntity,
-            oldHass.states[alertEntity.entity]
-          ) !==
-          resolveSecurityAlertSeverity(
-            alertEntity,
-            newHass.states[alertEntity.entity]
-          )
-      ) ??
-        false)
-    );
-  }
 
   static async generate(
     config: HomeOverviewViewStrategyConfig,

@@ -158,3 +158,58 @@ describe("ha-panel-lovelace config updates", () => {
     expect(unsub).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ha-panel-lovelace strategy dependencies", () => {
+  it("regenerates via context dependencies and ignores hass.states updates", async () => {
+    const generate = vi.fn(async () => ({ views: [{ cards: [] }] }));
+    const tag = "ll-strategy-dashboard-ctx-test";
+    if (!customElements.get(tag)) {
+      customElements.define(
+        tag,
+        class extends HTMLElement {
+          static registryDependencies = ["areas"] as const;
+
+          static generate = generate;
+        }
+      );
+    }
+
+    vi.mocked(subscribeLovelaceUpdates).mockResolvedValue(vi.fn());
+    vi.mocked(fetchConfig).mockResolvedValue({
+      strategy: { type: "custom:ctx-test" },
+    });
+
+    const host = document.createElement("div");
+    const hass = provideHass(host);
+    document.body.append(host);
+    const panel = document.createElement(
+      "ha-panel-lovelace"
+    ) as unknown as LovelacePanel;
+    panel.hass = hass;
+    panel.panel = {
+      url_path: "dashboard-strategy-test",
+      component_name: "lovelace",
+      config: { mode: "storage" },
+    };
+    host.append(panel);
+    await panel.updateComplete;
+    await flush();
+
+    expect(generate).toHaveBeenCalledTimes(1);
+
+    // State and undeclared registry updates must not regenerate
+    hass.updateHass({ states: {}, floors: {} });
+    panel.hass = { ...hass };
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+
+    // Declared dependency update via context triggers debounced regeneration
+    hass.updateHass({ areas: {} });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+});

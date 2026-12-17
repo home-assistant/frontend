@@ -46,10 +46,8 @@ import { showDeviceRegistryDetailDialog } from "../config/devices/device-registr
 import { showAddIntegrationDialog } from "../config/integrations/show-add-integration-dialog";
 import "../lovelace/hui-root";
 import type { ExtraActionItem } from "../lovelace/hui-root";
-import {
-  checkStrategyShouldRegenerate,
-  generateLovelaceDashboardStrategy,
-} from "../lovelace/strategies/get-strategy";
+import { generateLovelaceDashboardStrategy } from "../lovelace/strategies/get-strategy";
+import { StrategyDependenciesController } from "../lovelace/strategies/strategy-dependencies-controller";
 import type { Lovelace } from "../lovelace/types";
 import { showEditHomeDialog } from "./dialogs/show-dialog-edit-home";
 import { showNewOverviewDialog } from "./dialogs/show-dialog-new-overview";
@@ -67,7 +65,25 @@ type HomeSystemData = { [K in HomeSystemDataKey]: FrontendSystemData[K] };
 
 @customElement("ha-panel-home")
 class PanelHome extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @query("hui-root") private _huiRoot?: HTMLElement & { hass?: HomeAssistant };
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (this._huiRoot) {
+      this._huiRoot.hass = hass;
+    }
+    if (oldHass && hass) {
+      this._strategyDependencies.hassUpdated(oldHass, hass);
+    }
+  }
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -186,6 +202,11 @@ class PanelHome extends LitElement {
     return !isNewInstance && !this._hasLegacyOverview;
   }
 
+  private _strategyDependencies = new StrategyDependenciesController(this, {
+    onRegenerate: () => this._debounceRegenerateStrategy(),
+    regenerateOnRunning: false,
+  });
+
   private _bannerHeight = new ResizeController(this, {
     target: null,
     callback: (entries) =>
@@ -196,6 +217,10 @@ class PanelHome extends LitElement {
     super.willUpdate(changedProps);
     // Initial setup
     if (!this.hasUpdated) {
+      this._strategyDependencies.setStrategy(
+        "dashboard",
+        this._strategyConfig.strategy
+      );
       this._setup();
       return;
     }
@@ -217,35 +242,13 @@ class PanelHome extends LitElement {
       }
     }
 
-    if (!changedProps.has("hass")) {
-      return;
-    }
-
-    const oldHass = changedProps.get("hass") as this["hass"] | undefined;
-    if (!oldHass) {
-      return;
-    }
-
     // Locale changed: regenerate to refresh translated content
-    if (oldHass.localize !== this.hass.localize) {
-      this._setLovelace();
-      return;
-    }
-
-    if (coreState !== "RUNNING") {
-      return;
-    }
-
-    // A registry the strategy depends on changed: regenerate
-    if (
-      checkStrategyShouldRegenerate(
-        "dashboard",
-        this._strategyConfig.strategy,
-        oldHass,
-        this.hass
-      )
-    ) {
-      this._debounceRegenerateStrategy();
+    if (changedProps.has("_i18n")) {
+      const oldI18n = changedProps.get("_i18n") as
+        HomeAssistantInternationalization | undefined;
+      if (oldI18n && oldI18n.localize !== this._i18n.localize) {
+        this._setLovelace();
+      }
     }
   }
 
