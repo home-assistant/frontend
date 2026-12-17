@@ -24,9 +24,7 @@ export function storeState(hass: HomeAssistant) {
   } catch (err: any) {
     // Storage can be full or blocked
     // eslint-disable-next-line no-console
-    console.warn(
-      "Cannot store state; Are you in private mode or is your storage full?"
-    );
+    console.warn("Cannot store state; storage may be full or blocked");
     // eslint-disable-next-line no-console
     console.error(err);
   }

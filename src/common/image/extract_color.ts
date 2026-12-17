@@ -102,7 +102,7 @@ const customGenerator = (colors: Swatch[]) => {
   }
 
   return {
-    // We can't import Swatch constructor from the minified bundle, take it from background color.
+    // Build the foreground with the Swatch class node-vibrant used for the background.
     // @ts-expect-error
     foreground: new backgroundColor.constructor(foregroundColor, 0),
     background: backgroundColor,
