@@ -35,11 +35,10 @@ class FakePeerConnection {
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const MIN = 60_000;
 
+const message = (type: string, session_id: string) =>
+  h.handlers.message({ senderId: "tv", data: { type, session_id } });
 const start = async (id: string) => {
-  h.handlers.message({
-    senderId: "tv",
-    data: { type: "start", session_id: id },
-  });
+  message("start", id);
   await advance(0);
 };
 const failed = () =>
@@ -111,5 +110,40 @@ describe("media receiver", () => {
     await advance(60 * MIN);
     expect(h.castContext.stop).not.toHaveBeenCalled();
     expect(failed()).toEqual([]);
+  });
+
+  it("pauses and plays the video of the current session only", async () => {
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, "pause")
+      .mockImplementation(() => undefined);
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockResolvedValue();
+    await start("a");
+    message("pause", "other");
+    message("play", "other");
+    expect(pause).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+    message("pause", "a");
+    message("play", "a");
+    expect(pause).toHaveBeenCalledOnce();
+    expect(play).toHaveBeenCalledOnce();
+  });
+
+  it("closes a paused camera after 20 minutes, not a resumed one", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+      () => undefined
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    await start("a");
+    document.querySelector("video")!.dispatchEvent(new Event("loadeddata"));
+    message("pause", "a");
+    await advance(19 * MIN);
+    message("play", "a");
+    await advance(60 * MIN);
+    expect(h.castContext.stop).not.toHaveBeenCalled();
+    message("pause", "a");
+    await advance(20 * MIN);
+    expect(h.castContext.stop).toHaveBeenCalledOnce();
   });
 });

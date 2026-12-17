@@ -22,7 +22,11 @@ interface StartMessage extends WebRTCClientConfiguration {
 }
 
 type WebRtcMessage = { session_id: string } & (
-  StartMessage | WebRtcAnswer | WebRtcCandidate | WebRtcError
+  | StartMessage
+  | WebRtcAnswer
+  | WebRtcCandidate
+  | WebRtcError
+  | { type: "pause" | "play" }
 );
 
 interface Session {
@@ -30,13 +34,16 @@ interface Session {
   pc: RTCPeerConnection;
   video: HTMLVideoElement;
   startTimer: number;
+  paused: boolean;
   fail: (reason: string) => void;
 }
 
 let session: Session | undefined;
 let onSessionChange: (() => void) | undefined;
 
-export const isWebRtcActive = () => session !== undefined;
+// The player state the idle close treats the session as, or undefined without one.
+export const getWebRtcState = () =>
+  session && (session.paused ? "PAUSED" : "WEBRTC");
 
 const setMediaPlayerHidden = (hidden: boolean) => {
   const player = document.querySelector<HTMLElement>("cast-media-player");
@@ -115,6 +122,7 @@ const startSession = async (
     pc,
     video,
     startTimer: window.setTimeout(() => fail("timeout"), START_TIMEOUT_MS),
+    paused: false,
     fail,
   };
   session = current;
@@ -196,6 +204,16 @@ export const setupWebRtc = (onChange: () => void) => {
             : { ...candidate, sdpMid: "0" }
         )
         .catch(() => undefined);
+    } else if (msg.type === "pause" || msg.type === "play") {
+      // The stream keeps flowing, so play resumes at the live frame. Core keeps
+      // the player state itself.
+      current.paused = msg.type === "pause";
+      if (current.paused) {
+        current.video.pause();
+      } else {
+        current.video.play().catch(() => undefined);
+      }
+      onSessionChange?.();
     } else if (msg.type === "error") {
       stopSession();
     }

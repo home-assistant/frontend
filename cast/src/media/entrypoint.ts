@@ -1,7 +1,7 @@
 import { castContext } from "../receiver/cast_context";
 import {
   failSession,
-  isWebRtcActive,
+  getWebRtcState,
   setupWebRtc,
   WEBRTC_NAMESPACE,
 } from "./webrtc";
@@ -21,7 +21,7 @@ let closeState: string | undefined;
 let closeTimer: number | undefined;
 
 const updateCloseTimer = () => {
-  const state = isWebRtcActive() ? "WEBRTC" : playerState;
+  const state = getWebRtcState() ?? playerState;
   // A status update that keeps the state must not push the close back.
   if (state === closeState) {
     return;
