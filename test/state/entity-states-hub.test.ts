@@ -55,4 +55,24 @@ describe("EntityStatesHub", () => {
     });
     expect(cb).toHaveBeenCalledTimes(2);
   });
+
+  it("exposes the store's states map and listeners", () => {
+    const store = createMockEntityStatesStore();
+    const hub = new EntityStatesHub(store);
+    const listener = vi.fn();
+    const unsub = hub.subscribe(listener);
+    expect(hub.states).toBe(store.states);
+
+    const light = makeEntity("light.a", "on");
+    store.set(light);
+    expect(listener).toHaveBeenCalledWith(store.states, {
+      replace: false,
+      changed: new Map([["light.a", undefined]]),
+    });
+    expect(hub.states.get("light.a")).toBe(light);
+
+    unsub();
+    store.set(makeEntity("light.a", "off"));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });

@@ -18,7 +18,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 - Context definitions: `src/data/context/index.ts`
 - `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
 - Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
-- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState` and `consumeEntityStates`, not consume `entityStatesHubContext` directly)
+- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly)
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
 - Providers are wired by `contextMixin` on `HassBaseEl`; consumers do not wire providers manually.
 
@@ -78,7 +78,7 @@ Use `consumeEntityStates` when the host property contains one or more entity IDs
 private _stateObjs?: Record<string, HassEntityState>;
 ```
 
-Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. `when` skips the scan while it returns false, for example while a dialog is closed. List the host properties that `filter` or `when` read in `watch`.
+Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. A state change runs `filter` only for the changed entities. While `when` returns false the component does not subscribe at all, for example while a dialog is closed or for a tile without a zone badge. List the host properties that `filter` or `when` read in `watch`; a change to one of them rescans all entities, and like `entityIdPath`, a custom `shouldUpdate` must let it through.
 
 ```ts
 @state() @consumeStates({

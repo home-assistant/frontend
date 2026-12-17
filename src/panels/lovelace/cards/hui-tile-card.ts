@@ -16,7 +16,7 @@ import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
+  consumeStates,
 } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -39,7 +39,6 @@ import {
   configContext,
   connectionContext,
   formattersContext,
-  statesContext,
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { timerJustFinished } from "../../../data/timer";
@@ -76,6 +75,19 @@ import {
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { TileCardConfig } from "./types";
 import { LovelaceConfigError } from "../common/lovelace-config-error";
+
+const needsZoneStates = (
+  entityId: string | undefined,
+  stateObj: HassEntityState | undefined
+) => {
+  const domain = entityId ? computeDomain(entityId) : undefined;
+  return (
+    (domain === "person" || domain === "device_tracker") &&
+    stateObj !== undefined &&
+    stateObj.state !== "home" &&
+    stateObj.state !== "not_home"
+  );
+};
 
 @customElement("hui-tile-card")
 export class HuiTileCard extends LitElement implements LovelaceCard {
@@ -136,15 +148,13 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiTileCard, states) {
-      return this._selectZoneStates(states);
-    },
-    watch: ["_config"],
+  @consumeStates({
+    filter: (entityId) => entityId.startsWith("zone."),
+    when: (host: HuiTileCard) =>
+      needsZoneStates(host._config?.entity, host._stateObj),
+    watch: ["_config", "_stateObj"],
   })
-  private _zoneStates?: HassEntityStates;
+  private _zoneStates: HassEntityStates = {};
 
   @state()
   @consumeLocalize()
@@ -177,27 +187,6 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   @queryAll("hui-card-features")
   private _cardFeatures?: NodeListOf<HuiCardFeatures>;
-
-  private _selectZoneStates(
-    states: HassEntityStates | undefined
-  ): HassEntityStates | undefined {
-    const tileEntityId = this._config?.entity;
-    const domain = tileEntityId ? computeDomain(tileEntityId) : undefined;
-    if (!states || (domain !== "person" && domain !== "device_tracker")) {
-      return undefined;
-    }
-    const trackerState = states[tileEntityId!]?.state;
-    if (trackerState === "home" || trackerState === "not_home") {
-      return undefined;
-    }
-    const zones: HassEntityStates = {};
-    for (const entityId of Object.keys(states)) {
-      if (entityId.startsWith("zone.")) {
-        zones[entityId] = states[entityId];
-      }
-    }
-    return preserveUnchangedEntityStatesRecord(this._zoneStates, zones);
-  }
 
   protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
     if (changedProps.has("hass")) {

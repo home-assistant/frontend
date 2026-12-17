@@ -1,5 +1,6 @@
 import type {
   EntityStatesChange,
+  EntityStatesListener,
   EntityStatesStore,
   HassEntityState,
   UnsubscribeFunc,
@@ -21,6 +22,14 @@ export class EntityStatesHub {
 
   public get ready(): boolean {
     return this._store.ready;
+  }
+
+  public get states(): ReadonlyMap<string, HassEntityState> {
+    return this._store.states;
+  }
+
+  public subscribe(listener: EntityStatesListener): UnsubscribeFunc {
+    return this._store.subscribe(listener);
   }
 
   public get(entityId: string): HassEntityState | undefined {
