@@ -75,13 +75,17 @@ const startSession = async (
       session_id: id,
     });
 
-  // Stops first: a failing send must not leave a dead camera on screen.
+  // Stops first, and a failing send must not throw into a LOAD that triggered it.
   const fail = (reason: string) => {
     if (session?.id !== id) {
       return;
     }
     stopSession();
-    send({ type: "failed", reason });
+    try {
+      send({ type: "failed", reason });
+    } catch {
+      // Core gives up on its own when it hears nothing.
+    }
   };
 
   let pc: RTCPeerConnection;
