@@ -1136,8 +1136,16 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
     ha-adaptive-dialog {
       --dialog-content-padding: 0;
       /* Fixed height so the sheet does not resize while filtering. */
-      --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+      --ha-bottom-sheet-height: calc(100vh - var(--ha-space-12));
       --ha-dialog-min-height: calc(var(--safe-height) - var(--ha-space-20));
+    }
+
+    /* A custom property takes any value, so it can't fall back to the
+       declaration before it. */
+    @supports (height: 1dvh) {
+      ha-adaptive-dialog {
+        --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+      }
     }
 
     .filter-dialog-content {

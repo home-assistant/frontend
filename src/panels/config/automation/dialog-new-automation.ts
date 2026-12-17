@@ -319,7 +319,7 @@ class DialogNewAutomation extends DialogMixin<NewAutomationDialogParams>(
           --ha-dialog-min-height: min(
             720px,
             calc(
-              100dvh - max(
+              100vh - max(
                   var(--safe-area-inset-bottom),
                   var(--ha-space-4)
                 ) - max(var(--safe-area-inset-top), var(--ha-space-4))
@@ -328,8 +328,29 @@ class DialogNewAutomation extends DialogMixin<NewAutomationDialogParams>(
           --ha-dialog-max-height: var(--ha-dialog-min-height);
         }
         :host {
-          --ha-bottom-sheet-height: min(85vh, 85dvh);
-          --ha-bottom-sheet-max-height: min(85vh, 85dvh);
+          --ha-bottom-sheet-height: 85vh;
+          --ha-bottom-sheet-max-height: 85vh;
+        }
+
+        /* A custom property takes any value, so it can't fall back to the
+           declaration before it. */
+        @supports (height: 1dvh) {
+          ha-adaptive-dialog {
+            --ha-dialog-min-height: min(
+              720px,
+              calc(
+                100dvh - max(
+                    var(--safe-area-inset-bottom),
+                    var(--ha-space-4)
+                  ) - max(var(--safe-area-inset-top), var(--ha-space-4))
+              )
+            );
+          }
+
+          :host {
+            --ha-bottom-sheet-height: 85dvh;
+            --ha-bottom-sheet-max-height: 85dvh;
+          }
         }
         @media all and (min-width: 550px) {
           ha-adaptive-dialog {
