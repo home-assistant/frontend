@@ -323,6 +323,17 @@ export const getMyRedirects = (): Redirects => ({
       entity_id: "string?",
     },
   },
+  todo: {
+    component: "todo",
+    redirect: "/todo",
+    params: {
+      add_item: "string?",
+      entity_id: "string?",
+      summary: "string?",
+      description: "string?",
+      due: "string?",
+    },
+  },
   companion_app: {
     redirect: "#external-app-configuration",
   },
