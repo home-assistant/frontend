@@ -528,6 +528,8 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         this._config.entities = entities;
         this._configEntities = processConfigEntities<MapEntityConfig>(entities);
         this._mapEntities = this._getMapEntities();
+        this._unsubscribeHistory();
+        this._stateHistory = undefined;
       }
     }
     if (
