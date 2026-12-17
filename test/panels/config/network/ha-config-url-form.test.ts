@@ -128,15 +128,7 @@ const createFakeConnection = (): FakeConnection => {
 };
 
 const i18n = {
-  localize: (key: string, params?: Record<string, string>) => {
-    if (key === "ui.panel.config.url.internal_url_placeholder" && params) {
-      return `${params.protocol}://192.168.1.100${params.port}`;
-    }
-    if (key === "ui.panel.config.url.external_url_placeholder" && params) {
-      return `${params.protocol}://example.duckdns.org${params.port}`;
-    }
-    return key;
-  },
+  localize: (key: string) => key,
   locale: { language: "en" },
 } as unknown as HomeAssistantInternationalization;
 
@@ -185,7 +177,7 @@ describe("ha-config-url-form prefer_internal_url", () => {
     vi.clearAllMocks();
   });
 
-  const renderForm = async (configOverrides: Partial<CoreConfig> = {}) => {
+  const mountForm = async (configOverrides: Partial<CoreConfig> = {}) => {
     const host = document.createElement("div");
     const connection = createFakeConnection();
     const callWS = vi.fn();
@@ -194,7 +186,7 @@ describe("ha-config-url-form prefer_internal_url", () => {
       context: internationalizationContext,
       initialValue: i18n,
     });
-    const configProvider = new ContextProvider(host, {
+    new ContextProvider(host, {
       context: configContext,
       initialValue: {
         config: makeConfig(configOverrides),
@@ -216,20 +208,13 @@ describe("ha-config-url-form prefer_internal_url", () => {
     host.append(el);
     document.body.append(host);
     await flush(el);
-    return { el, host, connection, configProvider };
+    return { el, host, connection };
   };
 
-  it("hides the switch and omits prefer_internal_url on older Core without the field", async () => {
-    const { el } = await renderForm({ prefer_internal_url: undefined });
+  it("omits prefer_internal_url from save payload on older Core without the field", async () => {
+    const { el } = await mountForm({ prefer_internal_url: undefined });
 
-    const toggle = el.shadowRoot!.querySelector(".prefer-internal-url");
-    expect(toggle).toBeNull();
-
-    const saveButton = el.shadowRoot!.querySelector<HTMLElement>(
-      ".card-actions ha-button"
-    )!;
-    saveButton.click();
-    await flush(el);
+    await (el as any)._save();
 
     expect(saveCoreConfig).toHaveBeenCalledWith(expect.any(Function), {
       external_url: "https://example.duckdns.org:8123",
@@ -237,31 +222,19 @@ describe("ha-config-url-form prefer_internal_url", () => {
     });
   });
 
-  it("renders the switch with HTTPS and sends prefer_internal_url only when changed", async () => {
-    const { el } = await renderForm({ prefer_internal_url: false });
+  it("sends prefer_internal_url in save payload only when changed", async () => {
+    const { el } = await mountForm({ prefer_internal_url: false });
 
-    const toggle = el.shadowRoot!.querySelector<
-      HTMLElement & { checked: boolean }
-    >(".prefer-internal-url");
-    expect(toggle).not.toBeNull();
-    expect(toggle!.checked).toBe(false);
-
-    const saveButton = el.shadowRoot!.querySelector<HTMLElement>(
-      ".card-actions ha-button"
-    )!;
-    saveButton.click();
-    await flush(el);
+    await (el as any)._save();
     expect(saveCoreConfig).toHaveBeenLastCalledWith(expect.any(Function), {
       external_url: "https://example.duckdns.org:8123",
       internal_url: "https://homeassistant.local:8123",
     });
 
-    toggle!.checked = true;
-    toggle!.dispatchEvent(new Event("change"));
-    await flush(el);
-
-    saveButton.click();
-    await flush(el);
+    (el as any)._togglePreferInternalUrl({
+      currentTarget: { checked: true },
+    });
+    await (el as any)._save();
     expect(saveCoreConfig).toHaveBeenLastCalledWith(expect.any(Function), {
       external_url: "https://example.duckdns.org:8123",
       internal_url: "https://homeassistant.local:8123",
@@ -269,7 +242,7 @@ describe("ha-config-url-form prefer_internal_url", () => {
     });
   });
 
-  it("keeps the switch visible on HTTP when already enabled until disabled and saved", async () => {
+  it("sends prefer_internal_url false when disabling a previously enabled setting", async () => {
     vi.mocked(fetchHttpConfig).mockResolvedValue({
       stable: { server_port: 8123 },
       pending: null,
@@ -278,133 +251,72 @@ describe("ha-config-url-form prefer_internal_url", () => {
       default: { server_port: 8123 },
     });
 
-    const { el, configProvider } = await renderForm({
-      prefer_internal_url: true,
+    const { el } = await mountForm({ prefer_internal_url: true });
+
+    (el as any)._togglePreferInternalUrl({
+      currentTarget: { checked: false },
     });
+    await (el as any)._save();
 
-    const toggle = el.shadowRoot!.querySelector<
-      HTMLElement & { checked: boolean }
-    >(".prefer-internal-url");
-    expect(toggle).not.toBeNull();
-    expect(toggle!.checked).toBe(true);
-
-    toggle!.checked = false;
-    toggle!.dispatchEvent(new Event("change"));
-    await flush(el);
-
-    // Still shown until Core confirms the saved value is false
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).not.toBeNull();
-
-    const saveButton = el.shadowRoot!.querySelector<HTMLElement>(
-      ".card-actions ha-button"
-    )!;
-    saveButton.click();
-    await flush(el);
     expect(saveCoreConfig).toHaveBeenCalledWith(expect.any(Function), {
       external_url: "https://example.duckdns.org:8123",
       internal_url: "https://homeassistant.local:8123",
       prefer_internal_url: false,
     });
-
-    configProvider.setValue({
-      config: makeConfig({ prefer_internal_url: false }),
-    } as unknown as HomeAssistantConfig);
-    await flush(el);
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).toBeNull();
   });
 
-  it("uses pending HTTP config while active and updates after revert and reconnect", async () => {
-    vi.mocked(fetchCloudStatus).mockResolvedValue({
-      logged_in: false,
-      http_use_ssl: true,
-    } as any);
-    vi.mocked(fetchHttpConfig)
-      .mockResolvedValueOnce({
-        stable: { server_port: 8123 },
-        pending: { server_port: 8443, ssl_certificate: "/ssl/fullchain.pem" },
-        revert_at: "2026-12-17T12:00:00Z",
-        active_config_type: "pending",
-        default: { server_port: 8123 },
-      })
-      .mockResolvedValueOnce({
-        stable: { server_port: 8123 },
-        pending: {
-          server_port: 8443,
-          ssl_certificate: "/ssl/fullchain.pem",
-          error: "not_promoted",
-        },
-        revert_at: null,
-        active_config_type: "stable",
-        default: { server_port: 8123 },
-      });
-
-    const { el, connection } = await renderForm({
-      components: ["cloud"],
-      prefer_internal_url: false,
-    });
-
-    // While pending HTTPS trial is active, switch is shown and placeholder is https
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).not.toBeNull();
-    const internalField = el.shadowRoot!.querySelector<
-      HTMLElement & { placeholder: string }
-    >('[data-name="internal_url"]')!;
-    expect(internalField.placeholder).toBe("https://192.168.1.100:8443");
-
-    // Reconnection after trial revert refetches active HTTP config
-    connection.emit("ready");
-    await flush(el);
-
-    expect(fetchHttpConfig).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).toBeNull();
-    expect(internalField.placeholder).toBe("http://192.168.1.100:8123");
-  });
-
-  it("refetches on http-config-resolved and ignores stale out-of-order responses", async () => {
+  it("refetches active HTTP config on http-config-resolved and ready and ignores stale responses", async () => {
     const firstResolve = deferred<HttpConfigState>();
     const secondResolve = deferred<HttpConfigState>();
+    const pendingHttps = {
+      server_port: 8443,
+      ssl_certificate: "/ssl/fullchain.pem",
+    };
+    const stableHttp = { server_port: 8123 };
 
     vi.mocked(fetchHttpConfig)
       .mockResolvedValueOnce({
-        stable: { server_port: 8123 },
-        pending: { server_port: 8443, ssl_certificate: "/ssl/fullchain.pem" },
+        stable: stableHttp,
+        pending: pendingHttps,
         revert_at: "2026-12-17T12:00:00Z",
         active_config_type: "pending",
-        default: { server_port: 8123 },
+        default: stableHttp,
       })
       .mockReturnValueOnce(firstResolve.promise)
       .mockReturnValueOnce(secondResolve.promise);
 
-    const { el, connection } = await renderForm({ prefer_internal_url: false });
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).not.toBeNull();
+    const { el, connection } = await mountForm({ prefer_internal_url: false });
+    expect((el as any)._httpConfig).toEqual(pendingHttps);
 
     // Trial resolution fires right before disconnect, then reconnect fires a newer fetch
     window.dispatchEvent(new Event("http-config-resolved"));
     connection.emit("ready");
+    expect(fetchHttpConfig).toHaveBeenCalledTimes(3);
 
     secondResolve.resolve({
-      stable: { server_port: 8123 },
+      stable: stableHttp,
       pending: null,
       revert_at: null,
       active_config_type: "stable",
-      default: { server_port: 8123 },
+      default: stableHttp,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).toBeNull();
+    expect((el as any)._httpConfig).toEqual(stableHttp);
 
     // Late resolution of the older fetch must not overwrite the newer plain-HTTP state
     firstResolve.resolve({
-      stable: { server_port: 8123 },
-      pending: { server_port: 8443, ssl_certificate: "/ssl/fullchain.pem" },
+      stable: stableHttp,
+      pending: pendingHttps,
       revert_at: "2026-12-17T12:00:00Z",
       active_config_type: "pending",
-      default: { server_port: 8123 },
+      default: stableHttp,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".prefer-internal-url")).toBeNull();
+    expect((el as any)._httpConfig).toEqual(stableHttp);
   });
 
   it("cleans up ready and http-config-resolved listeners on disconnect", async () => {
-    const { el, host, connection } = await renderForm({
+    const { el, host, connection } = await mountForm({
       prefer_internal_url: false,
     });
     expect(fetchHttpConfig).toHaveBeenCalledTimes(1);

@@ -5530,7 +5530,7 @@
           "internal_url_placeholder": "{protocol}://192.168.1.100{port}",
           "external_url_placeholder": "{protocol}://example.duckdns.org{port}",
           "prefer_internal_url": "Prefer local network URL",
-          "prefer_internal_url_description": "When HTTPS is enabled, share the local network URL with devices instead of the internet URL. Falls back to the internet URL if the local network URL is not a valid HTTPS domain.",
+          "prefer_internal_url_description": "When HTTPS is enabled, share the local network URL with devices instead of the internet URL. Requires an HTTPS hostname covered by a certificate your devices trust.",
           "invalid_url": "Invalid URL"
         },
         "hardware": {

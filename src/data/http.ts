@@ -87,17 +87,22 @@ export const stripHttpConfigMeta = (config: HttpConfig): HttpConfig => {
 export const fetchHttpConfig = (callWS: HomeAssistant["callWS"]) =>
   callWS<HttpConfigState>({ type: "http/config" });
 
+const LEGACY_DEFAULT_SERVER_PORT = 8123;
+
 export const getActiveHttpConfig = (
   state: HttpConfigState
 ): HttpConfigWithMeta => {
   if (state.active_config_type === "pending" && state.pending) {
     return state.pending;
   }
-  if (
-    state.active_config_type === "default" ||
-    state.active_config_type === "default_legacy_port"
-  ) {
+  if (state.active_config_type === "default") {
     return state.default ?? {};
+  }
+  if (state.active_config_type === "default_legacy_port") {
+    return {
+      ...state.default,
+      server_port: LEGACY_DEFAULT_SERVER_PORT,
+    };
   }
   return state.stable;
 };
