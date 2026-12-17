@@ -319,7 +319,7 @@ export interface EntitySelectorFilter {
   integration?: string;
   domain?: string | readonly string[];
   device_class?: string | readonly string[];
-  supported_features?: number | [number];
+  supported_features?: number | readonly number[];
   unit_of_measurement?: string | readonly string[];
   capabilities?: Record<string, readonly (string | readonly string[])[]>;
 }
