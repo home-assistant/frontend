@@ -10,6 +10,7 @@ export interface ConfigUpdateValues {
   time_zone: string;
   external_url?: string | null;
   internal_url?: string | null;
+  prefer_internal_url?: boolean;
   currency?: string | null;
   country?: string | null;
   language?: string | null;

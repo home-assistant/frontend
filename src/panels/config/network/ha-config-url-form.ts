@@ -30,9 +30,13 @@ import {
 } from "../../../data/context";
 import { saveCoreConfig } from "../../../data/core";
 import type { HttpConfigWithMeta } from "../../../data/http";
-import { fetchHttpConfig } from "../../../data/http";
+import { fetchHttpConfig, getActiveHttpConfig } from "../../../data/http";
 import { getNetworkUrls, type NetworkUrls } from "../../../data/network";
 import { obfuscateUrl } from "../../../util/url";
+
+type CoreConfig = HassConfig & {
+  prefer_internal_url?: boolean;
+};
 
 @customElement("ha-config-url-form")
 class ConfigUrlForm extends LitElement {
@@ -44,7 +48,7 @@ class ConfigUrlForm extends LitElement {
     subscribe: true,
     transform: (value) => value?.config,
   })
-  private _config!: HassConfig;
+  private _config!: CoreConfig;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -63,7 +67,7 @@ class ConfigUrlForm extends LitElement {
 
   @state() private _internal_url = "";
 
-  // Stable HTTP config from core; used to build a realistic internal URL
+  // Active HTTP config from core; used to build a realistic internal URL
   // placeholder (scheme from SSL, port from the configured/default port).
   @state() private _httpConfig?: HttpConfigWithMeta;
 
@@ -77,6 +81,8 @@ class ConfigUrlForm extends LitElement {
 
   @state() private _cloudChecked = false;
 
+  @state() private _preferInternalUrl = false;
+
   @query('[data-name="external_url"]')
   private _externalUrlField?: HaInputCopy;
 
@@ -87,14 +93,41 @@ class ConfigUrlForm extends LitElement {
 
   private _unsubCoreConfig?: Promise<UnsubscribeFunc>;
 
+  private _httpConfigFetchId = 0;
+
+  private _handleHttpConfigRefresh = () => {
+    this._fetchHttpConfig();
+  };
+
   public connectedCallback() {
     super.connectedCallback();
     this._subscribeCoreConfig();
+    window.addEventListener(
+      "http-config-resolved",
+      this._handleHttpConfigRefresh
+    );
   }
 
   public disconnectedCallback() {
     super.disconnectedCallback();
     this._unsubscribeCoreConfig();
+    window.removeEventListener(
+      "http-config-resolved",
+      this._handleHttpConfigRefresh
+    );
+  }
+
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_config")) {
+      const prevConfig = changedProps.get("_config") as CoreConfig | undefined;
+      if (
+        prevConfig === undefined ||
+        prevConfig.prefer_internal_url !== this._config?.prefer_internal_url
+      ) {
+        this._preferInternalUrl = Boolean(this._config?.prefer_internal_url);
+      }
+    }
   }
 
   protected updated(changedProps: PropertyValues) {
@@ -114,6 +147,7 @@ class ConfigUrlForm extends LitElement {
       return;
     }
     this._subscribedConnection = connection;
+    connection.addEventListener("ready", this._handleHttpConfigRefresh);
     this._unsubCoreConfig = connection.subscribeEvents(() => {
       // update the data when the urls are updated in core
       this._fetchUrls();
@@ -121,6 +155,10 @@ class ConfigUrlForm extends LitElement {
   }
 
   private _unsubscribeCoreConfig() {
+    this._subscribedConnection?.removeEventListener(
+      "ready",
+      this._handleHttpConfigRefresh
+    );
     this._unsubCoreConfig?.then((unsub) => unsub());
     this._unsubCoreConfig = undefined;
     this._subscribedConnection = undefined;
@@ -167,7 +205,9 @@ class ConfigUrlForm extends LitElement {
     // Build realistic URL placeholders: use https when an SSL certificate is
     // configured, and only show the port when it differs from the scheme
     // default (80 for http, 443 for https).
-    const useHttps = this._httpConfig?.ssl_certificate ? true : httpUseHttps;
+    const useHttps = this._httpConfig
+      ? Boolean(this._httpConfig.ssl_certificate)
+      : httpUseHttps;
     const placeholderPort =
       this._httpConfig?.server_port ?? this._httpDefault?.server_port;
     const placeholderParts = {
@@ -376,6 +416,34 @@ class ConfigUrlForm extends LitElement {
                 `
               : nothing
           }
+          ${
+            this._config.prefer_internal_url !== undefined &&
+            (useHttps ||
+              this._preferInternalUrl ||
+              this._config.prefer_internal_url)
+              ? html`
+                  <ha-list-item-switch
+                    class="prefer-internal-url"
+                    wrap-headline
+                    wrap-supporting-text
+                    .disabled=${disabled}
+                    .checked=${this._preferInternalUrl}
+                    @change=${this._togglePreferInternalUrl}
+                  >
+                    <span slot="headline"
+                      >${this._localize(
+                        "ui.panel.config.url.prefer_internal_url"
+                      )}</span
+                    >
+                    <span slot="supporting-text"
+                      >${this._localize(
+                        "ui.panel.config.url.prefer_internal_url_description"
+                      )}</span
+                    >
+                  </ha-list-item-switch>
+                `
+              : nothing
+          }
         </div>
         <div class="card-actions">
           <ha-button @click=${this._save} .disabled=${disabled}>
@@ -402,14 +470,24 @@ class ConfigUrlForm extends LitElement {
       this._cloudStatus = null;
     }
     this._fetchUrls();
-    // Best-effort: the placeholder still works without it, just without a port.
-    fetchHttpConfig(this._api.callWS).then(
-      ({ stable, default: defaultConfig }) => {
-        this._httpConfig = stable;
-        this._httpDefault = defaultConfig;
-      },
-      () => undefined
-    );
+    this._fetchHttpConfig();
+  }
+
+  private async _fetchHttpConfig() {
+    if (!this._api) {
+      return;
+    }
+    const fetchId = ++this._httpConfigFetchId;
+    try {
+      const httpConfigState = await fetchHttpConfig(this._api.callWS);
+      if (fetchId !== this._httpConfigFetchId || !this.isConnected) {
+        return;
+      }
+      this._httpConfig = getActiveHttpConfig(httpConfigState);
+      this._httpDefault = httpConfigState.default;
+    } catch {
+      // Best-effort: the placeholder still works without it, just without a port.
+    }
   }
 
   private _toggleCloud(ev: HASSDomCurrentTargetEvent<HaListItemSwitch>) {
@@ -421,6 +499,12 @@ class ConfigUrlForm extends LitElement {
     ev: HASSDomCurrentTargetEvent<HaListItemSwitch>
   ) {
     this._showCustomInternalUrl = !ev.currentTarget.checked;
+  }
+
+  private _togglePreferInternalUrl(
+    ev: HASSDomCurrentTargetEvent<HaListItemSwitch>
+  ) {
+    this._preferInternalUrl = ev.currentTarget.checked;
   }
 
   private _handleChange(
@@ -447,6 +531,10 @@ class ConfigUrlForm extends LitElement {
         internal_url: this._showCustomInternalUrl
           ? this._internal_url || null
           : null,
+        ...(this._config.prefer_internal_url !== undefined &&
+        this._preferInternalUrl !== this._config.prefer_internal_url
+          ? { prefer_internal_url: this._preferInternalUrl }
+          : undefined),
       });
     } catch (err: any) {
       this._error = err.message || err;
@@ -521,6 +609,10 @@ class ConfigUrlForm extends LitElement {
       --ha-row-item-padding-block: 0;
       --ha-row-item-padding-inline: 0;
       --ha-row-item-min-height: 48px;
+    }
+
+    .prefer-internal-url {
+      margin-top: var(--ha-space-4);
     }
 
     .no-wrap {

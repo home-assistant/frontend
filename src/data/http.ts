@@ -87,6 +87,21 @@ export const stripHttpConfigMeta = (config: HttpConfig): HttpConfig => {
 export const fetchHttpConfig = (callWS: HomeAssistant["callWS"]) =>
   callWS<HttpConfigState>({ type: "http/config" });
 
+export const getActiveHttpConfig = (
+  state: HttpConfigState
+): HttpConfigWithMeta => {
+  if (state.active_config_type === "pending" && state.pending) {
+    return state.pending;
+  }
+  if (
+    state.active_config_type === "default" ||
+    state.active_config_type === "default_legacy_port"
+  ) {
+    return state.default ?? {};
+  }
+  return state.stable;
+};
+
 export const saveHttpConfig = (
   callWS: HomeAssistant["callWS"],
   config: HttpConfig | null
