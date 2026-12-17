@@ -1,5 +1,6 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
+import { resolveTimeZone } from "../../src/common/datetime/resolve-time-zone";
 import { describeCondition } from "../../src/data/automation_i18n";
 import {
   DateFormat,
@@ -87,28 +88,44 @@ describe("time condition description", () => {
 });
 
 describe("time condition description across time zones", () => {
-  const describeInTokyoServer = (timeConditionTimeZone?: string) =>
+  const tokyoConfig = { ...hass.config, time_zone: "Asia/Tokyo" };
+
+  const describeWithTokyoServer = (
+    after: string,
+    before: string,
+    locale = hass.locale,
+    timeConditionTimeZone?: string
+  ) =>
     describeCondition(
-      { condition: "time", after: "08:00:00", before: "17:00:00" },
+      { condition: "time", after, before },
       [],
       hass.localize,
-      hass.locale,
-      { ...hass.config, time_zone: "Asia/Tokyo" },
+      locale,
+      tokyoConfig,
       hass.states,
       hass.entities,
       formatters,
       { timeConditionTimeZone }
     );
 
-  it("shows server times in the browser time zone by default", () => {
-    expect(describeInTokyoServer()).toBe(
-      "If the time is after 23:00 and before 08:00"
+  it("shows automation times converted from the server time zone", () => {
+    expect(describeWithTokyoServer("10:00:00", "12:00:00")).toBe(
+      "If the time is after 01:00 and before 03:00"
     );
   });
 
-  it("shows times as written when they are meant in the display time zone", () => {
-    expect(describeInTokyoServer("Etc/UTC")).toBe(
-      "If the time is after 08:00 and before 17:00"
-    );
-  });
+  it.each([TimeZone.local, TimeZone.server])(
+    "shows dashboard times as entered with the %s time zone setting",
+    (timeZoneSetting) => {
+      const locale = { ...hass.locale, time_zone: timeZoneSetting };
+      expect(
+        describeWithTokyoServer(
+          "08:00:00",
+          "17:00:00",
+          locale,
+          resolveTimeZone(timeZoneSetting, tokyoConfig.time_zone)
+        )
+      ).toBe("If the time is after 08:00 and before 17:00");
+    }
+  );
 });

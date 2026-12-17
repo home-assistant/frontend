@@ -186,8 +186,8 @@ const formatNumericLimitValue = (
 export interface DescribeOptions {
   // Skip the user defined alias and describe the underlying config.
   ignoreAlias?: boolean;
-  // Time zone a time condition is evaluated in. Defaults to the server time
-  // zone, where automations evaluate it.
+  // Sets the time zone that the times of a time condition are read in.
+  // Defaults to the server time zone, where automations evaluate them.
   timeConditionTimeZone?: string;
 }
 
