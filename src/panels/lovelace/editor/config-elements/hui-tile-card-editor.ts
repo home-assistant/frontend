@@ -78,8 +78,12 @@ export class TileCardEditor implements LovelaceConfigEditor<
     assert(config, cardConfigStruct);
   }
 
+  public normalizeConfig(config: TileCardConfig): TileCardConfig {
+    return migrateTileCardConfig(config);
+  }
+
   public configToData(config: TileCardConfig): TileCardFormData {
-    const { vertical, ...rest } = migrateTileCardConfig(config);
+    const { vertical, ...rest } = config;
 
     const data: TileCardFormData = {
       ...rest,

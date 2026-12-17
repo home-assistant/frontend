@@ -64,10 +64,14 @@ export class EntityBadgeEditor implements LovelaceConfigEditor<EntityBadgeConfig
     assert(config, badgeConfigStruct);
   }
 
+  public normalizeConfig(config: EntityBadgeConfig): EntityBadgeConfig {
+    return migrateEntityBadgeConfig(config);
+  }
+
   public configToData(config: EntityBadgeConfig): EntityBadgeConfig {
     return {
       ...DEFAULT_CONFIG,
-      ...migrateEntityBadgeConfig(config),
+      ...config,
     };
   }
 
