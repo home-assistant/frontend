@@ -134,7 +134,10 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   @consumeStates({
     filter: (entityId, _stateObj, host: HuiAreaCard) =>
       host._isAreaEntity(entityId),
-    when: (host: HuiAreaCard) => Boolean(host._config && host._registries),
+    when: (host: HuiAreaCard) =>
+      Boolean(
+        host._config && host._registries?.entities && host._registries.devices
+      ),
     watch: ["_config", "_registries"],
   })
   private _areaStates: HassEntityStates = {};

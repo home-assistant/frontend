@@ -92,7 +92,14 @@ class HuiAreaControlsCardFeature
     filter: (entityId, stateObj, host: HuiAreaControlsCardFeature) =>
       host._isControlEntity(entityId, stateObj),
     when: (host: HuiAreaControlsCardFeature) =>
-      Boolean(host._config && host.context?.area_id && host._registries),
+      Boolean(
+        host._config &&
+        host.context?.area_id &&
+        host._registries?.entities &&
+        host._registries.devices &&
+        host._registries.areas &&
+        host._registries.floors
+      ),
     watch: ["_config", "context", "_registries"],
   })
   private _controlStates: HassEntityStates = {};
