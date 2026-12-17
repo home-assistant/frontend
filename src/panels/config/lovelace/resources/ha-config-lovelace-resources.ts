@@ -2,6 +2,7 @@ import { mdiDelete, mdiPlus, mdiRefresh } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
 import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../common/decorators/consume";
@@ -20,6 +21,7 @@ import {
   configContext,
   connectionContext,
   internationalizationContext,
+  uiContext,
 } from "../../../../data/context";
 import type {
   LovelaceInfo,
@@ -51,6 +53,7 @@ import { lovelaceResourcesTabs } from "../ha-config-lovelace";
 import { showResourceDetailDialog } from "./show-dialog-lovelace-resource-detail";
 import { storage } from "../../../../common/decorators/storage";
 import { renderAddShortcutTooltip } from "../../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 
 @customElement("ha-config-lovelace-resources")
 export class HaConfigLovelaceResources extends LitElement {
@@ -77,6 +80,12 @@ export class HaConfigLovelaceResources extends LitElement {
     transform: (value) => Boolean(value?.config?.safe_mode),
   })
   private _safeMode = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
@@ -232,7 +241,7 @@ export class HaConfigLovelaceResources extends LitElement {
             "ui.panel.config.lovelace.resources.picker.add_resource"
           )}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
     `;
   }

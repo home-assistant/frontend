@@ -74,6 +74,8 @@ import {
   managedDevices,
 } from "./network-health";
 import { renderAddShortcutTooltip } from "../../../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 
 @customElement("zha-config-dashboard")
 class ZHAConfigDashboard extends LitElement {
@@ -123,6 +125,9 @@ class ZHAConfigDashboard extends LitElement {
     transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
+  private _ui!: ContextType<typeof uiContext>;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   @consume({ context: brandsAccessTokenContext, subscribe: true })
@@ -214,7 +219,7 @@ class ZHAConfigDashboard extends LitElement {
             ${this._i18n.localize("ui.panel.config.zha.add_device")}
           </ha-button>
         </a>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-subpage>
     `;
   }

@@ -74,6 +74,7 @@ import { fileDownload } from "../../../../../util/file_download";
 import { showZWaveJSAddNodeDialog } from "./add-node/show-dialog-zwave_js-add-node";
 import { showZWaveJSRemoveNodeDialog } from "./show-dialog-zwave_js-remove-node";
 import { renderAddShortcutTooltip } from "../../../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 
 @customElement("zwave_js-config-dashboard")
 class ZWaveJSConfigDashboard extends LitElement {
@@ -95,6 +96,9 @@ class ZWaveJSConfigDashboard extends LitElement {
     transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
+
+  private _ui!: ContextType<typeof uiContext>;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   @consume({ context: brandsAccessTokenContext, subscribe: true })
@@ -246,7 +250,7 @@ class ZWaveJSConfigDashboard extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.zwave_js.common.add_node")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-subpage>
     `;
   }

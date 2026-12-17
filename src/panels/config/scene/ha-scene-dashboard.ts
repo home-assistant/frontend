@@ -154,6 +154,7 @@ import {
 import { getAvailableAssistants } from "../voice-assistants/expose/available-assistants";
 import { showSceneSaveDialog } from "./scene-save-dialog/show-dialog-scene-save";
 import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 type SceneItem = SceneEntity & {
   name: string;
@@ -195,6 +196,8 @@ class HaSceneDashboard extends LitElement {
     transform: (value) => value?.dockedSidebar,
   })
   private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
+  private _ui!: ContextType<typeof uiContext>;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -846,7 +849,7 @@ class HaSceneDashboard extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.scene.picker.add_scene")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

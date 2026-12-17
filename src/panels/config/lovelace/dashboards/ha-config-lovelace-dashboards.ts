@@ -11,6 +11,7 @@ import {
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
 import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../common/decorators/consume";
@@ -101,6 +102,7 @@ import { replaceDashboardLinks } from "./replace-dashboard-links";
 import { showDashboardDetailDialog } from "./show-dialog-lovelace-dashboard-detail";
 import { showPanelDetailDialog } from "./show-dialog-panel-detail";
 import { renderAddShortcutTooltip } from "../../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 
 export const PANEL_DASHBOARDS = [
   "home",
@@ -150,6 +152,8 @@ export class HaConfigLovelaceDashboards extends LitElement {
     transform: (value) => value?.panels ?? {},
   })
   private _panels: HomeAssistantUI["panels"] = {};
+  private _ui!: ContextType<typeof uiContext>;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   @consume({
@@ -527,7 +531,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
             "ui.panel.config.lovelace.dashboards.picker.add_dashboard"
           )}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

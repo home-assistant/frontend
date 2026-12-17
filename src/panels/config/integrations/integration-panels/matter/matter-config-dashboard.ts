@@ -69,6 +69,7 @@ export class MatterConfigDashboard extends LitElement {
     transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   @consume({ context: brandsAccessTokenContext, subscribe: true })
@@ -140,7 +141,7 @@ export class MatterConfigDashboard extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._localize("ui.panel.config.matter.panel.add_device")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-subpage>
     `;
   }

@@ -16,7 +16,7 @@ import type {
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-icon-button";
-import { apiContext } from "../../../../../data/context";
+import { apiContext, uiContext } from "../../../../../data/context";
 import type { ZHAGroup } from "../../../../../data/zha";
 import { fetchGroups } from "../../../../../data/zha";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
@@ -54,6 +54,10 @@ export class ZHAGroupsDashboard extends LitElement {
   @state() private _loadFailed = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -145,7 +149,7 @@ export class ZHAGroupsDashboard extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._localize("ui.panel.config.zha.groups.add_group")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass!, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
     `;
   }

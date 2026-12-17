@@ -2,6 +2,7 @@ import { mdiCheck, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../common/decorators/consume";
@@ -15,7 +16,7 @@ import type {
 import "../../../components/data-table/ha-data-table-icon";
 import "../../../components/ha-button";
 import "../../../components/ha-svg-icon";
-import { apiContext } from "../../../data/context";
+import { apiContext, uiContext } from "../../../data/context";
 import type { User } from "../../../data/user";
 import {
   computeUserBadges,
@@ -47,6 +48,10 @@ export class HaConfigUsers extends LitElement {
   @state() private _loadFailed = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
@@ -202,7 +207,7 @@ export class HaConfigUsers extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._localize("ui.panel.config.users.picker.add_user")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
     `;
   }

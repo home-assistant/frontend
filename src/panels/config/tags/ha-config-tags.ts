@@ -44,6 +44,7 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  uiContext,
 } from "../../../data/context";
 import type { Tag, TagScannedEvent, UpdateTagParams } from "../../../data/tag";
 import {
@@ -112,6 +113,10 @@ export class HaConfigTags extends LitElement {
     transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   private _unsubTagScanned?: Promise<UnsubscribeFunc>;
 
@@ -335,7 +340,7 @@ export class HaConfigTags extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._localize("ui.panel.config.tag.add_tag")}
         </ha-button>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"
