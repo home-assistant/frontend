@@ -35,6 +35,8 @@ interface Session {
   video: HTMLVideoElement;
   startTimer: number;
   paused: boolean;
+  // Candidates that arrived before the answer was applied.
+  earlyCandidates?: RTCIceCandidateInit[];
   fail: (reason: string) => void;
 }
 
@@ -123,6 +125,7 @@ const startSession = async (
     video,
     startTimer: window.setTimeout(() => fail("timeout"), START_TIMEOUT_MS),
     paused: false,
+    earlyCandidates: [],
     fail,
   };
   session = current;
@@ -176,6 +179,18 @@ const startSession = async (
   }
 };
 
+const addCandidate = (pc: RTCPeerConnection, candidate: RTCIceCandidateInit) =>
+  pc
+    // One of sdpMid and sdpMLineIndex is required, and the backend doesn't
+    // always send them. A rejected candidate is not fatal: a dead connection
+    // reports itself through its state.
+    .addIceCandidate(
+      candidate.sdpMid || candidate.sdpMLineIndex != null
+        ? candidate
+        : { ...candidate, sdpMid: "0" }
+    )
+    .catch(() => undefined);
+
 export const setupWebRtc = (onChange: () => void) => {
   onSessionChange = onChange;
   castContext.addCustomMessageListener(WEBRTC_NAMESPACE, (ev) => {
@@ -191,19 +206,17 @@ export const setupWebRtc = (onChange: () => void) => {
     if (msg.type === "answer") {
       current.pc
         .setRemoteDescription({ type: "answer", sdp: msg.answer })
+        .then(() => {
+          current.earlyCandidates?.forEach((c) => addCandidate(current.pc, c));
+          current.earlyCandidates = undefined;
+        })
         .catch((err) => current.fail(String(err)));
     } else if (msg.type === "candidate") {
-      const { candidate } = msg;
-      // One of sdpMid and sdpMLineIndex is required, and the backend doesn't
-      // always send them. A rejected candidate is not fatal: a dead connection
-      // reports itself through its state.
-      current.pc
-        .addIceCandidate(
-          candidate.sdpMid || candidate.sdpMLineIndex != null
-            ? candidate
-            : { ...candidate, sdpMid: "0" }
-        )
-        .catch(() => undefined);
+      if (current.earlyCandidates) {
+        current.earlyCandidates.push(msg.candidate);
+      } else {
+        addCandidate(current.pc, msg.candidate);
+      }
     } else if (msg.type === "pause" || msg.type === "play") {
       // The stream keeps flowing, so play resumes at the live frame. Core keeps
       // the player state itself.

@@ -25,18 +25,25 @@ vi.mock("../../cast/src/receiver/cast_context", () => ({
   castContext: h.castContext,
 }));
 
+const pcs: FakePeerConnection[] = [];
+
 class FakePeerConnection {
   close = vi.fn();
   addTransceiver = vi.fn();
   createOffer = async () => ({ sdp: "sdp" });
   setLocalDescription = async () => undefined;
+  setRemoteDescription = vi.fn(async () => undefined);
+  addIceCandidate = vi.fn(async () => undefined);
+  constructor() {
+    pcs.push(this);
+  }
 }
 
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const MIN = 60_000;
 
-const message = (type: string, session_id: string) =>
-  h.handlers.message({ senderId: "tv", data: { type, session_id } });
+const message = (type: string, session_id: string, extra = {}) =>
+  h.handlers.message({ senderId: "tv", data: { type, session_id, ...extra } });
 const start = async (id: string) => {
   message("start", id);
   await advance(0);
@@ -55,6 +62,7 @@ describe("media receiver", () => {
     vi.stubGlobal("MediaStream", vi.fn());
     document.body.innerHTML = "<cast-media-player></cast-media-player>";
     h.sent.length = 0;
+    pcs.length = 0;
     h.castContext.stop.mockClear();
     vi.resetModules();
     await import("../../cast/src/media/entrypoint");
@@ -145,5 +153,20 @@ describe("media receiver", () => {
     message("pause", "a");
     await advance(20 * MIN);
     expect(h.castContext.stop).toHaveBeenCalledOnce();
+  });
+
+  it("applies a candidate that arrives before the answer after it", async () => {
+    await start("a");
+    const { setRemoteDescription, addIceCandidate } = pcs[0];
+    message("candidate", "a", { candidate: { candidate: "c1", sdpMid: "0" } });
+    expect(addIceCandidate).not.toHaveBeenCalled();
+    message("answer", "a", { answer: "sdp" });
+    await advance(0);
+    expect(addIceCandidate).toHaveBeenCalledOnce();
+    expect(setRemoteDescription.mock.invocationCallOrder[0]).toBeLessThan(
+      addIceCandidate.mock.invocationCallOrder[0]
+    );
+    message("candidate", "a", { candidate: { candidate: "c2", sdpMid: "0" } });
+    expect(addIceCandidate).toHaveBeenCalledTimes(2);
   });
 });
