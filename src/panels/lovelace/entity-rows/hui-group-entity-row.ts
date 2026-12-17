@@ -11,7 +11,12 @@ import {
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/ha-entity-toggle";
-import { configContext, formattersContext } from "../../../data/context";
+import {
+  configContext,
+  entityStatesHubContext,
+  formattersContext,
+} from "../../../data/context";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type { HomeAssistantFormatters } from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
@@ -57,6 +62,9 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: HomeAssistantFormatters;
 
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
   @state()
   @consume({
     context: configContext,
@@ -65,14 +73,17 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
   })
   private _hassConfig?: HassConfig;
 
-  // Read by @consumeEntityStates: every group reachable from this one
+  // Read by @consumeEntityStates: resolve the full group graph in one pass
   protected get _nestedGroupIds(): string[] {
     const ids = new Set<string>();
     const visit = (memberIds: string[] | undefined) => {
       for (const id of memberIds ?? []) {
         if (computeDomain(id) === "group" && !ids.has(id)) {
           ids.add(id);
-          visit(this._nestedGroups?.[id]?.attributes.entity_id);
+          visit(
+            (this._hub?.get(id) ?? this._nestedGroups?.[id])?.attributes
+              .entity_id
+          );
         }
       }
     };
