@@ -450,6 +450,15 @@ describe("consumeEntityStates", () => {
     await el.updateComplete;
     expect(Object.keys(el.stateObjs!)).toEqual(["light.kitchen"]);
   });
+
+  it("returns an empty record for an empty ID list even before the hub is ready", async () => {
+    const { el } = await mountHub<TestConsumeEntityStates>(
+      "test-consume-entity-states"
+    );
+    el.entityIds = [];
+    await el.updateComplete;
+    expect(el.stateObjs).toEqual({});
+  });
 });
 
 describe("consumeStates", () => {

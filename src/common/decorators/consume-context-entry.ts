@@ -214,7 +214,7 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) =>
         : undefined;
     },
     (hub, ids, previous) => {
-      if (!ids || !hub.ready) {
+      if (!ids || (ids.length > 0 && !hub.ready)) {
         return undefined;
       }
       const result: Record<string, HassEntityState> = {};
