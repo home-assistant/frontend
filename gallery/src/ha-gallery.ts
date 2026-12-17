@@ -100,6 +100,7 @@ const galleryLocalize = (key: string) =>
   )[key] ?? key;
 
 const galleryConnection = {
+  haVersion: "2026.12.0",
   addEventListener() {
     // no-op
   },

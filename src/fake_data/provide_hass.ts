@@ -438,73 +438,75 @@ export const provideHass = (
     },
   } as any;
 
+  const mockConnection = {
+    // The map reads the URL of Home Assistant from here
+    options: { auth },
+    addEventListener: noop,
+    removeEventListener: noop,
+    sendMessage: (msg) => {
+      const callback = wsCommands[msg.type];
+
+      if (callback) {
+        callback(msg, hass());
+      } else {
+        // eslint-disable-next-line
+        console.error(`Unknown WS command: ${msg.type}`);
+      }
+    },
+    sendMessagePromise: async (msg) => {
+      let callback = wsCommands[msg.type];
+      if (!callback && lazyMatcher?.(msg.type)) {
+        await ensureLazyLoaded();
+        callback = wsCommands[msg.type];
+      }
+      return callback
+        ? callback(msg, hass())
+        : Promise.reject({
+            code: "command_not_mocked",
+            message: `WS Command ${msg.type} is not implemented in provide_hass.`,
+          });
+    },
+    subscribeMessage: async (onChange, msg) => {
+      let callback = wsCommands[msg.type];
+      if (!callback && lazyMatcher?.(msg.type)) {
+        await ensureLazyLoaded();
+        callback = wsCommands[msg.type];
+      }
+      return callback
+        ? callback(msg, hass(), onChange)
+        : Promise.reject({
+            code: "command_not_mocked",
+            message: `WS Command ${msg.type} is not implemented in provide_hass.`,
+          });
+    },
+    subscribeEvents: async (
+      // @ts-ignore
+      callback,
+      event
+    ) => {
+      if (!(event in eventListeners)) {
+        eventListeners[event] = [];
+      }
+      eventListeners[event].push(callback);
+      return () => {
+        eventListeners[event] = eventListeners[event].filter(
+          (cb) => cb !== callback
+        );
+      };
+    },
+    suspendReconnectUntil: noop,
+    suspend: noop,
+    ping: noop,
+    socket: {
+      readyState: WebSocket.OPEN,
+    },
+    haVersion: "2026.12.0",
+  } as any;
+
   const hassObj: MockHomeAssistant = {
     // Home Assistant properties
     auth,
-    connection: {
-      // The map reads the URL of Home Assistant from here
-      options: { auth },
-      addEventListener: noop,
-      removeEventListener: noop,
-      sendMessage: (msg) => {
-        const callback = wsCommands[msg.type];
-
-        if (callback) {
-          callback(msg, hass());
-        } else {
-          // eslint-disable-next-line
-          console.error(`Unknown WS command: ${msg.type}`);
-        }
-      },
-      sendMessagePromise: async (msg) => {
-        let callback = wsCommands[msg.type];
-        if (!callback && lazyMatcher?.(msg.type)) {
-          await ensureLazyLoaded();
-          callback = wsCommands[msg.type];
-        }
-        return callback
-          ? callback(msg, hass())
-          : Promise.reject({
-              code: "command_not_mocked",
-              message: `WS Command ${msg.type} is not implemented in provide_hass.`,
-            });
-      },
-      subscribeMessage: async (onChange, msg) => {
-        let callback = wsCommands[msg.type];
-        if (!callback && lazyMatcher?.(msg.type)) {
-          await ensureLazyLoaded();
-          callback = wsCommands[msg.type];
-        }
-        return callback
-          ? callback(msg, hass(), onChange)
-          : Promise.reject({
-              code: "command_not_mocked",
-              message: `WS Command ${msg.type} is not implemented in provide_hass.`,
-            });
-      },
-      subscribeEvents: async (
-        // @ts-ignore
-        callback,
-        event
-      ) => {
-        if (!(event in eventListeners)) {
-          eventListeners[event] = [];
-        }
-        eventListeners[event].push(callback);
-        return () => {
-          eventListeners[event] = eventListeners[event].filter(
-            (cb) => cb !== callback
-          );
-        };
-      },
-      suspendReconnectUntil: noop,
-      suspend: noop,
-      ping: noop,
-      socket: {
-        readyState: WebSocket.OPEN,
-      },
-      haVersion: "DEMO",
-    } as any,
+    connection: mockConnection,
     connected: true,
     states: {},
     config: demoConfig,
@@ -774,7 +776,7 @@ export const provideHass = (
     if (!entityStateSubscribers.size) {
       return;
     }
-    const storeStates = getEntityStatesStore(hassObj.connection).states;
+    const storeStates = getEntityStatesStore(mockConnection).states;
     let a: Record<string, ReturnType<typeof toCompressedState>> | undefined;
     let r: string[] | undefined;
     for (const [id, next] of Object.entries(nextStates)) {
@@ -804,9 +806,7 @@ export const provideHass = (
   if (provideContexts) {
     new ContextProvider(baseEl(), {
       context: entityStatesHubContext,
-      initialValue: new EntityStatesHub(
-        getEntityStatesStore(hassObj.connection)
-      ),
+      initialValue: new EntityStatesHub(getEntityStatesStore(mockConnection)),
     });
   }
 
