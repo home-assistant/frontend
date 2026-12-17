@@ -557,8 +557,10 @@ export class HaCardConditionEditor extends LitElement {
                       this._states,
                       this._entities,
                       this._formatters,
-                      // Read the times in the display time zone so the summary
-                      // shows them as entered
+                      // Dashboard time conditions compare their times with the
+                      // clock in the profile's time zone, so the summary must
+                      // show them unconverted. Use the time zone formatTime
+                      // displays in, so it converts nothing.
                       {
                         timeConditionTimeZone: resolveTimeZone(
                           this._i18n.locale.time_zone,
