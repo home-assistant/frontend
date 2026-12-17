@@ -26,7 +26,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { QueryParamsController } from "../../../../common/controllers/query-params-controller";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -161,12 +160,10 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -858,7 +855,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
     try {
       const [statisticIds, issues] = await Promise.all([
         getStatisticIds(this._api),
-        validateStatistics(this._api),
+        validateStatistics(this._api.callWS),
       ]);
 
       updateStatisticsIssues(this._api.callWS);
@@ -911,7 +908,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
       confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
       confirm: async () => {
-        await clearStatistics(this._api, deletableIds);
+        await clearStatistics(this._api.callWS, deletableIds);
         this._validateStatistics();
         this._dataTable.clearSelection();
       },

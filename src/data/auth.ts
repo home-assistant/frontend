@@ -112,12 +112,12 @@ export const redirectWithAuthCode = (
 };
 
 export const createAuthForUser = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   username: string,
   password: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/auth_provider/homeassistant/create",
     user_id: userId,
     username,
@@ -136,22 +136,22 @@ export const changePassword = (
   });
 
 export const adminChangePassword = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   password: string
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "config/auth_provider/homeassistant/admin_change_password",
     user_id: userId,
     password,
   });
 
 export const adminChangeUsername = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   userId: string,
   username: string
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "config/auth_provider/homeassistant/admin_change_username",
     user_id: userId,
     username,

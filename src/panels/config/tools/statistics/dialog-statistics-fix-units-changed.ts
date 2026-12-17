@@ -1,27 +1,55 @@
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/radio/ha-radio-group";
 import type { HaRadioGroup } from "../../../../components/radio/ha-radio-group";
 import "../../../../components/radio/ha-radio-option";
+import { apiContext, formattersContext } from "../../../../data/context";
 import {
   clearStatistics,
   getStatisticLabel,
   updateStatisticsMetadata,
 } from "../../../../data/recorder";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import type { DialogStatisticsUnitsChangedParams } from "./show-dialog-statistics-fix-units-changed";
 
 @customElement("dialog-statistics-fix-units-changed")
 export class DialogStatisticsFixUnitsChanged extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _params?: DialogStatisticsUnitsChangedParams;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consumeEntityStates({
+    entityIdPath: ["_params", "issue", "data", "statistic_id"],
+  })
+  private _stateObjs?: Record<string, HassEntityState>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _open = false;
 
@@ -52,18 +80,18 @@ export class DialogStatisticsFixUnitsChanged extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.title"
         )}
         @closed=${this._dialogClosed}
       >
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.info_text_1",
             {
               name: getStatisticLabel(
-                this.hass.states,
-                this.hass.formatEntityName,
+                this._stateObjs ?? {},
+                this._formatEntityName,
                 this._params.issue.data.statistic_id,
                 undefined
               ),
@@ -72,16 +100,16 @@ export class DialogStatisticsFixUnitsChanged extends LitElement {
               previous_unit: this._params.issue.data.metadata_unit,
             }
           )}<br />
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.info_text_2"
           )}<br />
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.info_text_3"
           )}
         </p>
 
         <ha-radio-group
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.how_to_fix"
           )}
           .value=${this._action}
@@ -89,13 +117,13 @@ export class DialogStatisticsFixUnitsChanged extends LitElement {
           @change=${this._handleActionChanged}
         >
           <ha-radio-option value="update" autofocus>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.update",
               this._params.issue.data
             )}
           </ha-radio-option>
           <ha-radio-option value="clear">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.panel.config.tools.tabs.statistics.fix_issue.units_changed.clear`
             )}
           </ha-radio-option>
@@ -107,10 +135,10 @@ export class DialogStatisticsFixUnitsChanged extends LitElement {
             slot="secondaryAction"
             @click=${this._cancel}
           >
-            ${this.hass.localize("ui.common.close")}
+            ${this._localize("ui.common.close")}
           </ha-button>
           <ha-button slot="primaryAction" @click=${this._fixIssue}>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.tools.tabs.statistics.fix_issue.fix"
             )}
           </ha-button>
@@ -131,10 +159,12 @@ export class DialogStatisticsFixUnitsChanged extends LitElement {
 
   private async _fixIssue(): Promise<void> {
     if (this._action === "clear") {
-      await clearStatistics(this.hass, [this._params!.issue.data.statistic_id]);
+      await clearStatistics(this._api.callWS, [
+        this._params!.issue.data.statistic_id,
+      ]);
     } else if (this._action === "update") {
       await updateStatisticsMetadata(
-        this.hass,
+        this._api.callWS,
         this._params!.issue.data.statistic_id,
         this._params!.issue.data.state_unit,
         this._params!.issue.data.state_unit_class

@@ -129,6 +129,8 @@ export type LovelaceConfigEditorActions = Record<
   LovelaceConfigEditorAction
 >;
 
+export type LovelaceConfigEditorElementType = "card" | "badge";
+
 export type LovelaceConfigEditorSchema =
   | { schema: readonly HaFormSchema[] }
   | { tabs: readonly LovelaceConfigEditorTab[] };
@@ -140,6 +142,7 @@ export interface LovelaceConfigEditor<
   configKeyOrder?: readonly string[];
   schemaDependencies?: readonly string[];
   assertConfig?(config: T): void;
+  normalizeConfig?(config: T, hass: HomeAssistant): T;
   configToData?(config: T): D;
   dataToConfig?(data: D): T;
   getSchema(
@@ -170,6 +173,7 @@ export interface LovelaceBadgeConstructor extends Constructor<LovelaceBadge> {
   getDefaultConfig?: () => Partial<LovelaceBadgeConfig>;
   getConfigElement?: () => LovelaceBadgeEditor;
   getConfigForm?: () => LovelaceConfigForm;
+  getConfigEditor?: () => LovelaceConfigEditor | Promise<LovelaceConfigEditor>;
 }
 
 export interface LovelaceHeaderFooterConstructor extends Constructor<LovelaceHeaderFooter> {

@@ -4,13 +4,11 @@ import { customElement, property } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import "../../layouts/hass-error-screen";
 import "../../layouts/hass-subpage";
-import type { HomeAssistant, PanelInfo } from "../../types";
+import type { PanelInfo } from "../../types";
 import { IFRAME_SANDBOX } from "../../util/iframe";
 
 @customElement("ha-panel-iframe")
 class HaPanelIframe extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) panel!: PanelInfo<{ url: string }>;
@@ -21,7 +19,6 @@ class HaPanelIframe extends LitElement {
     if (sanitizeUrl(this.panel.config.url) === "about:blank") {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           error="Unable to load iframes with this URL."
           rootnav
@@ -35,7 +32,6 @@ class HaPanelIframe extends LitElement {
     ) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .narrow=${this.narrow}
           error="Unable to load iframes that load websites over http:// if Home Assistant is served over https://."
           rootnav

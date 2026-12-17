@@ -9,9 +9,13 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { goBack, navigate } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { extractSearchParam } from "../../../common/url/search-params";
+import { apiContext } from "../../../data/context";
 import type { HassioAddonDetails } from "../../../data/hassio/addon";
 import { fetchHassioAddonInfo } from "../../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
@@ -25,14 +29,17 @@ import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistantApi, Route } from "../../../types";
 
 // Import app-view components
 import "./app-view/supervisor-app-router";
 
 @customElement("ha-config-app-dashboard")
 class HaConfigAppDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -91,7 +98,6 @@ class HaConfigAppDashboard extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .error=${this._error}
       ></hass-error-screen>`;
     }
@@ -137,7 +143,6 @@ class HaConfigAppDashboard extends LitElement {
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .route=${route}
         .tabs=${addonTabs}
         back-path=${this._fromStore ? "/config/apps/available" : "/config/apps"}
@@ -148,7 +153,6 @@ class HaConfigAppDashboard extends LitElement {
           html`<supervisor-app-router
             .route=${route}
             .narrow=${this.narrow}
-            .hass=${this.hass}
             .addon=${this._addon}
             .controlEnabled=${this._controlEnabled}
             @system-managed-take-control=${this._enableControl}
@@ -166,7 +170,7 @@ class HaConfigAppDashboard extends LitElement {
     }
 
     try {
-      this._addon = await fetchHassioAddonInfo(this.hass.callWS, slug);
+      this._addon = await fetchHassioAddonInfo(this._api.callWS, slug);
     } catch (err: any) {
       if (repositoryUrl) {
         try {
@@ -189,7 +193,7 @@ class HaConfigAppDashboard extends LitElement {
     slug: string,
     repositoryUrl: string
   ): Promise<void> {
-    const storeInfo = await fetchSupervisorStore(this.hass.callWS);
+    const storeInfo = await fetchSupervisorStore(this._api.callWS);
     if (storeInfo.repositories.some((repo) => repo.source === repositoryUrl)) {
       // Repository is already installed, addon just doesn't exist
       return;
@@ -197,25 +201,23 @@ class HaConfigAppDashboard extends LitElement {
 
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.config.apps.my.add_repository_title"
-        ),
-        text: this.hass.localize(
+        title: this._localize("ui.panel.config.apps.my.add_repository_title"),
+        text: this._localize(
           "ui.panel.config.apps.my.add_repository_description",
           { repository: repositoryUrl }
         ),
-        confirmText: this.hass.localize("ui.common.add"),
-        dismissText: this.hass.localize("ui.common.cancel"),
+        confirmText: this._localize("ui.common.add"),
+        dismissText: this._localize("ui.common.cancel"),
       }))
     ) {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.apps.my.error_repository_not_found"
       );
       return;
     }
 
-    await addStoreRepository(this.hass, repositoryUrl);
-    this._addon = await fetchHassioAddonInfo(this.hass.callWS, slug);
+    await addStoreRepository(this._api.callWS, repositoryUrl);
+    this._addon = await fetchHassioAddonInfo(this._api.callWS, slug);
   }
 
   private async _apiCalled(ev): Promise<void> {

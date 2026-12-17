@@ -1,10 +1,19 @@
 import { mdiChevronLeft, mdiChevronRight, mdiClose } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../../../../../data/context";
 import { updateDeviceRegistryEntry } from "../../../../../../data/device/device_registry";
 import type {
   QRProvisioningInformation,
@@ -30,7 +39,6 @@ import {
   zwaveTryParseDskFromQrCode,
   zwaveValidateDskAndEnterPin,
 } from "../../../../../../data/zwave_js";
-import type { HomeAssistant } from "../../../../../../types";
 import {
   backButtonStages,
   closeButtonStages,
@@ -77,7 +85,25 @@ interface ButtonParams {
 @customElement("dialog-zwave_js-add-node")
 class DialogZWaveJSAddNode extends LitElement {
   // #region variables
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => !!value?.auth?.external?.config.hasBarCodeScanner,
+  })
+  private _hasBarCodeScanner?: boolean;
 
   @state() private _open = false;
 
@@ -126,6 +152,8 @@ class DialogZWaveJSAddNode extends LitElement {
   private _newDeviceSubscription?: Promise<UnsubscribeFunc | undefined>;
 
   private _subscribedEntityRegistry?: UnsubscribeFunc;
+
+  private _pendingParams?: ZWaveJSAddNodeDialogParams;
 
   // #endregion
 
@@ -202,7 +230,7 @@ class DialogZWaveJSAddNode extends LitElement {
         break;
     }
 
-    return this.hass.localize(
+    return this._localize(
       `ui.panel.config.zwave_js.add_node.${titleTranslationKey}`
     );
   }
@@ -239,7 +267,7 @@ class DialogZWaveJSAddNode extends LitElement {
           ? html`<ha-icon-button
               slot="navigationIcon"
               @click=${this._handleCloseOrBack}
-              .label=${this.hass.localize("ui.common.close")}
+              .label=${this._localize("ui.common.close")}
               .path=${icon}
             ></ha-icon-button>`
           : nothing
@@ -273,10 +301,10 @@ class DialogZWaveJSAddNode extends LitElement {
       return html`
         <zwave-js-add-node-code-input
           .value=${this._codeInput}
-          .description=${this.hass.localize(
+          .description=${this._localize(
             "ui.panel.config.zwave_js.add_node.qr.manual.text"
           )}
-          .placeholder=${this.hass.localize(
+          .placeholder=${this._localize(
             "ui.panel.config.zwave_js.add_node.qr.manual.placeholder"
           )}
           @value-changed=${this._manualQrCodeInputChange}
@@ -313,7 +341,6 @@ class DialogZWaveJSAddNode extends LitElement {
 
     if (this._step === "configure_device") {
       return html`<zwave-js-add-node-configure-device
-        .hass=${this.hass}
         .deviceName=${this._device?.name ?? ""}
         .longRangeSupported=${
           !!this._device?.provisioningInfo?.supportedProtocols?.includes(
@@ -328,10 +355,10 @@ class DialogZWaveJSAddNode extends LitElement {
       return html`
         <zwave-js-add-node-code-input
           .value=${this._dskPin}
-          .description=${this.hass.localize(
+          .description=${this._localize(
             "ui.panel.config.zwave_js.add_node.validate_dsk_pin.text"
           )}
-          .placeholder=${this.hass.localize(
+          .placeholder=${this._localize(
             "ui.panel.config.zwave_js.add_node.validate_dsk_pin.placeholder"
           )}
           .referenceKey=${this._dsk!}
@@ -353,7 +380,7 @@ class DialogZWaveJSAddNode extends LitElement {
           .progress=${
             this._step === "interviewing" ? this._interviewProgress : undefined
           }
-          .description=${this.hass.localize(
+          .description=${this._localize(
             `ui.panel.config.zwave_js.add_node.${this._step !== "rename_device" ? "getting_device_information" : "saving_device"}`
           )}
         ></zwave-js-add-node-loading>
@@ -400,21 +427,21 @@ class DialogZWaveJSAddNode extends LitElement {
         [
           "qr_code_input",
           {
-            label: this.hass.localize("ui.common.next"),
+            label: this._localize("ui.common.next"),
             onClick: this._qrCodeScanned,
           },
         ],
         [
           "search_smart_start_device",
           {
-            label: this.hass.localize("ui.common.close"),
+            label: this._localize("ui.common.close"),
             onClick: this.closeDialog,
           },
         ],
         [
           "choose_security_strategy",
           {
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.zwave_js.add_node.select_method.search_device"
             ),
             onClick: this._searchDevicesWithStrategy,
@@ -423,7 +450,7 @@ class DialogZWaveJSAddNode extends LitElement {
         [
           "configure_device",
           {
-            label: this.hass.localize(
+            label: this._localize(
               this._device?.id
                 ? "ui.common.save"
                 : "ui.panel.config.zwave_js.add_node.configure_device.add_device"
@@ -435,7 +462,7 @@ class DialogZWaveJSAddNode extends LitElement {
           "validate_dsk_enter_pin",
           {
             disabled: !this._dskPin || this._dskPin.length !== 5,
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.zwave_js.add_node.configure_device.add_device"
             ),
             onClick: this._validateDskAndEnterPin,
@@ -444,7 +471,7 @@ class DialogZWaveJSAddNode extends LitElement {
         [
           "added_insecure",
           {
-            label: this.hass.localize(
+            label: this._localize(
               "ui.panel.config.zwave_js.add_node.added_insecure.view_device"
             ),
             onClick: this._navigateToDevice,
@@ -453,7 +480,7 @@ class DialogZWaveJSAddNode extends LitElement {
         [
           "grant_security_classes",
           {
-            label: this.hass.localize("ui.common.submit"),
+            label: this._localize("ui.common.submit"),
             onClick: this._grantSecurityClasses,
           },
         ],
@@ -484,7 +511,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
   private _showFirstStep() {
     if (this._supportsSmartStart) {
-      if (this.hass.auth.external?.config.hasBarCodeScanner) {
+      if (this._hasBarCodeScanner) {
         this._step = "qr_scan";
       } else {
         this._step = "select_method";
@@ -497,14 +524,8 @@ class DialogZWaveJSAddNode extends LitElement {
     }
   }
 
-  public async showDialog(params: ZWaveJSAddNodeDialogParams): Promise<void> {
+  public showDialog(params: ZWaveJSAddNodeDialogParams): void {
     window.addEventListener("beforeunload", this._onBeforeUnload);
-    this._subscribedEntityRegistry = subscribeEntityRegistry(
-      this.hass.connection,
-      (entities) => {
-        this._entities = entities;
-      }
-    );
 
     if (this._step) {
       // already started
@@ -513,17 +534,36 @@ class DialogZWaveJSAddNode extends LitElement {
     this._onStop = params?.onStop;
     this._entryId = params.entry_id;
     this._controllerSupportsLongRange = params.longRangeSupported;
+    this._pendingParams = params;
 
     this._step = "loading";
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (this._pendingParams && this._connection) {
+      const params = this._pendingParams;
+      this._pendingParams = undefined;
+      this._start(this._connection, params);
+    }
+  }
+
+  private async _start(
+    connection: Connection,
+    params: ZWaveJSAddNodeDialogParams
+  ): Promise<void> {
+    this._subscribedEntityRegistry = subscribeEntityRegistry(
+      connection,
+      (entities) => {
+        this._entities = entities;
+      }
+    );
 
     if (this._controllerSupportsLongRange === undefined) {
       try {
-        const zwaveNetwork = await fetchZwaveNetworkStatus(
-          this.hass.connection,
-          {
-            entry_id: this._entryId,
-          }
-        );
+        const zwaveNetwork = await fetchZwaveNetworkStatus(connection, {
+          entry_id: this._entryId!,
+        });
         this._controllerSupportsLongRange =
           zwaveNetwork?.controller?.supports_long_range ?? undefined;
       } catch (err) {
@@ -544,7 +584,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
     this._supportsSmartStart = (
       await zwaveSupportsFeature(
-        this.hass,
+        this._api.callWS,
         this._entryId!,
         ZWaveFeature.SmartStart
       )
@@ -596,7 +636,7 @@ class DialogZWaveJSAddNode extends LitElement {
         this._step = "select_method";
         break;
       case "qr_code_input":
-        if (this.hass.auth.external?.config.hasBarCodeScanner) {
+        if (this._hasBarCodeScanner) {
           this._step = "select_other_method";
           break;
         }
@@ -604,10 +644,7 @@ class DialogZWaveJSAddNode extends LitElement {
         break;
       case "search_devices":
         this._unsubscribeAddZwaveNode();
-        if (
-          this._supportsSmartStart &&
-          this.hass.auth.external?.config.hasBarCodeScanner
-        ) {
+        if (this._supportsSmartStart && this._hasBarCodeScanner) {
           this._step = "select_other_method";
           break;
         } else if (this._supportsSmartStart) {
@@ -668,7 +705,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
     const s2Device = qrProvisioningInformation || dsk;
     this._subscribedAddZwaveNode = subscribeAddZwaveNode(
-      this.hass,
+      this._connection!,
       this._entryId!,
       (message) => {
         switch (message.event) {
@@ -698,7 +735,7 @@ class DialogZWaveJSAddNode extends LitElement {
           case "grant security classes":
             if (this._inclusionStrategy === undefined) {
               zwaveGrantSecurityClasses(
-                this.hass,
+                this._api.callWS,
                 this._entryId!,
                 message.requested_grant.securityClasses,
                 message.requested_grant.clientSideAuth
@@ -740,7 +777,7 @@ class DialogZWaveJSAddNode extends LitElement {
     this._addNodeTimeoutHandle = window.setTimeout(
       () => {
         this._unsubscribeAddZwaveNode();
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.zwave_js.add_node.timeout_error",
           { minutes: INCLUSION_TIMEOUT_MINUTES }
         );
@@ -756,10 +793,9 @@ class DialogZWaveJSAddNode extends LitElement {
   private _getQrCodeValidationError = (qrCode: string): string | undefined =>
     this._validateQrCode(qrCode)
       ? undefined
-      : this.hass.localize(
-          "ui.panel.config.zwave_js.add_node.qr.invalid_code",
-          { code: qrCode }
-        );
+      : this._localize("ui.panel.config.zwave_js.add_node.qr.invalid_code", {
+          code: qrCode,
+        });
 
   private async _qrCodeScanned(ev?: CustomEvent): Promise<void> {
     let qrCodeString: string;
@@ -781,7 +817,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
       if (!this._validateQrCode(this._codeInput)) {
         this._step = "failed";
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.zwave_js.add_node.qr.invalid_code",
           { code: this._codeInput }
         );
@@ -795,7 +831,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
     this._qrProcessing = true;
     const dsk = await zwaveTryParseDskFromQrCode(
-      this.hass,
+      this._api.callWS,
       this._entryId!,
       qrCodeString
     );
@@ -816,7 +852,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
     try {
       provisioningInfo = await zwaveParseQrCode(
-        this.hass,
+        this._api.callWS,
         this._entryId!,
         qrCodeString
       );
@@ -830,7 +866,7 @@ class DialogZWaveJSAddNode extends LitElement {
     let deviceName = "";
     try {
       const device = await lookupZwaveDevice(
-        this.hass,
+        this._api.callWS,
         this._entryId!,
         provisioningInfo.manufacturerId,
         provisioningInfo.productType,
@@ -861,7 +897,7 @@ class DialogZWaveJSAddNode extends LitElement {
       this._inclusionStrategy = InclusionStrategy.Security_S2;
       this._startInclusion(provisioningInfo);
     } else {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.zwave_js.add_node.qr.unsupported_code",
         { code: qrCodeString }
       );
@@ -884,7 +920,7 @@ class DialogZWaveJSAddNode extends LitElement {
 
       try {
         const id = await provisionZwaveSmartStartNode(
-          this.hass,
+          this._api.callWS,
           this._entryId!,
           {
             ...this._device.provisioningInfo,
@@ -908,7 +944,7 @@ class DialogZWaveJSAddNode extends LitElement {
       const nameChanged = this._device.name !== this._deviceOptions?.name;
       if (nameChanged || this._deviceOptions?.area) {
         try {
-          await updateDeviceRegistryEntry(this.hass.callWS, this._device.id, {
+          await updateDeviceRegistryEntry(this._api.callWS, this._device.id, {
             name_by_user: this._deviceOptions!.name,
             area_id: this._deviceOptions!.area,
           });
@@ -919,7 +955,7 @@ class DialogZWaveJSAddNode extends LitElement {
             );
 
             const entityIdsMapping = await getAutomaticEntityIds(
-              this.hass.callWS,
+              this._api.callWS,
               entities.map((entity) => entity.entity_id)
             );
 
@@ -932,7 +968,7 @@ class DialogZWaveJSAddNode extends LitElement {
                 }
 
                 return updateEntityRegistryEntry(
-                  this.hass!.callWS,
+                  this._api.callWS,
                   entity.entity_id,
                   {
                     new_entity_id: newEntityId,
@@ -942,7 +978,7 @@ class DialogZWaveJSAddNode extends LitElement {
             );
           }
         } catch (_err: any) {
-          this._error = this.hass.localize(
+          this._error = this._localize(
             "ui.panel.config.zwave_js.add_node.configure_device.save_device_failed"
           );
           this._step = "failed";
@@ -980,7 +1016,7 @@ class DialogZWaveJSAddNode extends LitElement {
       return;
     }
     this._newDeviceSubscription = subscribeNewDevices(
-      this.hass,
+      this._connection!,
       this._entryId!,
       ({ event, device }) => {
         if (
@@ -1013,7 +1049,7 @@ class DialogZWaveJSAddNode extends LitElement {
     this._error = undefined;
     try {
       await zwaveValidateDskAndEnterPin(
-        this.hass,
+        this._api.callWS,
         this._entryId!,
         this._dskPin
       );
@@ -1028,7 +1064,7 @@ class DialogZWaveJSAddNode extends LitElement {
     this._error = undefined;
     try {
       await zwaveGrantSecurityClasses(
-        this.hass,
+        this._api.callWS,
         this._entryId!,
         this._securityClasses
       );
@@ -1055,7 +1091,7 @@ class DialogZWaveJSAddNode extends LitElement {
       this._subscribedAddZwaveNode = undefined;
 
       if (this._entryId) {
-        stopZwaveInclusion(this.hass, this._entryId);
+        stopZwaveInclusion(this._api.callWS, this._entryId);
         if (
           this._step &&
           [
@@ -1064,7 +1100,7 @@ class DialogZWaveJSAddNode extends LitElement {
             "grant_security_classes",
           ].includes(this._step)
         ) {
-          cancelSecureBootstrapS2(this.hass, this._entryId);
+          cancelSecureBootstrapS2(this._api.callWS, this._entryId);
         }
       }
     }
@@ -1098,6 +1134,7 @@ class DialogZWaveJSAddNode extends LitElement {
     window.removeEventListener("beforeunload", this._onBeforeUnload);
     this._unsubscribeAddZwaveNode();
     this._unsubscribeDialog();
+    this._pendingParams = undefined;
     this._open = false;
     this._entryId = undefined;
     this._step = undefined;
@@ -1115,7 +1152,11 @@ class DialogZWaveJSAddNode extends LitElement {
     if (this._step === "validate_dsk_enter_pin") {
       this._step = "loading";
       try {
-        await zwaveValidateDskAndEnterPin(this.hass, this._entryId!, false);
+        await zwaveValidateDskAndEnterPin(
+          this._api.callWS,
+          this._entryId!,
+          false
+        );
       } catch (err: any) {
         // ignore
         // eslint-disable-next-line no-console

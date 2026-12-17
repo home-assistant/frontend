@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeEntityPickerDisplay } from "../../../common/entity/compute_entity_name_display";
 import "../../../components/entity/ha-entity-picker";
@@ -37,9 +36,10 @@ export class HuiEntityEditor extends LitElement {
   @property({ attribute: "can-edit", type: Boolean }) public canEdit?;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiEntityEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEntityEditor, states) {
       const picked: HassEntityStates = {};
       for (const item of this.entities ?? []) {
         if (item?.entity && states?.[item.entity]) {

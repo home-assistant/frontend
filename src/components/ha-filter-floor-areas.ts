@@ -2,23 +2,26 @@ import type { ContextType } from "@lit/context";
 import { mdiFilterVariantRemove } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
-import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
-import { arrayWith, arrayWithout } from "../common/array/array-with";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { getDeviceAreaId } from "../common/entity/context/get_device_context";
 import {
   FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import type { HASSDomCurrentTargetEvent } from "../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { deepEqual } from "../common/util/deep-equal";
-import type { FloorAreasFilterValue } from "../data/data_table_filters";
+import type {
+  FloorAreasFilterValue,
+  ListFilterValue,
+} from "../data/data_table_filters";
 import { floorAreaLookups } from "../data/data_table_filters";
 import {
   apiContext,
@@ -33,11 +36,9 @@ import { getFloorAreaIds } from "../data/floor_registry";
 import type { RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
+import "./ha-filter-list";
 import "./ha-floor-area-tree";
 import "./ha-icon-button";
-import "./item/ha-list-item-option";
-import type { HaListBase } from "./list/ha-list-base";
-import "./list/ha-list-selectable";
 import "./input/ha-input-search";
 import type { HaInputSearch } from "./input/ha-input-search";
 
@@ -69,9 +70,10 @@ export class HaFilterFloorAreas extends LitElement {
   // Only a state being added or removed can change the state-only entities,
   // so plain state updates keep the previous set and don't rerender
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, Set<string>>({
-    transformer: function (this: HaFilterFloorAreas, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaFilterFloorAreas, states) {
       const ids = new Set(Object.keys(states));
       return deepEqual(ids, this._stateIds) ? this._stateIds : ids;
     },
@@ -100,15 +102,6 @@ export class HaFilterFloorAreas extends LitElement {
   @property({ type: Boolean, reflect: true }) public expanded = false;
 
   @state() private _filter = "";
-
-  @query("ha-list-selectable") private _patternList?: HaListBase;
-
-  @query("ha-input-search") private _searchInput?: HaInputSearch;
-
-  // The pattern row to focus once the value changes, as the focused match or
-  // pattern row is removed: the new pattern's row, or else the row that takes
-  // the removed one's place
-  private _refocus?: { text?: string; index: number };
 
   private _content = createRef<HTMLElement>();
 
@@ -150,34 +143,6 @@ export class HaFilterFloorAreas extends LitElement {
     }
   }
 
-  protected updated(properties: PropertyValues) {
-    super.updated(properties);
-
-    if (properties.has("value") && this._refocus) {
-      this._focusPatternRow(this._refocus);
-      this._refocus = undefined;
-    }
-  }
-
-  private async _focusPatternRow(target: { text?: string; index: number }) {
-    await this._patternList?.updateComplete;
-    // Focus moved on, like to the search, so leave it there
-    if (this.shadowRoot?.activeElement) {
-      return;
-    }
-    const rows = this._patternRows();
-    const byText = target.text
-      ? rows.findIndex((row) => !row.match && row.text === target.text)
-      : -1;
-    const index =
-      byText !== -1 ? byText : Math.min(target.index, rows.length - 1);
-    if (this._patternList && index >= 0) {
-      this._patternList.focusItemAtIndex(index);
-    } else {
-      this._searchInput?.focus();
-    }
-  }
-
   protected render() {
     const count =
       (this.value?.areas?.length || 0) +
@@ -213,26 +178,28 @@ export class HaFilterFloorAreas extends LitElement {
           ? html`
               <div class="content" ${ref(this._content)}>
                 ${
-                  this._filter ||
-                  this.allowPatterns ||
-                  Object.keys(this._floorsReg).length +
-                    Object.keys(this._areasReg).length >
-                    FILTER_SEARCH_MIN_OPTIONS
-                    ? html`<ha-input-search
-                        appearance="outlined"
-                        .value=${this._filter}
-                        .hint=${
-                          this.allowPatterns
-                            ? this._i18n.localize(
-                                "ui.components.subpage-data-table.pattern_helper"
-                              )
-                            : undefined
-                        }
-                        @input=${this._handleSearchChange}
-                      ></ha-input-search>`
-                    : nothing
+                  this.allowPatterns
+                    ? html`<ha-filter-list
+                        allow-patterns
+                        .value=${this._patternValue(this.value?.patterns)}
+                        .label=${this._i18n.localize(
+                          "ui.panel.config.areas.caption"
+                        )}
+                        .search=${this._filter}
+                        @filter-list-search-changed=${this._searchChanged}
+                        @filter-list-value-changed=${this._patternsChanged}
+                      ></ha-filter-list>`
+                    : this._filter ||
+                        Object.keys(this._floorsReg).length +
+                          Object.keys(this._areasReg).length >
+                          FILTER_SEARCH_MIN_OPTIONS
+                      ? html`<ha-input-search
+                          appearance="outlined"
+                          .value=${this._filter}
+                          @input=${this._handleSearchChange}
+                        ></ha-input-search>`
+                      : nothing
                 }
-                ${this.allowPatterns ? this._renderPatterns() : nothing}
                 <ha-floor-area-tree
                   no-area
                   .value=${this.value}
@@ -248,84 +215,18 @@ export class HaFilterFloorAreas extends LitElement {
     `;
   }
 
-  // The same match option and pattern options as ha-filter-list
-  private _renderPatterns() {
-    const rows = this._patternRows();
+  // The list only holds the match and pattern options, so its value only
+  // holds the patterns
+  private _patternValue = memoizeOne(
+    (patterns: string[] | undefined): ListFilterValue => ({ patterns })
+  );
 
-    return rows.length
-      ? html`<ha-list-selectable
-          multi
-          aria-label=${this._i18n.localize("ui.panel.config.areas.caption")}
-          @ha-list-item-selected=${this._patternToggled}
-          @ha-list-item-deselected=${this._patternToggled}
-        >
-          ${repeat(
-            rows,
-            (row) => (row.match ? "match" : `pattern:${row.text}`),
-            (row) =>
-              html`<ha-list-item-option
-                appearance="checkbox"
-                selection-position="end"
-                .value=${row.text}
-                .selected=${!row.match}
-              >
-                <span slot="headline"
-                  >${
-                    row.match
-                      ? this._i18n.localize(
-                          "ui.components.subpage-data-table.match_pattern",
-                          { pattern: row.text }
-                        )
-                      : row.text
-                  }</span
-                >
-              </ha-list-item-option>`
-          )}
-        </ha-list-selectable>`
-      : nothing;
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._filter = ev.detail.search;
   }
 
-  private _patternRows(): { text: string; match: boolean }[] {
-    const text = this._filter.trim();
-    const patterns = this.value?.patterns ?? [];
-
-    return [
-      ...(text && !patterns.includes(text) ? [{ text, match: true }] : []),
-      ...patterns.map((pattern) => ({ text: pattern, match: false })),
-    ];
-  }
-
-  private _patternToggled(ev: CustomEvent<number>) {
-    const row = this._patternRows()[ev.detail];
-
-    if (!row) {
-      return;
-    }
-
-    const value = this.value ?? {};
-
-    if (
-      (!row.match || ev.type === "ha-list-item-selected") &&
-      this._patternList?.matches(":focus-within")
-    ) {
-      this._refocus = {
-        text: row.match ? row.text : undefined,
-        index: ev.detail,
-      };
-    }
-
-    if (row.match) {
-      if (ev.type !== "ha-list-item-selected") {
-        return;
-      }
-
-      this.value = { ...value, patterns: arrayWith(value.patterns, row.text) };
-      this._filter = "";
-
-      return;
-    }
-
-    this.value = { ...value, patterns: arrayWithout(value.patterns, row.text) };
+  private _patternsChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    this.value = { ...this.value, patterns: ev.detail.value.patterns };
   }
 
   private _treeChanged(ev: CustomEvent<{ value: FloorAreasFilterValue }>) {
@@ -472,6 +373,10 @@ export class HaFilterFloorAreas extends LitElement {
       css`
         ha-floor-area-tree {
           flex: 1;
+        }
+        /* Only the search and pattern options, so the tree gets the room */
+        ha-filter-list {
+          flex: none;
         }
         ha-input-search {
           display: block;

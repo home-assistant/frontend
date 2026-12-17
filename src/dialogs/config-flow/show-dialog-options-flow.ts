@@ -30,29 +30,40 @@ export const showOptionsFlowDialog = (
     {
       flowType: "options_flow",
       showDevices: false,
-      createFlow: async (hass, handler) => {
+      createFlow: async (
+        callApi,
+        loadBackendTranslation,
+        loadFragmentTranslation,
+        handler
+      ) => {
         const [step] = await Promise.all([
-          createOptionsFlow(hass, handler),
-          hass.loadFragmentTranslation("config"),
-          hass.loadBackendTranslation("options", configEntry.domain),
-          hass.loadBackendTranslation("selector", configEntry.domain),
+          createOptionsFlow(callApi, handler),
+          loadFragmentTranslation("config"),
+          loadBackendTranslation("options", configEntry.domain),
+          loadBackendTranslation("selector", configEntry.domain),
         ]);
         return step;
       },
-      fetchFlow: async (hass, flowId) => {
+      fetchFlow: async (
+        callApi,
+        loadBackendTranslation,
+        loadFragmentTranslation,
+        flowId
+      ) => {
         const [step] = await Promise.all([
-          fetchOptionsFlow(hass, flowId),
-          hass.loadFragmentTranslation("config"),
-          hass.loadBackendTranslation("options", configEntry.domain),
-          hass.loadBackendTranslation("selector", configEntry.domain),
+          fetchOptionsFlow(callApi, flowId),
+          loadFragmentTranslation("config"),
+          loadBackendTranslation("options", configEntry.domain),
+          loadBackendTranslation("selector", configEntry.domain),
         ]);
         return step;
       },
-      handleFlowStep: handleOptionsFlowStep,
+      handleFlowStep: (callApi, _loadBackendTranslation, flowId, data) =>
+        handleOptionsFlowStep(callApi, flowId, data),
       deleteFlow: deleteOptionsFlow,
 
-      renderAbortDescription(hass, step) {
-        const description = hass.localize(
+      renderAbortDescription(localize, step) {
+        const description = localize(
           `component.${step.translation_domain || configEntry.domain}.options.abort.${step.reason}`,
           step.description_placeholders
         );
@@ -68,17 +79,17 @@ export const showOptionsFlowDialog = (
           : step.reason;
       },
 
-      renderShowFormStepHeader(hass, step) {
+      renderShowFormStepHeader(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.title`,
             step.description_placeholders
-          ) || hass.localize(`ui.dialogs.options_flow.form.header`)
+          ) || localize(`ui.dialogs.options_flow.form.header`)
         );
       },
 
-      renderShowFormStepDescription(hass, step) {
-        const description = hass.localize(
+      renderShowFormStepDescription(localize, step) {
+        const description = localize(
           `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.description`,
           step.description_placeholders
         );
@@ -93,10 +104,10 @@ export const showOptionsFlowDialog = (
           : "";
       },
 
-      renderShowFormStepFieldLabel(hass, step, field, options) {
+      renderShowFormStepFieldLabel(localize, step, field, options) {
         if (field.type === "expandable") {
           return (
-            hass.localize(
+            localize(
               `component.${configEntry.domain}.options.step.${step.step_id}.sections.${field.name}.name`,
               step.description_placeholders
             ) || field.name
@@ -106,16 +117,16 @@ export const showOptionsFlowDialog = (
         const prefix = options?.path?.[0] ? `sections.${options.path[0]}.` : "";
 
         return (
-          hass.localize(
+          localize(
             `component.${configEntry.domain}.options.step.${step.step_id}.${prefix}data.${field.name}`,
             step.description_placeholders
           ) || field.name
         );
       },
 
-      renderShowFormStepFieldHelper(hass, step, field, options) {
+      renderShowFormStepFieldHelper(localize, step, field, options) {
         if (field.type === "expandable") {
-          return hass.localize(
+          return localize(
             `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.sections.${field.name}.description`,
             step.description_placeholders
           );
@@ -123,7 +134,7 @@ export const showOptionsFlowDialog = (
 
         const prefix = options?.path?.[0] ? `sections.${options.path[0]}.` : "";
 
-        const description = hass.localize(
+        const description = localize(
           `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.${prefix}data_description.${field.name}`,
           step.description_placeholders
         );
@@ -132,28 +143,28 @@ export const showOptionsFlowDialog = (
           : "";
       },
 
-      renderShowFormStepFieldError(hass, step, error) {
+      renderShowFormStepFieldError(localize, step, error) {
         return (
-          hass.localize(
+          localize(
             `component.${step.translation_domain || configEntry.domain}.options.error.${error}`,
             step.description_placeholders
           ) || error
         );
       },
 
-      renderShowFormStepFieldLocalizeValue(hass, _step, key, values) {
-        return hass.localize(
+      renderShowFormStepFieldLocalizeValue(localize, _step, key, values) {
+        return localize(
           `component.${configEntry.domain}.selector.${key}`,
           values
         );
       },
 
-      renderShowFormStepSubmitButton(hass, step) {
+      renderShowFormStepSubmitButton(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${configEntry.domain}.options.step.${step.step_id}.submit`
           ) ||
-          hass.localize(
+          localize(
             `ui.panel.config.integrations.config_flow.${
               step.last_step === false ? "next" : "submit"
             }`
@@ -161,30 +172,30 @@ export const showOptionsFlowDialog = (
         );
       },
 
-      renderExternalStepHeader(_hass, _step) {
+      renderExternalStepHeader(_localize, _step) {
         return "";
       },
 
-      renderExternalStepDescription(_hass, _step) {
+      renderExternalStepDescription(_localize, _step) {
         return "";
       },
 
-      renderCreateEntryDescription(hass, _step) {
+      renderCreateEntryDescription(localize, _step) {
         return html`
-          <p>${hass.localize(`ui.dialogs.options_flow.success.description`)}</p>
+          <p>${localize(`ui.dialogs.options_flow.success.description`)}</p>
         `;
       },
 
-      renderShowFormProgressHeader(hass, step) {
+      renderShowFormProgressHeader(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${configEntry.domain}.options.step.${step.step_id}.title`
-          ) || hass.localize(`component.${configEntry.domain}.title`)
+          ) || localize(`component.${configEntry.domain}.title`)
         );
       },
 
-      renderShowFormProgressDescription(hass, step) {
-        const description = hass.localize(
+      renderShowFormProgressDescription(localize, step) {
+        const description = localize(
           `component.${step.translation_domain || configEntry.domain}.options.progress.${step.progress_action}`,
           step.description_placeholders
         );
@@ -199,16 +210,16 @@ export const showOptionsFlowDialog = (
           : "";
       },
 
-      renderMenuHeader(hass, step) {
+      renderMenuHeader(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${configEntry.domain}.options.step.${step.step_id}.title`
-          ) || hass.localize(`component.${configEntry.domain}.title`)
+          ) || localize(`component.${configEntry.domain}.title`)
         );
       },
 
-      renderMenuDescription(hass, step) {
-        const description = hass.localize(
+      renderMenuDescription(localize, step) {
+        const description = localize(
           `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.description`,
           step.description_placeholders
         );
@@ -223,26 +234,26 @@ export const showOptionsFlowDialog = (
           : "";
       },
 
-      renderMenuOption(hass, step, option) {
-        return hass.localize(
+      renderMenuOption(localize, step, option) {
+        return localize(
           `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.menu_options.${option}`,
           step.description_placeholders
         );
       },
 
-      renderMenuOptionDescription(hass, step, option) {
-        return hass.localize(
+      renderMenuOptionDescription(localize, step, option) {
+        return localize(
           `component.${step.translation_domain || configEntry.domain}.options.step.${step.step_id}.menu_option_descriptions.${option}`,
           step.description_placeholders
         );
       },
 
-      renderLoadingDescription(hass, reason) {
+      renderLoadingDescription(localize, reason) {
         return (
-          hass.localize(`component.${configEntry.domain}.options.loading`) ||
+          localize(`component.${configEntry.domain}.options.loading`) ||
           (reason === "loading_flow" || reason === "loading_step"
-            ? hass.localize(`ui.dialogs.options_flow.loading.${reason}`, {
-                integration: domainToName(hass.localize, configEntry.domain),
+            ? localize(`ui.dialogs.options_flow.loading.${reason}`, {
+                integration: domainToName(localize, configEntry.domain),
               })
             : "")
         );

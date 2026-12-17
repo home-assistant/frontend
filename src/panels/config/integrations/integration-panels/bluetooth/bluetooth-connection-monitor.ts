@@ -1,11 +1,12 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
 import { storage } from "../../../../../common/decorators/storage";
-import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { extractSearchParamsObject } from "../../../../../common/url/search-params";
 import type { DataTableColumnContainer } from "../../../../../components/data-table/ha-data-table";
 
@@ -20,6 +21,8 @@ import {
   subscribeBluetoothConnectionAllocations,
   subscribeBluetoothScannersDetails,
 } from "../../../../../data/bluetooth";
+import { ConnectionSubscriptionController } from "../../../../../data/connection-subscription-controller";
+import { areasContext, devicesContext } from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
@@ -28,7 +31,15 @@ import type { HomeAssistant, Route } from "../../../../../types";
 
 @customElement("bluetooth-connection-monitor")
 export class BluetoothConnectionMonitorPanel extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: HomeAssistant["devices"];
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas?: HomeAssistant["areas"];
 
   @property({ attribute: false }) public route!: Route;
 
@@ -64,58 +75,30 @@ export class BluetoothConnectionMonitorPanel extends LitElement {
   })
   private _activeCollapsed: string[] = [];
 
-  private _unsubConnectionAllocations?: (() => Promise<void>) | undefined;
-
-  private _unsubScanners?: UnsubscribeFunc;
-
-  private _unsub_advertisements?: UnsubscribeFunc;
-
   @state() private _connectionAllocationData: Record<
     string,
     BluetoothAllocationsData
   > = {};
 
-  public connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hass) {
-      this._unsubScanners = subscribeBluetoothScannersDetails(
-        this.hass.connection,
-        (scanners) => {
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothScannersDetails(connection, (scanners) => {
           this._scanners = scanners;
-        }
-      );
-      this._unsub_advertisements = subscribeBluetoothAdvertisements(
-        this.hass.connection,
-        (data) => {
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothAdvertisements(connection, (data) => {
           for (const device of data) {
             this._addressNames[device.address] = device.name;
           }
-        }
-      );
-      const devices = Object.values(this.hass.devices);
-      const bluetoothDevices = devices.filter((device) =>
-        device.connections.find((connection) => connection[0] === "bluetooth")
-      );
-      this._sourceDevices = Object.fromEntries(
-        bluetoothDevices.map((device) => {
-          const connection = device.connections.find(
-            (c) => c[0] === "bluetooth"
-          )!;
-          return [connection[1], device];
-        })
-      );
-      this._subscribeBluetoothConnectionAllocations();
-    }
-  }
-
-  private async _subscribeBluetoothConnectionAllocations(): Promise<void> {
-    if (this._unsubConnectionAllocations) {
-      return;
-    }
-    this._unsubConnectionAllocations =
-      await subscribeBluetoothConnectionAllocations(
-        this.hass.connection,
-        (data) => {
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothConnectionAllocations(connection, (data) => {
           for (const allocation of data) {
             this._connectionAllocationData[allocation.source] = allocation;
           }
@@ -131,28 +114,27 @@ export class BluetoothConnectionMonitorPanel extends LitElement {
             }
           }
           this._data = newData;
-        }
-      );
+        }),
+    });
   }
 
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this._unsub_advertisements) {
-      this._unsub_advertisements();
-      this._unsub_advertisements = undefined;
-    }
-    if (this._unsubConnectionAllocations) {
-      this._unsubConnectionAllocations();
-      this._unsubConnectionAllocations = undefined;
-    }
-    if (this._unsubScanners) {
-      this._unsubScanners();
-      this._unsubScanners = undefined;
-    }
-  }
-
-  protected willUpdate(changedProps: PropertyValues<this>) {
+  protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
+
+    if (changedProps.has("_devices")) {
+      const bluetoothDevices = Object.values(this._devices ?? {}).filter(
+        (device) =>
+          device.connections.find((connection) => connection[0] === "bluetooth")
+      );
+      this._sourceDevices = Object.fromEntries(
+        bluetoothDevices.map((device) => {
+          const connection = device.connections.find(
+            (c) => c[0] === "bluetooth"
+          )!;
+          return [connection[1], device];
+        })
+      );
+    }
 
     if (this.hasUpdated) {
       return;
@@ -220,7 +202,7 @@ export class BluetoothConnectionMonitorPanel extends LitElement {
         scanner?.name ||
         row.source;
       const areaName = scannerDevice?.area_id
-        ? this.hass.areas[scannerDevice.area_id]?.name
+        ? this._areas?.[scannerDevice.area_id]?.name
         : undefined;
       return {
         ...row,
@@ -236,16 +218,15 @@ export class BluetoothConnectionMonitorPanel extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .tabs=${this._tabs}
         back-path="/config/bluetooth/dashboard"
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._localize)}
         .data=${this._dataWithNamedSourceAndIds(this._data)}
         .initialGroupColumn=${this._tableSettings.grouping}
         .initialCollapsedGroups=${this._activeCollapsed}
-        .noDataText=${this.hass.localize(
+        .noDataText=${this._localize(
           "ui.panel.config.bluetooth.no_connections"
         )}
         @grouping-changed=${this._tableSettings.groupingChanged}

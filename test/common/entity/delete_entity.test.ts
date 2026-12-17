@@ -14,7 +14,15 @@ describe("isDeletableEntity", () => {
     const hass = {
       states: { "light.test": { attributes: { restored: true } } },
     } as unknown as HomeAssistant;
-    const result = isDeletableEntity(hass, "light.test", [], [], [], []);
+    const result = isDeletableEntity(
+      hass.states,
+      hass.config,
+      "light.test",
+      [],
+      [],
+      [],
+      []
+    );
     expect(result).toBe(true);
   });
 
@@ -26,7 +34,8 @@ describe("isDeletableEntity", () => {
       { entity_id: "light.test" },
     ] as EntityRegistryEntry[];
     const result = isDeletableEntity(
-      hass,
+      hass.states,
+      hass.config,
       "light.test",
       [],
       entityRegistry,
@@ -46,7 +55,8 @@ describe("isDeletableEntity", () => {
     ] as EntityRegistryEntry[];
     const fetchedHelpers = [{ id: "123" }] as Helper[];
     const result = isDeletableEntity(
-      hass,
+      hass.states,
+      hass.config,
       "input_boolean.test",
       [],
       entityRegistry,
@@ -64,7 +74,8 @@ describe("isDeletableEntity", () => {
       { entity_id: "light.test" },
     ] as EntityRegistryEntry[];
     const result = isDeletableEntity(
-      hass,
+      hass.states,
+      hass.config,
       "light.test",
       [],
       entityRegistry,
@@ -88,7 +99,8 @@ describe("isDeletableEntity", () => {
       { domain: "light", integration_type: "helper" },
     ] as IntegrationManifest[];
     const result = isDeletableEntity(
-      hass,
+      hass.states,
+      hass.config,
       "light.test",
       manifests,
       entityRegistry,
@@ -109,7 +121,16 @@ describe("deleteEntity", () => {
     const entityRegistry = [
       { entity_id: "light.test" },
     ] as EntityRegistryEntry[];
-    deleteEntity(hass, "light.test", [], entityRegistry, [], []);
+    deleteEntity(
+      hass,
+      hass.states,
+      hass.config,
+      "light.test",
+      [],
+      entityRegistry,
+      [],
+      []
+    );
     expect(removeEntityRegistryEntry).toHaveBeenCalledWith({
       type: "config/entity_registry/remove",
       entity_id: "light.test",
@@ -133,6 +154,8 @@ describe("deleteEntity", () => {
     ] as IntegrationManifest[];
     deleteEntity(
       hass,
+      hass.states,
+      hass.config,
       "light.test",
       manifests,
       entityRegistry,
@@ -155,6 +178,8 @@ describe("deleteEntity", () => {
     const fetchedHelpers = [{ id: "123" }] as Helper[];
     deleteEntity(
       hass,
+      hass.states,
+      hass.config,
       "input_boolean.test",
       [],
       entityRegistry,
@@ -180,6 +205,8 @@ describe("deleteEntity", () => {
     const fetchedHelpers = [{ id: "123" }] as Helper[];
     deleteEntity(
       hass,
+      hass.states,
+      hass.config,
       "input_boolean.test",
       [],
       entityRegistry,

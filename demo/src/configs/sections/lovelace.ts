@@ -102,7 +102,7 @@ export const demoLovelaceSections: DemoConfig["lovelace"] = (localize) => ({
                 {
                   type: "entity",
                   entity: "binary_sensor.kitchen_motion",
-                  show_state: false,
+                  content: [],
                   color: "blue",
                 },
               ],
@@ -243,7 +243,7 @@ export const demoLovelaceSections: DemoConfig["lovelace"] = (localize) => ({
                   type: "entity",
                   entity: "switch.in_meeting",
                   state: "on",
-                  state_content: "name",
+                  content: [{ type: "name", name: "entity" }],
                   visibility: [
                     {
                       condition: "state",

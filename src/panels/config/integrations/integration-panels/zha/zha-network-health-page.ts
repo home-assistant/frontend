@@ -168,7 +168,7 @@ class ZHANetworkHealthPage extends LitElement {
   }
 
   private async _loadDevices(): Promise<void> {
-    const devices = await fetchDevices(this._api);
+    const devices = await fetchDevices(this._api.callWS);
     this._devices = devices;
     this._entityIds = devices.flatMap((device) =>
       device.entities

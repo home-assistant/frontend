@@ -2,7 +2,7 @@ import { mdiHelpCircleOutline } from "@mdi/js";
 import { load, YAML11_SCHEMA } from "js-yaml";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, queryAll } from "lit/decorators";
+import { customElement, query, queryAll, state } from "lit/decorators";
 import {
   any,
   array,
@@ -13,12 +13,13 @@ import {
   optional,
   string,
 } from "superstruct";
-import type { HomeAssistant } from "../../../types";
 import { ensureArray } from "../../../common/array/ensure-array";
+import { consume } from "../../../common/decorators/consume";
 import { canOverrideAlphanumericInput } from "../../../common/dom/can-override-input";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-markdown";
+import { configContext } from "../../../data/context";
 import type {
   Action,
   Fields,
@@ -30,7 +31,7 @@ import {
   MODES,
   normalizeScriptConfig,
 } from "../../../data/script";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showEditorToast } from "../automation/editor-toast";
 import "../automation/action/ha-automation-action";
 import type HaAutomationAction from "../automation/action/ha-automation-action";
@@ -58,7 +59,13 @@ const scriptConfigStruct = object({
 export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   @query("ha-script-fields")
   private _scriptFields?: HaScriptFields;
@@ -76,7 +83,7 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
       value: {
         ...this.config,
         fields: {
-          [this.hass.localize("ui.panel.config.script.editor.field.field") ||
+          [this._i18n.localize("ui.panel.config.script.editor.field.field") ||
           "field"]: {
             selector: {
               text: null,
@@ -112,17 +119,17 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
       this.config.fields
         ? html`<div class="header">
               <h2 id="fields-heading" class="name">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.script.editor.field.fields"
                 )}
               </h2>
               <ha-icon-button
                 .path=${mdiHelpCircleOutline}
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.panel.config.script.editor.field.link_help_fields"
                 )}
-                href=${documentationUrl(
-                  this.hass,
+                href=${documentationUrlForVersion(
+                  this._haVersion ?? "",
                   "/integrations/script/#fields"
                 )}
                 target="_blank"
@@ -136,7 +143,6 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
               .fields=${this.config.fields}
               .highlightedFields=${this.pastedConfig?.fields}
               @value-changed=${this._fieldsChanged}
-              .hass=${this.hass}
               .disabled=${this.disabled}
               .narrow=${this.narrow}
               @open-sidebar=${this.openSidebar}
@@ -148,7 +154,7 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
 
     <div class="header">
       <h2 id="sequence-heading" class="name">
-        ${this.hass.localize("ui.panel.config.script.editor.sequence")}
+        ${this._i18n.localize("ui.panel.config.script.editor.sequence")}
       </h2>
     </div>
 
@@ -207,7 +213,7 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
       loaded = load(paste, { schema: YAML11_SCHEMA });
     } catch (_err: any) {
       showEditorToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.config.script.editor.paste_invalid_config"
         ),
         duration: 4000,
@@ -258,7 +264,7 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
       assert(normalized, scriptConfigStruct);
     } catch (_err: any) {
       showEditorToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.config.script.editor.paste_invalid_config"
         ),
         duration: 4000,
@@ -346,12 +352,12 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
   protected showPastedToastWithUndo() {
     showEditorToast(this, {
       id: PASTED_CONFIG_TOAST_ID,
-      message: this.hass.localize(
+      message: this._i18n.localize(
         "ui.panel.config.script.editor.paste_toast_message"
       ),
       duration: 4000,
       action: {
-        text: this.hass.localize("ui.common.undo"),
+        text: this._i18n.localize("ui.common.undo"),
         action: () => {
           fireEvent(this, "undo-change");
 

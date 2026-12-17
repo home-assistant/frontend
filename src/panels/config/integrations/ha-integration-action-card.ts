@@ -1,19 +1,24 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../data/context";
 import {
   domainToName,
   type IntegrationManifest,
 } from "../../../data/integration";
-import type { HomeAssistant } from "../../../types";
 import "../../../components/ha-card";
 import { brandsUrl } from "../../../util/brands-url";
 import { haStyle } from "../../../resources/styles";
 
 @customElement("ha-integration-action-card")
 export class HaIntegrationActionCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property() public banner!: string;
 
   @property({ attribute: false }) public localizedDomainName?: string;
@@ -24,11 +29,36 @@ export class HaIntegrationActionCard extends LitElement {
 
   @property({ attribute: false }) public manifest?: IntegrationManifest;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
   protected render(): TemplateResult {
     const integrationName =
       this.localizedDomainName && this.localizedDomainName !== this.domain
         ? this.localizedDomainName
-        : domainToName(this.hass.localize, this.domain, this.manifest);
+        : domainToName(this._localize, this.domain, this.manifest);
     return html`
       <ha-card outlined>
         <div class="card-content">
@@ -38,9 +68,9 @@ export class HaIntegrationActionCard extends LitElement {
               {
                 domain: this.domain,
                 type: "icon",
-                darkOptimized: this.hass.themes?.darkMode,
+                darkOptimized: this._darkMode,
               },
-              this.hass.auth.data.hassUrl
+              this._hassUrl
             )}
             crossorigin="anonymous"
             referrerpolicy="no-referrer"

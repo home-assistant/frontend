@@ -12,8 +12,10 @@ export interface WebhookError {
   message: string;
 }
 
-export const fetchWebhooks = (hass: HomeAssistant): Promise<Webhook[]> =>
-  hass.callWS({
+export const fetchWebhooks = (
+  callWS: HomeAssistant["callWS"]
+): Promise<Webhook[]> =>
+  callWS({
     type: "webhook/list",
   });
 

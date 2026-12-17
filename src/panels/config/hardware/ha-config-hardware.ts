@@ -1,12 +1,16 @@
 import { mdiFormatListBulletedType, mdiMemory } from "@mdi/js";
 import { customElement, property } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { configContext } from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import type { HomeAssistant } from "../../../types";
 
-export const hardwareTabs = (hass: HomeAssistant): PageNavigation[] => {
+export const hardwareTabs = (
+  hassConfig: HomeAssistant["config"]
+): PageNavigation[] => {
   const tabs: PageNavigation[] = [
     {
       path: "/config/hardware/overview",
@@ -15,7 +19,7 @@ export const hardwareTabs = (hass: HomeAssistant): PageNavigation[] => {
     },
   ];
 
-  if (isComponentLoaded(hass.config, "hassio")) {
+  if (isComponentLoaded(hassConfig, "hassio")) {
     tabs.push({
       path: "/config/hardware/all",
       translationKey: "ui.panel.config.hardware.system_hardware.title",
@@ -28,9 +32,14 @@ export const hardwareTabs = (hass: HomeAssistant): PageNavigation[] => {
 
 @customElement("ha-config-hardware")
 class HaConfigHardware extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _hassConfig?: HomeAssistant["config"];
 
   protected routerOptions: RouterOptions = {
     defaultPage: "overview",
@@ -48,7 +57,7 @@ class HaConfigHardware extends HassRouterPage {
     beforeRender: (page) => {
       if (
         page === "all" &&
-        (!this.hass || !isComponentLoaded(this.hass.config, "hassio"))
+        (!this._hassConfig || !isComponentLoaded(this._hassConfig, "hassio"))
       ) {
         return "overview";
       }
@@ -57,7 +66,6 @@ class HaConfigHardware extends HassRouterPage {
   };
 
   protected updatePageEl(pageEl) {
-    pageEl.hass = this.hass;
     pageEl.narrow = this.narrow;
     pageEl.route = this.routeTail;
   }

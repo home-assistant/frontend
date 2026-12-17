@@ -7,7 +7,6 @@ import { customElement, property, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { computeCssColor } from "../../common/color/compute-color";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
@@ -24,7 +23,6 @@ import {
   connectionContext,
   uiContext,
 } from "../../data/context";
-import type { HomeAssistantUI } from "../../types";
 import { darkBrandUrl, isBrandUrl } from "../../util/brands-url";
 import "../ha-state-icon";
 
@@ -60,9 +58,10 @@ export class StateBadge extends LitElement {
   private _brandsAccessToken?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (ui) => ui?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

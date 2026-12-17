@@ -24,6 +24,7 @@ import {
 import { navigate, replaceCurrentUrl } from "../../../common/navigate";
 import { computeRTL } from "../../../common/util/compute_rtl";
 import { debounce } from "../../../common/util/debounce";
+import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -40,12 +41,16 @@ import "../../../components/trace/hat-script-graph";
 import type { NodeInfo } from "../../../components/trace/hat-script-graph";
 import type { AutomationEntity } from "../../../data/automation";
 import {
+  apiContext,
   configContext,
+  entitiesContext,
   fireRelatedContext,
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
   manifestsContext,
+  servicesContext,
+  statesContext,
 } from "../../../data/context";
 import type { DomainManifestLookup } from "../../../data/integration";
 import { buildTraceLabels } from "../../../data/trace-labels";
@@ -62,11 +67,7 @@ import { TraceTree } from "../../../data/trace-tree";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantFormatters,
-  Route,
-} from "../../../types";
+import type { HomeAssistantFormatters, Route } from "../../../types";
 import { fileDownload } from "../../../util/file_download";
 import "../../../components/ha-trace-picker";
 import "../../../components/ha-split-panel";
@@ -79,8 +80,6 @@ const DEFAULT_SPLIT_POSITION = 20;
 
 @customElement("ha-automation-trace")
 export class HaAutomationTrace extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
@@ -92,6 +91,18 @@ export class HaAutomationTrace extends LitElement {
   @state()
   @consumeEntityState({ entityIdPath: ["_entityId"] })
   private _stateObj?: HassEntityState;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public automationId!: string;
 
@@ -126,6 +137,8 @@ export class HaAutomationTrace extends LitElement {
   @state() private _trace?: AutomationTraceExtended;
 
   @state() private _logbookEntries?: LogbookEntry[];
+
+  @state() private _traceNotFound = false;
 
   @state() private _view: (typeof TABS)[number] | "blueprint" = "details";
 
@@ -316,7 +329,24 @@ export class HaAutomationTrace extends LitElement {
                   )}
                 </div>`
               : this._trace === undefined
-                ? ""
+                ? this._traceNotFound
+                  ? html`<div class="container">
+                      <ha-alert alert-type="warning">
+                        ${this._i18n.localize(
+                          "ui.panel.config.automation.trace.trace_no_longer_available"
+                        )}
+                        <ha-button
+                          slot="action"
+                          appearance="plain"
+                          @click=${this._refreshAfterMissingTrace}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.automation.trace.refresh"
+                          )}
+                        </ha-button>
+                      </ha-alert>
+                    </div>`
+                  : nothing
                 : html`
                     <div class="main">
                       ${
@@ -360,9 +390,9 @@ export class HaAutomationTrace extends LitElement {
                   this._i18n.localize,
                   this._i18n.locale,
                   this._config.config,
-                  this.hass.states,
-                  this.hass.entities,
-                  this.hass.services,
+                  this._states,
+                  this._entities,
+                  this._services,
                   this._formatters,
                   this._manifests
                 )
@@ -586,9 +616,22 @@ export class HaAutomationTrace extends LitElement {
     }
   }
 
+  // Drop the missing run first, so the newest run is shown without the dialog
+  // repeating what the alert already said.
+  private _refreshAfterMissingTrace() {
+    this._traces = undefined;
+    this._runId = undefined;
+    this._selected = undefined;
+    this._loadTraces();
+  }
+
   private async _loadTraces(runId?: string) {
     const request = this._runNavigation.startListRequest(runId);
-    const traces = await loadTraces(this.hass, "automation", this.automationId);
+    const traces = await loadTraces(
+      this._api.callWS,
+      "automation",
+      this.automationId
+    );
     if (!this._runNavigation.isLatestListRequest(request)) {
       return;
     }
@@ -635,15 +678,30 @@ export class HaAutomationTrace extends LitElement {
   private async _loadTrace() {
     const request = this._runNavigation.startTraceRequest();
     const runId = this._runId!;
-    const trace = await loadTrace(
-      this.hass,
-      "automation",
-      this.automationId,
-      runId
-    );
+    this._traceNotFound = false;
+    let trace: AutomationTraceExtended;
+    try {
+      trace = await loadTrace(
+        this._api.callWS,
+        "automation",
+        this.automationId,
+        runId
+      );
+    } catch (err: unknown) {
+      if ((err as { code?: string }).code !== "not_found") {
+        throw err;
+      }
+      if (
+        this._runNavigation.isLatestTraceRequest(request) &&
+        runId === this._runId
+      ) {
+        this._traceNotFound = true;
+      }
+      return;
+    }
     const logbookEntries = isComponentLoaded(this._config.config, "logbook")
       ? await getLogbookDataForContext(
-          this.hass,
+          this._api.callWS,
           trace.timestamp.start,
           trace.context.id
         )
@@ -716,7 +774,7 @@ export class HaAutomationTrace extends LitElement {
   }
 
   private _showInfo() {
-    if (!this.hass || !this._entityId) {
+    if (!this._entityId) {
       return;
     }
     fireEvent(this, "hass-more-info", { entityId: this._entityId });
@@ -786,6 +844,12 @@ export class HaAutomationTrace extends LitElement {
 
         .container {
           padding: 16px;
+        }
+
+        .container ha-alert {
+          display: block;
+          max-width: var(--ha-content-width-narrow);
+          margin: 0 auto;
         }
 
         ha-split-panel.split {

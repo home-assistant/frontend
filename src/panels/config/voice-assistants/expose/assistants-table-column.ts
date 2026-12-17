@@ -1,12 +1,10 @@
 import { html, nothing } from "lit";
-import type { HomeAssistant } from "../../../../types";
 import type { DataTableColumnData } from "../../../../components/data-table/ha-data-table";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "./expose-assistant-icon";
 
 export function getAssistantsTableColumn<T>(
   localize: LocalizeFunc,
-  hass: HomeAssistant,
   availableAssistants: string[],
   entitiesToCheck?: any[],
   supportedEntities?: Record<
@@ -37,7 +35,6 @@ export function getAssistantsTableColumn<T>(
                   entry.entity_id,
                   entry.assistants.includes(vaId),
                   vaId,
-                  hass,
                   entitiesToCheck,
                   manual,
                   !supported
@@ -53,7 +50,6 @@ export const getAssistantsTableColumnIcon = (
   id: string,
   show: boolean,
   vaId: string,
-  hass: HomeAssistant,
   entitiesToCheck?: any[],
   manual?: boolean,
   unsupported?: boolean
@@ -65,7 +61,6 @@ export const getAssistantsTableColumnIcon = (
     ? html`<voice-assistants-expose-assistant-icon
         .id=${id}
         .assistant=${vaId}
-        .hass=${hass}
         .manual=${manual ?? false}
         .unsupported=${unsupported ?? false}
       ></voice-assistants-expose-assistant-icon>`

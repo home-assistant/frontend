@@ -5,7 +5,6 @@ import type {
 } from "home-assistant-js-websocket";
 import { ensureArray } from "../common/array/ensure-array";
 import type { DurationUnits } from "../common/datetime/normalize_duration";
-import type { EntityNameItem } from "../common/entity/compute_entity_name_display";
 import type {
   EntityContentDefault,
   EntityContentType,
@@ -747,7 +746,6 @@ export interface UnitOfMeasurementSelector {
 export interface EntityNameSelector {
   entity_name: {
     entity_id?: string;
-    default_name?: EntityNameItem | EntityNameItem[] | string;
     allow_custom?: boolean;
   } | null;
 }

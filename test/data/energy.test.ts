@@ -1511,7 +1511,12 @@ describe("getEnergyDataCollection cache", () => {
     assert.notStrictEqual(otherConnection, collection);
 
     hass.callWS = vi.fn().mockResolvedValue(EMPTY_PREFERENCES);
-    await saveEnergyPreferences(hass, EMPTY_PREFERENCES);
+    await saveEnergyPreferences(
+      hass.callWS,
+      hass.connection,
+      hass.panelUrl,
+      EMPTY_PREFERENCES
+    );
     assert.isUndefined(collection.prefs);
     assert.isUndefined(otherKey.prefs);
     assert.strictEqual(otherConnection.prefs, EMPTY_PREFERENCES);

@@ -1,12 +1,13 @@
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../types";
 import "./ha-config-entity-id-format";
 
 @customElement("ha-config-section-entity-id-format")
 export class HaConfigSectionEntityIdFormat extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -15,9 +16,7 @@ export class HaConfigSectionEntityIdFormat extends LitElement {
       <hass-subpage
         back-path="/config/system"
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
-          "ui.panel.config.entity_id_format.caption"
-        )}
+        .header=${this._localize("ui.panel.config.entity_id_format.caption")}
       >
         <div class="content">
           <ha-config-entity-id-format></ha-config-entity-id-format>

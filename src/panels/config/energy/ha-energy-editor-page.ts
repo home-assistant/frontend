@@ -3,9 +3,11 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { goBack, navigate } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { afterNextRender } from "../../../common/util/render-status";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
@@ -17,7 +19,6 @@ import "../../../components/ha-svg-icon";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { PreventUnsavedMixin } from "../../../mixins/prevent-unsaved-mixin";
-import type { HomeAssistant } from "../../../types";
 import type {
   EnergyEditorConfig,
   EnergyEditorElement,
@@ -34,8 +35,6 @@ export interface EnergyEditorPageConfig {
 
 @customElement("ha-energy-editor-page")
 export class HaEnergyEditorPage extends PreventUnsavedMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   /** The list the page returns to */
@@ -43,6 +42,8 @@ export class HaEnergyEditorPage extends PreventUnsavedMixin(LitElement) {
 
   /** Undefined when the item doesn't exist */
   @property({ attribute: false }) public config?: EnergyEditorPageConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _status?: EnergyEditorStatus;
 
@@ -81,7 +82,7 @@ export class HaEnergyEditorPage extends PreventUnsavedMixin(LitElement) {
                 >
                   <ha-icon-button
                     slot="trigger"
-                    .label=${this.hass.localize("ui.common.menu")}
+                    .label=${this._localize("ui.common.menu")}
                     .path=${mdiDotsVertical}
                   ></ha-icon-button>
                   <ha-dropdown-item
@@ -117,7 +118,7 @@ export class HaEnergyEditorPage extends PreventUnsavedMixin(LitElement) {
                 .loading=${!!this._status?.saving}
                 @click=${this._save}
               >
-                ${this.hass.localize("ui.common.save")}
+                ${this._localize("ui.common.save")}
               </ha-button>
             </div>
           </ha-card>
@@ -175,10 +176,10 @@ export class HaEnergyEditorPage extends PreventUnsavedMixin(LitElement) {
     }
     return showConfirmationDialog(this, {
       addHistory,
-      title: this.hass.localize("ui.panel.config.energy.unsaved_confirm_title"),
-      text: this.hass.localize("ui.panel.config.energy.unsaved_confirm_text"),
-      confirmText: this.hass.localize("ui.common.leave"),
-      dismissText: this.hass.localize("ui.common.stay"),
+      title: this._localize("ui.panel.config.energy.unsaved_confirm_title"),
+      text: this._localize("ui.panel.config.energy.unsaved_confirm_text"),
+      confirmText: this._localize("ui.common.leave"),
+      dismissText: this._localize("ui.common.stay"),
       destructive: true,
     });
   }

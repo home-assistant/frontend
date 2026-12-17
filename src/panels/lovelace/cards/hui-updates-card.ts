@@ -1,10 +1,8 @@
 import { mdiPackageUp } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-card";
@@ -20,7 +18,6 @@ import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { countInstallableUpdates } from "../../../data/update";
 import type {
   CurrentUser,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../../types";
 import { hasAction } from "../common/has-action";
@@ -39,15 +36,19 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, number>({ transformer: countInstallableUpdates })
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: countInstallableUpdates,
+  })
   private _updateCount?: number;
 
   public setConfig(config: UpdatesCardConfig): void {

@@ -1,15 +1,20 @@
 import { mdiDownload } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultArray, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { capitalizeFirstLetter } from "../../../../../common/string/capitalize-first-letter";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-log-viewer";
 import type { HaLogViewer } from "../../../../../components/ha-log-viewer";
 import "../../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
+import { apiContext, connectionContext } from "../../../../../data/context";
 import type { ZWaveJSLogConfig } from "../../../../../data/zwave_js";
 import {
   fetchZWaveJSLogConfig,
@@ -17,14 +22,24 @@ import {
   subscribeZWaveJSLogs,
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
-import { SubscribeMixin } from "../../../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { fileDownload } from "../../../../../util/file_download";
 
 @customElement("zwave_js-logs")
-class ZWaveJSLogs extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class ZWaveJSLogs extends LitElement {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -36,34 +51,72 @@ class ZWaveJSLogs extends SubscribeMixin(LitElement) {
 
   @query("ha-log-viewer") private _logViewer?: HaLogViewer;
 
-  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
-    return [
-      subscribeZWaveJSLogs(this.hass, this.configEntryId, (update) => {
-        if (update.type === "log_message") {
-          this._logViewer?.addLines(
-            Array.isArray(update.log_message.message)
-              ? update.log_message.message
-              : [update.log_message.message]
-          );
-        } else {
-          this._logConfig = update.log_config;
-        }
-      }).then((unsub) => {
-        this._logViewer?.addLines([
-          this.hass.localize(
-            "ui.panel.config.zwave_js.logs.subscribed_to_logs"
-          ),
-        ]);
-        return unsub;
-      }),
-    ];
+  private _unsubLogs?: Promise<UnsubscribeFunc>;
+
+  private _subscribedTo?: [Connection, string];
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_connection") || changedProps.has("configEntryId")) {
+      this._subscribe();
+    }
+  }
+
+  private _subscribe(): void {
+    const connection = this._connection;
+    const entryId = this.configEntryId;
+    if (
+      this._subscribedTo?.[0] === connection &&
+      this._subscribedTo?.[1] === entryId
+    ) {
+      return;
+    }
+    this._unsubscribe();
+    if (!connection || !entryId || !this.isConnected) {
+      return;
+    }
+    this._subscribedTo = [connection, entryId];
+    this._unsubLogs = subscribeZWaveJSLogs(connection, entryId, (update) => {
+      if (update.type === "log_message") {
+        this._logViewer?.addLines(
+          Array.isArray(update.log_message.message)
+            ? update.log_message.message
+            : [update.log_message.message]
+        );
+      } else {
+        this._logConfig = update.log_config;
+      }
+    }).then((unsub) => {
+      this._logViewer?.addLines([
+        this._localize("ui.panel.config.zwave_js.logs.subscribed_to_logs"),
+      ]);
+      return unsub;
+    });
+  }
+
+  private _unsubscribe(): void {
+    this._unsubLogs?.then((unsub) => unsub());
+    this._unsubLogs = undefined;
+    this._subscribedTo = undefined;
   }
 
   protected render() {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.zwave_js.logs.caption")}
+        .header=${this._localize("ui.panel.config.zwave_js.logs.caption")}
         back-path="/config/zwave_js/dashboard?config_entry=${
           this.configEntryId
         }"
@@ -71,16 +124,14 @@ class ZWaveJSLogs extends SubscribeMixin(LitElement) {
         <div class="container">
           <ha-card>
             <div class="card-header">
-              <h1>
-                ${this.hass.localize("ui.panel.config.zwave_js.logs.title")}
-              </h1>
+              <h1>${this._localize("ui.panel.config.zwave_js.logs.title")}</h1>
             </div>
             <div class="card-content">
               ${
                 this._logConfig
                   ? html`
                       <ha-select
-                        .label=${this.hass.localize(
+                        .label=${this._localize(
                           "ui.panel.config.zwave_js.logs.log_level"
                         )}
                         .value=${this._logConfig.level}
@@ -103,7 +154,7 @@ class ZWaveJSLogs extends SubscribeMixin(LitElement) {
               }
             </div>
             <ha-icon-button
-              .label=${this.hass.localize(
+              .label=${this._localize(
                 "ui.panel.config.zwave_js.logs.download_logs"
               )}
               @click=${this._downloadLogs}
@@ -126,7 +177,7 @@ class ZWaveJSLogs extends SubscribeMixin(LitElement) {
       return;
     }
     this._logConfig = await fetchZWaveJSLogConfig(
-      this.hass!,
+      this._api.callWS,
       this.configEntryId
     );
   }
@@ -148,9 +199,9 @@ class ZWaveJSLogs extends SubscribeMixin(LitElement) {
     if (this._logConfig.level === selected) {
       return;
     }
-    setZWaveJSLogLevel(this.hass!, this.configEntryId, selected);
+    setZWaveJSLogLevel(this._api.callWS, this.configEntryId, selected);
     this._logViewer?.addLines([
-      this.hass.localize("ui.panel.config.zwave_js.logs.log_level_changed", {
+      this._localize("ui.panel.config.zwave_js.logs.log_level_changed", {
         level: capitalizeFirstLetter(selected),
       }),
     ]);

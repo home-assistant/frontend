@@ -1,9 +1,15 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
-import type { LocalizeKeys } from "../../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
@@ -15,6 +21,7 @@ import "../../../../../components/ha-select-box";
 import type { SelectBoxOption } from "../../../../../components/ha-select-box";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/input/ha-input";
+import { apiContext } from "../../../../../data/context";
 import {
   DEFAULT_CREDENTIAL_MAX_LENGTH,
   DEFAULT_CREDENTIAL_MIN_LENGTH,
@@ -32,7 +39,6 @@ import type {
 } from "../../../../../data/zwave_js-credentials";
 import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZwaveCredentialUserEditDialogParams } from "./show-dialog-zwave_js-credential-user-edit";
 
 interface CredentialFormState {
@@ -46,7 +52,10 @@ interface CredentialFormState {
 class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _params?: ZwaveCredentialUserEditDialogParams;
 
@@ -144,10 +153,10 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
     return compatibleUserTypes(this._params.capabilities).map((type) => ({
       value: type,
       label:
-        this.hass.localize(
+        this._localize(
           `ui.panel.config.zwave_js.credentials.users.user_types.${type}.label` as LocalizeKeys
         ) || type,
-      description: this.hass.localize(
+      description: this._localize(
         `ui.panel.config.zwave_js.credentials.users.user_types.${type}.description` as LocalizeKeys
       ),
     }));
@@ -185,8 +194,8 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
       !userTypeIsSelectable &&
       !!this._userType;
     const title = isNew
-      ? this.hass.localize("ui.panel.config.zwave_js.credentials.users.add")
-      : this.hass.localize("ui.panel.config.zwave_js.credentials.users.edit");
+      ? this._localize("ui.panel.config.zwave_js.credentials.users.add")
+      : this._localize("ui.panel.config.zwave_js.credentials.users.edit");
     const maxNameLength = this._params.capabilities.max_user_name_length ?? 20;
     const minLength =
       this._selectedTypeCapability?.min_length ?? DEFAULT_CREDENTIAL_MIN_LENGTH;
@@ -210,7 +219,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
           ${
             showNoCredentialTypeWarning
               ? html`<ha-alert alert-type="warning">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.credentials.errors.no_compatible_credential_types"
                   )}
                 </ha-alert>`
@@ -219,7 +228,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
           ${
             showUserIdInfo
               ? html`<p class="user-id-info">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.credentials.users.unnamed_user",
                     { index: this._params.user!.user_id }
                   )}
@@ -230,7 +239,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
             this._supportsUserNames
               ? html`
                   <ha-input
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       "ui.panel.config.zwave_js.credentials.users.name"
                     )}
                     .value=${this._userName}
@@ -249,7 +258,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
                       ? html`
                           <ha-radio-group
                             name="credential-type"
-                            .label=${this.hass.localize(
+                            .label=${this._localize(
                               "ui.panel.config.zwave_js.credentials.credential_data.type"
                             )}
                             .value=${this._credentialType}
@@ -258,7 +267,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
                             ${this._enterableTypes.map(
                               (type) => html`
                                 <ha-radio-option value=${type}>
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     `ui.panel.config.zwave_js.credentials.credential_types.${type}` as LocalizeKeys
                                   )}
                                 </ha-radio-option>
@@ -269,7 +278,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
                       : nothing
                   }
                   <ha-input
-                    .label=${this.hass.localize(
+                    .label=${this._localize(
                       `ui.panel.config.zwave_js.credentials.credential_data.${this._credentialType}` as LocalizeKeys
                     )}
                     .value=${this._credentialData}
@@ -281,7 +290,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
                     autocomplete="off"
                     inputmode=${isPin ? "numeric" : "text"}
                     pattern=${isPin ? "[0-9]+" : ".+"}
-                    placeholder=${this.hass.localize(
+                    placeholder=${this._localize(
                       isPin
                         ? "ui.panel.config.zwave_js.credentials.credential_data.placeholder_pin"
                         : "ui.panel.config.zwave_js.credentials.credential_data.placeholder",
@@ -304,7 +313,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
               ? html`
                   <div class="user-type-section">
                     <label for="user-type-select">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.credentials.users.type"
                       )}
                     </label>
@@ -321,13 +330,13 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
                 ? html`
                     <div class="user-type-section">
                       <label>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zwave_js.credentials.users.type"
                         )}
                       </label>
                       <p class="user-type-readonly">
                         ${
-                          this.hass.localize(
+                          this._localize(
                             `ui.panel.config.zwave_js.credentials.users.user_types.${this._userType}.label` as LocalizeKeys
                           ) || this._userType
                         }
@@ -345,7 +354,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
             @click=${this.closeDialog}
             ?disabled=${this._saving}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -355,10 +364,10 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
           >
             ${
               isNew
-                ? this.hass.localize(
+                ? this._localize(
                     "ui.panel.config.zwave_js.credentials.users.add"
                   )
-                : this.hass.localize("ui.common.save")
+                : this._localize("ui.common.save")
             }
           </ha-button>
         </ha-dialog-footer>
@@ -454,7 +463,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
     );
     switch (code) {
       case "required":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.zwave_js.credentials.errors.credential_required"
         );
       case "length": {
@@ -464,13 +473,13 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
         const maxLength =
           this._selectedTypeCapability?.max_length ??
           DEFAULT_CREDENTIAL_MAX_LENGTH;
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.zwave_js.credentials.errors.credential_length",
           { min: minLength, max: maxLength }
         );
       }
       case "pin_digits_only":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.zwave_js.credentials.errors.pin_digits_only"
         );
       default:
@@ -506,7 +515,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
     this._credentialDataDirty = true;
 
     if (this._supportsUserNames && !this._userName.trim()) {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.zwave_js.credentials.errors.name_required"
       );
       return;
@@ -528,7 +537,7 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
     } catch (err: unknown) {
       this._error =
         (err as Error).message ||
-        this.hass.localize(
+        this._localize(
           "ui.panel.config.zwave_js.credentials.errors.save_failed"
         );
     } finally {
@@ -541,21 +550,28 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
   ): Promise<void> {
     const params = this._params!;
     try {
-      await setZwaveUser(this.hass, params.entity_id, {
-        // Omit user_id to create a new user with the given credential.
-        user_name: this._supportsUserNames ? this._userName.trim() : undefined,
-        user_type: this._userType,
-        active: true,
-        credential_type: credentialType,
-        credential_data: this._credentialData,
-      });
+      await setZwaveUser(
+        this._api.callService,
+        this._localize,
+        params.entity_id,
+        {
+          // Omit user_id to create a new user with the given credential.
+          user_name: this._supportsUserNames
+            ? this._userName.trim()
+            : undefined,
+          user_type: this._userType,
+          active: true,
+          credential_type: credentialType,
+          credential_data: this._credentialData,
+        }
+      );
     } catch (err: unknown) {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.zwave_js.credentials.errors.add_user_failed",
         {
           message:
             (err as Error).message ||
-            this.hass.localize(
+            this._localize(
               "ui.panel.config.zwave_js.credentials.errors.save_failed"
             ),
         }
@@ -580,11 +596,18 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
       this._userType !== user.user_type;
 
     if (userChanged) {
-      await setZwaveUser(this.hass, params.entity_id, {
-        user_id: user.user_id,
-        user_name: this._supportsUserNames ? this._userName.trim() : undefined,
-        user_type: this._userType,
-      });
+      await setZwaveUser(
+        this._api.callService,
+        this._localize,
+        params.entity_id,
+        {
+          user_id: user.user_id,
+          user_name: this._supportsUserNames
+            ? this._userName.trim()
+            : undefined,
+          user_type: this._userType,
+        }
+      );
     }
 
     // Only update/override credentials when the user entered one.
@@ -592,18 +615,23 @@ class DialogZwaveCredentialUserEdit extends DirtyStateProviderMixin<CredentialFo
       const typeChanged =
         !!existingCred && existingCred.type !== credentialType;
       if (typeChanged) {
-        await deleteZwaveCredential(this.hass, params.entity_id, {
+        await deleteZwaveCredential(this._api.callService, params.entity_id, {
           user_id: user.user_id,
           credential_type: existingCred!.type,
           credential_slot: existingCred!.slot,
         });
       }
-      await setZwaveCredential(this.hass, params.entity_id, {
-        user_id: user.user_id,
-        credential_type: credentialType,
-        credential_data: this._credentialData,
-        credential_slot: typeChanged ? undefined : existingCred?.slot,
-      });
+      await setZwaveCredential(
+        this._api.callService,
+        this._localize,
+        params.entity_id,
+        {
+          user_id: user.user_id,
+          credential_type: credentialType,
+          credential_data: this._credentialData,
+          credential_slot: typeChanged ? undefined : existingCred?.slot,
+        }
+      );
     }
 
     params.onSaved();

@@ -1,8 +1,9 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/entity_name_config";
 import type { HaDurationData } from "../components/ha-duration-input";
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistant } from "../types";
 import { firstWeekday } from "../common/datetime/first_weekday";
+import type { FrontendLocaleData } from "./translation";
 
 export interface RecorderInfo {
   backlog: number;
@@ -201,10 +202,10 @@ export interface RecorderDatabaseUsage {
 
 // Without refresh this returns the last report of the past hour, or null.
 export const fetchRecorderDatabaseUsage = (
-  api: Pick<HomeAssistantApi, "callWS">,
+  callWS: HomeAssistant["callWS"],
   refresh = false
 ) =>
-  api.callWS<RecorderDatabaseUsage | null>({
+  callWS<RecorderDatabaseUsage | null>({
     type: "recorder/database_usage",
     refresh,
   });
@@ -253,7 +254,8 @@ export const fetchStatistics = (
   });
 
 export const fetchStatistic = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  locale: FrontendLocaleData,
   statistic_id: string,
   period: {
     fixed_period?: { start: string | Date; end: string | Date };
@@ -262,7 +264,7 @@ export const fetchStatistic = (
   },
   units?: StatisticsUnitConfiguration
 ) =>
-  hass.callWS<Statistic>({
+  callWS<Statistic>({
     type: "recorder/statistic_during_period",
     statistic_id,
     units,
@@ -281,7 +283,7 @@ export const fetchStatistic = (
     calendar: period.calendar
       ? {
           ...(period.calendar.period === "week"
-            ? { first_weekday: firstWeekday(hass.locale).substring(0, 3) }
+            ? { first_weekday: firstWeekday(locale).substring(0, 3) }
             : {}),
           ...period.calendar,
         }
@@ -289,18 +291,18 @@ export const fetchStatistic = (
     rolling_window: period.rolling_window,
   });
 
-export const validateStatistics = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<StatisticsValidationResults>({
+export const validateStatistics = (callWS: HomeAssistant["callWS"]) =>
+  callWS<StatisticsValidationResults>({
     type: "recorder/validate_statistics",
   });
 
 export const updateStatisticsMetadata = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   statistic_id: string,
   unit_of_measurement: string | null,
   unit_class: string | null
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "recorder/update_statistics_metadata",
     statistic_id,
     unit_of_measurement,
@@ -309,11 +311,11 @@ export const updateStatisticsMetadata = (
 
 // Without a range, the statistics are removed completely.
 export const clearStatistics = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   statistic_ids: string[],
   range?: { start: Date; end: Date }
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "recorder/clear_statistics",
     statistic_ids,
     ...(range && {
@@ -395,14 +397,14 @@ export const statisticsMetaHasType = (
 };
 
 export const adjustStatisticsSum = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   statistic_id: string,
   start_time: number,
   adjustment: number,
   adjustment_unit_of_measurement: string | null
 ): Promise<void> => {
   const start_time_iso = new Date(start_time).toISOString();
-  return hass.callWS<undefined>({
+  return callWS<undefined>({
     type: "recorder/adjust_sum_statistics",
     statistic_id,
     start_time: start_time_iso,

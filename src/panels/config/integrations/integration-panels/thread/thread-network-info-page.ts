@@ -1,11 +1,16 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/list/ha-list-base";
+import { apiContext, configContext } from "../../../../../data/context";
 import type { OTBRInfo } from "../../../../../data/otbr";
 import { findOTBRInfoForDataset, getOTBRInfo } from "../../../../../data/otbr";
 import type { ThreadDataSet } from "../../../../../data/thread";
@@ -13,12 +18,18 @@ import { listThreadDataSets } from "../../../../../data/thread";
 import "../../../../../layouts/hass-error-screen";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { getWsErrorMessage } from "../../../../../util/ws-error";
 
 @customElement("thread-network-info-page")
 class ThreadNetworkInfoPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -46,24 +57,24 @@ class ThreadNetworkInfoPage extends LitElement {
 
   private async _fetchThreadDataSet(): Promise<void> {
     try {
-      const { datasets } = await listThreadDataSets(this.hass);
+      const { datasets } = await listThreadDataSets(this._api.callWS);
       this._dataset = datasets.find(
         (item) => item.dataset_id === this.datasetId
       );
     } catch (err: unknown) {
       this._error =
-        getWsErrorMessage(err) ?? this.hass.localize("ui.common.unknown_error");
+        getWsErrorMessage(err) ?? this._localize("ui.common.unknown_error");
     }
     this._loaded = true;
   }
 
   private async _fetchOTBRInfo(): Promise<void> {
-    if (!this._dataset || !isComponentLoaded(this.hass.config, "otbr")) {
+    if (!this._dataset || !isComponentLoaded(this._hassConfig.config, "otbr")) {
       return;
     }
 
     this._otbrLoading = true;
-    const otbrInfo = await getOTBRInfo(this.hass).catch(() => undefined);
+    const otbrInfo = await getOTBRInfo(this._api.callWS).catch(() => undefined);
     this._otbrInfo = findOTBRInfoForDataset(otbrInfo, this._dataset);
     this._otbrLoading = false;
   }
@@ -72,10 +83,9 @@ class ThreadNetworkInfoPage extends LitElement {
     if (this._loaded && !this._dataset) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
           .error=${
             this._error ??
-            this.hass.localize("ui.panel.config.thread.network_info.not_found")
+            this._localize("ui.panel.config.thread.network_info.not_found")
           }
         ></hass-error-screen>
       `;
@@ -84,9 +94,7 @@ class ThreadNetworkInfoPage extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
-          "ui.panel.config.thread.network_info.title"
-        )}
+        .header=${this._localize("ui.panel.config.thread.network_info.title")}
         back-path=${`/config/thread/dashboard${window.location.search}`}
       >
         <div class="container">
@@ -100,27 +108,23 @@ class ThreadNetworkInfoPage extends LitElement {
     return html`<ha-card>
       <ha-list-base>
         ${this._renderRow(
-          this.hass.localize(
-            "ui.panel.config.thread.network_info.network_name"
-          ),
+          this._localize("ui.panel.config.thread.network_info.network_name"),
           dataset.network_name
         )}
         ${this._renderRow(
-          this.hass.localize("ui.panel.config.thread.network_info.channel"),
+          this._localize("ui.panel.config.thread.network_info.channel"),
           dataset.channel
         )}
         ${this._renderRow(
-          this.hass.localize("ui.panel.config.thread.network_info.pan_id"),
+          this._localize("ui.panel.config.thread.network_info.pan_id"),
           dataset.pan_id
         )}
         ${this._renderRow(
-          this.hass.localize(
-            "ui.panel.config.thread.network_info.extended_pan_id"
-          ),
+          this._localize("ui.panel.config.thread.network_info.extended_pan_id"),
           dataset.extended_pan_id
         )}
         ${this._renderRow(
-          this.hass.localize("ui.panel.config.thread.network_info.dataset_id"),
+          this._localize("ui.panel.config.thread.network_info.dataset_id"),
           dataset.dataset_id
         )}
         ${this._renderOTBRRows()}
@@ -132,7 +136,7 @@ class ThreadNetworkInfoPage extends LitElement {
     if (this._otbrLoading) {
       return html`<ha-list-item-base>
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.thread.network_info.loading_otbr"
           )}</span
         >
@@ -143,13 +147,11 @@ class ThreadNetworkInfoPage extends LitElement {
       return nothing;
     }
     return html`${this._renderRow(
-      this.hass.localize("ui.panel.config.thread.network_info.otbr_url"),
+      this._localize("ui.panel.config.thread.network_info.otbr_url"),
       this._otbrInfo.url
     )}
     ${this._renderRow(
-      this.hass.localize(
-        "ui.panel.config.thread.network_info.active_dataset_tlvs"
-      ),
+      this._localize("ui.panel.config.thread.network_info.active_dataset_tlvs"),
       this._otbrInfo.active_dataset_tlvs
     )}`;
   }

@@ -1,13 +1,18 @@
 import { mdiDelete, mdiPlus } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { navigate } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-svg-icon";
+import { apiContext } from "../../../../../data/context";
 import type { ZHAGroup } from "../../../../../data/zha";
 import {
   fetchGroup,
@@ -16,7 +21,6 @@ import {
 } from "../../../../../data/zha";
 import "../../../../../layouts/hass-error-screen";
 import "../../../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../../../types";
 import { formatAsPaddedHex } from "./functions";
 import "./zha-device-endpoint-list";
 import type { ZHADeviceEndpointList } from "./zha-device-endpoint-list";
@@ -24,8 +28,6 @@ import { showZHAAddGroupMembersDialog } from "./show-dialog-zha-add-group-member
 
 @customElement("zha-group-page")
 export class ZHAGroupPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Object }) public group?: ZHAGroup;
 
   @property({ attribute: false }) public groupId!: number;
@@ -38,6 +40,11 @@ export class ZHAGroupPage extends LitElement {
 
   @state() private _selectedDevicesToRemove: string[] = [];
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   @query("#removeMembers")
   private _zhaRemoveMembersList!: ZHADeviceEndpointList;
 
@@ -45,7 +52,7 @@ export class ZHAGroupPage extends LitElement {
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (this.hass && this._firstUpdatedCalled) {
+    if (this._firstUpdatedCalled) {
       this._fetchData();
     }
   }
@@ -58,9 +65,7 @@ export class ZHAGroupPage extends LitElement {
 
   protected firstUpdated(changedProperties: PropertyValues<this>): void {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this._fetchData();
-    }
+    this._fetchData();
     this._firstUpdatedCalled = true;
   }
 
@@ -68,10 +73,7 @@ export class ZHAGroupPage extends LitElement {
     if (!this.group) {
       return html`
         <hass-error-screen
-          .hass=${this.hass}
-          .error=${this.hass.localize(
-            "ui.panel.config.zha.groups.group_not_found"
-          )}
+          .error=${this._localize("ui.panel.config.zha.groups.group_not_found")}
         ></hass-error-screen>
       `;
     }
@@ -86,23 +88,23 @@ export class ZHAGroupPage extends LitElement {
           slot="toolbar-icon"
           .path=${mdiDelete}
           @click=${this._deleteGroup}
-          .label=${this.hass.localize("ui.panel.config.zha.groups.delete")}
+          .label=${this._localize("ui.panel.config.zha.groups.delete")}
         ></ha-icon-button>
         <div class="container">
           <ha-card>
             <div class="card-header">
-              ${this.hass.localize("ui.panel.config.zha.groups.group_info")}
+              ${this._localize("ui.panel.config.zha.groups.group_info")}
             </div>
             <div class="summary-grid">
               <div>
                 <span class="summary-label"
-                  >${this.hass.localize("ui.common.name")}</span
+                  >${this._localize("ui.common.name")}</span
                 >
                 <span class="summary-value">${this.group.name}</span>
               </div>
               <div>
                 <span class="summary-label"
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.config.zha.groups.group_id"
                   )}</span
                 >
@@ -112,9 +114,7 @@ export class ZHAGroupPage extends LitElement {
               </div>
               <div>
                 <span class="summary-label"
-                  >${this.hass.localize(
-                    "ui.panel.config.zha.groups.members"
-                  )}</span
+                  >${this._localize("ui.panel.config.zha.groups.members")}</span
                 >
                 <span class="summary-value">${this.group.members.length}</span>
               </div>
@@ -122,7 +122,7 @@ export class ZHAGroupPage extends LitElement {
           </ha-card>
 
           <div class="members-section">
-            <h2>${this.hass.localize("ui.panel.config.zha.groups.members")}</h2>
+            <h2>${this._localize("ui.panel.config.zha.groups.members")}</h2>
             ${
               this.group.members.length
                 ? html`
@@ -133,7 +133,7 @@ export class ZHAGroupPage extends LitElement {
                       selectable
                       .deviceEndpoints=${this.group.members}
                       .narrow=${this.narrow}
-                      .emptyText=${this.hass.localize(
+                      .emptyText=${this._localize(
                         "ui.panel.config.zha.groups.no_members"
                       )}
                       @selection-changed=${this._handleRemoveSelectionChanged}
@@ -141,9 +141,7 @@ export class ZHAGroupPage extends LitElement {
                   `
                 : html`
                     <ha-card class="empty-card">
-                      ${this.hass.localize(
-                        "ui.panel.config.zha.groups.no_members"
-                      )}
+                      ${this._localize("ui.panel.config.zha.groups.no_members")}
                     </ha-card>
                   `
             }
@@ -161,7 +159,7 @@ export class ZHAGroupPage extends LitElement {
                         @click=${this._removeMembersFromGroup}
                         .loading=${this._processingRemove}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zha.groups.remove_members"
                         )}
                       </ha-button>
@@ -170,7 +168,7 @@ export class ZHAGroupPage extends LitElement {
               }
               <ha-button @click=${this._showAddMembersDialog}>
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                ${this.hass.localize("ui.panel.config.zha.groups.add_members")}
+                ${this._localize("ui.panel.config.zha.groups.add_members")}
               </ha-button>
             </div>
           </div>
@@ -193,7 +191,7 @@ export class ZHAGroupPage extends LitElement {
 
   private async _fetchData() {
     if (this.groupId !== null && this.groupId !== undefined) {
-      this.group = await fetchGroup(this.hass, this.groupId);
+      this.group = await fetchGroup(this._api.callWS, this.groupId);
     }
   }
 
@@ -209,14 +207,18 @@ export class ZHAGroupPage extends LitElement {
       const memberParts = member.split("_");
       return { ieee: memberParts[0], endpoint_id: memberParts[1] };
     });
-    this.group = await removeMembersFromGroup(this.hass, this.groupId, members);
+    this.group = await removeMembersFromGroup(
+      this._api.callWS,
+      this.groupId,
+      members
+    );
     this._selectedDevicesToRemove = [];
     this._zhaRemoveMembersList.clearSelection();
     this._processingRemove = false;
   }
 
   private async _deleteGroup(): Promise<void> {
-    await removeGroups(this.hass, [this.groupId]);
+    await removeGroups(this._api.callWS, [this.groupId]);
     navigate(`/config/zha/groups`, { replace: true });
   }
 

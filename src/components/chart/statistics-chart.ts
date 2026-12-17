@@ -10,7 +10,6 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 
@@ -43,10 +42,8 @@ import type { HaECOption } from "../../resources/echarts/echarts";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../types";
 import { getPeriodicAxisLabelConfig } from "./axis-label";
 import type {
@@ -57,10 +54,12 @@ import type {
   ZoomSliderMode,
 } from "./ha-chart-base";
 import "./ha-chart-base";
+import { chartPlaceholderStyles } from "./chart-placeholder";
 import { sideTooltipPosition } from "./chart-tooltip-position";
 import "./ha-chart-tooltip-marker";
 import { generateStatisticsChartData } from "./statistics-chart-data";
 import { createYAxisPrecisionBounds } from "./y-axis-fraction-digits";
+import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 
 export const supportedStatTypeMap: Record<StatisticType, StatisticType> = {
   mean: "mean",
@@ -121,6 +120,14 @@ export class StatisticsChart extends LitElement {
   @property({ attribute: "is-loading-data", type: Boolean })
   public isLoadingData = false;
 
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      isComponentLoaded(this._hassConfig, "history") &&
+      this.isLoadingData &&
+      !this.statisticsData
+  );
+
   @property({ attribute: "click-for-more-info", type: Boolean })
   public clickForMoreInfo = true;
 
@@ -159,28 +166,28 @@ export class StatisticsChart extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   // Series names are cached in _chartData, so a formatters swap (registries
   // changed) has to regenerate them.
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   // @ts-ignore regeneration trigger only, its value is never read
   private _themes!: Themes;
@@ -242,10 +249,30 @@ export class StatisticsChart extends LitElement {
     }
 
     if (this.isLoadingData && !this.statisticsData) {
-      return html`<div class="info">
-        ${this._i18n.localize(
-          "ui.components.statistics_charts.loading_statistics"
-        )}
+      const label = this._i18n.localize(
+        "ui.components.statistics_charts.loading_statistics"
+      );
+
+      // A chart given a height holds its space already, and its skeleton
+      // fills it
+      if (this.height) {
+        return html`<div
+          class="info"
+          data-skeleton="block"
+          style=${styleMap({ height: this.height })}
+        >
+          ${label}
+        </div>`;
+      }
+
+      // Takes the space the chart will, so nothing moves when it arrives
+      return html`<div class="placeholder-container">
+        <div class="info placeholder" data-skeleton="block">${label}</div>
+        ${
+          this.hideLegend
+            ? nothing
+            : html`<div class="legend-placeholder" data-skeleton="text"></div>`
+        }
       </div>`;
     }
 
@@ -697,6 +724,7 @@ export class StatisticsChart extends LitElement {
       line-height: 60px;
       color: var(--secondary-text-color);
     }
+    ${chartPlaceholderStyles}
   `;
 }
 

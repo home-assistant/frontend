@@ -37,6 +37,12 @@ export class HaEntityContent extends LitElement {
 
   @property({ attribute: false }) public timeFormat?: string;
 
+  @property({ type: Boolean, attribute: "dash-unavailable" })
+  public dashUnavailable = false;
+
+  @property({ type: Boolean, attribute: "timestamp-tooltip" })
+  public timestampTooltip = false;
+
   @state()
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: ContextType<typeof formattersContext>;
@@ -138,6 +144,8 @@ export class HaEntityContent extends LitElement {
       formatters,
       i18n,
       timeFormat: this.timeFormat,
+      dashUnavailable: this.dashUnavailable,
+      timestampTooltip: this.timestampTooltip,
     };
 
     return formatEntityContent(this.stateObj, content, (part) =>

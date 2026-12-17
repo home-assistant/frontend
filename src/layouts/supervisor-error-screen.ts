@@ -1,42 +1,69 @@
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
-import { atLeastVersion } from "../common/config/version";
+import { customElement, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
+import { consume } from "../common/decorators/consume";
+import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../common/dom/apply_themes_on_element";
+import type { LocalizeFunc } from "../common/translations/localize";
 import "../components/ha-card";
+import { configContext, uiContext } from "../data/context";
+import type { Themes } from "../data/ws-themes";
 import { haStyle } from "../resources/styles";
-import { documentationUrl } from "../util/documentation-url";
-import type { HomeAssistant } from "../types";
+import type { ThemeSettings } from "../types";
+import { documentationUrlForVersion } from "../util/documentation-url";
 import "./hass-subpage";
+
+interface ThemeState {
+  themes: Themes;
+  selectedTheme: ThemeSettings | null;
+}
 
 @customElement("supervisor-error-screen")
 class SupervisorErrorScreen extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  protected firstUpdated(changedProps: PropertyValues<this>) {
-    super.firstUpdated(changedProps);
+  private _pickThemeState = memoizeOne(
+    (themes: Themes, selectedTheme: ThemeSettings | null): ThemeState => ({
+      themes,
+      selectedTheme,
+    })
+  );
 
-    this._applyTheme();
-  }
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: SupervisorErrorScreen, ui) {
+      return ui?.themes
+        ? this._pickThemeState(ui.themes, ui.selectedTheme)
+        : undefined;
+    },
+  })
+  private _themeState?: ThemeState;
 
-  protected updated(changedProps: PropertyValues<this>) {
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    if (!oldHass) {
-      return;
-    }
-    if (oldHass.themes !== this.hass.themes) {
+    if (changedProps.has("_themeState")) {
       this._applyTheme();
     }
   }
 
   protected render(): TemplateResult {
     return html`
-      <hass-subpage .header=${this.hass.localize("ui.errors.supervisor.title")}>
+      <hass-subpage .header=${this._localize("ui.errors.supervisor.title")}>
         <ha-card header="Troubleshooting">
           <div class="card-content">
             <ol>
-              <li>${this.hass.localize("ui.errors.supervisor.wait")}</li>
+              <li>${this._localize("ui.errors.supervisor.wait")}</li>
               <li>
                 <a
                   class="supervisor_error-link"
@@ -44,22 +71,25 @@ class SupervisorErrorScreen extends LitElement {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  ${this.hass.localize("ui.errors.supervisor.observer")}
+                  ${this._localize("ui.errors.supervisor.observer")}
                 </a>
               </li>
-              <li>${this.hass.localize("ui.errors.supervisor.reboot")}</li>
+              <li>${this._localize("ui.errors.supervisor.reboot")}</li>
               <li>
                 <a href="/config/info" target="_parent">
-                  ${this.hass.localize("ui.errors.supervisor.system_health")}
+                  ${this._localize("ui.errors.supervisor.system_health")}
                 </a>
               </li>
               <li>
                 <a
-                  href=${documentationUrl(this.hass, "/help/")}
+                  href=${documentationUrlForVersion(
+                    this._haVersion ?? "",
+                    "/help/"
+                  )}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  ${this.hass.localize("ui.errors.supervisor.ask")}
+                  ${this._localize("ui.errors.supervisor.ask")}
                 </a>
               </li>
             </ol>
@@ -70,28 +100,21 @@ class SupervisorErrorScreen extends LitElement {
   }
 
   private _applyTheme() {
-    let themeName: string;
-    let themeSettings: Partial<HomeAssistant["selectedTheme"]> | undefined;
-
-    if (atLeastVersion(this.hass.config.version, 0, 114)) {
-      themeName =
-        this.hass.selectedTheme?.theme ||
-        (this.hass.themes.darkMode && this.hass.themes.default_dark_theme
-          ? this.hass.themes.default_dark_theme!
-          : this.hass.themes.default_theme);
-
-      themeSettings = this.hass.selectedTheme;
-    } else {
-      themeName =
-        (this.hass.selectedTheme as unknown as string) ||
-        this.hass.themes.default_theme;
+    if (!this._themeState) {
+      return;
     }
+    const { themes, selectedTheme } = this._themeState;
+    const themeName =
+      selectedTheme?.theme ||
+      (themes.darkMode && themes.default_dark_theme
+        ? themes.default_dark_theme
+        : themes.default_theme);
 
     applyThemesOnElement(
       this.parentElement,
-      this.hass.themes,
+      themes,
       themeName,
-      themeSettings,
+      selectedTheme,
       true
     );
   }

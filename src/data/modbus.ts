@@ -18,10 +18,10 @@ export interface ModbusConnection {
 }
 
 export const listModbusConnections = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<ModbusConnection[]> =>
   (
-    await hass.callWS<{ connections: ModbusConnection[] }>({
+    await callWS<{ connections: ModbusConnection[] }>({
       type: "modbus/connections/list",
     })
   ).connections;

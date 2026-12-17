@@ -1,7 +1,9 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
@@ -17,6 +19,8 @@ export class DialogLovelaceDashboardConfigureStrategy extends DirtyStateProvider
   LitElement
 ) {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: LovelaceDashboardConfigureStrategyDialogParams;
 
@@ -54,7 +58,7 @@ export class DialogLovelaceDashboardConfigureStrategy extends DirtyStateProvider
       <ha-dialog
         .open=${this._open}
         .preventScrimClose=${this.isDirtyState}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.lovelace.dashboards.detail.new_dashboard"
         )}
         @closed=${this._dialogClosed}
@@ -75,7 +79,7 @@ export class DialogLovelaceDashboardConfigureStrategy extends DirtyStateProvider
             @click=${this._save}
             .disabled=${this._submitting}
           >
-            ${this.hass.localize("ui.common.next")}
+            ${this._localize("ui.common.next")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

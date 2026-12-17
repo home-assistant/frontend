@@ -78,6 +78,18 @@ Removing `[open]` and changing a status happen in a PR approved by an editor.
 9. A new file that extends or wraps an existing component, for example a selector for a new data type, is not a new shared component. It follows the record of the component it is built on.
 10. A new component file gets a record in the same PR, from the template, with facts from the code only.
 
+## When a UX decision is made
+
+When an editor, or the UX team for a record without editors, makes a UX decision in a PR (in a review, a comment or a **UX review requested** section), update the record in the same PR:
+
+- Rewrite the affected statements to the decided behaviour, and remove `[review]`, `[open]` or the Mismatch tag where the decision settles it.
+- Add a decision log row with the date, the decision, the reason, and who decided (their GitHub handle, without `@`), with a link to the PR or comment where it was decided.
+- Add a decision story when the decision needs one, as described in [Writing a record](#writing-a-record).
+
+Then check the records this one links to, through `related` and "Use something else". If the decision also applies to one of them, or contradicts it, update that record too, or name it in the PR description as a follow-up.
+
+If there is no record ("Record: none", for example panel code or a card), put the decision in the PR description under "UX decision", and link a ux-design discussion if there is one. Don't create a record for panel code.
+
 ## Reviewing a pull request
 
 When you review someone else's PR, don't change its files or records. Ask the author for each change.
@@ -98,6 +110,7 @@ Keep record findings separate from the code review. A record finding is not a re
 - Use the names from the anatomy, the same way every time.
 - No measurements, usage counts or API lists. They go out of date or live elsewhere.
 - In the decision log, give the source for every decision: a PR, a discussion or a code comment. Use "before record" when the date is not known.
+- Add a decision story (Considered, Gave up, Reopen when) for a decision people may challenge, that is hard to reverse, or that will outlive the people who made it. The row's Reason stays the why. Put the story below the decision log table and link it from the row's Reason with `[More](#heading-anchor)`. Leave it out for small corrections.
 - Ruled out items need a reason and, if possible, the PR or discussion where it was ruled out.
 
 ## Don't

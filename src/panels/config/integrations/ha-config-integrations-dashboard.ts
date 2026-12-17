@@ -1,7 +1,7 @@
 import { mdiFilterVariant, mdiPlus } from "@mdi/js";
 import type { IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -36,6 +36,13 @@ import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
 import type { ConfigEntry } from "../../../data/config_entries";
 import { getConfigEntries } from "../../../data/config_entries";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../data/context";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
 import { fetchEntitySourcesWithCache } from "../../../data/entity/entity_sources";
@@ -68,7 +75,6 @@ import {
   type RegisterChildPanelReady,
 } from "../../../layouts/panel-ready";
 import { KeyboardShortcutMixin } from "../../../mixins/keyboard-shortcut-mixin";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import { configSections } from "../config-sections";
@@ -137,11 +143,7 @@ const sortConfigEntriesByName = (
   );
 
 @customElement("ha-config-integrations-dashboard")
-class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
-  SubscribeMixin(LitElement)
-) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(LitElement) {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -206,6 +208,40 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   @consume({ context: childPanelReadyContext, subscribe: true })
   private _registerChildPanelReady?: RegisterChildPanelReady;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeEntityRegistry(connection, (entries) => {
+          this._entityRegistryEntries = entries;
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeLogInfo(connection, (log_infos) => {
+          const logInfoLookup: Record<string, IntegrationLogInfo> = {};
+          for (const log_info of log_infos) {
+            logInfoLookup[log_info.domain] = log_info;
+          }
+          this._logInfos = logInfoLookup;
+        }),
+    });
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener(
@@ -218,21 +254,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     );
   }
 
-  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
-    return [
-      subscribeEntityRegistry(this.hass.connection, (entries) => {
-        this._entityRegistryEntries = entries;
-      }),
-      subscribeLogInfo(this.hass.connection, (log_infos) => {
-        const logInfoLookup: Record<string, IntegrationLogInfo> = {};
-        for (const log_info of log_infos) {
-          logInfoLookup[log_info.domain] = log_info;
-        }
-        this._logInfos = logInfoLookup;
-      }),
-    ];
-  }
-
   private _filterConfigEntries = memoizeOne(
     (
       components: string[],
@@ -240,6 +261,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       configEntries: ConfigEntryExtended[],
       entityEntries: EntityRegistryEntry[],
       localize: HomeAssistant["localize"],
+      language: string,
       filter?: string
     ): [
       [string, ConfigEntryExtended[]][],
@@ -347,21 +369,11 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           caseInsensitiveStringCompare(
             groupA[1][0].localized_domain_name || groupA[0],
             groupB[1][0].localized_domain_name || groupB[0],
-            this.hass.locale.language
+            language
           )
         ),
-        sortConfigEntriesByName(
-          ignored,
-          this._manifests,
-          this.hass.localize,
-          this.hass.locale.language
-        ),
-        sortConfigEntriesByName(
-          disabled,
-          this._manifests,
-          this.hass.localize,
-          this.hass.locale.language
-        ),
+        sortConfigEntriesByName(ignored, this._manifests, localize, language),
+        sortConfigEntriesByName(disabled, this._manifests, localize, language),
       ];
     }
   );
@@ -370,6 +382,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     (
       configEntriesInProgress: DataEntryFlowProgressExtended[],
       improvDiscovered: Map<string, ImprovDiscoveredDevice>,
+      language: string,
       filter?: string
     ): DataEntryFlowProgressExtended[] => {
       let inProgress = [...configEntriesInProgress];
@@ -419,7 +432,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         caseInsensitiveStringCompare(
           a.localized_title || a.handler,
           b.localized_title || b.handler,
-          this.hass.locale.language
+          language
         )
       );
     }
@@ -501,16 +514,18 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     }
     const [integrations, ignoredConfigEntries, disabledConfigEntries] =
       this._filterConfigEntries(
-        this.hass.config.components,
+        this._hassConfig.config.components,
         this._manifests,
         this.configEntries,
         this._entityRegistryEntries,
-        this.hass.localize,
+        this._i18n.localize,
+        this._i18n.locale.language,
         this._filter
       );
     const configEntriesInProgress = this._filterConfigEntriesInProgress(
       this.configEntriesInProgress,
       this._improvDiscovered,
+      this._i18n.locale.language,
       this._filter
     );
     const ignorableFlows = configEntriesInProgress.filter(canIgnoreConfigFlow);
@@ -533,11 +548,11 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               slot="trigger"
               .label=${
                 showDisabledBadge
-                  ? this.hass.localize(
+                  ? this._i18n.localize(
                       "ui.panel.config.integrations.filters_disabled_hidden",
                       { number: disabledConfigEntries.length }
                     )
-                  : this.hass.localize("ui.panel.config.integrations.filters")
+                  : this._i18n.localize("ui.panel.config.integrations.filters")
               }
               .path=${mdiFilterVariant}
             >
@@ -547,7 +562,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               .checked=${this._showIgnored}
               value="show-ignored"
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.integrations.ignore.show_ignored"
               )}
             </ha-dropdown-item>
@@ -556,7 +571,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               .checked=${this._showDisabled}
               value="show-disabled"
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.integrations.disable.show_disabled"
               )}
             </ha-dropdown-item>
@@ -566,7 +581,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           this.narrow
             ? html`
                 <ha-integration-overflow-menu
-                  .hass=${this.hass}
                   slot="toolbar-icon"
                 ></ha-integration-overflow-menu>
               `
@@ -577,7 +591,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.devices}
@@ -592,10 +605,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                     .value=${this._filter}
                     @input=${this._handleSearchChange}
                     @blur=${this._flushUrl}
-                    .placeholder=${this.hass.localize(
+                    .placeholder=${this._i18n.localize(
                       "ui.panel.config.integrations.search"
                     )}
-                    .accessibleLabel=${this.hass.localize(
+                    .accessibleLabel=${this._i18n.localize(
                       "ui.panel.config.integrations.search"
                     )}
                   >
@@ -605,7 +618,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
               `
             : html`
                 <ha-integration-overflow-menu
-                  .hass=${this.hass}
                   slot="toolbar-icon"
                 ></ha-integration-overflow-menu>
                 <div class="search">
@@ -614,10 +626,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                     .value=${this._filter}
                     @input=${this._handleSearchChange}
                     @blur=${this._flushUrl}
-                    .placeholder=${this.hass.localize(
+                    .placeholder=${this._i18n.localize(
                       "ui.panel.config.integrations.search"
                     )}
-                    .accessibleLabel=${this.hass.localize(
+                    .accessibleLabel=${this._i18n.localize(
                       "ui.panel.config.integrations.search"
                     )}
                   >
@@ -626,7 +638,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                     ${
                       !this._showDisabled && disabledConfigEntries.length
                         ? html`<div class="active-filters">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.integrations.disable.disabled_integrations",
                               { number: disabledConfigEntries.length }
                             )}
@@ -635,7 +647,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                               size="s"
                               @click=${this._toggleShowDisabled}
                             >
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.integrations.disable.show"
                               )}
                             </ha-button>
@@ -650,7 +662,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         ${
           this._showIgnored
             ? html`<h2 class="section-header">
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.integrations.ignore.ignored"
                   )}
                 </h2>
@@ -660,14 +672,13 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                       ? ignoredConfigEntries.map(
                           (entry: ConfigEntryExtended) => html`
                             <ha-ignored-config-entry-card
-                              .hass=${this.hass}
                               .manifest=${this._manifests[entry.domain]}
                               .entry=${entry}
                               @change=${this._handleFlowUpdated}
                             ></ha-ignored-config-entry-card>
                           `
                         )
-                      : html`${this.hass.localize(
+                      : html`${this._i18n.localize(
                           "ui.panel.config.integrations.no_ignored_integrations"
                         )}`
                   }
@@ -678,7 +689,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           configEntriesInProgress.length
             ? html`<div class="section-header-row">
                   <h2 class="section-header">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.discovered"
                     )}
                   </h2>
@@ -689,7 +700,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                           size="s"
                           @click=${this._ignoreAll}
                         >
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.integrations.ignore.ignore_all"
                           )}
                         </ha-button>`
@@ -700,7 +711,6 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                   ${configEntriesInProgress.map(
                     (flow: DataEntryFlowProgressExtended) => html`
                       <ha-config-flow-card
-                        .hass=${this.hass}
                         .manifest=${this._manifests[flow.handler]}
                         .flow=${flow}
                         @change=${this._handleFlowUpdated}
@@ -713,7 +723,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         ${
           this._showDisabled
             ? html`<h2 class="section-header">
-                  ${this.hass.localize("ui.panel.config.integrations.disabled")}
+                  ${this._i18n.localize("ui.panel.config.integrations.disabled")}
                 </h2>
                 <div class="container">
                   ${
@@ -721,14 +731,13 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                       ? disabledConfigEntries.map(
                           (entry: ConfigEntryExtended) => html`
                             <ha-disabled-config-entry-card
-                              .hass=${this.hass}
                               .entry=${entry}
                               .manifest=${this._manifests[entry.domain]}
                               .entityRegistryEntries=${this._entityRegistryEntries}
                             ></ha-disabled-config-entry-card>
                           `
                         )
-                      : html`${this.hass.localize(
+                      : html`${this._i18n.localize(
                           "ui.panel.config.integrations.no_disabled_integrations"
                         )}`
                   }
@@ -747,7 +756,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
             ),
           })}
         >
-          ${this.hass.localize("ui.panel.config.integrations.configured")}
+          ${this._i18n.localize("ui.panel.config.integrations.configured")}
         </h2>
         <div class="container">
           ${
@@ -773,12 +782,12 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                 ? html`
                     <div class="empty-message">
                       <h3>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.none_found"
                         )}
                       </h3>
                       <p>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.none_found_detail"
                         )}
                       </p>
@@ -791,7 +800,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                           slot="start"
                           .path=${mdiPlus}
                         ></ha-svg-icon>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.add_integration"
                         )}
                       </ha-button>
@@ -808,12 +817,12 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                     ? html`
                         <div class="empty-message">
                           <h3>
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.integrations.none"
                             )}
                           </h3>
                           <p>
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.integrations.no_integrations"
                             )}
                           </p>
@@ -826,7 +835,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
                               slot="start"
                               .path=${mdiPlus}
                             ></ha-svg-icon>
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.integrations.add_integration"
                             )}
                           </ha-button>
@@ -837,21 +846,21 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
         </div>
         <ha-button slot="fab" size="l" @click=${this._createFlow}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.integrations.add_integration")}
+          ${this._i18n.localize("ui.panel.config.integrations.add_integration")}
         </ha-button>
       </hass-tabs-subpage>
     `;
   }
 
   private async _scanUSBDevices() {
-    if (!isComponentLoaded(this.hass.config, "usb")) {
+    if (!isComponentLoaded(this._hassConfig.config, "usb")) {
       return;
     }
-    await scanUSBDevices(this.hass);
+    await scanUSBDevices(this._api.callWS);
   }
 
   private _scanImprovDevices() {
-    if (!this.hass.auth.external?.config.canSetupImprov) {
+    if (!this._hassConfig.auth.external?.config.canSetupImprov) {
       return;
     }
 
@@ -865,17 +874,17 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       this._reScanImprovDevices
     );
 
-    this.hass.auth.external!.fireMessage({
+    this._hassConfig.auth.external!.fireMessage({
       type: "improv/scan",
     });
   }
 
   private _reScanImprovDevices = () => {
-    if (!this.hass.auth.external?.config.canSetupImprov) {
+    if (!this._hassConfig.auth.external?.config.canSetupImprov) {
       return;
     }
     this._improvDiscovered = new Map();
-    this.hass.auth.external!.fireMessage({
+    this._hassConfig.auth.external!.fireMessage({
       type: "improv/scan",
     });
   };
@@ -889,8 +898,8 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
 
   private async _fetchEntitySources() {
     const entitySources = await fetchEntitySourcesWithCache(
-      this.hass.callWS,
-      this.hass.states
+      this._api.callWS,
+      this._states ?? {}
     );
 
     const entitiesByDomain = {};
@@ -906,7 +915,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
   }
 
   private async _fetchManifests(integrations?: string[]) {
-    const fetched = await fetchIntegrationManifests(this.hass, integrations);
+    const fetched = await fetchIntegrationManifests(
+      this._api.callWS,
+      integrations
+    );
     // Make a copy so we can keep track of previously loaded manifests
     // for discovered flows (which are not part of these results)
     const manifests = { ...this._manifests };
@@ -946,25 +958,26 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     const ignorable = this._filterConfigEntriesInProgress(
       this.configEntriesInProgress!,
       this._improvDiscovered,
+      this._i18n.locale.language,
       this._filter
     ).filter(canIgnoreConfigFlow);
     let ignoreFailed = false;
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.integrations.ignore.ignore_all_title"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.integrations.ignore.ignore_all_text",
         { number: ignorable.length }
       ),
-      confirmText: this.hass.localize(
+      confirmText: this._i18n.localize(
         "ui.panel.config.integrations.ignore.ignore_all"
       ),
       action: async () => {
         const results = await Promise.allSettled(
           ignorable.map((flow) =>
             ignoreConfigFlow(
-              this.hass,
+              this._api.callWS,
               flow.flow_id,
               flow.localized_title || flow.handler
             )
@@ -976,10 +989,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
     });
     if (confirmed && ignoreFailed) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.integrations.ignore.ignore_all_failed_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.integrations.ignore.ignore_all_failed_text"
         ),
       });
@@ -1098,14 +1111,14 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       return;
     }
 
-    const descriptions = await getIntegrationDescriptions(this.hass.callWS);
+    const descriptions = await getIntegrationDescriptions(this._api.callWS);
     const integration =
       descriptions.custom.integration[domain] ??
       findIntegration(descriptions.core.integration, domain);
 
     if (integration?.config_flow) {
       if (integration.single_config_entry) {
-        const configEntries = await getConfigEntries(this.hass, { domain });
+        const configEntries = await getConfigEntries(this._api, { domain });
         if (configEntries.length > 0) {
           showSingleConfigEntryWarning(this, { domain });
           return;
@@ -1113,7 +1126,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       }
 
       // Integration exists, so we can just create a flow
-      const localize = await this.hass.loadBackendTranslation(
+      const localize = await this._i18n.loadBackendTranslation(
         "title",
         domain,
         false
@@ -1135,7 +1148,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
 
     if (integration?.supported_by) {
       // Integration is an alias, so we can just create a flow
-      const localize = await this.hass.loadBackendTranslation(
+      const localize = await this._i18n.loadBackendTranslation(
         "title",
         domain,
         false
@@ -1150,7 +1163,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       }
 
       showConfirmationDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.integrations.config_flow.supported_brand_flow",
           {
             supported_brand: integration.name || domainToName(localize, domain),
@@ -1167,10 +1180,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
           ) {
             protocolIntegrationPicked(
               this,
-              this.hass.callWS,
-              this.hass.localize,
-              this.hass.loadBackendTranslation,
-              this.hass.config,
+              this._api.callWS,
+              this._i18n.localize,
+              this._i18n.loadBackendTranslation,
+              this._hassConfig.config,
               integration.supported_by!
             );
             return;
@@ -1181,7 +1194,7 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
             },
             startFlowHandler: integration.supported_by,
             manifest: await fetchIntegrationManifest(
-              this.hass,
+              this._api,
               integration.supported_by!
             ),
           });
@@ -1209,10 +1222,10 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(
       return;
     }
     showAlertDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.integrations.config_flow.error"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.integrations.config_flow.no_config_flow"
       ),
     });

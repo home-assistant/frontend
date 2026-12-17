@@ -3,13 +3,18 @@ import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from "echarts/types/dist/shared";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomTargetEvent } from "../../../../../common/dom/fire_event";
 import { getDeviceArea } from "../../../../../common/entity/context/get_device_context";
 import { navigate } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { debounce } from "../../../../../common/util/debounce";
 import "../../../../../components/chart/ha-network-graph";
 import "../../../../../components/chart/ha-chart-tooltip-marker";
@@ -21,6 +26,12 @@ import type {
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../../components/input/ha-input-search";
+import {
+  apiContext,
+  areasContext,
+  connectionContext,
+  devicesContext,
+} from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import { isChildDevice } from "../../../../../data/device/device_registry";
 import type {
@@ -36,13 +47,31 @@ import {
   subscribeZwaveNodeStatistics,
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
-import { SubscribeMixin } from "../../../../../mixins/subscribe-mixin";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 
 @customElement("zwave_js-network-visualization")
-export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
-  public hass!: HomeAssistant;
+export class ZWaveJSNetworkVisualization extends LitElement {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _registryDevices?: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas?: ContextType<typeof areasContext>;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -74,13 +103,60 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
 
   private _loadingNeighbors = false;
 
-  public hassSubscribe() {
+  private _subscriptions?: Promise<UnsubscribeFunc>[];
+
+  private _subscribedTo?: [Connection, string];
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._subscribe();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (
+      changedProps.has("_connection") ||
+      changedProps.has("configEntryId") ||
+      changedProps.has("_registryDevices")
+    ) {
+      this._subscribe();
+    }
+  }
+
+  private _subscribe(): void {
+    const connection = this._connection;
+    const entryId = this.configEntryId;
+    if (
+      this._subscribedTo?.[0] === connection &&
+      this._subscribedTo?.[1] === entryId
+    ) {
+      return;
+    }
+    this._unsubscribe();
+    if (
+      !connection ||
+      !entryId ||
+      !this._registryDevices ||
+      !this.isConnected
+    ) {
+      return;
+    }
+    this._subscribedTo = [connection, entryId];
+    this._fetchNetworkStatus(connection, entryId);
+
     const subscriptions: Promise<UnsubscribeFunc>[] = [];
     const devices: Record<number, DeviceRegistryEntry> = {};
     const nodeIdsByDeviceId: Record<string, number> = {};
 
-    Object.values(this.hass.devices).forEach((device) => {
-      if (!device.config_entries.includes(this.configEntryId)) {
+    Object.values(this._registryDevices).forEach((device) => {
+      if (!device.config_entries.includes(entryId)) {
         return;
       }
       if (isChildDevice(device)) {
@@ -93,7 +169,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
       devices[nodeId] = device;
       nodeIdsByDeviceId[device.id] = nodeId;
       subscriptions.push(
-        subscribeZwaveNodeStatistics(this.hass!, device.id, (message) => {
+        subscribeZwaveNodeStatistics(connection, device.id, (message) => {
           this._nodeStatistics[nodeId] = message;
           this._handleUpdatedNodeStatistics();
         })
@@ -102,8 +178,13 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
 
     this._nodeIdsByDeviceId = nodeIdsByDeviceId;
     this._devices = devices;
+    this._subscriptions = subscriptions;
+  }
 
-    return subscriptions;
+  private _unsubscribe(): void {
+    this._subscriptions?.forEach((unsub) => unsub.then((fn) => fn()));
+    this._subscriptions = undefined;
+    this._subscribedTo = undefined;
   }
 
   private async _toggleNeighbors() {
@@ -115,7 +196,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
     this._loadingNeighbors = true;
     try {
       this._neighbors = await fetchZwaveNetworkNeighbors(
-        this.hass,
+        this._api.callWS,
         this.configEntryId
       );
     } catch (err: unknown) {
@@ -123,7 +204,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
       showToast(this, {
         message:
           (err as { message?: string }).message ??
-          this.hass.localize(
+          this._localize(
             "ui.panel.config.zwave_js.visualization.neighbors_error"
           ),
       });
@@ -132,16 +213,11 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
     }
   }
 
-  public connectedCallback() {
-    super.connectedCallback();
-    this._fetchNetworkStatus();
-  }
-
   protected render() {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.zwave_js.navigation.visualization"
         )}
         back-path="/config/zwave_js/dashboard?config_entry=${
@@ -158,7 +234,10 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
           .data=${this._getNetworkData(
             this._nodeStatuses,
             this._nodeStatistics,
-            this._showNeighbors ? this._neighbors : undefined
+            this._showNeighbors ? this._neighbors : undefined,
+            this._areas,
+            this._registryDevices,
+            this._localize
           )}
           .searchableAttributes=${this._getSearchableAttributes}
           .tooltipFormatter=${this._tooltipFormatter}
@@ -170,7 +249,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
             class=${this._showNeighbors ? "active" : "inactive"}
             .ariaPressed=${this._showNeighbors ? "true" : "false"}
             .path=${mdiSpiderWeb}
-            .label=${this.hass.localize(
+            .label=${this._localize(
               "ui.panel.config.zwave_js.visualization.toggle_neighbors"
             )}
             @click=${this._toggleNeighbors}
@@ -189,10 +268,13 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
     ></ha-input-search>`;
   }
 
-  private async _fetchNetworkStatus() {
-    const network = await fetchZwaveNetworkStatus(this.hass!.connection, {
-      entry_id: this.configEntryId,
+  private async _fetchNetworkStatus(connection: Connection, entryId: string) {
+    const network = await fetchZwaveNetworkStatus(connection, {
+      entry_id: entryId,
     });
+    if (this._subscribedTo?.[1] !== entryId) {
+      return;
+    }
     const nodeStatuses: Record<number, ZWaveJSNodeStatus> = {};
     network.controller.nodes.forEach((node) => {
       nodeStatuses[node.node_id] = node;
@@ -212,7 +294,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
       attributes.push(device.model);
     }
     if (nodeStatus) {
-      const statusText = this.hass.localize(
+      const statusText = this._localize(
         `ui.panel.config.zwave_js.node_status.${nodeStatus.status}` as any
       );
       if (statusText) {
@@ -238,7 +320,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
         targetDevice?.name_by_user ?? targetDevice?.name ?? target;
       if (this._neighborLinks.has(`${source}>${target}`)) {
         return html`${sourceName} ↔ ${targetName}<br /><b
-            >${this.hass.localize(
+            >${this._localize(
               "ui.panel.config.zwave_js.visualization.neighbor"
             )}</b
           >`;
@@ -251,11 +333,11 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
       ${targetName}${
         route?.protocol_data_rate
           ? html`<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zwave_js.visualization.data_rate"
                 )}:</b
               >
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.zwave_js.protocol_data_rate.${route.protocol_data_rate}` as any
               )}`
           : nothing
@@ -264,26 +346,25 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
     const { id, name } = data as any;
     const device = this._devices[id] as DeviceRegistryEntry | undefined;
     const nodeStatus = this._nodeStatuses[id];
-    const area = device
-      ? getDeviceArea(device, this.hass.areas, this.hass.devices)
-      : undefined;
+    const area =
+      device && this._areas && this._registryDevices
+        ? getDeviceArea(device, this._areas, this._registryDevices)
+        : undefined;
     return html`<ha-chart-tooltip-marker
         .color=${String((params as CallbackDataParams).color ?? "")}
       ></ha-chart-tooltip-marker>
       ${name}<br /><b
-        >${this.hass.localize(
-          "ui.panel.config.zwave_js.visualization.node_id"
-        )}:</b
+        >${this._localize("ui.panel.config.zwave_js.visualization.node_id")}:</b
       >
       ${id}${
         device
           ? html`<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zwave_js.visualization.manufacturer"
                 )}:</b
               >
               ${device.manufacturer || "-"}<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zwave_js.visualization.model"
                 )}:</b
               >
@@ -292,15 +373,15 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
       }${
         nodeStatus
           ? html`<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zwave_js.visualization.status"
                 )}:</b
               >
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.zwave_js.node_status.${nodeStatus.status}` as any
               )}${
                 nodeStatus.zwave_plus_version
-                  ? html`<br /><b>Z-Wave Plus:</b> ${this.hass.localize(
+                  ? html`<br /><b>Z-Wave Plus:</b> ${this._localize(
                         "ui.panel.config.zwave_js.visualization.version"
                       )}
                       ${nodeStatus.zwave_plus_version}`
@@ -310,7 +391,7 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
       }${
         area
           ? html`<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zwave_js.visualization.area"
                 )}:</b
               >
@@ -323,7 +404,10 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
     (
       nodeStatuses: Record<number, ZWaveJSNodeStatus>,
       nodeStatistics: Record<number, ZWaveJSNodeStatisticsUpdatedMessage>,
-      neighbors: Record<number, number[]> | undefined
+      neighbors: Record<number, number[]> | undefined,
+      areas: ContextType<typeof areasContext> | undefined,
+      registryDevices: ContextType<typeof devicesContext> | undefined,
+      localize: LocalizeFunc
     ): NetworkData => {
       const style = getComputedStyle(this);
       const nodes: NetworkNode[] = [];
@@ -331,36 +415,28 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
 
       const categories = [
         {
-          name: this.hass.localize(
-            "ui.panel.config.zwave_js.visualization.controller"
-          ),
+          name: localize("ui.panel.config.zwave_js.visualization.controller"),
           symbol: "roundRect",
           itemStyle: {
             color: style.getPropertyValue("--primary-color"),
           },
         },
         {
-          name: this.hass.localize(
-            "ui.panel.config.zwave_js.visualization.node"
-          ),
+          name: localize("ui.panel.config.zwave_js.visualization.node"),
           symbol: "circle",
           itemStyle: {
             color: style.getPropertyValue("--cyan-color"),
           },
         },
         {
-          name: this.hass.localize(
-            "ui.panel.config.zwave_js.visualization.asleep_node"
-          ),
+          name: localize("ui.panel.config.zwave_js.visualization.asleep_node"),
           symbol: "circle",
           itemStyle: {
             color: style.getPropertyValue("--disabled-color"),
           },
         },
         {
-          name: this.hass.localize(
-            "ui.panel.config.zwave_js.visualization.dead_node"
-          ),
+          name: localize("ui.panel.config.zwave_js.visualization.dead_node"),
           symbol: "circle",
           itemStyle: {
             color: style.getPropertyValue("--error-color"),
@@ -378,9 +454,10 @@ export class ZWaveJSNetworkVisualization extends SubscribeMixin(LitElement) {
         }
         const device = this._devices[node.node_id] as
           DeviceRegistryEntry | undefined;
-        const area = device
-          ? getDeviceArea(device, this.hass.areas, this.hass.devices)
-          : undefined;
+        const area =
+          device && areas && registryDevices
+            ? getDeviceArea(device, areas, registryDevices)
+            : undefined;
         nodes.push({
           id: String(node.node_id),
           name: device?.name_by_user ?? device?.name ?? String(node.node_id),
