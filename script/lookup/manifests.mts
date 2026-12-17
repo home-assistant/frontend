@@ -43,6 +43,7 @@ interface ApiItem {
   type?: { text: string };
   default?: string;
   attribute?: string;
+  fieldName?: string;
   privacy?: string;
   static?: boolean;
   deprecated?: string | boolean;
@@ -192,13 +193,35 @@ function printElement(el: ElementInfo): void {
   }
 
   const members = el.members ?? [];
-  const byAttribute = new Map(members.map((m) => [m.attribute, m]));
+
+  const byAttribute = new Map(
+    members
+      .filter(
+        (m): m is ApiItem & { attribute: string } =>
+          Boolean(m.attribute) && isPublic(m)
+      )
+      .map((m) => [m.attribute, m])
+  );
+
+  const attrNames = new Set((el.attributes ?? []).map((a) => a.name));
+
+  const attributeSignature = (a: ApiItem) => {
+    const propName = a.fieldName ?? byAttribute.get(a.name)?.name;
+    const prop = propName && propName !== a.name ? ` (prop: ${propName})` : "";
+
+    return `${a.name}${prop}${typed(a)}`;
+  };
 
   const sections: [string, ApiItem[] | undefined, (i: ApiItem) => string][] = [
-    ["attributes", el.attributes, (a) => `${a.name}${typed(a)}`],
+    ["attributes", el.attributes, attributeSignature],
     [
       "properties",
-      members.filter((m) => m.kind === "field" && !m.attribute && isPublic(m)),
+      members.filter(
+        (m) =>
+          m.kind === "field" &&
+          !(m.attribute && attrNames.has(m.attribute)) &&
+          isPublic(m)
+      ),
       (m) => `${m.name}${typed(m)}`,
     ],
     [
