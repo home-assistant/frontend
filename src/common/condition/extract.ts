@@ -6,6 +6,7 @@ import { extractConditionEntityIds } from "../../panels/lovelace/common/validate
 import { ensureArray } from "../array/ensure-array";
 import {
   isClientCondition,
+  isDisabledCondition,
   isLogicalCondition,
   logicalChildren,
 } from "./translate";
@@ -69,11 +70,15 @@ export function extractConditionStateReads(
   const entityIds = new Set<string>();
   let location = false;
   const visit = (condition: VisibilityCondition) => {
-    if (isLogicalCondition(condition)) {
-      logicalChildren(condition).forEach(visit);
+    if (
+      isDisabledCondition(condition) ||
+      !isClientCondition(condition) ||
+      ("enabled" in condition && typeof condition.enabled !== "boolean")
+    ) {
       return;
     }
-    if (!isClientCondition(condition)) {
+    if (isLogicalCondition(condition)) {
+      logicalChildren(condition).forEach(visit);
       return;
     }
     const type = "condition" in condition ? condition.condition : "state";
