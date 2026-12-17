@@ -83,7 +83,7 @@ Wraps `ha-selector-select`. The field `ha-form` renders for a `select` schema.
 
 `[review]`
 
-A `LitElement` that renders `ha-selector-select`. No custom properties of its own.
+A `LitElement` that passes the current value and option values to `ha-selector-select` as strings so the radio group can match numeric options. If values have the same string representation, the first option is used for both display and selection. No custom properties of its own.
 
 ## 4. Usage
 
