@@ -154,9 +154,8 @@ class HuiMapCard extends LitElement implements LovelaceCard {
 
   private _filteredMapEntities: HaMapEntity[] = [];
 
-  // The overview lists people the map snapshot missed (e.g. no location yet),
-  // so it holds the map entities plus those, who may have no marker of their
-  // own until they are located.
+  // The overview also lists people without a location yet, so it holds the map
+  // entities plus those, who have no marker until they are located.
   private _overviewEntities: HaMapEntity[] = [];
 
   @state() private _error?: { code: string; message: string };
@@ -562,8 +561,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         this._overviewLoaded = true;
         void import("./map/hui-map-overview");
       }
-      // Keep people and standalone trackers the snapshot missed so they appear
-      // once they locate.
+      // Also list people and standalone trackers without a location yet.
       const entities = this._config?.show_all
         ? this._withMissingTracked(this._filteredMapEntities)
         : this._filteredMapEntities;
@@ -605,8 +603,8 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     );
   }
 
-  // show_all freezes located entities, so a person or standalone tracker that
-  // locates later is missing. Add every eligible one and let the map and
+  // show_all only lists located entities, so a person or standalone tracker
+  // without coordinates is missing. Add every eligible one and let the map and
   // overview skip it until it has coordinates. Trackers owned by a person are
   // shown through that person, so they are left out here.
   private _withMissingTracked(entities: HaMapEntity[]): HaMapEntity[] {
