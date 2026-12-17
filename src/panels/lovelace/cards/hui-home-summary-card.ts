@@ -167,16 +167,18 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
     ) {
       this._loadHomeBatteryStateOfChargeEntities();
     }
-    this._updateVisibility();
+  }
+
+  protected update(changedProps: PropertyValues<this>): void {
+    if (this._config) {
+      this._updateVisibility();
+    }
+    super.update(changedProps);
   }
 
   private _updateVisibility(): void {
-    if (!this._config) {
-      return;
-    }
-
     const shouldBeHidden = Boolean(
-      this._config.hide_empty && !this._summaryState
+      this._config!.hide_empty && !this._summaryState
     );
 
     if (shouldBeHidden !== this.hidden) {
