@@ -78,6 +78,8 @@ const getSummaryEntityFinder = (summary: HomeSummary): EntityFinder => {
 
 @customElement("hui-home-summary-card")
 export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
+  public connectedWhileHidden = true;
+
   @state() private _config?: HomeSummaryCard;
 
   @state() private _energyData?: EnergyData;
@@ -164,6 +166,25 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       !this._homeBatteryStateOfChargeEntitiesRequested
     ) {
       this._loadHomeBatteryStateOfChargeEntities();
+    }
+  }
+
+  protected update(changedProps: PropertyValues<this>): void {
+    if (this._config) {
+      this._updateVisibility();
+    }
+    super.update(changedProps);
+  }
+
+  private _updateVisibility(): void {
+    const shouldBeHidden = Boolean(
+      this._config!.hide_empty && !this._summaryState
+    );
+
+    if (shouldBeHidden !== this.hidden) {
+      this.style.display = shouldBeHidden ? "none" : "";
+      this.toggleAttribute("hidden", shouldBeHidden);
+      fireEvent(this, "card-visibility-changed", { value: !shouldBeHidden });
     }
   }
 
@@ -294,7 +315,11 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
       }
       case "alerts": {
         const count = (this._config.alert_entities ?? []).filter(
-          (alertEntity) => isSecurityAlertActive(states, alertEntity.entity)
+          (alertEntity) =>
+            resolveSecurityAlertSeverity(
+              alertEntity,
+              states[alertEntity.entity]
+            ) === "alert" && isSecurityAlertActive(states, alertEntity.entity)
         ).length;
         return count
           ? localize("ui.card.home-summary.count_active_alerts", {
@@ -474,7 +499,7 @@ export class HuiHomeSummaryCard extends LitElement implements LovelaceCard {
   }
 
   protected render() {
-    if (!this._config || !this._i18n) {
+    if (!this._config || !this._i18n || this.hidden) {
       return nothing;
     }
 

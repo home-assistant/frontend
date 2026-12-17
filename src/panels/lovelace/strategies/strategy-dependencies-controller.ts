@@ -66,8 +66,8 @@ export interface StrategyDependenciesControllerOptions {
  * state / optional `localize`) through Lit contexts so strategy hosts never
  * react to `hass.states` updates.
  *
- * Strategies that implement `shouldRegenerate(config, oldHass, newHass)` are
- * supported via {@link hassUpdated}.
+ * Legacy custom strategies that still implement `shouldRegenerate(config, oldHass, newHass)`
+ * are supported via {@link hassUpdated}.
  */
 export class StrategyDependenciesController implements ReactiveController {
   private readonly _host: ReactiveControllerHost & HTMLElement;
@@ -206,8 +206,9 @@ export class StrategyDependenciesController implements ReactiveController {
   }
 
   /**
-   * Fallback for strategies that implement `shouldRegenerate(config, oldHass, newHass)`.
-   * Returns immediately for strategies using `registryDependencies`.
+   * Legacy fallback for custom strategies that still implement
+   * `shouldRegenerate(config, oldHass, newHass)`. Returns immediately for
+   * strategies using `registryDependencies`.
    */
   public hassUpdated(oldHass: HomeAssistant, newHass: HomeAssistant): void {
     const strategy = this._legacyStrategy;
@@ -228,7 +229,10 @@ export class StrategyDependenciesController implements ReactiveController {
   }
 
   private _applyStrategy(strategy: LovelaceStrategy): void {
-    if (strategy.shouldRegenerate) {
+    if (
+      this._strategyType?.startsWith("custom:") &&
+      strategy.shouldRegenerate
+    ) {
       this._legacyStrategy = strategy;
       this._clearDependencySubscriptions();
       return;
