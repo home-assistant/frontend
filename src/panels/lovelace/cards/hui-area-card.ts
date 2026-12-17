@@ -329,12 +329,22 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
   private _orderedAreaEntityIds = memoizeOne(
     (
-      areaStates: HassEntityStates,
-      entities: HomeAssistantRegistries["entities"] | undefined
-    ): string[] =>
-      entities
-        ? Object.keys(entities).filter((id) => id in areaStates)
-        : Object.keys(areaStates)
+      areaId: string | undefined,
+      entities: HomeAssistantRegistries["entities"] | undefined,
+      devices: HomeAssistantRegistries["devices"] | undefined
+    ): string[] => {
+      if (!areaId || !entities || !devices) {
+        return [];
+      }
+      return Object.keys(entities).filter((entityId) => {
+        const entry = entities[entityId];
+        return (
+          !entry.hidden &&
+          !entry.entity_category &&
+          getEntityAreaId(entityId, entities, devices) === areaId
+        );
+      });
+    }
   );
 
   private _domainEntityIds(
@@ -342,11 +352,14 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     excludeEntities?: string[]
   ): string[] {
     return this._orderedAreaEntityIds(
-      this._areaStates,
-      this._registries?.entities
+      this._config?.area,
+      this._registries?.entities,
+      this._registries?.devices
     ).filter(
       (id) =>
-        domains.includes(computeDomain(id)) && !excludeEntities?.includes(id)
+        id in this._areaStates &&
+        domains.includes(computeDomain(id)) &&
+        !excludeEntities?.includes(id)
     );
   }
 
