@@ -1,6 +1,8 @@
+import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiAlertCircle,
   mdiDelete,
+  mdiDotsVertical,
   mdiDownload,
   mdiEye,
   mdiHelpCircleOutline,
@@ -35,8 +37,14 @@ import type {
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/ha-button";
+import "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
+import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-icon-overflow-menu";
+import type { HaIconButton } from "../../../components/ha-icon-button";
 import "../../../components/ha-svg-icon";
 import { showAutomationEditor } from "../../../data/automation";
 import type {
@@ -162,6 +170,12 @@ class HaBlueprintOverview extends LitElement {
   private _usageCountRequest = 0;
 
   @state() private _usageCountsLoading = false;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  @state() private _overflowBlueprint?: BlueprintMetaDataPath;
+
+  private _openingOverflow = false;
 
   @state() private _selected: string[] = [];
 
@@ -301,57 +315,12 @@ class HaBlueprintOverview extends LitElement {
                   .path=${mdiAlertCircle}
                 ></ha-svg-icon>`
               : html`
-                  <ha-icon-overflow-menu
-                    narrow
-                    .items=${[
-                      {
-                        path: mdiPlus,
-                        label: localize(
-                          `ui.panel.config.blueprint.overview.create_${blueprint.type}`
-                        ),
-                        action: () => this._createNew(blueprint),
-                      },
-                      {
-                        path: mdiEye,
-                        label: localize(
-                          `ui.panel.config.blueprint.overview.view_${blueprint.domain}`
-                        ),
-                        action: () => this._showUsed(blueprint),
-                      },
-                      {
-                        path: mdiShareVariant,
-                        disabled: !blueprint.source_url,
-                        label: localize(
-                          blueprint.source_url
-                            ? "ui.panel.config.blueprint.overview.share_blueprint"
-                            : "ui.panel.config.blueprint.overview.share_blueprint_no_url"
-                        ),
-                        action: () => this._share(blueprint),
-                      },
-                      {
-                        path: mdiDownload,
-                        disabled: !blueprint.source_url,
-                        label: localize(
-                          blueprint.source_url
-                            ? "ui.panel.config.blueprint.overview.re_import_blueprint"
-                            : "ui.panel.config.blueprint.overview.re_import_blueprint_no_url"
-                        ),
-                        action: () => this._reImport(blueprint),
-                      },
-                      {
-                        divider: true,
-                      },
-                      {
-                        label: localize(
-                          "ui.panel.config.blueprint.overview.delete_blueprint"
-                        ),
-                        path: mdiDelete,
-                        action: () => this._delete(blueprint),
-                        warning: true,
-                      },
-                    ]}
-                  >
-                  </ha-icon-overflow-menu>
+                  <ha-icon-button
+                    .blueprint=${blueprint}
+                    .label=${localize("ui.common.overflow_menu")}
+                    .path=${mdiDotsVertical}
+                    @click=${this._toggleOverflowMenu}
+                  ></ha-icon-button>
                 `,
         },
       };
@@ -405,6 +374,63 @@ class HaBlueprintOverview extends LitElement {
       this._loadUsageCounts();
     }
   }
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<
+      HaIconButton & { blueprint: BlueprintMetaDataPath }
+    >
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowBlueprint = ev.currentTarget.blueprint;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowBlueprint = undefined;
+  };
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const blueprint = this._overflowBlueprint;
+    if (!blueprint) {
+      return;
+    }
+    switch (ev.detail.item.value) {
+      case "create":
+        this._createNew(blueprint);
+        break;
+      case "view":
+        this._showUsed(blueprint);
+        break;
+      case "share":
+        this._share(blueprint);
+        break;
+      case "re_import":
+        this._reImport(blueprint);
+        break;
+      case "delete":
+        this._delete(blueprint);
+        break;
+    }
+  };
 
   protected render(): TemplateResult {
     return html`
@@ -481,6 +507,45 @@ class HaBlueprintOverview extends LitElement {
           ${this._localize("ui.panel.config.blueprint.overview.add_blueprint")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        ${this._renderOverflowItems()}
+      </ha-dropdown>
+    `;
+  }
+
+  private _renderOverflowItems() {
+    const blueprint = this._overflowBlueprint;
+    if (!blueprint) {
+      return nothing;
+    }
+
+    return html`
+      <ha-dropdown-item value="create">
+        <ha-svg-icon .path=${mdiPlus} slot="icon"></ha-svg-icon>
+        ${this._localize(`ui.panel.config.blueprint.overview.create_${blueprint.type}`)}
+      </ha-dropdown-item>
+      <ha-dropdown-item value="view">
+        <ha-svg-icon .path=${mdiEye} slot="icon"></ha-svg-icon>
+        ${this._localize(`ui.panel.config.blueprint.overview.view_${blueprint.domain}`)}
+      </ha-dropdown-item>
+      <ha-dropdown-item value="share" .disabled=${!blueprint.source_url}>
+        <ha-svg-icon .path=${mdiShareVariant} slot="icon"></ha-svg-icon>
+        ${this._localize(blueprint.source_url ? "ui.panel.config.blueprint.overview.share_blueprint" : "ui.panel.config.blueprint.overview.share_blueprint_no_url")}
+      </ha-dropdown-item>
+      <ha-dropdown-item value="re_import" .disabled=${!blueprint.source_url}>
+        <ha-svg-icon .path=${mdiDownload} slot="icon"></ha-svg-icon>
+        ${this._localize(blueprint.source_url ? "ui.panel.config.blueprint.overview.re_import_blueprint" : "ui.panel.config.blueprint.overview.re_import_blueprint_no_url")}
+      </ha-dropdown-item>
+      <wa-divider></wa-divider>
+      <ha-dropdown-item value="delete" variant="danger">
+        <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
+        ${this._localize("ui.panel.config.blueprint.overview.delete_blueprint")}
+      </ha-dropdown-item>
     `;
   }
 
