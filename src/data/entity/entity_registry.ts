@@ -1,4 +1,8 @@
-import type { Connection, HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityStates,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
 import memoizeOne from "memoize-one";
@@ -344,6 +348,64 @@ export const subscribeEntityRegistry = (
     subscribeEntityRegistryUpdates,
     conn,
     onChange
+  );
+
+/**
+ * Follows registry entries without loading the whole registry: the entries of
+ * some entities, or of every entity in some domains. Core sends every matching
+ * entry first, then only the ones that change. An entity without an entry is
+ * `null`.
+ */
+export const subscribeEntityRegistryEntries = (
+  conn: Connection,
+  request: { entity_ids: string[] } | { domains: string[] },
+  onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
+): Promise<UnsubscribeFunc> => {
+  let entries: Record<string, ExtEntityRegistryEntry | null> = {};
+  // After a reconnect Core sends the current entries again, but not which ones
+  // were removed meanwhile, so the ones known until then are dropped
+  const forgetEntries = () => {
+    entries = {};
+  };
+  conn.addEventListener("ready", forgetEntries);
+  const stopListening = () => conn.removeEventListener("ready", forgetEntries);
+  return conn
+    .subscribeMessage<Record<string, ExtEntityRegistryEntry | null>>(
+      (changes) => {
+        entries = { ...entries, ...changes };
+        onChange(entries);
+      },
+      { type: "config/entity_registry/subscribe_entries", ...request }
+    )
+    .then(
+      (unsub) => () => {
+        stopListening();
+        unsub();
+      },
+      () => {
+        // Core answered with an error, such as a Core without the command: there
+        // are no entries, so nothing waits for them.
+        stopListening();
+        onChange(
+          "entity_ids" in request
+            ? Object.fromEntries(request.entity_ids.map((id) => [id, null]))
+            : {}
+        );
+        return () => undefined;
+      }
+    );
+};
+
+// Map colors come from the entries of these domains, disabled ones included
+const MAP_DOMAINS = ["zone", "person", "device_tracker"];
+
+/** The registry entries of zones, persons and device trackers, for map colors */
+export const subscribeMapEntityRegistry = (
+  conn: Connection,
+  onChange: (entities: EntityRegistryEntry[]) => void
+) =>
+  subscribeEntityRegistryEntries(conn, { domains: MAP_DOMAINS }, (entries) =>
+    onChange(Object.values(entries).filter((entry) => entry !== null))
   );
 
 export const sortEntityRegistryByName = (
