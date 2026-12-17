@@ -213,11 +213,16 @@ export class LeafletMapEngine implements MapEngine {
       return;
     }
     // Leaflet animates to literal longitudes, the long way round from a view
-    // on another world copy, so fit on the copy nearest the view. A whole
-    // turn keeps the intervals of zones and radii.
+    // on another world copy, so animated fits land on the copy nearest the
+    // view, as fits animate unless told not to. A first fit jumps, and stays
+    // on the literal copy where history paths are drawn. A whole turn keeps
+    // the intervals of zones and radii.
     const centerLng = this.Leaflet.latLngBounds(points).getCenter().lng;
     const shift =
-      nearestWorldCopy(centerLng, this.leafletMap.getCenter().lng) - centerLng;
+      options?.animate !== false
+        ? nearestWorldCopy(centerLng, this.leafletMap.getCenter().lng) -
+          centerLng
+        : 0;
     const bounds = this.Leaflet.latLngBounds(
       points.map(([lat, lng]): MapLatLng => [lat, lng + shift])
     ).pad(options?.pad ?? 0.5);

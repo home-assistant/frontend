@@ -94,6 +94,7 @@ const createMap = async (
     states?: HassEntityStates;
     entities?: string[];
     fitZones?: boolean;
+    home?: [number, number];
   } = {}
 ): Promise<HaMap> => {
   const el = document.createElement("ha-map");
@@ -112,9 +113,8 @@ const createMap = async (
   (el as any)._formatters = {
     formatEntityName: computeEntityNameDisplayWithoutContext,
   };
-  (el as any)._config = {
-    config: { latitude: 52.3731339, longitude: 4.8903147 },
-  };
+  const [latitude, longitude] = options.home ?? [52.3731339, 4.8903147];
+  (el as any)._config = { config: { latitude, longitude } };
   host.appendChild(el);
   document.body.appendChild(host);
   await vi.waitUntil(() => leafletMap(el) !== undefined && (el as any)._loaded);
@@ -436,6 +436,31 @@ describe("ha-map", () => {
       expect(east).toBeCloseTo(180.8 + 360.7 / 2, 0);
     });
 
+    // The first fit jumps from the home location; history paths are drawn on
+    // the literal world copy, so the fit must stay there
+    it("fits first on the literal world copy, far from home", async () => {
+      const el = await createMap({
+        states: {
+          "device_tracker.honolulu": tracker(
+            "device_tracker.honolulu",
+            21.3,
+            -157.8
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["device_tracker.honolulu"],
+        // Moscow, 195.4° of longitude away
+        home: [55.75, 37.6],
+      });
+      const fitted = spyFit(el);
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+
+      const [west, east] = fitted();
+      expect((west + east) / 2).toBeCloseTo(-157.8, 6);
+      expect(leafletMap(el)!.getBounds().contains([21.3, -157.8])).toBe(true);
+    });
+
     // Leaflet animates later fits to their literal longitudes, so bounds on
     // another world copy than the view would pan the long way round
     it("refits on the world copy in view", async () => {
@@ -464,6 +489,30 @@ describe("ha-map", () => {
       const [west, east] = fitted();
       expect(west).toBeCloseTo(158.65 - 360 - 17.975, 6);
       expect(east).toBeCloseTo(-165.4 + 17.975, 6);
+    });
+
+    // MapFitOptions.animate defaults to true, so a fit that leaves it out
+    // travels too and lands on the copy in view
+    it("fits on the world copy in view when animate is left out", async () => {
+      const el = await createMap();
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const map = leafletMap(el)!;
+      map.setView([60, -175], 3, { animate: false });
+      const fitted = spyFit(el);
+
+      (el as any)._engine.fitBounds(
+        [
+          [53, 158.65],
+          [64.5, 194.6],
+        ],
+        { pad: 0 }
+      );
+
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(158.65 - 360, 6);
+      expect(east).toBeCloseTo(194.6 - 360, 6);
     });
 
     it("refits on the same copy when the fitted center crosses ±180°", async () => {
