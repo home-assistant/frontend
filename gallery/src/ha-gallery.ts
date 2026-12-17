@@ -1,6 +1,9 @@
 import { ContextProvider } from "@lit/context";
 import { mdiCog, mdiMenu } from "@mdi/js";
-import type { Connection } from "home-assistant-js-websocket";
+import {
+  getEntityStatesStore,
+  type Connection,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
@@ -29,6 +32,7 @@ import {
   connectionContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   internationalizationContext,
@@ -38,6 +42,7 @@ import {
   statesContext,
   uiContext,
 } from "../../src/data/context";
+import { EntityStatesHub } from "../../src/state/entity-states-hub";
 import { updateHassGroups } from "../../src/data/context/updateContext";
 import type { HomeAssistant, ThemeSettings } from "../../src/types";
 import { PAGES, SIDEBAR } from "../build/import-pages";
@@ -86,6 +91,7 @@ const mql = matchMedia("(prefers-color-scheme: dark)");
 const galleryLocalize = (key: string) =>
   (
     ({
+      "ui.common.loading": "Loading",
       "ui.sidebar.sidebar_toggle": "Toggle sidebar",
       "ui.notification_drawer.title": "Notifications",
       "ui.sidebar.external_app_configuration": "App configuration",
@@ -94,6 +100,14 @@ const galleryLocalize = (key: string) =>
   )[key] ?? key;
 
 const galleryConnection = {
+  // Must be >= 2022.4.0 so getEntityStatesStore uses subscribe_entities.
+  haVersion: `${new Date().getFullYear()}.${new Date().getMonth() + 1}.0`,
+  addEventListener() {
+    // no-op
+  },
+  removeEventListener() {
+    // no-op
+  },
   subscribeMessage(
     callback: (message: unknown) => void,
     message: { type?: string }
@@ -102,6 +116,8 @@ const galleryConnection = {
       callback({ value: { panelOrder: [], hiddenPanels: [] } });
     } else if (message.type === "persistent_notification/subscribe") {
       callback({ type: "current", notifications: {} });
+    } else if (message.type === "subscribe_entities") {
+      callback({ a: {} });
     }
     return Promise.resolve(() => undefined);
   },
@@ -162,6 +178,16 @@ class HaGallery extends LitElement {
     areas: new ContextProvider(this, { context: areasContext }),
     floors: new ContextProvider(this, { context: floorsContext }),
   };
+
+  constructor() {
+    super();
+    new ContextProvider(this, {
+      context: entityStatesHubContext,
+      initialValue: new EntityStatesHub(
+        getEntityStatesStore(galleryConnection)
+      ),
+    });
+  }
 
   private _reducedMotionProvider = new ContextProvider(this, {
     context: reducedMotionContext,
@@ -265,10 +291,7 @@ class HaGallery extends LitElement {
           </ha-top-app-bar-fixed>
         </div>
       </ha-drawer>
-      <notification-manager
-        .hass=${this._galleryHass}
-        id="notifications"
-      ></notification-manager>
+      <notification-manager id="notifications"></notification-manager>
     `;
   }
 

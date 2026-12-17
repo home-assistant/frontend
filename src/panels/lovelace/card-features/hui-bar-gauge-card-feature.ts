@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, LitElement, nothing, html } from "lit";
 import { ifDefined } from "lit/directives/if-defined";
 import { customElement, property, state } from "lit/decorators";
@@ -13,7 +13,7 @@ import type {
   BarGaugeCardFeatureConfig,
 } from "./types";
 
-const supportsBarGaugeCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsBarGaugeCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "sensor" && isNumericFromAttributes(stateObj.attributes);
 };
@@ -70,7 +70,7 @@ class HuiBarGaugeCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state() private _config?: BarGaugeCardFeatureConfig;
 

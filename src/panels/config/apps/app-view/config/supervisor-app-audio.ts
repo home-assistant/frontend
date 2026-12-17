@@ -1,6 +1,9 @@
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-card";
@@ -13,18 +16,22 @@ import type {
 import { setHassioAddonOption } from "../../../../../data/hassio/addon";
 import type { HassioHardwareAudioDevice } from "../../../../../data/hassio/hardware";
 import { fetchHassioHardwareAudio } from "../../../../../data/hassio/hardware";
+import { apiContext } from "../../../../../data/context";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantApi } from "../../../../../types";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 import { suggestSupervisorAppRestart } from "../dialogs/suggestSupervisorAppRestart";
 
 @customElement("supervisor-app-audio")
 class SupervisorAppAudio extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public addon!: HassioAddonDetails;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _error?: string;
 
@@ -40,7 +47,7 @@ class SupervisorAppAudio extends LitElement {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.apps.configuration.audio.header"
         )}
       >
@@ -53,7 +60,7 @@ class SupervisorAppAudio extends LitElement {
           ${
             this._inputDevices &&
             html`<ha-select
-              .label=${this.hass.localize(
+              .label=${this._localize(
                 "ui.panel.config.apps.configuration.audio.input"
               )}
               @selected=${this._setInputDevice}
@@ -69,7 +76,7 @@ class SupervisorAppAudio extends LitElement {
           ${
             this._outputDevices &&
             html`<ha-select
-              .label=${this.hass.localize(
+              .label=${this._localize(
                 "ui.panel.config.apps.configuration.audio.output"
               )}
               @selected=${this._setOutputDevice}
@@ -88,7 +95,7 @@ class SupervisorAppAudio extends LitElement {
             .disabled=${this.disabled}
             @click=${this._saveSettings}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-progress-button>
         </div>
       </ha-card>
@@ -146,13 +153,11 @@ class SupervisorAppAudio extends LitElement {
 
     const noDevice: HassioHardwareAudioDevice = {
       device: "default",
-      name: this.hass.localize(
-        "ui.panel.config.apps.configuration.audio.default"
-      ),
+      name: this._localize("ui.panel.config.apps.configuration.audio.default"),
     };
 
     try {
-      const { audio } = await fetchHassioHardwareAudio(this.hass);
+      const { audio } = await fetchHassioHardwareAudio(this._api.callWS);
       const input = Object.keys(audio.input).map((key) => ({
         device: key,
         name: audio.input[key],
@@ -165,7 +170,7 @@ class SupervisorAppAudio extends LitElement {
       this._inputDevices = [noDevice, ...input];
       this._outputDevices = [noDevice, ...output];
     } catch {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.apps.configuration.audio.failed_to_load_hardware"
       );
       this._inputDevices = [noDevice];
@@ -189,12 +194,17 @@ class SupervisorAppAudio extends LitElement {
         this._selectedOutput === "default" ? null : this._selectedOutput,
     };
     try {
-      await setHassioAddonOption(this.hass.callWS, this.addon.slug, data);
+      await setHassioAddonOption(this._api.callWS, this.addon.slug, data);
       if (this.addon?.state === "started") {
-        await suggestSupervisorAppRestart(this, this.hass, this.addon);
+        await suggestSupervisorAppRestart(
+          this,
+          this._localize,
+          this._api.callWS,
+          this.addon
+        );
       }
     } catch {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.apps.configuration.audio.failed_to_save"
       );
     }

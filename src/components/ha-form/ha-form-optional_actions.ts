@@ -54,6 +54,8 @@ export class HaFormOptionalActions extends LitElement implements HaFormElement {
     key: string
   ) => string;
 
+  @property({ attribute: false }) public context?: Record<string, any>;
+
   @state() private _displayActions?: string[];
 
   @query("ha-form") private _form?: HaForm;
@@ -130,6 +132,7 @@ export class HaFormOptionalActions extends LitElement implements HaFormElement {
                 .computeLabel=${this.computeLabel}
                 .computeHelper=${this.computeHelper}
                 .localizeValue=${this.localizeValue}
+                .context=${this.context}
               ></ha-form>
             `
           : nothing

@@ -74,33 +74,33 @@ export interface HostDisksUsage {
 }
 
 export const fetchHassioHostInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioHostInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/info",
     method: "get",
   });
 
 export const fetchHassioHassOsInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioHassOSInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/os/info",
     method: "get",
   });
 
-export const rebootHost = async (hass: HomeAssistant) =>
-  hass.callWS({
+export const rebootHost = async (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/reboot",
     method: "post",
     timeout: null,
   });
 
-export const shutdownHost = async (hass: HomeAssistant) =>
-  hass.callWS({
+export const shutdownHost = async (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/shutdown",
     method: "post",
@@ -123,16 +123,22 @@ export const configSyncOS = async (hass: HomeAssistant) =>
     timeout: null,
   });
 
-export const changeHostOptions = async (hass: HomeAssistant, options: any) =>
-  hass.callWS({
+export const changeHostOptions = async (
+  callWS: HomeAssistant["callWS"],
+  options: any
+) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/options",
     method: "post",
     data: options,
   });
 
-export const moveDatadisk = async (hass: HomeAssistant, device: string) =>
-  hass.callWS({
+export const moveDatadisk = async (
+  callWS: HomeAssistant["callWS"],
+  device: string
+) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/os/datadisk/move",
     method: "post",
@@ -141,9 +147,9 @@ export const moveDatadisk = async (hass: HomeAssistant, device: string) =>
   });
 
 export const listDatadisks = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<DatadiskList> =>
-  hass.callWS<DatadiskList>({
+  callWS<DatadiskList>({
     type: "supervisor/api",
     endpoint: "/os/datadisk/list",
     method: "get",
@@ -165,11 +171,11 @@ export const fetchHostDisks = async (
 // leaves the depth to the Supervisor, which defaults per target — walking a
 // mount costs a round trip per directory, so mounts want no depth at all.
 export const fetchHostDisksUsage = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   disk = "default",
   maxDepth?: number
 ) =>
-  hass.callWS<HostDisksUsage>({
+  callWS<HostDisksUsage>({
     type: "supervisor/api",
     endpoint: `/host/disks/${disk}/usage`,
     method: "get",

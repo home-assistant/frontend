@@ -1,6 +1,12 @@
-import type { Connection, HassEntities } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
+import { supportsFeature } from "../common/entity/supports-feature";
 import { stringCompare } from "../common/string/compare";
+import { isDateOrDateTime } from "../common/string/is_date";
 import type {
   HomeAssistant,
   HomeAssistantFormatters,
@@ -46,7 +52,7 @@ export enum TodoListEntityFeature {
 }
 
 export const getTodoLists = (
-  states: HassEntities,
+  states: HassEntityStates,
   entities: HomeAssistant["entities"],
   formatEntityName: HomeAssistantFormatters["formatEntityName"],
   language: string,
@@ -101,7 +107,7 @@ export const updateItem = (
     "update_item",
     {
       item: item.uid,
-      rename: item.summary,
+      rename: item.summary || undefined,
       status: item.status,
       description: item.description,
       due_datetime: item.due?.includes("T") ? item.due : undefined,
@@ -159,3 +165,48 @@ export const moveItem = (
     uid,
     previous_uid,
   });
+
+const dueForList = (
+  due: string | undefined,
+  stateObj: HassEntityState
+): string | undefined => {
+  if (!due || !isDateOrDateTime(due)) {
+    return undefined;
+  }
+  const supportsDate = supportsFeature(
+    stateObj,
+    TodoListEntityFeature.SET_DUE_DATE_ON_ITEM
+  );
+  if (!due.includes("T")) {
+    return supportsDate ? due : undefined;
+  }
+  if (
+    supportsFeature(stateObj, TodoListEntityFeature.SET_DUE_DATETIME_ON_ITEM)
+  ) {
+    return due;
+  }
+  return supportsDate ? due.slice(0, 10) : undefined;
+};
+
+/**
+ * The new item an add item link fills in, leaving out a due date that isn't
+ * valid and what the list can't store.
+ */
+export const todoItemFromQueryParams = (
+  {
+    summary,
+    description,
+    due,
+  }: { summary?: string; description?: string; due?: string },
+  stateObj: HassEntityState
+): Omit<TodoItem, "uid"> => ({
+  summary: summary ?? "",
+  status: TodoItemStatus.NeedsAction,
+  description: supportsFeature(
+    stateObj,
+    TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
+  )
+    ? description
+    : undefined,
+  due: dueForList(due, stateObj),
+});

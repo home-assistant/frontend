@@ -1,9 +1,12 @@
 import { mdiPencil, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import type { ConfigPath } from "../../../common/util/config-path";
 import "../../../components/ha-ripple";
 import "../../../components/ha-svg-icon";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
@@ -15,7 +18,6 @@ import type { HomeAssistant } from "../../../types";
 import type { HuiCard } from "../cards/hui-card";
 import { computeCardGridSize } from "../common/compute-card-grid-size";
 import { showCreateCardDialog } from "../editor/card-editor/show-create-card-dialog";
-import type { LovelacePath } from "../editor/lovelace-path";
 import { setAtPath } from "../editor/lovelace-path";
 import { showEditViewFooterDialog } from "../editor/view-footer/show-edit-view-footer-dialog";
 import type { Lovelace } from "../types";
@@ -24,13 +26,17 @@ import type { Lovelace } from "../types";
 export class HuiViewFooter extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public lovelace!: Lovelace;
+
+  @property({ attribute: false }) public editMode = false;
 
   @property({ attribute: false }) public card?: HuiCard;
 
   @property({ attribute: false }) public config?: LovelaceViewFooterConfig;
 
-  @property({ attribute: false }) public path!: LovelacePath;
+  @property({ attribute: false }) public path!: ConfigPath;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -52,12 +58,16 @@ export class HuiViewFooter extends LitElement {
       if (changedProperties.has("hass")) {
         this.card.hass = this.hass;
       }
-      if (changedProperties.has("lovelace")) {
-        this.card.preview = this.lovelace.editMode;
+      if (changedProperties.has("editMode")) {
+        this.card.preview = this.editMode;
       }
     }
 
-    if (changedProperties.has("lovelace") || changedProperties.has("card")) {
+    if (
+      !this.hasUpdated ||
+      changedProperties.has("editMode") ||
+      changedProperties.has("card")
+    ) {
       this._checkHidden();
     }
   }
@@ -69,8 +79,7 @@ export class HuiViewFooter extends LitElement {
 
   private _checkHidden() {
     const hidden =
-      !this.lovelace?.editMode &&
-      (!this.card || this.card.hasAttribute("hidden"));
+      !this.editMode && (!this.card || this.card.hasAttribute("hidden"));
     this.toggleAttribute("hidden", hidden);
     this.toggleAttribute("sticky", Boolean(this.card));
   }
@@ -78,7 +87,7 @@ export class HuiViewFooter extends LitElement {
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
     element.hass = this.hass;
-    element.preview = this.lovelace.editMode;
+    element.preview = this.editMode;
     element.layout = "grid";
     element.config = cardConfig;
     element.addEventListener("card-updated", (ev: Event) => {
@@ -89,7 +98,7 @@ export class HuiViewFooter extends LitElement {
     return element;
   }
 
-  private get _cardPath(): LovelacePath {
+  private get _cardPath(): ConfigPath {
     return [...this.path, "footer", "card"];
   }
 
@@ -150,7 +159,7 @@ export class HuiViewFooter extends LitElement {
   render() {
     if (!this.lovelace) return nothing;
 
-    const editMode = Boolean(this.lovelace?.editMode);
+    const editMode = this.editMode;
     const card = this.card;
 
     if (!editMode && !card) {
@@ -170,7 +179,7 @@ export class HuiViewFooter extends LitElement {
                 <div class="actions-container">
                   <div class="actions">
                     <ha-icon-button
-                      .label=${this.hass.localize("ui.common.edit")}
+                      .label=${this._localize("ui.common.edit")}
                       @click=${this._configure}
                       .path=${mdiPencil}
                     ></ha-icon-button>
@@ -188,7 +197,7 @@ export class HuiViewFooter extends LitElement {
                     <button class="add" @click=${this._addCard}>
                       <ha-ripple></ha-ripple>
                       <ha-svg-icon .path=${mdiPlus}></ha-svg-icon>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.lovelace.editor.edit_view_footer.add"
                       )}
                     </button>

@@ -1,23 +1,29 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/buttons/ha-progress-button";
-import "../../../../../components/ha-select";
-import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
+import "../../../../../components/device/ha-device-picker";
+import type { HaDevicePickerDeviceFilterFunc } from "../../../../../components/device/ha-device-picker";
+import { apiContext } from "../../../../../data/context";
 import type { ZHADevice } from "../../../../../data/zha";
 import { bindDevices, unbindDevices } from "../../../../../data/zha";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 
 @customElement("zha-device-binding-control")
 export class ZHADeviceBindingControl extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public device?: ZHADevice;
 
   @property({ attribute: false }) public bindableDevices: ZHADevice[] = [];
-
-  @state() private _bindTargetIndex = -1;
 
   @state() private _deviceToBind?: ZHADevice;
 
@@ -29,7 +35,6 @@ export class ZHADeviceBindingControl extends LitElement {
       changedProperties.has("device") && this.device?.ieee !== oldDevice?.ieee;
 
     if (deviceChanged || changedProperties.has("bindableDevices")) {
-      this._bindTargetIndex = -1;
       this._deviceToBind = undefined;
     }
     super.updated(changedProperties);
@@ -39,21 +44,15 @@ export class ZHADeviceBindingControl extends LitElement {
     return html`
       <div class="content">
         <div class="command-picker">
-          <ha-select
-            label=${this.hass!.localize(
+          <ha-device-picker
+            label=${this._localize(
               "ui.panel.config.zha.device_binding.picker_label"
             )}
-            class="menu"
-            .value=${String(this._bindTargetIndex)}
-            @selected=${this._bindTargetIndexChanged}
-            .options=${this.bindableDevices.map((device, idx) => ({
-              value: String(idx),
-              label: device.user_given_name
-                ? device.user_given_name
-                : device.name,
-            }))}
+            .value=${this._deviceToBind?.device_reg_id}
+            .deviceFilter=${this._filterBindableDevices}
+            @value-changed=${this._bindTargetChanged}
           >
-          </ha-select>
+          </ha-device-picker>
         </div>
         <div class="card-actions">
           <ha-progress-button
@@ -65,7 +64,7 @@ export class ZHADeviceBindingControl extends LitElement {
             variant="danger"
             appearance="plain"
           >
-            ${this.hass!.localize("ui.panel.config.zha.device_binding.unbind")}
+            ${this._localize("ui.panel.config.zha.device_binding.unbind")}
           </ha-progress-button>
           <ha-progress-button
             @click=${this._onBindDevicesClick}
@@ -74,28 +73,36 @@ export class ZHADeviceBindingControl extends LitElement {
               this._bindingOperationInProgress
             }
           >
-            ${this.hass!.localize("ui.panel.config.zha.device_binding.bind")}
+            ${this._localize("ui.panel.config.zha.device_binding.bind")}
           </ha-progress-button>
         </div>
       </div>
     `;
   }
 
-  private _bindTargetIndexChanged(event: HaSelectSelectEvent): void {
-    this._bindTargetIndex = Number(event.detail.value);
-    this._deviceToBind =
-      this._bindTargetIndex === -1
-        ? undefined
-        : this.bindableDevices[this._bindTargetIndex];
+  private _filterBindableDevices: HaDevicePickerDeviceFilterFunc = (device) =>
+    this.bindableDevices.some(
+      (bindableDevice) => bindableDevice.device_reg_id === device.id
+    );
+
+  private _bindTargetChanged(event: ValueChangedEvent<string>): void {
+    event.stopPropagation();
+    this._deviceToBind = this.bindableDevices.find(
+      (device) => device.device_reg_id === event.detail.value
+    );
   }
 
   private async _onBindDevicesClick(ev: CustomEvent): Promise<void> {
     const button = ev.currentTarget as any;
-    if (this.hass && this._deviceToBind && this.device) {
+    if (this._deviceToBind && this.device) {
       this._bindingOperationInProgress = true;
       button.progress = true;
       try {
-        await bindDevices(this.hass, this.device.ieee, this._deviceToBind.ieee);
+        await bindDevices(
+          this._api.callWS,
+          this.device.ieee,
+          this._deviceToBind.ieee
+        );
         button.actionSuccess();
       } catch (_err: any) {
         button.actionError();
@@ -108,12 +115,12 @@ export class ZHADeviceBindingControl extends LitElement {
 
   private async _onUnbindDevicesClick(ev: CustomEvent): Promise<void> {
     const button = ev.currentTarget as any;
-    if (this.hass && this._deviceToBind && this.device) {
+    if (this._deviceToBind && this.device) {
       this._bindingOperationInProgress = true;
       button.progress = true;
       try {
         await unbindDevices(
-          this.hass,
+          this._api.callWS,
           this.device.ieee,
           this._deviceToBind.ieee
         );
@@ -131,7 +138,8 @@ export class ZHADeviceBindingControl extends LitElement {
     return [
       haStyle,
       css`
-        .menu {
+        ha-device-picker {
+          display: block;
           width: 100%;
         }
 

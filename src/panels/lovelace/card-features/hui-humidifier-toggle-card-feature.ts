@@ -1,5 +1,5 @@
 import { mdiPower, mdiWaterPercent } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -33,7 +33,9 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsHumidifierToggleCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsHumidifierToggleCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "humidifier";
 };

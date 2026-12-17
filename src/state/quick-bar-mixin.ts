@@ -156,7 +156,9 @@ export default <T extends Constructor<HassElement>>(superClass: T) =>
       }
       e.preventDefault();
 
-      showVoiceCommandDialog(this, this.hass!, { pipeline_id: "last_used" });
+      showVoiceCommandDialog(this, this.hass!.auth.external, {
+        pipeline_id: "last_used",
+      });
     }
 
     private _showQuickBar(e: KeyboardEvent, mode?: QuickBarSection) {
@@ -295,7 +297,7 @@ export default <T extends Constructor<HassElement>>(superClass: T) =>
           ]);
         const [info, repos] = await Promise.all([
           fetchHassioAddonInfo(this.hass!.callWS, myParams.get("app")!),
-          fetchStoreRepositories(this.hass!),
+          fetchStoreRepositories(this.hass!.callWS),
         ]);
         const repo = repos.find((r) => r.slug === info.repository);
 

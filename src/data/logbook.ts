@@ -1,10 +1,14 @@
-import type { HassEntity, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import { DOMAINS_WITH_DYNAMIC_PICTURE } from "../common/const";
 import type { TimestampStateDomain } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
 import type { LocalizeFunc } from "../common/translations/localize";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../types";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
 import { isNumericEntity } from "./history";
 
@@ -93,14 +97,14 @@ const triggerPhrases: Record<TriggerPhraseKey, string> = {
 };
 
 export const getLogbookDataForContext = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   contextId?: string
 ): Promise<LogbookEntry[]> =>
-  getLogbookDataFromServer(hass, startDate, undefined, undefined, contextId);
+  getLogbookDataFromServer(callWS, startDate, undefined, undefined, contextId);
 
 export const getLogbookDataFromServer = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   endDate?: string,
   entityIds?: string[],
@@ -132,22 +136,22 @@ export const getLogbookDataFromServer = (
   if (contextId) {
     params.context_id = contextId;
   }
-  return hass.callWS<LogbookEntry[]>(params);
+  return callWS<LogbookEntry[]>(params);
 };
 
 export const getLogbookActionCalls = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   startDate: string,
   endDate: string
 ): Promise<LogbookActionCall[]> =>
-  hass.callWS({
+  callWS({
     type: "logbook/get_action_calls",
     start_time: startDate,
     end_time: endDate,
   });
 
 export const subscribeLogbook = (
-  hass: HomeAssistant,
+  connection: Connection,
   callbackFunction: (
     message: LogbookStreamMessage,
     subscriptionId: number
@@ -177,7 +181,7 @@ export const subscribeLogbook = (
   if (deviceIds?.length) {
     params.device_ids = deviceIds;
   }
-  return hass.connection.subscribeMessage<LogbookStreamMessage>(
+  return connection.subscribeMessage<LogbookStreamMessage>(
     (message) => callbackFunction(message, subscriptionId),
     params,
     // Don't auto-resubscribe: the replay uses a stale start_time and ha-logbook
@@ -187,9 +191,9 @@ export const subscribeLogbook = (
 };
 
 export const createHistoricState = (
-  currentStateObj: HassEntity,
+  currentStateObj: HassEntityState,
   state?: string
-): HassEntity =>
+): HassEntityState =>
   ({
     entity_id: currentStateObj.entity_id,
     state: state,
@@ -215,7 +219,7 @@ export const createHistoricState = (
         ? undefined
         : currentStateObj.attributes.entity_picture,
     },
-  }) as unknown as HassEntity;
+  }) as unknown as HassEntityState;
 
 // Localize a backend trigger `source` phrase (e.g. "state of sensor.x") by
 // translating the leading phrase while keeping the entity id. The automation
@@ -293,7 +297,8 @@ type LogbookActionMessage =
   | "spoke"
   | "responded"
   | "ran"
-  | "command_sent";
+  | "command_sent"
+  | "command_received";
 
 const STATE_ACTION_MESSAGES: Record<
   Exclude<TimestampStateDomain, "datetime" | "event">,
@@ -316,27 +321,45 @@ const STATE_ACTION_MESSAGES: Record<
 
 const RESTORABLE_BUTTON_DOMAINS = new Set(["button", "input_button"]);
 
+export type LogbookStateFormatters = Pick<
+  HomeAssistantFormatters,
+  "formatEntityState" | "formatEntityAttributeValue"
+>;
+
 export const localizeStateMessage = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  formatters: LogbookStateFormatters,
   state: string,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   domain: string,
   entry?: LogbookEntry
 ): string => {
   if (state === UNKNOWN || state === UNAVAILABLE) {
-    return hass.formatEntityState(stateObj, state);
+    return formatters.formatEntityState(stateObj, state);
   }
   // Events show the triggered event type, falling back to a generic label when
   // the type is unknown (the timestamp state is meaningless on its own).
   if (domain === "event") {
     const eventType = entry?.attributes?.event_type;
     if (eventType != null) {
-      return hass.formatEntityAttributeValue(stateObj, "event_type", eventType);
+      return formatters.formatEntityAttributeValue(
+        stateObj,
+        "event_type",
+        eventType
+      );
     }
-    return hass.localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
+    return localize(`${LOGBOOK_LOCALIZE_PATH}.detected_event_no_type`);
   }
-  const actionKey: LogbookActionMessage | undefined =
+  let actionKey: LogbookActionMessage | undefined =
     STATE_ACTION_MESSAGES[domain as keyof typeof STATE_ACTION_MESSAGES];
+  // Infrared and radio frequency receivers share their domain with the
+  // emitters and transmitters; their timestamp marks a received command.
+  if (
+    actionKey === "command_sent" &&
+    stateObj.attributes.device_class === "receiver"
+  ) {
+    actionKey = "command_received";
+  }
   const stateTimestamp = Date.parse(state);
   const matchesEntryTime =
     entry === undefined ||
@@ -346,11 +369,11 @@ export const localizeStateMessage = (
     actionKey &&
     (!RESTORABLE_BUTTON_DOMAINS.has(domain) || matchesEntryTime)
   ) {
-    return hass.localize(`${LOGBOOK_LOCALIZE_PATH}.${actionKey}`);
+    return localize(`${LOGBOOK_LOCALIZE_PATH}.${actionKey}`);
   }
   // Every other domain reuses the backend state translation, so the logbook
   // speaks the same vocabulary as the rest of the UI.
-  return hass.formatEntityState(stateObj, state);
+  return formatters.formatEntityState(stateObj, state);
 };
 
 export const filterLogbookCompatibleEntities = (entity) => {

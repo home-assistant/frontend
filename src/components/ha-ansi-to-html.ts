@@ -30,6 +30,11 @@ interface State {
 
 @customElement("ha-ansi-to-html")
 export class HaAnsiToHtml extends LitElement {
+  /**
+   * Text shown when the log first renders. It's only read on the first
+   * render: add lines with `parseLinesToColoredPre` or `parseTextToColoredPre`,
+   * and empty the log with `clear()`.
+   */
   @property() public content!: string;
 
   @property({ type: Boolean, attribute: "wrap-disabled" }) public wrapDisabled =

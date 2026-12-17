@@ -124,7 +124,12 @@ class MoreInfoMediaPlayer extends LitElement {
   private _volumeController = new VolumeSliderController({
     getSlider: () => this._volumeSlider,
     step: this._volumeStep,
-    onSetVolume: (value) => this._setVolume(value),
+    onSetVolume: (value) => {
+      // The final value is set right away, so drop the pending update from
+      // the input events before it, or the same value is sent twice
+      this._debouncedVolumeSet.cancel();
+      this._setVolume(value);
+    },
     onSetVolumeDebounced: (value) => this._debouncedVolumeSet(value),
   });
 
@@ -480,7 +485,8 @@ class MoreInfoMediaPlayer extends LitElement {
 
     return html`<ha-icon-button
         @click=${this._showGroupMediaPlayers}
-        .title=${this._localize("ui.card.media_player.join")}
+        .label=${this._localize("ui.card.media_player.join")}
+        hide-title
         id="grouping-button"
       >
         <div class="grouping">
@@ -656,7 +662,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
   private _handleClick(e: MouseEvent): void {
     handleMediaControlClick(
-      this._api,
+      this._api.callService,
       this.stateObj!,
       (e.currentTarget as HTMLElement).getAttribute("action")!
     );
@@ -730,7 +736,7 @@ class MoreInfoMediaPlayer extends LitElement {
       entityId: this.stateObj!.entity_id,
       mediaPickedCallback: (pickedMedia: MediaPickedEvent) =>
         mediaPlayerPlayMedia(
-          this._api,
+          this._api.callService,
           this.stateObj!.entity_id,
           pickedMedia.item.media_content_id,
           pickedMedia.item.media_content_type

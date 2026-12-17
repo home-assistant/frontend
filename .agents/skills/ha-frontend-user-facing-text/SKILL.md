@@ -94,5 +94,8 @@ Create pairs with Delete. Add pairs with Remove.
 - Copy uses sentence case.
 - "Home Assistant" is written in full.
 - Delete/Remove and Create/Add match recoverability and object lifecycle.
-- Placeholders are used instead of string concatenation.
+- Placeholders are used instead of string concatenation, and placeholder names for frontend-owned keys match `src/translations/en.json` (accounting for shared `NAME_PLACEHOLDERS` injected by `computeLocalize`).
+- Every added key in `src/translations/en.json` is referenced by code (check both static and dynamic key lookups before flagging unused keys).
+- Removed or renamed localization references do not leave unused keys behind in `src/translations/en.json`.
+- Dynamically constructed frontend-owned translation keys exist in `src/translations/en.json` (backend-loaded keys like `component.*` come from Core, not `en.json`).
 - The wording is concise and understandable without implementation knowledge.

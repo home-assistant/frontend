@@ -22,32 +22,34 @@ export const fetchResources = (conn: Connection): Promise<LovelaceResource[]> =>
   });
 
 export const createResource = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   values: LovelaceResourcesMutableParams
 ) =>
-  hass.callWS<LovelaceResource>({
+  callWS<LovelaceResource>({
     type: "lovelace/resources/create",
     ...values,
   });
 
 export const updateResource = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   id: string,
   updates: Partial<LovelaceResourcesMutableParams>
 ) =>
-  hass.callWS<LovelaceResource>({
+  callWS<LovelaceResource>({
     type: "lovelace/resources/update",
     resource_id: id,
     ...updates,
   });
 
-export const deleteResource = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteResource = (callWS: HomeAssistant["callWS"], id: string) =>
+  callWS({
     type: "lovelace/resources/delete",
     resource_id: id,
   });
 
-export const fetchLovelaceInfo = (hass: HomeAssistant): Promise<LovelaceInfo> =>
-  hass.callWS({
+export const fetchLovelaceInfo = (
+  callWS: HomeAssistant["callWS"]
+): Promise<LovelaceInfo> =>
+  callWS({
     type: "lovelace/info",
   });

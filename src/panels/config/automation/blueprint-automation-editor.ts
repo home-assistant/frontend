@@ -1,5 +1,5 @@
 import { mdiContentSave } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, nothing, type CSSResultGroup } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -20,7 +20,7 @@ import { saveFabStyles } from "./styles";
 export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
   @property({ attribute: false }) public config!: BlueprintAutomationConfig;
 
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ type: Boolean }) public saving = false;
 
@@ -39,7 +39,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
         this.stateObj?.state === "off"
           ? html`
               <ha-alert alert-type="info">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.automation.editor.disabled"
                 )}
                 <ha-button
@@ -48,7 +48,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
                   slot="action"
                   @click=${this._enable}
                 >
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.panel.config.automation.editor.enable"
                   )}
                 </ha-button>
@@ -75,7 +75,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
         @click=${this._saveAutomation}
       >
         <ha-svg-icon slot="start" .path=${mdiContentSave}></ha-svg-icon>
-        ${this.hass.localize("ui.common.save")}
+        ${this._i18n.localize("ui.common.save")}
       </ha-button>
     `;
   }
@@ -85,14 +85,14 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
   }
 
   protected async _getBlueprints() {
-    this._blueprints = await fetchBlueprints(this.hass.callWS, "automation");
+    this._blueprints = await fetchBlueprints(this._api.callWS, "automation");
   }
 
   private async _enable(): Promise<void> {
-    if (!this.hass || !this.stateObj) {
+    if (!this.stateObj) {
       return;
     }
-    await this.hass.callService("automation", "turn_on", {
+    await this._api.callService("automation", "turn_on", {
       entity_id: this.stateObj.entity_id,
     });
   }

@@ -4,8 +4,9 @@
  * pass — see test/benchmarks/README.md.
  */
 import { describe, expect, it } from "vitest";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { EnergyData, EnergySource } from "../../../../../src/data/energy";
+import { backfillPowerStatsFromHourly } from "../../../../../src/data/energy";
 import {
   generatePowerSourcesGraphData,
   getPowerLegendValues,
@@ -91,10 +92,8 @@ describe("generatePowerSourcesGraphData", () => {
   const baseParams = {
     localize: mockLocalize,
     formatPower: (w: number) => `${w} W`,
-    states: {} as HassEntities,
+    states: {} as HassEntityStates,
     computedStyles,
-    start: new Date(FIXED_EPOCH_MS),
-    end: new Date(FIXED_EPOCH_MS + dayMs),
     now: FIXED_EPOCH_MS + dayMs + 60 * 60 * 1000,
   } as const;
 
@@ -178,7 +177,7 @@ describe("generatePowerSourcesGraphData", () => {
       solar: true,
       battery: true,
     });
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [RATE_IDS.grid]: createMockEntityState(RATE_IDS.grid, "1500", {
         unit_of_measurement: "W",
       }),
@@ -193,9 +192,11 @@ describe("generatePowerSourcesGraphData", () => {
       generatePowerSourcesGraphData({
         ...baseParams,
         states,
-        energyData,
-        start: new Date(now),
-        end: new Date(now + 1000),
+        energyData: {
+          ...energyData,
+          start: new Date(now),
+          end: new Date(now + 1000),
+        },
         now,
       })
     ).toMatchSnapshot();
@@ -211,7 +212,7 @@ describe("generatePowerSourcesGraphData", () => {
       solar: true,
       battery: true,
     });
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [RATE_IDS.grid]: createMockEntityState(RATE_IDS.grid, "9999", {
         unit_of_measurement: "W",
       }),
@@ -220,12 +221,47 @@ describe("generatePowerSourcesGraphData", () => {
       generatePowerSourcesGraphData({
         ...baseParams,
         states,
-        energyData,
-        start: new Date(now - 10 * dayMs),
-        end: new Date(now - 9 * dayMs),
+        energyData: {
+          ...energyData,
+          start: new Date(now - 10 * dayMs),
+          end: new Date(now - 9 * dayMs),
+        },
         now,
       })
     ).toMatchSnapshot();
+  });
+
+  it("does not append current state when multi-day range ends today", () => {
+    const now = FIXED_EPOCH_MS + 12 * 60 * 60 * 1000;
+    const energyData = buildEnergyData(6, {
+      days: 1,
+      period: "hour",
+      grid: true,
+      solar: false,
+      battery: false,
+    });
+    const states: HassEntityStates = {
+      [RATE_IDS.grid]: createMockEntityState(RATE_IDS.grid, "9999", {
+        unit_of_measurement: "W",
+      }),
+    };
+    const withoutNow = generatePowerSourcesGraphData({
+      ...baseParams,
+      states,
+      energyData: {
+        ...energyData,
+        start: new Date(now - 6 * dayMs),
+        end: new Date(now + 1000),
+      },
+      now,
+    });
+    const withoutNowGrid = withoutNow.chartData.find(
+      (series) => series.id === "grid"
+    )!.data as ({ value: [number, number] } | [number, number])[];
+    const xs = withoutNowGrid.map((point) =>
+      "value" in point ? point.value[0] : point[0]
+    );
+    expect(xs).not.toContain(now);
   });
 
   it("large multi-day 5-minute payload digest is stable", () => {
@@ -242,7 +278,6 @@ describe("generatePowerSourcesGraphData", () => {
         generatePowerSourcesGraphData({
           ...baseParams,
           energyData,
-          end: new Date(FIXED_EPOCH_MS + 14 * dayMs),
         })
       )
     ).toMatchSnapshot();
@@ -267,7 +302,7 @@ describe("getPowerLegendValues", () => {
     createMockEntityState(id, value, { unit_of_measurement: "W" });
 
   it("returns current power per source and usage", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [RATE_IDS.grid]: power(RATE_IDS.grid, "1500"),
       [RATE_IDS.solar]: power(RATE_IDS.solar, "-800"),
       [RATE_IDS.battery]: power(RATE_IDS.battery, "200"),
@@ -342,10 +377,8 @@ describe("generatePowerSourcesGraphData with a home meter", () => {
   const params = {
     localize: mockLocalize,
     formatPower: (w: number) => `${w} W`,
-    states: {} as HassEntities,
+    states: {} as HassEntityStates,
     computedStyles,
-    start: new Date(FIXED_EPOCH_MS),
-    end: new Date(FIXED_EPOCH_MS + dayMs),
     now: FIXED_EPOCH_MS + dayMs + 60 * 60 * 1000,
   } as const;
 
@@ -436,11 +469,9 @@ describe("generatePowerSourcesGraphData with separate sources", () => {
     const params = {
       localize: mockLocalize,
       formatPower: (w: number) => `${w} W`,
-      states: {} as HassEntities,
+      states: {} as HassEntityStates,
       computedStyles,
       energyData,
-      start: new Date(FIXED_EPOCH_MS),
-      end: new Date(FIXED_EPOCH_MS + dayMs),
       now: FIXED_EPOCH_MS + dayMs + 60 * 60 * 1000,
     };
     const combined = generatePowerSourcesGraphData(params);
@@ -455,6 +486,7 @@ describe("generatePowerSourcesGraphData with separate sources", () => {
       "battery",
       "battery-negative",
       "usage",
+      "zero-line",
     ]);
     expect(separate.legendData!.map((item) => item.id)).toEqual([
       `solar-${RATE_IDS.solar}`,
@@ -483,7 +515,7 @@ describe("getPowerLegendValues with a home meter", () => {
     buildHomeEnergyData(sources, {});
 
   it("shows only usage when the home meter is the only power source", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [HOME_RATE_ID]: power(HOME_RATE_ID, "2000"),
     };
     expect(
@@ -492,7 +524,7 @@ describe("getPowerLegendValues with a home meter", () => {
   });
 
   it("uses the home reading for usage, not the sum of the sources", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [HOME_RATE_ID]: power(HOME_RATE_ID, "2000"),
       [RATE_IDS.solar]: power(RATE_IDS.solar, "-800"),
     };
@@ -506,7 +538,7 @@ describe("getPowerLegendValues with a home meter", () => {
   });
 
   it("clamps a negative home reading to zero", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       [HOME_RATE_ID]: power(HOME_RATE_ID, "-300"),
     };
     expect(
@@ -518,5 +550,80 @@ describe("getPowerLegendValues with a home meter", () => {
     expect(
       getPowerLegendValues(energyDataFor([homeSource]), {}, format)
     ).toEqual({});
+  });
+});
+
+describe("generatePowerSourcesGraphData with hourly power backfill", () => {
+  it("keeps 5-minute and hourly-backfilled power series aligned without zero spikes", () => {
+    const hourMs = 60 * 60 * 1000;
+    const fiveMinMs = 5 * 60 * 1000;
+    const gridStats = Array.from({ length: 36 }, (_, idx) => {
+      const start = FIXED_EPOCH_MS + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean: 1.5 };
+    });
+    const batteryHour = Array.from({ length: 3 }, (_, idx) => {
+      const start = FIXED_EPOCH_MS + idx * hourMs;
+      return { start, end: start + hourMs, mean: 2 };
+    });
+    const batteryFiveMin = Array.from({ length: 12 }, (_, idx) => {
+      const start = FIXED_EPOCH_MS + 2 * hourMs + idx * fiveMinMs;
+      return { start, end: start + fiveMinMs, mean: 1 };
+    });
+
+    const stats: EnergyData["stats"] = {
+      [RATE_IDS.grid]: gridStats,
+      [RATE_IDS.battery]: batteryFiveMin,
+    };
+    backfillPowerStatsFromHourly([RATE_IDS.grid, RATE_IDS.battery], stats, {
+      [RATE_IDS.grid]: [],
+      [RATE_IDS.battery]: batteryHour,
+    });
+
+    const energyData = buildHomeEnergyData(
+      [
+        {
+          type: "grid",
+          stat_energy_from: "sensor.grid_in",
+          stat_energy_to: null,
+          stat_cost: null,
+          entity_energy_price: null,
+          number_energy_price: null,
+          stat_compensation: null,
+          entity_energy_price_export: null,
+          number_energy_price_export: null,
+          cost_adjustment_day: 0,
+          stat_rate: RATE_IDS.grid,
+        } as EnergySource,
+        {
+          type: "battery",
+          stat_energy_from: "sensor.battery_out",
+          stat_energy_to: "sensor.battery_in",
+          stat_rate: RATE_IDS.battery,
+        } as EnergySource,
+      ],
+      stats as unknown as Record<string, MeanStat[]>
+    );
+
+    const result = generatePowerSourcesGraphData({
+      localize: mockLocalize,
+      formatPower: (w: number) => `${w} W`,
+      states: {} as HassEntityStates,
+      computedStyles,
+      energyData,
+      now: FIXED_EPOCH_MS + dayMs + hourMs,
+    });
+
+    const ys = (series: (typeof result.chartData)[number]) =>
+      (series.data as ({ value: number[] } | number[])[]).map(
+        (p) => ("value" in p ? p.value : p)[1]
+      );
+    const gridSeries = ys(result.chartData.find((s) => s.id === "grid")!);
+    const batterySeries = ys(result.chartData.find((s) => s.id === "battery")!);
+
+    expect(gridSeries).toHaveLength(36);
+    expect(batterySeries).toHaveLength(36);
+    expect(gridSeries.every((y) => y === 1.5)).toBe(true);
+    expect(batterySeries.slice(0, 24).every((y) => y === 2)).toBe(true);
+    expect(batterySeries.slice(24).every((y) => y === 1)).toBe(true);
   });
 });

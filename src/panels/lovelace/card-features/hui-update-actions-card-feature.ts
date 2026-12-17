@@ -1,5 +1,5 @@
 import { mdiCancel, mdiCellphoneArrowDown } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -28,7 +28,9 @@ import type {
 
 export const DEFAULT_UPDATE_BACKUP_OPTION = "no";
 
-const supportsUpdateActionsCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsUpdateActionsCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "update" &&

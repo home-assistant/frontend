@@ -1,6 +1,7 @@
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
 import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 import { connectivityBackendTranslations } from "./connectivity/fixtures";
+import { marketplaceBackendTranslations } from "./marketplace";
 
 export const mockTranslations = (
   hass: MockHomeAssistant,
@@ -20,7 +21,11 @@ export const mockTranslations = (
   // this merges on top of them.
   (localizePromise ?? Promise.resolve()).then(() =>
     hass.addTranslations(
-      Object.assign({}, ...Object.values(connectivityBackendTranslations))
+      Object.assign(
+        {},
+        ...Object.values(connectivityBackendTranslations),
+        marketplaceBackendTranslations
+      )
     )
   );
 };

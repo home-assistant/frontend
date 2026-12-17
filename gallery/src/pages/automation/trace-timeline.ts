@@ -67,7 +67,6 @@ export class DemoAutomationTraceTimeline extends LitElement {
           <ha-card .header=${trace.trace.config.alias}>
             <div class="card-content">
               <hat-trace-timeline
-                .hass=${this.hass}
                 .trace=${trace.trace}
                 .logbookEntries=${trace.logbookEntries}
               ></hat-trace-timeline>

@@ -466,6 +466,9 @@ const createRspackConfig = ({
           ),
         }),
         ...componentsSourceAliases,
+        // elkjs isn't installed (see pnpm-workspace.yaml), so Mermaid's ELK
+        // layout chunk gets an empty module
+        "elkjs/lib/elk.bundled.js": false,
         "lit/static-html$": "lit/static-html.js",
         "lit/decorators$": "lit/decorators.js",
         "lit/directive$": "lit/directive.js",

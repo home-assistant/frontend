@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import {
   array,
   assert,
@@ -12,14 +12,20 @@ import {
   union,
 } from "superstruct";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { EnergySourcesTableCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
+import {
+  collectionKeyFromFormData,
+  collectionKeyToFormData,
+  energyCollectionKeySchema,
+} from "./energy-collection-key-schema";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -35,6 +41,7 @@ const cardConfigStruct = assign(
           literal("battery"),
           literal("home"),
           literal("gas"),
+          literal("heat"),
           literal("water"),
         ])
       )
@@ -44,21 +51,53 @@ const cardConfigStruct = assign(
   })
 );
 
-const sourceTypeOpts = [
-  "grid",
-  "solar",
-  "battery",
-  "home",
-  "gas",
-  "water",
-] as const;
+const SCHEMA = [
+  { name: "title", selector: { text: {} } },
+  {
+    name: "",
+    type: "grid",
+    schema: [
+      {
+        name: "types",
+        required: false,
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            translation_key: "types",
+            options: [
+              "grid",
+              "solar",
+              "battery",
+              "home",
+              "gas",
+              "heat",
+              "water",
+            ],
+          },
+        },
+      },
+      {
+        name: "show_only_totals",
+        required: false,
+        selector: { boolean: {} },
+      },
+      {
+        name: "combine_sources",
+        required: false,
+        selector: { boolean: {} },
+      },
+      energyCollectionKeySchema,
+    ],
+  },
+] as const satisfies readonly HaFormSchema[];
 
 @customElement("hui-energy-sources-table-card-editor")
 export class HuiEnergySourcesTableCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: EnergySourcesTableCardConfig;
 
@@ -67,99 +106,37 @@ export class HuiEnergySourcesTableCardEditor
     this._config = config;
   }
 
-  private _schema = memoizeOne((localize: LocalizeFunc) => {
-    const schema: HaFormSchema[] = [
-      { name: "title", selector: { text: {} } },
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          {
-            name: "types",
-            required: false,
-            selector: {
-              select: {
-                multiple: true,
-                mode: "list",
-                options: sourceTypeOpts.map((type) => ({
-                  value: type,
-                  label: localize(
-                    `ui.panel.lovelace.editor.card.energy-sources-table.type_options.${type}`
-                  ),
-                })),
-              },
-            },
-          },
-          {
-            name: "show_only_totals",
-            required: false,
-            selector: { boolean: {} },
-          },
-          {
-            name: "combine_sources",
-            required: false,
-            selector: { boolean: {} },
-          },
-          {
-            type: "string",
-            name: "collection_key",
-            required: false,
-          },
-        ],
-      },
-    ];
-    return schema;
-  });
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.card.energy-sources-table"
+    )
+  );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this.hass.localize);
+    const translations = this._translations(this._localize);
 
-    const data = {
-      ...this._config,
-    };
+    const data = collectionKeyToFormData(this._config);
 
     return html` <ha-form
-      .hass=${this.hass}
       .data=${data}
-      .schema=${schema}
-      .computeLabel=${this._computeLabelCallback}
-      .computeHelper=${this._computeHelperCallback}
+      .schema=${SCHEMA}
+      .computeLabel=${translations.computeLabel}
+      .computeHelper=${translations.computeHelper}
+      .localizeValue=${translations.localizeValue}
       @value-changed=${this._valueChanged}
     ></ha-form>`;
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    fireEvent(this, "config-changed", { config: ev.detail.value });
+    fireEvent(this, "config-changed", {
+      config: collectionKeyFromFormData(ev.detail.value),
+    });
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "types":
-      case "show_only_totals":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.energy-sources-table.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

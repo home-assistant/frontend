@@ -3,8 +3,11 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import type { ConfigPath } from "../../../../common/util/config-path";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-header";
 import "../../../../components/ha-paste-bar";
@@ -23,7 +26,6 @@ import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { haStyleDialog } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import { addCardAtPath, getCardSectionConfig } from "../config-util";
-import type { LovelacePath } from "../lovelace-path";
 import { getAtPath, getParentPath, getPathTarget } from "../lovelace-path";
 import "./hui-card-picker";
 import "./hui-suggestion-picker";
@@ -36,6 +38,8 @@ export class HuiCreateDialogCard
   implements HassDialog<CreateCardDialogParams>
 {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: CreateCardDialogParams;
 
@@ -85,7 +89,7 @@ export class HuiCreateDialogCard
     return true;
   }
 
-  private _containerPath(path: LovelacePath): LovelacePath {
+  private _containerPath(path: ConfigPath): ConfigPath {
     const parentPath = getParentPath(path);
     return getPathTarget(path) === "slot"
       ? getParentPath(parentPath)
@@ -105,15 +109,15 @@ export class HuiCreateDialogCard
     }
 
     const title = this._containerConfig.title
-      ? this.hass!.localize(
-          "ui.panel.lovelace.editor.edit_card.pick_card_title",
-          { name: `"${this._containerConfig.title}"` }
-        )
-      : this.hass!.localize("ui.panel.lovelace.editor.edit_card.pick_card");
+      ? this._localize("ui.panel.lovelace.editor.edit_card.pick_card_title", {
+          name: `"${this._containerConfig.title}"`,
+        })
+      : this._localize("ui.panel.lovelace.editor.edit_card.pick_card");
 
     return html`
       <ha-dialog
         .open=${this._open}
+        .accessibleLabel=${title}
         flexcontent
         width="large"
         @keydown=${this._ignoreKeydown}
@@ -123,7 +127,7 @@ export class HuiCreateDialogCard
           <ha-icon-button
             slot="navigationIcon"
             @click=${this._cancel}
-            .label=${this.hass.localize("ui.common.close")}
+            .label=${this._localize("ui.common.close")}
             .path=${mdiClose}
           ></ha-icon-button>
           <span slot="title">${title}</span>
@@ -134,7 +138,7 @@ export class HuiCreateDialogCard
               .active=${this._currTab === "entity"}
               panel="entity"
               ?autofocus=${this._narrow}
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.lovelace.editor.cardpicker.by_entity"
               )}</ha-tab-group-tab
             >
@@ -143,9 +147,7 @@ export class HuiCreateDialogCard
               .active=${this._currTab === "card"}
               panel="card"
             >
-              ${this.hass!.localize(
-                "ui.panel.lovelace.editor.cardpicker.by_card"
-              )}
+              ${this._localize("ui.panel.lovelace.editor.cardpicker.by_card")}
             </ha-tab-group-tab>
           </ha-tab-group>
         </ha-dialog-header>
@@ -187,9 +189,7 @@ export class HuiCreateDialogCard
     }
 
     return html`<ha-paste-bar
-      .label=${this.hass.localize(
-        "ui.panel.lovelace.editor.cardpicker.paste_card"
-      )}
+      .label=${this._localize("ui.panel.lovelace.editor.cardpicker.paste_card")}
       @paste-element=${this._paste}
     ></ha-paste-bar>`;
   }

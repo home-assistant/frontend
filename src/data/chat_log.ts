@@ -1,4 +1,4 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 
 export const enum ChatLogEventType {
@@ -169,13 +169,13 @@ type ChatLogIndexSubscriptionEvent =
   ChatLogIndexInitialStateEvent | ChatLogCreatedEvent | ChatLogDeletedEvent;
 
 export const subscribeChatLog = (
-  hass: HomeAssistant,
+  connection: Connection,
   conversationId: string,
   callback: (chatLog: ChatLog | null) => void
 ): Promise<UnsubscribeFunc> => {
   let chatLog: ChatLog | null = null;
 
-  return hass.connection.subscribeMessage<ChatLogSubscriptionEvent>(
+  return connection.subscribeMessage<ChatLogSubscriptionEvent>(
     (event) => {
       if (event.event_type === ChatLogEventType.INITIAL_STATE) {
         chatLog = processChatLog(event.data);

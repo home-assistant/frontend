@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -8,7 +8,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeDomain } from "../common/entity/compute_domain";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -22,7 +21,7 @@ import {
 } from "../data/context";
 import type { STTEngine } from "../data/stt";
 import { listSTTEngines } from "../data/stt";
-import type { HomeAssistant, HomeAssistantFormatters } from "../types";
+import type { HomeAssistantFormatters } from "../types";
 import type { HaSelectOption, HaSelectSelectEvent } from "./ha-select";
 import "./ha-select";
 
@@ -47,9 +46,10 @@ export class HaSTTPicker extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<HomeAssistant["entities"], string | undefined>({
-    transformer: (entities) =>
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: (entities) =>
       Object.values(entities ?? {}).find(
         (entity) =>
           entity.platform === "cloud" &&
@@ -59,10 +59,11 @@ export class HaSTTPicker extends LitElement {
   private _cloudEngineId?: string;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HaSTTPicker, states) {
-      const engineStates: HassEntities = {};
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaSTTPicker, states) {
+      const engineStates: HassEntityStates = {};
       this._engines?.forEach(({ engine_id }) => {
         if (states?.[engine_id]) {
           engineStates[engine_id] = states[engine_id];
@@ -72,15 +73,13 @@ export class HaSTTPicker extends LitElement {
     },
     watch: ["_engines"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

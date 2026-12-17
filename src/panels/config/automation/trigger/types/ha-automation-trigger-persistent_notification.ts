@@ -1,15 +1,16 @@
 import memoizeOne from "memoize-one";
 
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import "../../../../../components/ha-icon-button";
 import type { PersistentNotificationTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import type { TriggerElement } from "../ha-automation-trigger-row";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 const DEFAULT_UPDATE_TYPES = ["added", "removed"];
 const DEFAULT_NOTIFICATION_ID = "";
@@ -19,7 +20,11 @@ export class HaPersistentNotificationTrigger
   extends LitElement
   implements TriggerElement
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["notification_id", "update_type"],
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false })
   public trigger!: PersistentNotificationTrigger;
@@ -77,12 +82,13 @@ export class HaPersistentNotificationTrigger
   }
 
   protected render() {
-    const schema = this._schema(this.hass.localize);
+    const schema = this._schema(this._localize);
     return html`
       <ha-form
+        .error=${this._fieldErrors.fields}
+        .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
         .schema=${schema}
         .data=${this.trigger}
-        .hass=${this.hass}
         .disabled=${this.disabled}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
@@ -99,7 +105,7 @@ export class HaPersistentNotificationTrigger
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.triggers.type.persistent_notification.${schema.name}`
     );
 }
