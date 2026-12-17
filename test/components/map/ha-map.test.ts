@@ -435,6 +435,95 @@ describe("ha-map", () => {
       expect(west).toBeCloseTo(-179.9 - 360.7 / 2, 0);
       expect(east).toBeCloseTo(180.8 + 360.7 / 2, 0);
     });
+
+    // Leaflet animates later fits to their literal longitudes, so bounds on
+    // another world copy than the view would pan the long way round
+    it("refits on the world copy in view", async () => {
+      const el = await createMap({
+        states: {
+          "device_tracker.nome": tracker("device_tracker.nome", 64.5, -165.4),
+          "device_tracker.kamchatka": tracker(
+            "device_tracker.kamchatka",
+            53,
+            158.65
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["device_tracker.nome", "device_tracker.kamchatka"],
+      });
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const map = leafletMap(el)!;
+      const fitted = spyFit(el);
+
+      // Panned just east of the seam, onto the next copy west
+      map.setView([60, -175], map.getZoom(), { animate: false });
+      el.fitMap();
+
+      // The 35.95° arc from Kamchatka to Nome, padded by 0.5 each side
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(158.65 - 360 - 17.975, 6);
+      expect(east).toBeCloseTo(-165.4 + 17.975, 6);
+    });
+
+    it("refits on the same copy when the fitted center crosses ±180°", async () => {
+      const seam = (east: number, west: number) =>
+        ({
+          "device_tracker.east": tracker("device_tracker.east", 60, east),
+          "device_tracker.west": tracker("device_tracker.west", 60, west),
+        }) as unknown as HassEntityStates;
+      const el = await createMap({
+        states: seam(179.8, -179.9),
+        entities: ["device_tracker.east", "device_tracker.west"],
+      });
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      expect(leafletMap(el)!.getCenter().lng).toBeCloseTo(179.95, 1);
+      const fitted = spyFit(el);
+
+      // The unwrapped center moves from 179.95 to 180.075, past 180
+      Object.values(seam(179.95, -179.8)).forEach((stateObj) =>
+        store.set(stateObj)
+      );
+      await el.updateComplete;
+      el.fitMap();
+
+      // 0.25° padded by 0.5 each side, east of 179.95 rather than at -179.925
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(179.95 - 0.125, 6);
+      expect(east).toBeCloseTo(180.2 + 0.125, 6);
+    });
+
+    it("refits zones on the world copy in view", async () => {
+      const el = await createMap({
+        states: {
+          "zone.kamchatka": zone("zone.kamchatka", 0, 170, 100000),
+          "device_tracker.kamchatka": tracker(
+            "device_tracker.kamchatka",
+            0,
+            175
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["zone.kamchatka", "device_tracker.kamchatka"],
+        fitZones: true,
+      });
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const map = leafletMap(el)!;
+      const fitted = spyFit(el);
+      el.fitMap();
+      const [literalWest, literalEast] = fitted();
+
+      map.setView([0, -175], map.getZoom(), { animate: false });
+      el.fitMap();
+
+      // The zone keeps its interval, moved by a whole turn
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(literalWest - 360, 6);
+      expect(east).toBeCloseTo(literalEast - 360, 6);
+    });
   });
 
   it("does not defer fitting when the container already has a size", async () => {

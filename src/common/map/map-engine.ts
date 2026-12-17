@@ -405,8 +405,8 @@ export const unwrapLongitudes = (points: MapLatLng[]): MapLatLng[] => {
   }
   const start = lngs[cut];
   const end = lngs[cut - 1] + 360;
-  // Leaflet only draws markers at their literal longitude, so keep the
-  // fitted center on the original world rather than on a copy
+  // Keep the fitted center within ±180°, a canonical choice: the engines move
+  // a fit to the world copy in view themselves
   const offset = (start + end) / 2 > 180 ? -360 : 0;
   return points.map(([lat, lng]) => [
     lat,

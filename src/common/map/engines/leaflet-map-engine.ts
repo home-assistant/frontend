@@ -212,7 +212,15 @@ export class LeafletMapEngine implements MapEngine {
     if (!this.leafletMap || !this.Leaflet || !points.length) {
       return;
     }
-    const bounds = this.Leaflet.latLngBounds(points).pad(options?.pad ?? 0.5);
+    // Leaflet animates to literal longitudes, the long way round from a view
+    // on another world copy, so fit on the copy nearest the view. A whole
+    // turn keeps the intervals of zones and radii.
+    const centerLng = this.Leaflet.latLngBounds(points).getCenter().lng;
+    const shift =
+      nearestWorldCopy(centerLng, this.leafletMap.getCenter().lng) - centerLng;
+    const bounds = this.Leaflet.latLngBounds(
+      points.map(([lat, lng]): MapLatLng => [lat, lng + shift])
+    ).pad(options?.pad ?? 0.5);
     const fit = options?.fly
       ? this.leafletMap.flyToBounds
       : this.leafletMap.fitBounds;
