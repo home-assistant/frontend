@@ -6,11 +6,14 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { arrayWith, arrayWithout } from "../../common/array/array-with";
+import { QueryParamsController } from "../../common/controllers/query-params-controller";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
+import { calendarQueryParamConfig } from "../../common/url/calendar-query-params";
+import { decodeQueryParams } from "../../common/url/query-params";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
@@ -47,6 +50,7 @@ import type {
   HomeAssistantFormatters,
 } from "../../types";
 import "./ha-full-calendar";
+import { showCalendarEventEditDialog } from "./show-dialog-calendar-event-editor";
 
 @customElement("ha-panel-calendar")
 class PanelCalendar extends LitElement {
@@ -95,6 +99,16 @@ class PanelCalendar extends LitElement {
 
   private _events = new CalendarEventsController(this);
 
+  private _queryParams = new QueryParamsController(
+    this,
+    calendarQueryParamConfig,
+    {
+      enabled: () => true,
+      navigated: () => this._openEventDialogFromUrl(),
+      path: "/calendar",
+    }
+  );
+
   private _showPaneController = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width > 750,
   });
@@ -131,6 +145,11 @@ class PanelCalendar extends LitElement {
     if (changedProps.has("_entityRegistry")) {
       this._calendars = this._computeCalendars();
     }
+  }
+
+  protected firstUpdated(changedProps: PropertyValues<this>) {
+    super.firstUpdated(changedProps);
+    this._openEventDialogFromUrl();
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -371,6 +390,26 @@ class PanelCalendar extends LitElement {
       },
     });
   };
+
+  private _openEventDialogFromUrl() {
+    const searchParams = this._queryParams.searchParams();
+    if (!searchParams) {
+      return;
+    }
+    const { add_event, entity_id } = decodeQueryParams(
+      searchParams,
+      calendarQueryParamConfig
+    );
+    if (!add_event) {
+      return;
+    }
+
+    this._queryParams.write({});
+    showCalendarEventEditDialog(this, {
+      calendarId: entity_id,
+      updated: () => this._handleRefresh(),
+    });
+  }
 
   private async _handleViewChanged(
     ev: HASSDomEvent<CalendarViewChanged>
