@@ -1612,6 +1612,7 @@
           "invalid_duration": "The duration of the event is not valid. Please check start and end date.",
           "not_all_required_fields": "Not all required fields are filled in",
           "end_auto_adjusted": "Event end was adjusted to prevent negative duration",
+          "calendar_rejected": "{requested} doesn't exist or can't create events, so {selected} was selected instead.",
           "recurrence_range": {
             "this_event": "Only this event",
             "this_and_future": "This and all future events"
