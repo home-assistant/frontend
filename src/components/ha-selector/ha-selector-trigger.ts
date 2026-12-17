@@ -5,12 +5,9 @@ import type { Trigger } from "../../data/automation";
 import { migrateAutomationTrigger } from "../../data/automation";
 import type { TriggerSelector } from "../../data/selector";
 import "../../panels/config/automation/trigger/ha-automation-trigger";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-selector-trigger")
 export class HaTriggerSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public selector!: TriggerSelector;
@@ -37,7 +34,6 @@ export class HaTriggerSelector extends LitElement {
         .pathKey=${this.name}
         .disabled=${this.disabled}
         .triggers=${this._triggers(this.value)}
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></ha-automation-trigger>
     `;

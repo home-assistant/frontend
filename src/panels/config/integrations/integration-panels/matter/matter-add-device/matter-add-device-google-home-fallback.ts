@@ -1,14 +1,15 @@
 import { LitElement, html } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-icon-next";
 import "../../../../../../components/input/ha-input";
-import type { HomeAssistant } from "../../../../../../types";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 
 @customElement("matter-add-device-google-home-fallback")
 class MatterAddDeviceGoogleHomeFallback extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _code = "";
 
@@ -17,16 +18,16 @@ class MatterAddDeviceGoogleHomeFallback extends LitElement {
       <div class="content">
         <ol>
           <li>
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.google_home_fallback.step_1`
             )}
           </li>
           <li>
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.google_home_fallback.step_2`,
               {
                 linked_matter_apps_services: html`<b
-                  >${this.hass.localize(
+                  >${this._localize(
                     `ui.dialogs.matter-add-device.google_home_fallback.linked_matter_apps_services`
                   )}</b
                 >`,
@@ -34,16 +35,16 @@ class MatterAddDeviceGoogleHomeFallback extends LitElement {
             )}
           </li>
           <li>
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.google_home_fallback.step_3`,
               {
                 link_apps_services: html`<b
-                  >${this.hass.localize(
+                  >${this._localize(
                     `ui.dialogs.matter-add-device.google_home_fallback.link_apps_services`
                   )}</b
                 >`,
                 use_pairing_code: html`<b
-                  >${this.hass.localize(
+                  >${this._localize(
                     `ui.dialogs.matter-add-device.google_home_fallback.use_pairing_code`
                   )}</b
                 >`,
@@ -53,12 +54,12 @@ class MatterAddDeviceGoogleHomeFallback extends LitElement {
         </ol>
         <br />
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             `ui.dialogs.matter-add-device.google_home_fallback.code_instructions`
           )}
         </p>
         <ha-input
-          label=${this.hass.localize(
+          label=${this._localize(
             `ui.dialogs.matter-add-device.google_home_fallback.pairing_code`
           )}
           .value=${this._code}

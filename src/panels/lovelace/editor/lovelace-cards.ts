@@ -138,6 +138,9 @@ export const coreCards: Card[] = [
     type: "todo-list",
   },
   {
+    type: "timer-list",
+  },
+  {
     type: "heading",
     showElement: true,
   },
@@ -170,6 +173,10 @@ export const energyCards: Card[] = [
   },
   {
     type: "energy-gas-graph",
+    showElement: false,
+  },
+  {
+    type: "energy-heat-graph",
     showElement: false,
   },
   {
@@ -209,11 +216,39 @@ export const energyCards: Card[] = [
     showElement: false,
   },
   {
+    type: "water-devices-detail-graph",
+    showElement: false,
+  },
+  {
+    type: "water-devices-graph",
+    showElement: false,
+  },
+  {
+    type: "gas-devices-graph",
+    showElement: false,
+  },
+  {
+    type: "gas-devices-detail-graph",
+    showElement: false,
+  },
+  {
     type: "gas-sankey",
     showElement: false,
   },
   {
     type: "gas-flow-sankey",
+    showElement: false,
+  },
+  {
+    type: "heat-devices-graph",
+    showElement: false,
+  },
+  {
+    type: "heat-devices-detail-graph",
+    showElement: false,
+  },
+  {
+    type: "heat-sankey",
     showElement: false,
   },
   {

@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -10,7 +10,6 @@ import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import { getEnergyColor } from "./common/color";
 import { sumEnergyStatistics } from "./common/sum-statistics";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { formatNumber } from "../../../../common/number/format_number";
 import "../../../../components/chart/ha-chart-base";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
@@ -30,7 +29,7 @@ import type {
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  calculateGridNetCost,
+  calculateSourceTypeCost,
   computeConsumptionData,
   energySourcesByType,
   getBatteryEnergyStatIds,
@@ -46,7 +45,6 @@ import { getStatisticLabel } from "../../../../data/recorder";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -141,14 +139,15 @@ export class HuiEnergyUsageGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -253,8 +252,10 @@ export class HuiEnergyUsageGraphCard
             )}
             chart-type="bar"
             .expandLegend=${this._config.expand_legend}
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
+            this._data &&
             !this._chartData.some((dataset) => dataset.data!.length)
               ? html`<div class="no-data">
                   ${
@@ -630,8 +631,9 @@ export class HuiEnergyUsageGraphCard
     this._chartData = datasets;
     this._legendData = this._getLegendData(datasets);
     this._total = this._processTotal(consumption);
-    this._totalCost = calculateGridNetCost(
-      energySourcesByType(energyData.prefs).grid ?? [],
+    this._totalCost = calculateSourceTypeCost(
+      "grid",
+      energyData.prefs,
       energyData.info,
       energyData.stats
     );

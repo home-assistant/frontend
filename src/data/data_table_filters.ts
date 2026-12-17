@@ -1,4 +1,6 @@
 import { arrayWith, arrayWithout } from "../common/array/array-with";
+import { escapeRegExp } from "../common/string/escape_regexp";
+import { deepEqual } from "../common/util/deep-equal";
 
 export interface DataTableFilter {
   value: DataTableFiltersValue;
@@ -11,7 +13,30 @@ export interface FloorAreasFilterValue {
   floors?: string[];
   areas?: string[];
   no_area?: boolean;
+  /** Typed text the page matches area names against, `*` matching anything */
+  patterns?: string[];
 }
+
+/**
+ * Value of a filter that picks from a list, such as labels, devices or
+ * categories.
+ */
+export interface ListFilterValue {
+  ids?: string[];
+  /** Also match the items that have none */
+  none?: boolean;
+  /** Text to match, where `*` matches anything, ignoring case */
+  patterns?: string[];
+}
+
+/** A regular expression for text where `*` matches anything, ignoring case. */
+export const wildcardRegExp = (filter: string): RegExp =>
+  RegExp(escapeRegExp(filter).replace(/\\\*/g, ".*"), "i");
+
+const patternRegExps = new WeakMap<string[], RegExp[]>();
+
+/** The value of a filter's "No …" option, which no real id can have */
+export const NO_VALUE_ID = "__none__";
 
 /** Whether a floor of the floor and area filter is picked, partly or not. */
 export type FloorSelection = "all" | "some" | "none";
@@ -126,6 +151,7 @@ export type DataTableFiltersValue =
   | string[]
   | Record<"key" | string, string[]>
   | FloorAreasFilterValue
+  | ListFilterValue
   | undefined;
 
 export type DataTableFiltersValues = Record<string, DataTableFiltersValue>;
@@ -154,17 +180,125 @@ export const deserializeFilters = (value: DataTableFilters) => {
   return deserializedValue;
 };
 
+/**
+ * The value of a list filter. Filters used to keep their selected ids as a
+ * plain list, which stored filters can still hold.
+ */
+export const listFilterValue = (
+  value: DataTableFiltersValue
+): ListFilterValue | undefined => {
+  if (Array.isArray(value)) {
+    return value.length ? { ids: value } : undefined;
+  }
+  return value && typeof value === "object"
+    ? (value as ListFilterValue)
+    : undefined;
+};
+
+/**
+ * The value a list filter sends to the page. Without "No …" it sends the ids
+ * as a plain list, as filters did before.
+ */
+export const listFilterEventValue = (
+  value: ListFilterValue
+): DataTableFiltersValue => {
+  if (!hasFilterSelection(value)) {
+    return undefined;
+  }
+
+  if (value.patterns?.length) {
+    return value;
+  }
+
+  const { patterns: _patterns, ...rest } = value;
+
+  return rest.none ? rest : rest.ids;
+};
+
+/** The number of options a list filter value has picked, patterns included. */
+export const listFilterCount = (value: ListFilterValue | undefined): number =>
+  (value?.ids?.length || 0) +
+  (value?.none ? 1 : 0) +
+  (value?.patterns?.length || 0);
+
+/**
+ * Whether two list filter values select the same. The page sends the value
+ * back as a plain list when "No …" isn't ticked, which is still the same.
+ */
+export const sameListFilterValue = (
+  a: DataTableFiltersValue,
+  b: DataTableFiltersValue
+): boolean =>
+  deepEqual(
+    listFilterEventValue(listFilterValue(a) ?? {}),
+    listFilterEventValue(listFilterValue(b) ?? {})
+  );
+
+/** Whether a filter value has anything selected, so it filters the list. */
+export const hasFilterSelection = (value: DataTableFiltersValue): boolean => {
+  if (!value) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  return Object.values(value).some((val) =>
+    Array.isArray(val) ? val.length > 0 : !!val
+  );
+};
+
+/** The number of filters that have anything selected. */
+export const countActiveFilters = (
+  values: Iterable<DataTableFiltersValue>
+): number => [...values].filter(hasFilterSelection).length;
+
+/**
+ * Whether an item with the given ids (such as its labels) passes a list
+ * filter. Without a selection every item passes.
+ */
+export const matchesListFilter = (
+  value: DataTableFiltersValue,
+  itemIds: readonly (string | null | undefined)[] | undefined,
+  itemTexts?: readonly (string | null | undefined)[]
+): boolean => {
+  const filter = listFilterValue(value);
+  if (!filter || !hasFilterSelection(filter)) {
+    return true;
+  }
+  const ids = itemIds?.filter((id): id is string => !!id) ?? [];
+
+  if (
+    (!!filter.none && !ids.length) ||
+    ids.some((id) => filter.ids?.includes(id))
+  ) {
+    return true;
+  }
+
+  if (!filter.patterns?.length) {
+    return false;
+  }
+
+  let regExps = patternRegExps.get(filter.patterns);
+
+  if (!regExps) {
+    regExps = filter.patterns.map(wildcardRegExp);
+    patternRegExps.set(filter.patterns, regExps);
+  }
+
+  return (
+    itemTexts?.some(
+      (text) => !!text && regExps.some((regExp) => regExp.test(text))
+    ) ?? false
+  );
+};
+
 // returns true when this filter has *selected* options and the filter's name
 // equals the given filterName
 export const isFilterUsed = (
   key: string,
   filter: DataTableFilter,
   filterName: string
-): number | false => {
-  const isUsed =
-    key === filterName && Array.isArray(filter.value) && filter.value.length;
-  return isUsed;
-};
+): boolean => key === filterName && hasFilterSelection(filter.value);
 
 // returns true when this filter has *selected* options
 // which has resulted in a list of items that match these selected opions
@@ -182,7 +316,7 @@ export const isRelatedItemsFilterUsed = (
 
 /**
  * Whether an item with nothing assigned (no area, device, label, category or
- * assistant) passes the filters: only a "No area" selection keeps it, any
+ * assistant) passes the filters: only a "No …" selection keeps it, any
  * selected id leaves it out.
  */
 export const filtersMatchUnassignedItem = (
@@ -195,7 +329,10 @@ export const filtersMatchUnassignedItem = (
     if (Array.isArray(value)) {
       return !value.length;
     }
-    if ((value as FloorAreasFilterValue).no_area) {
+    if (
+      (value as FloorAreasFilterValue).no_area ||
+      (value as ListFilterValue).none
+    ) {
       return true;
     }
     return Object.values(value).every(

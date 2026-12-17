@@ -6,19 +6,20 @@ import { HELPERS_CRUD } from "../../data/helpers_crud";
 import type { IntegrationManifest } from "../../data/integration";
 import type { Helper } from "../../panels/config/helpers/const";
 import { isHelperDomain } from "../../panels/config/helpers/const";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../types";
 import { isComponentLoaded } from "../config/is_component_loaded";
 import { computeDomain } from "./compute_domain";
 
 export const isDeletableEntity = (
-  hass: HomeAssistant,
+  states: HomeAssistant["states"],
+  hassConfig: HomeAssistant["config"],
   entity_id: string,
   manifests: IntegrationManifest[],
   entityRegistry: EntityRegistryEntry[],
   configEntries: ConfigEntry[],
   fetchedHelpers: Helper[]
 ): boolean => {
-  const restored = !!hass.states[entity_id]?.attributes.restored;
+  const restored = !!states[entity_id]?.attributes.restored;
   if (restored) {
     return true;
   }
@@ -27,7 +28,7 @@ export const isDeletableEntity = (
   const entityRegEntry = entityRegistry.find((e) => e.entity_id === entity_id);
   if (isHelperDomain(domain)) {
     return !!(
-      isComponentLoaded(hass.config, domain) &&
+      isComponentLoaded(hassConfig, domain) &&
       entityRegEntry &&
       fetchedHelpers.some((e) => e.id === entityRegEntry.unique_id)
     );
@@ -45,7 +46,9 @@ export const isDeletableEntity = (
 };
 
 export const deleteEntity = (
-  hass: HomeAssistant,
+  api: HomeAssistantApi,
+  states: HomeAssistant["states"],
+  hassConfig: HomeAssistant["config"],
   entity_id: string,
   manifests: IntegrationManifest[],
   entityRegistry: EntityRegistryEntry[],
@@ -56,20 +59,20 @@ export const deleteEntity = (
   const domain = computeDomain(entity_id);
   const entityRegEntry = entityRegistry.find((e) => e.entity_id === entity_id);
   if (isHelperDomain(domain)) {
-    if (isComponentLoaded(hass.config, domain)) {
+    if (isComponentLoaded(hassConfig, domain)) {
       if (
         entityRegEntry &&
         fetchedHelpers.some((e) => e.id === entityRegEntry.unique_id)
       ) {
-        HELPERS_CRUD[domain].delete(hass, entityRegEntry.unique_id);
+        HELPERS_CRUD[domain].delete(api.callWS, entityRegEntry.unique_id);
         return;
       }
     }
-    const stateObj = hass.states[entity_id];
+    const stateObj = states[entity_id];
     if (!stateObj?.attributes.restored) {
       return;
     }
-    removeEntityRegistryEntry(hass, entity_id);
+    removeEntityRegistryEntry(api.callWS, entity_id);
     return;
   }
 
@@ -83,9 +86,9 @@ export const deleteEntity = (
     : false;
 
   if (isHelperEntryType) {
-    deleteConfigEntry(hass, configEntryId!);
+    deleteConfigEntry(api, configEntryId!);
     return;
   }
 
-  removeEntityRegistryEntry(hass, entity_id);
+  removeEntityRegistryEntry(api.callWS, entity_id);
 };

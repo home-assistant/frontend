@@ -1,12 +1,9 @@
 import { customElement, property } from "lit/decorators";
 import type { RouterOptions } from "../../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../../../types";
 
 @customElement("thread-config-dashboard-router")
 class ThreadConfigDashboardRouter extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -29,7 +26,6 @@ class ThreadConfigDashboardRouter extends HassRouterPage {
 
   protected updatePageEl(el): void {
     el.route = this.routeTail;
-    el.hass = this.hass;
     el.isWide = this.isWide;
     el.narrow = this.narrow;
     if (this._currentPage === "network-info") {

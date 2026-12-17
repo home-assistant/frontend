@@ -1,8 +1,11 @@
+import type { ContextType } from "@lit/context";
 import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { mainWindow } from "../../../common/dom/get_main_window";
 import { HOSTNAME_PATTERN } from "../../../common/string/is_hostname";
 import {
@@ -16,6 +19,7 @@ import "../../../components/ha-card";
 import "../../../components/ha-form/ha-form";
 import type { HaForm } from "../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../components/ha-form/types";
+import { apiContext } from "../../../data/context";
 import {
   fetchHttpConfig,
   HTTP_CONFIG_FIELDS,
@@ -32,14 +36,17 @@ import {
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 
 // Core uses -1 as the login attempts threshold to mean "never ban". The form
 // exposes that as a separate toggle instead of asking users to type -1.
 const UNLIMITED_LOGIN_ATTEMPTS = -1;
 
 const SCHEMA = memoizeOne(
-  (localize: LocalizeFunc, unlimitedLoginAttempts: boolean) =>
+  (
+    localize: LocalizeFunc,
+    unlimitedLoginAttempts: boolean,
+    hasPeerCertificate: boolean
+  ) =>
     [
       {
         name: "server_port",
@@ -72,6 +79,11 @@ const SCHEMA = memoizeOne(
           {
             name: "ssl_peer_certificate",
             selector: { text: {} },
+          },
+          {
+            name: "ssl_peer_certificate_remote",
+            disabled: !hasPeerCertificate,
+            selector: { boolean: {} },
           },
           {
             name: "ssl_profile",
@@ -184,7 +196,10 @@ const SCHEMA = memoizeOne(
 
 @customElement("ha-config-http-form")
 class HaConfigHttpForm extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _stable?: HttpConfig;
 
@@ -238,8 +253,9 @@ class HaConfigHttpForm extends LitElement {
 
     const formData = this._config ? this._formData(this._config) : undefined;
     const schema = SCHEMA(
-      this.hass.localize,
-      !!formData?.login_attempts_unlimited
+      this._localize,
+      !!formData?.login_attempts_unlimited,
+      !!this._config?.ssl_peer_certificate
     );
 
     const portChanged =
@@ -250,18 +266,18 @@ class HaConfigHttpForm extends LitElement {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize("ui.panel.config.network.http.caption")}
+        .header=${this._localize("ui.panel.config.network.http.caption")}
       >
         <div class="card-content">
           <p class="description">
-            ${this.hass.localize("ui.panel.config.network.http.description")}
+            ${this._localize("ui.panel.config.network.http.description")}
           </p>
           ${
             this._activeConfigType === "default" ||
             this._activeConfigType === "default_legacy_port"
               ? html`
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._localize(
                       this._activeConfigType === "default_legacy_port"
                         ? "ui.panel.config.network.http.running_default_legacy_port"
                         : "ui.panel.config.network.http.running_default"
@@ -276,10 +292,10 @@ class HaConfigHttpForm extends LitElement {
                   <ha-alert alert-type="warning">
                     ${
                       this._revertedPending.error === "not_promoted"
-                        ? this.hass.localize(
+                        ? this._localize(
                             "ui.panel.config.network.http.reverted_not_confirmed"
                           )
-                        : this.hass.localize(
+                        : this._localize(
                             "ui.panel.config.network.http.reverted_failed",
                             {
                               error:
@@ -290,7 +306,7 @@ class HaConfigHttpForm extends LitElement {
                           )
                     }
                     <ha-button slot="action" @click=${this._reviewReverted}>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.network.http.reverted_action"
                       )}
                     </ha-button>
@@ -302,7 +318,7 @@ class HaConfigHttpForm extends LitElement {
             portChanged
               ? html`
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.network.http.port_warning"
                     )}
                   </ha-alert>
@@ -313,7 +329,7 @@ class HaConfigHttpForm extends LitElement {
             hasListenAddresses
               ? html`
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.network.http.server_host_warning"
                     )}
                   </ha-alert>
@@ -329,7 +345,7 @@ class HaConfigHttpForm extends LitElement {
             this._showNoChanges
               ? html`
                   <ha-alert alert-type="success">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.network.http.save_no_changes"
                     )}
                   </ha-alert>
@@ -340,7 +356,6 @@ class HaConfigHttpForm extends LitElement {
             formData
               ? html`
                   <ha-form
-                    .hass=${this.hass}
                     .data=${formData}
                     .schema=${schema}
                     .error=${this._fieldErrors}
@@ -362,7 +377,7 @@ class HaConfigHttpForm extends LitElement {
                     .disabled=${this._saving}
                     .loading=${this._saving}
                   >
-                    ${this.hass.localize("ui.panel.config.network.http.save")}
+                    ${this._localize("ui.panel.config.network.http.save")}
                   </ha-button>
                 </div>
               `
@@ -379,7 +394,7 @@ class HaConfigHttpForm extends LitElement {
         pending,
         active_config_type,
         default: defaultConfig,
-      } = await fetchHttpConfig(this.hass);
+      } = await fetchHttpConfig(this._api.callWS);
       this._stable = stable;
       this._config = { ...stable };
       this._activeConfigType = active_config_type;
@@ -421,7 +436,7 @@ class HaConfigHttpForm extends LitElement {
       // Expandable sections render their own title; never label them.
       return "";
     }
-    return this.hass.localize(
+    return this._localize(
       `ui.panel.config.network.http.fields.${schema.name}` as any
     );
   };
@@ -433,13 +448,13 @@ class HaConfigHttpForm extends LitElement {
       return "";
     }
     if (schema.name === "server_port") {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.network.http.helpers.server_port",
         { port: this._default?.server_port ?? 8123 }
       );
     }
     return (
-      this.hass.localize(
+      this._localize(
         `ui.panel.config.network.http.helpers.${schema.name}` as any
       ) || ""
     );
@@ -459,6 +474,9 @@ class HaConfigHttpForm extends LitElement {
       // Toggled off: restore the last number, or leave it empty so the
       // required field asks the user for one.
       config.login_attempts_threshold = this._lastLoginAttemptsThreshold;
+    }
+    if (!config.ssl_peer_certificate && config.ssl_peer_certificate_remote) {
+      config.ssl_peer_certificate_remote = false;
     }
     this._config = config;
     this._error = undefined;
@@ -504,20 +522,16 @@ class HaConfigHttpForm extends LitElement {
 
   private _showNewAddress(url: string): void {
     showAlertDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.network.http.restart_address.title"
       ),
       text: html`
         <p>
-          ${this.hass.localize(
-            "ui.panel.config.network.http.restart_address.text"
-          )}
+          ${this._localize("ui.panel.config.network.http.restart_address.text")}
         </p>
         <a href=${url} target="_blank" rel="noreferrer noopener">${url}</a>
         <p class="dialog-note">
-          ${this.hass.localize(
-            "ui.panel.config.network.http.restart_address.note"
-          )}
+          ${this._localize("ui.panel.config.network.http.restart_address.note")}
         </p>
       `,
     });
@@ -537,13 +551,9 @@ class HaConfigHttpForm extends LitElement {
     }
 
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
-        "ui.panel.config.network.http.save_confirm.title"
-      ),
-      text: this.hass.localize(
-        "ui.panel.config.network.http.save_confirm.text"
-      ),
-      confirmText: this.hass.localize(
+      title: this._localize("ui.panel.config.network.http.save_confirm.title"),
+      text: this._localize("ui.panel.config.network.http.save_confirm.text"),
+      confirmText: this._localize(
         "ui.panel.config.network.http.save_confirm.confirm"
       ),
     });
@@ -571,7 +581,7 @@ class HaConfigHttpForm extends LitElement {
       })
     ) as HttpConfig;
     try {
-      const result = await saveHttpConfig(this.hass, config);
+      const result = await saveHttpConfig(this._api.callWS, config);
       if (!result.restart) {
         this._showNoChanges = true;
       } else if (newAddressUrl) {
@@ -608,7 +618,7 @@ class HaConfigHttpForm extends LitElement {
   private _handleSaveError(err: any): void {
     const rawMessage =
       (typeof err === "string" ? err : err?.message) ||
-      this.hass.localize("ui.panel.config.network.http.save_error");
+      this._localize("ui.panel.config.network.http.save_error");
     // Voluptuous formats validation errors as
     //   "<reason> @ data['config']['<field>'][<index>]. Got '<value>'"
     // Strip the internal data path for display and pick the deepest known
@@ -616,15 +626,19 @@ class HaConfigHttpForm extends LitElement {
     const message =
       rawMessage.replace(/\s*@\s*data(\['[^']*'\]|\[\d+\])+/g, "").trim() ||
       rawMessage;
-    const field = [...rawMessage.matchAll(/\['([^']+)'\]/g)]
-      .map((match) => match[1])
-      .reverse()
-      .find((name) => HTTP_CONFIG_FIELDS.includes(name as keyof HttpConfig)) as
-      keyof HttpConfig | undefined;
+    const field =
+      err?.code === "invalid_ssl_peer_certificate"
+        ? "ssl_peer_certificate"
+        : ([...rawMessage.matchAll(/\['([^']+)'\]/g)]
+            .map((match) => match[1])
+            .reverse()
+            .find((name) =>
+              HTTP_CONFIG_FIELDS.includes(name as keyof HttpConfig)
+            ) as keyof HttpConfig | undefined);
 
     if (field) {
       // Show a card-level alert too — the field may sit in a collapsed section.
-      this._error = `${this.hass.localize(
+      this._error = `${this._localize(
         `ui.panel.config.network.http.fields.${field}` as any
       )}: ${message}`;
       this._fieldErrors = { [field]: message };

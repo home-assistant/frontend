@@ -59,7 +59,7 @@ import {
   mdiWhiteBalanceSunny,
   mdiWindowClosed,
 } from "@mdi/js";
-import type { Connection, HassEntity } from "home-assistant-js-websocket";
+import type { Connection, HassEntityState } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { atLeastVersion } from "../common/config/version";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -245,7 +245,20 @@ type ConditionIcons = Record<
 >;
 
 export type IconCategory =
-  "entity" | "entity_component" | "services" | "triggers" | "conditions";
+  | "entity"
+  | "entity_component"
+  | "services"
+  | "triggers"
+  | "conditions"
+  | "integration_category"
+  | "integration_connectivity";
+
+export type IntegrationCategoryIcons = Record<
+  string,
+  { default: string; subcategory?: Record<string, { default: string }> }
+>;
+
+export type IntegrationConnectivityIcons = Record<string, { default: string }>;
 
 interface CategoryType {
   entity: PlatformIcons;
@@ -253,6 +266,8 @@ interface CategoryType {
   services: ServiceIcons;
   triggers: TriggerIcons;
   conditions: ConditionIcons;
+  integration_category: IntegrationCategoryIcons;
+  integration_connectivity: IntegrationConnectivityIcons;
 }
 
 export const getHassIcons = async <T extends IconCategory>(
@@ -321,7 +336,13 @@ export const getComponentIcons = async (
 };
 
 export const getCategoryIcons = async <
-  T extends Exclude<IconCategory, "entity" | "entity_component">,
+  T extends Exclude<
+    IconCategory,
+    | "entity"
+    | "entity_component"
+    | "integration_category"
+    | "integration_connectivity"
+  >,
 >(
   connection: Connection,
   hassConfig: HomeAssistant["config"],
@@ -458,7 +479,7 @@ export const entityIcon = async (
   entities: HomeAssistant["entities"],
   hassConfig: HomeAssistant["config"],
   hassConnection: Connection,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ) => {
   const entry = entities?.[stateObj.entity_id] as
@@ -479,17 +500,18 @@ export const entityIcon = async (
 };
 
 export const entryIcon = async (
-  hass: HomeAssistant,
-  entry: EntityRegistryEntry | EntityRegistryDisplayEntry
+  hassConfig: HomeAssistant["config"],
+  hassConnection: Connection,
+  entry: EntityRegistryEntry | EntityRegistryDisplayEntry,
+  stateObj?: HassEntityState
 ) => {
   if (entry.icon) {
     return entry.icon;
   }
-  const stateObj = hass.states[entry.entity_id] as HassEntity | undefined;
   const domain = computeDomain(entry.entity_id);
   return getEntityIcon(
-    hass.config,
-    hass.connection,
+    hassConfig,
+    hassConnection,
     domain,
     stateObj,
     undefined,
@@ -501,7 +523,7 @@ const getEntityIcon = async (
   hassConfig: HomeAssistant["config"],
   hassConnection: Connection,
   domain: string,
-  stateObj?: HassEntity,
+  stateObj?: HassEntityState,
   stateValue?: string,
   entry?: EntityRegistryEntry | EntityRegistryDisplayEntry
 ) => {
@@ -549,7 +571,7 @@ export const attributeIcon = async (
   hassConfig: HomeAssistant["config"],
   hassConnection: HomeAssistant["connection"],
   entities: HomeAssistant["entities"],
-  state: HassEntity,
+  state: HassEntityState,
   attribute: string,
   attributeValue?: string
 ) => {
@@ -739,4 +761,46 @@ export const domainIcon = async (
   }
 
   return undefined;
+};
+
+let integrationCategoryIcons:
+  ReturnType<typeof getHassIcons<"integration_category">> | undefined;
+
+export const getIntegrationCategoryIcons = async (
+  connection: Connection
+): Promise<IntegrationCategoryIcons | undefined> => {
+  // Cache the request itself, so callers while it loads share it
+  integrationCategoryIcons ??= getHassIcons(
+    connection,
+    "integration_category",
+    "homeassistant"
+  );
+  try {
+    const result = await integrationCategoryIcons;
+    return result.resources.homeassistant;
+  } catch (_err) {
+    integrationCategoryIcons = undefined;
+    return undefined;
+  }
+};
+
+let integrationConnectivityIcons:
+  ReturnType<typeof getHassIcons<"integration_connectivity">> | undefined;
+
+export const getIntegrationConnectivityIcons = async (
+  connection: Connection
+): Promise<IntegrationConnectivityIcons | undefined> => {
+  // Cache the request itself, so callers while it loads share it
+  integrationConnectivityIcons ??= getHassIcons(
+    connection,
+    "integration_connectivity",
+    "homeassistant"
+  );
+  try {
+    const result = await integrationConnectivityIcons;
+    return result.resources.homeassistant;
+  } catch (_err) {
+    integrationConnectivityIcons = undefined;
+    return undefined;
+  }
 };

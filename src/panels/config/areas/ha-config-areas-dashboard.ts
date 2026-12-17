@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiDelete,
@@ -25,6 +26,7 @@ import {
   getAreasOrder,
   type AreasFloorHierarchy,
 } from "../../../common/areas/areas-floor-hierarchy";
+import { consume } from "../../../common/decorators/consume";
 import { formatListWithAnds } from "../../../common/string/format-list";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
@@ -41,6 +43,12 @@ import {
   reorderAreaRegistryEntries,
   updateAreaRegistryEntry,
 } from "../../../data/area/area_registry";
+import {
+  apiContext,
+  internationalizationContext,
+  registriesContext,
+  uiContext,
+} from "../../../data/context";
 import type { FloorRegistryEntry } from "../../../data/floor_registry";
 import {
   createFloorRegistryEntry,
@@ -48,11 +56,15 @@ import {
   updateFloorRegistryEntry,
 } from "../../../data/floor_registry";
 import {
+  loadListItemsDialog,
+  showListItemsDialog,
+} from "../../../dialogs/dialog-list-items/show-list-items-dialog";
+import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-tabs-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistantRegistries, Route } from "../../../types";
 import { showToast } from "../../../util/toast";
 import { configSections } from "../config-sections";
 import {
@@ -62,6 +74,8 @@ import {
 import { showAreasFloorsOrderDialog } from "./show-dialog-areas-floors-order";
 import { showFloorRegistryDetailDialog } from "./show-dialog-floor-registry-detail";
 import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 
 const UNASSIGNED_FLOOR = "__unassigned__";
 
@@ -79,7 +93,22 @@ interface AreaStats {
 
 @customElement("ha-config-areas-dashboard")
 export class HaConfigAreasDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -93,9 +122,9 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private _processAreasStats = memoizeOne(
     (
-      areas: HomeAssistant["areas"],
-      devices: HomeAssistant["devices"],
-      entities: HomeAssistant["entities"]
+      areas: HomeAssistantRegistries["areas"],
+      devices: HomeAssistantRegistries["devices"],
+      entities: HomeAssistantRegistries["entities"]
     ): Map<string, AreaStats> => {
       const computeAreaStats = (area: AreaRegistryEntry) => {
         let devicesCount = 0;
@@ -132,13 +161,18 @@ export class HaConfigAreasDashboard extends LitElement {
     }
   );
 
-  protected willUpdate(changedProperties: PropertyValues<this>): void {
+  protected willUpdate(changedProperties: PropertyValues): void {
     super.willUpdate(changedProperties);
-    if (changedProperties.has("hass")) {
-      const oldHass = changedProperties.get("hass");
+    if (
+      changedProperties.has("_registries") &&
+      this._registries?.areas &&
+      this._registries.floors
+    ) {
+      const oldRegistries = changedProperties.get("_registries") as
+        HomeAssistantRegistries | undefined;
       if (
-        (this.hass.areas !== oldHass?.areas ||
-          this.hass.floors !== oldHass?.floors) &&
+        (this._registries.areas !== oldRegistries?.areas ||
+          this._registries.floors !== oldRegistries?.floors) &&
         !this._blockHierarchyUpdate
       ) {
         this._computeHierarchy();
@@ -148,8 +182,8 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private _computeHierarchy() {
     this._hierarchy = getAreasFloorHierarchy(
-      Object.values(this.hass.floors),
-      Object.values(this.hass.areas)
+      Object.values(this._registries.floors),
+      Object.values(this._registries.areas)
     );
   }
 
@@ -158,14 +192,13 @@ export class HaConfigAreasDashboard extends LitElement {
       return nothing;
     }
     const areasStats = this._processAreasStats(
-      this.hass.areas,
-      this.hass.devices,
-      this.hass.entities
+      this._registries.areas,
+      this._registries.devices,
+      this._registries.entities
     );
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         .isWide=${this.isWide}
         back-path="/config"
         .tabs=${configSections.areas}
@@ -174,14 +207,14 @@ export class HaConfigAreasDashboard extends LitElement {
       >
         <ha-icon-button
           slot="toolbar-icon"
-          .label=${this.hass.localize("ui.common.help")}
+          .label=${this._i18n.localize("ui.common.help")}
           .path=${mdiHelpCircleOutline}
           @click=${this._showHelp}
         ></ha-icon-button>
         <div class="container">
           <div class="floors">
             ${this._hierarchy.floors.map(({ areas, id }) => {
-              const floor = this.hass.floors[id];
+              const floor = this._registries.floors[id];
               if (!floor) {
                 return nothing;
               }
@@ -200,14 +233,14 @@ export class HaConfigAreasDashboard extends LitElement {
                         <ha-icon-button
                           slot="trigger"
                           .path=${mdiDotsVertical}
-                          .label=${this.hass.localize("ui.common.menu")}
+                          .label=${this._i18n.localize("ui.common.menu")}
                         ></ha-icon-button>
                         <ha-dropdown-item value="reorder"
                           ><ha-svg-icon
                             .path=${mdiSort}
                             slot="icon"
                           ></ha-svg-icon
-                          >${this.hass.localize(
+                          >${this._i18n.localize(
                             "ui.panel.config.areas.picker.reorder"
                           )}</ha-dropdown-item
                         >
@@ -217,7 +250,7 @@ export class HaConfigAreasDashboard extends LitElement {
                             .path=${mdiPencil}
                             slot="icon"
                           ></ha-svg-icon
-                          >${this.hass.localize(
+                          >${this._i18n.localize(
                             "ui.panel.config.areas.picker.floor.edit_floor"
                           )}</ha-dropdown-item
                         >
@@ -226,7 +259,7 @@ export class HaConfigAreasDashboard extends LitElement {
                             .path=${mdiDelete}
                             slot="icon"
                           ></ha-svg-icon
-                          >${this.hass.localize(
+                          >${this._i18n.localize(
                             "ui.panel.config.areas.picker.floor.delete_floor"
                           )}</ha-dropdown-item
                         >
@@ -244,7 +277,7 @@ export class HaConfigAreasDashboard extends LitElement {
                   >
                     <div class="areas">
                       ${areas.map((areaId) => {
-                        const area = this.hass.areas[areaId];
+                        const area = this._registries.areas[areaId];
                         if (!area) {
                           return nothing;
                         }
@@ -264,7 +297,7 @@ export class HaConfigAreasDashboard extends LitElement {
                   <div class="floor">
                     <div class="header">
                       <h2>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           this._hierarchy.floors.length
                             ? "ui.panel.config.areas.picker.other_areas"
                             : "ui.panel.config.areas.picker.header"
@@ -277,14 +310,14 @@ export class HaConfigAreasDashboard extends LitElement {
                           <ha-icon-button
                             slot="trigger"
                             .path=${mdiDotsVertical}
-                            .label=${this.hass.localize("ui.common.menu")}
+                            .label=${this._i18n.localize("ui.common.menu")}
                           ></ha-icon-button>
                           <ha-dropdown-item value="reorder"
                             ><ha-svg-icon
                               .path=${mdiSort}
                               slot="icon"
                             ></ha-svg-icon
-                            >${this.hass.localize(
+                            >${this._i18n.localize(
                               "ui.panel.config.areas.picker.reorder"
                             )}</ha-dropdown-item
                           >
@@ -302,7 +335,7 @@ export class HaConfigAreasDashboard extends LitElement {
                     >
                       <div class="areas">
                         ${this._hierarchy.areas.map((areaId) => {
-                          const area = this.hass.areas[areaId];
+                          const area = this._registries.areas[areaId];
                           if (!area) {
                             return nothing;
                           }
@@ -316,21 +349,11 @@ export class HaConfigAreasDashboard extends LitElement {
               : nothing
           }
         </div>
-        <ha-dropdown slot="fab" @wa-select=${this._handleCreateAction}>
-          <ha-button slot="trigger" id="fab" size="l">
-            <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this.hass.localize("ui.common.add")}
-          </ha-button>
-          <ha-dropdown-item value="create_floor">
-            <ha-svg-icon .path=${mdiFloorPlan} slot="icon"></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.areas.picker.create_floor")}
-          </ha-dropdown-item>
-          <ha-dropdown-item value="create_area">
-            <ha-svg-icon .path=${mdiSofa} slot="icon"></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.areas.picker.create_area")}
-          </ha-dropdown-item>
-        </ha-dropdown>
-        ${renderAddShortcutTooltip(this.hass, "fab")}
+        <ha-button slot="fab" id="fab" size="l" @click=${this._showAddDialog}>
+          <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
+          ${this._i18n.localize("ui.common.add")}
+        </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage>
     `;
   }
@@ -361,7 +384,7 @@ export class HaConfigAreasDashboard extends LitElement {
             <ha-icon-button
               .area=${area}
               .path=${mdiPencil}
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.panel.config.areas.edit_settings"
               )}
               @click=${this._openAreaDetails}
@@ -370,20 +393,20 @@ export class HaConfigAreasDashboard extends LitElement {
           <div class="card-content">
             <div>
               ${formatListWithAnds(
-                this.hass.locale,
+                this._i18n.locale,
                 [
                   stats?.devices &&
-                    this.hass.localize(
+                    this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.devices",
                       { count: stats.devices }
                     ),
                   stats?.services &&
-                    this.hass.localize(
+                    this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.services",
                       { count: stats.services }
                     ),
                   stats?.entities &&
-                    this.hass.localize(
+                    this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.entities",
                       { count: stats.entities }
                     ),
@@ -399,6 +422,7 @@ export class HaConfigAreasDashboard extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     loadAreaRegistryDetailDialog();
+    loadListItemsDialog();
   }
 
   private _openAreaDetails(ev) {
@@ -407,13 +431,13 @@ export class HaConfigAreasDashboard extends LitElement {
     showAreaRegistryDetailDialog(this, {
       entry: area,
       updateEntry: async (values) =>
-        updateAreaRegistryEntry(this.hass!.callWS, area.area_id, values),
+        updateAreaRegistryEntry(this._api.callWS, area.area_id, values),
     });
   }
 
   private async _areaMoved(ev) {
     ev.stopPropagation();
-    if (!this.hass || !this._hierarchy) {
+    if (!this._hierarchy) {
       return;
     }
     const { floor } = ev.currentTarget;
@@ -450,10 +474,10 @@ export class HaConfigAreasDashboard extends LitElement {
     const areaOrder = getAreasOrder(this._hierarchy);
 
     try {
-      await reorderAreaRegistryEntries(this.hass, areaOrder);
+      await reorderAreaRegistryEntries(this._api.callWS, areaOrder);
     } catch {
       showToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.config.areas.picker.area_move_failed"
         ),
       });
@@ -464,7 +488,7 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private async _areaAdded(ev) {
     ev.stopPropagation();
-    if (!this.hass || !this._hierarchy) {
+    if (!this._hierarchy) {
       return;
     }
     const { floor } = ev.currentTarget;
@@ -507,13 +531,13 @@ export class HaConfigAreasDashboard extends LitElement {
     this._blockHierarchyUpdateFor(500);
 
     try {
-      await reorderAreaRegistryEntries(this.hass, areaOrder);
-      await updateAreaRegistryEntry(this.hass.callWS, area.area_id, {
+      await reorderAreaRegistryEntries(this._api.callWS, areaOrder);
+      await updateAreaRegistryEntry(this._api.callWS, area.area_id, {
         floor_id: newFloorId,
       });
     } catch {
       showToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.config.areas.picker.area_move_failed"
         ),
       });
@@ -555,13 +579,36 @@ export class HaConfigAreasDashboard extends LitElement {
     }
   }
 
-  private _handleCreateAction(ev: HaDropdownSelectEvent) {
-    const action = ev.detail.item.value;
-    if (action === "create_floor") {
-      this._createFloor();
-    } else if (action === "create_area") {
-      this._createArea();
-    }
+  private _showAddDialog() {
+    showListItemsDialog(this, {
+      title: this._i18n.localize(
+        "ui.panel.config.areas.picker.add_dialog.title"
+      ),
+      items: [
+        {
+          iconPath: mdiFloorPlan,
+          label: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.floor"
+          ),
+          description: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.floor_description"
+          ),
+          next: true,
+          action: () => this._createFloor(),
+        },
+        {
+          iconPath: mdiSofa,
+          label: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.area"
+          ),
+          description: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.area_description"
+          ),
+          next: true,
+          action: () => this._createArea(),
+        },
+      ],
+    });
   }
 
   private _createFloor() {
@@ -574,19 +621,19 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private async _deleteFloor(floor) {
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.areas.picker.floor.confirm_delete"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.areas.picker.floor.confirm_delete_text"
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
+      confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
     });
     if (!confirm) {
       return;
     }
-    await deleteFloorRegistryEntry(this.hass, floor.floor_id);
+    await deleteFloorRegistryEntry(this._api.callWS, floor.floor_id);
   }
 
   private _createArea() {
@@ -599,14 +646,14 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private _showHelp() {
     showAlertDialog(this, {
-      title: this.hass.localize("ui.panel.config.areas.caption"),
+      title: this._i18n.localize("ui.panel.config.areas.caption"),
       text: html`
-        ${this.hass.localize("ui.panel.config.areas.picker.introduction")}
+        ${this._i18n.localize("ui.panel.config.areas.picker.introduction")}
         <p>
-          ${this.hass.localize("ui.panel.config.areas.picker.introduction2")}
+          ${this._i18n.localize("ui.panel.config.areas.picker.introduction2")}
         </p>
         <a href="/config/integrations/dashboard">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.areas.picker.integrations_page"
           )}
         </a>
@@ -617,8 +664,7 @@ export class HaConfigAreasDashboard extends LitElement {
   private _openAreaDialog(entry?: AreaRegistryEntry) {
     showAreaRegistryDetailDialog(this, {
       entry,
-      createEntry: async (values) =>
-        createAreaRegistryEntry(this.hass!, values),
+      createEntry: async (values) => createAreaRegistryEntry(this._api, values),
     });
   }
 
@@ -626,26 +672,26 @@ export class HaConfigAreasDashboard extends LitElement {
     showFloorRegistryDetailDialog(this, {
       entry,
       createEntry: async (values, addedAreas) => {
-        const floor = await createFloorRegistryEntry(this.hass!.callWS, values);
+        const floor = await createFloorRegistryEntry(this._api.callWS, values);
         addedAreas.forEach((areaId) => {
-          updateAreaRegistryEntry(this.hass.callWS, areaId, {
+          updateAreaRegistryEntry(this._api.callWS, areaId, {
             floor_id: floor.floor_id,
           });
         });
       },
       updateEntry: async (values, addedAreas, removedAreas) => {
         const floor = await updateFloorRegistryEntry(
-          this.hass!,
+          this._api.callWS,
           entry!.floor_id,
           values
         );
         addedAreas.forEach((areaId) => {
-          updateAreaRegistryEntry(this.hass.callWS, areaId, {
+          updateAreaRegistryEntry(this._api.callWS, areaId, {
             floor_id: floor.floor_id,
           });
         });
         removedAreas.forEach((areaId) => {
-          updateAreaRegistryEntry(this.hass.callWS, areaId, {
+          updateAreaRegistryEntry(this._api.callWS, areaId, {
             floor_id: null,
           });
         });

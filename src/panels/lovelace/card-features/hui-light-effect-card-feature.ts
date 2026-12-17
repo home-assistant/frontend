@@ -1,5 +1,5 @@
 import { mdiCreation } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement } from "lit/decorators";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -15,7 +15,7 @@ import type {
   LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsLightEffectCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsLightEffectCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "light" &&

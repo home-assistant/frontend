@@ -305,6 +305,11 @@ export const haTheme = EditorView.theme({
 
   ".cm-scroller": { outline: "none" },
 
+  // On these instead of the editor, so that the gutter grows along
+  ".cm-content, .cm-gutter": {
+    minHeight: "var(--code-mirror-min-height, 100%)",
+  },
+
   ".cm-content": {
     caretColor: "var(--secondary-text-color)",
     paddingTop: "16px",

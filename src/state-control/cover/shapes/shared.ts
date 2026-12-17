@@ -22,7 +22,7 @@ export interface CoverWave {
 
 export interface CoverShapeInput {
   position: number;
-  tilt: number;
+  tiltOpenness: number;
   wave: CoverWave;
 }
 
@@ -38,13 +38,12 @@ export type OpeningDirection = "up" | "down" | "left";
 
 export interface CoverShape {
   opens: OpeningDirection;
-  handle?: "pill" | "gauge";
+  handle?: "knob" | "gauge";
   usesWave?: boolean;
   render(input: CoverShapeInput): CoverShapeParts;
   handleAt(value: number): [number, number];
   valueAt(x: number, y: number): number;
   targetLine?(value: number): string;
-  targetShape?(value: number): SVGTemplateResult;
 }
 
 export const isHorizontal = (shape: CoverShape) => shape.opens === "left";
@@ -67,9 +66,6 @@ export const tiltGeometry: Pick<
   handleAt: (value) => [FRAME.right - 14, tiltAxis.coordAt(value)],
   valueAt: (_x, y) => tiltAxis.valueAt(y),
 };
-
-export const ghost = (shape: SVGTemplateResult, opacity = 0.22) =>
-  svg`<g class="ghost" opacity=${opacity}>${shape}</g>`;
 
 export const horizontalLine = (y: number, inset = 0) =>
   `M${FRAME.left + inset} ${y.toFixed(1)} H${FRAME.right - inset}`;

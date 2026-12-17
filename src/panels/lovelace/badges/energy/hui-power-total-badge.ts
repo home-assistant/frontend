@@ -1,10 +1,9 @@
 import { mdiHomeLightningBolt } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
@@ -22,10 +21,11 @@ import type { PowerTotalBadgeConfig } from "../types";
 @customElement("hui-power-total-badge")
 export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HuiPowerTotalBadge, states) {
-      const tracked: HassEntities = {};
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiPowerTotalBadge, states) {
+      const tracked: HassEntityStates = {};
       this._data?.prefs.energy_sources.forEach((source) => {
         if (
           (source.type === "solar" ||
@@ -42,7 +42,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
     },
     watch: ["_data"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

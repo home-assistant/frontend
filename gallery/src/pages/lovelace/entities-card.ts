@@ -6,6 +6,7 @@ import { provideHass } from "../../../../src/fake_data/provide_hass";
 import type {
   EntitiesCardConfig,
   EntitiesCardEntityConfig,
+  StackCardConfig,
 } from "../../../../src/panels/lovelace/cards/types";
 import type { CallServiceConfig } from "../../../../src/panels/lovelace/entity-rows/types";
 import "../../components/demo-cards";
@@ -139,6 +140,22 @@ const ENTITIES = [
     },
   },
   {
+    entity_id: "input_select.house_mode",
+    state: "Away for the weekend",
+    attributes: {
+      friendly_name: "House mode",
+      options: ["Home", "Night", "Away for the weekend"],
+    },
+  },
+  {
+    entity_id: "select.robot_vacuum_mode",
+    state: "Deep clean with mopping",
+    attributes: {
+      friendly_name: "Vacuum mode",
+      options: ["Quiet", "Standard", "Deep clean with mopping"],
+    },
+  },
+  {
     entity_id: "input_text.text",
     state: "Inspiration",
     attributes: {
@@ -264,7 +281,7 @@ type GalleryEntitiesCardConfig = Omit<EntitiesCardConfig, "entities"> & {
   type: EntitiesCardConfig["type"];
   entities: (
     | EntitiesCardConfig["entities"][number]
-    | Pick<EntitiesCardEntityConfig, "entity" | "secondary_info">
+    | Pick<EntitiesCardEntityConfig, "entity" | "secondary">
     | Omit<CallServiceConfig, "entity">
   )[];
 };
@@ -323,6 +340,16 @@ const CONFIGS = [
         { entity: "input_text.text" },
         { entity: "timer.timer" },
         { entity: "counter.counter" },
+      ],
+    },
+  },
+  {
+    heading: "Long options in narrow cards",
+    config: {
+      type: "horizontal-stack",
+      cards: [
+        { type: "entities", entities: ["input_select.house_mode"] },
+        { type: "entities", entities: ["select.robot_vacuum_mode"] },
       ],
     },
   },
@@ -395,11 +422,11 @@ const CONFIGS = [
         { entity: "scene.romantic_lights", name: "¯\\_(ツ)_/¯" },
         {
           entity: "device_tracker.demo_paulus",
-          secondary_info: "entity-id",
+          secondary: [{ type: "entity_id" }],
         },
         {
           entity: "cover.kitchen_window",
-          secondary_info: "last-changed",
+          secondary: [{ type: "state", state: "last_changed" }],
         },
         { entity: "group.kitchen", icon: "mdi:home-assistant" },
         "lock.kitchen_door",
@@ -447,7 +474,7 @@ const CONFIGS = [
       ],
     },
   },
-] satisfies DemoCardConfig<GalleryEntitiesCardConfig>[];
+] satisfies DemoCardConfig<GalleryEntitiesCardConfig | StackCardConfig>[];
 
 @customElement("demo-lovelace-entities-card")
 class DemoEntities extends LitElement {

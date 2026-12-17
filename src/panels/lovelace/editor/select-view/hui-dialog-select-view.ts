@@ -1,8 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { mdiViewDashboard } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
@@ -13,6 +17,7 @@ import "../../../../components/ha-spinner";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/item/ha-list-item-option";
 import "../../../../components/list/ha-list-selectable";
+import { apiContext, connectionContext } from "../../../../data/context";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
 import { fetchConfig } from "../../../../data/lovelace/config/types";
 import { isStrategyView } from "../../../../data/lovelace/config/view";
@@ -20,7 +25,7 @@ import type { LovelaceDashboard } from "../../../../data/lovelace/dashboard";
 import { fetchDashboards } from "../../../../data/lovelace/dashboard";
 import { LOVELACE_PANEL } from "../../../../data/panel";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { SelectViewDialogParams } from "./show-select-view-dialog";
 
 declare global {
@@ -33,7 +38,13 @@ declare global {
 
 @customElement("hui-dialog-select-view")
 export class HuiDialogSelectView extends LitElement {
-  public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @state() private _params?: SelectViewDialogParams;
 
@@ -56,7 +67,11 @@ export class HuiDialogSelectView extends LitElement {
     this._loading = false;
     this._params = params;
     this._open = true;
-    if (this._params.allowDashboardChange) {
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params?.allowDashboardChange) {
       this._getDashboards();
     }
   }
@@ -80,14 +95,14 @@ export class HuiDialogSelectView extends LitElement {
         .open=${this._open}
         header-title=${
           this._params.header ||
-          this.hass.localize("ui.panel.lovelace.editor.select_view.header")
+          this._localize("ui.panel.lovelace.editor.select_view.header")
         }
         @closed=${this._dialogClosed}
       >
         ${
           this._params.allowDashboardChange
             ? html`<ha-select
-                .label=${this.hass.localize(
+                .label=${this._localize(
                   "ui.panel.lovelace.editor.select_view.dashboard_label"
                 )}
                 .disabled=${!this._dashboards.length}
@@ -97,7 +112,7 @@ export class HuiDialogSelectView extends LitElement {
                 .options=${this._dashboards
                   .map((dashboard) => ({
                     value: dashboard.url_path,
-                    label: `${dashboard.title}${dashboard.id === LOVELACE_PANEL ? ` (${this.hass.localize("ui.common.default")})` : ""}`,
+                    label: `${dashboard.title}${dashboard.id === LOVELACE_PANEL ? ` (${this._localize("ui.common.default")})` : ""}`,
                     disabled: dashboard.mode !== "storage",
                   }))
                   .sort((a, b) =>
@@ -118,14 +133,14 @@ export class HuiDialogSelectView extends LitElement {
             @click=${this.closeDialog}
             appearance="plain"
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             .disabled=${!this._selectableConfig}
             @click=${this._selectView}
           >
-            ${this._params.actionLabel || this.hass!.localize("ui.common.move")}
+            ${this._params.actionLabel || this._localize("ui.common.move")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -149,7 +164,7 @@ export class HuiDialogSelectView extends LitElement {
 
     if (!this._selectableConfig) {
       return html`<ha-alert alert-type="error">
-        ${this.hass.localize(
+        ${this._localize(
           this._config
             ? "ui.panel.lovelace.editor.select_view.no_views"
             : "ui.panel.lovelace.editor.select_view.no_config"
@@ -166,10 +181,9 @@ export class HuiDialogSelectView extends LitElement {
         )?.title
       : undefined;
     const viewsHeading = dashboardTitle
-      ? this.hass.localize(
-          "ui.panel.lovelace.editor.select_view.views_heading",
-          { dashboard: dashboardTitle }
-        )
+      ? this._localize("ui.panel.lovelace.editor.select_view.views_heading", {
+          dashboard: dashboardTitle,
+        })
       : undefined;
 
     return html`
@@ -177,7 +191,7 @@ export class HuiDialogSelectView extends LitElement {
       <ha-list-selectable
         aria-label=${
           viewsHeading ??
-          this.hass.localize("ui.panel.lovelace.editor.select_view.views_label")
+          this._localize("ui.panel.lovelace.editor.select_view.views_label")
         }
         @ha-list-item-selected=${this._viewChanged}
       >
@@ -201,10 +215,10 @@ export class HuiDialogSelectView extends LitElement {
               <span slot="headline">
                 ${
                   view.title ||
-                  this.hass.localize("ui.panel.lovelace.views.unnamed_view")
+                  this._localize("ui.panel.lovelace.views.unnamed_view")
                 }${
                   isStrategy
-                    ? ` (${this.hass.localize("ui.panel.lovelace.editor.select_view.strategy_type")})`
+                    ? ` (${this._localize("ui.panel.lovelace.editor.select_view.strategy_type")})`
                     : nothing
                 }
               </span>
@@ -217,7 +231,7 @@ export class HuiDialogSelectView extends LitElement {
 
   private async _getDashboards() {
     this._dashboards =
-      this._params!.dashboards || (await fetchDashboards(this.hass));
+      this._params!.dashboards || (await fetchDashboards(this._api.callWS));
   }
 
   private async _dashboardChanged(ev: ValueChangedEvent<string>) {
@@ -230,7 +244,7 @@ export class HuiDialogSelectView extends LitElement {
     let config: LovelaceConfig | undefined;
     try {
       config = (await fetchConfig(
-        this.hass.connection,
+        this._connection.connection,
         urlPath,
         false
       )) as LovelaceConfig;

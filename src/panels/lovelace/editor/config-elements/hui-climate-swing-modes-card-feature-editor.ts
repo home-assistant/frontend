@@ -8,12 +8,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateSwingModesCardFe
     featureType: "climate-swing-modes",
     i18nFeatureId: "climate-swing-modes",
     modeField: "swing_modes",
+    stateAttribute: "swing_mode",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.swing_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj
-        ? hass.formatEntityAttributeValue(stateObj, "swing_mode", mode)
-        : mode,
   };
 
 @customElement("hui-climate-swing-modes-card-feature-editor")

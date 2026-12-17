@@ -4,14 +4,18 @@ import {
   ERR_CONNECTION_LOST,
   ERR_INVALID_AUTH,
   subscribeConfig,
-  subscribeEntities,
+  subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
 import { promiseTimeout } from "../common/util/promise-timeout";
+import type { AreaRegistryEntry } from "../data/area/area_registry";
 import { subscribeAreaRegistry } from "../data/area/area_registry";
 import { broadcastConnectionStatus } from "../data/connection-status";
+import type { DeviceRegistryEntry } from "../data/device/device_registry";
 import { subscribeDeviceRegistry } from "../data/device/device_registry";
 import {
   subscribeFrontendSystemData,
@@ -29,9 +33,14 @@ import {
   TimeFormat,
   TimeZone,
 } from "../data/translation";
+import type { EntityRegistryDisplayEntryResponse } from "../data/entity/entity_registry";
 import { subscribeEntityRegistryDisplay } from "../data/ws-entity_registry_display";
 import { deepEqual } from "../common/util/deep-equal";
-import { preserveUnchangedRecord } from "../common/util/preserve-unchanged-record";
+import {
+  preserveUnchangedItems,
+  preserveUnchangedRecord,
+} from "../common/util/preserve-unchanged-record";
+import type { FloorRegistryEntry } from "../data/floor_registry";
 import { subscribeFloorRegistry } from "../data/ws-floor_registry";
 import { subscribePanels } from "../data/ws-panels";
 import { translationMetadata } from "../resources/translations-metadata";
@@ -48,16 +57,37 @@ import {
 } from "../util/brands-url";
 import { getLocalLanguage } from "../util/common-translation";
 import { fetchWithAuth } from "../util/fetch-with-auth";
-import { getState } from "../util/ha-pref-storage";
+import { getState, storeState } from "../util/ha-pref-storage";
 import hassCallApi, { hassCallApiRaw } from "../util/hass-call-api";
 import { callWS, setDebugConnection } from "../util/websocket";
 import type { HassBaseEl } from "./hass-base-mixin";
+
+declare global {
+  interface HASSDomEvents {
+    "hass-debug-connection": { debugConnection: boolean };
+  }
+  interface HTMLElementEventMap {
+    "hass-debug-connection": HASSDomEvent<
+      HASSDomEvents["hass-debug-connection"]
+    >;
+  }
+}
 
 export const connectionMixin = <T extends Constructor<HassBaseEl>>(
   superClass: T
 ) =>
   class extends superClass {
     private __backendPingInterval?: ReturnType<typeof setInterval>;
+
+    protected firstUpdated(changedProps: PropertyValues<this>) {
+      super.firstUpdated(changedProps);
+      this.addEventListener("hass-debug-connection", (ev) => {
+        const debugConnection = ev.detail.debugConnection;
+        setDebugConnection(debugConnection);
+        this._updateHass({ debugConnection });
+        storeState(this.hass!);
+      });
+    }
 
     protected initializeHass(auth: Auth, conn: Connection) {
       const language = getLocalLanguage();
@@ -266,8 +296,24 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntities(conn, (states) => this._updateHass({ states }));
+      subscribeEntityStates(conn, (states) => this._updateHass({ states }), {
+        batchUpdates: true,
+      });
+      // A refetch returns new objects for every entry. Putting the unchanged
+      // previous ones back into the store's list keeps one copy, shared with
+      // `hass`.
+      let entityRegEntries:
+        EntityRegistryDisplayEntryResponse["entities"] | undefined;
+      let deviceRegEntries: DeviceRegistryEntry[] | undefined;
+      let areaRegEntries: AreaRegistryEntry[] | undefined;
+      let floorRegEntries: FloorRegistryEntry[] | undefined;
       subscribeEntityRegistryDisplay(conn, (entityReg) => {
+        entityRegEntries = preserveUnchangedItems(
+          entityRegEntries,
+          entityReg.entities,
+          (entity) => entity.ei,
+          deepEqual
+        );
         const entities: HomeAssistant["entities"] = {};
         for (const entity of entityReg.entities) {
           entities[entity.ei] = {
@@ -301,6 +347,12 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
       subscribeDeviceRegistry(conn, (deviceReg) => {
+        deviceRegEntries = preserveUnchangedItems(
+          deviceRegEntries,
+          deviceReg,
+          (device) => device.id,
+          deepEqual
+        );
         const devices: HomeAssistant["devices"] = {};
         for (const device of deviceReg) {
           devices[device.id] = device;
@@ -315,6 +367,12 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
       subscribeAreaRegistry(conn, (areaReg) => {
+        areaRegEntries = preserveUnchangedItems(
+          areaRegEntries,
+          areaReg,
+          (area) => area.area_id,
+          deepEqual
+        );
         const areas: HomeAssistant["areas"] = {};
         for (const area of areaReg) {
           areas[area.area_id] = area;
@@ -330,6 +388,12 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
       subscribeFloorRegistry(conn, (floorReg) => {
+        floorRegEntries = preserveUnchangedItems(
+          floorRegEntries,
+          floorReg,
+          (floor) => floor.floor_id,
+          deepEqual
+        );
         const floors: HomeAssistant["floors"] = {};
         for (const floor of floorReg) {
           floors[floor.floor_id] = floor;
@@ -367,26 +431,10 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         );
         this._updateHass({ systemData: {} });
       });
-      clearInterval(this.__backendPingInterval);
 
       this._refreshBrandsAccessToken();
 
-      this.__backendPingInterval = setInterval(() => {
-        if (this.hass?.connected) {
-          // If the backend is busy, or the connection is latent,
-          // it can take more than 10 seconds for the ping to return.
-          // We give it a 15 second timeout to be safe.
-          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
-            if (!this.hass?.connected) {
-              return;
-            }
-
-            // eslint-disable-next-line no-console
-            console.log("Websocket died, forcing reconnect...");
-            this.hass?.connection.reconnect(true);
-          });
-        }
-      }, 30000);
+      this._startBackendPing();
     }
 
     protected hassReconnected() {
@@ -396,6 +444,8 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       broadcastConnectionStatus("connected");
 
       this._refreshBrandsAccessToken();
+
+      this._startBackendPing();
 
       // on reconnect always fetch config as we might miss an update while we were disconnected
       // @ts-ignore
@@ -417,12 +467,35 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       clearBrandsTokenRefresh();
     }
 
+    private _startBackendPing() {
+      clearInterval(this.__backendPingInterval);
+
+      this.__backendPingInterval = setInterval(() => {
+        if (this.hass?.connected) {
+          // If the backend is busy, or the connection is latent,
+          // it can take more than 10 seconds for the ping to return.
+          // We give it a 15 second timeout to be safe.
+          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
+            if (!this.hass?.connected) {
+              return;
+            }
+
+            // eslint-disable-next-line no-console
+            console.log("Websocket died, forcing reconnect...");
+            this.hass?.connection.reconnect(true);
+          });
+        }
+      }, 30000);
+    }
+
     private async _refreshBrandsAccessToken() {
       // The brands WS handler may not be registered yet after a server restart;
       // fetchAndScheduleBrandsAccessToken retries internally. If the token
       // changed, re-render so any brand <img> elements that rendered against a
       // different (or missing) token recompute their src and re-fetch.
-      const changed = await fetchAndScheduleBrandsAccessToken(this.hass!);
+      const changed = await fetchAndScheduleBrandsAccessToken(
+        this.hass!.callWS
+      );
       if (changed) {
         this._updateHass({});
       }

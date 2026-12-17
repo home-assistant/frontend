@@ -6,6 +6,7 @@ import "../../../../src/components/ha-card";
 import "../../../../src/components/ha-yaml-editor";
 import type { Action } from "../../../../src/data/script";
 import { describeAction } from "../../../../src/data/script_i18n";
+import { updateHassGroups } from "../../../../src/data/context/updateContext";
 import { provideHass } from "../../../../src/fake_data/provide_hass";
 import type { HomeAssistant } from "../../../../src/types";
 
@@ -141,6 +142,20 @@ export class DemoAutomationDescribeAction extends LitElement {
 
   @state() _action = initialAction;
 
+  private _describe(action: Action) {
+    return describeAction(
+      action,
+      [],
+      this.hass.localize,
+      this.hass.locale,
+      this.hass.config,
+      this.hass.states,
+      this.hass.entities,
+      this.hass.services,
+      updateHassGroups.formatters(this.hass)
+    );
+  }
+
   protected render() {
     if (!this.hass) {
       return nothing;
@@ -149,11 +164,7 @@ export class DemoAutomationDescribeAction extends LitElement {
       <ha-card header="Actions">
         <div class="action">
           <span>
-            ${
-              this._action
-                ? describeAction(this.hass, [], this._action)
-                : "<invalid YAML>"
-            }
+            ${this._action ? this._describe(this._action) : "<invalid YAML>"}
           </span>
           <ha-yaml-editor
             label="Action Config"
@@ -165,7 +176,7 @@ export class DemoAutomationDescribeAction extends LitElement {
         ${ACTIONS.map(
           (conf) => html`
             <div class="action">
-              <span>${describeAction(this.hass, [], conf as any)}</span>
+              <span>${this._describe(conf as any)}</span>
               <pre>${dump(conf)}</pre>
             </div>
           `

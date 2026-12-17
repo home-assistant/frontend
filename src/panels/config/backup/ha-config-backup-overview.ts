@@ -1,7 +1,10 @@
 import { mdiDotsVertical, mdiPlus, mdiUpload } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
+import type { ContextType } from "@lit/context";
 import { customElement, property, state } from "lit/decorators";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-button";
@@ -28,9 +31,14 @@ import {
 } from "../../../data/backup";
 import type { ManagerStateEvent } from "../../../data/backup_manager";
 import type { CloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistantApi, Route } from "../../../types";
 import { showAlertDialog } from "../../lovelace/custom-card-helpers";
 import "./components/overview/ha-backup-overview-backups";
 import "./components/overview/ha-backup-overview-app-update-backup";
@@ -47,7 +55,20 @@ import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixi
 
 @customElement("ha-config-backup-overview")
 class HaConfigBackupOverview extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
+  })
+  private _isHassio!: boolean;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
@@ -86,7 +107,7 @@ class HaConfigBackupOverview extends LitElement {
         )
       );
       if (domains.size) {
-        this.hass.loadBackendTranslation("exceptions", [...domains]);
+        this._i18n.loadBackendTranslation("exceptions", [...domains]);
       }
     }
   }
@@ -125,7 +146,7 @@ class HaConfigBackupOverview extends LitElement {
       return;
     }
 
-    await saveBackupConfig(this.hass, this._config);
+    await saveBackupConfig(this._api.callWS, this._config);
 
     fireEvent(this, "ha-refresh-backup-config");
   }
@@ -147,10 +168,10 @@ class HaConfigBackupOverview extends LitElement {
 
     fireEvent(this, "ha-refresh-backup-config");
     try {
-      await generateBackupWithAutomaticSettings(this.hass);
+      await generateBackupWithAutomaticSettings(this._api.callWS);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.backup.overview.create_backup_failed"
         ),
         text: err.message,
@@ -188,13 +209,13 @@ class HaConfigBackupOverview extends LitElement {
           return;
         }
 
-        await generateBackup(this.hass, params);
+        await generateBackup(this._api.callWS, params);
       } else if (type === "automatic") {
-        await generateBackupWithAutomaticSettings(this.hass);
+        await generateBackupWithAutomaticSettings(this._api.callWS);
       }
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.backup.overview.create_backup_failed"
         ),
         text: err.message,
@@ -215,9 +236,8 @@ class HaConfigBackupOverview extends LitElement {
     return html`
       <hass-subpage
         back-path="/config/system"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.backup.caption")}
+        .header=${this._i18n.localize("ui.panel.config.backup.caption")}
       >
         <ha-dropdown
           slot="toolbar-icon"
@@ -226,12 +246,12 @@ class HaConfigBackupOverview extends LitElement {
         >
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item value="upload_backup">
             <ha-svg-icon slot="icon" .path=${mdiUpload}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.overview.menu.upload_backup"
             )}
           </ha-dropdown-item>
@@ -244,11 +264,11 @@ class HaConfigBackupOverview extends LitElement {
                     (agentId) => html`
                       <ha-alert
                         alert-type="error"
-                        .title=${this.hass.localize(
+                        .title=${this._i18n.localize(
                           "ui.panel.config.backup.overview.agent_error",
                           {
                             name: computeBackupAgentName(
-                              this.hass.localize,
+                              this._i18n.localize,
                               agentId,
                               this.agents
                             ),
@@ -256,7 +276,7 @@ class HaConfigBackupOverview extends LitElement {
                         )}
                       >
                         ${localizeBackupAgentError(
-                          this.hass.localize,
+                          this._i18n.localize,
                           this.info!,
                           agentId
                         )}
@@ -270,7 +290,6 @@ class HaConfigBackupOverview extends LitElement {
             backupInProgress
               ? html`
                   <ha-backup-overview-progress
-                    .hass=${this.hass}
                     .manager=${this.manager}
                     .agents=${this.agents}
                     .uploadProgress=${this.uploadProgress}
@@ -280,7 +299,6 @@ class HaConfigBackupOverview extends LitElement {
               : this._needsOnboarding
                 ? html`
                     <ha-backup-overview-onboarding
-                      .hass=${this.hass}
                       @button-click=${this._handleOnboardingButtonClick}
                     >
                     </ha-backup-overview-onboarding>
@@ -288,7 +306,6 @@ class HaConfigBackupOverview extends LitElement {
                 : this.config
                   ? html`
                       <ha-backup-overview-summary
-                        .hass=${this.hass}
                         .backups=${this.backups}
                         .config=${this.config}
                         .fetching=${this.fetching}
@@ -299,7 +316,6 @@ class HaConfigBackupOverview extends LitElement {
           }
 
           <ha-backup-overview-backups
-            .hass=${this.hass}
             .backups=${this.backups}
           ></ha-backup-overview-backups>
 
@@ -308,18 +324,17 @@ class HaConfigBackupOverview extends LitElement {
               ? html`
                   <ha-card>
                     <div class="card-header">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.backup.settings.encryption_key.title"
                       )}
                     </div>
                     <div class="card-content">
                       <p>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.backup.settings.encryption_key.description"
                         )}
                       </p>
                       <ha-backup-config-encryption-key
-                        .hass=${this.hass}
                         .value=${this._config.create_backup.password}
                         @value-changed=${this._encryptionKeyChanged}
                       ></ha-backup-config-encryption-key>
@@ -327,17 +342,14 @@ class HaConfigBackupOverview extends LitElement {
                   </ha-card>
 
                   <ha-backup-overview-settings
-                    .hass=${this.hass}
                     .config=${this._config}
                     .agents=${this.agents}
                   ></ha-backup-overview-settings>
 
                   ${
-                    this.hass.config.components.includes("hassio")
+                    this._isHassio
                       ? html`
-                          <ha-backup-overview-app-update-backup
-                            .hass=${this.hass}
-                          ></ha-backup-overview-app-update-backup>
+                          <ha-backup-overview-app-update-backup></ha-backup-overview-app-update-backup>
                         `
                       : nothing
                   }
@@ -354,7 +366,7 @@ class HaConfigBackupOverview extends LitElement {
           @click=${this._newBackup}
         >
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.backup.overview.new_backup")}
+          ${this._i18n.localize("ui.panel.config.backup.overview.new_backup")}
         </ha-button>
         ${renderAddShortcutTooltip(this.hass, "fab")}
       </hass-subpage>

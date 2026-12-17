@@ -3,8 +3,10 @@ import { mdiMinus, mdiPlus } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { keyed } from "lit/directives/keyed";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
+import { fitText } from "../../common/dom/fit-text-directive";
 import { UNIT_F } from "../../common/const";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
@@ -60,6 +62,8 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
 
   @state() private _targetTemperature?: number;
 
+  @state() private _changingTemperature?: number;
+
   private _sizeController = createStateControlCircularSliderController(this);
 
   private _pendingSync = new PendingValueSync();
@@ -69,7 +73,11 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
     if (!changedProp.has("stateObj")) {
       return;
     }
+    if (this.stateObj.state === UNAVAILABLE) {
+      this._changingTemperature = undefined;
+    }
     if (changedProp.get("stateObj")?.entity_id !== this.stateObj.entity_id) {
+      this._changingTemperature = undefined;
       this._debouncedCallService.cancel();
       this._pendingSync.reset();
       this._syncTargetTemperature();
@@ -79,6 +87,9 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
   }
 
   private _syncTargetTemperature() {
+    if (this.stateObj.attributes.temperature !== this._targetTemperature) {
+      this._changingTemperature = undefined;
+    }
     this._targetTemperature = this.stateObj.attributes.temperature;
   }
 
@@ -107,8 +118,11 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
 
   private _valueChanging(ev: HASSDomEvent<HASSDomEvents["value-changing"]>) {
     const { value } = ev.detail;
-    if (typeof value !== "number" || isNaN(value)) return;
-    this._targetTemperature = value;
+    if (typeof value !== "number" || isNaN(value)) {
+      this._changingTemperature = undefined;
+      return;
+    }
+    this._changingTemperature = value;
   }
 
   private _debouncedCallService = debounce(() => this._callService(), 1000);
@@ -139,7 +153,7 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
   private _renderLabel() {
     if (this.stateObj.state === UNAVAILABLE) {
       return html`
-        <p class="label disabled">
+        <p class="label disabled" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj, UNAVAILABLE)}
         </p>
       `;
@@ -153,14 +167,16 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
       !this._targetTemperature
     ) {
       return html`
-        <p class="label">
+        <p class="label" ${fitText()}>
           ${this._formatters.formatEntityState(this.stateObj)}
         </p>
       `;
     }
 
     return html`
-      <p class="label">${this._localize("ui.card.water_heater.target")}</p>
+      <p class="label" ${fitText()}>
+        ${this._localize("ui.card.water_heater.target")}
+      </p>
     `;
   }
 
@@ -231,6 +247,10 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
   }
 
   protected render() {
+    return keyed(this.stateObj.entity_id, this._renderControl());
+  }
+
+  private _renderControl() {
     const supportsTargetTemperature = supportsFeature(
       this.stateObj,
       WaterHeaterEntityFeature.TARGET_TEMPERATURE
@@ -271,7 +291,9 @@ export class HaStateControlWaterHeaterTemperature extends LitElement {
           </ha-control-circular-slider>
           <div class="info">
             ${this._renderLabel()}
-            ${this._renderTargetTemperature(this._targetTemperature)}
+            ${this._renderTargetTemperature(
+              this._changingTemperature ?? this._targetTemperature
+            )}
             ${this._renderCurrentTemperature(
               this.stateObj.attributes.current_temperature
             )}

@@ -58,6 +58,13 @@ export class DragScrollController implements ReactiveController {
     host.addController(this);
   }
 
+  hostConnected() {
+    if (!this.enabled || this._scrollContainer) {
+      return;
+    }
+    this._attach();
+  }
+
   hostUpdated() {
     if (!this.enabled || this._scrollContainer) {
       return;
@@ -79,6 +86,7 @@ export class DragScrollController implements ReactiveController {
   }
 
   private _detach() {
+    const wasScrolling = this.scrolling;
     window.removeEventListener("mousemove", this._mouseMove);
     window.removeEventListener("mouseup", this._mouseUp);
     if (this._scrollContainer) {
@@ -90,6 +98,9 @@ export class DragScrollController implements ReactiveController {
     this.mouseIsDown = false;
     this.scrollStartX = 0;
     this.scrollLeft = 0;
+    if (wasScrolling) {
+      this._host.requestUpdate();
+    }
   }
 
   private _mouseDown = (event: MouseEvent) => {

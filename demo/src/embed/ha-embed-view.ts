@@ -89,9 +89,8 @@ export class HaEmbedView extends EmbedLovelaceElement<LovelaceViewRawConfig> {
     const background =
       viewConfig.background || this._lovelace.config.background;
 
-    return html`<hui-view-container .hass=${hass} .theme=${viewConfig.theme}>
-      <hui-view-background .hass=${hass} .background=${background}>
-      </hui-view-background>
+    return html`<hui-view-container .theme=${viewConfig.theme}>
+      <hui-view-background .background=${background}> </hui-view-background>
       ${keyed(
         viewConfig,
         html`<hui-view

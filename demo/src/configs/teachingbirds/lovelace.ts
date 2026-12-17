@@ -528,43 +528,43 @@ export const demoLovelaceTeachingbirds: DemoConfig["lovelace"] = () => ({
           entities: [
             {
               entity: "sensor.front_door",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.back_door",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.yard_door",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.balcony_door",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.dining_area_window",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.bedroom_window",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.passage_movement",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.upstairs_hallway_movement",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "binary_sensor.stefans_room_motion",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
             {
               entity: "sensor.ring_front_door_last_motion",
-              secondary_info: "last-changed",
+              secondary: [{ type: "state", state: "last_changed" }],
             },
           ],
           type: "entities",
@@ -996,23 +996,23 @@ export const demoLovelaceTeachingbirds: DemoConfig["lovelace"] = () => ({
                   entity: "sensor.presence_isa",
                   icon: "mdi:map-marker-circle",
                   name: "Isa presence",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                 },
                 {
                   entity: "device_tracker.isabellas_iphone_x",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Isa ios",
                   icon: "mdi:apple",
                 },
                 {
                   entity: "device_tracker.isabellas_iphone_x_wifi",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Isa Wifi",
                   icon: "mdi:wifi",
                 },
                 {
                   entity: "sensor.isabellas_iphone_x_bt",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Isa bt",
                   icon: "mdi:bluetooth",
                 },
@@ -1027,25 +1027,25 @@ export const demoLovelaceTeachingbirds: DemoConfig["lovelace"] = () => ({
               entities: [
                 {
                   entity: "sensor.presence_stefan",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Stefan presence",
                   icon: "mdi:map-marker-circle",
                 },
                 {
                   entity: "device_tracker.stefan_iphone_7",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Stefan ios",
                   icon: "mdi:apple",
                 },
                 {
                   entity: "device_tracker.stefan_iphone_7_wifi",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Stefan Wifi",
                   icon: "mdi:wifi",
                 },
                 {
                   entity: "sensor.stefan_iphone_7_bt",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                   name: "Stefan bt",
                   icon: "mdi:bluetooth",
                 },
@@ -1061,12 +1061,12 @@ export const demoLovelaceTeachingbirds: DemoConfig["lovelace"] = () => ({
                 {
                   entity: "sensor.unlocked_by",
                   name: "Front door last unlocked by",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                 },
                 {
                   entity: "sensor.monitor",
                   name: "Monitor status",
-                  secondary_info: "last-changed",
+                  secondary: [{ type: "state", state: "last_changed" }],
                 },
               ],
               type: "entities",

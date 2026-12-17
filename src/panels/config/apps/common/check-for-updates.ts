@@ -5,24 +5,26 @@ import {
 } from "../../../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../../../data/hassio/common";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type { CallWS } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 
 const CHECK_UPDATES_TOAST_ID = "check-app-updates";
 
 export const checkForAppUpdates = async (
   element: HTMLElement,
-  hass: HomeAssistant
+  callWS: CallWS,
+  localize: LocalizeFunc
 ): Promise<HassioAddonsInfo | undefined> => {
   showToast(element, {
     id: CHECK_UPDATES_TOAST_ID,
-    message: hass.localize("ui.panel.config.apps.store.checking_updates"),
+    message: localize("ui.panel.config.apps.store.checking_updates"),
   });
 
   let info: HassioAddonsInfo;
   try {
-    await reloadHassioAddons(hass);
-    info = await fetchHassioAddonsInfo(hass);
+    await reloadHassioAddons(callWS);
+    info = await fetchHassioAddonsInfo(callWS);
   } catch (err) {
     showToast(element, {
       id: CHECK_UPDATES_TOAST_ID,
@@ -39,10 +41,10 @@ export const checkForAppUpdates = async (
   showToast(element, {
     id: CHECK_UPDATES_TOAST_ID,
     message: count
-      ? hass.localize("ui.panel.config.apps.store.updates_available", {
+      ? localize("ui.panel.config.apps.store.updates_available", {
           count,
         })
-      : hass.localize("ui.panel.config.apps.store.no_updates"),
+      : localize("ui.panel.config.apps.store.no_updates"),
   });
   return info;
 };

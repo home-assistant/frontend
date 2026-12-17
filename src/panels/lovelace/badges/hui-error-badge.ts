@@ -2,9 +2,10 @@ import { mdiAlertCircle } from "@mdi/js";
 import { dump } from "js-yaml";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-badge";
 import "../../../components/ha-svg-icon";
-import type { HomeAssistant } from "../../../types";
 import { showAlertDialog } from "../custom-card-helpers";
 import type { LovelaceBadge } from "../types";
 import type { ErrorBadgeConfig } from "./types";
@@ -22,7 +23,7 @@ export const createErrorBadgeConfig = (error) => ({
 
 @customElement("hui-error-badge")
 export class HuiErrorBadge extends LitElement implements LovelaceBadge {
-  public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   @state() private _config?: ErrorBadgeConfig;
 
@@ -59,8 +60,7 @@ export class HuiErrorBadge extends LitElement implements LovelaceBadge {
         @click=${this._viewDetail}
         type="button"
         .label=${
-          this.hass?.localize("ui.panel.lovelace.editor.error_section.title") ??
-          ""
+          this._localize?.("ui.panel.lovelace.editor.error_section.title") ?? ""
         }
       >
         <ha-svg-icon slot="icon" .path=${mdiAlertCircle}></ha-svg-icon>

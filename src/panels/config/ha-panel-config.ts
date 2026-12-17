@@ -1,18 +1,31 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  Connection,
+  HassConfig,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { listenMediaQuery } from "../../common/dom/media_query";
 import type { CloudStatus } from "../../data/cloud";
 import { fetchCloudStatus, subscribeCloudEvents } from "../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../data/context";
 import {
   entityRegistryByEntityId,
   entityRegistryById,
 } from "../../data/entity/entity_registry";
 import type { RouterOptions } from "../../layouts/hass-router-page";
 import { HassRouterPage } from "../../layouts/hass-router-page";
-import type { HomeAssistant, Route } from "../../types";
+import type { HomeAssistant, HomeAssistantUI, Route } from "../../types";
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
 import { navigate } from "../../common/navigate";
 
@@ -52,6 +65,34 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
+
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection!: Connection;
+
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ dockedSidebar }) => dockedSidebar,
+  })
+  private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
 
   protected routerOptions: RouterOptions = {
     defaultPage: "dashboard",
@@ -220,9 +261,9 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
           import("./integrations/integration-panels/lorawan/lorawan-router"),
       },
       mqtt: {
-        tag: "mqtt-config-panel",
+        tag: "mqtt-config-router",
         load: () =>
-          import("./integrations/integration-panels/mqtt/mqtt-config-panel"),
+          import("./integrations/integration-panels/mqtt/mqtt-config-router"),
       },
       zwave_js: {
         tag: "zwave_js-config-router",
@@ -349,7 +390,7 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
   }
 
   private _cloudLoaded(): boolean {
-    return !!this.hass && isComponentLoaded(this.hass.config, "cloud");
+    return !!this._hassConfig && isComponentLoaded(this._hassConfig, "cloud");
   }
 
   private _listenOnWindow<EventName extends keyof GlobalEventHandlersEventMap>(
@@ -365,7 +406,7 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
       return;
     }
 
-    const subscription = subscribeCloudEvents(this.hass, () => {
+    const subscription = subscribeCloudEvents(this._connection, () => {
       this._updateCloudStatus();
     });
     this._unsubCloudEvents = subscription;
@@ -379,8 +420,8 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("title");
-    this.hass.loadBackendTranslation("services");
+    this._i18n.loadBackendTranslation("title");
+    this._i18n.loadBackendTranslation("services");
     this.style.setProperty(
       "--app-header-background-color",
       "var(--sidebar-background-color)"
@@ -397,10 +438,12 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
 
   protected updatePageEl(el) {
     const isWide =
-      this.hass.dockedSidebar === "docked" ? this._wideSidebar : this._wide;
+      this._dockedSidebar === "docked" ? this._wideSidebar : this._wide;
 
     el.route = this.routeTail;
-    el.hass = this.hass;
+    if (el.localName === "ha-config-lovelace") {
+      el.hass = this.hass;
+    }
     el.isWide = isWide;
     el.narrow = this.narrow;
     el.cloudStatus = this._cloudStatus;
@@ -439,7 +482,7 @@ class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
   private async _updateCloudStatus() {
     this._clearCloudStatusTimeout();
     const requestId = ++this._cloudStatusRequestId;
-    const status = await fetchCloudStatus(this.hass.callWS);
+    const status = await fetchCloudStatus(this._api.callWS);
 
     if (requestId !== this._cloudStatusRequestId || !this.isConnected) {
       return;
