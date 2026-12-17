@@ -323,8 +323,7 @@ export class StrategyDependenciesController {
     if (!sub?.controller) {
       return;
     }
-    sub.controller.hostDisconnected();
-    this._host.removeController(sub.controller);
+    sub.controller.dispose();
     sub.controller = undefined;
   }
 }
