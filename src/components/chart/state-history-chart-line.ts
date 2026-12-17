@@ -7,7 +7,6 @@ import type { LineSeriesOption } from "echarts/charts";
 import type { YAXisOption } from "echarts/types/dist/shared";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { computeRTL } from "../../common/util/compute_rtl";
 import {
   configContext,
@@ -19,7 +18,6 @@ import {
 import type { LineChartEntity } from "../../data/history";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../types";
@@ -132,9 +130,10 @@ export class StateHistoryChartLine extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

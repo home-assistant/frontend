@@ -7,7 +7,6 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { storage } from "../../../../../common/decorators/storage";
-import { transform } from "../../../../../common/decorators/transform";
 import { formatTimeWithSeconds } from "../../../../../common/datetime/format_time";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeKeys } from "../../../../../common/translations/localize";
@@ -21,10 +20,7 @@ import {
   internationalizationContext,
 } from "../../../../../data/context";
 import type { MQTTExplorerEntityTopic } from "../../../../../data/mqtt";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 import { diffJsonPayloads, prettyPrintJson } from "./mqtt-payload";
 
@@ -50,9 +46,10 @@ class MqttTopicMessages extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

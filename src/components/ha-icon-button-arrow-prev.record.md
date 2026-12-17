@@ -58,7 +58,7 @@ Wraps `ha-icon-button`. Shows a back arrow that follows the layout direction, an
 **Content** `[review]`
 
 - `content.1` The label defaults to the localised word for back.
-- `content.2` Mismatch: when the translation is empty, the label falls back to the English text "Back".
+- `content.2` When the translation is empty, the label falls back to the English text "Back". This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -88,5 +88,6 @@ A `LitElement` that renders `ha-icon-button` with a direction-aware path and pas
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |

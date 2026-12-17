@@ -11,7 +11,6 @@ import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { formatTimeWithMilliseconds } from "../../common/datetime/format_time";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { isNavigationClick } from "../../common/dom/is-navigation-click";
 import { computeRTL } from "../../common/util/compute_rtl";
@@ -35,11 +34,7 @@ import type { LogbookEntry } from "../../data/logbook";
 import { createHistoricState, localizeTriggerSource } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { haStyle } from "../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantUI,
-} from "../../types";
+import type { HomeAssistant } from "../../types";
 import type { LogbookChain } from "./logbook-chain-resolver";
 import type { LogbookCause, LogbookGlyph } from "./logbook-entry-model";
 import {
@@ -85,9 +80,10 @@ class HaLogbookChain extends LitElement {
   private _services!: HomeAssistant["services"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -100,9 +96,10 @@ class HaLogbookChain extends LitElement {
   private _brandsAccessToken?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

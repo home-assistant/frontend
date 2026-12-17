@@ -3,7 +3,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { dynamicElement } from "../../common/dom/dynamic-element-directive";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-alert";
@@ -14,7 +13,6 @@ import type {
 } from "../../data/entity/entity_registry";
 import { PLATFORMS_WITH_SETTINGS_TAB } from "../../panels/config/entities/const";
 import "../../panels/config/entities/entity-registry-settings";
-import type { HomeAssistantConfig } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 
 @customElement("ha-more-info-settings")
@@ -22,9 +20,10 @@ export class HaMoreInfoSettings extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

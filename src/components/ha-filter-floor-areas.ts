@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { getDeviceAreaId } from "../common/entity/context/get_device_context";
 import {
   FILTER_SEARCH_MIN_OPTIONS,
@@ -71,9 +70,10 @@ export class HaFilterFloorAreas extends LitElement {
   // Only a state being added or removed can change the state-only entities,
   // so plain state updates keep the previous set and don't rerender
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, Set<string>>({
-    transformer: function (this: HaFilterFloorAreas, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaFilterFloorAreas, states) {
       const ids = new Set(Object.keys(states));
       return deepEqual(ids, this._stateIds) ? this._stateIds : ids;
     },

@@ -15,7 +15,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
-import type { ContextType } from "@lit/context";
 import {
   consume,
   ContextSubscriptionController,
@@ -66,12 +65,10 @@ import {
   statesContext,
   uiContext,
 } from "../../../data/context";
-import { transform } from "../../../common/decorators/transform";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import type {
   HomeAssistant,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../types";
@@ -167,9 +164,10 @@ class HuiMapCard extends LitElement implements LovelaceCard {
 
   // Palette colors are read from the theme when the entities are built
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<ContextType<typeof uiContext>, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes?: Themes;
 
@@ -178,15 +176,17 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistantConfig["user"]>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: HomeAssistantConfig["user"];
 
@@ -194,9 +194,10 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 
@@ -216,9 +217,10 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   // The states the markers, trails and conditions are built from, so only
   // changes to those rerender the card
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState> | undefined>({
-    transformer: function (this: HuiMapCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiMapCard, states) {
       return this._selectTrackedStates(states);
     },
     watch: ["_config"],

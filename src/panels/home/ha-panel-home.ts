@@ -8,7 +8,6 @@ import { styleMap } from "lit/directives/style-map";
 import type { Connection } from "home-assistant-js-websocket";
 import { atLeastVersion } from "../../common/config/version";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { navigate } from "../../common/navigate";
 import { debounce } from "../../common/util/debounce";
 import { deepEqual } from "../../common/util/deep-equal";
@@ -37,9 +36,7 @@ import { mdiHomeAssistant } from "../../resources/home-assistant-logo-svg";
 import type {
   HomeAssistant,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
   PanelInfo,
   Route,
 } from "../../types";
@@ -87,15 +84,17 @@ class PanelHome extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ panels }) => !!panels && hasLegacyOverviewPanel(panels),
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => !!panels && hasLegacyOverviewPanel(panels),
   })
   private _hasLegacyOverview = false;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 

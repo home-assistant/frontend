@@ -7,14 +7,12 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-spinner";
 import { testAssistSatelliteConnection } from "../../data/assist_satellite";
 import { apiContext, configContext } from "../../data/context";
-import type { HomeAssistantConfig } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 import { AssistantSetupStyles } from "./styles";
 
@@ -29,9 +27,10 @@ export class HaVoiceAssistantSetupStepCheck extends LitElement {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

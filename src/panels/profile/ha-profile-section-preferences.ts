@@ -4,7 +4,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-card";
@@ -15,11 +14,7 @@ import { subscribeFrontendUserData } from "../../data/frontend";
 import { showEditSidebarDialog } from "../../dialogs/sidebar/show-dialog-edit-sidebar";
 import "../../layouts/hass-subpage";
 import { haStyle } from "../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  Route,
-} from "../../types";
+import type { Route } from "../../types";
 import "./ha-entity-id-picker-row";
 import "./ha-pick-dashboard-row";
 
@@ -32,16 +27,18 @@ class HaProfileSectionPreferences extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ user }) => !!user?.is_admin,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => !!user?.is_admin,
   })
   private _isAdmin = false;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
