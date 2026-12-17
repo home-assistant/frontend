@@ -102,7 +102,6 @@ export class HaDropdownItem extends DropdownItem {
           overflow-y: auto;
         }
 
-        /* A declaration with var() can't fall back to the one before it */
         @supports (height: 1dvh) {
           #submenu[popover] {
             max-height: calc(100dvh - var(--ha-space-4));

@@ -113,7 +113,6 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
               )
           );
         }
-        /* A declaration with var() can't fall back to the one before it */
         @supports (height: 1dvh) {
           :host {
             min-height: calc(

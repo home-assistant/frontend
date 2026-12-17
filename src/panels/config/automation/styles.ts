@@ -268,7 +268,6 @@ export const manualEditorStyles = css`
     width: var(--sidebar-width);
     display: block;
   }
-  /* A declaration with var() can't fall back to the one before it */
   @supports (height: 1dvh) {
     ha-automation-sidebar {
       height: calc(-81px + 100dvh - var(--safe-area-inset-top, 0px));

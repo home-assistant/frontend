@@ -1124,8 +1124,6 @@ export class HaCameraPlayer extends LitElement {
       --video-max-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
     }
 
-    /* A custom property takes any value, so it can't fall back to the
-       declaration before it. */
     @supports (height: 1dvh) {
       .player.fullscreen {
         --video-max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));

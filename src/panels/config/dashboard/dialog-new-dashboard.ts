@@ -395,8 +395,6 @@ class DialogNewDashboard extends LitElement implements HassDialog {
           --dialog-z-index: 6;
           --ha-dialog-min-height: 60vh;
         }
-        /* A custom property takes any value, so it can't fall back to the
-           declaration before it. */
         @supports (height: 1svh) {
           ha-dialog {
             --ha-dialog-min-height: 60svh;
