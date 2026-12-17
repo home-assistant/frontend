@@ -369,7 +369,7 @@ describe("StrategyDependenciesController", () => {
     expect(onRegenerate).toHaveBeenCalledTimes(1);
   });
 
-  it("supports legacy shouldRegenerate fallback for custom strategies only", () => {
+  it("supports shouldRegenerate fallback including disconnect/reconnect", () => {
     const ctx = createContextRoot();
     const onRegenerate = vi.fn();
     const host = document.createElement("test-strategy-deps-host") as TestHost;
