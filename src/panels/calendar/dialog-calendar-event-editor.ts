@@ -53,6 +53,7 @@ import {
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
 import "./ha-recurrence-rule-editor";
+import { isEditableRRule } from "./recurrence";
 import { showConfirmEventDialog } from "./show-confirm-event-dialog-box";
 import type { CalendarEventEditDialogParams } from "./show-dialog-calendar-event-editor";
 
@@ -124,9 +125,8 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     this._info = undefined;
     this._params = params;
     this._open = true;
-    if (params.entry) {
-      const entry = params.entry!;
-      this._allDay = isDate(entry.dtstart);
+    const { entry, newEvent } = params;
+    if (entry) {
       this._summary = entry.summary;
       this._description = entry.description;
       if (entry.location) {
@@ -134,14 +134,30 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
         this._location = entry.location;
       }
       this._rrule = entry.rrule;
+    } else if (newEvent) {
+      this._summary = newEvent.summary ?? "";
+      this._description = newEvent.description ?? "";
+      this._location = newEvent.location ?? "";
+      this._rrule =
+        newEvent.rrule && isEditableRRule(newEvent.rrule)
+          ? newEvent.rrule
+          : undefined;
+    }
+    const event = entry ?? newEvent;
+    if (event?.dtstart) {
+      this._allDay = isDate(event.dtstart);
       if (this._allDay) {
-        this._dtstart = new Date(entry.dtstart + "T00:00:00");
+        this._dtstart = new Date(event.dtstart + "T00:00:00");
         // Calendar event end dates are exclusive, but not shown that way in the UI. The
         // reverse happens when persisting the event.
-        this._dtend = addDays(new Date(entry.dtend + "T00:00:00"), -1);
+        this._dtend = event.dtend
+          ? addDays(new Date(event.dtend + "T00:00:00"), -1)
+          : this._dtstart;
       } else {
-        this._dtstart = new Date(entry.dtstart);
-        this._dtend = new Date(entry.dtend);
+        this._dtstart = new Date(event.dtstart);
+        this._dtend = event.dtend
+          ? new Date(event.dtend)
+          : addHours(this._dtstart, 1);
       }
     } else {
       this._allDay = false;
@@ -185,7 +201,21 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
           );
         }
       }
-      this._initDirtyTracking({ type: "deep" }, this._currentState());
+      // A new event is compared with a blank one, so one that comes filled in
+      // can be added straight away.
+      this._initDirtyTracking(
+        { type: "deep" },
+        entry
+          ? this._currentState()
+          : {
+              ...this._currentState(),
+              summary: "",
+              description: "",
+              location: "",
+              rrule: undefined,
+            }
+      );
+      this._updateDirtyState(this._currentState());
     }
   }
 

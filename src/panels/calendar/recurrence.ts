@@ -73,6 +73,20 @@ export const convertFrequency = (
   }
 };
 
+/**
+ * Whether the recurrence editor can read a rule: rrule.js parses and builds
+ * it, and it repeats on a frequency the editor offers.
+ */
+export const isEditableRRule = (value: string): boolean => {
+  try {
+    return (
+      convertFrequency(RRule.fromString(value).origOptions.freq!) !== undefined
+    );
+  } catch (_err) {
+    return false;
+  }
+};
+
 export const convertRepeatFrequency = (
   freq: RepeatFrequency
 ): Frequency | undefined => {

@@ -28,7 +28,10 @@ import type { HaListItemOption } from "../../components/item/ha-list-item-option
 import "../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../components/list/ha-list-selectable";
 import type { Calendar } from "../../data/calendar";
-import { getCalendars } from "../../data/calendar";
+import {
+  calendarEventFromQueryParams,
+  getCalendars,
+} from "../../data/calendar";
 import { CalendarEventsController } from "../../data/calendar-events-controller";
 import {
   apiContext,
@@ -396,17 +399,15 @@ class PanelCalendar extends LitElement {
     if (!searchParams) {
       return;
     }
-    const { add_event, entity_id } = decodeQueryParams(
-      searchParams,
-      calendarQueryParamConfig
-    );
-    if (!add_event) {
+    const params = decodeQueryParams(searchParams, calendarQueryParamConfig);
+    if (!params.add_event) {
       return;
     }
 
     this._queryParams.write({});
     showCalendarEventEditDialog(this, {
-      calendarId: entity_id,
+      calendarId: params.entity_id,
+      newEvent: calendarEventFromQueryParams(params),
       updated: () => this._handleRefresh(),
     });
   }
