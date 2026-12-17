@@ -76,11 +76,26 @@ export abstract class EmbedLovelaceElement<
   // The backend at the last update, for legacy custom strategies using shouldRegenerate
   private _previousHass?: HomeAssistant;
 
+  private _regenerateQueued = false;
+
   private _strategyDependencies = new StrategyDependenciesController(this, {
     onRegenerate: () => {
-      if (this._rawConfig && this._hass) {
-        this._generate(this._rawConfig, this._hass, ++this._generation);
+      if (this._regenerateQueued) {
+        return;
       }
+      this._regenerateQueued = true;
+      const queuedGeneration = this._generation;
+      queueMicrotask(() => {
+        this._regenerateQueued = false;
+        if (
+          this.isConnected &&
+          this._generation === queuedGeneration &&
+          this._rawConfig &&
+          this._hass
+        ) {
+          this._generate(this._rawConfig, this._hass, ++this._generation);
+        }
+      });
     },
     regenerateOnRunning: false,
   });
