@@ -36,19 +36,6 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - Do not write tests just because you changed some code. Write a test when there is real logic that could break without anyone noticing, and explain what the test protects.
 - Before changing or adding a component in `src/components/`, read its `.record.md` file. When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
 
-## Comments And Workarounds
-
-Agents copy what comments say, so a stale one spreads. Write comments that can be checked:
-
-- A workaround names what it works around, the affected versions and when it can go, with a link: "Chrome before 95; remove when the `[legacy]` Chrome floor in `.browserslistrc` is 95", or "until rhysd/actionlint#711 is fixed".
-- No "currently", "for now", "temporary", "coming soon" or "periodically" without the event that ends it.
-- Name the version in browser support claims: "Safari before 27", not "Safari".
-- An upstream issue link gives the dependency, its version and the issue's state, such as "echarts 6.1.0, closed as not planned".
-- Don't check Core's version in code the main app runs. The frontend ships version-locked with Core, so the check can never fail (home-assistant/frontend#53131). Only code the Cast receiver reaches can meet an older Core; put those checks behind `__BACKWARDS_COMPAT__`.
-- Say why, not how, so a rewrite of the code can't contradict the comment.
-- Delete code instead of commenting it out with "re-enable when".
-- Keep each rule in one place. Skills link to `AGENTS.md`, another skill or the file that defines something instead of copying it.
-
 ## Project Skills
 
 Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching skill before detailed implementation or review. For reviews, load `ha-frontend-review` alongside all companions that apply to the changed code or behavior:
@@ -69,6 +56,7 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 - `ha-frontend-gallery`: gallery pages, demos, sidebar structure, content, and verification.
 - `ha-frontend-demo`: standalone demo structure, configurations, navigation, shared stubs, the embed other sites use, and verification.
 - `ha-frontend-browser-checks`: checking a change in a browser at real device sizes, in light and dark mode, right to left (RTL) and with long translations, and screenshots and recorded demos for pull requests.
+- `ha-frontend-comments`: wording for comments, TODOs and workarounds so they say when they can go, and where Core version checks belong.
 
 Keep skills current with the code they describe. When a change makes a skill wrong, or adds an area no skill covers yet, update or add the skill in the same pull request, or in one stacked on it. Change skills in a pull request of their own only for a large rework.
 
