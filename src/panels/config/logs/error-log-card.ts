@@ -45,7 +45,6 @@ import {
 import { getSignedPath } from "../../../data/auth";
 
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
-import { atLeastVersion } from "../../../common/config/version";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
@@ -157,7 +156,7 @@ class ErrorLogCard extends LitElement {
   // Responses of an earlier load are ignored once the log source changes
   private _loadId = 0;
 
-  @state() private _streamSupported?: boolean;
+  @state() private _streamSupported = true;
 
   @state() private _loadingState: "loading" | "empty" | "loaded" = "loading";
 
@@ -441,12 +440,6 @@ class ErrorLogCard extends LitElement {
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
     if (!this.hasUpdated) {
-      this._streamSupported = atLeastVersion(
-        this._config.config.version,
-        2024,
-        11
-      );
-
       // just needs to be loaded once, because only the host endpoints provide boots information
       this._loadBoots();
 
