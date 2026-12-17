@@ -1,22 +1,29 @@
 import { mdiPuzzle } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-next";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-nav";
+import { apiContext } from "../../../../../data/context";
 import {
   getSupervisorUpdateConfig,
   type SupervisorUpdateConfig,
 } from "../../../../../data/supervisor/update";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantApi } from "../../../../../types";
 
 @customElement("ha-backup-overview-app-update-backup")
 class HaBackupOverviewAppUpdateBackup extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _supervisorUpdateConfig?: SupervisorUpdateConfig;
 
@@ -33,7 +40,9 @@ class HaBackupOverviewAppUpdateBackup extends LitElement {
 
   private async _fetchSupervisorUpdateConfig() {
     try {
-      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(this.hass);
+      this._supervisorUpdateConfig = await getSupervisorUpdateConfig(
+        this._api.callWS
+      );
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error(err);
@@ -42,13 +51,13 @@ class HaBackupOverviewAppUpdateBackup extends LitElement {
 
   private _appUpdateBackupDescription() {
     if (!this._supervisorUpdateConfig) {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.backup.settings.app_update_backup.local_only"
       );
     }
 
     if (!this._supervisorUpdateConfig.add_on_backup_before_update) {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.backup.schedule.update_preference.skip_backups"
       );
     }
@@ -56,9 +65,9 @@ class HaBackupOverviewAppUpdateBackup extends LitElement {
     const copies =
       this._supervisorUpdateConfig.add_on_backup_retain_copies || 1;
 
-    return `${this.hass.localize(
+    return `${this._localize(
       "ui.panel.config.backup.schedule.update_preference.backup_before_update"
-    )} ${this.hass.localize(
+    )} ${this._localize(
       "ui.panel.config.backup.overview.settings.schedule_copies_backups",
       { count: copies }
     )}`;
@@ -68,7 +77,7 @@ class HaBackupOverviewAppUpdateBackup extends LitElement {
     return html`
       <ha-card>
         <div class="card-header">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.backup.overview.app_update_backup.title"
           )}
         </div>
@@ -78,7 +87,7 @@ class HaBackupOverviewAppUpdateBackup extends LitElement {
               <ha-svg-icon slot="start" .path=${mdiPuzzle}></ha-svg-icon>
               <div slot="headline">${this._appUpdateBackupDescription()}</div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.overview.app_update_backup.description"
                 )}
               </div>

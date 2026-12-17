@@ -3,7 +3,7 @@ import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from "echarts/types/dist/shared";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -11,9 +11,13 @@ import memoizeOne from "memoize-one";
 import { relativeTime } from "../../../../../common/datetime/relative_time";
 import type { HASSDomTargetEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
+import { consume } from "../../../../../common/decorators/consume";
 import { getDeviceArea } from "../../../../../common/entity/context/get_device_context";
 import { navigate } from "../../../../../common/navigate";
-import type { LocalizeKeys } from "../../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../../common/translations/localize";
 import { throttle } from "../../../../../common/util/throttle";
 import "../../../../../components/chart/ha-network-graph";
 import "../../../../../components/ha-alert";
@@ -21,6 +25,14 @@ import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../../components/input/ha-input-search";
+import { ConnectionSubscriptionController } from "../../../../../data/connection-subscription-controller";
+import {
+  apiContext,
+  areasContext,
+  devicesContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type {
   MatterNetworkTopology,
@@ -46,8 +58,6 @@ const UPDATE_THROTTLE_TIME = 5000;
 
 @customElement("matter-network-visualization")
 export class MatterNetworkVisualization extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -67,7 +77,28 @@ export class MatterNetworkVisualization extends LitElement {
   // topology node ids of the bridges whose bridged devices are shown
   @state() private _expandedBridges: ReadonlySet<string> = new Set();
 
-  private _unsub?: Promise<UnsubscribeFunc>;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: HomeAssistant["devices"];
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: HomeAssistant["areas"];
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes,
+  })
+  private _themes!: HomeAssistant["themes"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   private _throttledUpdateTopology = throttle(
     (topology: MatterNetworkTopology) => {
@@ -76,46 +107,40 @@ export class MatterNetworkVisualization extends LitElement {
     UPDATE_THROTTLE_TIME
   );
 
-  public connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hass && !this._unsub) {
-      this._subscribe();
-    }
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeMatterNetworkTopology(connection, (topology) => {
+          if (!this._topology) {
+            this._topology = topology;
+          } else {
+            this._throttledUpdateTopology(topology);
+          }
+        }).catch((err: { code?: string; message?: string }) => {
+          if (
+            err?.code === "not_supported" ||
+            err?.code === "unknown_command"
+          ) {
+            this._notSupported = true;
+          } else {
+            this._error = err?.message || String(err);
+          }
+          return () => undefined;
+        }),
+    });
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._throttledUpdateTopology.cancel();
-    if (this._unsub) {
-      this._unsub.then((unsub) => unsub()).catch(() => undefined);
-      this._unsub = undefined;
-    }
-  }
-
-  private _subscribe(): void {
-    this._unsub = subscribeMatterNetworkTopology(this.hass, (topology) => {
-      if (!this._topology) {
-        this._topology = topology;
-      } else {
-        this._throttledUpdateTopology(topology);
-      }
-    });
-    this._unsub.catch((err: { code?: string; message?: string }) => {
-      this._unsub = undefined;
-      if (err?.code === "not_supported" || err?.code === "unknown_command") {
-        this._notSupported = true;
-      } else {
-        this._error = err?.message || String(err);
-      }
-    });
   }
 
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.matter.visualization.header"
         )}
         back-path="/config/matter/dashboard"
@@ -134,7 +159,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (this._notSupported) {
       return html`<div class="center">
         <ha-alert alert-type="info">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.matter.visualization.not_supported"
           )}
         </ha-alert>
@@ -143,19 +168,19 @@ export class MatterNetworkVisualization extends LitElement {
     if (this._error) {
       return html`<div class="center">
         <ha-alert alert-type="error">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.matter.visualization.error_loading",
             { error: this._error }
           )}
         </ha-alert>
       </div>`;
     }
-    if (!this._topology) {
+    if (!this._topology || !this._devices || !this._areas) {
       return html`<div class="center"><ha-spinner></ha-spinner></div>`;
     }
     if (!this._topology.nodes.length) {
       return html`<div class="center empty">
-        ${this.hass.localize("ui.panel.config.matter.visualization.empty")}
+        ${this._i18n.localize("ui.panel.config.matter.visualization.empty")}
       </div>`;
     }
     return html`
@@ -163,10 +188,10 @@ export class MatterNetworkVisualization extends LitElement {
         .searchFilter=${this._searchFilter}
         .data=${this._formatNetworkData(
           this._topology,
-          this.hass.devices,
-          this.hass.areas,
-          this.hass.themes,
-          this.hass.language,
+          this._devices,
+          this._areas,
+          this._i18n.localize,
+          this._themes,
           this._expandedBridges
         )}
         .searchableAttributes=${this._getSearchableAttributes}
@@ -180,7 +205,7 @@ export class MatterNetworkVisualization extends LitElement {
           .disabled=${this._refreshing}
           .path=${mdiRefresh}
           @click=${this._refreshTopology}
-          label=${this.hass.localize(
+          label=${this._i18n.localize(
             "ui.panel.config.matter.visualization.refresh_topology"
           )}
         ></ha-icon-button>
@@ -207,7 +232,7 @@ export class MatterNetworkVisualization extends LitElement {
     }
     this._refreshing = true;
     try {
-      this._topology = await fetchMatterNetworkTopology(this.hass, true);
+      this._topology = await fetchMatterNetworkTopology(this._api.callWS, true);
     } catch (err: unknown) {
       this._error = (err as { message?: string })?.message || String(err);
     } finally {
@@ -218,15 +243,21 @@ export class MatterNetworkVisualization extends LitElement {
   private _formatNetworkData = memoizeOne(
     (
       topology: MatterNetworkTopology,
-      _devices: HomeAssistant["devices"],
-      _areas: HomeAssistant["areas"],
-      // node/link colors and labels also depend on the theme and language,
-      // so both take part in the cache key even though they are read via hass
+      devices: HomeAssistant["devices"],
+      areas: HomeAssistant["areas"],
+      localize: LocalizeFunc,
+      // node/link colors are read from the theme
       _themes: HomeAssistant["themes"],
-      _language: HomeAssistant["language"],
       expandedBridges: ReadonlySet<string>
     ) =>
-      createMatterNetworkChartData(topology, this.hass, this, expandedBridges)
+      createMatterNetworkChartData(
+        topology,
+        devices,
+        areas,
+        localize,
+        this,
+        expandedBridges
+      )
   );
 
   private _getTopologyNode(id: string): MatterNetworkTopologyNode | undefined {
@@ -235,7 +266,7 @@ export class MatterNetworkVisualization extends LitElement {
 
   private _getBridgedDevice(id: string): DeviceRegistryEntry | undefined {
     const deviceId = getBridgedDeviceId(id);
-    return deviceId ? this.hass.devices[deviceId] : undefined;
+    return deviceId ? this._devices[deviceId] : undefined;
   }
 
   private _getConnection(
@@ -255,7 +286,9 @@ export class MatterNetworkVisualization extends LitElement {
       return computeDeviceName(bridgedDevice) || id;
     }
     const node = this._getTopologyNode(id);
-    return node ? getTopologyNodeName(node, this.hass) : id;
+    return node
+      ? getTopologyNodeName(node, this._devices, this._i18n.localize)
+      : id;
   }
 
   private _getDeviceSearchableAttributes(
@@ -303,25 +336,23 @@ export class MatterNetworkVisualization extends LitElement {
       attributes.push(node.host_name);
     }
     const device = node.ha_device_id
-      ? this.hass.devices[node.ha_device_id]
+      ? this._devices[node.ha_device_id]
       : undefined;
     attributes.push(...this._getDeviceSearchableAttributes(device));
     if (node.is_bridge && node.ha_device_id) {
-      getBridgedDevices(node.ha_device_id, this.hass.devices).forEach(
-        (bridged) => {
-          const name = computeDeviceName(bridged);
-          if (name) {
-            attributes.push(name);
-          }
+      getBridgedDevices(node.ha_device_id, this._devices).forEach((bridged) => {
+        const name = computeDeviceName(bridged);
+        if (name) {
+          attributes.push(name);
         }
-      );
+      });
     }
     return attributes;
   };
 
   private _localizeDynamic(prefix: string, value: string): string {
     return (
-      this.hass.localize(
+      this._i18n.localize(
         `ui.panel.config.matter.${prefix}.${value}` as LocalizeKeys
       ) || value
     );
@@ -349,11 +380,11 @@ export class MatterNetworkVisualization extends LitElement {
         return html`<b
             >${this._getNodeName(source)} ↔ ${this._getNodeName(target)}</b
           ><br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.network"
             )}:</b
           >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.matter.visualization.bridged"
           )}`;
       }
@@ -366,7 +397,7 @@ export class MatterNetworkVisualization extends LitElement {
       // only describe nodes, so name it here
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.network"
             )}:</b
           >
@@ -394,7 +425,7 @@ export class MatterNetworkVisualization extends LitElement {
         ];
         if (conn.via_route_table) {
           details.push(
-            this.hass.localize(
+            this._i18n.localize(
               "ui.panel.config.matter.visualization.via_route_table"
             )
           );
@@ -419,16 +450,16 @@ export class MatterNetworkVisualization extends LitElement {
       return nothing;
     }
     const device = node.ha_device_id
-      ? this.hass.devices[node.ha_device_id]
+      ? this._devices[node.ha_device_id]
       : undefined;
     const area = device
-      ? getDeviceArea(device, this.hass.areas, this.hass.devices)
+      ? getDeviceArea(device, this._areas, this._devices)
       : undefined;
     const lines: TemplateResult[] = [];
     if (node.node_id != null) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.node_id"
             )}:</b
           >
@@ -437,7 +468,7 @@ export class MatterNetworkVisualization extends LitElement {
     }
     lines.push(
       html`<br /><b
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.matter.visualization.network"
           )}:</b
         >
@@ -448,17 +479,17 @@ export class MatterNetworkVisualization extends LitElement {
     if (node.is_bridge && node.ha_device_id) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.bridged_devices"
             )}:</b
           >
-          ${getBridgedDevices(node.ha_device_id, this.hass.devices).length}`
+          ${getBridgedDevices(node.ha_device_id, this._devices).length}`
       );
     }
     if (node.role) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.role"
             )}:</b
           >
@@ -468,11 +499,11 @@ export class MatterNetworkVisualization extends LitElement {
     if (node.available != null) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.status"
             )}:</b
           >
-          ${this.hass.localize(
+          ${this._i18n.localize(
             node.available
               ? "ui.panel.config.matter.visualization.online"
               : "ui.panel.config.matter.visualization.offline"
@@ -482,7 +513,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (device?.manufacturer || node.vendor_name) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.manufacturer"
             )}:</b
           >
@@ -492,7 +523,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (device?.model || node.model_name) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.model"
             )}:</b
           >
@@ -502,7 +533,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (area) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.area"
             )}:</b
           >
@@ -512,21 +543,21 @@ export class MatterNetworkVisualization extends LitElement {
     if (node.last_seen != null) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.last_seen"
             )}:</b
           >
-          ${relativeTime(new Date(node.last_seen), this.hass.locale)}`
+          ${relativeTime(new Date(node.last_seen), this._i18n.locale)}`
       );
     }
     if (
       node.is_bridge &&
       node.ha_device_id &&
-      getBridgedDevices(node.ha_device_id, this.hass.devices).length
+      getBridgedDevices(node.ha_device_id, this._devices).length
     ) {
       lines.push(
         html`<br /><i
-            >${this.hass.localize(
+            >${this._i18n.localize(
               this._expandedBridges.has(id)
                 ? "ui.panel.config.matter.visualization.hide_bridged_devices"
                 : "ui.panel.config.matter.visualization.show_bridged_devices"
@@ -542,14 +573,14 @@ export class MatterNetworkVisualization extends LitElement {
     device: DeviceRegistryEntry
   ): TemplateResult {
     const bridge = device.via_device_id
-      ? this.hass.devices[device.via_device_id]
+      ? this._devices[device.via_device_id]
       : undefined;
-    const area = getDeviceArea(device, this.hass.areas, this.hass.devices);
+    const area = getDeviceArea(device, this._areas, this._devices);
     const lines: TemplateResult[] = [];
     if (bridge) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.bridged_by"
             )}:</b
           >
@@ -559,7 +590,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (device.manufacturer) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.manufacturer"
             )}:</b
           >
@@ -569,7 +600,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (device.model) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.model"
             )}:</b
           >
@@ -579,7 +610,7 @@ export class MatterNetworkVisualization extends LitElement {
     if (area) {
       lines.push(
         html`<br /><b
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.matter.visualization.area"
             )}:</b
           >

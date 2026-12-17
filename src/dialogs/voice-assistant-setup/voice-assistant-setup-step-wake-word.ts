@@ -1,23 +1,31 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-spinner";
 import type { AssistSatelliteConfiguration } from "../../data/assist_satellite";
 import { interceptWakeWord } from "../../data/assist_satellite";
+import { connectionContext } from "../../data/context";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../types";
 import { AssistantSetupStyles } from "./styles";
 import { STEP } from "./voice-assistant-setup-dialog";
 
 @customElement("ha-voice-assistant-setup-step-wake-word")
 export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public assistConfiguration?: AssistSatelliteConfiguration;
 
@@ -31,6 +39,19 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
   @state() private _detected = false;
 
   @state() private _timedout = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["assistEntityId"] })
+  private _assistEntity?: HassEntityState;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_muteSwitchEntity"] })
+  private _muteSwitchState?: HassEntityState;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   private _sub?: Promise<UnsubscribeFunc>;
 
@@ -90,9 +111,7 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
       return nothing;
     }
 
-    const entityState = this.hass.states[this.assistEntityId];
-
-    if (entityState?.state !== "idle") {
+    if (this._assistEntity?.state !== "idle") {
       return html`<ha-spinner></ha-spinner>`;
     }
 
@@ -102,12 +121,12 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
             ? html`
           <img src="/static/images/voice-assistant/sleep.png" alt="Casita Home Assistant logo"/>
           <h1>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.voice_assistants.satellite_wizard.wake_word.title",
             { wakeword: this._activeWakeWord(this.assistConfiguration) }
           )}  
           </h1>
-          <p class="secondary">${this.hass.localize(
+          <p class="secondary">${this._localize(
             "ui.panel.config.voice_assistants.satellite_wizard.wake_word.secondary"
           )}</p>
         </div>`
@@ -116,13 +135,13 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
                   alt="Casita Home Assistant logo"
                 />
                 <h1>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.voice_assistants.satellite_wizard.wake_word.title_2",
                     { wakeword: this._activeWakeWord(this.assistConfiguration) }
                   )}
                 </h1>
                 <p class="secondary">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.voice_assistants.satellite_wizard.wake_word.secondary_2"
                   )}
                 </p>`
@@ -130,18 +149,17 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
         ${
           this._timedout
             ? html`<ha-alert alert-type="warning"
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.voice_assistants.satellite_wizard.wake_word.time_out"
                 )}</ha-alert
               >`
-            : this._muteSwitchEntity &&
-                this.hass.states[this._muteSwitchEntity]?.state === "on"
+            : this._muteSwitchEntity && this._muteSwitchState?.state === "on"
               ? html`<ha-alert
                   alert-type="warning"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.panel.config.voice_assistants.satellite_wizard.wake_word.muted"
                   )}
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.config.voice_assistants.satellite_wizard.wake_word.muted_description"
                   )}</ha-alert
                 >`
@@ -156,7 +174,7 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
                 appearance="plain"
                 size="s"
                 @click=${this._changeWakeWord}
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.voice_assistants.satellite_wizard.wake_word.change_wake_word"
                 )}</ha-button
               >
@@ -171,7 +189,10 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
       return;
     }
     await this._stopListeningWakeWord();
-    this._sub = interceptWakeWord(this.hass, entityId, () => {
+    if (!this.isConnected) {
+      return;
+    }
+    this._sub = interceptWakeWord(this._connection.connection, entityId, () => {
       this._timedout = false;
       clearTimeout(this._timeout);
       this._stopListeningWakeWord();

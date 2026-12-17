@@ -2,14 +2,18 @@ import { mdiPlus } from "@mdi/js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { nextRender } from "../../../common/util/render-status";
 import "../../../components/ha-button";
 import "../../../components/ha-svg-icon";
+import { uiContext } from "../../../data/context";
 import type { LovelaceViewElement } from "../../../data/lovelace";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantUI } from "../../../types";
 import type { HuiBadge } from "../badges/hui-badge";
 import "../badges/hui-view-badges";
 import type { HuiCard } from "../cards/hui-card";
@@ -36,8 +40,6 @@ const getColumnIndex = (columnSizes: number[], size: number) => {
 
 @customElement("hui-masonry-view")
 export class MasonryView extends LitElement implements LovelaceViewElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ type: Boolean }) public narrow = false;
@@ -51,6 +53,16 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
   @property({ attribute: false }) public badges: HuiBadge[] = [];
 
   @state() private _columns?: number;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ dockedSidebar }) => dockedSidebar,
+  })
+  private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
 
   private _createColumnsIteration = 0;
 
@@ -84,23 +96,22 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
   public setConfig(_config: LovelaceViewConfig): void {}
 
   protected render(): TemplateResult {
+    const editMode = Boolean(this.lovelace?.editMode) && !this.isStrategy;
     return html`
       <hui-view-badges
         .badges=${this.badges}
         .lovelace=${this.lovelace}
+        .editMode=${editMode}
         .path=${[...this.path!, "badges"]}
         show-add-label
       ></hui-view-badges>
-      <div
-        id="columns"
-        class=${this.lovelace?.editMode ? "edit-mode" : ""}
-      ></div>
+      <div id="columns" class=${editMode ? "edit-mode" : ""}></div>
       ${
-        this.lovelace?.editMode
+        editMode
           ? html`
               <ha-button size="l" @click=${this._addCard}>
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                ${this.hass!.localize("ui.panel.lovelace.editor.edit_card.add")}
+                ${this._localize("ui.panel.lovelace.editor.edit_card.add")}
               </ha-button>
             `
           : ""
@@ -126,24 +137,17 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     return this._mqls!;
   }
 
-  public willUpdate(changedProperties: PropertyValues<this>) {
+  public willUpdate(changedProperties: PropertyValues) {
     super.willUpdate(changedProperties);
 
     if (this.lovelace?.editMode) {
       import("./default-view-editable");
     }
 
-    if (changedProperties.has("hass")) {
-      const oldHass = changedProperties.get("hass") as
-        HomeAssistant | undefined;
-
-      if (this.hass!.dockedSidebar !== oldHass?.dockedSidebar) {
-        this._updateColumns();
-        return;
-      }
-    }
-
-    if (changedProperties.has("narrow")) {
+    if (
+      changedProperties.has("_dockedSidebar") ||
+      changedProperties.has("narrow")
+    ) {
       this._updateColumns();
       return;
     }
@@ -294,7 +298,6 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
       }
     } else {
       const wrapper = document.createElement("hui-card-options");
-      wrapper.hass = this.hass;
       wrapper.lovelace = this.lovelace;
       wrapper.path = [...this.path!, "cards", index];
       card.preview = true;
@@ -311,8 +314,7 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
     // Do -1 column if the menu is docked and open
     const newColumns = Math.max(
       1,
-      matchColumns -
-        Number(!this.narrow && this.hass!.dockedSidebar === "docked")
+      matchColumns - Number(!this.narrow && this._dockedSidebar === "docked")
     );
     if (newColumns === this._columns) {
       return;

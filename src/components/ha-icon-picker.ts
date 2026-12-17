@@ -84,6 +84,59 @@ const loadCustomIconItems = async (
   }
 };
 
+const LOWEST_WORD_RANK = 4;
+
+const rankWord = (
+  word: string,
+  id: string,
+  parts: string[],
+  keywords: string[]
+): number => {
+  if (parts.includes(word)) {
+    return 1;
+  }
+  if (keywords.includes(word)) {
+    return 2;
+  }
+  if (id.includes(word)) {
+    return 3;
+  }
+  if (keywords.some((keyword) => keyword.includes(word))) {
+    return LOWEST_WORD_RANK;
+  }
+  return 0;
+};
+
+const rankIcon = (item: PickerComboBoxItem, words: string[]): number => {
+  const id = item.id.toLowerCase();
+  const iconName = id.split(":")[1] || id;
+  const parts = iconName.split("-");
+  const keywords = item.search_labels
+    ? Object.values(item.search_labels)
+        .filter((v): v is string => v !== null)
+        .map((v) => v.toLowerCase())
+    : [];
+
+  const typedName = words.join("-");
+  if (iconName === typedName) {
+    return -1;
+  }
+  const typedNameRank = rankWord(typedName, id, parts, keywords);
+  if (typedNameRank) {
+    return typedNameRank;
+  }
+
+  let rank = LOWEST_WORD_RANK;
+  for (const word of words) {
+    const wordRank = rankWord(word, id, parts, keywords);
+    if (!wordRank) {
+      return 0;
+    }
+    rank += wordRank;
+  }
+  return rank;
+};
+
 const rowRenderer: RenderItemFunction<PickerComboBoxItem> = (item) => html`
   <ha-combo-box-item>
     <ha-icon .icon=${item.icon ?? item.id} slot="start"></ha-icon>
@@ -179,35 +232,21 @@ export class HaIconPicker extends LitElement {
       filteredItems: PickerComboBoxItem[],
       _allItems: PickerComboBoxItem[]
     ): PickerComboBoxItem[] => {
-      const normalizedFilter = filter.toLowerCase().replace(/\s+/g, "-");
+      const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
       // The full list also holds the suggestions and their section titles
       const iconItems = ICONS.length ? ICONS : filteredItems;
 
-      if (!normalizedFilter.length) {
+      if (!words.length) {
         return iconItems;
       }
 
       const rankedItems: RankedIcon[] = [];
 
-      // Filter and rank such that exact matches rank higher, and prefer icon name matches over keywords
+      // Every word has to match. Exact matches rank higher, and icon name matches rank over keywords
       for (const item of iconItems) {
-        const iconName = (item.id.split(":")[1] || item.id).toLowerCase();
-        const parts = iconName.split("-");
-        const keywords = item.search_labels
-          ? Object.values(item.search_labels)
-              .filter((v): v is string => v !== null)
-              .map((v) => v.toLowerCase())
-          : [];
-        const id = item.id.toLowerCase();
-
-        if (parts.includes(normalizedFilter)) {
-          rankedItems.push({ item, rank: 1 });
-        } else if (keywords.includes(normalizedFilter)) {
-          rankedItems.push({ item, rank: 2 });
-        } else if (id.includes(normalizedFilter)) {
-          rankedItems.push({ item, rank: 3 });
-        } else if (keywords.some((word) => word.includes(normalizedFilter))) {
-          rankedItems.push({ item, rank: 4 });
+        const rank = rankIcon(item, words);
+        if (rank) {
+          rankedItems.push({ item, rank });
         }
       }
 

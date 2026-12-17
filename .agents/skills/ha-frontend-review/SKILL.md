@@ -13,6 +13,12 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 2. Before identifying findings, use the [project skill catalogue](../../../AGENTS.md#project-skills) to load every matching companion's `SKILL.md`. Follow applicable companion references in those skills as well; this review skill supplies the workflow, and companions supply the domain-specific criteria.
 3. Apply all loaded guidance within that scope. Report only problems introduced or worsened by the changeset, anchored to changed lines. Read surrounding code to understand affected behavior, not to generate unrelated cleanup or migration requests.
 
+## Changes That Need the Backend
+
+When a pull request depends on a pull request in Core or another repository, it waits until that one is merged, as [Review and release](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-the-backend) says. Say so first in the review, suggest the `wait for backend` label, and keep the frontend review short until then. Whether the backend change needs an architecture decision is for that pull request's review.
+
+A linked task or epic shows the work is wanted, not that its design is settled: `ha-frontend-ux-readiness` decides that for what users see.
+
 ## Pull Request Body
 
 When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the body.

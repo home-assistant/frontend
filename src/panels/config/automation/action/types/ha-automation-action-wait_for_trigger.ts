@@ -12,7 +12,6 @@ import type {
   SchemaUnion,
 } from "../../../../../components/ha-form/types";
 import type { WaitForTriggerAction } from "../../../../../data/script";
-import type { HomeAssistant } from "../../../../../types";
 import "../../trigger/ha-automation-trigger";
 import type { TimeoutType } from "../../types";
 import type { ActionElement } from "../ha-automation-action-row";
@@ -27,8 +26,6 @@ export class HaWaitForTriggerAction
   private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
     inlineFields: ["timeout", "continue_on_timeout"],
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -90,7 +87,6 @@ export class HaWaitForTriggerAction
                 .computeError=${this._fieldErrors.formError(
                   this._computeLabelCallback
                 )}
-                .hass=${this.hass}
                 .data=${this.action}
                 .schema=${this._schema(timeoutType, timeout !== undefined)}
                 .disabled=${this.disabled}
@@ -106,7 +102,6 @@ export class HaWaitForTriggerAction
               path-key="wait_for_trigger"
               class=${!this.inSidebar && !this.indent ? "expansion-panel" : ""}
               .triggers=${ensureArray(this.action.wait_for_trigger)}
-              .hass=${this.hass}
               .disabled=${this.disabled}
               .name=${"wait_for_trigger"}
               @value-changed=${this._valueChanged}

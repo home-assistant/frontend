@@ -4,7 +4,10 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-base";
@@ -19,7 +22,11 @@ import type {
   CreateBackupStage,
   ManagerStateEvent,
 } from "../../../../../data/backup_manager";
-import type { HomeAssistant } from "../../../../../types";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../../../data/context";
 import { brandsUrl } from "../../../../../util/brands-url";
 import "../ha-backup-summary-card";
 
@@ -65,7 +72,28 @@ const STAGE_ORDER: CreateBackupStage[][] = [
 
 @customElement("ha-backup-overview-progress")
 export class HaBackupOverviewProgress extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
+  })
+  private _isHassio!: boolean;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @property({ attribute: false }) public manager!: ManagerStateEvent;
 
@@ -97,7 +125,8 @@ export class HaBackupOverviewProgress extends LitElement {
     if (managerState === "idle" || managerState === "blocked") {
       return "";
     }
-    return this.hass.localize(
+
+    return this._localize(
       `ui.panel.config.backup.overview.progress.heading.${managerState}`
     );
   }
@@ -121,7 +150,8 @@ export class HaBackupOverviewProgress extends LitElement {
         if (!this.manager.stage) {
           return "";
         }
-        return this.hass.localize(
+
+        return this._localize(
           `ui.panel.config.backup.overview.progress.description.restore_backup.${this.manager.stage}`
         );
 
@@ -129,7 +159,8 @@ export class HaBackupOverviewProgress extends LitElement {
         if (!this.manager.stage) {
           return "";
         }
-        return this.hass.localize(
+
+        return this._localize(
           `ui.panel.config.backup.overview.progress.description.receive_backup.${this.manager.stage}`
         );
 
@@ -190,34 +221,33 @@ export class HaBackupOverviewProgress extends LitElement {
     const uploadProgress = this._isUploadStage
       ? this._computeUploadPercent()
       : undefined;
-    const isHassio = isComponentLoaded(this.hass.config, "hassio");
 
-    if (isHassio) {
+    if (this._isHassio) {
       // Split creation into 3 sub-segments + Upload + Cleaning up
       return [
         {
-          label: this.hass.localize(
+          label: this._localize(
             "ui.panel.config.backup.overview.progress.segments.home_assistant"
           ),
           state: this._getSegmentState(0, currentGroupIndex),
           flex: 2,
         },
         {
-          label: this.hass.localize(
+          label: this._localize(
             "ui.panel.config.backup.overview.progress.segments.apps"
           ),
           state: this._getSegmentState(1, currentGroupIndex),
           flex: 2,
         },
         {
-          label: this.hass.localize(
+          label: this._localize(
             "ui.panel.config.backup.overview.progress.segments.media"
           ),
           state: this._getSegmentState(2, currentGroupIndex),
           flex: 2,
         },
         {
-          label: this.hass.localize(
+          label: this._localize(
             "ui.panel.config.backup.overview.progress.segments.upload"
           ),
           state: this._getSegmentState(3, currentGroupIndex),
@@ -225,7 +255,7 @@ export class HaBackupOverviewProgress extends LitElement {
           progress: uploadProgress,
         },
         {
-          label: this.hass.localize(
+          label: this._localize(
             "ui.panel.config.backup.overview.progress.segments.cleaning_up"
           ),
           state: this._getSegmentState(4, currentGroupIndex),
@@ -237,21 +267,21 @@ export class HaBackupOverviewProgress extends LitElement {
     // Non-HAOS: No app segment, just HA, Media, Upload and Cleaning up
     return [
       {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.panel.config.backup.overview.progress.segments.home_assistant"
         ),
         state: this._getSegmentState(0, currentGroupIndex),
         flex: 2,
       },
       {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.panel.config.backup.overview.progress.segments.media"
         ),
         state: this._getSegmentState(2, currentGroupIndex),
         flex: 2,
       },
       {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.panel.config.backup.overview.progress.segments.upload"
         ),
         state: this._getSegmentState(3, currentGroupIndex),
@@ -259,7 +289,7 @@ export class HaBackupOverviewProgress extends LitElement {
         progress: uploadProgress,
       },
       {
-        label: this.hass.localize(
+        label: this._localize(
           "ui.panel.config.backup.overview.progress.segments.cleaning_up"
         ),
         state: this._getSegmentState(4, currentGroupIndex),
@@ -285,7 +315,7 @@ export class HaBackupOverviewProgress extends LitElement {
         .src=${brandsUrl({
           domain,
           type: "icon",
-          darkOptimized: this.hass.themes?.darkMode,
+          darkOptimized: this._darkMode,
         })}
         crossorigin="anonymous"
         referrerpolicy="no-referrer"
@@ -357,7 +387,7 @@ export class HaBackupOverviewProgress extends LitElement {
       ${
         this.manager.stage
           ? html`<span class="stage-label"
-              >${this.hass.localize(
+              >${this._localize(
                 `ui.panel.config.backup.overview.progress.description.create_backup.${this.manager.stage}`
               )}</span
             >`
@@ -393,7 +423,7 @@ export class HaBackupOverviewProgress extends LitElement {
         <ha-list-base class="agent-list">
           ${agents.map((agent) => {
             const name = computeBackupAgentName(
-              this.hass.localize,
+              this._localize,
               agent.agent_id,
               this.agents
             );
@@ -406,7 +436,7 @@ export class HaBackupOverviewProgress extends LitElement {
                     ${this._renderAgentIcon(agent.agent_id)}
                     <div slot="headline">${name}</div>
                     <div slot="supporting-text">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.backup.overview.progress.agent_status.uploaded"
                       )}
                     </div>
@@ -423,7 +453,7 @@ export class HaBackupOverviewProgress extends LitElement {
                   ${this._renderAgentIcon(agent.agent_id)}
                   <div slot="headline">${name}</div>
                   <div slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.backup.overview.progress.agent_status.uploading"
                     )}
                   </div>
@@ -440,7 +470,7 @@ export class HaBackupOverviewProgress extends LitElement {
                 ${this._renderAgentIcon(agent.agent_id)}
                 <div slot="headline">${name}</div>
                 <div slot="supporting-text">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.backup.overview.progress.agent_status.uploading"
                   )}
                 </div>

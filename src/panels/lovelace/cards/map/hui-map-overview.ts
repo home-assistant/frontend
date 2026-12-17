@@ -19,7 +19,6 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { formatTime } from "../../../../common/datetime/format_time";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -67,7 +66,6 @@ import { showMoreInfoDialog } from "../../../../dialogs/more-info/show-ha-more-i
 import type {
   CurrentUser,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
@@ -126,16 +124,18 @@ export class HuiMapOverview extends LitElement {
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -428,7 +428,8 @@ export class HuiMapOverview extends LitElement {
   ): Promise<HistoryStates | undefined | null> {
     try {
       return await fetchDateWS(
-        { states: this._states, callWS: this._api.callWS },
+        this._api.callWS,
+        this._states,
         new Date(since),
         new Date(),
         entityIds,

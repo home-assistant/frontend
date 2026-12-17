@@ -6,17 +6,22 @@ import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { getDeviceAreaId } from "../common/entity/context/get_device_context";
 import {
   FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
-import type { HASSDomCurrentTargetEvent } from "../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { deepEqual } from "../common/util/deep-equal";
-import type { FloorAreasFilterValue } from "../data/data_table_filters";
+import type {
+  FloorAreasFilterValue,
+  ListFilterValue,
+} from "../data/data_table_filters";
 import { floorAreaLookups } from "../data/data_table_filters";
 import {
   apiContext,
@@ -31,6 +36,7 @@ import { getFloorAreaIds } from "../data/floor_registry";
 import type { RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
 import "./ha-expansion-panel";
+import "./ha-filter-list";
 import "./ha-floor-area-tree";
 import "./ha-icon-button";
 import "./input/ha-input-search";
@@ -64,9 +70,10 @@ export class HaFilterFloorAreas extends LitElement {
   // Only a state being added or removed can change the state-only entities,
   // so plain state updates keep the previous set and don't rerender
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, Set<string>>({
-    transformer: function (this: HaFilterFloorAreas, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaFilterFloorAreas, states) {
       const ids = new Set(Object.keys(states));
       return deepEqual(ids, this._stateIds) ? this._stateIds : ids;
     },
@@ -79,6 +86,16 @@ export class HaFilterFloorAreas extends LitElement {
 
   @property({ type: Boolean, attribute: "include-disabled-entities" })
   public includeDisabledEntities = false;
+
+  /** The page matches the items itself, so no lookup is made for them */
+  @property({ type: Boolean, attribute: "no-lookup" }) public noLookup = false;
+
+  /**
+   * Lets the search text be picked as a pattern the page matches area names
+   * against, where `*` matches anything. Only with `no-lookup`
+   */
+  @property({ type: Boolean, attribute: "allow-patterns" })
+  public allowPatterns = false;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -130,7 +147,8 @@ export class HaFilterFloorAreas extends LitElement {
     const count =
       (this.value?.areas?.length || 0) +
       (this.value?.floors?.length || 0) +
-      (this.value?.no_area ? 1 : 0);
+      (this.value?.no_area ? 1 : 0) +
+      (this.value?.patterns?.length || 0);
 
     return html`
       <ha-expansion-panel
@@ -160,21 +178,33 @@ export class HaFilterFloorAreas extends LitElement {
           ? html`
               <div class="content" ${ref(this._content)}>
                 ${
-                  this._filter ||
-                  Object.keys(this._floorsReg).length +
-                    Object.keys(this._areasReg).length >
-                    FILTER_SEARCH_MIN_OPTIONS
-                    ? html`<ha-input-search
-                        appearance="outlined"
-                        .value=${this._filter}
-                        @input=${this._handleSearchChange}
-                      ></ha-input-search>`
-                    : nothing
+                  this.allowPatterns
+                    ? html`<ha-filter-list
+                        allow-patterns
+                        .value=${this._patternValue(this.value?.patterns)}
+                        .label=${this._i18n.localize(
+                          "ui.panel.config.areas.caption"
+                        )}
+                        .search=${this._filter}
+                        @filter-list-search-changed=${this._searchChanged}
+                        @filter-list-value-changed=${this._patternsChanged}
+                      ></ha-filter-list>`
+                    : this._filter ||
+                        Object.keys(this._floorsReg).length +
+                          Object.keys(this._areasReg).length >
+                          FILTER_SEARCH_MIN_OPTIONS
+                      ? html`<ha-input-search
+                          appearance="outlined"
+                          .value=${this._filter}
+                          @input=${this._handleSearchChange}
+                        ></ha-input-search>`
+                      : nothing
                 }
                 <ha-floor-area-tree
                   no-area
                   .value=${this.value}
                   .filter=${this._filter}
+                  .patternFilter=${this.allowPatterns}
                   .label=${this._i18n.localize("ui.panel.config.areas.caption")}
                   @value-changed=${this._treeChanged}
                 ></ha-floor-area-tree>
@@ -183,6 +213,20 @@ export class HaFilterFloorAreas extends LitElement {
           : nothing
       }
     `;
+  }
+
+  // The list only holds the match and pattern options, so its value only
+  // holds the patterns
+  private _patternValue = memoizeOne(
+    (patterns: string[] | undefined): ListFilterValue => ({ patterns })
+  );
+
+  private _searchChanged(ev: HASSDomEvent<{ search: string }>) {
+    this._filter = ev.detail.search;
+  }
+
+  private _patternsChanged(ev: HASSDomEvent<{ value: ListFilterValue }>) {
+    this.value = { ...this.value, patterns: ev.detail.value.patterns };
   }
 
   private _treeChanged(ev: CustomEvent<{ value: FloorAreasFilterValue }>) {
@@ -211,11 +255,20 @@ export class HaFilterFloorAreas extends LitElement {
       !this.value ||
       (!this.value.areas?.length &&
         !this.value.floors?.length &&
-        !this.value.no_area)
+        !this.value.no_area &&
+        !this.value.patterns?.length)
     ) {
       this.value = {};
       fireEvent(this, "data-table-filter-changed", {
         value: {},
+        items: undefined,
+      });
+      return;
+    }
+
+    if (this.noLookup) {
+      fireEvent(this, "data-table-filter-changed", {
+        value: this.value,
         items: undefined,
       });
       return;
@@ -320,6 +373,10 @@ export class HaFilterFloorAreas extends LitElement {
       css`
         ha-floor-area-tree {
           flex: 1;
+        }
+        /* Only the search and pattern options, so the tree gets the room */
+        ha-filter-list {
+          flex: none;
         }
         ha-input-search {
           display: block;

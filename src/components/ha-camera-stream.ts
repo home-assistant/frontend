@@ -135,16 +135,6 @@ export class HaCameraStream extends LitElement {
 
   private _capabilitiesRequest = 0;
 
-  private _thumbnailApi = memoizeOne(
-    (
-      api: ContextType<typeof apiContext>,
-      connection: ContextType<typeof connectionContext>
-    ) => ({
-      callWS: api.callWS,
-      hassUrl: connection.hassUrl,
-    })
-  );
-
   public willUpdate(changedProps: PropertyValues): void {
     const entityChanged =
       changedProps.has("stateObj") &&
@@ -449,7 +439,7 @@ export class HaCameraStream extends LitElement {
       return;
     }
     const capabilities = await fetchCameraCapabilities(
-      this._api,
+      this._api.callWS,
       this.stateObj!.entity_id
     );
     if (request !== this._capabilitiesRequest) {
@@ -492,7 +482,8 @@ export class HaCameraStream extends LitElement {
     let posterUrl: string | undefined;
     try {
       posterUrl = await fetchThumbnailUrlWithCache(
-        this._thumbnailApi(this._api, this._connection),
+        this._api.callWS,
+        this._connection.hassUrl,
         entityId,
         this.clientWidth,
         this.clientHeight

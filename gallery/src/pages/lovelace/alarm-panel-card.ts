@@ -23,6 +23,13 @@ const ENTITIES = [
     },
   },
   {
+    entity_id: "alarm_control_panel.alarm_triggered",
+    state: "triggered",
+    attributes: {
+      friendly_name: "Alarm",
+    },
+  },
+  {
     entity_id: "alarm_control_panel.unavailable",
     state: "unavailable",
     attributes: {
@@ -53,6 +60,13 @@ const CONFIGS = [
       type: "alarm-panel",
       entity: "alarm_control_panel.alarm_armed",
       name: "My Alarm",
+    },
+  },
+  {
+    heading: "Triggered",
+    config: {
+      type: "alarm-panel",
+      entity: "alarm_control_panel.alarm_triggered",
     },
   },
   {

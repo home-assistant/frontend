@@ -1,7 +1,7 @@
 import { mdiPalette } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   any,
@@ -42,7 +42,7 @@ import {
 import { MAP_CARD_MARKER_LABEL_MODES } from "../../../../components/map/ha-map";
 import { statesContext } from "../../../../data/context";
 import type { SelectSelector } from "../../../../data/selector";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import { THEME_MODES } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW, DEFAULT_ZOOM } from "../../cards/hui-map-card";
 import type { MapCardConfig, MapEntityConfig } from "../../cards/types";
@@ -180,8 +180,6 @@ const SCHEMA = [
 
 @customElement("hui-map-card-editor")
 export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: MapCardConfig;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
@@ -343,7 +341,7 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
     !!getEntityLocation(stateObj, this._states ?? {});
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -353,7 +351,6 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
       ).entity;
       return html`
         <hui-sub-element-editor
-          .hass=${this.hass}
           .config=${this._subElementEditorConfig}
           .form=${this._subForm(
             this._localize,
@@ -417,7 +414,6 @@ export class HuiMapCardEditor extends LitElement implements LovelaceCardEditor {
         ${this._localize("ui.panel.lovelace.editor.card.map.conditions_helper")}
       </p>
       <ha-card-conditions-editor
-        .hass=${this.hass!}
         .conditions=${conditions}
         @value-changed=${this._conditionsChanged}
       >

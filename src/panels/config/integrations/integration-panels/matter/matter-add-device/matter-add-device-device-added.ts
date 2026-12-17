@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../../common/decorators/consume";
 import { computeDomain } from "../../../../../../common/entity/compute_domain";
 import { computeDeviceName } from "../../../../../../common/entity/compute_device_name";
 import { caseInsensitiveStringCompare } from "../../../../../../common/string/compare";
@@ -11,8 +12,14 @@ import "../../../../../../components/ha-select";
 import "../../../../../../components/ha-dropdown-item";
 import type { HaSelectSelectEvent } from "../../../../../../components/ha-select";
 import type { ExtEntityRegistryEntry } from "../../../../../../data/entity/entity_registry";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
-import type { HomeAssistant } from "../../../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../../../types";
 import { brandsUrl } from "../../../../../../util/brands-url";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 import { OVERRIDE_DEVICE_CLASSES } from "../../../../entities/entity-registry-settings-editor";
@@ -30,7 +37,30 @@ declare global {
 
 @customElement("matter-add-device-device-added")
 class MatterAddDeviceDeviceAdded extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @property({ attribute: false }) public device!: DeviceRegistryEntry;
 
@@ -127,20 +157,20 @@ class MatterAddDeviceDeviceAdded extends LitElement {
   }
 
   private _deviceClassesSorted = memoizeOne(
-    (domain: string, deviceClasses: string[]) =>
+    (
+      domain: string,
+      deviceClasses: string[],
+      i18n: HomeAssistantInternationalization
+    ) =>
       deviceClasses
         .map((deviceClass) => ({
           deviceClass,
-          label: this.hass.localize(
+          label: i18n.localize(
             `ui.dialogs.entity_registry.editor.device_classes.${domain}.${deviceClass}`
           ),
         }))
         .sort((a, b) =>
-          caseInsensitiveStringCompare(
-            a.label,
-            b.label,
-            this.hass.locale.language
-          )
+          caseInsensitiveStringCompare(a.label, b.label, i18n.locale.language)
         )
   );
 
@@ -162,9 +192,9 @@ class MatterAddDeviceDeviceAdded extends LitElement {
                 {
                   domain: "matter",
                   type: "icon",
-                  darkOptimized: this.hass.themes?.darkMode,
+                  darkOptimized: this._darkMode,
                 },
-                this.hass.auth.data.hassUrl
+                this._hassUrl
               )}
               crossorigin="anonymous"
               referrerpolicy="no-referrer"
@@ -177,7 +207,7 @@ class MatterAddDeviceDeviceAdded extends LitElement {
             </div>
           </div>
           <ha-input
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.integrations.config_flow.device_name"
             )}
             .value=${this._deviceName}
@@ -191,12 +221,12 @@ class MatterAddDeviceDeviceAdded extends LitElement {
             deviceClassOptions && domain
               ? html`
                   <ha-select
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.dialogs.entity_registry.editor.device_class"
                     )}
                     .value=${
                       this._deviceClass
-                        ? this.hass.localize(
+                        ? this._i18n.localize(
                             `ui.dialogs.entity_registry.editor.device_classes.${domain}.${this._deviceClass}`
                           )
                         : undefined
@@ -206,7 +236,8 @@ class MatterAddDeviceDeviceAdded extends LitElement {
                   >
                     ${this._deviceClassesSorted(
                       domain,
-                      deviceClassOptions[0]
+                      deviceClassOptions[0],
+                      this._i18n
                     ).map(
                       (entry) => html`
                         <ha-dropdown-item
@@ -225,7 +256,8 @@ class MatterAddDeviceDeviceAdded extends LitElement {
                     }
                     ${this._deviceClassesSorted(
                       domain,
-                      deviceClassOptions[1]
+                      deviceClassOptions[1],
+                      this._i18n
                     ).map(
                       (entry) => html`
                         <ha-dropdown-item

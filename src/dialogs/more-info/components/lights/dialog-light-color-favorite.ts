@@ -1,8 +1,13 @@
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-icon-button-toggle";
@@ -16,7 +21,6 @@ import {
 } from "../../../../data/light";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import "./light-color-rgb-picker";
 import "./light-color-temp-picker";
 import type { LightColorFavoriteDialogParams } from "./show-dialog-light-color-favorite";
@@ -31,7 +35,11 @@ interface LightColorFavoriteState {
 class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavoriteState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_entry", "entity_id"] })
+  private _stateObj?: LightEntity;
 
   @state() _dialogParams?: LightColorFavoriteDialogParams;
 
@@ -50,23 +58,35 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
   ): Promise<void> {
     this._entry = dialogParams.entry;
     this._dialogParams = dialogParams;
-    this._color = dialogParams.initialColor ?? this._computeCurrentColor();
-    this._updateModes();
     this._open = true;
-    this._initDirtyTracking({ type: "deep" }, { color: this._color });
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+    if (
+      changedProps.has("_dialogParams") &&
+      this._dialogParams &&
+      this._stateObj
+    ) {
+      this._color =
+        this._dialogParams.initialColor ??
+        this._computeCurrentColor(this._stateObj);
+      this._updateModes(this._stateObj);
+      this._initDirtyTracking({ type: "deep" }, { color: this._color });
+    }
   }
 
   public closeDialog(): void {
     this._open = false;
   }
 
-  private _updateModes() {
+  private _updateModes(stateObj: LightEntity) {
     const supportsTemp = lightSupportsColorMode(
-      this.stateObj!,
+      stateObj,
       LightColorMode.COLOR_TEMP
     );
 
-    const supportsColor = lightSupportsColor(this.stateObj!);
+    const supportsColor = lightSupportsColor(stateObj);
 
     const modes: LightPickerMode[] = [];
     if (supportsColor) {
@@ -85,8 +105,8 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
     }
   }
 
-  private _computeCurrentColor() {
-    const attributes = this.stateObj!.attributes;
+  private _computeCurrentColor(stateObj: LightEntity) {
+    const attributes = stateObj.attributes;
     const color_mode = attributes.color_mode;
 
     let currentColor: LightColor | undefined;
@@ -118,13 +138,6 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
     this._updateDirtyState({ color: this._color });
   }
 
-  get stateObj() {
-    return (
-      this._entry &&
-      (this.hass.states[this._entry.entity_id] as LightEntity | undefined)
-    );
-  }
-
   private _dialogClosed(): void {
     this._open = false;
     this._dialogParams = undefined;
@@ -152,7 +165,7 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
   }
 
   protected render() {
-    if (!this._entry || !this.stateObj) {
+    if (!this._entry || !this._stateObj) {
       return nothing;
     }
 
@@ -173,7 +186,7 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
                         <ha-icon-button-toggle
                           border-only
                           .selected=${value === this._mode}
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             `ui.dialogs.more_info_control.light.color_picker.mode.${value}`
                           )}
                           .mode=${value}
@@ -195,7 +208,7 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
             this._mode === "color_temp"
               ? html`
                   <light-color-temp-picker
-                    .stateObj=${this.stateObj}
+                    .stateObj=${this._stateObj}
                     @color-changed=${this._colorChanged}
                   >
                   </light-color-temp-picker>
@@ -206,7 +219,7 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
             this._mode === "color"
               ? html`
                   <light-color-rgb-picker
-                    .stateObj=${this.stateObj}
+                    .stateObj=${this._stateObj}
                     @color-changed=${this._colorChanged}
                   >
                   </light-color-rgb-picker>
@@ -220,14 +233,14 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${!this._color}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

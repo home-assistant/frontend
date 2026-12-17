@@ -1,7 +1,15 @@
+import type { ContextType } from "@lit/context";
 import { mdiDotsVertical, mdiRestart } from "@mdi/js";
-import { css, html, LitElement, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import {
+  css,
+  html,
+  LitElement,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-alert";
 import "../../components/ha-button";
@@ -19,6 +27,12 @@ import { computePanels } from "../../components/ha-sidebar";
 import "../../components/ha-spinner";
 import "../../components/ha-svg-icon";
 import "../../components/ha-dialog";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../data/context";
 import {
   fetchFrontendUserData,
   getLegacySidebarSetting,
@@ -43,7 +57,24 @@ interface SidebarState {
 class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => panels,
+  })
+  private _panels!: HomeAssistant["panels"];
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @state() private _open = false;
 
@@ -60,12 +91,21 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
 
   public async showDialog(): Promise<void> {
     this._open = true;
-    this._getData();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_open") && this._open) {
+      this._getData();
+    }
   }
 
   private async _getData() {
     try {
-      const data = await fetchFrontendUserData(this.hass.connection, "sidebar");
+      const data = await fetchFrontendUserData(
+        this._connection.connection,
+        "sidebar"
+      );
       this._order = data?.panelOrder;
       this._hidden = data?.hiddenPanels;
 
@@ -99,16 +139,16 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
     this._open = false;
   }
 
-  private _panels = memoizeOne((panels: HomeAssistant["panels"]) =>
+  private _panelList = memoizeOne((panels: HomeAssistant["panels"]) =>
     panels ? Object.values(panels) : []
   );
 
   private _computeHiddenPanels(): string[] {
-    const panels = this._panels(this.hass.panels);
+    const panels = this._panelList(this._panels);
     const defaultPanel = getDefaultPanelUrlPath(
-      this.hass.userData,
-      this.hass.systemData,
-      this.hass.panels
+      this._config.userData,
+      this._config.systemData,
+      this._panels
     );
 
     const orderSet = new Set(this._order);
@@ -142,20 +182,20 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
       return html`<ha-alert alert-type="error">${this._error}</ha-alert>`;
     }
 
-    const panels = this._panels(this.hass.panels);
+    const panels = this._panelList(this._panels);
 
     const defaultPanel = getDefaultPanelUrlPath(
-      this.hass.userData,
-      this.hass.systemData,
-      this.hass.panels
+      this._config.userData,
+      this._config.systemData,
+      this._panels
     );
 
     const [beforeSpacer, afterSpacer] = computePanels(
-      this.hass.panels,
+      this._panels,
       defaultPanel,
       this._order,
       this._hidden,
-      this.hass.locale
+      this._i18n.locale
     );
 
     const hiddenPanels = this._computeHiddenPanels();
@@ -167,8 +207,8 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
     ].map<DisplayItem>((panel) => ({
       value: panel.url_path,
       label:
-        (getPanelTitle(this.hass.localize, panel) || panel.url_path) +
-        `${defaultPanel === panel.url_path ? ` (${this.hass.localize("ui.sidebar.default")})` : ""}`,
+        (getPanelTitle(this._i18n.localize, panel) || panel.url_path) +
+        `${defaultPanel === panel.url_path ? ` (${this._i18n.localize("ui.sidebar.default")})` : ""}`,
       icon: getPanelIcon(panel),
       iconPath: getPanelIconPath(panel),
       disableHiding: panel.url_path === defaultPanel,
@@ -189,7 +229,7 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
   }
 
   protected render() {
-    const dialogTitle = this.hass.localize("ui.sidebar.edit_sidebar");
+    const dialogTitle = this._i18n.localize("ui.sidebar.edit_sidebar");
 
     return html`
       <ha-dialog
@@ -197,7 +237,7 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
         header-title=${dialogTitle}
         header-subtitle=${
           !this._migrateToUserData
-            ? this.hass.localize("ui.sidebar.edit_subtitle")
+            ? this._i18n.localize("ui.sidebar.edit_subtitle")
             : ""
         }
         .preventScrimClose=${this.isDirtyState}
@@ -206,12 +246,12 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
         <ha-dropdown slot="headerActionItems" placement="bottom-end">
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
           <ha-dropdown-item @click=${this._resetToDefaults}>
             <ha-svg-icon slot="icon" .path=${mdiRestart}></ha-svg-icon>
-            ${this.hass.localize("ui.sidebar.reset_to_defaults")}
+            ${this._i18n.localize("ui.sidebar.reset_to_defaults")}
           </ha-dropdown-item>
         </ha-dropdown>
         <div class="content">${this._renderContent()}</div>
@@ -221,14 +261,14 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             .disabled=${!this._order || !this._hidden || !this.isDirtyState}
             @click=${this._save}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._i18n.localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -244,8 +284,8 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
 
   private _resetToDefaults = async () => {
     const confirmation = await showConfirmationDialog(this, {
-      text: this.hass.localize("ui.sidebar.reset_confirmation"),
-      confirmText: this.hass.localize("ui.common.reset"),
+      text: this._i18n.localize("ui.sidebar.reset_confirmation"),
+      confirmText: this._i18n.localize("ui.common.reset"),
     });
 
     if (!confirmation) {
@@ -255,7 +295,7 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
     this._order = [];
     this._hidden = [];
     try {
-      await saveFrontendUserData(this.hass.connection, "sidebar", {});
+      await saveFrontendUserData(this._connection.connection, "sidebar", {});
     } catch (err: any) {
       this._error = err.message || err;
     }
@@ -266,7 +306,7 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
     if (this._migrateToUserData) {
       const confirmation = await showConfirmationDialog(this, {
         destructive: true,
-        text: this.hass.localize("ui.sidebar.migrate_to_user_data"),
+        text: this._i18n.localize("ui.sidebar.migrate_to_user_data"),
       });
       if (!confirmation) {
         return;
@@ -274,7 +314,7 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
     }
 
     try {
-      await saveFrontendUserData(this.hass.connection, "sidebar", {
+      await saveFrontendUserData(this._connection.connection, "sidebar", {
         panelOrder: this._order!,
         hiddenPanels: this._hidden!,
       });

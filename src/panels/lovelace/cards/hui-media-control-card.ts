@@ -1,3 +1,4 @@
+import { ResizeController } from "@lit-labs/observers/resize-controller";
 import {
   mdiDotsVertical,
   mdiPlayBoxMultiple,
@@ -14,14 +15,12 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { stateActive } from "../../../common/entity/state_active";
 import { supportsFeature } from "../../../common/entity/supports-feature";
 import { extractColors } from "../../../common/image/extract_color";
 import { MediaProgressController } from "../../../common/controllers/media-progress-controller";
-import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-slider";
@@ -55,10 +54,8 @@ import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
-  HomeAssistantUI,
 } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import "../components/hui-marquee";
@@ -104,23 +101,26 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -139,6 +139,8 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
 
   @query("ha-slider") private _progressBar?: HaSlider;
 
+  @query("ha-card") private _card?: HTMLElement;
+
   @state() private _marqueeActive = false;
 
   private _progressController = new MediaProgressController(this, {
@@ -146,7 +148,12 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     getSlider: () => this._progressBar,
   });
 
-  private _resizeObserver?: ResizeObserver;
+  // Observe ha-card itself: it isn't rendered while the entity is missing, so
+  // it can appear after the first render.
+  private _resizeController = new ResizeController(this, {
+    target: null,
+    callback: () => this._measureCard(),
+  });
 
   public getCardSize(): number {
     return 3;
@@ -158,20 +165,6 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     }
 
     this._config = config;
-
-    this.updateComplete.then(() => this._measureCard());
-  }
-
-  public connectedCallback(): void {
-    super.connectedCallback();
-    this.updateComplete.then(() => this._attachObserver());
-  }
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect();
-    }
   }
 
   protected render() {
@@ -232,7 +225,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     const groupMembers = stateObj.attributes.group_members?.length;
 
     return html`
-      <ha-card>
+      <ha-card ${this._resizeController.target()}>
         <div
           class="background ${classMap({
             "no-image": hasNoImage,
@@ -419,12 +412,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  protected firstUpdated(): void {
-    this._attachObserver();
-    this._measureCard();
-  }
-
-  // Runs after @transform has refreshed _stateObj for a new config, which
+  // Runs after the consume transform has refreshed _stateObj for a new config, which
   // happens after willUpdate.
   protected update(changedProps: PropertyValues): void {
     if (
@@ -518,7 +506,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
   }
 
   private _measureCard() {
-    const card = this.shadowRoot!.querySelector("ha-card");
+    const card = this._card;
 
     if (!card) {
       return;
@@ -526,20 +514,6 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     this._narrow = card.offsetWidth < 350;
     this._veryNarrow = card.offsetWidth < 300;
     this._cardHeight = card.offsetHeight;
-  }
-
-  private async _attachObserver(): Promise<void> {
-    if (!this._resizeObserver) {
-      this._resizeObserver = new ResizeObserver(
-        debounce(() => this._measureCard(), 250, false)
-      );
-    }
-    const card = this.shadowRoot!.querySelector("ha-card");
-    // If we show an error or warning there is no ha-card
-    if (!card) {
-      return;
-    }
-    this._resizeObserver.observe(card);
   }
 
   private _handleMoreInfo(): void {
@@ -554,7 +528,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
       entityId: this._config!.entity,
       mediaPickedCallback: (pickedMedia: MediaPickedEvent) =>
         mediaPlayerPlayMedia(
-          this._api,
+          this._api.callService,
           this._config!.entity,
           pickedMedia.item.media_content_id,
           pickedMedia.item.media_content_type
@@ -570,7 +544,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
 
   private _handleClick(e: MouseEvent): void {
     handleMediaControlClick(
-      this._api,
+      this._api.callService,
       this._stateObj!,
       (e.currentTarget as HTMLElement).getAttribute("action")!
     );

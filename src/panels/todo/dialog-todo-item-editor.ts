@@ -1,10 +1,14 @@
 import { TZDate } from "@date-fns/tz";
+import type { ContextType } from "@lit/context";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { formatShortDateTimeWithConditionalYear } from "../../common/datetime/format_date_time";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
+import { consume } from "../../common/decorators/consume";
+import { consumeEntityState } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomTargetEvent } from "../../common/dom/fire_event";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -21,6 +25,12 @@ import type { HaTextArea } from "../../components/ha-textarea";
 import "../../components/ha-time-input";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+  internationalizationContext,
+} from "../../data/context";
 import type { TodoItem } from "../../data/todo";
 import {
   TodoItemStatus,
@@ -32,7 +42,7 @@ import {
 import { showConfirmationDialog } from "../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../types";
+import type { HomeAssistantFormatters, ValueChangedEvent } from "../../types";
 import type { TodoItemEditDialogParams } from "./show-dialog-todo-item-editor";
 
 interface TodoItemFormState {
@@ -47,11 +57,36 @@ interface TodoItemFormState {
 class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _error?: string;
 
   @state() private _params?: TodoItemEditDialogParams;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_params", "entity"] })
+  private _stateObj?: HassEntityState;
 
   @state() private _summary = "";
 
@@ -69,20 +104,10 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
 
   @state() private _open = false;
 
-  // Dates are manipulated and displayed in the browser timezone
-  // which may be different from the Home Assistant timezone. When
-  // events are persisted, they are relative to the Home Assistant
-  // timezone, but floating without a timezone.
-  private _timeZone?: string;
-
   public showDialog(params: TodoItemEditDialogParams): void {
     this._error = undefined;
     this._params = params;
     this._open = true;
-    this._timeZone = resolveTimeZone(
-      this.hass.locale.time_zone,
-      this.hass.config.time_zone
-    );
     if (params.item) {
       const entry = params.item;
       this._checked = entry.status === TodoItemStatus.Completed;
@@ -101,6 +126,14 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
       this._due = undefined;
     }
     this._initDirtyTracking({ type: "deep" }, this._currentState());
+  }
+
+  // Dates are manipulated and displayed in the browser timezone
+  // which may be different from the Home Assistant timezone. When
+  // events are persisted, they are relative to the Home Assistant
+  // timezone, but floating without a timezone.
+  private get _timeZone(): string {
+    return resolveTimeZone(this._i18n.locale.time_zone, this._config.time_zone);
   }
 
   private _currentState(): TodoItemFormState {
@@ -138,11 +171,14 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
     const isCreate =
       this._params.item === undefined || !("uid" in this._params.item);
     const listName =
-      this._params.entity in this.hass.states
-        ? this.hass.formatEntityName(this.hass.states[this._params.entity])
+      this._stateObj && this._formatEntityName
+        ? this._formatEntityName(this._stateObj)
         : this._params.entity;
 
-    const { dueDate, dueTime } = this._getLocaleStrings(this._due);
+    const { dueDate, dueTime } = this._getLocaleStrings(
+      this._due,
+      this._timeZone
+    );
 
     const canUpdate = this._todoListSupportsFeature(
       TodoListEntityFeature.UPDATE_TODO_ITEM
@@ -151,7 +187,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           `ui.components.todo.item.${isCreate ? "add" : "edit"}`
         )}
         header-subtitle=${listName}
@@ -167,7 +203,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
 
           <div class="flex">
             <ha-checkbox
-              .accessibleLabel=${this.hass.localize(
+              .accessibleLabel=${this._i18n.localize(
                 "ui.components.todo.item.completed"
               )}
               .checked=${this._checked}
@@ -177,12 +213,12 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
             <ha-input
               class="summary"
               name="summary"
-              .label=${this.hass.localize("ui.components.todo.item.summary")}
+              .label=${this._i18n.localize("ui.components.todo.item.summary")}
               .value=${this._summary}
               required
               autofocus
               @input=${this._handleSummaryChanged}
-              .validationMessage=${this.hass.localize(
+              .validationMessage=${this._i18n.localize(
                 "ui.common.error_required"
               )}
               .disabled=${!canUpdate}
@@ -191,13 +227,13 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
           ${
             this._completedTime
               ? html`<div class="italic">
-                  ${this.hass.localize(
+                  ${this._i18n.localize(
                     "ui.components.todo.item.completed_time",
                     {
                       datetime: formatShortDateTimeWithConditionalYear(
                         this._completedTime,
-                        this.hass.locale,
-                        this.hass.config
+                        this._i18n.locale,
+                        this._config
                       ),
                     }
                   )}
@@ -211,10 +247,10 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
               ? html`<ha-textarea
                   class="description"
                   name="description"
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.components.todo.item.description"
                   )}
-                  .hint=${supportsMarkdownHelper(this.hass.localize)}
+                  .hint=${supportsMarkdownHelper(this._i18n.localize)}
                   .value=${this._description}
                   @input=${this._handleDescriptionChanged}
                   resize="auto"
@@ -231,12 +267,12 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
             )
               ? html`<div>
                   <span class="label"
-                    >${this.hass.localize("ui.components.todo.item.due")}:</span
+                    >${this._i18n.localize("ui.components.todo.item.due")}:</span
                   >
                   <div class="flex">
                     <ha-date-input
                       .value=${dueDate}
-                      .locale=${this.hass.locale}
+                      .locale=${this._i18n.locale}
                       .disabled=${!canUpdate}
                       @value-changed=${this._dueDateChanged}
                       can-clear
@@ -247,7 +283,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
                       )
                         ? html`<ha-time-input
                             .value=${dueTime}
-                            .locale=${this.hass.locale}
+                            .locale=${this._i18n.locale}
                             .disabled=${!canUpdate}
                             @value-changed=${this._dueTimeChanged}
                           ></ha-time-input>`
@@ -267,7 +303,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
                     @click=${this._createItem}
                     .disabled=${this._submitting || !this.isDirtyState}
                   >
-                    ${this.hass.localize("ui.components.todo.item.add")}
+                    ${this._i18n.localize("ui.components.todo.item.add")}
                   </ha-button>
                 `
               : html`
@@ -278,7 +314,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
                       !canUpdate || this._submitting || !this.isDirtyState
                     }
                   >
-                    ${this.hass.localize("ui.components.todo.item.save")}
+                    ${this._i18n.localize("ui.components.todo.item.save")}
                   </ha-button>
                   ${
                     this._todoListSupportsFeature(
@@ -292,7 +328,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
                             @click=${this._deleteItem}
                             .disabled=${this._submitting}
                           >
-                            ${this.hass.localize("ui.components.todo.item.delete")}
+                            ${this._i18n.localize("ui.components.todo.item.delete")}
                           </ha-button>
                         `
                       : ""
@@ -308,17 +344,18 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
     if (!this._params?.entity) {
       return false;
     }
-    const entityStateObj = this.hass!.states[this._params?.entity];
-    return entityStateObj && supportsFeature(entityStateObj, feature);
+    return !!this._stateObj && supportsFeature(this._stateObj, feature);
   }
 
-  private _getLocaleStrings = memoizeOne((due?: Date) => ({
-    dueDate: due ? this._formatDate(due) : undefined,
-    dueTime: due ? this._formatTime(due) : undefined,
-  }));
+  private _getLocaleStrings = memoizeOne(
+    (due: Date | undefined, timeZone: string) => ({
+      dueDate: due ? this._formatDate(due, timeZone) : undefined,
+      dueTime: due ? this._formatTime(due, timeZone) : undefined,
+    })
+  );
 
   // Formats a date in specified timezone, or defaulting to browser display timezone
-  private _formatDate(date: Date, timeZone: string = this._timeZone!): string {
+  private _formatDate(date: Date, timeZone: string = this._timeZone): string {
     const tzDate = new TZDate(date, timeZone);
     return tzDate.toISOString().split("T")[0]; // Get YYYY-MM-DD format
   }
@@ -326,7 +363,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
   // Formats a time in specified timezone, or defaulting to browser display timezone
   private _formatTime(
     date: Date,
-    timeZone: string = this._timeZone!
+    timeZone: string = this._timeZone
   ): string | undefined {
     if (!this._hasTime) return undefined;
     const tzDate = new TZDate(date, timeZone);
@@ -339,7 +376,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
     if (!dateStr.includes("T")) {
       return new Date(dateStr + "T00:00:00");
     }
-    const tzDate = new TZDate(dateStr, this._timeZone!);
+    const tzDate = new TZDate(dateStr, this._timeZone);
     return new Date(tzDate.getTime());
   }
 
@@ -379,7 +416,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
 
   private async _createItem() {
     if (!this._summary) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.components.todo.item.not_all_required_fields"
       );
       return;
@@ -387,7 +424,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
 
     this._submitting = true;
     try {
-      await createItem(this.hass!.callService, this._params!.entity, {
+      await createItem(this._api.callService, this._params!.entity, {
         summary: this._summary,
         description: this._description,
         due: this._due
@@ -407,7 +444,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
 
   private async _saveItem() {
     if (!this._summary) {
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.components.todo.item.not_all_required_fields"
       );
       return;
@@ -417,7 +454,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
     const entry = this._params!.item!;
 
     try {
-      await updateItem(this.hass!.callService, this._params!.entity, {
+      await updateItem(this._api.callService, this._params!.entity, {
         ...(entry as TodoItem),
         summary: this._summary,
         description:
@@ -456,13 +493,15 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
     this._submitting = true;
     const entry = this._params!.item!;
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.components.todo.item.confirm_delete.delete"
       ),
-      text: this.hass.localize("ui.components.todo.item.confirm_delete.prompt"),
+      text: this._i18n.localize(
+        "ui.components.todo.item.confirm_delete.prompt"
+      ),
       destructive: true,
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
     });
     if (!confirm) {
       // Cancel
@@ -470,7 +509,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
       return;
     }
     try {
-      await deleteItems(this.hass!.callService, this._params!.entity, [
+      await deleteItems(this._api.callService, this._params!.entity, [
         (entry as TodoItem).uid,
       ]);
     } catch (err: any) {

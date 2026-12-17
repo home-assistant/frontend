@@ -1,10 +1,11 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { dump } from "js-yaml";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-card";
 import "../../../../components/ha-code-editor";
-import type { HomeAssistant } from "../../../../types";
 
 const ENV_INSETS = [
   "safe-area-inset-top",
@@ -191,7 +192,9 @@ function collectViewportEnvironmentSnapshot(): ViewportEnvironmentSnapshot {
 
 @customElement("ha-debug-viewport-environment-card")
 export class HaDebugViewportEnvironmentCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _snapshot: ViewportEnvironmentSnapshot | undefined;
 
@@ -229,13 +232,13 @@ export class HaDebugViewportEnvironmentCard extends LitElement {
 
     return html`
       <ha-card
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.tools.tabs.debug.viewport_environment.title"
         )}
       >
         <div class="card-content">
           <p class="explanation">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.tools.tabs.debug.viewport_environment.description"
             )}
           </p>

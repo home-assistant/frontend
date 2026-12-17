@@ -1,7 +1,4 @@
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -10,7 +7,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -32,9 +28,10 @@ export class HuiButtonsBase extends LitElement {
   public configEntities?: EntitiesCardEntityConfig[];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState | undefined>>({
-    transformer: function (this: HuiButtonsBase, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiButtonsBase, states) {
       const next: Record<string, HassEntityState | undefined> = {};
       if (states) {
         for (const entityConf of this.configEntities || []) {
@@ -52,12 +49,10 @@ export class HuiButtonsBase extends LitElement {
   private _localize?: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 

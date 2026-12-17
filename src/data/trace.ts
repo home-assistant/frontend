@@ -170,12 +170,12 @@ interface TraceTypes {
 }
 
 export const loadTrace = <T extends keyof TraceTypes>(
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: T,
   item_id: string,
   run_id: string
 ): Promise<TraceTypes[T]["extended"]> =>
-  hass.callWS({
+  callWS({
     type: "trace/get",
     domain,
     item_id,
@@ -183,11 +183,11 @@ export const loadTrace = <T extends keyof TraceTypes>(
   });
 
 export const loadTraces = <T extends keyof TraceTypes>(
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: T,
   item_id: string
 ): Promise<TraceTypes[T]["short"][]> =>
-  hass.callWS({
+  callWS({
     type: "trace/list",
     domain,
     item_id,
@@ -208,11 +208,11 @@ export const getTraceUrl = ({ domain, item_id, run_id }: TraceId): string =>
 export type TraceContexts = Record<string, TraceId>;
 
 export const loadTraceContexts = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain?: string,
   item_id?: string
 ): Promise<TraceContexts> =>
-  hass.callWS({
+  callWS({
     type: "trace/contexts",
     domain,
     item_id,

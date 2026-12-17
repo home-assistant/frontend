@@ -1,6 +1,5 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import type { HomeAssistant } from "../types";
 import type { Calendar, CalendarEvent, CalendarEventApiData } from "./calendar";
 import {
   normalizeSubscriptionEventData,
@@ -60,7 +59,7 @@ export class CalendarEventsController implements ReactiveController {
    * awaiting `unsubscribeAll()` cannot outlive the host.
    */
   public subscribe(
-    hass: HomeAssistant,
+    connection: Connection,
     calendars: Calendar[],
     start: Date,
     end: Date
@@ -75,7 +74,7 @@ export class CalendarEventsController implements ReactiveController {
       const subscription: CalendarSubscription = {};
       this._subscriptions[calendar.entity_id] = subscription;
       subscription.unsub = subscribeCalendarEvents(
-        hass,
+        connection,
         calendar.entity_id,
         start,
         end,

@@ -8,12 +8,9 @@ const JS_CACHE: Record<string, Promise<unknown>> = {};
 
 const _loadLovelaceResource = (
   resource: LovelaceResource,
-  hass: HomeAssistant
+  hassUrl: HomeAssistant["hassUrl"]
 ): Promise<unknown> | undefined => {
-  const normalizedUrl = new URL(
-    resource.url,
-    hass.auth.data.hassUrl
-  ).toString();
+  const normalizedUrl = new URL(resource.url, hassUrl()).toString();
 
   const logLoadError = (err: unknown) => {
     // eslint-disable-next-line no-console
@@ -57,19 +54,19 @@ const _loadLovelaceResource = (
 
 export const loadLovelaceResources = (
   resources: NonNullable<LovelaceResource[]>,
-  hass: HomeAssistant
+  hassUrl: HomeAssistant["hassUrl"]
 ) => {
   resources.forEach((resource) => {
-    _loadLovelaceResource(resource, hass);
+    _loadLovelaceResource(resource, hassUrl);
   });
 };
 
 export const loadLovelaceResourcesAndWait = async (
   resources: NonNullable<LovelaceResource[]>,
-  hass: HomeAssistant
+  hassUrl: HomeAssistant["hassUrl"]
 ): Promise<void> => {
   const loadTasks = resources
-    .map((resource) => _loadLovelaceResource(resource, hass))
+    .map((resource) => _loadLovelaceResource(resource, hassUrl))
     .filter((task): task is Promise<unknown> => task !== undefined);
 
   await Promise.allSettled(loadTasks);

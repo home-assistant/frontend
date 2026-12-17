@@ -18,11 +18,13 @@ import {
   mdiTransitConnection,
   mdiUndo,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { UndoRedoController } from "../../../common/controllers/undo-redo-controller";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { goBack, navigate } from "../../../common/navigate";
 import { slugify } from "../../../common/string/slugify";
@@ -35,6 +37,7 @@ import "../../../components/ha-svg-icon";
 import "../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import { substituteBlueprint } from "../../../data/blueprint";
+import { servicesContext, statesContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import {
   type EntityRegistryEntry,
@@ -59,7 +62,6 @@ import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info
 import "../../../layouts/hass-subpage";
 import { KeyboardShortcutMixin } from "../../../mixins/keyboard-shortcut-mixin";
 import { PreventUnsavedMixin } from "../../../mixins/prevent-unsaved-mixin";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
 import { isMac } from "../../../util/is_mac";
 import { showEditorToast } from "../automation/editor-toast";
@@ -79,12 +81,16 @@ import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 import { renderCtrlOrCmd } from "../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-script-editor")
-export class HaScriptEditor extends SubscribeMixin(
-  AutomationScriptEditorMixin<ScriptConfig>(
-    PreventUnsavedMixin(KeyboardShortcutMixin(LitElement))
-  )
+export class HaScriptEditor extends AutomationScriptEditorMixin<ScriptConfig>(
+  PreventUnsavedMixin(KeyboardShortcutMixin(LitElement))
 ) {
   @property({ attribute: false }) public scriptId: string | null = null;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: servicesContext, subscribe: true })
+  private _services?: ContextType<typeof servicesContext>;
 
   @query("manual-script-editor")
   private _manualEditor?: HaManualScriptEditor;
@@ -136,11 +142,11 @@ export class HaScriptEditor extends SubscribeMixin(
     }
     return html`<ha-alert
       alert-type="warning"
-      .title=${this.hass.localize(
+      .title=${this.i18n.localize(
         "ui.panel.config.script.editor.deprecated_migrated.title"
       )}
     >
-      ${this.hass.localize(
+      ${this.i18n.localize(
         "ui.panel.config.script.editor.deprecated_migrated.description"
       )}
       <ha-button
@@ -151,7 +157,7 @@ export class HaScriptEditor extends SubscribeMixin(
         .disabled=${this.saving}
         @click=${this._handleSaveScript}
       >
-        ${this.hass.localize("ui.common.save")}
+        ${this.i18n.localize("ui.common.save")}
       </ha-button>
     </ha-alert>`;
   }
@@ -161,29 +167,26 @@ export class HaScriptEditor extends SubscribeMixin(
       return this.renderLoading();
     }
 
-    const stateObj = this.currentEntityId
-      ? this.hass.states[this.currentEntityId]
-      : undefined;
+    const stateObj = this.currentStateObj;
 
     const useBlueprint = "use_blueprint" in this.config;
-    const shortcutIcon = renderCtrlOrCmd(this.hass.localize);
+    const shortcutIcon = renderCtrlOrCmd(this.i18n.localize);
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         .backCallback=${this.backTapped}
         .header=${
           this.config.alias ||
-          this.hass.localize("ui.panel.config.script.editor.default_name")
+          this.i18n.localize("ui.panel.config.script.editor.default_name")
         }
       >
         ${
           this.mode === "gui" && !this.narrow
             ? html`<ha-icon-button
                   slot="toolbar-icon"
-                  .label=${this.hass.localize("ui.common.undo")}
+                  .label=${this.i18n.localize("ui.common.undo")}
                   .path=${mdiUndo}
                   @click=${this._undo}
                   .disabled=${!this._undoRedoController.canUndo}
@@ -191,7 +194,7 @@ export class HaScriptEditor extends SubscribeMixin(
                 >
                 </ha-icon-button>
                 <ha-tooltip placement="bottom" for="button-undo">
-                  ${this.hass.localize("ui.common.undo")}
+                  ${this.i18n.localize("ui.common.undo")}
                   <span class="shortcut">
                     (<span>${shortcutIcon}</span>
                     <span>+</span>
@@ -200,7 +203,7 @@ export class HaScriptEditor extends SubscribeMixin(
                 </ha-tooltip>
                 <ha-icon-button
                   slot="toolbar-icon"
-                  .label=${this.hass.localize("ui.common.redo")}
+                  .label=${this.i18n.localize("ui.common.redo")}
                   .path=${mdiRedo}
                   @click=${this._redo}
                   .disabled=${!this._undoRedoController.canRedo}
@@ -208,7 +211,7 @@ export class HaScriptEditor extends SubscribeMixin(
                 >
                 </ha-icon-button>
                 <ha-tooltip placement="bottom" for="button-redo">
-                  ${this.hass.localize("ui.common.redo")}
+                  ${this.i18n.localize("ui.common.redo")}
                   <span class="shortcut"
                     >(
                     ${
@@ -234,7 +237,7 @@ export class HaScriptEditor extends SubscribeMixin(
                   @click=${this._showTrace}
                   slot="toolbar-icon"
                 >
-                  ${this.hass.localize(
+                  ${this.i18n.localize(
                     "ui.panel.config.script.editor.show_trace"
                   )}
                 </ha-button>
@@ -247,7 +250,7 @@ export class HaScriptEditor extends SubscribeMixin(
         >
           <ha-icon-button
             slot="trigger"
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this.i18n.localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
 
@@ -257,21 +260,21 @@ export class HaScriptEditor extends SubscribeMixin(
                     value="undo"
                     .disabled=${!this._undoRedoController.canUndo}
                   >
-                    ${this.hass.localize("ui.common.undo")}
+                    ${this.i18n.localize("ui.common.undo")}
                     <ha-svg-icon slot="icon" .path=${mdiUndo}></ha-svg-icon>
                   </ha-dropdown-item>
                   <ha-dropdown-item
                     value="redo"
                     .disabled=${!this._undoRedoController.canRedo}
                   >
-                    ${this.hass.localize("ui.common.redo")}
+                    ${this.i18n.localize("ui.common.redo")}
                     <ha-svg-icon slot="icon" .path=${mdiRedo}></ha-svg-icon>
                   </ha-dropdown-item>`
               : nothing
           }
 
           <ha-dropdown-item .disabled=${!this.scriptId} value="info">
-            ${this.hass.localize("ui.panel.config.script.editor.show_info")}
+            ${this.i18n.localize("ui.panel.config.script.editor.show_info")}
             <ha-svg-icon
               slot="icon"
               .path=${mdiInformationOutline}
@@ -279,28 +282,28 @@ export class HaScriptEditor extends SubscribeMixin(
           </ha-dropdown-item>
 
           <ha-dropdown-item .disabled=${!stateObj} value="settings">
-            ${this.hass.localize(
+            ${this.i18n.localize(
               "ui.panel.config.automation.picker.show_settings"
             )}
             <ha-svg-icon slot="icon" .path=${mdiCog}></ha-svg-icon>
           </ha-dropdown-item>
 
           <ha-dropdown-item .disabled=${!stateObj} value="category">
-            ${this.hass.localize(
+            ${this.i18n.localize(
               `ui.panel.config.scene.picker.${this.registryEntry?.categories?.script ? "edit_category" : "assign_category"}`
             )}
             <ha-svg-icon slot="icon" .path=${mdiTag}></ha-svg-icon>
           </ha-dropdown-item>
 
           <ha-dropdown-item .disabled=${!this.scriptId} value="run">
-            ${this.hass.localize("ui.panel.config.script.picker.run_script")}
+            ${this.i18n.localize("ui.panel.config.script.picker.run_script")}
             <ha-svg-icon slot="icon" .path=${mdiPlay}></ha-svg-icon>
           </ha-dropdown-item>
 
           ${
             this.scriptId && this.narrow
               ? html`<ha-dropdown-item value="trace">
-                  ${this.hass.localize(
+                  ${this.i18n.localize(
                     "ui.panel.config.automation.editor.show_trace"
                   )}
                   <ha-svg-icon
@@ -317,7 +320,7 @@ export class HaScriptEditor extends SubscribeMixin(
                     .disabled=${this.readOnly || this.mode === "yaml"}
                     value="add_fields"
                   >
-                    ${this.hass.localize(
+                    ${this.i18n.localize(
                       "ui.panel.config.script.editor.field.add_fields"
                     )}
                     <ha-svg-icon
@@ -333,7 +336,7 @@ export class HaScriptEditor extends SubscribeMixin(
             value="rename"
             .disabled=${!this.scriptId || this.readOnly || this.mode === "yaml"}
           >
-            ${this.hass.localize("ui.panel.config.script.editor.rename")}
+            ${this.i18n.localize("ui.panel.config.script.editor.rename")}
             <ha-svg-icon slot="icon" .path=${mdiRenameBox}></ha-svg-icon>
           </ha-dropdown-item>
           ${
@@ -343,7 +346,7 @@ export class HaScriptEditor extends SubscribeMixin(
                     value="change_mode"
                     .disabled=${this.readOnly || this.mode === "yaml"}
                   >
-                    ${this.hass.localize(
+                    ${this.i18n.localize(
                       "ui.panel.config.script.editor.change_mode"
                     )}
                     <ha-svg-icon
@@ -361,7 +364,7 @@ export class HaScriptEditor extends SubscribeMixin(
             }
             value="duplicate"
           >
-            ${this.hass.localize(
+            ${this.i18n.localize(
               this.readOnly
                 ? "ui.panel.config.script.editor.migrate"
                 : "ui.panel.config.script.editor.duplicate"
@@ -379,7 +382,7 @@ export class HaScriptEditor extends SubscribeMixin(
                     value="take_control"
                     .disabled=${this.readOnly}
                   >
-                    ${this.hass.localize(
+                    ${this.i18n.localize(
                       "ui.panel.config.script.editor.take_control"
                     )}
                     <ha-svg-icon slot="icon" .path=${mdiFileEdit}></ha-svg-icon>
@@ -389,7 +392,7 @@ export class HaScriptEditor extends SubscribeMixin(
           }
 
           <ha-dropdown-item value="toggle_yaml_mode">
-            ${this.hass.localize(
+            ${this.i18n.localize(
               `ui.panel.config.automation.editor.edit_${this.mode === "gui" ? "yaml" : "ui"}`
             )}
             <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
@@ -402,7 +405,7 @@ export class HaScriptEditor extends SubscribeMixin(
             value="delete"
             .variant=${this.scriptId ? "danger" : "default"}
           >
-            ${this.hass.localize("ui.panel.config.script.picker.delete")}
+            ${this.i18n.localize("ui.panel.config.script.picker.delete")}
             <ha-svg-icon
               class=${classMap({ warning: Boolean(this.scriptId) })}
               slot="icon"
@@ -420,7 +423,6 @@ export class HaScriptEditor extends SubscribeMixin(
                       useBlueprint
                         ? html`
                             <blueprint-script-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .config=${this.config}
@@ -434,7 +436,6 @@ export class HaScriptEditor extends SubscribeMixin(
                           `
                         : html`
                             <manual-script-editor
-                              .hass=${this.hass}
                               .narrow=${this.narrow}
                               .isWide=${this.isWide}
                               .config=${this.config}
@@ -451,7 +452,7 @@ export class HaScriptEditor extends SubscribeMixin(
                                   stateObj?.state === UNAVAILABLE
                                     ? html`<ha-alert
                                         alert-type="error"
-                                        .title=${this.hass.localize(
+                                        .title=${this.i18n.localize(
                                           "ui.panel.config.script.editor.unavailable"
                                         )}
                                       >
@@ -465,7 +466,7 @@ export class HaScriptEditor extends SubscribeMixin(
                                 ${
                                   this.blueprintConfig
                                     ? html`<ha-alert alert-type="info">
-                                        ${this.hass.localize(
+                                        ${this.i18n.localize(
                                           "ui.panel.config.script.editor.confirm_take_control"
                                         )}
                                         <div
@@ -475,14 +476,14 @@ export class HaScriptEditor extends SubscribeMixin(
                                           <ha-button
                                             appearance="plain"
                                             @click=${this.takeControlSave}
-                                            >${this.hass.localize(
+                                            >${this.i18n.localize(
                                               "ui.common.yes"
                                             )}</ha-button
                                           >
                                           <ha-button
                                             appearance="plain"
                                             @click=${this.revertBlueprint}
-                                            >${this.hass.localize(
+                                            >${this.i18n.localize(
                                               "ui.common.no"
                                             )}</ha-button
                                           >
@@ -492,7 +493,7 @@ export class HaScriptEditor extends SubscribeMixin(
                                       ? html`<ha-alert
                                           alert-type="warning"
                                           dismissable
-                                          >${this.hass.localize(
+                                          >${this.i18n.localize(
                                             "ui.panel.config.script.editor.read_only"
                                           )}
                                           <ha-button
@@ -500,7 +501,7 @@ export class HaScriptEditor extends SubscribeMixin(
                                             slot="action"
                                             @click=${this._duplicate}
                                           >
-                                            ${this.hass.localize(
+                                            ${this.i18n.localize(
                                               "ui.panel.config.script.editor.migrate"
                                             )}
                                           </ha-button>
@@ -535,7 +536,7 @@ export class HaScriptEditor extends SubscribeMixin(
                         slot="start"
                         .path=${mdiContentSave}
                       ></ha-svg-icon>
-                      ${this.hass.localize("ui.common.save")}
+                      ${this.i18n.localize("ui.common.save")}
                     </ha-button>`
                 : nothing
           }
@@ -562,7 +563,6 @@ export class HaScriptEditor extends SubscribeMixin(
       changedProps.has("scriptId") &&
       this.scriptId &&
       !this.entityId &&
-      this.hass &&
       // Only refresh config if we picked a new script. If same ID, don't fetch it.
       (!oldScript || oldScript !== this.scriptId)
     ) {
@@ -578,7 +578,7 @@ export class HaScriptEditor extends SubscribeMixin(
       this._setEntityId();
     }
 
-    if (changedProps.has("scriptId") && !this.scriptId && this.hass) {
+    if (changedProps.has("scriptId") && !this.scriptId) {
       const initData = getScriptEditorInitData();
       const baseConfig: Partial<ScriptConfig> = {};
       if (!initData || !("use_blueprint" in initData)) {
@@ -607,7 +607,7 @@ export class HaScriptEditor extends SubscribeMixin(
     }
 
     if (changedProps.has("entityId") && this.entityId) {
-      getScriptStateConfig(this.hass, this.entityId).then((c) => {
+      getScriptStateConfig(this.api.callWS, this.entityId).then((c) => {
         this.config = normalizeScriptConfig(c.config);
         this._initDirtyTracking(
           { type: "deep", compareKeyOrder: true },
@@ -642,16 +642,19 @@ export class HaScriptEditor extends SubscribeMixin(
   }
 
   private async _runScript() {
-    if (hasScriptFields(this.hass.services, this.currentEntityId!)) {
+    if (
+      this._services &&
+      hasScriptFields(this._services, this.currentEntityId!)
+    ) {
       showMoreInfoDialog(this, {
         entityId: this.currentEntityId!,
       });
       return;
     }
 
-    await triggerScript(this.hass, this.scriptId!);
+    await triggerScript(this.api.callService, this.scriptId!);
     showEditorToast(this, {
-      message: this.hass.localize("ui.notification_toast.triggered", {
+      message: this.i18n.localize("ui.notification_toast.triggered", {
         name: this.config!.alias,
       }),
     });
@@ -660,10 +663,10 @@ export class HaScriptEditor extends SubscribeMixin(
   private _editCategory() {
     if (!this.registryEntry) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this.i18n.localize(
           "ui.panel.config.scene.picker.no_category_support"
         ),
-        text: this.hass.localize(
+        text: this.i18n.localize(
           "ui.panel.config.scene.picker.no_category_entity_reg"
         ),
       });
@@ -688,7 +691,7 @@ export class HaScriptEditor extends SubscribeMixin(
 
   private _idIsUsed(id: string): boolean {
     return (
-      `script.${id}` in this.hass.states ||
+      (!!this._states && `script.${id}` in this._states) ||
       (this.entityRegistry?.some((ent) => ent.unique_id === id) ?? false)
     );
   }
@@ -788,12 +791,12 @@ export class HaScriptEditor extends SubscribeMixin(
         },
         entityRegistryUpdate: this.entityRegistryUpdate,
         entityRegistryEntry: this.registryEntry,
-        title: this.hass.localize(
+        title: this.i18n.localize(
           this.scriptId
             ? "ui.panel.config.script.editor.leave.unsaved_confirm_title"
             : "ui.panel.config.script.editor.leave.unsaved_new_title"
         ),
-        description: this.hass.localize(
+        description: this.i18n.localize(
           this.scriptId
             ? "ui.panel.config.script.editor.leave.unsaved_confirm_text"
             : "ui.panel.config.script.editor.leave.unsaved_new_text"
@@ -808,7 +811,7 @@ export class HaScriptEditor extends SubscribeMixin(
 
     try {
       const result = await substituteBlueprint(
-        this.hass,
+        this.api.callWS,
         "script",
         config.use_blueprint.path,
         config.use_blueprint.input || {}
@@ -834,10 +837,10 @@ export class HaScriptEditor extends SubscribeMixin(
   private async _duplicate() {
     const result = this.readOnly
       ? await showConfirmationDialog(this, {
-          title: this.hass.localize(
+          title: this.i18n.localize(
             "ui.panel.config.script.picker.migrate_script"
           ),
-          text: this.hass.localize(
+          text: this.i18n.localize(
             "ui.panel.config.script.picker.migrate_script_description"
           ),
         })
@@ -853,22 +856,22 @@ export class HaScriptEditor extends SubscribeMixin(
 
   private async _deleteConfirm() {
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this.i18n.localize(
         "ui.panel.config.script.editor.delete_confirm_title"
       ),
-      text: this.hass.localize(
+      text: this.i18n.localize(
         "ui.panel.config.script.editor.delete_confirm_text",
         { name: this.config?.alias }
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
+      confirmText: this.i18n.localize("ui.common.delete"),
       destructive: true,
-      dismissText: this.hass!.localize("ui.common.cancel"),
+      dismissText: this.i18n.localize("ui.common.cancel"),
       confirm: () => this._delete(),
     });
   }
 
   private async _delete() {
-    await deleteScript(this.hass, this.scriptId!);
+    await deleteScript(this.api.callApi, this.scriptId!);
     goBack(this.dashboardPath);
   }
 
@@ -954,7 +957,7 @@ export class HaScriptEditor extends SubscribeMixin(
     }
 
     try {
-      await this.hass!.callApi("POST", "config/script/config/" + id, config);
+      await this.api.callApi("POST", "config/script/config/" + id, config);
 
       if (this.entityRegistryUpdate !== undefined) {
         let entityId = this.currentEntityId;
@@ -990,7 +993,7 @@ export class HaScriptEditor extends SubscribeMixin(
         }
 
         if (entityId) {
-          await updateEntityRegistryEntry(this.hass.callWS, entityId, {
+          await updateEntityRegistryEntry(this.api.callWS, entityId, {
             categories: {
               script: this.entityRegistryUpdate.category || null,
             },

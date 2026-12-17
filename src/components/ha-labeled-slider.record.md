@@ -51,7 +51,7 @@ Built on `LitElement`. Renders `ha-slider` with an optional title, icon and help
 
 **Variants** `[review]`
 
-- `variant.1` Mismatch: `labeled` is passed to `ha-slider` as `labeled`, which the Web Awesome slider doesn't have, so it has no effect.
+- `variant.1` The slider shows its value tooltip, from `ha-slider`. There's no `labeled` property.
 - `variant.2` Mismatch: `extra` is declared as a property but the code never reads it. The `extra` slot is always rendered.
 
 **States** `[review]`
@@ -87,7 +87,7 @@ Built on `LitElement`. Renders `ha-slider` with an optional title, icon and help
 
 `[review]`
 
-A `LitElement` that renders `ha-slider` and passes min, max, step, labeled, disabled and value to it.
+A `LitElement` that renders `ha-slider` and passes min, max, step, disabled and value to it.
 
 ## 4. Usage
 
@@ -95,5 +95,6 @@ A `LitElement` that renders `ha-slider` and passes min, max, step, labeled, disa
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision          | Reason                                                                                       | By          |
+| ---------- | ----------------- | -------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | `labeled` removed | `ha-slider` already shows the tooltip by default, so `labeled` did nothing. Agreed on Slack. | bramkragten |

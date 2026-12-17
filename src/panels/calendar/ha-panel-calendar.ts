@@ -1,13 +1,19 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import { mdiChevronDown, mdiPlus, mdiRefresh } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { arrayWith, arrayWithout } from "../../common/array/array-with";
+import { QueryParamsController } from "../../common/controllers/query-params-controller";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
+import { calendarQueryParamConfig } from "../../common/url/calendar-query-params";
+import { decodeQueryParams } from "../../common/url/query-params";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
@@ -24,27 +30,61 @@ import type { HaListSelectable } from "../../components/list/ha-list-selectable"
 import type { Calendar } from "../../data/calendar";
 import { getCalendars } from "../../data/calendar";
 import { CalendarEventsController } from "../../data/calendar-events-controller";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  fullEntitiesContext,
+  statesContext,
+} from "../../data/context";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
-import { subscribeEntityRegistry } from "../../data/entity/entity_registry";
 import { fetchIntegrationManifest } from "../../data/integration";
 import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
 import { panelIsReady } from "../../layouts/panel-ready";
-import { SubscribeMixin } from "../../mixins/subscribe-mixin";
 import { haStyle } from "../../resources/styles";
-import type { CalendarViewChanged, HomeAssistant } from "../../types";
+import type {
+  CalendarViewChanged,
+  HomeAssistantApi,
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+} from "../../types";
 import "./ha-full-calendar";
+import { showCalendarEventEditDialog } from "./show-dialog-calendar-event-editor";
 
 @customElement("ha-panel-calendar")
-class PanelCalendar extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class PanelCalendar extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ type: Boolean, reflect: true }) public mobile = false;
 
   @state() private _calendars: Calendar[] = [];
 
-  @state() private _entityRegistry?: EntityRegistryEntry[];
+  @state()
+  @consume({ context: fullEntitiesContext, subscribe: true })
+  private _entityRegistry?: EntityRegistryEntry[];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => !!value?.user?.is_admin,
+  })
+  private _isAdmin!: boolean;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: HomeAssistantFormatters;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection?: HomeAssistantConnection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state()
   @storage({
@@ -58,6 +98,16 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
   private _end?: Date;
 
   private _events = new CalendarEventsController(this);
+
+  private _queryParams = new QueryParamsController(
+    this,
+    calendarQueryParamConfig,
+    {
+      enabled: () => true,
+      navigated: () => this._openEventDialogFromUrl(),
+      path: "/calendar",
+    }
+  );
 
   private _showPaneController = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width > 750,
@@ -74,6 +124,9 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
     );
     this._mql.addEventListener("change", this._setIsMobile);
     this.mobile = this._mql.matches;
+    if (this.hasUpdated) {
+      this._subscribeCalendarEvents(this._selectedCalendars);
+    }
   }
 
   public disconnectedCallback() {
@@ -86,24 +139,46 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
     this.mobile = ev.matches;
   };
 
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeEntityRegistry(this.hass.connection!, (entities) => {
-        this._entityRegistry = entities;
-        // Refresh calendars when entity registry updates (includes color changes)
-        this._calendars = getCalendars(this.hass, this, this._entityRegistry);
-        if (!this._initialReady) {
-          this._initialReady = true;
-          panelIsReady(this);
-        }
-        // Resubscribe events if view dates are available (handles both initial load and color updates)
-        if (this._start && this._end) {
-          this._events.unsubscribeAll().then(() => {
-            this._subscribeCalendarEvents(this._selectedCalendars);
-          });
-        }
-      }),
-    ];
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    // Refresh calendars when entity registry updates (includes color changes)
+    if (changedProps.has("_entityRegistry")) {
+      this._calendars = this._computeCalendars();
+    }
+  }
+
+  protected firstUpdated(changedProps: PropertyValues<this>) {
+    super.firstUpdated(changedProps);
+    this._openEventDialogFromUrl();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (!changedProps.has("_entityRegistry") || !this._entityRegistry) {
+      return;
+    }
+    if (!this._initialReady) {
+      this._initialReady = true;
+      panelIsReady(this);
+    }
+    // Resubscribe events if view dates are available (handles both initial load and color updates)
+    if (this._start && this._end) {
+      this._events.unsubscribeAll().then(() => {
+        this._subscribeCalendarEvents(this._selectedCalendars);
+      });
+    }
+  }
+
+  private _computeCalendars(): Calendar[] {
+    if (!this._entityRegistry || !this._states || !this._formatters) {
+      return [];
+    }
+    return getCalendars(
+      this._states,
+      this._formatters.formatEntityName,
+      this,
+      this._entityRegistry
+    );
   }
 
   protected render(): TemplateResult {
@@ -111,7 +186,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
       return html`
         <ha-two-pane-top-app-bar-fixed .narrow=${this.narrow}>
           <div slot="title">
-            ${this.hass.localize("ui.components.calendar.my_calendars")}
+            ${this._localize("ui.components.calendar.my_calendars")}
           </div>
           <div class="loading">
             <ha-spinner></ha-spinner>
@@ -148,19 +223,19 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           !showPane
             ? html`<ha-dropdown slot="title">
                 <ha-button slot="trigger">
-                  ${this.hass.localize("ui.components.calendar.my_calendars")}
+                  ${this._localize("ui.components.calendar.my_calendars")}
                   <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
                 </ha-button>
                 ${calendarItems}
                 ${
-                  this.hass.user?.is_admin
+                  this._isAdmin
                     ? html`<wa-divider></wa-divider>
                         <ha-dropdown-item @click=${this._addCalendar}>
                           <ha-svg-icon
                             .path=${mdiPlus}
                             slot="icon"
                           ></ha-svg-icon>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.components.calendar.create_calendar"
                           )}
                         </ha-dropdown-item>`
@@ -168,13 +243,13 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
                 }
               </ha-dropdown>`
             : html`<div slot="title">
-                ${this.hass.localize("ui.components.calendar.my_calendars")}
+                ${this._localize("ui.components.calendar.my_calendars")}
               </div>`
         }
         <ha-icon-button
           slot="actionItems"
           .path=${mdiRefresh}
-          .label=${this.hass.localize("ui.common.refresh")}
+          .label=${this._localize("ui.common.refresh")}
           @click=${this._handleRefresh}
         ></ha-icon-button>
         ${
@@ -182,7 +257,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
             ? html`<ha-list-selectable
                   slot="pane"
                   multi
-                  aria-label=${this.hass.localize(
+                  aria-label=${this._localize(
                     "ui.components.calendar.my_calendars"
                   )}
                   @ha-list-item-selected=${this._handleCalendarToggled}
@@ -209,7 +284,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
                   )}
                 </ha-list-selectable>
                 ${
-                  this.hass.user?.is_admin
+                  this._isAdmin
                     ? html`<ha-button
                         slot="pane-footer"
                         appearance="filled"
@@ -219,7 +294,7 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
                           slot="start"
                           .path=${mdiPlus}
                         ></ha-svg-icon>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.components.calendar.create_calendar"
                         )}
                       </ha-button>`
@@ -233,7 +308,6 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
           .calendars=${this._calendars}
           .narrow=${this.narrow}
           .initialView=${this.narrow ? "listWeek" : "dayGridMonth"}
-          .hass=${this.hass}
           .error=${this._computeError(this._events.errorCalendars)}
           @view-changed=${this._handleViewChanged}
         ></ha-full-calendar>
@@ -248,11 +322,21 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
   }
 
   private _subscribeCalendarEvents(calendars: Calendar[]): void {
-    if (!this._start || !this._end || calendars.length === 0) {
+    if (
+      !this._start ||
+      !this._end ||
+      !this._connection ||
+      calendars.length === 0
+    ) {
       return;
     }
 
-    this._events.subscribe(this.hass, calendars, this._start, this._end);
+    this._events.subscribe(
+      this._connection.connection,
+      calendars,
+      this._start,
+      this._end
+    );
   }
 
   private _requestSelected(ev: Event) {
@@ -298,14 +382,34 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
   private _addCalendar = async (): Promise<void> => {
     showConfigFlowDialog(this, {
       startFlowHandler: "local_calendar",
-      manifest: await fetchIntegrationManifest(this.hass, "local_calendar"),
+      manifest: await fetchIntegrationManifest(this._api, "local_calendar"),
       dialogClosedCallback: ({ flowFinished }) => {
         if (flowFinished) {
-          this._calendars = getCalendars(this.hass, this, this._entityRegistry);
+          this._calendars = this._computeCalendars();
         }
       },
     });
   };
+
+  private _openEventDialogFromUrl() {
+    const searchParams = this._queryParams.searchParams();
+    if (!searchParams) {
+      return;
+    }
+    const { add_event, entity_id } = decodeQueryParams(
+      searchParams,
+      calendarQueryParamConfig
+    );
+    if (!add_event) {
+      return;
+    }
+
+    this._queryParams.write({});
+    showCalendarEventEditDialog(this, {
+      calendarId: entity_id,
+      updated: () => this._handleRefresh(),
+    });
+  }
 
   private async _handleViewChanged(
     ev: HASSDomEvent<CalendarViewChanged>
@@ -326,14 +430,14 @@ class PanelCalendar extends SubscribeMixin(LitElement) {
       return undefined;
     }
     const nameList = error_entity_ids
-      .map((error_entity_id) =>
-        this.hass.states[error_entity_id]
-          ? this.hass.formatEntityName(this.hass.states[error_entity_id])
-          : error_entity_id
+      .map(
+        (error_entity_id) =>
+          this._calendars.find((cal) => cal.entity_id === error_entity_id)
+            ?.name ?? error_entity_id
       )
       .join(", ");
 
-    return `${this.hass.localize(
+    return `${this._localize(
       "ui.components.calendar.event_retrieval_error"
     )} ${nameList}`;
   }

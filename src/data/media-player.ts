@@ -505,24 +505,23 @@ export const cleanupMediaTitle = (title?: string): string | undefined => {
 
 /**
  * Set volume of a media player entity.
- * @param hass Home Assistant object
+ * @param callService Home Assistant callService function
  * @param entity_id entity ID of media player
  * @param volume_level number between 0..1
  * @returns
  */
 export const setMediaPlayerVolume = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   volume_level: number
-) =>
-  hass.callService("media_player", "volume_set", { entity_id, volume_level });
+) => callService("media_player", "volume_set", { entity_id, volume_level });
 
 export const handleMediaControlClick = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   stateObj: MediaPlayerEntity,
   action: string
 ) =>
-  hass!.callService(
+  callService(
     "media_player",
     action,
     action === "shuffle_set"
@@ -546,7 +545,7 @@ export const handleMediaControlClick = (
   );
 
 export const mediaPlayerPlayMedia = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   media_content_id: string,
   media_content_type: string,
@@ -563,7 +562,7 @@ export const mediaPlayerPlayMedia = (
   ) {
     extra.announce = true;
   }
-  return hass.callService("media_player", "play_media", {
+  return callService("media_player", "play_media", {
     entity_id,
     media_content_id,
     media_content_type,

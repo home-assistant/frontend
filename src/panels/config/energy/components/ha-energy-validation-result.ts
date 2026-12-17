@@ -1,15 +1,26 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
+import { configContext } from "../../../../data/context";
 import type { EnergyValidationIssue } from "../../../../data/energy";
-import { documentationUrl } from "../../../../util/documentation-url";
-import type { HomeAssistant } from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 
 @customElement("ha-energy-validation-result")
 class EnergyValidationMessage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public issues!: EnergyValidationIssue[];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
 
   public render() {
     if (this.issues.length === 0) {
@@ -21,24 +32,24 @@ class EnergyValidationMessage extends LitElement {
         <ha-alert
           alert-type="warning"
           .title=${
-            this.hass.localize(`component.energy.issues.${issue.type}.title`) ||
+            this._localize(`component.energy.issues.${issue.type}.title`) ||
             issue.type
           }
         >
-          ${this.hass.localize(
+          ${this._localize(
             `component.energy.issues.${issue.type}.description`,
             issue.translation_placeholders ?? undefined
           )}
           ${
             issue.type === "recorder_untracked"
               ? html`(<a
-                    href=${documentationUrl(
-                      this.hass,
+                    href=${documentationUrlForVersion(
+                      this._haVersion ?? "",
                       "/integrations/recorder#configure-filter"
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    >${this.hass.localize("ui.panel.config.common.learn_more")}</a
+                    >${this._localize("ui.panel.config.common.learn_more")}</a
                   >)`
               : ""
           }

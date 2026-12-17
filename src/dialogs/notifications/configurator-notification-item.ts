@@ -1,33 +1,41 @@
+import type { ContextType } from "@lit/context";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
+import { formattersContext } from "../../data/context";
 import { domainToName } from "../../data/integration";
 import type { PersitentNotificationEntity } from "../../data/persistent_notification";
-import type { HomeAssistant } from "../../types";
 import "../../components/ha-button";
 import "./notification-item-template";
 
 @customElement("configurator-notification-item")
 export class HuiConfiguratorNotificationItem extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: ContextType<typeof formattersContext>;
 
   @property({ attribute: false })
   public notification?: PersitentNotificationEntity;
 
   protected render() {
-    if (!this.hass || !this.notification) {
+    if (!this.notification) {
       return nothing;
     }
 
     return html`
       <notification-item-template>
         <span slot="header">
-          ${domainToName(this.hass.localize, "configurator")}
+          ${domainToName(this._localize, "configurator")}
         </span>
 
         <div>
-          ${this.hass.localize("ui.notification_drawer.click_to_configure", {
-            entity: this.hass.formatEntityName(this.notification),
+          ${this._localize("ui.notification_drawer.click_to_configure", {
+            entity: this._formatters.formatEntityName(this.notification),
           })}
         </div>
 
@@ -36,7 +44,7 @@ export class HuiConfiguratorNotificationItem extends LitElement {
           slot="actions"
           @click=${this._handleClick}
         >
-          ${this.hass.formatEntityState(this.notification)}
+          ${this._formatters.formatEntityState(this.notification)}
         </ha-button>
       </notification-item-template>
     `;
