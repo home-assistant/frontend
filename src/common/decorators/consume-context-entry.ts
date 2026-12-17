@@ -114,6 +114,7 @@ class EntityStatesHubController<V> implements ReactiveController {
           this._unsub = undefined;
           this._ids = undefined;
           this._synced = false;
+          this._setValue(undefined);
         }
       },
       true
@@ -154,11 +155,17 @@ class EntityStatesHubController<V> implements ReactiveController {
   private _assign(): void {
     const host = this._host as unknown as Record<PropertyKey, unknown>;
     const previous = host[this._propertyKey] as V | undefined;
-    const next = this._select(this._hub!, this._ids, previous);
+    this._setValue(this._select(this._hub!, this._ids, previous));
+  }
+
+  private _setValue(next: V | undefined): void {
+    const host = this._host as unknown as Record<PropertyKey, unknown>;
+    const previous = host[this._propertyKey] as V | undefined;
     if (next === previous) {
       return;
     }
     host[this._propertyKey] = next;
+    this._host.requestUpdate(this._propertyKey, previous);
   }
 }
 

@@ -500,7 +500,9 @@ export const provideHass = (
     socket: {
       readyState: WebSocket.OPEN,
     },
-    haVersion: "2026.12.0",
+    // Must be >= 2022.4.0 so getEntityStatesStore uses subscribe_entities
+    // instead of falling back to unmocked get_states.
+    haVersion: `${new Date().getFullYear()}.${new Date().getMonth() + 1}.0`,
   } as any;
 
   const hassObj: MockHomeAssistant = {
@@ -776,11 +778,10 @@ export const provideHass = (
     if (!entityStateSubscribers.size) {
       return;
     }
-    const storeStates = getEntityStatesStore(mockConnection).states;
     let a: Record<string, ReturnType<typeof toCompressedState>> | undefined;
     let r: string[] | undefined;
     for (const [id, next] of Object.entries(nextStates)) {
-      if (next && syncedStates[id] !== next && storeStates.get(id) !== next) {
+      if (next && syncedStates[id] !== next) {
         (a ??= {})[id] = toCompressedState(next);
       }
     }

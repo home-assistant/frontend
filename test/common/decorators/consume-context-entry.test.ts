@@ -4,9 +4,6 @@ import { html, LitElement } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import type {
-  EntityStatesChange,
-  EntityStatesListener,
-  EntityStatesStore,
   HassEntityState,
   HassEntityStates,
 } from "home-assistant-js-websocket";
@@ -27,6 +24,7 @@ import {
 import type { EntityRegistryDisplayEntry } from "../../../src/data/entity/entity_registry";
 import type { HomeAssistantInternationalization } from "../../../src/types";
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
+import { createMockEntityStatesStore } from "../../state/mock-entity-states-store";
 
 const makeEntity = (entityId: string, stateValue: string): HassEntityState =>
   ({
@@ -50,56 +48,10 @@ const makeRegistryEntry = (
 const makeI18n = (localize: LocalizeFunc): HomeAssistantInternationalization =>
   ({ localize }) as HomeAssistantInternationalization;
 
-const createMockStore = (initial?: HassEntityStates) => {
-  const states = new Map<string, HassEntityState>();
-  const listeners = new Set<EntityStatesListener>();
-  const store = {
-    states,
-    ready: false,
-    subscribe: (listener: EntityStatesListener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    emit(change: EntityStatesChange) {
-      listeners.forEach((l) => l(states, change));
-    },
-    sync(record: HassEntityStates) {
-      if (!store.ready) {
-        Object.entries(record).forEach(([id, s]) => states.set(id, s));
-        store.ready = true;
-        store.emit({ replace: true, changed: new Map() });
-        return;
-      }
-      const changed = new Map<string, HassEntityState | undefined>();
-      for (const [id, next] of Object.entries(record)) {
-        const prev = states.get(id);
-        if (prev !== next) {
-          changed.set(id, prev);
-          states.set(id, next);
-        }
-      }
-      for (const [id, prev] of states) {
-        if (!Object.prototype.hasOwnProperty.call(record, id)) {
-          changed.set(id, prev);
-          states.delete(id);
-        }
-      }
-      if (changed.size > 0) {
-        store.emit({ replace: false, changed });
-      }
-    },
-  };
-  if (initial) {
-    store.sync(initial);
-  }
-  return store satisfies EntityStatesStore;
-};
-
 declare global {
   interface HTMLElementTagNameMap {
     "test-consume-entity-state": TestConsumeEntityState;
+    "test-consume-entity-state-no-state": TestConsumeEntityStateNoState;
     "test-consume-entity-states": TestConsumeEntityStates;
     "test-consume-states": TestConsumeStates;
     "test-consume-registry-entry": TestConsumeRegistryEntry;
@@ -128,6 +80,18 @@ class TestConsumeEntityState extends RenderCounter {
   @property({ attribute: false }) public entityId = "light.kitchen";
 
   @state()
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  public stateObj?: HassEntityState;
+
+  protected render() {
+    return html`${this.stateObj?.state ?? "none"}`;
+  }
+}
+
+@customElement("test-consume-entity-state-no-state")
+class TestConsumeEntityStateNoState extends RenderCounter {
+  @property({ attribute: false }) public entityId = "light.kitchen";
+
   @consumeEntityState({ entityIdPath: ["entityId"] })
   public stateObj?: HassEntityState;
 
@@ -240,10 +204,10 @@ const mountHub = async <T extends LitElement>(
   states?: HassEntityStates
 ): Promise<{
   el: T;
-  store: ReturnType<typeof createMockStore>;
+  store: ReturnType<typeof createMockEntityStatesStore>;
   hub: EntityStatesHub;
 }> => {
-  const store = createMockStore(states);
+  const store = createMockEntityStatesStore(states);
   const hub = new EntityStatesHub(store);
   const { el } = await mount<T>(tag, entityStatesHubContext, hub);
   return { el, store, hub };
@@ -327,6 +291,20 @@ describe("consumeEntityState", () => {
     expect(el.stateObj).toBeUndefined();
     expect(el.renderCount).toBe(2);
   });
+
+  it("re-renders when the watched entity changes even without @state()", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityStateNoState>(
+      "test-consume-entity-state-no-state",
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
+    expect(el.stateObj?.state).toBe("on");
+    expect(el.renderCount).toBe(1);
+
+    store.sync({ "light.kitchen": makeEntity("light.kitchen", "off") });
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("off");
+    expect(el.renderCount).toBe(2);
+  });
 });
 
 describe("hub consumer lifecycle", () => {
@@ -368,19 +346,23 @@ describe("hub consumer lifecycle", () => {
     );
     expect(el.stateObj).toBeUndefined();
 
-    const store1 = createMockStore({
+    const store1 = createMockEntityStatesStore({
       "light.kitchen": makeEntity("light.kitchen", "on"),
     });
     provider.setValue(new EntityStatesHub(store1));
     await el.updateComplete;
     expect(el.stateObj?.state).toBe("on");
 
-    const store2 = createMockStore({
+    const store2 = createMockEntityStatesStore({
       "light.kitchen": makeEntity("light.kitchen", "off"),
     });
     provider.setValue(new EntityStatesHub(store2));
     await el.updateComplete;
     expect(el.stateObj?.state).toBe("off");
+
+    provider.setValue(undefined as unknown as EntityStatesHub);
+    await el.updateComplete;
+    expect(el.stateObj).toBeUndefined();
   });
 });
 

@@ -100,7 +100,8 @@ const galleryLocalize = (key: string) =>
   )[key] ?? key;
 
 const galleryConnection = {
-  haVersion: "2026.12.0",
+  // Must be >= 2022.4.0 so getEntityStatesStore uses subscribe_entities.
+  haVersion: `${new Date().getFullYear()}.${new Date().getMonth() + 1}.0`,
   addEventListener() {
     // no-op
   },
