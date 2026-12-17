@@ -31,8 +31,8 @@ export const saveCoreConfig = (
     ...values,
   });
 
-export const detectCoreConfig = (hass: HomeAssistant) =>
-  hass.callWS<Partial<ConfigUpdateValues>>({
+export const detectCoreConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<Partial<ConfigUpdateValues>>({
     type: "config/core/detect",
   });
 

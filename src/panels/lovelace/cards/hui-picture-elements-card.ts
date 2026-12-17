@@ -5,7 +5,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
@@ -17,7 +16,7 @@ import type {
   ActionHandlerResolution,
 } from "../../../data/lovelace/action_handler";
 import type { Themes } from "../../../data/ws-themes";
-import type { HomeAssistant, HomeAssistantUI } from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import type { LovelaceElement, LovelaceElementConfig } from "../elements/types";
@@ -127,9 +126,10 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
   private _imageEntity?: HassEntityState;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 

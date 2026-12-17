@@ -7,7 +7,6 @@ import { keyed } from "lit/directives/keyed";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import "../../components/ha-button";
 import type { ConfigEntry, ConfigEntryUpdate } from "../../data/config_entries";
 import { subscribeConfigEntries } from "../../data/config_entries";
@@ -19,12 +18,7 @@ import {
 } from "../../data/context";
 import "../../layouts/hass-error-screen";
 import "../../layouts/hass-loading-screen";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantInternationalization,
-  Route,
-} from "../../types";
+import type { HomeAssistantInternationalization, Route } from "../../types";
 import { MarketplaceDispatchEvent } from "../../data/marketplace/common";
 import type {
   MarketplaceData,
@@ -70,17 +64,19 @@ class HaPanelMarketplace extends LitElement {
   // The panel is registered on every install, the integration is not. The
   // subscriptions wait for it to show up.
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (hassConfig) =>
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (hassConfig) =>
       isComponentLoaded(hassConfig?.config, "marketplace"),
   })
   private _isLoaded?: boolean;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (connection) => connection?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (connection) => connection?.connection,
   })
   private _connection?: Connection;
 

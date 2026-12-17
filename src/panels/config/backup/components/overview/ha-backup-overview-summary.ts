@@ -11,7 +11,6 @@ import {
 } from "../../../../../common/datetime/format_date";
 import { relativeTime } from "../../../../../common/datetime/relative_time";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeKeys } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -43,9 +42,10 @@ class HaBackupOverviewBackups extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HomeAssistantConfig["config"];
 

@@ -2,12 +2,10 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import { configContext } from "../../../../data/context";
 import type { EnergyValidationIssue } from "../../../../data/energy";
-import type { HomeAssistantConfig } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 
 @customElement("ha-energy-validation-result")
@@ -17,9 +15,10 @@ class EnergyValidationMessage extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

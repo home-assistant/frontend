@@ -5,7 +5,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/animation/ha-fade-in";
@@ -13,7 +12,6 @@ import "../../../components/ha-card";
 import "../../../components/ha-spinner";
 import { configContext } from "../../../data/context";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
-import type { HomeAssistantConfig } from "../../../types";
 import type { LovelaceCard } from "../types";
 
 @customElement("hui-starting-card")
@@ -23,9 +21,10 @@ export class HuiStartingCard extends LitElement implements LovelaceCard {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 

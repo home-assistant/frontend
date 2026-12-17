@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../../common/string/compare";
@@ -53,9 +52,10 @@ class ZHADeviceCard extends LitElement {
   private _entities?: EntityRegistryEntry[];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: ZHADeviceCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: ZHADeviceCard, states) {
       const picked: HassEntityStates = {};
       const deviceId = this.device?.device_reg_id;
       if (states && deviceId) {
@@ -76,12 +76,10 @@ class ZHADeviceCard extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

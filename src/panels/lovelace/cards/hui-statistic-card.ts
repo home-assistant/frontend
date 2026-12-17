@@ -1,10 +1,14 @@
 import type {
+  Connection,
+  HassConfig,
   HassEntityState,
+  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -15,6 +19,16 @@ import {
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-state-icon";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  entitiesContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
 import {
   getEnergyDataCollection,
   validateEnergyCollectionKey,
@@ -27,10 +41,15 @@ import {
   getStatisticMetadata,
   isExternalStatistic,
 } from "../../../data/recorder";
-import type { HomeAssistant } from "../../../types";
+import type { FrontendLocaleData } from "../../../data/translation";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+  HomeAssistantUI,
+} from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
 import { findEntities } from "../common/find-entities";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createHeaderFooterElement } from "../create-element/create-header-footer-element";
 import type {
   LovelaceCard,
@@ -39,13 +58,30 @@ import type {
   LovelaceHeaderFooter,
 } from "../types";
 import type { HuiErrorCard } from "./hui-error-card";
-import type { EntityCardConfig, StatisticCardConfig } from "./types";
+import type { StatisticCardConfig } from "./types";
 
 /* @deprecated */
 export const PERIOD_ENERGY = "energy_date_selection";
 export const STATISTIC_CARD_DEFAULT_PERIOD = {
   calendar: { period: "month" },
 };
+
+const EMPTY_STATE_OBJ = {
+  state: "unavailable",
+  attributes: {
+    friendly_name: "",
+  },
+  entity_id: "___.empty",
+  context: {
+    id: "",
+    parent_id: null,
+    user_id: null,
+  },
+  last_changed: "",
+  last_updated: "",
+} satisfies HassEntityState;
+
+type StatisticCardUI = Pick<HomeAssistantUI, "themes" | "panelUrl">;
 
 @customElement("hui-statistic-card")
 export class HuiStatisticCard extends LitElement implements LovelaceCard {
@@ -76,9 +112,87 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (this._footerElement && "hass" in this._footerElement) {
+      this._footerElement.hass = hass;
+    }
+  }
 
   @state() private _config?: StatisticCardConfig;
+
+  private _states?: HassEntityStates;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiStatisticCard, states) {
+      this._states = states;
+      const entityId = this._config?.entity;
+      return entityId ? states?.[entityId] : undefined;
+    },
+    watch: ["_config"],
+  })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
+  })
+  private _locale?: FrontendLocaleData;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: HuiStatisticCard, { themes, panelUrl }) {
+      const ui = this._ui;
+      return ui?.themes === themes && ui.panelUrl === panelUrl
+        ? ui
+        : { themes, panelUrl };
+    },
+  })
+  private _ui?: StatisticCardUI;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
+
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
 
   @state() private _value?: number | null;
 
@@ -112,34 +226,44 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   }
 
   private _subscribeEnergy() {
-    if (!this._energySub) {
-      this._energySub = getEnergyDataCollection(this.hass!.connection, {
-        callWS: this.hass!.callWS,
-        entities: this.hass!.entities,
-        states: this.hass!.states,
-        locale: this.hass!.locale,
-        config: this.hass!.config,
-        panelUrl: this.hass!.panelUrl,
-        key: this._config?.collection_key,
-      }).subscribe((data) => {
-        this._energyStart = data.start;
-        // Energy selection defines a "day" as:
-        //   start: 00:00:00.000
-        //   end:   23:59:59.999
-        // this is fine for recorder/statistics_during_period, which returns a
-        // full 24 hour dataset for this start/end pair.
-        // recorder/statistic_during_period however expects a full day to be
-        // 00:00:00 to 00:00:00 and in some cases will only use 23 hours worth
-        // of data if the end is before midnight.
-        let end = data.end;
-        if (end && end.getMilliseconds() === 999) {
-          end = new Date(end);
-          end.setMilliseconds(1000);
-        }
-        this._energyEnd = end;
-        this._fetchStatistic();
-      });
+    if (
+      this._energySub ||
+      !this.isConnected ||
+      !this._connection ||
+      !this._api ||
+      !this._entities ||
+      !this._states ||
+      !this._locale ||
+      !this._hassConfig
+    ) {
+      return;
     }
+    this._energySub = getEnergyDataCollection(this._connection, {
+      callWS: this._api.callWS,
+      entities: this._entities,
+      states: this._states,
+      locale: this._locale,
+      config: this._hassConfig,
+      panelUrl: this._ui?.panelUrl ?? "",
+      key: this._config?.collection_key,
+    }).subscribe((data) => {
+      this._energyStart = data.start;
+      // Energy selection defines a "day" as:
+      //   start: 00:00:00.000
+      //   end:   23:59:59.999
+      // this is fine for recorder/statistics_during_period, which returns a
+      // full 24 hour dataset for this start/end pair.
+      // recorder/statistic_during_period however expects a full day to be
+      // 00:00:00 to 00:00:00 and in some cases will only use 23 hours worth
+      // of data if the end is before midnight.
+      let end = data.end;
+      if (end && end.getMilliseconds() === 999) {
+        end = new Date(end);
+        end.setMilliseconds(1000);
+      }
+      this._energyEnd = end;
+      this._fetchStatistic();
+    });
   }
 
   private _unsubscribeEnergy() {
@@ -186,7 +310,10 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     if (this._config.footer) {
       const footerElement = createHeaderFooterElement(this._config.footer);
       // A lazy loaded footer has no `hass` accessor before it is upgraded,
-      // so the forwarding in `shouldUpdate` skips it until then
+      // so the forwarding skips it until then
+      if (this.hass && "hass" in footerElement) {
+        footerElement.hass = this.hass;
+      }
       footerElement.addEventListener(
         "ll-upgrade",
         () => {
@@ -212,7 +339,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._locale || !this._formatEntityName) {
       return nothing;
     }
 
@@ -220,14 +347,15 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
       return html` <ha-alert alert-type="error">${this._error}</ha-alert> `;
     }
 
-    const stateObj = this.hass.states[this._config.entity];
+    const stateObj = this._stateObj;
+    const stateObjs = stateObj ? { [this._config.entity]: stateObj } : {};
     const name =
       (this._config.name
-        ? this.hass.formatEntityName(stateObj, this._config.name)
+        ? this._formatEntityName(stateObj || EMPTY_STATE_OBJ, this._config.name)
         : "") ||
       getStatisticLabel(
-        this.hass.states,
-        this.hass.formatEntityName,
+        stateObjs,
+        this._formatEntityName,
         this._config.entity,
         this._metadata
       );
@@ -258,10 +386,10 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
                   ? "?"
                   : formatNumber(
                       this._value,
-                      this.hass.locale,
+                      this._locale,
                       getNumberFormatOptions(
                         undefined,
-                        this.hass.entities[this._config.entity]
+                        this._entities?.[this._config.entity]
                       )
                     )
             }</span
@@ -269,11 +397,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           <span class="measurement"
             >${
               this._config.unit ||
-              getDisplayUnit(
-                this.hass.states,
-                this._config.entity,
-                this._metadata
-              )
+              getDisplayUnit(stateObjs, this._config.entity, this._metadata)
             }</span
           >
         </div>
@@ -282,60 +406,38 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    // Side Effect used to update footer hass while keeping optimizations
-    if (this._footerElement && "hass" in this._footerElement) {
-      this._footerElement.hass = this.hass;
-    }
-    if (
-      changedProps.has("_value") ||
-      changedProps.has("_metadata") ||
-      changedProps.has("_error") ||
-      changedProps.has("_energyStart") ||
-      changedProps.has("_energyEnd")
-    ) {
-      return true;
-    }
-    if (this._config) {
-      return hasConfigOrEntityChanged(this, changedProps);
-    }
-    return true;
-  }
-
   protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    if (!this._config || !changedProps.has("_config")) {
+    if (!this._config) {
+      return;
+    }
+
+    const useDateSelect = this._useEnergyDateSelect();
+    if (useDateSelect && !this._energySub) {
+      this._subscribeEnergy();
+      return;
+    }
+    if (!changedProps.has("_config")) {
       return;
     }
     const oldConfig = changedProps.get("_config") as
       StatisticCardConfig | undefined;
 
-    if (this.hass) {
-      const useDateSelect = this._useEnergyDateSelect();
-      if (useDateSelect && !this._energySub) {
-        this._subscribeEnergy();
-        return;
-      }
-      if (!useDateSelect && this._energySub) {
-        this._unsubscribeEnergy();
-        this._setFetchStatisticTimer();
-        return;
-      }
-      if (
-        useDateSelect &&
-        this._energySub &&
-        changedProps.has("_config") &&
-        oldConfig?.collection_key !== this._config.collection_key
-      ) {
-        this._unsubscribeEnergy();
-        this._subscribeEnergy();
-      }
+    if (!useDateSelect && this._energySub) {
+      this._unsubscribeEnergy();
+      this._setFetchStatisticTimer();
+      return;
+    }
+    if (
+      useDateSelect &&
+      this._energySub &&
+      oldConfig?.collection_key !== this._config.collection_key
+    ) {
+      this._unsubscribeEnergy();
+      this._subscribeEnergy();
     }
 
-    if (
-      changedProps.has("_config") &&
-      oldConfig?.entity !== this._config.entity
-    ) {
+    if (oldConfig?.entity !== this._config.entity) {
       this._fetchMetadata().then(() => {
         this._setFetchStatisticTimer();
       });
@@ -349,21 +451,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._ui?.themes) {
       return;
     }
 
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
-      EntityCardConfig | undefined;
+      StatisticCardConfig | undefined;
+    const oldUi = changedProps.get("_ui") as StatisticCardUI | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      oldHass.themes !== this.hass.themes ||
-      oldConfig.theme !== this._config.theme
+      (changedProps.has("_ui") && oldUi?.themes !== this._ui.themes) ||
+      (changedProps.has("_config") && oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config!.theme);
+      applyThemesOnElement(this, this._ui.themes, this._config.theme);
     }
   }
 
@@ -388,12 +488,13 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   }
 
   private async _fetchStatistic() {
-    if (!this.hass || !this._config) {
+    if (!this._api || !this._locale || !this._config) {
       return;
     }
     try {
       const stats = await fetchStatistic(
-        this.hass,
+        this._api.callWS,
+        this._locale,
         this._config.entity,
         this._energyStart && this._energyEnd
           ? { fixed_period: { start: this._energyStart, end: this._energyEnd } }
@@ -409,12 +510,12 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   }
 
   private async _fetchMetadata() {
-    if (!this.hass || !this._config) {
+    if (!this._api || !this._config) {
       return;
     }
     try {
       this._metadata = (
-        await getStatisticMetadata(this.hass.callWS, [this._config.entity])
+        await getStatisticMetadata(this._api.callWS, [this._config.entity])
       )?.[0];
     } catch (e: any) {
       this._error = e.message;

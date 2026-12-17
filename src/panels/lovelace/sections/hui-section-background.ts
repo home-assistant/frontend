@@ -3,7 +3,6 @@ import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { uiContext } from "../../../data/context";
 import {
@@ -12,7 +11,6 @@ import {
   type LovelaceSectionBackgroundConfig,
 } from "../../../data/lovelace/config/section";
 import type { Themes } from "../../../data/ws-themes";
-import type { HomeAssistantUI } from "../../../types";
 
 @customElement("hui-section-background")
 export class HuiSectionBackground extends LitElement {
@@ -23,9 +21,10 @@ export class HuiSectionBackground extends LitElement {
   public theme?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes?: Themes;
 

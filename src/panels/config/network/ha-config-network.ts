@@ -6,7 +6,6 @@ import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
@@ -18,16 +17,16 @@ import { fetchNetworkInfo } from "../../../data/hassio/network";
 import type { NetworkConfig } from "../../../data/network";
 import { getNetworkConfig, setNetworkConfig } from "../../../data/network";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../types";
 
 @customElement("ha-config-network")
 class ConfigNetwork extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

@@ -7,7 +7,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { throttle } from "../../common/util/throttle";
@@ -26,7 +25,6 @@ import { subscribeLogbook } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { loadTraceContexts } from "../../data/trace";
 import { fetchUsers } from "../../data/user";
-import type { HomeAssistantConnection } from "../../types";
 import "./ha-logbook-renderer";
 import type { LogbookNameDetail } from "./logbook-entry-model";
 import { computeLogbookCauseKey, computeRowCause } from "./logbook-entry-model";
@@ -124,9 +122,10 @@ export class HaLogbook extends LitElement {
   private _hassConfig?: ContextType<typeof configContext>;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection!: Connection;
 

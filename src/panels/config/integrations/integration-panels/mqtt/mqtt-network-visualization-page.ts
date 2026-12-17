@@ -17,7 +17,6 @@ import memoizeOne from "memoize-one";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import { consume } from "../../../../../common/decorators/consume";
 import { storage } from "../../../../../common/decorators/storage";
-import { transform } from "../../../../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -76,7 +75,6 @@ import { MobileAwareMixin } from "../../../../../mixins/mobile-aware-mixin";
 import type { Themes } from "../../../../../data/ws-themes";
 import type {
   HomeAssistantInternationalization,
-  HomeAssistantUI,
   Route,
 } from "../../../../../types";
 import {
@@ -243,8 +241,11 @@ export class MQTTNetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
+  })
   private _themes!: Themes;
 
   @consume({ context: statesContext, subscribe: true })

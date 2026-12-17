@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import {
   FilterPanelController,
   filterPanelStyles,
@@ -62,9 +61,10 @@ export class HaFilterDevices extends LitElement {
   // device, so plain state updates keep the previous set and don't rerender.
   // Without "No device" nothing needs the set, so state updates skip it.
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, Set<string>>({
-    transformer: function (this: HaFilterDevices, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaFilterDevices, states) {
       this._states = states;
       if (!states || !this._listValue?.none) {
         return undefined;

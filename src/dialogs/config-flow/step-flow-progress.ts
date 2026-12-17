@@ -1,11 +1,13 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
 import { blankBeforePercent } from "../../common/translations/blank_before_percent";
 import "../../components/ha-spinner";
 import "../../components/progress/ha-progress-ring";
 import type { DataEntryFlowStepProgress } from "../../data/data_entry_flow";
-import type { HomeAssistant } from "../../types";
+import { internationalizationContext } from "../../data/context";
+import type { HomeAssistantInternationalization } from "../../types";
 import type { FlowConfig } from "./show-dialog-data-entry-flow";
 import { configFlowContentStyles } from "./styles";
 
@@ -14,8 +16,9 @@ class StepFlowProgress extends LitElement {
   @property({ attribute: false })
   public flowConfig!: FlowConfig;
 
-  @property({ attribute: false })
-  public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @property({ attribute: false })
   public step!: DataEntryFlowStepProgress;
@@ -31,14 +34,14 @@ class StepFlowProgress extends LitElement {
             ? html`
                 <ha-progress-ring .value=${this.progress} size="large"
                   >${this.progress}${blankBeforePercent(
-                    this.hass.locale
+                    this._i18n.locale
                   )}%</ha-progress-ring
                 >
               `
             : html`<ha-spinner size="large"></ha-spinner>`
         }
         ${this.flowConfig.renderShowFormProgressDescription(
-          this.hass,
+          this._i18n.localize,
           this.step
         )}
       </div>

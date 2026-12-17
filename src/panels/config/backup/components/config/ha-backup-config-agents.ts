@@ -5,7 +5,6 @@ import { join } from "lit/directives/join";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { navigate } from "../../../../../common/navigate";
@@ -31,10 +30,6 @@ import {
   configContext,
   uiContext,
 } from "../../../../../data/context";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantUI,
-} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 
 const DEFAULT_AGENTS = [];
@@ -44,16 +39,18 @@ class HaBackupConfigAgents extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 

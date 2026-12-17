@@ -3,6 +3,8 @@ import { noChange } from "lit";
 import { customElement } from "lit/decorators";
 import type { DirectiveParameters } from "lit/directive";
 import { directive, Directive } from "lit/directive";
+import { composedAncestors } from "../../../../common/dom/composed-ancestors";
+import { deepActiveElement } from "../../../../common/dom/deep-active-element";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { deepEqual } from "../../../../common/util/deep-equal";
 import type {
@@ -277,6 +279,22 @@ class ActionHandler extends HTMLElement implements ActionHandlerType {
       // Prevent mouse event if touch event
       if (ev.cancelable) {
         ev.preventDefault();
+        // preventDefault() on a touchend also keeps the browser from moving
+        // the focus away from whatever was tapped before. Drop that focus
+        // unless the tapped opener already has it, so a dialog opened by this
+        // tap doesn't return it to a stale element when it closes, scrolling
+        // back to it.
+        if (ev.type === "touchend") {
+          const focused = deepActiveElement();
+          const opener = options.resolve ? target : element;
+          if (
+            focused instanceof HTMLElement &&
+            focused !== document.body &&
+            !composedAncestors(focused).includes(opener)
+          ) {
+            focused.blur();
+          }
+        }
       }
       if (opts.hasHold) {
         clearTimeout(this.timer);

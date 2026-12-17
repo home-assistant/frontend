@@ -13,7 +13,6 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../../common/entity/compute_device_name";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
@@ -94,13 +93,11 @@ class ZWaveJSNodeConfig extends LitElement {
   @property({ attribute: false }) public deviceId!: string;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<
-    ContextType<typeof devicesContext>,
-    DeviceRegistryEntry | null | undefined
-  >({
+  @consume({
+    context: devicesContext,
+    subscribe: true,
     // null while the device registry has not loaded yet
-    transformer: function (this: ZWaveJSNodeConfig, devices) {
+    transform: function (this: ZWaveJSNodeConfig, devices) {
       if (!devices) {
         return null;
       }

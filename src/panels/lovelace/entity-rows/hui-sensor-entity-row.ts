@@ -6,7 +6,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { configContext, formattersContext } from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
@@ -15,10 +14,7 @@ import {
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
 } from "../../../data/sensor";
 import { parseDateState } from "../../../common/entity/parse_date_state";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import "../components/hui-generic-entity-row";
 import "../components/hui-timestamp-display";
@@ -38,19 +34,18 @@ class HuiSensorEntityRow extends LitElement implements LovelaceRow {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"]
-  >({
-    transformer: ({ formatEntityState }) => formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityState }) => formatEntityState,
   })
   private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 
