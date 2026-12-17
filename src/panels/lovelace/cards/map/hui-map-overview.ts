@@ -19,6 +19,7 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { formatTime } from "../../../../common/datetime/format_time";
 import { consume } from "../../../../common/decorators/consume";
+import { consumeStates } from "../../../../common/decorators/consume-context-entry";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -55,7 +56,6 @@ import {
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
-  statesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { HistoryStates } from "../../../../data/history";
@@ -103,9 +103,20 @@ export class HuiMapOverview extends LitElement {
 
   @property({ attribute: false }) public tab: OverviewTab = "people";
 
+  // The listed entities plus every zone, which locations and activity name
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  @consumeStates<HuiMapOverview>({
+    filter: (entityId, _stateObj, host) =>
+      computeDomain(entityId) === "zone" ||
+      host._entityIds(host.entities).has(entityId),
+    watch: ["entities"],
+  })
+  private _states: HassEntityStates = {};
+
+  private _entityIds = memoizeOne(
+    (entities: HaMapEntity[]) =>
+      new Set(entities.map((entity) => entity.entity_id))
+  );
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -225,6 +236,8 @@ export class HuiMapOverview extends LitElement {
       this._moveFocus(changedProps.get("selected"));
       if (this.selected) {
         this._sheet?.snapTo("half");
+        // Loaded here, once `_states` follows the latest `entities`
+        this._loadActivity(this.selected, this._activityRequest);
       }
     }
   }
@@ -387,32 +400,13 @@ export class HuiMapOverview extends LitElement {
       });
   }
 
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    if (changedProps.size > 1 || !changedProps.has("_states")) {
-      return true;
-    }
-    // Only the map's entities matter; ignore other state churn
-    const oldStates = changedProps.get("_states") as
-      HassEntityStates | undefined;
-    return (
-      !oldStates ||
-      this.entities.some(
-        (entity) =>
-          oldStates[entity.entity_id] !== this._states[entity.entity_id]
-      )
-    );
-  }
-
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (changedProps.has("selected")) {
       this._activity = undefined;
       this._activityFailed = false;
       this._activityExpanded = false;
-      const request = ++this._activityRequest;
-      if (this.selected) {
-        this._loadActivity(this.selected, request);
-      }
+      this._activityRequest++;
     }
   }
 

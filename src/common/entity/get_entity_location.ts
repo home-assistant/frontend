@@ -10,12 +10,25 @@ export interface EntityLocation {
   gpsAccuracy?: number;
 }
 
+export type EntityStatesLookup =
+  HassEntityStates | ReadonlyMap<string, HassEntityState>;
+
+const isStatesMap = (
+  states: EntityStatesLookup
+): states is ReadonlyMap<string, HassEntityState> => states instanceof Map;
+
+const lookupState = (
+  states: EntityStatesLookup,
+  entityId: string
+): HassEntityState | undefined =>
+  isStatesMap(states) ? states.get(entityId) : states[entityId];
+
 export const findFirstActiveZone = (
   inZones: readonly string[],
-  states: HassEntityStates
+  states: EntityStatesLookup
 ): HassEntityState | undefined => {
   for (const zoneId of inZones) {
-    const zone = states[zoneId];
+    const zone = lookupState(states, zoneId);
     if (
       zone &&
       !zone.attributes.passive &&
@@ -30,7 +43,7 @@ export const findFirstActiveZone = (
 
 export const getEntityLocation = (
   stateObj: HassEntityState,
-  states: HassEntityStates
+  states: EntityStatesLookup
 ): EntityLocation | undefined => {
   const {
     latitude,
