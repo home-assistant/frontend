@@ -295,9 +295,6 @@ importers:
       '@lit/task':
         specifier: 1.0.3
         version: 1.0.3
-      '@maplibre/maplibre-gl-leaflet':
-        specifier: 0.1.4
-        version: 0.1.4(@types/leaflet@1.9.23)(leaflet@1.9.4)(maplibre-gl@6.22.0(react@19.3.1))
       '@mdi/js':
         specifier: 7.4.47
         version: 7.4.47
@@ -2492,13 +2489,6 @@ packages:
 
   '@maplibre/geojson-vt@7.0.1':
     resolution: {integrity: sha512-xq3+TiG4hZtx9lHjq/oZginEBtJLJTJqRVmEIhPDSznlkl231z/p4foorEqASpD233EHO9+GVnnu6GNA4Pl+YQ==}
-
-  '@maplibre/maplibre-gl-leaflet@0.1.4':
-    resolution: {integrity: sha512-k57wcndZIvq3m08g2je4pjUPGr43ffNW3j+gXbymt8Vi2l1lUERUi1UmdTZcTPN8LuDDYOMWRNBaSLwpAu02ew==}
-    peerDependencies:
-      '@types/leaflet': ^1.9.0
-      leaflet: ^1.9.3
-      maplibre-gl: ^2.4.0 || ^3.3.1 || ^4.3.2 || ^5.0.0 || ^6.0.0
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
     resolution: {integrity: sha512-MQMBqOkmVm7fLLun2l/bwOv9bURkvyEVISo/OYleb9/nsnfjQ6gs29isysARt5FK/k9RFM4SmH4eMTUQGlv0Pw==}
@@ -11221,12 +11211,6 @@ snapshots:
   '@maplibre/geojson-vt@7.0.1':
     dependencies:
       kdbush: 4.1.0
-
-  '@maplibre/maplibre-gl-leaflet@0.1.4(@types/leaflet@1.9.23)(leaflet@1.9.4)(maplibre-gl@6.22.0(react@19.3.1))':
-    dependencies:
-      '@types/leaflet': 1.9.23
-      leaflet: 1.9.4
-      maplibre-gl: 6.22.0(react@19.3.1)
 
   '@maplibre/maplibre-gl-style-spec@26.11.0':
     dependencies:

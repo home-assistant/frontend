@@ -9,9 +9,8 @@ import type {
   MarkerClusterGroupOptions,
   Polyline,
 } from "leaflet";
-import type { LeafletModuleType } from "../../dom/setup-leaflet-map";
-import type { MapBaseLayer } from "../base-layer";
-import { createBaseLayer, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from "../base-layer";
+import type { LeafletModuleType } from "../base-layer";
+import { createRasterLayer, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from "../base-layer";
 import { DecoratedMarker } from "../decorated_marker";
 import { isTouch } from "../../../util/is_touch";
 import type {
@@ -29,7 +28,6 @@ import type {
   MapPathHandle,
   MapView,
 } from "../map-engine";
-import type { ResolvedMapStyle } from "../map-styles";
 import { setMarkerAccessibility } from "../marker-accessibility";
 
 /** A leaflet marker that knows the engine handle it was created for */
@@ -57,8 +55,6 @@ export class LeafletMapEngine implements MapEngine {
   public leafletMap?: Map;
 
   public Leaflet?: LeafletModuleType;
-
-  private _baseLayer?: MapBaseLayer;
 
   private _clusterable: HandledMarker[] = [];
 
@@ -105,14 +101,7 @@ export class LeafletMapEngine implements MapEngine {
     root.appendChild(style);
     map.setView(options.center, options.zoom);
 
-    // The base layer adds itself; a vector layer may still fall back to raster
-    this._baseLayer = await createBaseLayer(
-      Leaflet,
-      map,
-      options.mapStyle,
-      options.token,
-      options.rasterOnly ?? false
-    );
+    createRasterLayer(Leaflet, map, options.token);
     this.leafletMap = map;
     this.Leaflet = Leaflet;
     map.zoomControl?.setPosition(options.zoomControlPosition);
@@ -138,7 +127,6 @@ export class LeafletMapEngine implements MapEngine {
     this.leafletMap?.remove();
     this.leafletMap = undefined;
     this.Leaflet = undefined;
-    this._baseLayer = undefined;
     this._cluster = undefined;
     this._clusterable = [];
     this._scaleControl = undefined;
@@ -165,8 +153,8 @@ export class LeafletMapEngine implements MapEngine {
     return false;
   }
 
-  public setMapStyle(style: ResolvedMapStyle): void {
-    this._baseLayer?.setMapStyle(style);
+  public setMapStyle(): void {
+    // Raster has no styles; ha-map inverts it for dark mode
   }
 
   public setZoomControlPosition(position: MapControlPosition): void {
