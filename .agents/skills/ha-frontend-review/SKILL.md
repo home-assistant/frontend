@@ -15,8 +15,8 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 
 ## Findings
 
-- Report a problem only when someone can run into it in normal use, and say which steps or data lead to it. Leave out a case that needs data nobody writes, data the backend rejects, or a sequence nobody does, such as acting within a few milliseconds.
-- Do not report as a bug a behaviour that the description says is intended, that the code clearly chooses, or that matches what the code next to it already does. If the choice looks wrong, ask about it once, as a question.
+- Report a problem only when someone can run into it in normal use, and say which steps or data lead to it. Leave out a case that needs data nobody writes, data the backend never stores, or a sequence nobody does, such as acting within a few milliseconds. Security problems are the exception: report them even when only crafted data triggers them.
+- Do not report as a bug a behaviour that the description, a code comment or a test shows is intended, or that matches what the code next to it already does. If the choice looks wrong, ask about it once, as a question.
 - Report each problem once, on the first place it shows, and list the other places in the same comment. When the cause is in a shared component that the change only uses, report it once, not on every pull request that uses the component.
 - Flag a finding as pre-existing when the issue already exists on the base branch and the change only touches, moves or sits next to that code. Confirm against the base branch before flagging.
 - Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval.
