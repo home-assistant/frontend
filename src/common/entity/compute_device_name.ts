@@ -5,7 +5,10 @@ import { getDuplicates } from "../string/get_duplicates";
 
 export const computeDeviceName = (
   device: DeviceRegistryEntry
-): string | undefined => (device.name_by_user || device.name)?.trim();
+): string | undefined => {
+  const name = device.name_by_user || device.name;
+  return name != null ? String(name).trim() : undefined;
+};
 
 export const computeDeviceNameDisplay = (
   device: DeviceRegistryEntry,

@@ -699,8 +699,8 @@ importers:
         specifier: 3.0.0
         version: 3.0.0
       prettier:
-        specifier: 3.10.2
-        version: 3.10.2
+        specifier: 3.10.3
+        version: 3.10.3
       rspack-manifest-plugin:
         specifier: 5.2.3
         version: 5.2.3(@rspack/core@2.3.7(@swc/helpers@0.5.24))
@@ -758,25 +758,25 @@ importers:
         version: 1.1.2(core-js@3.51.0)(typescript@6.0.3)
       '@storybook/addon-a11y':
         specifier: 11.0.5
-        version: 11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))
+        version: 11.0.5(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))
       '@storybook/addon-docs':
         specifier: 11.0.5
-        version: 11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))
+        version: 11.0.5(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))
       '@storybook/web-components-vite':
         specifier: 11.0.5
-        version: 11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))(typescript@6.0.3)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+        version: 11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
       '@wc-toolkit/storybook-helpers':
         specifier: 10.7.7
-        version: 10.7.7(lit@3.3.3)(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))
+        version: 10.7.7(lit@3.3.3)(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))
       lit:
         specifier: 3.3.3
         version: 3.3.3
       prettier:
-        specifier: 3.10.2
-        version: 3.10.2
+        specifier: 3.10.3
+        version: 3.10.3
       storybook:
         specifier: 11.0.5
-        version: 11.0.5(prettier@3.10.2)(react@19.3.1)
+        version: 11.0.5(prettier@3.10.3)(react@19.3.1)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -7651,8 +7651,8 @@ packages:
     resolution: {integrity: sha512-E6rsNU1QNJgB3sjj7OANinGncFKuK+164sLXw1/CqBjj/EkXSoSdHCtWQGBNlREIGLnL7IEUEGa08YFVUbrhVg==}
     engines: {node: '>=16'}
 
-  prettier@3.10.2:
-    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -12352,23 +12352,23 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@storybook/addon-a11y@11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))':
+  '@storybook/addon-a11y@11.0.5(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))':
     dependencies:
       axe-core: 4.13.0
-      storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
+      storybook: 11.0.5(prettier@3.10.3)(react@19.3.1)
 
-  '@storybook/addon-docs@11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))':
+  '@storybook/addon-docs@11.0.5(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))':
     dependencies:
       '@mdx-js/react': 3.1.1(react@19.3.1)
       '@storybook/icons': 2.2.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
+      storybook: 11.0.5(prettier@3.10.3)(react@19.3.1)
       unplugin: 2.3.11
 
-  '@storybook/builder-vite@11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/builder-vite@11.0.5(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
+      storybook: 11.0.5(prettier@3.10.3)(react@19.3.1)
       vite: 8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
 
   '@storybook/global@5.0.0': {}
@@ -12377,23 +12377,23 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@storybook/web-components-vite@11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))(typescript@6.0.3)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/web-components-vite@11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      '@storybook/builder-vite': 11.0.5(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
-      '@storybook/web-components': 11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))(typescript@6.0.3)
-      storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
+      '@storybook/builder-vite': 11.0.5(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      '@storybook/web-components': 11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)
+      storybook: 11.0.5(prettier@3.10.3)(react@19.3.1)
       typescript: 6.0.3
       vite: 8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - lit
 
-  '@storybook/web-components@11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))(typescript@6.0.3)':
+  '@storybook/web-components@11.0.5(lit@3.3.3)(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)':
     dependencies:
       '@wc-toolkit/cem-generator': 0.2.10
       '@wc-toolkit/cem-generator-lit': 0.1.27
       custom-elements-manifest: 2.1.0
       lit: 3.3.3
-      storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
+      storybook: 11.0.5(prettier@3.10.3)(react@19.3.1)
       tiny-invariant: 1.3.3
       ts-dedent: 2.3.0
       typescript: 6.0.3
@@ -13148,10 +13148,10 @@ snapshots:
       postcss: 8.5.34
       typescript: 6.0.3
 
-  '@wc-toolkit/storybook-helpers@10.7.7(lit@3.3.3)(storybook@11.0.5(prettier@3.10.2)(react@19.3.1))':
+  '@wc-toolkit/storybook-helpers@10.7.7(lit@3.3.3)(storybook@11.0.5(prettier@3.10.3)(react@19.3.1))':
     dependencies:
       lit: 3.3.3
-      storybook: 11.0.5(prettier@3.10.2)(react@19.3.1)
+      storybook: 11.0.5(prettier@3.10.3)(react@19.3.1)
 
   '@web/config-loader@0.1.3':
     dependencies:
@@ -16533,7 +16533,7 @@ snapshots:
 
   presentable-error@0.0.1: {}
 
-  prettier@3.10.2: {}
+  prettier@3.10.3: {}
 
   pretty-bytes@5.6.0: {}
 
@@ -17163,7 +17163,7 @@ snapshots:
       es-errors: 1.3.0
       internal-slot: 1.1.0
 
-  storybook@11.0.5(prettier@3.10.2)(react@19.3.1):
+  storybook@11.0.5(prettier@3.10.3)(react@19.3.1):
     dependencies:
       '@storybook/global': 5.0.0
       '@storybook/icons': 2.2.0(react@19.3.1)
@@ -17171,7 +17171,7 @@ snapshots:
       oxc-parser: 0.155.0
       oxc-resolver: 11.21.2
     optionalDependencies:
-      prettier: 3.10.2
+      prettier: 3.10.3
     transitivePeerDependencies:
       - react
 

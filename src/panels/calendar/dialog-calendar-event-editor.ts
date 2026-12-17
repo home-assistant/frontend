@@ -23,6 +23,7 @@ import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
+import { computeStateName } from "../../common/entity/compute_state_name";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import { isDate } from "../../common/string/is_date";
 import "../../components/entity/ha-entity-picker";
@@ -156,13 +157,34 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
     if (changedProps.has("_params") && this._params) {
-      this._calendarId =
-        this._params.calendarId ||
-        Object.values(this._states ?? {}).find(
-          (stateObj) =>
-            computeStateDomain(stateObj) === "calendar" &&
-            supportsFeature(stateObj, CalendarEntityFeature.CREATE_EVENT)
-        )?.entity_id;
+      const canCreateEvents = (stateObj?: HassEntityState) =>
+        !!stateObj &&
+        computeStateDomain(stateObj) === "calendar" &&
+        this._isEditableCalendar(stateObj);
+
+      const { calendarId, entry } = this._params;
+      const requested = calendarId ? this._states?.[calendarId] : undefined;
+
+      // A new event only keeps the given calendar if it can create events
+      if (calendarId && (entry || canCreateEvents(requested))) {
+        this._calendarId = calendarId;
+      } else {
+        const fallback = Object.values(this._states ?? {}).find(
+          canCreateEvents
+        );
+
+        this._calendarId = fallback?.entity_id;
+
+        if (calendarId && fallback) {
+          this._info = this._i18n.localize(
+            "ui.components.calendar.event.calendar_rejected",
+            {
+              requested: requested ? computeStateName(requested) : calendarId,
+              selected: computeStateName(fallback),
+            }
+          );
+        }
+      }
       this._initDirtyTracking({ type: "deep" }, this._currentState());
     }
   }
