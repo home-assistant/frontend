@@ -220,7 +220,7 @@ export const ENERGY_RESOURCES: readonly EnergyResourceDefinition[] = [
     rateUnitClass: "power",
     defaultUnit: () => "kWh",
     fixedUnit: "kWh",
-    // No card shows heat power yet
+    // No card charts heat power statistics yet
     fetchRates: false,
     priceUnit: () => "kWh",
     icon: mdiRadiator,
