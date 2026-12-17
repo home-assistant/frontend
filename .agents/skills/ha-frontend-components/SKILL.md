@@ -112,7 +112,7 @@ A tooltip only opens on hover and focus, so don't put text people need behind an
 
 ## Panels And Lovelace Cards
 
-Panels commonly extend `SubscribeMixin(LitElement)` and receive route and narrow-layout properties.
+Panels receive route and narrow-layout properties. For websocket subscriptions, use `ConnectionSubscriptionController` from `src/data/connection-subscription-controller.ts`, as `src/panels/home/ha-panel-home.ts` and `src/panels/config/integrations/ha-config-integrations.ts` do.
 
 Lovelace cards should implement `LovelaceCard`, validate config in `setConfig()`, handle loading, error, unavailable, and missing-entity states, and add a configuration editor when needed.
 
