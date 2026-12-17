@@ -78,7 +78,6 @@ const ENTITIES = [
   },
 ];
 
-// TODO: Update image here
 const CONFIGS = [
   {
     heading: "Bedroom",

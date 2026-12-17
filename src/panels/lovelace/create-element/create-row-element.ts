@@ -97,8 +97,7 @@ export const DOMAIN_TO_ELEMENT_TYPE = {
   update: "update",
   vacuum: "toggle",
   valve: "valve",
-  // Temporary. Once climate is rewritten,
-  // water heater should get its own row.
+  // water_heater reuses the climate row
   water_heater: "climate",
   weather: "weather",
 };
