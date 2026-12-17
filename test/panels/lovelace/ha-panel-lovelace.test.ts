@@ -5,10 +5,11 @@ import { fetchConfig } from "../../../src/data/lovelace/config/types";
 import type { WindowWithPreloads } from "../../../src/data/preloads";
 import { provideHass } from "../../../src/fake_data/provide_hass";
 import "../../../src/panels/lovelace/ha-panel-lovelace";
+import { generateLovelaceDashboardStrategy } from "../../../src/panels/lovelace/strategies/get-strategy";
 
 type LovelacePanel = HTMLElement & {
   hass: unknown;
-  panel: unknown;
+  panel: { url_path: string; component_name: string; config: { mode: string } };
   updateComplete: Promise<boolean>;
 };
 
@@ -23,6 +24,9 @@ vi.stubGlobal(
     disconnect = vi.fn();
   }
 );
+vi.mock("../../../src/panels/lovelace/strategies/get-strategy", () => ({
+  generateLovelaceDashboardStrategy: vi.fn(),
+}));
 vi.mock("../../../src/panels/lovelace/hui-root", () => ({}));
 vi.mock("../../../src/layouts/hass-loading-screen", () => ({}));
 vi.mock("../../../src/layouts/hass-error-screen", () => ({}));
@@ -127,6 +131,80 @@ describe("ha-panel-lovelace config preload", () => {
 });
 
 describe("ha-panel-lovelace config updates", () => {
+  const dashboard = (panel: LovelacePanel) =>
+    panel.shadowRoot!.querySelector("hui-root")!;
+
+  const reconnect = async () => {
+    window.dispatchEvent(
+      new CustomEvent("connection-status", { detail: "connected" })
+    );
+    await flush();
+  };
+
+  it("keeps the config reference when reconnecting with unchanged raw config", async () => {
+    const config = { views: [{ sections: [{ title: "Lights", cards: [] }] }] };
+    preloadConfig("dashboard-test", Promise.resolve(config));
+    const { panel } = await openPanel("dashboard-test");
+    const { lovelace } = dashboard(panel);
+    vi.mocked(fetchConfig).mockResolvedValueOnce(structuredClone(config));
+
+    await reconnect();
+
+    expect(fetchConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      "dashboard-test",
+      false
+    );
+    expect(dashboard(panel).lovelace!.config).toBe(lovelace!.config);
+  });
+
+  it("applies changed config on reconnect", async () => {
+    const { panel } = await openPanel("dashboard-test");
+    vi.mocked(fetchConfig).mockResolvedValueOnce({ views: [{ title: "New" }] });
+    await reconnect();
+    expect(dashboard(panel).lovelace!.config.views[0].title).toBe("New");
+  });
+
+  it("applies new views from an unchanged strategy on reconnect", async () => {
+    const config = { strategy: { type: "areas" } };
+    preloadConfig("dashboard-test", Promise.resolve(config));
+    vi.mocked(generateLovelaceDashboardStrategy)
+      .mockResolvedValueOnce({ views: [] })
+      .mockResolvedValueOnce({ views: [{ title: "Kitchen" }] });
+    const { panel } = await openPanel("dashboard-test");
+    vi.mocked(fetchConfig).mockResolvedValueOnce(config);
+    await reconnect();
+    expect(dashboard(panel).lovelace!.config.views[0].title).toBe("Kitchen");
+  });
+
+  it.each([
+    { url_path: "dashboard-other", config: { mode: "storage" } },
+    { url_path: "dashboard-test", config: { mode: "yaml" } },
+  ])(
+    "replaces identical config after switching to $url_path in $config.mode mode",
+    async (changes) => {
+      const { panel } = await openPanel("dashboard-test");
+      const { lovelace } = dashboard(panel);
+      panel.panel = { ...panel.panel, ...changes };
+      await reconnect();
+      expect(dashboard(panel).lovelace!.config).not.toBe(lovelace!.config);
+    }
+  );
+
+  it("replaces identical config on manual refresh", async () => {
+    const { panel } = await openPanel("dashboard-test");
+    const root = dashboard(panel);
+    const { config } = root.lovelace!;
+    root.dispatchEvent(new CustomEvent("config-refresh"));
+    await flush();
+    expect(fetchConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      "dashboard-test",
+      true
+    );
+    expect(root.lovelace!.config).not.toBe(config);
+  });
+
   it("refetches the cached lovelace dashboard when it was updated while away", async () => {
     const { host, panel, unsub, notifyUpdated } = await openPanel("lovelace");
     expect(fetchConfig).toHaveBeenCalledTimes(1);

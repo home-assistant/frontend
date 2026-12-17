@@ -15,6 +15,7 @@ import {
   removeSearchParam,
 } from "../../common/url/search-params";
 import { debounce } from "../../common/util/debounce";
+import { deepEqual } from "../../common/util/deep-equal";
 import "../../components/ha-button";
 import {
   apiContext,
@@ -446,6 +447,21 @@ export class LovelacePanel extends LitElement {
 
     this._panelState =
       this._panelState === "yaml-editor" ? this._panelState : "loaded";
+
+    // Keep the cached views on reconnect. A strategy can produce different
+    // views even when its configuration hasn't changed.
+    if (
+      !forceDiskRefresh &&
+      this.lovelace?.mode === confMode &&
+      this.lovelace.urlPath === this.urlPath &&
+      this.lovelace.locale === this._i18n.locale &&
+      deepEqual(this.lovelace.rawConfig, rawConf) &&
+      (!isStrategyDashboard(rawConf) ||
+        deepEqual(this.lovelace.config, normalizeLovelaceConfig(conf)))
+    ) {
+      return;
+    }
+
     this._setLovelaceConfig(conf, rawConf, confMode);
   }
 
