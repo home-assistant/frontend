@@ -200,6 +200,19 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
               ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
               : ""
           }
+          ${
+            this._params.rejectedList
+              ? html`<ha-alert alert-type="info">
+                  ${this._i18n.localize(
+                    "ui.components.todo.item.list_rejected",
+                    {
+                      requested: this._params.rejectedList,
+                      selected: listName,
+                    }
+                  )}
+                </ha-alert>`
+              : nothing
+          }
 
           <div class="flex">
             <ha-checkbox
