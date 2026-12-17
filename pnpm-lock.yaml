@@ -380,8 +380,8 @@ importers:
         specifier: 1.7.5
         version: 1.7.5
       home-assistant-js-websocket:
-        specifier: 9.10.0
-        version: 9.10.0
+        specifier: 9.11.0
+        version: 9.11.0
       idb-keyval:
         specifier: 6.3.0
         version: 6.3.0
@@ -6307,8 +6307,8 @@ packages:
   hls.js@1.7.5:
     resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
-  home-assistant-js-websocket@9.10.0:
-    resolution: {integrity: sha512-ZKRsTq9PGfggGOzNdP1rHVIa1gBqgtr48LbKP6CoObbwFhdFAnVvKZsZjBv2FTAadF8LTsc5VQ0cu2y7GakrkA==}
+  home-assistant-js-websocket@9.11.0:
+    resolution: {integrity: sha512-LgLG7F44z16VNIjKR83aBcOnOwuCAHI1GXWRjyJRXdM7ZLP0UUtL9iOxx2wiVYFxLEma6FxRGqUvKMGqCsylbw==}
 
   homedir-polyfill@1.0.3:
     resolution: {integrity: sha512-eSmmWE5bZTK2Nou4g0AI3zZ9rswp7GRKoKXS1BLUkvPviOqs4YTN1djQIqrXy9k5gEtdLPy86JjRwsNM9tnDcA==}
@@ -15068,7 +15068,7 @@ snapshots:
 
   hls.js@1.7.5: {}
 
-  home-assistant-js-websocket@9.10.0: {}
+  home-assistant-js-websocket@9.11.0: {}
 
   homedir-polyfill@1.0.3:
     dependencies:
