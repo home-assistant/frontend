@@ -1,5 +1,6 @@
 import type { Context } from "@lit/context";
 import type {
+  EntityStatesChange,
   HassEntityState,
   HassEntityStates,
   UnsubscribeFunc,
@@ -13,7 +14,6 @@ import {
   entitiesContext,
   entityStatesHubContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
 import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
@@ -140,7 +140,7 @@ class EntityStatesHubController<V> implements ReactiveController {
       return;
     }
     const ids = this._resolveIds(this._host);
-    if (!force && this._synced && sameIds(this._ids, ids)) {
+    if (!force && this._synced && sameItems(this._ids, ids)) {
       return;
     }
     this._unsub?.();
@@ -169,12 +169,12 @@ class EntityStatesHubController<V> implements ReactiveController {
   }
 }
 
-const sameIds = (
-  a: readonly string[] | undefined,
-  b: readonly string[] | undefined
+const sameItems = (
+  a: readonly unknown[] | undefined,
+  b: readonly unknown[] | undefined
 ) =>
   a === b ||
-  (!!a && !!b && a.length === b.length && a.every((id, i) => id === b[i]));
+  (!!a && !!b && a.length === b.length && a.every((item, i) => item === b[i]));
 
 const addHubController =
   <V>(
@@ -233,37 +233,145 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) =>
     }
   );
 
-/**
- * Consumes `statesContext` and narrows it to the entities matching `filter`.
- * Returns the previous record when no matching entity was added, removed or
- * changed, so the host only rerenders for matching entities.
- *
- * While `when` returns false, the states are not scanned and the previous
- * record is kept. List the host properties that `filter` or `when` read in
- * `watch` to re-run against the latest states when they change.
- */
-export const consumeStates = <Host = unknown>(config: {
+interface ConsumeStatesConfig<Host> {
   filter: (entityId: string, stateObj: HassEntityState, host: Host) => boolean;
   when?: (host: Host) => boolean;
   watch?: readonly PropertyKey[];
-}) =>
-  consumeTransformed<HassEntityStates, HassEntityStates>(
-    statesContext,
-    [...(config.watch ?? [])],
-    (states, record, previous) => {
-      const host = record as Host;
-      if (config.when && !config.when(host)) {
-        return previous ?? {};
-      }
-      const next: HassEntityStates = {};
-      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
-        if (config.filter(entityId, stateObj, host)) {
-          next[entityId] = stateObj;
+}
+
+class FilteredEntityStatesController<Host> implements ReactiveController {
+  private _hub?: EntityStatesHub;
+
+  private _watched?: unknown[];
+
+  private _unsub?: UnsubscribeFunc;
+
+  constructor(
+    private readonly _host: ReactiveElement,
+    private readonly _propertyKey: PropertyKey,
+    private readonly _config: ConsumeStatesConfig<Host>
+  ) {
+    new ContextSubscriptionController(
+      _host,
+      entityStatesHubContext,
+      (hub) => {
+        if (hub === this._hub) {
+          return;
         }
-      }
-      return preserveUnchangedEntityStatesRecord(previous, next);
+        this._unsubscribe();
+        this._hub = hub;
+        this._sync();
+      },
+      true
+    );
+    _host.addController(this);
+  }
+
+  public hostUpdate(): void {
+    if (!sameItems(this._watched, this._watchedValues())) {
+      this._sync();
     }
-  );
+  }
+
+  public hostDisconnected(): void {
+    this._unsubscribe();
+    this._hub = undefined;
+    this._watched = undefined;
+  }
+
+  private get _record(): Record<PropertyKey, unknown> {
+    return this._host as unknown as Record<PropertyKey, unknown>;
+  }
+
+  private _watchedValues(): unknown[] {
+    return (this._config.watch ?? []).map((key) => this._record[key]);
+  }
+
+  private _unsubscribe(): void {
+    this._unsub?.();
+    this._unsub = undefined;
+  }
+
+  private _sync(): void {
+    this._watched = this._watchedValues();
+    const hub = this._hub;
+    if (!hub || (this._config.when && !this._config.when(this._host as Host))) {
+      this._unsubscribe();
+      return;
+    }
+    this._unsub ??= hub.subscribe((_states, change) => this._onChange(change));
+    this._scan();
+  }
+
+  private _scan(): void {
+    const next: HassEntityStates = {};
+    for (const [entityId, stateObj] of this._hub!.states) {
+      if (this._config.filter(entityId, stateObj, this._host as Host)) {
+        next[entityId] = stateObj;
+      }
+    }
+    this._setValue(preserveUnchangedEntityStatesRecord(this._value, next));
+  }
+
+  private _onChange(change: EntityStatesChange): void {
+    if (change.replace) {
+      this._scan();
+      return;
+    }
+    const previous = this._value;
+    let next: HassEntityStates | undefined;
+    for (const entityId of change.changed.keys()) {
+      const stateObj = this._hub!.states.get(entityId);
+      const value =
+        stateObj && this._config.filter(entityId, stateObj, this._host as Host)
+          ? stateObj
+          : undefined;
+      if (previous[entityId] === value) {
+        continue;
+      }
+      next ??= { ...previous };
+      if (value) {
+        next[entityId] = value;
+      } else {
+        delete next[entityId];
+      }
+    }
+    if (next) {
+      this._setValue(next);
+    }
+  }
+
+  private get _value(): HassEntityStates {
+    return (this._record[this._propertyKey] as HassEntityStates) ?? {};
+  }
+
+  private _setValue(next: HassEntityStates): void {
+    const previous = this._record[this._propertyKey];
+    if (next === previous) {
+      return;
+    }
+    this._record[this._propertyKey] = next;
+    this._host.requestUpdate(this._propertyKey, previous);
+  }
+}
+
+/**
+ * Consumes `entityStatesHubContext` and narrows it to the entities matching
+ * `filter`. Returns the previous record when no matching entity was added,
+ * removed or changed, so the host only rerenders for matching entities.
+ * State changes only run `filter` for the changed entities.
+ *
+ * While `when` returns false, the hub is not subscribed and the previous
+ * record is kept. List the host properties that `filter` or `when` read in
+ * `watch` to re-run against the latest states when they change.
+ */
+export const consumeStates =
+  <Host = unknown>(config: ConsumeStatesConfig<Host>) =>
+  (proto: object, propertyKey: string): void => {
+    (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
+      new FilteredEntityStatesController<Host>(host, propertyKey, config);
+    });
+  };
 
 /**
  * Consumes `entitiesContext` and narrows it to the
