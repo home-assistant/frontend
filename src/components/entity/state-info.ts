@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { formattersContext } from "../../data/context";
 import type { HomeAssistantFormatters } from "../../types";
@@ -23,12 +22,10 @@ class StateInfo extends LitElement {
   @property() public color?: string;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 

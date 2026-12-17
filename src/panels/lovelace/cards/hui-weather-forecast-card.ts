@@ -11,7 +11,6 @@ import { formatDateWeekdayShort } from "../../../common/datetime/format_date";
 import { formatTime } from "../../../common/datetime/format_time";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -49,11 +48,8 @@ import {
 import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
@@ -106,22 +102,25 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 

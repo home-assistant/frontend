@@ -6,7 +6,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { capitalizeFirstLetter } from "../../../../../common/string/capitalize-first-letter";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
@@ -24,7 +23,7 @@ import {
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantConnection, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { fileDownload } from "../../../../../util/file_download";
 
 @customElement("zwave_js-logs")
@@ -32,9 +31,10 @@ class ZWaveJSLogs extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

@@ -13,7 +13,6 @@ import { live } from "lit/directives/live";
 import { until } from "lit/directives/until";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
@@ -121,11 +120,7 @@ import { showVacuumSegmentMappingView } from "../../../dialogs/more-info/compone
 import { showVoiceAssistantsView } from "../../../dialogs/more-info/components/voice/show-view-voice-assistants";
 import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info-dialog";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import { showToast } from "../../../util/toast";
 import { showDeviceRegistryDetailDialog } from "../devices/device-registry-detail/show-dialog-device-registry-detail";
 
@@ -285,16 +280,18 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistant["config"]>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HomeAssistant["config"];
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection!: Connection;
 
@@ -302,9 +299,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _allStates?: HassEntityStates;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityState | undefined>({
-    transformer: function (this: EntityRegistrySettingsEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: EntityRegistrySettingsEditor, states) {
       this._allStates = states ?? undefined;
       return this.entry ? states?.[this.entry.entity_id] : undefined;
     },

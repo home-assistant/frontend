@@ -20,14 +20,16 @@ import type { ContextType } from "@lit/context";
 import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
-import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -47,10 +49,14 @@ import type {
   RowClickedEvent,
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
+import "../../../components/chips/ha-assist-chip";
 import "../../../components/data-table/ha-data-table-labels";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-filter-categories";
 import "../../../components/ha-filter-devices";
@@ -58,11 +64,12 @@ import "../../../components/ha-filter-entities";
 import "../../../components/ha-filter-floor-areas";
 import "../../../components/ha-filter-labels";
 import "../../../components/ha-filter-voice-assistants";
+import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-icon-overflow-menu";
+import type { HaIconButton } from "../../../components/ha-icon-button";
+import "../../../components/ha-label";
 import "../../../components/ha-state-icon";
 import "../../../components/ha-svg-icon";
-import "../../../components/ha-tooltip";
 import { createAreaRegistryEntry } from "../../../data/area/area_registry";
 import type { CategoryRegistryEntry } from "../../../data/category_registry";
 import {
@@ -121,7 +128,6 @@ import "../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistant,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantUI,
   Route,
@@ -182,9 +188,10 @@ class HaSceneDashboard extends LitElement {
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
-    transformer: (value) => value?.dockedSidebar,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.dockedSidebar,
   })
   private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
 
@@ -192,9 +199,10 @@ class HaSceneDashboard extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 
@@ -213,6 +221,12 @@ class HaSceneDashboard extends LitElement {
   @property({ attribute: false }) public scenes!: SceneEntity[];
 
   @state() private _selected: string[] = [];
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  @state() private _overflowScene?: SceneItem;
+
+  private _openingOverflow = false;
 
   @state() private _activeFilters?: string[];
 
@@ -406,68 +420,12 @@ class HaSceneDashboard extends LitElement {
           type: "overflow-menu",
           showNarrow: true,
           template: (scene) => html`
-            <ha-icon-overflow-menu
-              narrow
-              .items=${[
-                {
-                  path: mdiPlay,
-                  label: this._i18n.localize(
-                    "ui.panel.config.scene.picker.apply"
-                  ),
-                  action: () => this._activateScene(scene),
-                },
-                {
-                  path: mdiInformationOutline,
-                  label: this._i18n.localize(
-                    "ui.panel.config.scene.picker.show_info"
-                  ),
-                  action: () => this._showInfo(scene),
-                },
-                {
-                  path: mdiCog,
-                  label: this._i18n.localize(
-                    "ui.panel.config.automation.picker.show_settings"
-                  ),
-                  action: () => this._openSettings(scene),
-                },
-                {
-                  path: mdiTag,
-                  label: this._i18n.localize(
-                    `ui.panel.config.scene.picker.${scene.category ? "edit_category" : "assign_category"}`
-                  ),
-                  action: () => this._editCategory(scene),
-                },
-                {
-                  path: mdiPencil,
-                  label: this._i18n.localize(
-                    "ui.panel.config.scene.editor.rename"
-                  ),
-                  action: () => this._rename(scene),
-                  disabled: !scene.editable,
-                },
-                {
-                  divider: true,
-                },
-                {
-                  path: mdiContentDuplicate,
-                  label: this._i18n.localize(
-                    "ui.panel.config.scene.picker.duplicate"
-                  ),
-                  action: () => this._duplicate(scene),
-                  disabled: !scene.editable,
-                },
-                {
-                  label: this._i18n.localize(
-                    "ui.panel.config.scene.picker.delete"
-                  ),
-                  path: mdiDelete,
-                  action: () => this._deleteConfirm(scene),
-                  warning: scene.editable,
-                  disabled: !scene.editable,
-                },
-              ]}
-            >
-            </ha-icon-overflow-menu>
+            <ha-icon-button
+              .scene=${scene}
+              .label=${localize("ui.common.overflow_menu")}
+              .path=${mdiDotsVertical}
+              @click=${this._toggleOverflowMenu}
+            ></ha-icon-button>
           `,
         },
         assistants: getAssistantsTableColumn(
@@ -480,6 +438,37 @@ class HaSceneDashboard extends LitElement {
       return columns;
     }
   );
+
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton & { scene: SceneItem }>
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowScene = ev.currentTarget.scene;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowScene = undefined;
+  };
 
   protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
@@ -857,8 +846,90 @@ class HaSceneDashboard extends LitElement {
           ${this._i18n.localize("ui.panel.config.scene.picker.add_scene")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        <ha-dropdown-item value="apply">
+          <ha-svg-icon .path=${mdiPlay} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.scene.picker.apply")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="show_info">
+          <ha-svg-icon .path=${mdiInformationOutline} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.scene.picker.show_info")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="show_settings">
+          <ha-svg-icon .path=${mdiCog} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize(
+            "ui.panel.config.automation.picker.show_settings"
+          )}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="edit_category">
+          <ha-svg-icon .path=${mdiTag} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize(
+            `ui.panel.config.scene.picker.${this._overflowScene?.category ? "edit_category" : "assign_category"}`
+          )}
+        </ha-dropdown-item>
+        <ha-dropdown-item
+          value="rename"
+          .disabled=${!this._overflowScene?.editable}
+        >
+          <ha-svg-icon .path=${mdiPencil} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.scene.editor.rename")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        <ha-dropdown-item
+          value="duplicate"
+          .disabled=${!this._overflowScene?.editable}
+        >
+          <ha-svg-icon .path=${mdiContentDuplicate} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.scene.picker.duplicate")}
+        </ha-dropdown-item>
+        <ha-dropdown-item
+          value="delete"
+          .disabled=${!this._overflowScene?.editable}
+          variant=${this._overflowScene?.editable ? "danger" : "default"}
+        >
+          <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.config.scene.picker.delete")}
+        </ha-dropdown-item>
+      </ha-dropdown>
     `;
   }
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const action = ev.detail.item.value;
+
+    if (!action || !this._overflowScene) {
+      return;
+    }
+
+    switch (action) {
+      case "apply":
+        this._activateScene(this._overflowScene);
+        break;
+      case "show_info":
+        this._showInfo(this._overflowScene);
+        break;
+      case "show_settings":
+        this._openSettings(this._overflowScene);
+        break;
+      case "edit_category":
+        this._editCategory(this._overflowScene);
+        break;
+      case "rename":
+        this._rename(this._overflowScene);
+        break;
+      case "duplicate":
+        this._duplicate(this._overflowScene);
+        break;
+      case "delete":
+        this._deleteConfirm(this._overflowScene);
+        break;
+    }
+  };
 
   private _filterExpanded(ev) {
     if (ev.detail.expanded) {
@@ -1440,8 +1511,8 @@ ${rejected
         ha-assist-chip {
           --ha-assist-chip-container-shape: 10px;
         }
-        ha-dropdown::part(menu),
-        ha-dropdown::part(submenu) {
+        ha-dropdown[slot="selection-bar"]::part(menu),
+        ha-dropdown[slot="selection-bar"]::part(submenu) {
           --auto-size-available-width: calc(50vw - var(--ha-space-4));
         }
         ha-dropdown ha-assist-chip {

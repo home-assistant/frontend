@@ -2,14 +2,10 @@ import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { computeRTL, emitRTLDirection } from "../../../common/util/compute_rtl";
 import { internationalizationContext } from "../../../data/context";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
-import type {
-  HomeAssistant,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import { createErrorCardElement } from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
 import "./hui-card";
@@ -43,9 +39,10 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
   @property({ attribute: false }) public layout?: string;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, boolean>({
-    transformer: (i18n) =>
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: (i18n) =>
       i18n
         ? computeRTL(i18n.language, i18n.translationMetadata.translations)
         : false,

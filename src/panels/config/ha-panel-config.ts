@@ -8,7 +8,6 @@ import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { listenMediaQuery } from "../../common/dom/media_query";
 import type { CloudStatus } from "../../data/cloud";
@@ -26,13 +25,7 @@ import {
 } from "../../data/entity/entity_registry";
 import type { RouterOptions } from "../../layouts/hass-router-page";
 import { HassRouterPage } from "../../layouts/hass-router-page";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantUI,
-  Route,
-} from "../../types";
+import type { HomeAssistant, HomeAssistantUI, Route } from "../../types";
 
 declare global {
   // for fire event
@@ -61,22 +54,25 @@ class HaPanelConfig extends HassRouterPage {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: ({ config }) => config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
-    transformer: ({ dockedSidebar }) => dockedSidebar,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ dockedSidebar }) => dockedSidebar,
   })
   private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
 

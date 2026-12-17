@@ -63,7 +63,7 @@ A `LitElement` that renders log text with ANSI codes as styled lines in a `<pre>
 - `behaviour.2` A line without a timestamp belongs to the entry above it. With context lines, a matching entry shows all its lines.
 - `behaviour.3` Hidden runs between matches get a button that shows them. After a click, focus moves to the first line it showed.
 - `behaviour.4` Lines shown by a button stay visible until the search text changes.
-- `behaviour.5` Mismatch: the content is only read on the first render. Later changes to it don't update the log.
+- `behaviour.5` The content is only read on the first render, on purpose: it's a running log. New lines come in through `parseLinesToColoredPre` or `parseTextToColoredPre`, and `clear()` empties it.
 
 **Content** `[review]`
 
@@ -98,10 +98,11 @@ A `LitElement` that builds the log lines with DOM calls, outside the Lit templat
 
 ## 5. Decision log
 
-| Date          | Decision                                                        | Reason                                                                                         | By           |
-| ------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------ |
-| before record | Filtering runs once after a batch of lines is added             | So the hidden lines the user already showed stay shown                                         | code comment |
-| before record | A line without a timestamp counts as part of the entry above it | It continues that entry, such as a build's output, so a matching entry shows all its lines     | code comment |
-| before record | A single hidden line is shown instead of a button               | The button would take as much room as the line                                                 | code comment |
-| before record | Expand rows for unchanged gaps are kept, not recreated          | Filtering runs again for every new log line, and recreating the rows would drop keyboard focus | code comment |
-| before record | Focus moves to the first revealed line after expanding          | The row with the button is gone once its lines show                                            | code comment |
+| Date          | Decision                                                        | Reason                                                                                                                                        | By           |
+| ------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | Filtering runs once after a batch of lines is added             | So the hidden lines the user already showed stay shown                                                                                        | code comment |
+| before record | A line without a timestamp counts as part of the entry above it | It continues that entry, such as a build's output, so a matching entry shows all its lines                                                    | code comment |
+| before record | A single hidden line is shown instead of a button               | The button would take as much room as the line                                                                                                | code comment |
+| before record | Expand rows for unchanged gaps are kept, not recreated          | Filtering runs again for every new log line, and recreating the rows would drop keyboard focus                                                | code comment |
+| before record | Focus moves to the first revealed line after expanding          | The row with the button is gone once its lines show                                                                                           | code comment |
+| 2026-12-16    | The content is only read on the first render, on purpose        | It's a running log. New lines come in through `parseLinesToColoredPre` or `parseTextToColoredPre`, and `clear()` empties it. Agreed on Slack. | bramkragten  |

@@ -6,7 +6,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -21,7 +20,6 @@ import {
 } from "../../../../../data/backup";
 import { configContext } from "../../../../../data/context";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../../../types";
 import { bytesToString } from "../../../../../util/bytes-to-string";
 
 interface BackupStats {
@@ -50,9 +48,10 @@ class HaBackupOverviewBackups extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ config }) => isComponentLoaded(config, "hassio"),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
   })
   private _isHassio!: boolean;
 

@@ -14,7 +14,6 @@ import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { restoreScroll } from "../../common/decorators/restore-scroll";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type {
   HASSDomEvent,
@@ -29,7 +28,6 @@ import type {
 } from "../../data/history";
 import { expectedHistoryCharts } from "../../data/history";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type { HomeAssistantConfig } from "../../types";
 import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 import { chartPlaceholderStyles } from "./chart-placeholder";
 import "./state-history-chart-line";
@@ -145,9 +143,10 @@ export class StateHistoryCharts extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

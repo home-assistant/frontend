@@ -28,10 +28,13 @@ export class StateLabelBadgeEditor extends EntityBadgeEditor {
     assert(config, badgeConfigStruct);
   }
 
-  public override configToData(
+  public override normalizeConfig(
     config: StateLabelBadgeConfig | EntityBadgeConfig
   ): EntityBadgeConfig {
-    return super.configToData({
+    if (config.type === "entity") {
+      return super.normalizeConfig(config as EntityBadgeConfig);
+    }
+    return super.normalizeConfig({
       type: "entity",
       entity: config.entity,
       color: config.color,

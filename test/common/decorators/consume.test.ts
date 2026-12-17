@@ -8,7 +8,6 @@ import {
   consumeContext,
   ContextController,
 } from "../../../src/common/decorators/consume";
-import { transform } from "../../../src/common/decorators/transform";
 
 interface TestValue {
   a: number;
@@ -21,8 +20,10 @@ declare global {
   interface HTMLElementTagNameMap {
     "test-consume-state": TestConsumeState;
     "test-consume-no-state": TestConsumeNoState;
-    "test-consume-transform": TestConsumeTransform;
     "test-consume-once": TestConsumeOnce;
+    "test-consume-inline-transform": TestConsumeInlineTransform;
+    "test-consume-inline-transform-no-state": TestConsumeInlineTransformNoState;
+    "test-consume-inline-transform-watch": TestConsumeInlineTransformWatch;
     "test-consume-controller": TestConsumeController;
   }
 }
@@ -58,19 +59,56 @@ class TestConsumeNoState extends RenderCounter {
   }
 }
 
-@customElement("test-consume-transform")
-class TestConsumeTransform extends RenderCounter {
+@customElement("test-consume-inline-transform")
+class TestConsumeInlineTransform extends RenderCounter {
   @state()
-  @consume({ context: testContext, subscribe: true })
-  @transform<TestValue, number>({ transformer: ({ a }) => a })
-  private _a?: number;
+  @consume({
+    context: testContext,
+    subscribe: true,
+    transform: ({ a }) => a,
+  })
+  public a?: number;
 
-  public get a() {
-    return this._a;
-  }
+  // @ts-expect-error a number cannot be stored in a string field
+  @consume({ context: testContext, transform: ({ a }) => a })
+  public label?: string;
 
   protected render() {
-    return html`${this._a}`;
+    return html`${this.a}`;
+  }
+}
+
+@customElement("test-consume-inline-transform-no-state")
+class TestConsumeInlineTransformNoState extends RenderCounter {
+  @consume({
+    context: testContext,
+    subscribe: true,
+    transform: ({ a }) => a,
+  })
+  public a?: number;
+
+  protected render() {
+    return html`${this.a}`;
+  }
+}
+
+@customElement("test-consume-inline-transform-watch")
+class TestConsumeInlineTransformWatch extends RenderCounter {
+  @state() public key: keyof TestValue = "a";
+
+  @state()
+  @consume({
+    context: testContext,
+    subscribe: true,
+    transform: function (this: TestConsumeInlineTransformWatch, value) {
+      return value[this.key];
+    },
+    watch: ["key"],
+  })
+  public selected?: number;
+
+  protected render() {
+    return html`${this.selected}`;
   }
 }
 
@@ -166,21 +204,39 @@ describe("consume", () => {
     expect(el.renderCount).toBe(1);
   });
 
-  it("only rerenders when the transformed value changes", async () => {
-    const { el, provider } = await mount<TestConsumeTransform>(
-      "test-consume-transform"
-    );
-    expect(el.a).toBe(1);
-    expect(el.renderCount).toBe(1);
+  it.each([
+    ["with", "test-consume-inline-transform"],
+    ["without", "test-consume-inline-transform-no-state"],
+  ])(
+    "only rerenders when an inline transform changes %s @state()",
+    async (_label, tag) => {
+      const { el, provider } = await mount<TestConsumeInlineTransform>(tag);
+      expect(el.a).toBe(1);
+      expect(el.renderCount).toBe(1);
 
+      provider.setValue({ a: 1, b: 2 });
+      await el.updateComplete;
+      expect(el.renderCount).toBe(1);
+
+      provider.setValue({ a: 3, b: 2 });
+      await el.updateComplete;
+      expect(el.a).toBe(3);
+      expect(el.renderCount).toBe(2);
+    }
+  );
+
+  it("reruns an inline transform when a watched property changes", async () => {
+    const { el, provider } = await mount<TestConsumeInlineTransformWatch>(
+      "test-consume-inline-transform-watch"
+    );
     provider.setValue({ a: 1, b: 2 });
     await el.updateComplete;
-    expect(el.renderCount).toBe(1);
+    expect(el.selected).toBe(1);
 
-    provider.setValue({ a: 3, b: 2 });
+    el.key = "b";
     await el.updateComplete;
-    expect(el.a).toBe(3);
-    expect(el.renderCount).toBe(2);
+    expect(el.selected).toBe(2);
+    expect(el.shadowRoot!.textContent).toBe("2");
   });
 
   it("takes only the first value without subscribe", async () => {

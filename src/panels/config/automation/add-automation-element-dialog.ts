@@ -8,7 +8,6 @@ import memoizeOne from "memoize-one";
 import { addRecent } from "../../../common/array/add-recent";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -74,7 +73,7 @@ import type { TriggerDescriptions } from "../../../data/trigger";
 import { DialogHistoryMixin } from "../../../dialogs/dialog-history-mixin";
 import { KeyboardShortcutMixin } from "../../../mixins/keyboard-shortcut-mixin";
 import { haStyleScrollbar } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 import {
@@ -160,9 +159,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _states!: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HomeAssistant["states"], Set<string>>({
-    transformer: function (this: DialogAddAutomationElement, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogAddAutomationElement, states) {
       const entityIds = new Set(Object.keys(states));
       // keep the previous set, so a state change doesn't rerender the dialog
       return deepEqual(entityIds, this._entityIds)

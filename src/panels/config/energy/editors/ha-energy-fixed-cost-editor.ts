@@ -3,7 +3,6 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-entity-picker";
@@ -23,7 +22,7 @@ import type {
 } from "../../../../data/energy";
 import { emptyFixedCostEnergyPreference } from "../../../../data/energy";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
-import type { HomeAssistantConfig, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type {
   EnergyEditorStatus,
   EnergyFixedCostEditorParams,
@@ -49,9 +48,10 @@ export class HaEnergyFixedCostEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config.currency,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config.currency,
   })
   private _currency!: string;
 

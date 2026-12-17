@@ -12,7 +12,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-adaptive-dialog";
@@ -40,7 +39,6 @@ import { fetchDateWS } from "../../data/history";
 import type { LogbookEntry } from "../../data/logbook";
 import type { HassDialog } from "../../dialogs/make-dialog-manager";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type { HomeAssistantConfig, HomeAssistantUI } from "../../types";
 import "./ha-logbook-chain";
 import type { LogbookChain, LogbookFetcher } from "./logbook-chain-resolver";
 import { resolveLogbookChain } from "./logbook-chain-resolver";
@@ -71,9 +69,10 @@ class DialogLogbookDetail
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -84,9 +83,10 @@ class DialogLogbookDetail
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

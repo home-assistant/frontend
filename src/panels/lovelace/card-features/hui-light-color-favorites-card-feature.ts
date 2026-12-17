@@ -12,7 +12,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
@@ -24,11 +23,7 @@ import {
   type LightColor,
   lightSupportsFavoriteColors,
 } from "../../../data/light";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConnection,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type {
@@ -87,9 +82,10 @@ class HuiLightColorFavoritesCardFeature
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 

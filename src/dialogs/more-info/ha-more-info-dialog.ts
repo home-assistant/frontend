@@ -35,7 +35,6 @@ import { fireEvent } from "../../common/dom/fire_event";
 import { mainWindow } from "../../common/dom/get_main_window";
 import { stopPropagation } from "../../common/dom/stop_propagation";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { computeDomain } from "../../common/entity/compute_domain";
 import {
   computeEntityEntryNameParts,
@@ -96,7 +95,6 @@ import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
 } from "../../types";
@@ -198,9 +196,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   private _states?: HassEntityStates;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, boolean | undefined>({
-    transformer: (value) => value?.connected,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connected,
   })
   private _connected?: boolean;
 
@@ -231,9 +230,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   @state() private _hasLocation = false;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityState | undefined>({
-    transformer: function (this: MoreInfoDialog, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: MoreInfoDialog, states) {
       this._states = states;
       const stateObj = this._entityId ? states?.[this._entityId] : undefined;
       this._hasLocation =

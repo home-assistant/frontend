@@ -3,7 +3,6 @@ import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../common/string/compare";
 import "../../../../components/ha-app-icon";
@@ -11,7 +10,6 @@ import "../../../../components/ha-checkbox";
 import type { HaCheckbox } from "../../../../components/ha-checkbox";
 import "../../../../components/ha-svg-icon";
 import { internationalizationContext } from "../../../../data/context";
-import type { HomeAssistantInternationalization } from "../../../../types";
 import "./ha-backup-formfield-label";
 
 export interface BackupAddonItem {
@@ -34,9 +32,10 @@ export class HaBackupAddonsPicker extends LitElement {
   @property({ type: Boolean }) public disabled = false;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, string | undefined>({
-    transformer: ({ locale }) => locale?.language,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale?.language,
   })
   private _language?: string;
 

@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/item/ha-list-item-button";
@@ -24,7 +23,7 @@ import {
   fetchIntegrationManifests,
   fetchIntegrationSetups,
 } from "../../../data/integration";
-import type { HomeAssistantConfig, HomeAssistantUI } from "../../../types";
+import type { HomeAssistantConfig } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
 
@@ -39,9 +38,10 @@ class IntegrationsStartupTime extends LitElement {
   private _config!: HomeAssistantConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
