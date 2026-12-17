@@ -1326,10 +1326,17 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
           --ha-bottom-sheet-height: calc(
             100vh - max(var(--safe-area-inset-top), 48px)
           );
-          --ha-bottom-sheet-height: calc(
-            100dvh - max(var(--safe-area-inset-top), 48px)
-          );
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
+        }
+
+        /* A custom property takes any value, so it can't fall back to the
+           declaration before it. */
+        @supports (height: 1dvh) {
+          :host {
+            --ha-bottom-sheet-height: calc(
+              100dvh - max(var(--safe-area-inset-top), 48px)
+            );
+          }
         }
 
         ha-adaptive-dialog {

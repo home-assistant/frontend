@@ -1233,7 +1233,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       css`
         ha-bottom-sheet {
           --ha-bottom-sheet-height: 90vh;
-          --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
           --ha-bottom-sheet-max-width: 888px;
           --ha-bottom-sheet-padding: 0;
@@ -1258,16 +1257,27 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
                 ) - max(var(--safe-area-inset-top), var(--ha-space-4))
             )
           );
-          --ha-dialog-min-height: min(
-            920px,
-            calc(
-              100dvh - max(
-                  var(--safe-area-inset-bottom),
-                  var(--ha-space-4)
-                ) - max(var(--safe-area-inset-top), var(--ha-space-4))
-            )
-          );
           --ha-dialog-max-height: var(--ha-dialog-min-height);
+        }
+
+        /* A custom property takes any value, so it can't fall back to the
+           declaration before it. */
+        @supports (height: 1dvh) {
+          ha-bottom-sheet {
+            --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+          }
+
+          ha-dialog {
+            --ha-dialog-min-height: min(
+              920px,
+              calc(
+                100dvh - max(
+                    var(--safe-area-inset-bottom),
+                    var(--ha-space-4)
+                  ) - max(var(--safe-area-inset-top), var(--ha-space-4))
+              )
+            );
+          }
         }
 
         ha-dialog ha-icon-button[slot="actionItems"] {
