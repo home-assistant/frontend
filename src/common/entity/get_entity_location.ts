@@ -1,8 +1,7 @@
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeStateDomain } from "./compute_state_domain";
+import type { EntityStatesLookup } from "./entity_state_lookup";
+import { getEntityState } from "./entity_state_lookup";
 
 export interface EntityLocation {
   latitude: number;
@@ -10,25 +9,12 @@ export interface EntityLocation {
   gpsAccuracy?: number;
 }
 
-export type EntityStatesLookup =
-  HassEntityStates | ReadonlyMap<string, HassEntityState>;
-
-const isStatesMap = (
-  states: EntityStatesLookup
-): states is ReadonlyMap<string, HassEntityState> => states instanceof Map;
-
-const lookupState = (
-  states: EntityStatesLookup,
-  entityId: string
-): HassEntityState | undefined =>
-  isStatesMap(states) ? states.get(entityId) : states[entityId];
-
 export const findFirstActiveZone = (
   inZones: readonly string[],
   states: EntityStatesLookup
 ): HassEntityState | undefined => {
   for (const zoneId of inZones) {
-    const zone = lookupState(states, zoneId);
+    const zone = getEntityState(states, zoneId);
     if (
       zone &&
       !zone.attributes.passive &&
