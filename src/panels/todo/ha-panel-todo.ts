@@ -54,7 +54,11 @@ import {
 import { getExtendedEntityRegistryEntry } from "../../data/entity/entity_registry";
 import { fetchIntegrationManifest } from "../../data/integration";
 import type { LovelaceCardConfig } from "../../data/lovelace/config/card";
-import { TodoListEntityFeature, getTodoLists } from "../../data/todo";
+import {
+  TodoListEntityFeature,
+  getTodoLists,
+  todoItemFromQueryParams,
+} from "../../data/todo";
 import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
 import {
   showAlertDialog,
@@ -220,6 +224,7 @@ class PanelTodo extends LitElement {
       return;
     }
 
+    const addItemParams = this._addItemFromUrl;
     const requestedId = this._addItemFromUrl.entity_id;
     this._addItemFromUrl = undefined;
 
@@ -255,6 +260,10 @@ class PanelTodo extends LitElement {
       }
       showTodoItemEditDialog(this, {
         entity: entityId,
+        item: todoItemFromQueryParams(
+          addItemParams,
+          this._todoStates[entityId]
+        ),
         rejectedList:
           requestedId && requestedId !== entityId
             ? requestedId in this._todoStates
