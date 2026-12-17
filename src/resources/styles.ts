@@ -188,16 +188,6 @@ export const haStyleDialog = css`
     ha-dialog {
       --ha-dialog-border-radius: var(--ha-border-radius-square);
     }
-
-    /* A custom property takes any value, so it can't fall back to the
-       declaration before it. */
-    @supports (height: 1svh) {
-      ha-dialog,
-      ha-adaptive-dialog {
-        --mdc-dialog-min-height: 100svh;
-        --mdc-dialog-max-height: 100svh;
-      }
-    }
   }
   .error {
     color: var(--error-color);
@@ -229,12 +219,6 @@ export const haStyleDialogFixedTop = css`
   @supports (height: 1svh) {
     ha-dialog,
     ha-adaptive-dialog {
-      --mdc-dialog-max-height: calc(
-        100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
-            --safe-area-inset-y,
-            0px
-          )
-      );
       --ha-dialog-max-height: calc(
         100svh - var(--dialog-surface-margin-top) - var(--ha-space-2) - var(
             --safe-area-inset-y,
@@ -257,8 +241,6 @@ export const haStyleDialogFixedTop = css`
     @supports (height: 1svh) {
       ha-dialog,
       ha-adaptive-dialog {
-        --mdc-dialog-min-height: 100svh;
-        --mdc-dialog-max-height: 100svh;
         --ha-dialog-max-height: 100svh;
       }
     }
