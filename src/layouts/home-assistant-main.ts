@@ -9,7 +9,10 @@ import { storage } from "../common/decorators/storage";
 import { DEBUG_SAFE_AREA_TOOL_STORAGE_KEY } from "../common/util/debug-safe-area";
 import { computeRTLDirection } from "../common/util/compute_rtl";
 import "../components/ha-drawer";
-import { narrowViewportContext } from "../data/context";
+import {
+  narrowViewportContext,
+  sidebarSettingsAttentionContext,
+} from "../data/context";
 import { showNotificationDrawer } from "../dialogs/notifications/show-notification-drawer";
 import type { HomeAssistant, Route } from "../types";
 import "./partial-panel-resolver";
@@ -51,6 +54,11 @@ export class HomeAssistantMain extends LitElement {
     initialValue: this.narrow,
   });
 
+  private _sidebarSettingsAttentionProvider = new ContextProvider(this, {
+    context: sidebarSettingsAttentionContext,
+    initialValue: false,
+  });
+
   constructor() {
     super();
     listenMediaQuery("(max-width: 870px)", (matches) => {
@@ -79,6 +87,7 @@ export class HomeAssistantMain extends LitElement {
           .narrow=${sidebarNarrow}
           .route=${this.route}
           .alwaysExpand=${sidebarNarrow || this.hass.dockedSidebar === "docked"}
+          @sidebar-settings-attention-changed=${this._sidebarSettingsAttentionChanged}
         ></ha-sidebar>
         ${
           isPanelReady
@@ -169,6 +178,12 @@ export class HomeAssistantMain extends LitElement {
 
   private get _sidebarNarrow() {
     return this.narrow || this.hass.dockedSidebar === "always_hidden";
+  }
+
+  private _sidebarSettingsAttentionChanged(
+    ev: HASSDomEvent<HASSDomEvents["sidebar-settings-attention-changed"]>
+  ) {
+    this._sidebarSettingsAttentionProvider.setValue(ev.detail.hasAttention);
   }
 
   private _drawerClosed() {

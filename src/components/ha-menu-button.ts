@@ -10,6 +10,7 @@ import {
   configContext,
   connectionContext,
   narrowViewportContext,
+  sidebarSettingsAttentionContext,
   uiContext,
 } from "../data/context";
 import { subscribeNotifications } from "../data/persistent_notification";
@@ -40,6 +41,10 @@ class HaMenuButton extends LitElement {
 
   @state() private _hasNotifications = false;
 
+  @state()
+  @consume({ context: sidebarSettingsAttentionContext, subscribe: true })
+  private _hasSettingsAttention = false;
+
   @state() private _show = false;
 
   private _alwaysVisible = false;
@@ -69,8 +74,8 @@ class HaMenuButton extends LitElement {
     if (!this._show || !this._ui) {
       return nothing;
     }
-    const hasNotifications =
-      this._hasNotifications &&
+    const showDot =
+      (this._hasNotifications || this._hasSettingsAttention) &&
       (this._narrow || this._ui.dockedSidebar === "always_hidden");
     return html`
       <ha-icon-button
@@ -78,7 +83,7 @@ class HaMenuButton extends LitElement {
         .path=${mdiMenu}
         @click=${this._toggleMenu}
       ></ha-icon-button>
-      ${hasNotifications ? html`<div class="dot"></div>` : ""}
+      ${showDot ? html`<div class="dot"></div>` : nothing}
     `;
   }
 

@@ -104,6 +104,11 @@ export const floorsContext = createContext<HomeAssistant["floors"]>("floors");
  */
 export const narrowViewportContext = createContext<boolean>("narrowViewport");
 
+/** Whether the sidebar shows a Settings badge for updates or repairs. */
+export const sidebarSettingsAttentionContext = createContext<boolean>(
+  "sidebarSettingsAttention"
+);
+
 /**
  * Whether the user prefers reduced motion.
  */
