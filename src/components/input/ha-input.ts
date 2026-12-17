@@ -56,6 +56,7 @@ export type InputType =
  * @csspart wa-base - The underlying wa-input base wrapper.
  * @csspart wa-hint - The underlying wa-input hint container.
  * @csspart wa-input - The underlying wa-input input element.
+ * @csspart wa-label - The underlying wa-input label element.
  *
  * @cssprop --ha-input-padding-top - Padding above the input.
  * @cssprop --ha-input-padding-bottom - Padding below the input. Defaults to `var(--ha-space-2)`.

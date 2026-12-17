@@ -63,6 +63,7 @@ Built on `ha-input`. Opens the date picker dialog.
 **Content** `[review]`
 
 - `content.1` The date is formatted for the user's locale.
+- `content.2` `[review]` The label stays on one line and ellipsizes before the icon when it is wider than the field.
 
 **Accessibility** `[review]`
 
