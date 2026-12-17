@@ -7005,6 +7005,9 @@
                   "wait_template": "Wait template",
                   "timeout": "Timeout (optional)",
                   "continue_timeout": "Continue on timeout",
+                  "on_complete": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_complete%]",
+                  "on_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_timeout%]",
+                  "branches_need_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::branches_need_timeout%]",
                   "description": {
                     "picker": "Waits for a template to be evaluated to true to perform a sequence of actions.",
                     "full": "Wait for a template to evaluate to true"
