@@ -1121,7 +1121,15 @@ export class HaCameraPlayer extends LitElement {
       height: 100%;
       padding: var(--safe-top) var(--safe-right) var(--safe-bottom)
         var(--safe-left);
-      --video-max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+      --video-max-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
+    }
+
+    /* A custom property takes any value, so it can't fall back to the
+       declaration before it. */
+    @supports (height: 1dvh) {
+      .player.fullscreen {
+        --video-max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+      }
     }
 
     .player.fullscreen ha-camera-stream {
