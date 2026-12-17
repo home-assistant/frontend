@@ -1233,8 +1233,12 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
   private _selectTarget(target: SingleHassServiceTarget) {
     this._tab = "targets";
-    // The tree confirms the selected target once it has loaded
+    // The tree confirms the selected target once it has loaded, picking it
+    // again only retries a failed load
     if (!this._selectedGroup && deepEqual(target, this._selectedTarget)) {
+      if (this._loadItemsError) {
+        this._fetchTargetElements();
+      }
       return;
     }
     this.pushHistoryLevel({ target });
