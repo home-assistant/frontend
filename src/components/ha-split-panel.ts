@@ -74,7 +74,6 @@ export class HaSplitPanel extends SplitPanel {
                 localize?.("ui.components.resize-handle.move_up") ?? "Move up",
               iconPath: mdiArrowExpandUp,
               keepOpen: true,
-              shortcut: "I",
             },
             {
               action: "move-down",
@@ -83,7 +82,6 @@ export class HaSplitPanel extends SplitPanel {
                 "Move down",
               iconPath: mdiArrowExpandDown,
               keepOpen: true,
-              shortcut: "K",
             },
           ]
         : [
@@ -94,7 +92,6 @@ export class HaSplitPanel extends SplitPanel {
                 "Move left",
               iconPath: mdiArrowExpandLeft,
               keepOpen: true,
-              shortcut: "J",
             },
             {
               action: "move-right",
@@ -103,7 +100,6 @@ export class HaSplitPanel extends SplitPanel {
                 "Move right",
               iconPath: mdiArrowExpandRight,
               keepOpen: true,
-              shortcut: "L",
             },
           ];
 
@@ -114,7 +110,6 @@ export class HaSplitPanel extends SplitPanel {
             localize?.("ui.components.resize-handle.reset_size") ??
             "Reset size",
           iconPath: mdiRestore,
-          shortcut: "0",
         });
       }
 

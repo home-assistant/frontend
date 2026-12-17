@@ -28,8 +28,6 @@ export interface HaResizeMenuAction {
   iconPath: string;
   /** Keep the menu open after this item is selected, for repeated presses. */
   keepOpen?: boolean;
-  /** Short keyboard hint shown at the end of the item on non-touch screens. */
-  shortcut?: string;
 }
 
 /** An item or visual divider in the resize handle's menu. */
@@ -273,16 +271,6 @@ export class HaResizeHandle extends LitElement {
                         .path=${item.iconPath}
                       ></ha-svg-icon>
                       ${item.label}
-                      ${
-                        item.shortcut
-                          ? html`<span
-                              slot="details"
-                              class="resize-shortcut"
-                              aria-hidden="true"
-                              >${item.shortcut}</span
-                            >`
-                          : nothing
-                      }
                     </ha-dropdown-item>`
               )}
               <slot name="menu-bottom"></slot>
@@ -516,49 +504,29 @@ export class HaResizeHandle extends LitElement {
     }
   }
 
-  // While open, IJKL (mirror of WASD) and arrows step live without breaking
-  // standard ArrowUp/ArrowDown menu navigation, and 0 resets when available
+  // While open, arrows step live without taking ArrowUp/ArrowDown from the menu
   @eventOptions({ capture: true })
   private _menuKeyDown(ev: KeyboardEvent) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) {
       return;
     }
-    const key = ev.key.toLowerCase();
     const horizontal = this.orientation === "horizontal";
     let direction: -1 | 1 | 0 = 0;
 
     if (!horizontal) {
-      if (ev.key === "ArrowLeft" || key === "j") direction = -1;
-      else if (ev.key === "ArrowRight" || key === "l") direction = 1;
-    } else if ((ev.key === "ArrowUp" && ev.shiftKey) || key === "i") {
+      if (ev.key === "ArrowLeft") direction = -1;
+      else if (ev.key === "ArrowRight") direction = 1;
+    } else if (ev.key === "ArrowUp" && ev.shiftKey) {
       direction = -1;
-    } else if ((ev.key === "ArrowDown" && ev.shiftKey) || key === "k") {
+    } else if (ev.key === "ArrowDown" && ev.shiftKey) {
       direction = 1;
     }
 
     if (direction !== 0) {
       ev.preventDefault();
       ev.stopPropagation();
-      this._fireStep(
-        direction,
-        ev.shiftKey && key !== "arrowup" && key !== "arrowdown"
-      );
+      this._fireStep(direction, !horizontal && ev.shiftKey);
       this._scheduleMenuReposition();
-      return;
-    }
-
-    if (
-      ev.key === "0" &&
-      this.menuItems.some(
-        (entry) => entry !== "divider" && entry.action === "reset"
-      )
-    ) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (this._menu) {
-        this._menu.open = false;
-      }
-      fireEvent(this, "resize-action", { action: "reset" });
     }
   }
 
@@ -759,9 +727,6 @@ export class HaResizeHandle extends LitElement {
         --_subtle-opacity: 1;
         --_subtle-transform: scale(1);
       }
-      .resize-shortcut {
-        display: none;
-      }
     }
 
     .resize-anchor {
@@ -853,12 +818,6 @@ export class HaResizeHandle extends LitElement {
       width: auto;
       height: var(--ha-resize-handle-size, 24px);
       transform: translateY(-50%);
-    }
-
-    .resize-shortcut {
-      color: var(--secondary-text-color);
-      font-size: var(--ha-font-size-s);
-      margin-inline-start: var(--ha-space-4);
     }
 
     @media (forced-colors: active) {
