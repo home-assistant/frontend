@@ -40,7 +40,7 @@ const setMediaPlayerHidden = (hidden: boolean) => {
   }
 };
 
-export const stopSession = () => {
+const stopSession = () => {
   if (!session) {
     return;
   }
@@ -51,6 +51,9 @@ export const stopSession = () => {
   setMediaPlayerHidden(false);
   onSessionChange?.();
 };
+
+// Ends the running session, if any, and tells core why.
+export const failSession = (reason: string) => session?.fail(reason);
 
 const startSession = async (
   senderId: string,

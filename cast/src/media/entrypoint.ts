@@ -1,8 +1,8 @@
 import { castContext } from "../receiver/cast_context";
 import {
+  failSession,
   isWebRtcActive,
   setupWebRtc,
-  stopSession,
   WEBRTC_NAMESPACE,
 } from "./webrtc";
 
@@ -33,7 +33,7 @@ playerManager.addEventListener("MEDIA_STATUS", (event) => {
 
 playerManager.setMessageInterceptor("LOAD", (loadRequestData) => {
   // A camera session would otherwise stay on top of the media player.
-  stopSession();
+  failSession("media_loaded");
   const media = loadRequestData.media;
   // Special handling if it came from Google Home
   if (media.entity) {
