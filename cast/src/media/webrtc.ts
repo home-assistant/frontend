@@ -51,6 +51,7 @@ const stopSession = () => {
   }
   window.clearTimeout(session.startTimer);
   session.pc.close();
+  session.video.srcObject = null;
   session.video.remove();
   session = undefined;
   setMediaPlayerHidden(false);
@@ -69,23 +70,24 @@ const startSession = async (
 ) => {
   stopSession();
 
-  const send = (message: Record<string, unknown>) =>
-    castContext.sendCustomMessage(WEBRTC_NAMESPACE, senderId, {
-      ...message,
-      session_id: id,
-    });
+  const send = (message: Record<string, unknown>) => {
+    try {
+      castContext.sendCustomMessage(WEBRTC_NAMESPACE, senderId, {
+        ...message,
+        session_id: id,
+      });
+    } catch {
+      // Must not throw into the LOAD that ends a session. Core gives up on its
+      // own when it hears nothing.
+    }
+  };
 
-  // Stops first, and a failing send must not throw into a LOAD that triggered it.
   const fail = (reason: string) => {
     if (session?.id !== id) {
       return;
     }
     stopSession();
-    try {
-      send({ type: "failed", reason });
-    } catch {
-      // Core gives up on its own when it hears nothing.
-    }
+    send({ type: "failed", reason });
   };
 
   let pc: RTCPeerConnection;
@@ -132,7 +134,7 @@ const startSession = async (
     { once: true }
   );
 
-  // Older Chrome versions have no connectionState, so ICE is checked as well.
+  // connectionState also covers a failed DTLS handshake.
   const onStateChange = () => {
     if (pc.iceConnectionState === "failed" || pc.connectionState === "failed") {
       fail("connection_failed");
@@ -141,19 +143,9 @@ const startSession = async (
   pc.oniceconnectionstatechange = onStateChange;
   pc.onconnectionstatechange = onStateChange;
 
-  // Candidates are held back until the offer is out, so core never sees one first.
-  let offered = false;
-  const pending: RTCIceCandidate[] = [];
-  const sendCandidate = (candidate: RTCIceCandidate) =>
-    send({ type: "candidate", candidate: candidate.toJSON() });
   pc.onicecandidate = ({ candidate }) => {
-    if (!candidate) {
-      return;
-    }
-    if (offered) {
-      sendCandidate(candidate);
-    } else {
-      pending.push(candidate);
+    if (candidate) {
+      send({ type: "candidate", candidate: candidate.toJSON() });
     }
   };
 
@@ -171,8 +163,6 @@ const startSession = async (
       return;
     }
     send({ type: "offer", sdp: offer.sdp });
-    offered = true;
-    pending.forEach(sendCandidate);
   } catch (err) {
     fail(String(err));
   }
@@ -180,39 +170,34 @@ const startSession = async (
 
 export const setupWebRtc = (onChange: () => void) => {
   onSessionChange = onChange;
-  castContext.addCustomMessageListener(WEBRTC_NAMESPACE, async (ev) => {
+  castContext.addCustomMessageListener(WEBRTC_NAMESPACE, (ev) => {
     const msg = ev.data as WebRtcMessage;
     if (msg.type === "start") {
-      await startSession(ev.senderId, msg);
+      startSession(ev.senderId, msg);
       return;
     }
     const current = session;
-    if (!current || msg.session_id !== current.id) {
+    if (current?.id !== msg.session_id) {
       return;
     }
-    try {
-      if (msg.type === "answer") {
-        await current.pc.setRemoteDescription({
-          type: "answer",
-          sdp: msg.answer,
-        });
-      } else if (msg.type === "candidate") {
-        const { candidate } = msg;
-        // One of sdpMid and sdpMLineIndex is required, and the backend doesn't
-        // always send them. A rejected candidate is not fatal: a dead
-        // connection reports itself through its state.
-        await current.pc
-          .addIceCandidate(
-            candidate.sdpMid || candidate.sdpMLineIndex != null
-              ? candidate
-              : { ...candidate, sdpMid: "0" }
-          )
-          .catch(() => undefined);
-      } else if (msg.type === "error") {
-        stopSession();
-      }
-    } catch (err) {
-      current.fail(String(err));
+    if (msg.type === "answer") {
+      current.pc
+        .setRemoteDescription({ type: "answer", sdp: msg.answer })
+        .catch((err) => current.fail(String(err)));
+    } else if (msg.type === "candidate") {
+      const { candidate } = msg;
+      // One of sdpMid and sdpMLineIndex is required, and the backend doesn't
+      // always send them. A rejected candidate is not fatal: a dead connection
+      // reports itself through its state.
+      current.pc
+        .addIceCandidate(
+          candidate.sdpMid || candidate.sdpMLineIndex != null
+            ? candidate
+            : { ...candidate, sdpMid: "0" }
+        )
+        .catch(() => undefined);
+    } else if (msg.type === "error") {
+      stopSession();
     }
   });
 };
