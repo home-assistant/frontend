@@ -93,7 +93,7 @@ Built on the Web Awesome input (`wa-input`), from the Home Assistant fork `@home
 **Content** `[review]`
 
 - `content.1` The clear and password buttons have localised names.
-- `content.2` Mismatch: the clear and password button names fall back to English when no translations are available.
+- `content.2` The clear and password button names fall back to English when no translations are available. This is on purpose, see the decision log.
 - `content.3` The clear button is named "Clear". The password toggle is named "Show password" or "Hide password".
 
 **Accessibility** `[review]`
@@ -165,11 +165,12 @@ Built on the Web Awesome input (`wa-input`), from the Home Assistant fork `@home
 
 ## 5. Decision log
 
-| Date          | Decision                                                          | Reason                                                                                                                                                | By                |
-| ------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | `aria-invalid` is set on the native input by this component       | `wa-input` never sets it, and WebKit then falls back to native validity, so an empty required field is announced as invalid before anything was typed | code comment      |
-| before record | The start slot width is watched with a resize observer            | Safari can report its width as 0 on first render, which leaves the floating label over the start icon                                                 | code comment      |
-| before record | Autofill sync compares with the `wa-input` value, not its own     | A value set just before only reaches the native input on the next render, and must not be overwritten by the old text                                 | code comment      |
-| before record | The `invalid` event is only trusted with native element internals | Polyfilled internals fire it themselves                                                                                                               | code comment      |
-| before record | Migrated from the contributors site                               | [Text input](https://contributors.home-assistant.io/design/components/input/), contributors site commit `270b5a8`                                     | contributors site |
-| 2026-12-05    | JSDoc corrected to match the code                                 | Mismatch fixed in the JSDoc: `integration.1` rewritten                                                                                                | matthiasdebaat    |
+| Date          | Decision                                                          | Reason                                                                                                                                                                                                                          | By                |
+| ------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | `aria-invalid` is set on the native input by this component       | `wa-input` never sets it, and WebKit then falls back to native validity, so an empty required field is announced as invalid before anything was typed                                                                           | code comment      |
+| before record | The start slot width is watched with a resize observer            | Safari can report its width as 0 on first render, which leaves the floating label over the start icon                                                                                                                           | code comment      |
+| before record | Autofill sync compares with the `wa-input` value, not its own     | A value set just before only reaches the native input on the next render, and must not be overwritten by the old text                                                                                                           | code comment      |
+| before record | The `invalid` event is only trusted with native element internals | Polyfilled internals fire it themselves                                                                                                                                                                                         | code comment      |
+| before record | Migrated from the contributors site                               | [Text input](https://contributors.home-assistant.io/design/components/input/), contributors site commit `270b5a8`                                                                                                               | contributors site |
+| 2026-12-05    | JSDoc corrected to match the code                                 | Mismatch fixed in the JSDoc: `integration.1` rewritten                                                                                                                                                                          | matthiasdebaat    |
+| 2026-12-16    | English fallback when a translation is missing, on purpose        | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten       |

@@ -1,35 +1,29 @@
-import type {
-  HassConfig,
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { DOMAINS_TOGGLE } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityState,
+  consumeEntityStates,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/ha-entity-toggle";
 import {
   configContext,
+  entityStatesHubContext,
   formattersContext,
-  statesContext,
 } from "../../../data/context";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
+import type { HomeAssistantFormatters } from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
 
 const computeCanToggle = (
-  states: HassEntityStates,
+  groupStates: Record<string, HassEntityState> | undefined,
   entityIds: string[] | undefined,
   visited = new Set<string>()
 ): boolean =>
@@ -42,8 +36,8 @@ const computeCanToggle = (
       }
       visited.add(entityId);
       return computeCanToggle(
-        states,
-        states[entityId]?.attributes.entity_id,
+        groupStates,
+        groupStates?.[entityId]?.attributes.entity_id,
         visited
       );
     }
@@ -59,22 +53,8 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean>({
-    transformer: function (this: HuiGroupEntityRow, states) {
-      const entityId = this._config?.entity;
-      if (!states || !entityId) {
-        return false;
-      }
-      return computeCanToggle(
-        states,
-        states[entityId]?.attributes.entity_id,
-        new Set([entityId])
-      );
-    },
-    watch: ["_config"],
-  })
-  private _canToggle?: boolean;
+  @consumeEntityStates({ entityIdPath: ["_nestedGroupIds"] })
+  private _nestedGroups?: Record<string, HassEntityState>;
 
   @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
@@ -82,12 +62,34 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: HomeAssistantFormatters;
 
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
+
+  // Read by @consumeEntityStates: resolve the full group graph in one pass
+  protected get _nestedGroupIds(): string[] {
+    const ids = new Set<string>();
+    const visit = (memberIds: string[] | undefined) => {
+      for (const id of memberIds ?? []) {
+        if (computeDomain(id) === "group" && !ids.has(id)) {
+          ids.add(id);
+          visit(
+            (this._hub?.get(id) ?? this._nestedGroups?.[id])?.attributes
+              .entity_id
+          );
+        }
+      }
+    };
+    visit(this._stateObj?.attributes.entity_id);
+    return [...ids];
+  }
 
   public setConfig(config: EntityConfig): void {
     if (!config) {
@@ -119,7 +121,11 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
     return html`
       <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${
-          this._canToggle
+          computeCanToggle(
+            this._nestedGroups,
+            stateObj.attributes.entity_id,
+            new Set([stateObj.entity_id])
+          )
             ? html`
                 <ha-entity-toggle .stateObj=${stateObj}></ha-entity-toggle>
               `

@@ -484,10 +484,14 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
 
           :host([type="standard"]) wa-dialog::part(dialog) {
             /* Make the dialog fill the whole screen height and not the safe height */
-            min-height: var(--ha-dialog-min-height, 100vh);
-            min-height: var(--ha-dialog-min-height, 100dvh);
-            max-height: var(--ha-dialog-max-height, 100vh);
-            max-height: var(--ha-dialog-max-height, 100dvh);
+            min-height: var(
+              --ha-dialog-min-height,
+              var(--ha-dynamic-viewport-height)
+            );
+            max-height: var(
+              --ha-dialog-max-height,
+              var(--ha-dynamic-viewport-height)
+            );
             margin-top: 0;
             margin-bottom: 0;
             /* Use safe area as padding instead of the container size */
@@ -498,33 +502,6 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
             /* Reset the transform to center the dialog */
             transform: none;
           }
-        }
-
-        .header-title-container {
-          display: flex;
-          align-items: center;
-        }
-
-        .header-title {
-          margin: 0;
-          margin-bottom: 0;
-          color: var(--ha-dialog-header-title-color, var(--primary-text-color));
-          font-size: var(
-            --ha-dialog-header-title-font-size,
-            var(--ha-font-size-2xl)
-          );
-          line-height: var(
-            --ha-dialog-header-title-line-height,
-            var(--ha-line-height-condensed)
-          );
-          font-weight: var(
-            --ha-dialog-header-title-font-weight,
-            var(--ha-font-weight-normal)
-          );
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          margin-right: var(--ha-space-3);
         }
 
         wa-dialog::part(body) {

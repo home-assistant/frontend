@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
-import { getStorybookHelpers } from "@wc-toolkit/storybook-helpers";
 import { html } from "lit";
 import "../src/components/info-button/global";
 import type { HacInfoButton } from "../src/components/info-button/hac-info-button";
+import { getHelpers } from "./helpers";
 
 const { args, argTypes, template } =
-  getStorybookHelpers<HacInfoButton>("hac-info-button");
+  getHelpers<HacInfoButton>("hac-info-button");
 
 const content = html`
   Use the username and password you made when you set up Home Assistant.

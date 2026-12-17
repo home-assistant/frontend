@@ -130,7 +130,11 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
                     "full-width": columns === "full",
                     hidden: !editMode && card.hidden,
                   })}"
-                  ?inert=${generatedEditMode && !cardConfig.metadata?.hideable}
+                  ?inert=${
+                    generatedEditMode &&
+                    !cardConfig.metadata?.hideable &&
+                    !cardConfig.metadata?.interactive
+                  }
                   .sortableData=${cardPath}
                 >
                   ${

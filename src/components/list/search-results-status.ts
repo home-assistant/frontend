@@ -48,6 +48,7 @@ export const searchResultsStatus = <T>(
  * rows are skipped and not counted
  * @param selectedId - The id of the selected item
  * @param localize - The localize function
+ * @param getOptionAnnouncementDetail - Additional text shown in a custom row
  */
 export const activeOptionStatus = <
   T extends { id: string; primary: string; secondary?: string },
@@ -56,7 +57,8 @@ export const activeOptionStatus = <
   index: number,
   isOption: (item: T) => boolean,
   selectedId?: string,
-  localize?: LocalizeFunc
+  localize?: LocalizeFunc,
+  getOptionAnnouncementDetail?: (item: T) => string | undefined
 ): string | undefined => {
   const options = items.filter(
     (item): item is T => typeof item !== "string" && isOption(item)
@@ -65,14 +67,22 @@ export const activeOptionStatus = <
   if (typeof item === "string" || !item || !options.includes(item)) {
     return undefined;
   }
-  return localize?.(
-    item.id === selectedId
-      ? "ui.components.combo-box.selected_option"
-      : "ui.components.combo-box.active_option",
-    {
-      option: [item.primary, item.secondary].filter(Boolean).join(", "),
-      index: options.indexOf(item) + 1,
-      count: options.length,
-    }
+  const option = [
+    item.primary,
+    item.secondary,
+    getOptionAnnouncementDetail?.(item),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const position = options.indexOf(item) + 1;
+  const count = options.length;
+  const selected = item.id === selectedId;
+  return (
+    localize?.(
+      selected
+        ? "ui.components.combo-box.selected_option"
+        : "ui.components.combo-box.active_option",
+      { option, index: position, count }
+    ) || `${option}${selected ? ", selected" : ""}, ${position} of ${count}`
   );
 };

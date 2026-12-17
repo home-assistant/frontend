@@ -41,7 +41,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 3. **load error row**: an error alert with a retry button.
 4. **rows**: virtualised with `lit-virtualizer`.
 5. **group headers**: a collapse button, the group name and optional group actions.
-6. **sticky group header**: a copy of the current group header pinned at the top while scrolling.
+6. **sticky group header**: a copy of the current group header pinned at the top while scrolling, unless that group is collapsed.
 7. **skeleton rows**: shown while loading.
 8. **empty row**: a message when there is no data or nothing matches.
 
@@ -67,6 +67,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `state.4` Selected rows are marked and carry `aria-selected`. Rows that can't be selected have a disabled checkbox.
 - `state.5` Clickable: the main value is a button and rows react to clicks.
 - `state.6` Collapsed groups hide their rows.
+- `state.7` `[open]` Current row: the row whose id is `activeRowId` has a primary outline, like the automation editor's row in its sidebar, and carries `aria-current`. None by default. For pages that show a row beside the table, such as the States tool's sidebar.
 
 **Behaviour** `[review]`
 
@@ -78,11 +79,12 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.6` Toggling a group keeps its header in view.
 - `behaviour.7` Cells cut off by their width get a title with the full text on hover or focus.
 - `behaviour.8` Columns can be reordered and hidden. The scroll position is restored.
+- `behaviour.9` Collapsed groups don't get a sticky group header.
 
 **Content** `[review]`
 
 - `content.1` Texts are localised.
-- `content.2` Mismatch: without localisation, the error, retry, loading, empty, expand, collapse and ungrouped texts fall back to hard-coded English.
+- `content.2` Without localisation, the error, retry, loading, empty, expand, collapse and ungrouped texts fall back to hard-coded English. This is on purpose, see the decision log.
 
 **Accessibility** `[review]`
 
@@ -93,6 +95,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.5` After a mouse click on a heading, focus moves to the scroller. A keyboard click keeps focus on the sort button.
 - `accessibility.6` The sticky copy of a group header hides its button and name from assistive technology, and its button is inert.
 - `accessibility.7` Focused rows stay clear of the sticky group header.
+- `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
 
 **Integration**
 
@@ -120,14 +123,16 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 
 ## 5. Decision log
 
-| Date          | Decision                                                             | Reason                                                                                                                                            | By           |
-| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | A restored search applies before the first filter pass               | So the unfiltered rows are never shown                                                                                                            | code comment |
-| before record | Group headers are keyed by their group                               | So they keep their actions' state when the data changes                                                                                           | code comment |
-| before record | The sticky group header is an overlay copy                           | The virtualiser positions rows absolutely, so CSS sticky can't be used. The overlay doesn't move with the scroll, which would lag behind the rows | code comment |
-| before record | The sticky copy handles clicks on its whole row                      | Its cell shifts with horizontal scrolling                                                                                                         | code comment |
-| before record | In narrow mode the grouped value isn't repeated under the main value | It already shows in the sticky group header, which auto height tables don't have                                                                  | code comment |
-| before record | Only the checkbox input's click is handled, except in range select   | The checkbox label sends a synthetic click to the input, and Firefox fires no input click in range select                                         | code comment |
-| before record | A keyboard click on a heading keeps focus on the sort button         | A keyboard click has no click detail                                                                                                              | code comment |
-| before record | A toggled group's header is scrolled to the very top directly        | scrollIntoView would leave room for the sticky header                                                                                             | code comment |
-| before record | A header less than a pixel below the top counts as reached           | Rows can sit at fractional positions                                                                                                              | code comment |
+| Date          | Decision                                                             | Reason                                                                                                                                                                                                                          | By           |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | A restored search applies before the first filter pass               | So the unfiltered rows are never shown                                                                                                                                                                                          | code comment |
+| before record | Group headers are keyed by their group                               | So they keep their actions' state when the data changes                                                                                                                                                                         | code comment |
+| before record | The sticky group header is an overlay copy                           | The virtualiser positions rows absolutely, so CSS sticky can't be used. The overlay doesn't move with the scroll, which would lag behind the rows                                                                               | code comment |
+| before record | The sticky copy handles clicks on its whole row                      | Its cell shifts with horizontal scrolling                                                                                                                                                                                       | code comment |
+| before record | In narrow mode the grouped value isn't repeated under the main value | It already shows in the sticky group header, which auto height tables don't have                                                                                                                                                | code comment |
+| before record | Only the checkbox input's click is handled, except in range select   | The checkbox label sends a synthetic click to the input, and Firefox fires no input click in range select                                                                                                                       | code comment |
+| before record | A keyboard click on a heading keeps focus on the sort button         | A keyboard click has no click detail                                                                                                                                                                                            | code comment |
+| before record | A toggled group's header is scrolled to the very top directly        | scrollIntoView would leave room for the sticky header                                                                                                                                                                           | code comment |
+| before record | A header less than a pixel below the top counts as reached           | Rows can sit at fractional positions                                                                                                                                                                                            | code comment |
+| 2026-11-17    | A collapsed group's header isn't pinned                              | A collapsed group has no rows to keep in context, so the copy would only cover the next group's header                                                                                                                          | PR #55985    |
+| 2026-12-16    | English fallback when a translation is missing, on purpose           | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |

@@ -1,13 +1,19 @@
 import { mdiAccountKey, mdiDelete, mdiDotsVertical, mdiPlus } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import {
   stopKeydownEnterSpacePropagation,
   stopPropagation,
 } from "../../../../../common/dom/stop_propagation";
-import type { LocalizeKeys } from "../../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
@@ -20,6 +26,7 @@ import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-base";
+import { apiContext } from "../../../../../data/context";
 import type {
   ZwaveCredentialCapabilities,
   ZwaveUser,
@@ -37,13 +44,15 @@ import {
   showConfirmationDialog,
 } from "../../../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZwaveCredentialManageDialogParams } from "./show-dialog-zwave_js-credential-manage";
 import { showZwaveCredentialUserEditDialog } from "./show-dialog-zwave_js-credential-user-edit";
 
 @customElement("dialog-zwave_js-credential-manage")
 class DialogZwaveCredentialManage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entityId?: string;
 
@@ -57,13 +66,17 @@ class DialogZwaveCredentialManage extends LitElement {
 
   @state() private _open = false;
 
-  public async showDialog(
-    params: ZwaveCredentialManageDialogParams
-  ): Promise<void> {
+  public showDialog(params: ZwaveCredentialManageDialogParams): void {
     this._entityId = params.entity_id;
     this._loading = true;
     this._open = true;
-    await this._fetchData();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_entityId") && this._entityId) {
+      this._fetchData();
+    }
   }
 
   private async _fetchData(): Promise<void> {
@@ -73,18 +86,23 @@ class DialogZwaveCredentialManage extends LitElement {
 
     try {
       this._capabilities = await getZwaveCredentialCapabilities(
-        this.hass,
+        this._api.callService,
+        this._localize,
         this._entityId
       );
 
       if (this._capabilities.supports_user_management) {
-        const usersResponse = await getZwaveUsers(this.hass, this._entityId);
+        const usersResponse = await getZwaveUsers(
+          this._api.callService,
+          this._localize,
+          this._entityId
+        );
         this._users = usersResponse.users;
       }
     } catch (err: unknown) {
       this.closeDialog();
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.zwave_js.credentials.errors.load_failed"
         ),
         text: (err as Error).message,
@@ -119,7 +137,7 @@ class DialogZwaveCredentialManage extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.zwave_js.credentials.dialog_title"
         )}
         @closed=${this._dialogClosed}
@@ -134,12 +152,12 @@ class DialogZwaveCredentialManage extends LitElement {
               >
                 <ha-icon-button
                   slot="trigger"
-                  .label=${this.hass.localize("ui.common.menu")}
+                  .label=${this._localize("ui.common.menu")}
                   .path=${mdiDotsVertical}
                   ?disabled=${this._busy}
                 ></ha-icon-button>
                 <ha-dropdown-item value="delete_all" variant="danger">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.credentials.users.delete_all"
                   )}
                 </ha-dropdown-item>
@@ -154,7 +172,7 @@ class DialogZwaveCredentialManage extends LitElement {
             : this._capabilities && !this._capabilities.supports_user_management
               ? html`<div class="content">
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.credentials.errors.no_user_management"
                     )}
                   </ha-alert>
@@ -172,7 +190,7 @@ class DialogZwaveCredentialManage extends LitElement {
                   ?disabled=${this._busy}
                 >
                   <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.credentials.users.add"
                   )}
                 </ha-button>
@@ -202,13 +220,13 @@ class DialogZwaveCredentialManage extends LitElement {
         ${
           hasNoCredentialTypes
             ? html`<ha-alert alert-type="warning">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.credentials.errors.no_compatible_credential_types"
                 )}
               </ha-alert>`
             : hasNoSelectableUserType
               ? html`<ha-alert alert-type="warning">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.credentials.errors.no_compatible_user_types"
                   )}
                 </ha-alert>`
@@ -217,7 +235,7 @@ class DialogZwaveCredentialManage extends LitElement {
         ${
           activeUsers.length === 0
             ? html`<p class="empty">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.credentials.users.no_users"
                 )}
               </p>`
@@ -237,7 +255,7 @@ class DialogZwaveCredentialManage extends LitElement {
                         <div slot="headline">
                           ${
                             user.user_name ||
-                            this.hass.localize(
+                            this._localize(
                               "ui.panel.config.zwave_js.credentials.users.unnamed_user",
                               { index: user.user_id }
                             )
@@ -246,13 +264,13 @@ class DialogZwaveCredentialManage extends LitElement {
                         <div slot="supporting-text">
                           <span>
                             ${
-                              this.hass.localize(
+                              this._localize(
                                 `ui.panel.config.zwave_js.credentials.users.user_types.${user.user_type}.label` as LocalizeKeys
                               ) || user.user_type
                             }
                           </span>
                           <span class="credential-count">
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.zwave_js.credentials.users.credential_count",
                               { count: user.credentials.length }
                             )}
@@ -261,7 +279,7 @@ class DialogZwaveCredentialManage extends LitElement {
                         <ha-icon-button
                           slot="end"
                           .path=${mdiDelete}
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             "ui.panel.config.zwave_js.credentials.users.delete"
                           )}
                           data-user-id=${user.user_id}
@@ -322,21 +340,21 @@ class DialogZwaveCredentialManage extends LitElement {
 
   private async _deleteUser(user: ZwaveUser): Promise<void> {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.zwave_js.credentials.users.delete"
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.zwave_js.credentials.confirm_delete_user",
         {
           name:
             user.user_name ||
-            this.hass.localize(
+            this._localize(
               "ui.panel.config.zwave_js.credentials.users.unnamed_user",
               { index: user.user_id }
             ),
         }
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
+      confirmText: this._localize("ui.common.delete"),
       destructive: true,
     });
 
@@ -346,10 +364,14 @@ class DialogZwaveCredentialManage extends LitElement {
 
     this._busy = true;
     try {
-      await deleteZwaveUser(this.hass, this._entityId!, user.user_id);
+      await deleteZwaveUser(
+        this._api.callService,
+        this._entityId!,
+        user.user_id
+      );
     } catch (err: unknown) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.zwave_js.credentials.errors.save_failed"
         ),
         text: (err as Error).message,
@@ -364,13 +386,13 @@ class DialogZwaveCredentialManage extends LitElement {
 
   private async _deleteAllUsers(): Promise<void> {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.zwave_js.credentials.users.delete_all"
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.zwave_js.credentials.confirm_delete_all_users"
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
+      confirmText: this._localize("ui.common.delete"),
       destructive: true,
     });
     if (!confirmed) {
@@ -378,10 +400,10 @@ class DialogZwaveCredentialManage extends LitElement {
     }
     this._busy = true;
     try {
-      await deleteZwaveAllUsers(this.hass, this._entityId!);
+      await deleteZwaveAllUsers(this._api.callService, this._entityId!);
     } catch (err: unknown) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.zwave_js.credentials.errors.save_failed"
         ),
         text: (err as Error).message,

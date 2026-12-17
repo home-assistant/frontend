@@ -383,6 +383,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                     .badges=${this.badges}
                     .lovelace=${this.lovelace}
                     .editMode=${editMode}
+                    .isStrategy=${this.isStrategy}
                     .path=${this.path!}
                     .config=${this._config.sidebar}
                     @sidebar-visibility-changed=${

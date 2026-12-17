@@ -366,16 +366,19 @@ class DialogSystemLogDetail extends LitElement {
 
     this._fetchingInstallationType = true;
 
-    const subscription = subscribeSystemHealthInfo(this._connection, (info) => {
-      this._fetchingInstallationType = false;
-      if (!info) {
-        return;
+    const subscription = subscribeSystemHealthInfo(
+      this._connection.connection,
+      (info) => {
+        this._fetchingInstallationType = false;
+        if (!info) {
+          return;
+        }
+
+        this._installationType = info.homeassistant?.info.installation_type;
+
+        subscription.then((unsub) => unsub?.());
       }
-
-      this._installationType = info.homeassistant?.info.installation_type;
-
-      subscription.then((unsub) => unsub?.());
-    }).catch(() => {
+    ).catch(() => {
       // The report remains usable without system health information.
       this._fetchingInstallationType = false;
     });

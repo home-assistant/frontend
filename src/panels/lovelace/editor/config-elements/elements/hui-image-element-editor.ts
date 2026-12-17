@@ -1,7 +1,7 @@
 import memoizeOne from "memoize-one";
 import { mdiGestureTap } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import {
   any,
   assert,
@@ -12,9 +12,10 @@ import {
   union,
 } from "superstruct";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-form/ha-form";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 import type { ImageElementConfig } from "../../../elements/types";
 import type { LovelacePictureElementEditor } from "../../../types";
 import { editorTranslations } from "../../editor-translations";
@@ -43,9 +44,9 @@ export class HuiImageElementEditor
   extends LitElement
   implements LovelacePictureElementEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: ImageElementConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: ImageElementConfig): void {
     assert(config, imageElementConfigStruct);
@@ -136,17 +137,16 @@ export class HuiImageElementEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._processData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
+        .schema=${this._schema(this._localize)}
         .computeLabel=${translations.computeLabel}
         .computeHelper=${translations.computeHelper}
         .localizeValue=${translations.localizeValue}

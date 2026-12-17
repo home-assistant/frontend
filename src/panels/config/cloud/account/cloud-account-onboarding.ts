@@ -6,9 +6,12 @@ import {
   mdiVideo,
 } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import type { TemplateResult } from "lit";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
@@ -18,18 +21,22 @@ import type {
   CloudStatusLoggedIn,
 } from "../../../../data/cloud";
 import { postponeCloudOnboarding } from "../../../../data/cloud";
+import { apiContext } from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { onboardingPanelCompleted } from "./cloud-account-status";
 
 @customElement("cloud-account-onboarding")
 export class CloudAccountOnboarding extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus!: CloudStatusLoggedIn;
 
   @property({ attribute: false }) public backupConfig?: BackupConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   protected render() {
     return html`
@@ -37,23 +44,23 @@ export class CloudAccountOnboarding extends LitElement {
         <div class="card-content ready-card">
           <div class="ready-left">
             <h2>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.cloud.account.onboarding.ready_title"
               )}
             </h2>
             <p class="muted">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.cloud.account.onboarding.ready_text"
               )}
             </p>
             <div class="ready-actions">
               <ha-button appearance="filled" @click=${this._startSetup}>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.onboarding.start_setup"
                 )}
               </ha-button>
               <ha-button appearance="plain" @click=${this._onboardingPostpone}>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.onboarding.review_later"
                 )}
               </ha-button>
@@ -62,28 +69,28 @@ export class CloudAccountOnboarding extends LitElement {
           <div class="ready-grid">
             ${this._readyChip(
               mdiEarth,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.chip_remote"
               ),
               "remote"
             )}
             ${this._readyChip(
               mdiBackupRestore,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.chip_backups"
               ),
               "backup"
             )}
             ${this._readyChip(
               mdiMicrophoneMessage,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.chip_voice"
               ),
               "voice"
             )}
             ${this._readyChip(
               mdiVideo,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.chip_streaming"
               ),
               "streaming"
@@ -132,7 +139,7 @@ export class CloudAccountOnboarding extends LitElement {
 
   private async _onboardingPostpone() {
     try {
-      await postponeCloudOnboarding(this.hass);
+      await postponeCloudOnboarding(this._api.callWS);
       fireEvent(this, "ha-refresh-cloud-status");
     } catch (err: any) {
       showToast(this, { message: err.message });

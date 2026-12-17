@@ -1,5 +1,5 @@
 import { ContextProvider } from "@lit/context";
-import { mdiEye, mdiGestureTap, mdiTextShort } from "@mdi/js";
+import { mdiEye, mdiGestureTap, mdiPalette } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -14,13 +14,18 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { VisibilityCondition } from "../../common/validate-condition";
+import {
+  DEFAULT_CONFIG,
+  migrateEntityHeadingBadgeConfig,
+} from "../../heading-badges/entity-heading-badge-helpers";
 import type { EntityHeadingBadgeConfig } from "../../heading-badges/types";
 import type { LovelaceGenericElementEditor } from "../../types";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
@@ -29,17 +34,13 @@ import "../conditions/ha-card-conditions-editor";
 import { configElementStyle } from "../config-elements/config-elements-style";
 import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
+import { entityContentStruct } from "../structs/entity-content-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
-
-export const DEFAULT_CONFIG: Partial<EntityHeadingBadgeConfig> = {
-  type: "entity",
-  show_state: true,
-  show_icon: true,
-};
 
 const entityConfigStruct = object({
   type: optional(string()),
   entity: optional(string()),
+  content: optional(entityContentStruct),
   name: optional(entityNameStruct),
   icon: optional(string()),
   state_content: optional(union([string(), array(string())])),
@@ -52,10 +53,6 @@ const entityConfigStruct = object({
   visibility: optional(array(any())),
 });
 
-type FormData = EntityHeadingBadgeConfig & {
-  displayed_elements?: string[];
-};
-
 const SCHEMA = [
   {
     name: "entity",
@@ -63,17 +60,19 @@ const SCHEMA = [
   },
   {
     name: "content",
+    selector: {
+      ui_entity_content: {
+        default_content: "state",
+      },
+    },
+    context: { entity: "entity" },
+  },
+  {
+    name: "icon_color",
     type: "expandable",
     flatten: true,
-    iconPath: mdiTextShort,
+    iconPath: mdiPalette,
     schema: [
-      {
-        name: "name",
-        selector: {
-          entity_name: {},
-        },
-        context: { entity: "entity" },
-      },
       {
         name: "",
         type: "grid",
@@ -95,22 +94,7 @@ const SCHEMA = [
           },
         ],
       },
-      {
-        name: "displayed_elements",
-        selector: {
-          select: {
-            mode: "list",
-            multiple: true,
-            translation_key: "displayed_elements",
-            options: ["state", "icon"],
-          },
-        },
-      },
-      {
-        name: "state_content",
-        selector: { ui_state_content: { allow_name: true } },
-        context: { filter_entity: "entity" },
-      },
+      { name: "show_icon", selector: { boolean: {} } },
     ],
   },
   {
@@ -153,11 +137,11 @@ export class HuiHeadingEntityEditor
   extends LitElement
   implements LovelaceGenericElementEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public preview = false;
 
   @state() private _config?: EntityHeadingBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   private _contextProvider = new ContextProvider(this, {
     context: conditionsEntityContext,
@@ -168,7 +152,7 @@ export class HuiHeadingEntityEditor
     assert(config, entityConfigStruct);
     this._config = {
       ...DEFAULT_CONFIG,
-      ...config,
+      ...migrateEntityHeadingBadgeConfig(config),
     };
   }
 
@@ -189,32 +173,17 @@ export class HuiHeadingEntityEditor
     )
   );
 
-  private _displayedElements = memoizeOne(
-    (config: EntityHeadingBadgeConfig) => {
-      const elements: string[] = [];
-      if (config.show_state) elements.push("state");
-      if (config.show_icon) elements.push("icon");
-      return elements;
-    }
-  );
-
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
-
-    const data: FormData = {
-      ...this._config,
-      displayed_elements: this._displayedElements(this._config),
-    };
+    const translations = this._translations(this._localize);
 
     const conditions = this._config.visibility ?? [];
     return html`
       <ha-form
-        .hass=${this.hass}
-        .data=${data}
+        .data=${this._config}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}
         .computeHelper=${translations.computeHelper}
@@ -224,18 +193,17 @@ export class HuiHeadingEntityEditor
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiEye}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.lovelace.editor.card.heading.entity_config.visibility"
           )}
         </h3>
         <div class="content">
           <p class="intro">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.lovelace.editor.card.heading.entity_config.visibility_explanation"
             )}
           </p>
           <ha-card-conditions-editor
-            .hass=${this.hass}
             .conditions=${conditions}
             @value-changed=${this._conditionChanged}
           >
@@ -245,18 +213,16 @@ export class HuiHeadingEntityEditor
     `;
   }
 
-  private _valueChanged(ev: CustomEvent): void {
+  private _valueChanged(ev: ValueChangedEvent<EntityHeadingBadgeConfig>): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
-    const config = { ...ev.detail.value } as FormData;
+    const config = { ...ev.detail.value };
 
-    if (config.displayed_elements) {
-      config.show_state = config.displayed_elements.includes("state");
-      config.show_icon = config.displayed_elements.includes("icon");
-      delete config.displayed_elements;
+    if (config.content === undefined) {
+      delete config.content;
     }
 
     fireEvent(this, "config-changed", { config });
@@ -264,7 +230,7 @@ export class HuiHeadingEntityEditor
 
   private _conditionChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

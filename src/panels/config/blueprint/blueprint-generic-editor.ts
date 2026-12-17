@@ -1,8 +1,10 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { live } from "lit/directives/live";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-blueprint-picker";
 import "../../../components/ha-card";
@@ -26,15 +28,13 @@ import type {
   BlueprintOrError,
   Blueprints,
 } from "../../../data/blueprint";
+import { apiContext, internationalizationContext } from "../../../data/context";
 import type { BlueprintScriptConfig } from "../../../data/script";
 import { resolveSelectorContext } from "../../../data/selector";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 
 @customElement("blueprint-generic-editor")
 export abstract class HaBlueprintGenericEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public disabled = false;
@@ -42,6 +42,13 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @state() protected _blueprints?: Blueprints;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  protected _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  protected _api!: ContextType<typeof apiContext>;
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
@@ -131,7 +138,7 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
       <ha-card
         outlined
         class="blueprint"
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.automation.editor.blueprint.header"
         )}
       >
@@ -141,7 +148,7 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
               ? Object.keys(this._blueprints).length
                 ? html`
                     <ha-blueprint-picker
-                      .label=${this.hass.localize(
+                      .label=${this._i18n.localize(
                         "ui.panel.config.automation.editor.blueprint.blueprint_to_use"
                       )}
                       .blueprints=${this._blueprints}
@@ -150,7 +157,7 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
                       @value-changed=${this._blueprintChanged}
                     ></ha-blueprint-picker>
                   `
-                : this.hass.localize(
+                : this._i18n.localize(
                     "ui.panel.config.automation.editor.blueprint.no_blueprints"
                   )
               : html`<ha-spinner></ha-spinner>`
@@ -207,7 +214,7 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
                         }
                       )
                     : html`<p class="padding">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.automation.editor.blueprint.no_inputs"
                         )}
                       </p>`
@@ -278,7 +285,6 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
       ></ha-markdown>
       ${html`<ha-selector
         narrow
-        .hass=${this.hass}
         .selector=${selector}
         .context=${
           value?.selector

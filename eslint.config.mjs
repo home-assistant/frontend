@@ -239,6 +239,8 @@ export default tseslint.config(
       "ha/no-unused-element-import": "off",
       "lit/attribute-names": "error",
       "lit/attribute-value-entities": "off",
+      "lit/boolean-property-default-false": "off",
+      "lit/missing-accessor-keyword": "off",
       "lit/no-template-map": "off",
       "lit/no-native-attributes": "error",
       "lit/no-this-assign-in-render": "error",

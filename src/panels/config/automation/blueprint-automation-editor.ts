@@ -1,4 +1,3 @@
-import type { ContextType } from "@lit/context";
 import { mdiContentSave } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, nothing, type CSSResultGroup } from "lit";
@@ -10,7 +9,6 @@ import "../../../components/ha-button";
 import "../../../components/ha-markdown";
 import type { BlueprintAutomationConfig } from "../../../data/automation";
 import { fetchBlueprints } from "../../../data/blueprint";
-import { apiContext, internationalizationContext } from "../../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -29,13 +27,6 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
   private _dirtyState?: DirtyStateContext;
-
-  @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  private _i18n!: ContextType<typeof internationalizationContext>;
-
-  @consume({ context: apiContext, subscribe: true })
-  private _api!: ContextType<typeof apiContext>;
 
   protected get _config(): BlueprintAutomationConfig {
     return this.config;

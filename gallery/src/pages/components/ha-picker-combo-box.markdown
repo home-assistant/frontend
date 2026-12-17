@@ -46,9 +46,11 @@ The list has two row backgrounds.
 | <kbd>Enter</kbd>                      | Pick the row under the cursor                         |
 | <kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd>  | Pick it and report `newTab: true` in `index-selected` |
 
-With no cursor yet, <kbd>↓</kbd> and <kbd>Enter</kbd> start from the `value`
-row, or from the top match while searching. With one item in the list,
-<kbd>Enter</kbd> picks it whether or not the cursor has moved.
+With no cursor yet, <kbd>↓</kbd> and <kbd>↑</kbd> start on the selected
+enabled row. If there is no selected enabled row, <kbd>↓</kbd> starts on the
+first enabled option and <kbd>↑</kbd> starts on the last. While searching, the
+top match is highlighted so <kbd>Enter</kbd> picks it. With only one option
+in the list, <kbd>Enter</kbd> picks it if it is enabled, even without a cursor.
 
 ## Screen readers
 
@@ -62,16 +64,21 @@ found label that takes the search, or says there are no results for it. Section
 titles, placeholder rows, "Add custom item", the additional items and rows that
 `isSearchResult` rejects are not counted.
 
-When a key moves the cursor, the same message reads the active row instead: its
-primary and secondary text, whether it is the `value` row, and its place among
-the rows that can be picked, like "Battery Output, 2 of 4". This replaces a
-result count that is still waiting. Moving focus out of the search field clears
-the message, so the same row is read out again when navigation starts over.
+When a key moves the cursor, the same message reads the active row instead:
+its primary and secondary text, any additional identifying text, whether it is
+the `value` row, and its place among the rows that can be picked, like
+"Battery Output, 2 of 4". This replaces a result count that is still waiting.
+Moving focus out of the search field clears the message, so the same row is read
+out again when navigation starts over.
 
 The placeholder only names the search field while it is empty. Set
-`accessibleLabel` so the field keeps a name once something is typed.
+`ariaLabel` to name the search field and listbox in both render paths.
 `ha-generic-picker` passes its aria-label, label or placeholder, and the
 placeholder is read after it as a hint, like "Device, edit, Search".
+
+Custom row renderers can supply the extra text that distinguishes otherwise
+identical rows through `getOptionAnnouncementDetail`. Include the identifying
+text shown in the row, such as an entity ID or localized domain name.
 
 ## Implementation
 
@@ -86,27 +93,31 @@ means supplying one.
 
 ### Properties/Attributes
 
-| Name               | Type               | Default   | Description                                                                                                                             |
-| ------------------ | ------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| getItems           | Function           | -         | Required. Returns the items, optionally filtered by search string and section.                                                          |
-| getAdditionalItems | Function           | -         | Extra items appended to search results, for example "add new".                                                                          |
-| value              | String             | -         | Id of the current item. Marks its row `selected`, and the virtualized list opens with that row in view.                                 |
-| label              | String             | -         | Placeholder for the search field. Falls back to a localized "Search".                                                                   |
-| accessibleLabel    | String             | -         | Accessible name for the search field. Without it the field has no name once something is typed.                                         |
-| mode               | "popover"/"dialog" | "popover" | Adjusts padding for the surface the list sits in.                                                                                       |
-| shown              | Boolean            | true      | Whether the surface finished animating. `ha-generic-picker` sets it so the virtualizer does not measure rows mid-animation.             |
-| sections           | Array              | -         | Filter chips. Section headers are plain strings returned by `getItems`, and the sticky title shows the one above the first visible row. |
-| selectedSection    | String             | -         | Section filter selected when the list is initialized.                                                                                   |
-| searchKeys         | Array              | -         | Fuse weighted keys for fuzzy search.                                                                                                    |
-| searchFn           | Function           | -         | Post-processes filtered results.                                                                                                        |
-| rowRenderer        | Function           | -         | Replaces the default row template.                                                                                                      |
-| allowCustomValue   | Boolean            | false     | Offers the typed string as an item.                                                                                                     |
-| customValueLabel   | String             | -         | Label for that custom item.                                                                                                             |
-| notFoundLabel      | String/Function    | -         | Shown when a search matches nothing.                                                                                                    |
-| isSearchResult     | Function           | -         | Whether a row from `getItems` counts as a match for screen readers. The quick bar leaves out its "Ask Assist" row.                      |
-| emptyLabel         | String             | -         | Shown when there are no items at all.                                                                                                   |
-| noSort             | Boolean            | false     | Keeps the order `getItems` returned.                                                                                                    |
-| clearable          | Boolean            | false     | Adjusts search field padding for a clear affordance.                                                                                    |
+The `ariaLabel` property also passes through from `ha-generic-picker`.
+The properties below belong to `ha-picker-combo-box`.
+
+| Name                        | Type               | Default   | Description                                                                                                                             |
+| --------------------------- | ------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| getItems                    | Function           | -         | Required. Returns the items, optionally filtered by search string and section.                                                          |
+| getAdditionalItems          | Function           | -         | Extra items appended to search results, for example "add new".                                                                          |
+| value                       | String             | -         | Id of the current item. Marks its row `selected`, and the virtualized list opens with that row in view.                                 |
+| label                       | String             | -         | Placeholder for the search field. Falls back to a localized "Search".                                                                   |
+| ariaLabel                   | String             | -         | Accessible name for the search field and listbox in both render paths.                                                                  |
+| mode                        | "popover"/"dialog" | "popover" | Adjusts padding for the surface the list sits in.                                                                                       |
+| shown                       | Boolean            | true      | Whether the surface finished animating. `ha-generic-picker` sets it so the virtualizer does not measure rows mid-animation.             |
+| sections                    | Array              | -         | Filter chips. Section headers are plain strings returned by `getItems`, and the sticky title shows the one above the first visible row. |
+| selectedSection             | String             | -         | Section filter selected when the list is initialized.                                                                                   |
+| searchKeys                  | Array              | -         | Fuse weighted keys for fuzzy search.                                                                                                    |
+| searchFn                    | Function           | -         | Post-processes filtered results.                                                                                                        |
+| rowRenderer                 | Function           | -         | Replaces the default row template.                                                                                                      |
+| getOptionAnnouncementDetail | Function           | -         | Returns additional identifying text for a custom row, such as an entity ID or localized domain name.                                    |
+| allowCustomValue            | Boolean            | false     | Offers the typed string as an item.                                                                                                     |
+| customValueLabel            | String             | -         | Label for that custom item.                                                                                                             |
+| notFoundLabel               | String/Function    | -         | Shown when a search matches nothing.                                                                                                    |
+| isSearchResult              | Function           | -         | Whether a row from `getItems` counts as a match for screen readers. The quick bar leaves out its "Ask Assist" row.                      |
+| emptyLabel                  | String             | -         | Shown when there are no items at all.                                                                                                   |
+| noSort                      | Boolean            | false     | Keeps the order `getItems` returned.                                                                                                    |
+| clearable                   | Boolean            | false     | Adjusts search field padding for a clear affordance.                                                                                    |
 
 ### Events
 

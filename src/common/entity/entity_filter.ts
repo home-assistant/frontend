@@ -1,9 +1,10 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import type { HomeAssistant } from "../../types";
 import { ensureArray } from "../array/ensure-array";
 import { computeDomain } from "./compute_domain";
 import { getEntityContext } from "./context/get_entity_context";
+import type { EntityStatesLookup } from "./entity_state_lookup";
+import { entityStateIds, getEntityState } from "./entity_state_lookup";
 import { getEntityIds } from "./get_entity_ids";
 
 type EntityCategory = "none" | "config" | "diagnostic";
@@ -24,8 +25,8 @@ export type EntityFilterFunc = (entityId: string) => boolean;
 
 export type EntityFilterSources = Pick<
   HomeAssistant,
-  "states" | "entities" | "devices" | "areas" | "floors"
->;
+  "entities" | "devices" | "areas" | "floors"
+> & { states: EntityStatesLookup };
 
 const normalizeFilterArray = <T>(
   value: T | null | T[] | (T | null)[] | undefined
@@ -40,7 +41,7 @@ const normalizeFilterArray = <T>(
 };
 
 export const generateEntityFilter = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
@@ -68,7 +69,7 @@ export const generateEntityFilter = (
     : undefined;
 
   return (entityId: string) => {
-    const stateObj = states[entityId] as HassEntityState | undefined;
+    const stateObj = getEntityState(states, entityId);
     if (!stateObj) {
       return false;
     }
@@ -192,7 +193,7 @@ export const findFilteredEntities = (
     )
   );
   return excludeEntities(
-    findEntities(Object.keys(sources.states), filterFuncs),
+    findEntities([...entityStateIds(sources.states)], filterFuncs),
     excludedEntityIds
   );
 };

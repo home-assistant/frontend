@@ -28,7 +28,6 @@ import type {
 } from "../../../common/translations/localize";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import "../../../components/ha-adaptive-dialog";
 import "../../../components/ha-button";
 import "../../../components/ha-icon-button";
@@ -149,18 +148,20 @@ class AddIntegrationDialog extends DialogHistoryMixin<
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HomeAssistantConfig["config"];
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["connection"]>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _hassConnection!: HomeAssistantConnection["connection"];
 
@@ -2073,38 +2074,24 @@ class AddIntegrationDialog extends DialogHistoryMixin<
         --dialog-content-padding: 0;
         /* Fixed height, so switching views doesn't resize it */
         --add-integration-sheet-height: calc(
-          100vh - max(var(--safe-area-inset-top), var(--ha-space-12))
+          var(--ha-dynamic-viewport-height) - max(
+              var(--safe-area-inset-top),
+              var(--ha-space-12)
+            )
         );
         --ha-bottom-sheet-height: var(--add-integration-sheet-height);
         --ha-bottom-sheet-max-height: var(--add-integration-sheet-height);
         --add-integration-height: min(
           920px,
           calc(
-            100vh - max(var(--safe-area-inset-bottom), var(--ha-space-4)) - max(
-                var(--safe-area-inset-top),
+            var(--ha-dynamic-viewport-height) - max(
+                var(--safe-area-inset-bottom),
                 var(--ha-space-4)
-              )
+              ) - max(var(--safe-area-inset-top), var(--ha-space-4))
           )
         );
         --ha-dialog-min-height: var(--add-integration-height);
         --ha-dialog-max-height: var(--add-integration-height);
-      }
-      /* A custom property doesn't fall back to an earlier one it can't use */
-      @supports (height: 100dvh) {
-        ha-adaptive-dialog {
-          --add-integration-sheet-height: calc(
-            100dvh - max(var(--safe-area-inset-top), var(--ha-space-12))
-          );
-          --add-integration-height: min(
-            920px,
-            calc(
-              100dvh - max(
-                  var(--safe-area-inset-bottom),
-                  var(--ha-space-4)
-                ) - max(var(--safe-area-inset-top), var(--ha-space-4))
-            )
-          );
-        }
       }
       .search-row {
         display: flex;

@@ -12,6 +12,7 @@ Use this skill when editing CSS, layout, visual hierarchy, theme integration, re
 - Use Home Assistant CSS custom properties instead of hardcoded colors.
 - CSS in the static HTML templates under `src/html/` must give custom properties a fallback value (for example `var(--ha-space-4, 16px)`), because the global tokens only exist once the JS-appended global stylesheet from `append-ha-style` has loaded.
 - Use `--ha-space-*` spacing tokens instead of hardcoded spacing where possible.
+- Instead of `100svh` and `100dvh`, use `var(--ha-small-viewport-height)` and `var(--ha-dynamic-viewport-height)`, for example `calc(var(--ha-dynamic-viewport-height) - 48px)`. They fall back to `100vh` in older browsers. Writing a `vh` declaration and then an `svh` or `dvh` one gives no fallback when the value is a custom property or contains `var()`.
 - Keep components mobile-first and enhance for desktop.
 - Keep layouts RTL-safe. Prefer logical properties when they fit.
 - Prefer `ha-*` components and current Web Awesome wrappers.

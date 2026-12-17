@@ -1,4 +1,5 @@
-import type { HomeAssistant, ThemeSettings } from "../types";
+import type { Connection } from "home-assistant-js-websocket";
+import type { ThemeSettings } from "../types";
 import { saveFrontendUserData, subscribeFrontendUserData } from "./frontend";
 
 declare global {
@@ -8,11 +9,11 @@ declare global {
 }
 
 export const subscribeThemePreferences = (
-  hass: HomeAssistant,
+  connection: Connection,
   callback: (data: { value: ThemeSettings | null }) => void
-) => subscribeFrontendUserData(hass.connection, "theme", callback);
+) => subscribeFrontendUserData(connection, "theme", callback);
 
 export const saveThemePreferences = (
-  hass: HomeAssistant,
+  connection: Connection,
   data: ThemeSettings
-) => saveFrontendUserData(hass.connection, "theme", data);
+) => saveFrontendUserData(connection, "theme", data);

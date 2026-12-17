@@ -7,6 +7,8 @@ import {
   subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
 import { promiseTimeout } from "../common/util/promise-timeout";
@@ -55,16 +57,37 @@ import {
 } from "../util/brands-url";
 import { getLocalLanguage } from "../util/common-translation";
 import { fetchWithAuth } from "../util/fetch-with-auth";
-import { getState } from "../util/ha-pref-storage";
+import { getState, storeState } from "../util/ha-pref-storage";
 import hassCallApi, { hassCallApiRaw } from "../util/hass-call-api";
 import { callWS, setDebugConnection } from "../util/websocket";
 import type { HassBaseEl } from "./hass-base-mixin";
+
+declare global {
+  interface HASSDomEvents {
+    "hass-debug-connection": { debugConnection: boolean };
+  }
+  interface HTMLElementEventMap {
+    "hass-debug-connection": HASSDomEvent<
+      HASSDomEvents["hass-debug-connection"]
+    >;
+  }
+}
 
 export const connectionMixin = <T extends Constructor<HassBaseEl>>(
   superClass: T
 ) =>
   class extends superClass {
     private __backendPingInterval?: ReturnType<typeof setInterval>;
+
+    protected firstUpdated(changedProps: PropertyValues<this>) {
+      super.firstUpdated(changedProps);
+      this.addEventListener("hass-debug-connection", (ev) => {
+        const debugConnection = ev.detail.debugConnection;
+        setDebugConnection(debugConnection);
+        this._updateHass({ debugConnection });
+        storeState(this.hass!);
+      });
+    }
 
     protected initializeHass(auth: Auth, conn: Connection) {
       const language = getLocalLanguage();

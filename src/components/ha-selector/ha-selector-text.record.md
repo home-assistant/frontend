@@ -61,6 +61,7 @@ Built on `LitElement`. Renders `ha-input`, `ha-textarea` or `ha-input-multi`.
 - `behaviour.2` With a pattern, the field validates while typing and shows the selector's message.
 - `behaviour.3` An empty value becomes no value when the field isn't required.
 - `behaviour.4` Focus and validity are passed to the field.
+- `behaviour.5` Focus that reaches the selector from outside, such as a form focusing its first field, is passed on to the field.
 
 **Content** `[review]`
 
@@ -87,7 +88,7 @@ Built on `LitElement`. Renders `ha-input`, `ha-textarea` or `ha-input-multi`.
 
 `[review]`
 
-A `LitElement` that picks one of the three text fields. No custom properties of its own.
+A `LitElement` that picks one of the three text fields. Its shadow root delegates focus. No custom properties of its own.
 
 ## 4. Usage
 

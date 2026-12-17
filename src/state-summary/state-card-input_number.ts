@@ -4,7 +4,6 @@ import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { debounce } from "../common/util/debounce";
 import type { HASSDomTargetEvent } from "../common/dom/fire_event";
 import "../components/entity/state-info";
@@ -24,12 +23,10 @@ class StateCardInputNumber extends LitElement {
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 

@@ -67,7 +67,7 @@ Built on `LitElement`. A card for writing a text to speech message. Rendered by 
 **Content** `[review]`
 
 - `content.1` The message starts as a localised example that names the current user.
-- `content.2` Mismatch: when the user has no name, the example uses the hard-coded name Alice.
+- `content.2` When the user has no name, the example uses the name Alice, on purpose.
 - `content.3` The button text follows the action, play or pick.
 
 **Accessibility**
@@ -98,6 +98,7 @@ A `LitElement` with `ha-card`, `ha-textarea`, `ha-language-picker` and `ha-tts-v
 
 ## 5. Decision log
 
-| Date          | Decision                                                   | Reason                                                                                              | By           |
-| ------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------ |
-| before record | The typed message is saved to storage only before a render | A render can reset the message to the stored one, but writing every keystroke to storage is avoided | code comment |
+| Date          | Decision                                                   | Reason                                                                                                                                    | By           |
+| ------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | The typed message is saved to storage only before a render | A render can reset the message to the stored one, but writing every keystroke to storage is avoided                                       | code comment |
+| 2026-12-16    | The example name Alice is kept, on purpose                 | Every user in Home Assistant has a name, so you almost never see it. A translation string without a name isn't worth it. Agreed on Slack. | bramkragten  |

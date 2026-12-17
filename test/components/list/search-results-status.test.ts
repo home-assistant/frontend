@@ -91,6 +91,28 @@ describe("activeOptionStatus", () => {
     );
   });
 
+  it("includes the identifying text supplied by a custom row", () => {
+    expect(
+      activeOptionStatus(
+        rows,
+        2,
+        canPick,
+        undefined,
+        mockLocalize,
+        (row) => row.id
+      )
+    ).toBe(
+      'ui.components.combo-box.active_option: {"option":"Battery Input, Inverter, in","index":1,"count":2}'
+    );
+  });
+
+  it("uses a readable fallback when localization is unavailable or empty", () => {
+    expect(activeOptionStatus(rows, 2, canPick, "in", () => "")).toBe(
+      "Battery Input, Inverter, selected, 1 of 2"
+    );
+    expect(activeOptionStatus(rows, 3, canPick)).toBe("Battery Output, 2 of 2");
+  });
+
   it("is undefined for section titles, disabled rows and no active row", () => {
     expect(activeOptionStatus(rows, 0, canPick, undefined, mockLocalize)).toBe(
       undefined

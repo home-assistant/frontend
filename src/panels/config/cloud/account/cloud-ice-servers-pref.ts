@@ -1,25 +1,32 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-switch";
 import type { HaSwitch } from "../../../../components/ha-switch";
 import type { CloudStatusLoggedIn } from "../../../../data/cloud";
 import { updateCloudPref } from "../../../../data/cloud";
+import { apiContext } from "../../../../data/context";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { cloudSubpageStyle } from "./cloud-subpage-style";
 
 @customElement("cloud-ice-servers-pref")
 export class CloudICEServersPref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus?: CloudStatusLoggedIn;
 
   @property({ type: Boolean }) public narrow = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   protected render() {
     if (!this.cloudStatus) {
@@ -31,9 +38,8 @@ export class CloudICEServersPref extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.cloud.account.ice_servers.title"
         )}
         back-path="/config/cloud/account"
@@ -41,13 +47,13 @@ export class CloudICEServersPref extends LitElement {
         <div class="content">
           <ha-card
             outlined
-            header=${this.hass.localize(
+            header=${this._localize(
               "ui.panel.config.cloud.account.ice_servers.title"
             )}
           >
             <div class="header-actions">
               <ha-switch
-                .accessibleLabel=${this.hass.localize(
+                .accessibleLabel=${this._localize(
                   "ui.panel.config.cloud.account.ice_servers.title"
                 )}
                 .checked=${cloudICEServersEnabled}
@@ -57,7 +63,7 @@ export class CloudICEServersPref extends LitElement {
 
             <div class="card-content">
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.ice_servers.info"
                 )}
               </p>
@@ -69,7 +75,7 @@ export class CloudICEServersPref extends LitElement {
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.ice_servers.link_learn_more"
                 )}
               </ha-button>
@@ -84,7 +90,7 @@ export class CloudICEServersPref extends LitElement {
     const toggle = ev.target as HaSwitch;
 
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this._api.callWS, {
         cloud_ice_servers_enabled: toggle.checked,
       });
       fireEvent(this, "ha-refresh-cloud-status");

@@ -63,6 +63,11 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
   public rowRenderer?: RenderItemFunction<PickerComboBoxItem>;
 
   @property({ attribute: false })
+  public getOptionAnnouncementDetail?: (
+    item: PickerComboBoxItem
+  ) => string | undefined;
+
+  @property({ attribute: false })
   public searchFn?: PickerComboBoxSearchFn<PickerComboBoxItem>;
 
   @property({ attribute: false })
@@ -136,6 +141,8 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
 
   @query("ha-picker-field") private _pickerField?: HaPickerField;
 
+  @query('slot[name="field"]') private _fieldSlot?: HTMLSlotElement;
+
   @query("wa-popover") private _popover?: WaPopover;
 
   @state()
@@ -203,8 +210,43 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
     this._initialFieldValue = value;
   }
 
-  public override async focus() {
+  public override async focus(options?: FocusOptions) {
     await this.updateComplete;
+    const fieldSlot = this._fieldSlot;
+    if (fieldSlot?.assignedElements().length) {
+      // Focus the first control in the assigned field, which may be wrapped.
+      for (const field of fieldSlot.assignedElements({ flatten: true })) {
+        for (const element of [field, ...field.querySelectorAll("*")]) {
+          if (
+            !(element instanceof HTMLElement) ||
+            (element.tabIndex < 0 &&
+              !(
+                element.localName.includes("-") &&
+                (element.shadowRoot?.delegatesFocus ||
+                  element.focus !== HTMLElement.prototype.focus)
+              ))
+          ) {
+            continue;
+          }
+          if (element instanceof LitElement) {
+            // eslint-disable-next-line no-await-in-loop
+            await element.updateComplete;
+          }
+          // Wait for a custom control to focus before trying the next one.
+          // eslint-disable-next-line no-await-in-loop
+          await element.focus(options);
+          if (element.matches(":focus-within")) {
+            return;
+          }
+        }
+      }
+      return;
+    }
+    // Let the browser delegate focus to the add button.
+    if (this.addButtonLabel && !this.value) {
+      super.focus(options);
+      return;
+    }
     await this._pickerField?.focus();
   }
 
@@ -344,10 +386,11 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
         .shown=${this._opened}
         .allowCustomValue=${this.allowCustomValue}
         .label=${this.searchLabel}
-        .accessibleLabel=${this.ariaLabel || this.label || this.placeholder}
+        .ariaLabel=${this.ariaLabel || this.label || this.placeholder || null}
         .value=${this._selectedValue ?? this.value}
         @value-changed=${this._valueChanged}
         .rowRenderer=${this.rowRenderer}
+        .getOptionAnnouncementDetail=${this.getOptionAnnouncementDetail}
         .notFoundLabel=${this.notFoundLabel}
         .emptyLabel=${this.emptyLabel}
         .getItems=${this.getItems}
@@ -643,8 +686,9 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
         }
 
         ha-bottom-sheet {
-          --ha-bottom-sheet-height: 90vh;
-          --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+          --ha-bottom-sheet-height: calc(
+            var(--ha-dynamic-viewport-height) - var(--ha-space-12)
+          );
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
           --ha-bottom-sheet-max-width: 600px;
           --ha-bottom-sheet-padding: 0;

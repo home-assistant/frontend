@@ -52,11 +52,32 @@ const triggerTranslationBaseKey =
 const conditionsTranslationBaseKey =
   "ui.panel.config.automation.editor.conditions.type";
 
+// A duration given as text the way Home Assistant accepts it: seconds, or
+// hours and minutes with optional seconds, so "0:05" is 5 minutes
+const DURATION_TEXT = /^[+-]?(\d+(\.\d+)?|\d+:\d+(:\d+(\.\d+)?)?)$/;
+
+// Seconds in a duration given as text. Undefined for a template or other text
+// that is not a duration, which is then described as it is.
+const durationTextToSeconds = (text: string): number | undefined => {
+  if (!DURATION_TEXT.test(text.trim())) {
+    return undefined;
+  }
+  const duration = createDurationData(text);
+  return duration ? durationDataToSeconds(duration) : undefined;
+};
+
 export const describeDuration = (
   locale: FrontendLocaleData,
   forTime: number | string | ForDict
 ) => {
   let duration: string | null;
+  if (typeof forTime === "string") {
+    const seconds = durationTextToSeconds(forTime);
+    if (seconds === undefined) {
+      return forTime;
+    }
+    forTime = seconds;
+  }
   if (typeof forTime === "number") {
     // Split up like a dict, so durations under a minute keep their unit
     const normalized = normalizeDuration(
@@ -67,8 +88,6 @@ export const describeDuration = (
     if (duration && normalized.negative) {
       duration = `-${duration}`;
     }
-  } else if (typeof forTime === "string") {
-    duration = forTime;
   } else {
     duration = formatNumericDuration(locale, forTime);
   }
@@ -491,11 +510,10 @@ const describeLegacyTrigger = (
         return localizeTimeString(at, locale, config);
       }
       const entityStr = `entity ${states[at.entity_id] ? formatters.formatEntityName(states[at.entity_id]) : at.entity_id}`;
-      const offsetStr = at.offset
+      const offset = at.offset && describeDuration(locale, at.offset);
+      const offsetStr = offset
         ? " " +
-          localize(`${triggerTranslationBaseKey}.time.offset_by`, {
-            offset: describeDuration(locale, at.offset),
-          })
+          localize(`${triggerTranslationBaseKey}.time.offset_by`, { offset })
         : "";
       return `${entityStr}${offsetStr}`;
     });
@@ -707,11 +725,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.entity_id)) {
       for (const entity of trigger.entity_id.values()) {
-        if (states[entity]) {
-          entityNames.push(
-            formatters.formatEntityName(states[entity]) || entity
-          );
-        }
+        entityNames.push(
+          states[entity]
+            ? formatters.formatEntityName(states[entity]) || entity
+            : entity
+        );
       }
     } else {
       entityNames.push(
@@ -723,9 +741,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
-        if (states[zone]) {
-          zones.push(formatters.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone]
+            ? formatters.formatEntityName(states[zone]) || zone
+            : zone
+        );
       }
     } else {
       zones.push(
@@ -737,7 +757,7 @@ const describeLegacyTrigger = (
 
     return localize(`${triggerTranslationBaseKey}.zone.description.full`, {
       entity: formatListWithOrs(locale, entityNames),
-      event: trigger.event.toString(),
+      event: trigger.event ?? "enter",
       zone: formatListWithOrs(locale, zones),
       numberOfZones: zones.length,
     });
@@ -758,9 +778,11 @@ const describeLegacyTrigger = (
 
     if (Array.isArray(trigger.zone)) {
       for (const zone of trigger.zone.values()) {
-        if (states[zone]) {
-          zones.push(formatters.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone]
+            ? formatters.formatEntityName(states[zone]) || zone
+            : zone
+        );
       }
     } else {
       zones.push(
@@ -774,7 +796,7 @@ const describeLegacyTrigger = (
       `${triggerTranslationBaseKey}.geo_location.description.full`,
       {
         source: formatListWithOrs(locale, sources),
-        event: trigger.event.toString(),
+        event: trigger.event ?? "enter",
         zone: formatListWithOrs(locale, zones),
         numberOfZones: zones.length,
       }
@@ -898,7 +920,11 @@ const formatSunOffset = (
     return "";
   }
   if (typeof offset === "string") {
-    return offset;
+    const seconds = durationTextToSeconds(offset);
+    if (seconds === undefined) {
+      return offset;
+    }
+    offset = seconds;
   }
   const duration = typeof offset === "number" ? { seconds: offset } : offset;
   if (!durationDataToSeconds(duration)) {
@@ -1284,11 +1310,11 @@ const describeLegacyCondition = (
 
     if (Array.isArray(condition.entity_id)) {
       for (const entity of condition.entity_id.values()) {
-        if (states[entity]) {
-          entityNames.push(
-            formatters.formatEntityName(states[entity]) || entity
-          );
-        }
+        entityNames.push(
+          states[entity]
+            ? formatters.formatEntityName(states[entity]) || entity
+            : entity
+        );
       }
     } else {
       entityNames.push(
@@ -1300,9 +1326,11 @@ const describeLegacyCondition = (
 
     if (Array.isArray(condition.zone)) {
       for (const zone of condition.zone.values()) {
-        if (states[zone]) {
-          zones.push(formatters.formatEntityName(states[zone]) || zone);
-        }
+        zones.push(
+          states[zone]
+            ? formatters.formatEntityName(states[zone]) || zone
+            : zone
+        );
       }
     } else {
       zones.push(

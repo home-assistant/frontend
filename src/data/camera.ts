@@ -185,22 +185,25 @@ export const addWebRtcCandidate = (
     candidate: candidate,
   });
 
-export const fetchCameraPrefs = (hass: HomeAssistant, entityId: string) =>
-  hass.callWS<CameraPreferences>({
+export const fetchCameraPrefs = (
+  callWS: HomeAssistant["callWS"],
+  entityId: string
+) =>
+  callWS<CameraPreferences>({
     type: "camera/get_prefs",
     entity_id: entityId,
   });
 
 type ValueOf<T extends any[]> = T[number];
 export const updateCameraPrefs = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string,
   prefs: {
     preload_stream?: boolean;
     orientation?: ValueOf<typeof CAMERA_ORIENTATIONS>;
   }
 ) =>
-  hass.callWS<CameraPreferences>({
+  callWS<CameraPreferences>({
     type: "camera/update_prefs",
     entity_id: entityId,
     ...prefs,

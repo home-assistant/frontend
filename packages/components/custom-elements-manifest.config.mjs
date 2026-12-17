@@ -93,7 +93,11 @@ const distPaths = () => {
 
 export default {
   // Base classes are analyzed too, so elements list the members they inherit
-  globs: ["src/components/**/hac-*.ts", "src/utils/popup/*.ts"],
+  globs: [
+    "src/components/**/hac-*.ts",
+    "src/utils/field/field-base.ts",
+    "src/utils/popup/*.ts",
+  ],
   outdir: "dist",
   litelement: true,
   plugins: [
