@@ -283,6 +283,9 @@ class PartialPanelResolver extends HassRouterPage {
       this._hiddenTimeout = undefined;
     }
     if (this._disconnectedPanel) {
+      if (this._hass) {
+        (this._disconnectedPanel as PanelElement).hass = this._hass;
+      }
       this.appendChild(this._disconnectedPanel);
       this._disconnectedPanel = undefined;
     }
