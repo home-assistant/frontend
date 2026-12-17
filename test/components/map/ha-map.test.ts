@@ -333,6 +333,24 @@ describe("ha-map", () => {
     expect(bubbleLngs).toHaveLength(1);
     expect(bubbleLngs[0]).toBeCloseTo(-180, 1);
 
+    // Opened in place, with no move to wrap them afterwards, the members show
+    // their accuracy circles on that copy too, so those had to move while
+    // hidden
+    let cluster: any;
+    map.eachLayer((layer: any) => {
+      if (typeof layer.getChildCount === "function") {
+        cluster = layer;
+      }
+    });
+    cluster.spiderfy();
+    const spiderCircleLngs = layerLngs(
+      (layer) => layer instanceof leafletModule.Circle
+    );
+    expect(spiderCircleLngs).toHaveLength(2);
+    expect(spiderCircleLngs[0]).toBeCloseTo(-180.1, 6);
+    expect(spiderCircleLngs[1]).toBeCloseTo(-179.9, 6);
+    cluster.unspiderfy();
+
     // Zoomed in, the members and their accuracy circles show on that copy
     map.setView([60, -180], 12, { animate: false });
     await vi.waitFor(() => expect(shownBubbles(el)).toHaveLength(0));
