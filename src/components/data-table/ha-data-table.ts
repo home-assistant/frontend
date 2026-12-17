@@ -1148,7 +1148,10 @@ export class HaDataTable extends LitElement {
     >
       <ha-dropdown-item slot="menu-bottom" value="reset_all">
         <ha-svg-icon slot="icon" .path=${mdiTableRefresh}></ha-svg-icon>
-        ${this._i18n?.localize?.("ui.components.data-table.resize.reset_all")}
+        ${
+          this._i18n?.localize?.("ui.components.data-table.resize.reset_all") ??
+          "Reset all widths"
+        }
       </ha-dropdown-item>
     </ha-resize-handle>`;
   }
