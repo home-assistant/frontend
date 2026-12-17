@@ -299,8 +299,9 @@ export class GridSection extends LitElement implements LovelaceSectionElement {
           display: block;
         }
 
-        /* A class instead of :has(), which Chrome before 105 (on some
-           Chromecasts) doesn't support. */
+        /* A class instead of :has(), which Chrome before 105 and Firefox
+           before 121 don't support. Chromecast 2nd gen, 3rd gen and Ultra
+           still run the Cast receiver on Chrome 90, with no engine updates. */
         .card.hidden {
           display: none;
         }
