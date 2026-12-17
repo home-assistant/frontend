@@ -843,8 +843,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
   // row. Read it out in the status region instead, which replaces the number
   // of results.
   private _announceActiveItem() {
-    this._updateStatus.cancel();
-    this._status = activeOptionStatus(
+    const status = activeOptionStatus(
       this._items,
       this._list?.getActiveItemIndex() ?? -1,
       (item) => this._isOption(item) && !item.disabled,
@@ -852,6 +851,12 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
       this.i18n?.localize,
       this.getOptionAnnouncementDetail
     );
+    // Keep the pending or current result count when there is no option to announce.
+    if (status === undefined) {
+      return;
+    }
+    this._updateStatus.cancel();
+    this._status = status;
   }
 
   /**

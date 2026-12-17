@@ -36,7 +36,7 @@ test.describe("Automation editor", () => {
     expectNoPageErrors(errors);
   });
 
-  test("focuses the added entity after keyboard selection", async ({
+  test("announces empty searches and focuses the added entity after keyboard selection", async ({
     page,
   }) => {
     const editor = automationEditor(page);
@@ -53,6 +53,14 @@ test.describe("Automation editor", () => {
     await entities.getByRole("button", { name: "Select an entity *" }).click();
     const search = entities.locator("ha-input-search input");
     await expect(search).toBeFocused();
+    await search.fill("qzxqzxqzxqzx");
+    // An arrow key before the debounced result count must preserve the message.
+    await search.press("ArrowDown");
+    const status = entities.locator("ha-picker-combo-box [role=status]");
+    await expect(status).toContainText(/No entities found for.*qzxqzxqzxqzx/);
+    await search.press("ArrowUp");
+    await expect(status).toContainText(/No entities found for.*qzxqzxqzxqzx/);
+    await search.fill("");
     await page.keyboard.type("battery");
     // The placeholder is gone, so the name has to come from the picker.
     await expect(search).toHaveAccessibleName("Select an entity");
