@@ -50,8 +50,6 @@ playerManager.setMessageInterceptor("LOAD", (loadRequestData) => {
 setupWebRtc(updateIdleTimer);
 
 castContext.start({
-  // Core reads the declared namespaces from the app status to know the
-  // receiver can play WebRTC.
   customNamespaces: { [WEBRTC_NAMESPACE]: "JSON" },
   disableIdleTimeout: true,
 });
