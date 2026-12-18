@@ -10,7 +10,12 @@ const actionSchema = (
   action: LovelaceConfigEditorAction
 ): HaFormSchema => ({
   name,
-  selector: { ui_action: { default_action: action.default ?? "none" } },
+  selector: {
+    ui_action: {
+      default_action: action.default ?? "none",
+      ...(action.actions ? { actions: action.actions } : {}),
+    },
+  },
   context: ACTION_RELATED_CONTEXT,
 });
 
