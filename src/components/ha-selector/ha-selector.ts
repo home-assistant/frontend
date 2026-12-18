@@ -87,7 +87,20 @@ export class HaSelector extends LitElement {
     delegatesFocus: true,
   };
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    const selector = this._selectorElement;
+    if (selector && "hass" in selector) {
+      selector.hass = hass;
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -115,7 +128,7 @@ export class HaSelector extends LitElement {
 
   @property({ attribute: false }) public context?: Record<string, any>;
 
-  @query("#selector", true) private _selectorElement?: HTMLElement;
+  @query("#selector") private _selectorElement?: HTMLElement;
 
   public reportValidity(): boolean {
     if (
@@ -169,7 +182,7 @@ export class HaSelector extends LitElement {
   protected render() {
     return html`
       ${dynamicElement(`ha-selector-${this._type}`, {
-        hass: this.hass,
+        hass: this._hass,
         narrow: this.narrow,
         name: this.name,
         selector: this._handleLegacySelector(this.selector),
