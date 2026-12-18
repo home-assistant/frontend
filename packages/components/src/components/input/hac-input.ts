@@ -1,5 +1,5 @@
-import { css, html, nothing, type PropertyValues } from "lit";
-import { property, query, state } from "lit/decorators.js";
+import { css, html, nothing } from "lit";
+import { property } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
 import { closePath } from "../../icons/close";
@@ -7,14 +7,8 @@ import { eyePath } from "../../icons/eye";
 import { eyeOffPath } from "../../icons/eye-off";
 import { renderIcon } from "../../icons/render-icon";
 import { submitImplicitly } from "../../utils/element/form";
-import { supportsFormInternals } from "../../utils/element/internals";
-import { FieldBase } from "../../utils/field/field-base";
-import {
-  type HacInputTranslations,
-  type HacInputType,
-  type HacInputValidityKey,
-  VALIDITY_KEYS,
-} from "./types";
+import { TextFieldBase } from "../../utils/field/text-field-base";
+import type { HacInputTranslations, HacInputType } from "./types";
 
 /** Tag name of the element. */
 export const TAG_NAME = "hac-input";
@@ -80,9 +74,7 @@ export const TAG_NAME = "hac-input";
  * @fires change - The value was committed, like when leaving the field.
  * @fires hac-input-clear - The clear button emptied the field.
  */
-export class HacInput extends FieldBase<HacInputTranslations> {
-  static formAssociated = true;
-
+export class HacInput extends TextFieldBase<HacInputTranslations> {
   /** Read case-insensitively, like the native attribute. */
   @property({
     reflect: true,
@@ -91,24 +83,6 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     },
   })
   public type: HacInputType = "text";
-
-  /** The current value. */
-  @property({ attribute: false })
-  public get value(): string {
-    return this._value ?? this.defaultValue;
-  }
-
-  public set value(value: string | null | undefined) {
-    this._value = value ?? "";
-  }
-
-  /** The initial value, which a form reset goes back to. */
-  @property({ attribute: "value" }) public defaultValue = "";
-
-  @property() public placeholder?: string;
-
-  /** Name of the value in the form data. */
-  @property({ reflect: true }) public name?: string;
 
   /** Adds a button that empties the field, while it has a value. */
   @property({ type: Boolean, attribute: "with-clear" }) public withClear =
@@ -137,20 +111,11 @@ export class HacInput extends FieldBase<HacInputTranslations> {
 
   @property() public pattern?: string;
 
-  @property({ type: Number }) public minlength?: number;
-
-  @property({ type: Number }) public maxlength?: number;
-
   @property() public min?: number | string;
 
   @property() public max?: number | string;
 
   @property() public step?: number | "any";
-
-  @property() public autocomplete?: string;
-
-  // eslint-disable-next-line lit/no-native-attributes
-  @property() public autocapitalize = "";
 
   @property({
     converter: {
@@ -160,195 +125,24 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   })
   public autocorrect = false;
 
-  /** Focuses the input once it is rendered. */
-  // eslint-disable-next-line lit/no-native-attributes
-  @property({ type: Boolean }) public autofocus = false;
-
-  // eslint-disable-next-line lit/no-native-attributes
-  @property() public enterkeyhint?: string;
-
-  // eslint-disable-next-line lit/no-native-attributes
-  @property() public inputmode?: string;
-
-  @property({
-    converter: {
-      fromAttribute: (value: string | null) =>
-        value !== null && value !== "false",
-    },
-  })
-  // eslint-disable-next-line lit/no-native-attributes
-  public spellcheck = true;
-
-  @query("input") private _input?: HTMLInputElement;
-
-  @state() private _userInvalid = false;
-
-  @state() private _failedConstraint?: HacInputValidityKey;
-
-  // The browser's text for it, which can change with the same key, like
-  // rangeUnderflow when `min` changes
-  @state() private _nativeMessage = "";
-
-  @state() private _customValidity = "";
-
-  @state() private _formDisabled = false;
-
-  private _value?: string;
-
-  private _dirty = false;
-
-  private _checking = false;
-
-  // The value the input got on the last render, to tell autofill apart
-  private _renderedValue?: string;
-
-  private readonly _internals?: ElementInternals;
-
-  constructor() {
-    super();
-    if (supportsFormInternals()) {
-      this._internals = this.attachInternals();
-    }
-    this.addEventListener("invalid", this._handleInvalid);
-    this.addEventListener("focusin", this._syncFromNativeInput);
-  }
-
-  /** The form the field belongs to. */
-  public get form(): HTMLFormElement | null {
-    return this._internals?.form ?? null;
-  }
-
-  public get validity(): ValidityState | undefined {
-    return this._internals?.validity ?? this._input?.validity;
-  }
-
-  /** The error the field would show, even before it shows it. */
-  public get validationMessage(): string {
-    return this.error || this._customValidity || this._constraintMessage();
-  }
-
-  public focus(options?: FocusOptions): void {
-    this._input?.focus(options);
-  }
-
-  public blur(): void {
-    this._input?.blur();
-  }
-
-  public select(): void {
-    this._renderPending();
-    this._input?.select();
-  }
-
-  public setSelectionRange(
-    start: number,
-    end: number,
-    direction?: "forward" | "backward" | "none"
-  ): void {
-    this._renderPending();
-    this._input?.setSelectionRange(start, end, direction);
-  }
-
-  public setRangeText(
-    replacement: string,
-    start?: number,
-    end?: number,
-    selectMode?: SelectionMode
-  ): void {
-    this._renderPending();
-    const input = this._input;
-    if (!input) {
-      return;
-    }
-    if (start === undefined || end === undefined) {
-      input.setRangeText(replacement);
-    } else {
-      input.setRangeText(replacement, start, end, selectMode);
-    }
-    this.value = input.value;
-  }
+  declare protected control?: HTMLInputElement;
 
   /** Opens the browser's picker, like the calendar of a date field. */
   public showPicker(): void {
     // From Chrome 99 and Safari 16
-    this._input?.showPicker?.();
+    this.control?.showPicker?.();
   }
 
   public stepUp(): void {
-    this._renderPending();
-    this._input?.stepUp();
-    this.value = this._input?.value;
+    this.renderPending();
+    this.control?.stepUp();
+    this.value = this.control?.value;
   }
 
   public stepDown(): void {
-    this._renderPending();
-    this._input?.stepDown();
-    this.value = this._input?.value;
-  }
-
-  /**
-   * Marks the field invalid with `message`, shown like a failed constraint.
-   * An empty string makes it valid again.
-   */
-  public setCustomValidity(message: string): void {
-    this._customValidity = message;
-    this._syncValidity();
-  }
-
-  /** Whether the value is valid. Doesn't show an error. */
-  public checkValidity(): boolean {
-    this._syncFromNativeInput();
-    this._renderPending();
-    const input = this._input;
-    this._syncValidity();
-    if (!this._internals) {
-      // Disabled and readonly fields aren't validated, like with internals
-      if (input && !input.willValidate) {
-        return true;
-      }
-      return !(this.error || this._customValidity || this._failedConstraint);
-    }
-    this._checking = true;
-    try {
-      return this._internals.checkValidity();
-    } finally {
-      this._checking = false;
-    }
-  }
-
-  /** Whether the value is valid. Shows the error and focuses the field if not. */
-  public reportValidity(): boolean {
-    const valid = this.checkValidity();
-    if (!valid) {
-      this._showError();
-      this.focus();
-    }
-    return valid;
-  }
-
-  public formResetCallback(): void {
-    this._value = undefined;
-    this._dirty = false;
-    this._userInvalid = false;
-    // Also when the value stays the same, to drop a half typed entry like `-`
-    // in a number field, which reads as an empty value
-    if (this._input) {
-      this._input.value = this.defaultValue;
-    }
-    this.requestUpdate("value");
-  }
-
-  public formStateRestoreCallback(restored: string | null): void {
-    this.value = restored;
-  }
-
-  public formDisabledCallback(disabled: boolean): void {
-    this._formDisabled = disabled;
-    // For our own `disabled`, the browser calls this while Lit reflects the
-    // attribute, after rendering. Lit drops changes made then, so render again.
-    if (this.isUpdatePending) {
-      this.updateComplete.then(() => this.requestUpdate());
-    }
+    this.renderPending();
+    this.control?.stepDown();
+    this.value = this.control?.value;
   }
 
   protected defaultTranslations(): HacInputTranslations {
@@ -359,27 +153,13 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     };
   }
 
-  protected isDisabled(): boolean {
-    return this.disabled || this._formDisabled;
-  }
-
   protected controlId(): string {
     return this.inputId || "input";
   }
 
-  protected errorText(): string | undefined {
-    if (this.error) {
-      return this.error;
-    }
-    // Disabled and readonly fields aren't validated
-    if (!this._userInvalid || this.isDisabled() || this.readonly) {
-      return undefined;
-    }
-    return this._customValidity || this._constraintMessage() || undefined;
-  }
-
-  protected focusControl(): void {
-    this._input?.focus();
+  // Like native fields, passwords aren't restored on back navigation
+  protected formState(value: string): string | null {
+    return this.type === "password" ? null : value;
   }
 
   protected extraDescribedByIds(): string[] {
@@ -395,25 +175,6 @@ export class HacInput extends FieldBase<HacInputTranslations> {
 
   protected hasEndButtons(): boolean {
     return this._showClear || this._showPasswordToggle || super.hasEndButtons();
-  }
-
-  protected firstUpdated(changedProps: PropertyValues<this>): void {
-    super.firstUpdated(changedProps);
-    if (this.autofocus) {
-      this._input?.focus();
-    }
-  }
-
-  protected updated(changedProps: PropertyValues<this>): void {
-    super.updated(changedProps);
-    const input = this._input;
-    // The browser sanitizes some values, like text in a number field
-    if (input && input.value !== this.value) {
-      this._value = input.value;
-      this.requestUpdate("value");
-    }
-    this._renderedValue = input?.value ?? this.value;
-    this._syncValidity();
   }
 
   protected renderStart() {
@@ -460,11 +221,11 @@ export class HacInput extends FieldBase<HacInputTranslations> {
         aria-label=${ifDefined(this.accessibleLabel || undefined)}
         aria-describedby=${ifDefined(describedBy || undefined)}
         aria-invalid=${this.errorText() ? "true" : "false"}
-        @input=${this._handleInput}
-        @change=${this._handleChange}
-        @blur=${this._handleBlur}
+        @input=${this.handleInput}
+        @change=${this.handleChange}
+        @blur=${this.handleBlur}
         @keydown=${this._handleKeyDown}
-        @animationstart=${this._handleAnimationStart}
+        @animationstart=${this.handleAnimationStart}
       />${
         this.inputSuffix
           ? html`<span part="suffix" id="suffix" class="affix"
@@ -518,123 +279,6 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     );
   }
 
-  /** The text for the failed constraint, if any. */
-  private _constraintMessage(): string {
-    const key = this._failedConstraint;
-    if (!key) {
-      return "";
-    }
-    return this.texts[key] || this._nativeMessage;
-  }
-
-  private _syncValidity(): void {
-    const input = this._input;
-    if (!input) {
-      return;
-    }
-    const custom = this.error || this._customValidity;
-    const internals = this._internals;
-    if (!internals) {
-      // So `validity` shows it too
-      input.setCustomValidity(custom);
-    }
-    const failed = VALIDITY_KEYS.find((key) => input.validity[key]);
-    if (failed !== this._failedConstraint) {
-      this._failedConstraint = failed;
-    }
-    // Without internals, the input has the custom text then, which wins anyway
-    if (!failed || internals || !custom) {
-      const nativeMessage = failed ? input.validationMessage : "";
-      if (nativeMessage !== this._nativeMessage) {
-        this._nativeMessage = nativeMessage;
-      }
-    }
-    if (!internals) {
-      return;
-    }
-    // Like native fields, passwords aren't restored on back navigation
-    internals.setFormValue(
-      input.value,
-      this.type === "password" ? null : input.value
-    );
-    const flags: ValidityStateFlags = {};
-    for (const key of VALIDITY_KEYS) {
-      if (input.validity[key]) {
-        flags[key] = true;
-      }
-    }
-    if (custom) {
-      flags.customError = true;
-    }
-    if (custom || failed) {
-      // An empty message would count as valid
-      internals.setValidity(
-        flags,
-        custom || this._constraintMessage() || " ",
-        input
-      );
-    } else {
-      internals.setValidity({});
-    }
-    this._setState("user-invalid", Boolean(this.errorText()));
-    this._setState("blank", !input.value);
-  }
-
-  private _setState(name: string, on: boolean): void {
-    try {
-      if (on) {
-        this._internals?.states.add(name);
-      } else {
-        this._internals?.states.delete(name);
-      }
-    } catch (_err) {
-      // Before Chrome 125, custom state names had to start with --
-    }
-  }
-
-  // Autofill and password managers can fill in the input without an input
-  // event, so this takes over the value and sends one. Only once our value is
-  // rendered: before, the input can still have an older or sanitized value,
-  // which isn't autofill.
-  private _syncFromNativeInput = (): void => {
-    const input = this._input;
-    if (
-      !input ||
-      this.value !== this._renderedValue ||
-      input.value === this._renderedValue
-    ) {
-      return;
-    }
-    this._value = input.value;
-    this._renderedValue = input.value;
-    this.requestUpdate("value");
-    // Before the event reaches listeners outside, like in _handleInput
-    this._syncValidity();
-    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  };
-
-  private _handleInput(ev: Event): void {
-    this._value = (ev.target as HTMLInputElement).value;
-    this._renderedValue = this._value;
-    this._dirty = true;
-    this.requestUpdate("value");
-    // Before the event reaches listeners outside, which may read the form
-    this._syncValidity();
-  }
-
-  // The native change event doesn't leave the shadow root. Composed like
-  // wa-input's, so listeners outside the parent's shadow root get it too.
-  private _handleChange(): void {
-    this._syncFromNativeInput();
-    this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-  }
-
-  private _handleBlur(): void {
-    if (this._dirty) {
-      this._userInvalid = true;
-    }
-  }
-
   private _handleKeyDown(ev: KeyboardEvent): void {
     if (
       ev.key !== "Enter" ||
@@ -648,7 +292,7 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     ) {
       return;
     }
-    this._syncFromNativeInput();
+    this.syncFromNativeControl();
     // Submits like a native input, unless a listener further out handled it
     setTimeout(() => {
       const form = this.form;
@@ -659,52 +303,20 @@ export class HacInput extends FieldBase<HacInputTranslations> {
     });
   }
 
-  private _handleAnimationStart(ev: AnimationEvent): void {
-    if (ev.animationName === "hac-autofill") {
-      this._syncFromNativeInput();
-    }
-  }
-
-  // Fired by form submission and checkValidity(); only submission shows it
-  private _handleInvalid = (): void => {
-    if (!this._checking) {
-      this._showError();
-    }
-  };
-
-  /**
-   * Renders what was set right before, like a value or `required`, so the
-   * native input works with it.
-   */
-  private _renderPending(): void {
-    if (this.hasUpdated && this.isUpdatePending) {
-      this.performUpdate();
-    }
-  }
-
-  // Renders right away: the browser or reportValidity() focuses the field next,
-  // and screen readers read the error with it only if it's already there
-  private _showError(): void {
-    this._userInvalid = true;
-    if (this.hasUpdated) {
-      this.performUpdate();
-    }
-  }
-
   private _handleClear(): void {
     this.value = "";
-    this._dirty = true;
-    if (this._input) {
-      this._input.value = "";
+    this.dirty = true;
+    if (this.control) {
+      this.control.value = "";
     }
-    this._syncValidity();
+    this.syncValidity();
     this.dispatchEvent(
       new CustomEvent("hac-input-clear", { bubbles: true, composed: true })
     );
     this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     // The button goes away with the value
-    this._input?.focus();
+    this.control?.focus();
   }
 
   private _handlePasswordToggle(): void {
@@ -712,13 +324,8 @@ export class HacInput extends FieldBase<HacInputTranslations> {
   }
 
   static styles = [
-    FieldBase.styles,
+    TextFieldBase.styles,
     css`
-      .control::placeholder {
-        color: var(--_secondary-color);
-        opacity: 1;
-      }
-
       .control::-webkit-search-cancel-button,
       .control::-webkit-search-decoration {
         -webkit-appearance: none;
@@ -754,20 +361,6 @@ export class HacInput extends FieldBase<HacInputTranslations> {
 
       #suffix {
         margin-inline-start: calc(var(--ha-space-1, 4px) * -1);
-      }
-
-      /* Starts with autofill, which can fill in the value without an event */
-      .control:-webkit-autofill {
-        animation: hac-autofill 1ms;
-      }
-
-      @keyframes hac-autofill {
-        from {
-          opacity: 1;
-        }
-        to {
-          opacity: 1;
-        }
       }
     `,
   ];
