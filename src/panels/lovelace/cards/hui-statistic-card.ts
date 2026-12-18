@@ -29,6 +29,8 @@ import {
   internationalizationContext,
   uiContext,
 } from "../../../data/context";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import {
   getEnergyDataCollection,
   validateEnergyCollectionKey,
@@ -123,7 +125,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   public set hass(hass: HomeAssistant | undefined) {
     this._hass = hass;
     if (this._footerElement && "hass" in this._footerElement) {
-      this._footerElement.hass = hass;
+      this._footerElement.hass = this._footerHass(hass);
     }
   }
 
@@ -205,6 +207,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   private _interval?: number;
 
   private _footerElement?: HuiErrorCard | LovelaceHeaderFooter;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._footerElement && "hass" in this._footerElement) {
+        this._footerElement.hass = hass;
+      }
+    },
+  });
+
+  private _footerHass(hass = this._hass) {
+    return hass ? this._legacyHassStates.apply(hass) : hass;
+  }
 
   public disconnectedCallback() {
     super.disconnectedCallback();
@@ -322,18 +337,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     this._config = config;
     this._error = undefined;
 
+    this._legacyHassStates.setActive(hasCustomType([this._config.footer]));
     if (this._config.footer) {
       const footerElement = createHeaderFooterElement(this._config.footer);
       // A lazy loaded footer has no `hass` accessor before it is upgraded,
       // so the forwarding skips it until then
       if (this.hass && "hass" in footerElement) {
-        footerElement.hass = this.hass;
+        footerElement.hass = this._footerHass();
       }
       footerElement.addEventListener(
         "ll-upgrade",
         () => {
           if ("hass" in footerElement) {
-            footerElement.hass = this.hass;
+            footerElement.hass = this._footerHass();
           }
         },
         { once: true }

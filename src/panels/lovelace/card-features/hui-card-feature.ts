@@ -1,5 +1,8 @@
+import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import type { HuiErrorCard } from "../cards/hui-error-card";
 import { createCardFeatureElement } from "../create-element/create-card-feature-element";
@@ -25,11 +28,38 @@ export class HuiCardFeature extends LitElement {
 
   private _element?: LovelaceCardFeature | HuiErrorCard;
 
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => this._setCustomFeatureHass(hass),
+  });
+
   private _getFeatureElement(feature: LovelaceCardFeatureConfig) {
     if (!this._element) {
       this._element = createCardFeatureElement(feature);
     }
     return this._element;
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("feature")) {
+      this._legacyHassStates.setActive(isCustomType(this.feature?.type ?? ""));
+    }
+  }
+
+  // Custom features still expect `stateObj` and a new `hass` on state changes.
+  private _setCustomFeatureHass(hass: HomeAssistant) {
+    const element = this._element as LovelaceCardFeature | undefined;
+    if (!element) {
+      return;
+    }
+    element.hass = hass;
+    const stateObj = this.context?.entity_id
+      ? hass.states[this.context.entity_id]
+      : undefined;
+    if (stateObj) {
+      element.stateObj = stateObj;
+    }
   }
 
   protected render() {
@@ -42,16 +72,13 @@ export class HuiCardFeature extends LitElement {
     ) as LovelaceCardFeature;
 
     if (this.hass) {
-      element.hass = this.hass;
       element.context = this.context;
       element.color = this.color;
       element.position = this.position;
-      // Backwards compatibility from custom card features
-      if (this.context.entity_id) {
-        const stateObj = this.hass.states[this.context.entity_id];
-        if (stateObj) {
-          element.stateObj = stateObj;
-        }
+      if (isCustomType(this.feature.type)) {
+        this._setCustomFeatureHass(this._legacyHassStates.apply(this.hass));
+      } else {
+        element.hass = this.hass;
       }
     }
     return html`${element}`;

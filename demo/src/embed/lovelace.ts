@@ -79,6 +79,7 @@ export abstract class EmbedLovelaceElement<
   private _regenerateQueued = false;
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
     onRegenerate: () => {
       if (this._regenerateQueued) {
         return;

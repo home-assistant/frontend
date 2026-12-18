@@ -286,9 +286,9 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     protected hassConnected() {
       super.hassConnected();
-      for (const [key, value] of Object.entries(this.hass!)) {
-        if (key in this.__contextProviders) {
-          this.__contextProviders[key]!.setValue(value);
+      for (const [key, provider] of Object.entries(this.__contextProviders)) {
+        if (key in this.hass!) {
+          provider!.setValue(this.hass![key]);
         }
       }
 

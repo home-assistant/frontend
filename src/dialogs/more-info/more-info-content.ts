@@ -27,6 +27,7 @@ import type { TileCardConfig } from "../../panels/lovelace/cards/types";
 import { importMoreInfoControl } from "../../panels/lovelace/custom-card-helpers";
 import "../../panels/lovelace/sections/hui-section";
 import type { HuiSection } from "../../panels/lovelace/sections/hui-section";
+import { LegacyHassStatesController } from "../../state/legacy-hass-states";
 import type { HomeAssistant, HomeAssistantRegistries } from "../../types";
 import { stateMoreInfoType } from "./state_more_info_control";
 
@@ -80,8 +81,18 @@ export class MoreInfoContent extends LitElement {
 
   @query("hui-section") private _section?: HuiSection;
 
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: () => this.requestUpdate(),
+  });
+
   private get _customMoreInfoType(): string | undefined {
     return this.stateObj?.attributes?.custom_ui_more_info;
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    this._legacyHassStates.setActive(Boolean(this._customMoreInfoType));
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
@@ -114,7 +125,9 @@ export class MoreInfoContent extends LitElement {
 
     return html`
       ${dynamicElement(moreInfoType, {
-        ...(customMoreInfoType ? { hass: this._hass } : {}),
+        ...(customMoreInfoType && this._hass
+          ? { hass: this._legacyHassStates.apply(this._hass) }
+          : {}),
         stateObj: this.stateObj,
         entry: this.entry,
         editMode: this.editMode,

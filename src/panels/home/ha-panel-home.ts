@@ -203,6 +203,7 @@ class PanelHome extends LitElement {
   }
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
     onRegenerate: () => this._debounceRegenerateStrategy(),
     regenerateOnRunning: false,
   });

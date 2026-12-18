@@ -42,6 +42,8 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 
 Lazy contexts subscribe on first consumer and tear down after the last consumer: `statesContext`, `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
 
+`hass` does not change when entity states change. `hass.states` is a getter that builds the record when read, so it suits one-shot reads (strategies, `getStubConfig`, actions) but never triggers a render. Copy `hass` with `withHassStates` (`src/state/legacy-hass-states.ts`) or property descriptors, never with a spread, which builds the record. Custom cards, badges, rows, features, panels, editors and legacy strategies still get a new `hass` on every state change: their host activates a `LegacyHassStatesController` while it holds a custom element, and passes it every `hass` through `apply()`.
+
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 
 Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` (except the internal `entityStatesHubContext`) and their values are a public API. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.

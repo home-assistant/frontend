@@ -65,6 +65,13 @@ export class HassBaseEl extends LitElement {
       this._pendingHass = { ...this._pendingHass, ...obj };
       return;
     }
-    this.hass = { ...this.hass, ...obj };
+    // Copies descriptors, so the lazy `states` getter is kept without being read.
+    this.hass = Object.defineProperties(
+      {},
+      {
+        ...Object.getOwnPropertyDescriptors(this.hass),
+        ...Object.getOwnPropertyDescriptors(obj),
+      }
+    ) as HomeAssistant;
   }
 }
