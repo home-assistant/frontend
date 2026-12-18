@@ -6,11 +6,13 @@ import { live } from "lit/directives/live";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import "../../../../components/animation/ha-fade-in";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-selector/ha-selector";
 import "../../../../components/item/ha-list-item-switch";
 import "../../../../components/item/ha-row-item";
+import "../../../../components/ha-spinner";
 import {
   apiContext,
   internationalizationContext,
@@ -80,6 +82,10 @@ export class HaAppleHomeOptionRows extends LitElement {
    */
   @property({ type: Boolean }) public form = false;
 
+  /** The options could not be loaded, which the page shows */
+  @property({ type: Boolean, attribute: "load-failed" }) public loadFailed =
+    false;
+
   /** Changes not saved yet: in form mode, or typed into a field */
   @state() private _draft: Record<string, unknown> = {};
 
@@ -130,7 +136,11 @@ export class HaAppleHomeOptionRows extends LitElement {
 
   protected render() {
     if (!this.options) {
-      return nothing;
+      return this.loadFailed
+        ? nothing
+        : html`<ha-fade-in class="loading" .delay=${500}>
+            <ha-spinner></ha-spinner>
+          </ha-fade-in>`;
     }
     const cameraSwitches = this._isCamera && this.groups.includes("options");
     const fields = this.options.fields.filter(
@@ -363,6 +373,11 @@ export class HaAppleHomeOptionRows extends LitElement {
   }
 
   static styles = css`
+    .loading {
+      display: flex;
+      justify-content: center;
+      padding: var(--ha-space-4);
+    }
     .alert-action::part(label) {
       white-space: nowrap;
     }

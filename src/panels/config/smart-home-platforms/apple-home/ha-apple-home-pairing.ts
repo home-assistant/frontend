@@ -1,24 +1,21 @@
-import type { ContextType } from "@lit/context";
 import { mdiCheckCircle } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-svg-icon";
-import { internationalizationContext } from "../../../../data/context";
 import type { HomeKitAccessory, HomeKitBridge } from "../../../../data/homekit";
 
 /** The pairing state of a bridge or accessory, with its code until paired. */
 @customElement("ha-apple-home-pairing")
 export class HaAppleHomePairing extends LitElement {
-  @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  private _i18n!: ContextType<typeof internationalizationContext>;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public entry!:
     HomeKitBridge | HomeKitAccessory;
 
   protected render() {
-    const localize = this._i18n.localize;
+    const localize = this._localize;
     const entry = this.entry;
     if (entry.disabled || entry.status === "paused") {
       return html`<p class="status">

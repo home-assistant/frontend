@@ -692,7 +692,14 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private async _confirmLeavingPairedBridge(entityId: string) {
-    const info = (await fetchHomeKitEntities(this._api, [entityId]))[entityId];
+    let info: HomeKitEntityInfo | undefined;
+    if (
+      !(await runAppleHomeAction(this, this._i18n.localize, async () => {
+        info = (await fetchHomeKitEntities(this._api, [entityId]))[entityId];
+      }))
+    ) {
+      return false;
+    }
     // On a bridge the Apple Home app does not know yet, nothing is lost
     const paired = (this.overview?.bridges ?? []).filter(
       (bridge) => bridge.paired && info?.entry_ids.includes(bridge.entry_id)

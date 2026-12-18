@@ -199,6 +199,7 @@ class HaAppleHomeAccessory extends LitElement {
                     <ha-apple-home-option-rows
                       .entityId=${entityId}
                       .options=${this._options}
+                      .loadFailed=${Boolean(this._error)}
                       .groups=${["options"]}
                       .exclude=${["name"]}
                       @apple-home-options-changed=${this._optionsChanged}
@@ -235,6 +236,7 @@ class HaAppleHomeAccessory extends LitElement {
                 ? html`<ha-apple-home-option-rows
                     .entityId=${entityId}
                     .options=${this._options}
+                    .loadFailed=${Boolean(this._error)}
                     .groups=${["linked"]}
                     @apple-home-options-changed=${this._optionsChanged}
                   ></ha-apple-home-option-rows>`

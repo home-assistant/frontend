@@ -3,6 +3,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
+import { mainWindow } from "../../../../common/dom/get_main_window";
 import { extractSearchParam } from "../../../../common/url/search-params";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -84,14 +85,14 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
   public connectedCallback() {
     super.connectedCallback();
     this._locationChanged();
-    window.addEventListener("location-changed", this._locationChanged);
-    window.addEventListener("popstate", this._locationChanged);
+    mainWindow.addEventListener("location-changed", this._locationChanged);
+    mainWindow.addEventListener("popstate", this._locationChanged);
   }
 
   public disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener("location-changed", this._locationChanged);
-    window.removeEventListener("popstate", this._locationChanged);
+    mainWindow.removeEventListener("location-changed", this._locationChanged);
+    mainWindow.removeEventListener("popstate", this._locationChanged);
   }
 
   // The router keeps this page when only the query changes
@@ -157,6 +158,7 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                       form
                       .entityId=${this.itemId}
                       .options=${this._options}
+                      .loadFailed=${Boolean(this._error)}
                       .groups=${["video_stream"]}
                       @apple-home-options-changed=${this._optionsChanged}
                     ></ha-apple-home-option-rows>
@@ -180,6 +182,7 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                       <ha-apple-home-option-rows
                         .entityId=${this.itemId}
                         .options=${this._options}
+                        .loadFailed=${Boolean(this._error)}
                         .groups=${["options"]}
                         @apple-home-options-changed=${this._optionsChanged}
                       ></ha-apple-home-option-rows>
@@ -217,6 +220,7 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                       <ha-apple-home-option-rows
                         .entityId=${this.itemId}
                         .options=${this._options}
+                        .loadFailed=${Boolean(this._error)}
                         .groups=${["linked"]}
                         @apple-home-options-changed=${this._optionsChanged}
                       ></ha-apple-home-option-rows>

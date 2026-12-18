@@ -10887,7 +10887,7 @@
             "title": "Shared through {bridge}",
             "count": "{count} {count, plural,\n  one {entity}\n  other {entities}\n}",
             "none": "Nothing is shared through this bridge yet.",
-            "show_all": "Show all {count} entities",
+            "show_all": "Show all {count} {count, plural,\n  one {entity}\n  other {entities}\n}",
             "show_all_bridges": "Show all entities",
             "other_count": "{name}: {count}",
             "unsupported": "{count} {count, plural,\n  one {entity}\n  other {entities}\n} can't be shared, Apple Home has no matching accessory.",

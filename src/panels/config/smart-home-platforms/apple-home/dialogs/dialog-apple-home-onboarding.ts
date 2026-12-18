@@ -13,6 +13,7 @@ import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-icon-button";
+import "../../../../../components/animation/ha-fade-in";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-select-box";
 import {
@@ -44,6 +45,12 @@ type Step =
   | { step: "accessory"; index: number };
 
 /** Set up Apple Home: one bridge, then one step per TV, camera or lock. */
+// Shown only if the step takes a moment, so quick steps don't flash it
+const renderSpinner = () =>
+  html`<ha-fade-in class="center" .delay=${500}>
+    <ha-spinner></ha-spinner>
+  </ha-fade-in>`;
+
 @customElement("dialog-apple-home-onboarding")
 class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogParams>(
   LitElement
@@ -187,7 +194,7 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
           ></ha-select-box>
         `;
       case "creating":
-        return html`<div class="center"><ha-spinner></ha-spinner></div>`;
+        return renderSpinner();
       case "bridge": {
         const bridge = this._overview?.bridges.find(
           (b) => b.entry_id === this._bridgeId
@@ -201,7 +208,7 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
               ? html`<ha-apple-home-pairing
                   .entry=${bridge}
                 ></ha-apple-home-pairing>`
-              : html`<div class="center"><ha-spinner></ha-spinner></div>`
+              : renderSpinner()
           }
         `;
       }
@@ -227,7 +234,7 @@ class DialogAppleHomeOnboarding extends DialogMixin<AppleHomeOnboardingDialogPar
               ? html`<ha-apple-home-pairing
                   .entry=${accessory}
                 ></ha-apple-home-pairing>`
-              : html`<div class="center"><ha-spinner></ha-spinner></div>`
+              : renderSpinner()
           }
         `;
       }

@@ -1,11 +1,10 @@
-import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
-import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-dialog-footer";
-import { internationalizationContext } from "../../../../../data/context";
 import type { HomeKitUnmatched } from "../../../../../data/homekit";
 import { DialogMixin } from "../../../../../dialogs/dialog-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
@@ -16,9 +15,7 @@ import type { AppleHomeAffectedDialogParams } from "./show-dialog-apple-home-aff
 class DialogAppleHomeAffected extends DialogMixin<AppleHomeAffectedDialogParams>(
   LitElement
 ) {
-  @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  private _i18n!: ContextType<typeof internationalizationContext>;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   private _choice: HomeKitUnmatched | null = null;
 
@@ -35,7 +32,7 @@ class DialogAppleHomeAffected extends DialogMixin<AppleHomeAffectedDialogParams>
     if (!this.params) {
       return nothing;
     }
-    const localize = this._i18n.localize;
+    const localize = this._localize;
     return html`
       <ha-dialog
         open
