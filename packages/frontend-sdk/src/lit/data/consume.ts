@@ -10,13 +10,16 @@ interface FieldTypeError<T> {
 }
 
 // Decorators can only reject a field through their return type, like
-// `@consume` from @lit/context does
-type FieldMustAccept<Proto, Key extends PropertyKey, T> =
-  Proto extends Partial<Record<Key, infer Field>>
-    ? [T] extends [Field]
-      ? undefined
-      : FieldTypeError<T>
-    : undefined;
+// `@consume` from @lit/context does. Private fields cannot be checked.
+type FieldMustAccept<
+  Proto,
+  Key extends PropertyKey,
+  T,
+> = Key extends keyof Proto
+  ? [T | undefined] extends [Proto[Key]]
+    ? undefined
+    : FieldTypeError<T>
+  : undefined;
 
 /**
  * A field decorator that keeps the field set to a value of type `T`, or

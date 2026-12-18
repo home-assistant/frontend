@@ -172,6 +172,15 @@ declare global {
   }
 }
 
+// A missing entity sets the field to `undefined`, so the field must accept it
+export class TestStrictCard extends LitElement {
+  // @ts-expect-error The field does not accept `undefined`
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  public stateObj: HassEntityState | null = null;
+
+  public entityId = "light.kitchen";
+}
+
 const mountStates = (initialValue: HassEntityStates) => {
   const root = document.createElement("div");
   document.body.append(root);

@@ -33,6 +33,10 @@ const stringAtPath = (
  * have not loaded yet. Add `@state()` to update the host when the entity
  * changes.
  *
+ * The path is read again before every update of the host, so the first
+ * property of the path must update the host when it changes, like a
+ * `@state()` `_config` that `setConfig` replaces.
+ *
  * @example
  * @state()
  * @consumeEntityState({ entityIdPath: ["_config", "entity"] })

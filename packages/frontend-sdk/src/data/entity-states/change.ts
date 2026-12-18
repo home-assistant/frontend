@@ -2,10 +2,10 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { EntityStatesChange, HassEntityState } from "../../types";
 
 /** All states are new, or there are none: on the first call and on (re)load. */
-export const REPLACED: EntityStatesChange = {
+export const REPLACED: EntityStatesChange = Object.freeze({
   replace: true,
   changed: new Map(),
-};
+});
 
 const hasOwn = (record: object, key: string) =>
   Object.prototype.hasOwnProperty.call(record, key);
@@ -32,11 +32,28 @@ const findChanged = (
 };
 
 // Every subscriber gets the same pair of records for an update, so they share
-// one comparison
+// one comparison. Both records are weak keys, so old records can go away.
 const sharedChanges = new WeakMap<
   HassEntityStates,
-  { previous: HassEntityStates; changed: Changed }
+  WeakMap<HassEntityStates, Changed>
 >();
+
+const sharedChanged = (
+  previous: HassEntityStates,
+  next: HassEntityStates
+): Changed => {
+  let fromPrevious = sharedChanges.get(previous);
+  if (!fromPrevious) {
+    fromPrevious = new WeakMap();
+    sharedChanges.set(previous, fromPrevious);
+  }
+  let changed = fromPrevious.get(next);
+  if (!changed) {
+    changed = findChanged(previous, next);
+    fromPrevious.set(next, changed);
+  }
+  return changed;
+};
 
 /**
  * The change between two records of the `states` context, in the form the
@@ -52,15 +69,7 @@ export const diffEntityStates = (
   return {
     replace: false,
     get changed() {
-      if (!changed) {
-        const shared = sharedChanges.get(next);
-        if (shared?.previous === previous) {
-          changed = shared.changed;
-        } else {
-          changed = findChanged(previous, next);
-          sharedChanges.set(next, { previous, changed });
-        }
-      }
+      changed ??= sharedChanged(previous, next);
       return changed;
     },
   };

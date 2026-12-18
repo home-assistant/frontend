@@ -106,11 +106,31 @@ export const subscribeHubEntities = (
   subscribeHubContext(
     host,
     (hub) => {
+      // The hub can still call a listener that another one just removed
+      let active = true;
       const read: ReadEntityState = (entityId) => hub.get(entityId);
-      const emit = () => callback(hub.ready ? read : null);
-      const unsubscribe = hub.subscribeEntities(entityIds, emit);
+      const emit = () => {
+        if (active) {
+          callback(hub.ready ? read : null);
+        }
+      };
+      const unsubscribes = [hub.subscribeEntities(entityIds, emit)];
+      if (!hub.ready && entityIds.length === 0) {
+        // The hub tells entity listeners when the states load, and an empty
+        // list has none
+        const unsubscribeReady = hub.subscribe(() => {
+          if (hub.ready) {
+            unsubscribeReady();
+            emit();
+          }
+        });
+        unsubscribes.push(unsubscribeReady);
+      }
       emit();
-      return unsubscribe;
+      return () => {
+        active = false;
+        unsubscribes.forEach((unsubscribe) => unsubscribe());
+      };
     },
     () => callback(null)
   );
@@ -135,11 +155,18 @@ export const subscribeHubAllEntityStates = (
   subscribeHubContext(
     host,
     (hub) => {
-      const emit = (change: EntityStatesChange) =>
-        callback(hub.ready ? hub.states : null, change);
+      let active = true;
+      const emit = (change: EntityStatesChange) => {
+        if (active) {
+          callback(hub.ready ? hub.states : null, change);
+        }
+      };
       const unsubscribe = hub.subscribe((_states, change) => emit(change));
       emit(REPLACED);
-      return unsubscribe;
+      return () => {
+        active = false;
+        unsubscribe();
+      };
     },
     () => callback(null, REPLACED)
   );

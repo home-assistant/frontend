@@ -1,7 +1,11 @@
 import { ContextProvider, createContext } from "@lit/context";
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { subscribeAllEntityStates, subscribeEntityState } from "../src";
+import {
+  EntityStatesSubscription,
+  subscribeAllEntityStates,
+  subscribeEntityState,
+} from "../src";
 import { entity, FakeHub } from "./helpers";
 
 const statesContext = createContext<HassEntityStates>("states");
@@ -205,6 +209,24 @@ describe("from the entity states hub", () => {
     });
   });
 
+  it("skips a subscription that another callback stopped in the same update", () => {
+    const { root, card } = mount({});
+    const hub = new FakeHub();
+    hub.ready = false;
+    new ContextProvider(root, { context: hubContext, initialValue: hub });
+    const second = vi.fn();
+    let unsubscribeSecond: () => void = () => undefined;
+    subscribeEntityState(card, "light.kitchen", (state) => {
+      if (state !== null) {
+        unsubscribeSecond();
+      }
+    });
+    unsubscribeSecond = subscribeEntityState(card, "light.kitchen", second);
+
+    hub.load([entity("light.kitchen", "on")]);
+    expect(second).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
   it("falls back to the states context on a hub without all its members", () => {
     const light = entity("light.kitchen", "on");
     const { root, card } = mount({ "light.kitchen": light });
@@ -266,6 +288,21 @@ describe("while the states load", () => {
     provider.setValue({ "sensor.power": entity("sensor.power", "10") });
     expect(callback).toHaveBeenLastCalledWith(undefined);
     expect(allCallback.mock.lastCall![0].size).toBe(1);
+  });
+
+  it("gives an empty list of entities once the hub has loaded", () => {
+    const { root, card } = mount({});
+    const hub = new FakeHub();
+    hub.ready = false;
+    new ContextProvider(root, { context: hubContext, initialValue: hub });
+    const callback = vi.fn();
+    const subscription = new EntityStatesSubscription(card, callback);
+    subscription.setEntityIds([]);
+    subscription.connect();
+    expect(callback).toHaveBeenLastCalledWith(null);
+
+    hub.load([]);
+    expect(callback).toHaveBeenLastCalledWith({});
   });
 
   it("calls back with null from the entity states hub", () => {
