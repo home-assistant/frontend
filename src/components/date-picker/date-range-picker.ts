@@ -39,9 +39,10 @@ import type { DateRangePickerRanges } from "./ha-date-range-picker";
 import { datePickerStyles, dateRangePickerStyles } from "./styles";
 
 // Without a time zone, or where TZDate is invalid because Intl lacks
-// "longOffset" (Chrome before 95), both use the browser time zone. Safari
-// (15.4) and Firefox (91) have it at their [legacy] floors. Remove the fallback
-// when the [legacy] Chrome floor is 95.
+// "longOffset" (Chrome and Edge before 95, Samsung before 17), both use the
+// browser time zone. Safari (15.4) and Firefox (91) have it at their [legacy]
+// floors. Remove the fallback when the [legacy] floors are Chrome 95, Edge 95
+// and Samsung 17.
 const zonedDate = (
   day: string,
   timeZone: string | undefined,

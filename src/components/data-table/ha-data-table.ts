@@ -1835,7 +1835,7 @@ export class HaDataTable extends LitElement {
           margin-right: calc(-1 * var(--_inset-right));
         }
 
-        /* Hide the scrollbar for Chrome before 121 and Safari before 26.2,
+        /* Hide the scrollbar for Chrome before 121 and Safari before 18.2,
            which don't support scrollbar-width */
         .mdc-data-table__header-row::-webkit-scrollbar {
           display: none;
