@@ -141,5 +141,27 @@ describe("perform action config", () => {
       isPerformActionConfig({ action: "perform-action", perform_action: 1 })
     ).toBe(false);
     expect(isPerformActionConfig("perform-action")).toBe(false);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        target: { entity_id: "light.kitchen" },
+        data: null,
+      })
+    ).toBe(true);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        target: "light.kitchen",
+      })
+    ).toBe(false);
+    expect(
+      isPerformActionConfig({
+        action: "call-service",
+        service: "light.turn_on",
+        service_data: ["brightness"],
+      })
+    ).toBe(false);
   });
 });
