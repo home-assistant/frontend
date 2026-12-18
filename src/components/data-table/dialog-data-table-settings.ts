@@ -311,10 +311,17 @@ export class DialogDataTableSettings extends LitElement {
   }
 
   private _reset() {
+    const params = this._params;
+
+    if (!params) {
+      return;
+    }
+
     this._columnOrder = undefined;
     this._hiddenColumns = undefined;
 
-    this._params!.onUpdate(this._columnOrder, this._hiddenColumns);
+    params.onUpdate(this._columnOrder, this._hiddenColumns);
+    params.onRestore?.();
     this.closeDialog();
   }
 

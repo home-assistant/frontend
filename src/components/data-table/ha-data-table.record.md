@@ -44,6 +44,9 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 6. **sticky group header**: a copy of the current group header pinned at the top while scrolling, unless that group is collapsed.
 7. **skeleton rows**: shown while loading.
 8. **empty row**: a message when there is no data or nothing matches.
+9. **resize handle** `[open]`: on each resizable column heading's end edge, with resizable columns.
+10. **resize guide** `[open]`: a line down through the rows at the edge being resized.
+11. **resize menu** `[open]`: opened from a resize handle.
 
 ### Statements
 
@@ -58,6 +61,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `variant.3` Column types: numeric, icon, icon button, overflow menu and overflow.
 - `variant.4` `[open]` Flexible row height: rows grow to fit their content, from the normal row height up, and cells sit at the top of the row. Group headers keep their normal height. Off by default, so rows keep one height. Has no effect with auto height, whose table height comes from a fixed row height. For tables whose cells can hold several lines, such as the States tool's attributes.
 - `variant.5` `[open]` Wrapping column: with flexible row height, a column marked to wrap shows its text over several lines instead of cutting it off. Off by default.
+- `variant.6` `[open]` Resizable columns: each column heading has a handle on its end edge that sets the column's width. Icon, icon button and overflow menu columns, and columns marked not resizable, keep their width. Off by default, and not in narrow mode, where only the main column shows. For tables whose values get cut off, such as the States tool.
 
 **States** `[review]`
 
@@ -80,11 +84,18 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.7` Cells cut off by their width get a title with the full text on hover or focus.
 - `behaviour.8` Columns can be reordered and hidden. The scroll position is restored.
 - `behaviour.9` Collapsed groups don't get a sticky group header.
+- `behaviour.10` `[open]` With resizable columns, a handle's line grows into view when the pointer is over the header row, and always shows on a touch screen.
+- `behaviour.11` `[open]` Dragging a handle sets its column's width as the pointer moves, with a line down through the rows showing the edge. Esc puts the width back, and the rest of that press does nothing.
+- `behaviour.12` `[open]` Pressing a handle without dragging opens a menu with Wider, Narrower and Fit to content, then a divider, then Reset width and Reset all widths, each with an icon. Pressing the handle again, or anywhere else, closes it. A double click fits the column to its content, its longest line for a column that wraps. Menu and keyboard resizes set the width at once. Content that fits itself to its column, such as labels, keeps the column's width.
+- `behaviour.13` `[open]` No column goes narrower than its whole heading, with room for the sort arrow and the handle. Columns without a set width are at least that wide too.
+- `behaviour.14` `[open]` A column given a width keeps it, and the other columns share the rest. When they don't fit, the table scrolls sideways.
+- `behaviour.15` `[open]` The table reports each width change, so the page can save the widths.
+- `behaviour.16` `[open]` Reset all widths clears every column's width at once. A page can do the same with `resetColumnWidths`, such as when the table settings' Restore defaults is pressed.
 
 **Content** `[review]`
 
 - `content.1` Texts are localised.
-- `content.2` Without localisation, the error, retry, loading, empty, expand, collapse and ungrouped texts fall back to hard-coded English. This is on purpose, see the decision log.
+- `content.2` Without localisation, the error, retry, loading, empty, expand, collapse, ungrouped and resize texts fall back to hard-coded English. This is on purpose, see the decision log.
 
 **Accessibility** `[review]`
 
@@ -96,6 +107,8 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.6` The sticky copy of a group header hides its button and name from assistive technology, and its button is inert.
 - `accessibility.7` Focused rows stay clear of the sticky group header.
 - `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
+- `accessibility.9` `[open]` Each resize handle is a focusable separator named after its column, with the column's width as its value, and comes after its heading in the Tab order. The left and right arrow keys change the width, further with Shift, Home and End jump to the least and widest width, and Enter or Space open the resize menu. When the menu closes, focus goes back to the handle, unless it closed because something else was pressed.
+- `accessibility.10` `[open]` The resize menu is the way to resize without dragging (WCAG 2.2, 2.5.7 Dragging Movements). Each handle meets the minimum target size (2.5.8 Target Size).
 
 **Integration**
 
@@ -115,6 +128,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 
 - A `LitElement` with `lit-virtualizer`. Sorting and filtering run in `sort-filter-worker.ts`.
 - Rows have one height from `--data-table-row-height`. `flexible-row-height` lets them grow instead; `lit-virtualizer` already measures each row, so scrolling needs nothing more.
+- With `resizable-columns`, a column with a set width takes it as a fixed flex basis with the same least and most width, in its heading and its cells. Each column's least width is its heading text measured with a `Range`, unrounded, plus the sort arrow's room, the cell's padding and the handle. Resizable headings fill the header row's height, so their handles do too, and numeric columns get the handle's width as padding at both ends, so end-aligned headings and values stay clear of it. The resize handles use `ha-resize-handle`, which lazily renders `ha-dropdown` anchored to an `aria-hidden` element inside the pressed handle and carries Reset all widths in `menuItems`. The least widths are measured only when the columns change or a font loads, and the handles' values are written to them directly, so a drag renders once per move.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage

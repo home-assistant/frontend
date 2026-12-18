@@ -14,6 +14,7 @@ import type {
 import "../../../../components/data-table/ha-data-table";
 import type {
   DataTableColumnContainer,
+  DataTableColumnWidths,
   HaDataTable,
   RowClickedEvent,
   SortingDirection,
@@ -116,6 +117,7 @@ export const stateListColumnShown = (
  * @fires tools-state-open - A row was pressed, to show its details.
  * @fires tools-state-columns-changed - The column settings changed.
  * @fires sorting-changed - A heading was pressed, from the data table.
+ * @fires column-widths-changed - A column was resized, from the data table.
  */
 @customElement("tools-state-list")
 export class ToolsStateList extends LitElement {
@@ -126,6 +128,9 @@ export class ToolsStateList extends LitElement {
   @property({ attribute: false }) public hiddenColumns?: string[];
 
   @property({ attribute: false }) public columnOrder?: string[];
+
+  /** The column widths someone set, by column id */
+  @property({ attribute: false }) public columnWidths?: DataTableColumnWidths;
 
   /** The entity open in the sidebar, marked in the table */
   @property({ attribute: false }) public openEntityId?: string;
@@ -162,6 +167,7 @@ export class ToolsStateList extends LitElement {
           hiddenColumns,
         });
       },
+      onRestore: () => this._table?.resetColumnWidths(),
     });
   }
 
@@ -300,6 +306,8 @@ export class ToolsStateList extends LitElement {
     return html`
       <ha-data-table
         clickable
+        resizable-columns
+        .columnWidths=${this.columnWidths}
         .flexibleRowHeight=${
           stateListColumnShown(
             "attributes",
