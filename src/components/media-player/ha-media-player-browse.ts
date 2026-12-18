@@ -41,7 +41,7 @@ import type {
 } from "../../data/media-player";
 import {
   browseMediaPlayer,
-  BROWSER_PLAYER,
+  isLocalMediaPlayer,
   getMediaClassBrowserSetting,
   getMediaItemIcon,
   searchMediaPlayer,
@@ -988,7 +988,7 @@ export class HaMediaPlayerBrowse extends LitElement {
     // everything else in it uses integration specific ids only the entity knows.
     const searchEntityId =
       this.entityId &&
-      this.entityId !== BROWSER_PLAYER &&
+      !isLocalMediaPlayer(this.entityId) &&
       !isMediaSourceContentId(navigateId.media_content_id ?? "")
         ? this.entityId
         : undefined;
@@ -1202,7 +1202,7 @@ export class HaMediaPlayerBrowse extends LitElement {
     mediaContentType?: string
   ): Promise<MediaPlayerItem> {
     const prom =
-      entityId && entityId !== BROWSER_PLAYER
+      entityId && !isLocalMediaPlayer(entityId)
         ? browseMediaPlayer(
             this._api.callWS,
             entityId,

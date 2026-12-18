@@ -60,6 +60,11 @@ Built on `LitElement`. Renders `ha-generic-picker` with this web browser and the
 - `behaviour.1` The web browser comes first.
 - `behaviour.2` An exact entity ID match moves to the top of the results.
 - `behaviour.3` There is no clear button, and an empty value isn't passed on.
+- `behaviour.4` The local output is represented by one "This device" option;
+  Companion uses its native output when that preference is enabled.
+- `behaviour.5` Companion callers hide remote Home Assistant players so the
+  phone is not offered back to itself as a remote target. Desktop callers keep
+  remote players available.
 
 **Content** `[review]`
 
@@ -85,7 +90,8 @@ Built on `LitElement`. Renders `ha-generic-picker` with this web browser and the
 
 `[review]`
 
-A `LitElement` around `ha-generic-picker`. No custom properties of its own.
+A `LitElement` around `ha-generic-picker`, with optional local-only filtering
+for Companion callers.
 
 ## 4. Usage
 
