@@ -1,3 +1,4 @@
+import { mdiImageOffOutline } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -21,6 +22,7 @@ import parseAspectRatio from "../../../common/util/parse-aspect-ratio";
 import "../../../components/camera/ha-camera-placeholder";
 import "../../../components/ha-camera-stream";
 import type { HaCameraStream } from "../../../components/ha-camera-stream";
+import "../../../components/ha-svg-icon";
 import "../../../components/animation/ha-fade-in";
 import "../../../components/skeleton/ha-skeleton";
 import { fadeInArrival } from "../../../components/skeleton/skeleton-arrival";
@@ -267,6 +269,7 @@ export class HuiImage extends LitElement {
     // Figure out image source to use
     let imageSrc: string | undefined;
     let cameraObj: CameraEntity | undefined;
+    let imageUnavailable = false;
     // Track if we are we using a fallback image, used for filter.
     let imageFallback = !this.stateImage;
 
@@ -289,8 +292,10 @@ export class HuiImage extends LitElement {
       imageSrc = this._resolvedDarkModeImageSrc;
     } else if (stateObj && computeDomain(stateObj.entity_id) === "image") {
       imageSrc = computeImageUrl(stateObj as ImageEntity);
+      imageUnavailable = imageSrc === undefined;
     } else {
       imageSrc = this._resolvedImageSrc;
+      imageUnavailable = !this.image;
     }
 
     if (imageSrc) {
@@ -384,29 +389,38 @@ export class HuiImage extends LitElement {
             ? html`<ha-camera-placeholder
                 style=${styleMap({ height: placeholderHeight })}
               ></ha-camera-placeholder>`
-            : this._loadState === LoadState.Error
+            : imageUnavailable
               ? html`<div
-                  id="brokenImage"
+                  class="unavailable"
+                  role="img"
+                  aria-label=${this._localize("state.default.unavailable")}
                   style=${styleMap({ height: placeholderHeight })}
-                ></div>`
-              : this.cameraView !== "live" &&
-                  (imageSrc === undefined ||
-                    this._loadState === LoadState.Loading)
+                >
+                  <ha-svg-icon .path=${mdiImageOffOutline}></ha-svg-icon>
+                </div>`
+              : this._loadState === LoadState.Error
                 ? html`<div
-                    class="loading"
-                    role="progressbar"
-                    aria-label=${this._localize("ui.common.loading")}
+                    id="brokenImage"
                     style=${styleMap({ height: placeholderHeight })}
-                  >
-                    ${
-                      showSkeleton
-                        ? html`<ha-fade-in .duration=${300} easing="ease-in">
-                            <ha-skeleton></ha-skeleton>
-                          </ha-fade-in>`
-                        : nothing
-                    }
-                  </div>`
-                : ""
+                  ></div>`
+                : this.cameraView !== "live" &&
+                    (imageSrc === undefined ||
+                      this._loadState === LoadState.Loading)
+                  ? html`<div
+                      class="loading"
+                      role="progressbar"
+                      aria-label=${this._localize("ui.common.loading")}
+                      style=${styleMap({ height: placeholderHeight })}
+                    >
+                      ${
+                        showSkeleton
+                          ? html`<ha-fade-in .duration=${300} easing="ease-in">
+                              <ha-skeleton></ha-skeleton>
+                            </ha-fade-in>`
+                          : nothing
+                      }
+                    </div>`
+                  : ""
         }
       </div>
     `;
@@ -614,8 +628,17 @@ export class HuiImage extends LitElement {
       visibility: hidden;
     }
 
-    ha-camera-placeholder {
+    ha-camera-placeholder,
+    .unavailable {
       background-color: var(--ha-color-fill-neutral-normal-resting);
+    }
+
+    .unavailable {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--secondary-text-color);
+      --mdc-icon-size: 40px;
     }
 
     #brokenImage {

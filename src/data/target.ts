@@ -358,3 +358,26 @@ export const getTargetComboBoxItemType = (
 
   return "label";
 };
+
+/** Whether the entity, device, area or floor of the target exists. */
+export const isExistingTarget = (
+  target: SingleHassServiceTarget,
+  states: HomeAssistant["states"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  floors: HomeAssistant["floors"]
+): boolean => {
+  if (target.entity_id) {
+    return !!states[target.entity_id];
+  }
+  if (target.device_id) {
+    return !!devices[target.device_id];
+  }
+  if (target.area_id) {
+    return !!areas[target.area_id];
+  }
+  if (target.floor_id) {
+    return !!floors[target.floor_id];
+  }
+  return false;
+};

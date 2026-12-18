@@ -36,14 +36,14 @@ export class HaDropdown extends Dropdown {
 
   @property({ attribute: false }) dropdownItemTag = "ha-dropdown-item";
 
-  public get anchorElement(): HTMLButtonElement | HaIconButton | undefined {
+  public get anchorElement(): HTMLElement | undefined {
     // @ts-ignore Allow to set an anchor element on popup
-    return this.popup?.anchor as HTMLButtonElement | HaIconButton | undefined;
+    const anchor: unknown = this.popup?.anchor;
+
+    return anchor instanceof HTMLElement ? anchor : undefined;
   }
 
-  public set anchorElement(
-    element: HTMLButtonElement | HaIconButton | undefined
-  ) {
+  public set anchorElement(element: HTMLElement | undefined) {
     // @ts-ignore Allow to get the current anchor element from popup
     if (!this.popup) {
       return;
@@ -59,10 +59,16 @@ export class HaDropdown extends Dropdown {
     this.popup.anchor = element;
   }
 
+  /** Recalculate popup position when the anchor moved without resizing. */
+  public reposition(): void {
+    // @ts-ignore popup is protected on Dropdown
+    this.popup?.reposition();
+  }
+
   /** Get the slotted trigger button, a <wa-button> or <button> element */
   // @ts-ignore Override parent method to be able to use alternative anchor
   // eslint-disable-next-line @typescript-eslint/naming-convention
-  private override getTrigger(): HTMLButtonElement | HaIconButton | null {
+  private override getTrigger(): HTMLElement | null {
     if (this.anchorElement) {
       return this.anchorElement;
     }

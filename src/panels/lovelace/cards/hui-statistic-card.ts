@@ -2,13 +2,13 @@ import type {
   Connection,
   HassConfig,
   HassEntityState,
-  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -24,11 +24,13 @@ import {
   configContext,
   connectionContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import {
   getEnergyDataCollection,
   validateEnergyCollectionKey,
@@ -42,6 +44,7 @@ import {
   isExternalStatistic,
 } from "../../../data/recorder";
 import type { FrontendLocaleData } from "../../../data/translation";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type {
   HomeAssistant,
   HomeAssistantApi,
@@ -122,25 +125,20 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   public set hass(hass: HomeAssistant | undefined) {
     this._hass = hass;
     if (this._footerElement && "hass" in this._footerElement) {
-      this._footerElement.hass = hass;
+      this._footerElement.hass = this._footerHass(hass);
     }
   }
 
   @state() private _config?: StatisticCardConfig;
 
-  private _states?: HassEntityStates;
+  // Only read to create the energy collection, so it never rerenders the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
+  private _unsubHubReady?: UnsubscribeFunc;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiStatisticCard, states) {
-      this._states = states;
-      const entityId = this._config?.entity;
-      return entityId ? states?.[entityId] : undefined;
-    },
-    watch: ["_config"],
-  })
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
   private _stateObj?: HassEntityState;
 
   @state()
@@ -210,6 +208,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   private _footerElement?: HuiErrorCard | LovelaceHeaderFooter;
 
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._footerElement && "hass" in this._footerElement) {
+        this._footerElement.hass = hass;
+      }
+    },
+  });
+
+  private _footerHass(hass = this._hass) {
+    return hass ? this._legacyHassStates.apply(hass) : hass;
+  }
+
   public disconnectedCallback() {
     super.disconnectedCallback();
     this._unsubscribeEnergy();
@@ -232,16 +243,29 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
       !this._connection ||
       !this._api ||
       !this._entities ||
-      !this._states ||
+      !this._hub ||
       !this._locale ||
       !this._hassConfig
     ) {
       return;
     }
+    const hub = this._hub;
+    if (!hub.ready) {
+      this._unsubHubReady ??= hub.subscribe(() => {
+        if (hub.ready) {
+          this._stopWaitingForHub();
+          if (this._useEnergyDateSelect()) {
+            this._subscribeEnergy();
+          }
+        }
+      });
+      return;
+    }
+    this._stopWaitingForHub();
     this._energySub = getEnergyDataCollection(this._connection, {
       callWS: this._api.callWS,
       entities: this._entities,
-      states: this._states,
+      states: hub.states,
       locale: this._locale,
       config: this._hassConfig,
       panelUrl: this._ui?.panelUrl ?? "",
@@ -266,7 +290,13 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     });
   }
 
+  private _stopWaitingForHub() {
+    this._unsubHubReady?.();
+    this._unsubHubReady = undefined;
+  }
+
   private _unsubscribeEnergy() {
+    this._stopWaitingForHub();
     if (this._energySub) {
       this._energySub();
       this._energySub = undefined;
@@ -307,18 +337,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     this._config = config;
     this._error = undefined;
 
+    this._legacyHassStates.setActive(hasCustomType([this._config.footer]));
     if (this._config.footer) {
       const footerElement = createHeaderFooterElement(this._config.footer);
       // A lazy loaded footer has no `hass` accessor before it is upgraded,
       // so the forwarding skips it until then
       if (this.hass && "hass" in footerElement) {
-        footerElement.hass = this.hass;
+        footerElement.hass = this._footerHass();
       }
       footerElement.addEventListener(
         "ll-upgrade",
         () => {
           if ("hass" in footerElement) {
-            footerElement.hass = this.hass;
+            footerElement.hass = this._footerHass();
           }
         },
         { once: true }

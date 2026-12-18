@@ -142,6 +142,7 @@ export interface LovelaceConfigEditor<
   configKeyOrder?: readonly string[];
   schemaDependencies?: readonly string[];
   assertConfig?(config: T): void;
+  normalizeConfig?(config: T, hass: HomeAssistant): T;
   configToData?(config: T): D;
   dataToConfig?(data: D): T;
   getSchema(

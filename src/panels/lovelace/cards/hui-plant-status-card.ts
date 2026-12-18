@@ -4,11 +4,7 @@ import {
   mdiWaterPercent,
   mdiWhiteBalanceSunny,
 } from "@mdi/js";
-import type {
-  HassConfig,
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -16,8 +12,8 @@ import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityRegistryEntry,
   consumeEntityState,
+  consumeEntityStates,
   consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
 } from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -29,7 +25,6 @@ import "../../../components/ha-svg-icon";
 import {
   configContext,
   formattersContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
 import type { EntityRegistryDisplayEntry } from "../../../data/entity/entity_registry";
@@ -87,14 +82,7 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
   _entity?: EntityRegistryDisplayEntry;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiPlantStatusCard, states) {
-      return this._selectSensorStates(states);
-    },
-    watch: ["_config"],
-  })
+  @consumeEntityStates({ entityIdPath: ["_sensorIds"] })
   private _sensorStates?: Record<string, HassEntityState>;
 
   @state()
@@ -120,6 +108,11 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
     transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
+
+  // Read by @consumeEntityStates
+  protected get _sensorIds(): string[] {
+    return Object.values(this._stateObj?.attributes.sensors ?? {});
+  }
 
   public getCardSize(): number {
     return 3;
@@ -311,23 +304,6 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
       color: var(--secondary-text-color);
     }
   `;
-
-  private _selectSensorStates(
-    states: HassEntityStates | undefined
-  ): Record<string, HassEntityState> | undefined {
-    const plantId = this._config?.entity;
-    const sensors = plantId ? states?.[plantId]?.attributes.sensors : undefined;
-    if (!states || !sensors) {
-      return undefined;
-    }
-    const next: Record<string, HassEntityState> = {};
-    for (const entityId of Object.values(sensors) as string[]) {
-      if (states[entityId]) {
-        next[entityId] = states[entityId];
-      }
-    }
-    return preserveUnchangedEntityStatesRecord(this._sensorStates, next);
-  }
 
   private _formatSensorValue(
     stateObj: HassEntityState,

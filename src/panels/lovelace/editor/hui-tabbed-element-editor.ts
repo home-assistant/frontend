@@ -18,6 +18,7 @@ import {
   HuiConfigEditor,
   getConfigEditorContent,
   getConfigEditorData,
+  normalizeConfigEditorConfig,
   schemaDependenciesChanged,
 } from "./hui-config-editor";
 import { editorSectionStyle } from "./editor-section-style";
@@ -106,12 +107,14 @@ export abstract class HuiTabbedElementEditor<
       );
     }
 
-    const data = getConfigEditorData(editor, value);
+    const config = normalizeConfigEditorConfig(editor, value, this.hass);
+    const data = getConfigEditorData(editor, config);
     const content = configEditor.content;
     if (
       content &&
       !schemaDependenciesChanged(editor.schemaDependencies, content.data, data)
     ) {
+      configEditor.content = { ...content, data };
       return;
     }
 

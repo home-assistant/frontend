@@ -318,6 +318,27 @@ export const getMyRedirects = (): Redirects => ({
   calendar: {
     component: "calendar",
     redirect: "/calendar",
+    params: {
+      add_event: "string?",
+      entity_id: "string?",
+      summary: "string?",
+      start: "string?",
+      end: "string?",
+      description: "string?",
+      location: "string?",
+      rrule: "string?",
+    },
+  },
+  todo: {
+    component: "todo",
+    redirect: "/todo",
+    params: {
+      add_item: "string?",
+      entity_id: "string?",
+      summary: "string?",
+      description: "string?",
+      due: "string?",
+    },
   },
   companion_app: {
     redirect: "#external-app-configuration",

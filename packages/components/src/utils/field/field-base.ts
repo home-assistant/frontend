@@ -241,7 +241,7 @@ export class FieldBase<
     `;
   }
 
-  protected renderStart(): TemplateResult {
+  protected renderStart(): TemplateResult | typeof nothing {
     return html`<slot name="start"></slot>`;
   }
 
@@ -249,24 +249,34 @@ export class FieldBase<
     return nothing;
   }
 
-  protected renderEnd(): TemplateResult {
+  protected renderEnd(): TemplateResult | typeof nothing {
     return html`<slot name="end"></slot>`;
   }
 
   /** The error, or else the hint. */
-  protected renderSupport(): TemplateResult | typeof nothing {
+  protected renderSupport(): TemplateResult {
     const error = this.errorText();
-    if (error) {
-      return html`<div part="error" id="error" class="support error">
+    // The error row stays rendered, so screen readers read new errors right
+    // away, even while the focus is somewhere else
+    return html`<div
+        part="error"
+        id="error"
+        class=${classMap({
+          support: true,
+          error: true,
+          "screen-reader-only": !error,
+        })}
+        aria-live="polite"
+      >
         ${error}
-      </div>`;
-    }
-    if (this.hint || this.hasSlotted("hint")) {
-      return html`<div part="hint" id="hint" class="support">
-        <slot name="hint">${this.hint}</slot>
-      </div>`;
-    }
-    return nothing;
+      </div>
+      ${
+        !error && (this.hint || this.hasSlotted("hint"))
+          ? html`<div part="hint" id="hint" class="support">
+              <slot name="hint">${this.hint}</slot>
+            </div>`
+          : nothing
+      }`;
   }
 
   private _renderDescription(): TemplateResult {

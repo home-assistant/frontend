@@ -13,7 +13,7 @@ This is the repository for the official [Home Assistant](https://home-assistant.
 - Initial setup: `script/setup`
 - Development: [Instructions](https://contributors.home-assistant.io/frontend/development/)
 - Production build: `pnpm build`
-- Gallery: `cd gallery && script/develop_gallery`
+- Gallery: `pnpm dev:gallery`
 
 ## Frontend development
 
@@ -62,10 +62,6 @@ existing same-origin queue after page reload. The native implementation determin
 media access contexts it can transfer. Public audio and authenticated progressive audio
 are supported paths, not a promise that every URL playable in WebKit works natively.
 Protected HLS/live streams and unsupported access contexts produce explicit errors.
-
-### Classic environment
-
-A complete guide can be found at the following [link](https://www.home-assistant.io/developers/frontend/). It describes a short guide for the build of project.
 
 ## License
 

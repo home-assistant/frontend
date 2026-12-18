@@ -672,6 +672,27 @@ export const scenarios: Record<string, Scenario> = {
   "light-more-info": lightMoreInfoScenario,
   "weather-more-info": weatherMoreInfoScenario,
   "quick-search-assist": quickSearchAssistScenario,
+  "hidden-view": (hass) => {
+    hass.mockWS("lovelace/config", () => ({
+      views: [
+        {
+          title: "Home",
+          path: "home",
+          badges: [
+            {
+              type: "shortcut",
+              text: "Open cameras",
+              tap_action: {
+                action: "navigate",
+                navigation_path: "/lovelace/cameras",
+              },
+            },
+          ],
+        },
+        { title: "Cameras", path: "cameras", visible: false, cards: [] },
+      ],
+    }));
+  },
   "delayed-lovelace": delayedLovelaceScenario,
   "system-log-reporting": systemLogReportingScenario,
 };
