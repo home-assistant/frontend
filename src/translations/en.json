@@ -8387,6 +8387,7 @@
           "none_found": "No integrations found",
           "none_found_detail": "Adjust your search criteria.",
           "integration_not_found": "Integration not found.",
+          "open_integration": "Open integration",
           "details": "Integration details",
           "rename_dialog": "Edit the name of this config entry",
           "rename_input_label": "Entry name",
