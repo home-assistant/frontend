@@ -16,7 +16,7 @@ import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
+import { consumeStates } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
@@ -49,7 +49,6 @@ import {
   entitiesContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
 import { getExtendedEntityRegistryEntry } from "../../data/entity/entity_registry";
 import { fetchIntegrationManifest } from "../../data/integration";
@@ -112,21 +111,7 @@ class PanelTodo extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: PanelTodo, states) {
-      const picked: HassEntityStates = {};
-      if (states) {
-        for (const entityId of Object.keys(states)) {
-          if (computeDomain(entityId) === "todo") {
-            picked[entityId] = states[entityId];
-          }
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(this._todoStates, picked);
-    },
-  })
+  @consumeStates({ filter: (entityId) => computeDomain(entityId) === "todo" })
   private _todoStates: HassEntityStates = {};
 
   @state()
