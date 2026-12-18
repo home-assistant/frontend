@@ -1133,13 +1133,13 @@ export class HaDataTable extends LitElement {
       appearance="subtle"
       .columnId=${key}
       .label=${
-        (title
-          ? this._i18n?.localize?.("ui.components.data-table.resize.column", {
+        title
+          ? (this._i18n?.localize?.("ui.components.data-table.resize.column", {
               name: title,
-            })
-          : this._i18n?.localize?.(
+            }) ?? `Resize ${title} column`)
+          : (this._i18n?.localize?.(
               "ui.components.data-table.resize.column_generic"
-            )) ?? ""
+            ) ?? "Resize column")
       }
       .valueMin=${this._headingMins[key]}
       .menuItems=${this._resizeMenuItems(this._i18n?.localize)}
