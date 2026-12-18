@@ -89,7 +89,7 @@ export const getPastePerformAction = (
     typeof action.action !== "string" ||
     !action.action.includes(".") ||
     typeof action.target === "string" ||
-    hasTemplate([action.action, action.data, action.target])
+    hasTemplate([action.action, action.entity_id, action.data, action.target])
   ) {
     return undefined;
   }

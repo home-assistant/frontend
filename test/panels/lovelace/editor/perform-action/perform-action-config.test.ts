@@ -121,5 +121,10 @@ describe("perform action config", () => {
         },
       })
     ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: { action: "light.turn_on", entity_id: "{{ entity }}" },
+      })
+    ).toBeUndefined();
   });
 });
