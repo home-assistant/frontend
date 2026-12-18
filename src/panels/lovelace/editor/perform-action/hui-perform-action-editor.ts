@@ -1,7 +1,7 @@
 import type { ContextType } from "@lit/context";
 import { mdiPlus } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import "@home-assistant/components/card";
 import { consume } from "../../../../common/decorators/consume";
@@ -10,7 +10,9 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
 import "../../../../components/automation/ha-automation-row";
+import type { HaAutomationRow } from "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
+import type { HaButton } from "../../../../components/ha-button";
 import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
 import type { AutomationClipboard } from "../../../../data/automation";
@@ -24,7 +26,10 @@ import type { CallServiceActionConfig } from "../../../../data/lovelace/config/a
 import type { ServiceAction } from "../../../../data/script";
 import { describeServiceAction } from "../../../../data/script_i18n";
 import type { TargetSelector } from "../../../../data/selector";
-import { closeDialog } from "../../../../dialogs/make-dialog-manager";
+import {
+  closeDialog,
+  FOCUS_TARGET,
+} from "../../../../dialogs/make-dialog-manager";
 import { createAction } from "../../../config/automation/automation-element-config";
 import {
   PASTE_VALUE,
@@ -72,6 +77,13 @@ export class HuiPerformActionEditor extends LitElement {
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: DomainManifestLookup;
 
+  @query("ha-automation-row") private _row?: HaAutomationRow;
+
+  @query("ha-button") private _addButton?: HaButton;
+
+  // After adding, the dialogs return the focus here, as the add button is gone
+  public [FOCUS_TARGET] = true;
+
   private _serviceAction = memoizeOne(performActionToServiceAction);
 
   private _target = memoizeOne(getServiceActionTarget);
@@ -80,6 +92,10 @@ export class HuiPerformActionEditor extends LitElement {
     (targetSpec?: TargetSelector["target"]): TargetSelector | undefined =>
       targetSpec ? { target: targetSpec } : undefined
   );
+
+  public focus() {
+    (this._row ?? this._addButton)?.focus();
+  }
 
   protected firstUpdated() {
     this._i18n.loadBackendTranslation("services");
