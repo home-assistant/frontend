@@ -2145,9 +2145,13 @@ export class HaDataTable extends LitElement {
    * while it would leave too little room to scroll the rest.
    */
   private _measurePins() {
+    const keys = this._getPinnedKeys();
+    if (!keys.length && !this._pinning) {
+      return;
+    }
     // Everything is read before anything is written, so the layout is worked
     // out once
-    const widths = this._getPinnedKeys().map(
+    const widths = keys.map(
       (key) =>
         (key === CHECKBOX_PIN_KEY
           ? this._headerCheckboxCell
