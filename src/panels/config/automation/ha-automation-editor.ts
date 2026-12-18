@@ -894,9 +894,12 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
     if (!until) {
       return this.i18n.localize("ui.panel.config.automation.editor.disabled");
     }
-    return html`${this.i18n.localize(
-        "ui.panel.config.automation.editor.disabled_until"
-      )} <ha-absolute-time .datetime=${until}></ha-absolute-time>`;
+    return this.i18n.localize(
+      "ui.panel.config.automation.editor.disabled_until",
+      {
+        time: html`<ha-absolute-time .datetime=${until}></ha-absolute-time>`,
+      }
+    );
   }
 
   private _preprocessYaml() {

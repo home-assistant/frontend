@@ -78,6 +78,7 @@ class DialogAutomationDisable extends DialogMixin<AutomationDisableDialogParams>
                 <ha-duration-input
                   class="custom"
                   enable-day
+                  required
                   .label=${this._localize(
                     "ui.panel.config.automation.editor.disable_for.custom_label"
                   )}
@@ -120,9 +121,11 @@ class DialogAutomationDisable extends DialogMixin<AutomationDisableDialogParams>
     this._choice = ev.detail.value;
   }
 
-  private _customChanged(ev: CustomEvent<{ value: HaDurationData }>) {
+  private _customChanged(
+    ev: CustomEvent<{ value: HaDurationData | undefined }>
+  ) {
     ev.stopPropagation();
-    this._custom = ev.detail.value;
+    this._custom = ev.detail.value ?? {};
   }
 
   private async _disable(): Promise<void> {

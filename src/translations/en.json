@@ -6207,7 +6207,7 @@
             "enable": "[%key:ui::common::enable%]",
             "disable": "[%key:ui::common::disable%]",
             "disabled": "Automation is disabled",
-            "disabled_until": "Automation is disabled until",
+            "disabled_until": "Automation is disabled until {time}",
             "disable_for": {
               "menu": "Disable for…",
               "title": "Disable automation for",
