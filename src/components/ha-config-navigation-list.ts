@@ -2,6 +2,7 @@ import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
+import { keyed } from "lit/directives/keyed";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../common/decorators/consume";
 import { configContext } from "../data/context";
@@ -30,28 +31,34 @@ class HaConfigNavigationList extends LitElement {
       <ha-list-nav .ariaLabel=${this.label}>
         ${this.pages.map((page) => {
           const externalApp = page.path.endsWith("#external-app-configuration");
-          return html`
-            <ha-list-item-button
-              .href=${externalApp ? undefined : page.path}
-              .headline=${page.name}
-              .supportingText=${this.hasSecondary ? page.description : undefined}
-              @click=${externalApp ? this._handleExternalApp : undefined}
-            >
-              <ha-svg-icon
-                slot="start"
-                class=${page.iconColor ? "icon-background" : ""}
-                style=${styleMap({ backgroundColor: page.iconColor })}
-                .path=${page.iconPath}
-                .secondaryPath=${page.iconSecondaryPath}
-                .viewBox=${page.iconViewBox}
-              ></ha-svg-icon>
-              ${
-                !this.narrow
-                  ? html`<ha-icon-next slot="end"></ha-icon-next>`
-                  : ""
-              }
-            </ha-list-item-button>
-          `;
+          const description = this.hasSecondary ? page.description : undefined;
+          // Android System WebView 83 keeps the accessible name a <button> had
+          // when it was created, so recreate the row when its text changes
+          return keyed(
+            `${page.path}|${page.name}|${description}`,
+            html`
+              <ha-list-item-button
+                .href=${externalApp ? undefined : page.path}
+                .headline=${page.name}
+                .supportingText=${description}
+                @click=${externalApp ? this._handleExternalApp : undefined}
+              >
+                <ha-svg-icon
+                  slot="start"
+                  class=${page.iconColor ? "icon-background" : ""}
+                  style=${styleMap({ backgroundColor: page.iconColor })}
+                  .path=${page.iconPath}
+                  .secondaryPath=${page.iconSecondaryPath}
+                  .viewBox=${page.iconViewBox}
+                ></ha-svg-icon>
+                ${
+                  !this.narrow
+                    ? html`<ha-icon-next slot="end"></ha-icon-next>`
+                    : ""
+                }
+              </ha-list-item-button>
+            `
+          );
         })}
       </ha-list-nav>
     `;
