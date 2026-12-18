@@ -112,6 +112,33 @@ export const reloadSupervisor = async (callWS: HomeAssistant["callWS"]) => {
   });
 };
 
+export const restartSupervisor = async (callWS: HomeAssistant["callWS"]) => {
+  await callWS({
+    type: "supervisor/api",
+    endpoint: "/supervisor/restart",
+    method: "post",
+    timeout: null,
+  });
+};
+
+export const updateSupervisor = async (callWS: HomeAssistant["callWS"]) => {
+  await callWS({
+    type: "supervisor/api",
+    endpoint: "/supervisor/update",
+    method: "post",
+    timeout: null,
+  });
+};
+
+export const fetchHassioHomeAssistantInfo = async (
+  callWS: HomeAssistant["callWS"]
+): Promise<HassioHomeAssistantInfo> =>
+  callWS({
+    type: "supervisor/api",
+    endpoint: "/core/info",
+    method: "get",
+  });
+
 export const fetchHassioSupervisorInfo = async (
   callWS: HomeAssistant["callWS"]
 ): Promise<HassioSupervisorInfo> =>
