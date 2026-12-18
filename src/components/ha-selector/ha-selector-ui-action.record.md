@@ -55,12 +55,12 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 - `behaviour.1` The actions on offer and the default action come from the selector.
 - `behaviour.2` The helper text is passed as the editor's tooltip text, which the editor shows in an info button next to the label above the field.
 - `behaviour.3` For "Perform action" without an action picked, the editor shows an "Add action" button instead of the action fields.
-- `behaviour.4` "Add action" opens the add action dialog with only the actions that perform a service. The card's entity, or else its area, is preselected under "By target" as a starting point only.
+- `behaviour.4` "Add action" opens the add action dialog with only the actions that perform a service. The card's entity, or else its area, is preselected under "By target" as a starting point only, when it still exists.
 - `behaviour.5` Cancelling the add action dialog keeps the "Add action" button.
 - `behaviour.6` The add action dialog offers to paste a copied automation action only when it performs a service without templates, because dashboards don't render templates.
 - `behaviour.7` After an action is picked, the edit dialog opens. Changes in the edit dialog apply right away, without a save button.
-- `behaviour.8` A picked action shows as a row with its icon, its description and target chips. Clicking the row opens the edit dialog, clicking a target chip opens the target details.
-- `behaviour.9` When the edit dialog closes, the focus returns to the row, also after adding, when the row replaced the "Add action" button.
+- `behaviour.8` A picked action shows as a row with its icon, its description and target chips. Clicking the row opens the edit dialog. Clicking the chip of a target that exists opens the target details; a target that no longer exists shows as a warning chip without details.
+- `behaviour.9` When the edit dialog closes, the focus returns to the row, also after adding, when the row replaced the "Add action" button. When the action was cleared in the edit dialog, the focus goes to the "Add action" button.
 - `behaviour.10` A legacy `call-service` action is written as `perform-action`, with `perform_action` and `data` instead of `service` and `service_data`, on the first change.
 - `behaviour.11` `[open]` Replace in the row menu, keeping the target and the data the new action supports. Cancelling Replace may return to the card editor.
 - `behaviour.12` `[open]` Run action, in the row menu and in the edit dialog.
