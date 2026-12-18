@@ -1,3 +1,4 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import {
   mdiAccount,
   mdiAirHumidifier,
@@ -57,7 +58,12 @@ import {
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../../../types";
 import { showAppleHomeAffectedDialog } from "./dialogs/show-dialog-apple-home-affected";
 
 export const APPLE_HOME_PATH = "/config/apple-home";
@@ -141,39 +147,43 @@ export const accessoryIcon = (entityId: string | null) => {
   }
 };
 
-export const entityName = (hass: HomeAssistant, entityId: string): string => {
-  const stateObj = hass.states[entityId];
-  return stateObj ? hass.formatEntityName(stateObj) : entityId;
+export type EntityNameFunc = (entityId: string) => string;
+
+export const entityName = (
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
+  entityId: string
+): string => {
+  const stateObj = states[entityId];
+  return stateObj ? formatEntityName(stateObj) : entityId;
 };
 
 /** One from YAML whose filter names no entity goes by its entry title */
 export const accessoryName = (
-  hass: HomeAssistant,
+  nameOf: EntityNameFunc,
   accessory: HomeKitAccessory
 ): string =>
-  accessory.entity_id ? entityName(hass, accessory.entity_id) : accessory.title;
+  accessory.entity_id ? nameOf(accessory.entity_id) : accessory.title;
 
 /**
  * The first entities by name, for example "Garage light, Porch light and 3
  * more". Patterns are listed as they are.
  */
 const names = (
-  hass: HomeAssistant,
+  i18n: HomeAssistantInternationalization,
+  nameOf: EntityNameFunc,
   entityIds: string[],
   patterns: string[] = []
 ) => {
-  const all = [
-    ...entityIds.map((entityId) => entityName(hass, entityId)),
-    ...patterns,
-  ];
+  const all = [...entityIds.map(nameOf), ...patterns];
   const shown = all.slice(0, 2);
   const rest = all.length - shown.length;
   return formatListWithAnds(
-    hass.locale,
+    i18n.locale,
     rest
       ? [
           ...shown,
-          hass.localize("ui.panel.config.apple_home.more", { count: rest }),
+          i18n.localize("ui.panel.config.apple_home.more", { count: rest }),
         ]
       : shown
   );
@@ -200,7 +210,7 @@ export const rulesTarget = (
  * while it runs, so a stopped one is not called "Not paired".
  */
 export const pairingStatus = (
-  localize: HomeAssistant["localize"],
+  localize: LocalizeFunc,
   entry: HomeKitBridge | HomeKitAccessory,
   short = false
 ) => {
@@ -242,7 +252,7 @@ export const showAsChangedIds = (
 
 /** For example "Default types · 11 of 14", "All types" or "Custom · 5 of 14". */
 export const describeTypes = (
-  localize: HomeAssistant["localize"],
+  localize: LocalizeFunc,
   rules: HomeKitRules,
   catalog?: HomeKitCatalog
 ) => {
@@ -270,31 +280,33 @@ export const describeTypes = (
 };
 
 export const describeWhere = (
-  hass: HomeAssistant,
+  i18n: HomeAssistantInternationalization,
+  registries: Pick<HomeAssistantRegistries, "areas" | "floors">,
   rules: HomeKitRules,
   labels: LabelRegistryEntry[] = []
 ): string => {
   if (rules.where === null) {
-    return hass.localize("ui.panel.config.apple_home.share.where_all");
+    return i18n.localize("ui.panel.config.apple_home.share.where_all");
   }
   const places = [
-    ...rules.where.floors.map((id) => hass.floors[id]?.name ?? id),
-    ...rules.where.areas.map((id) => hass.areas[id]?.name ?? id),
+    ...rules.where.floors.map((id) => registries.floors[id]?.name ?? id),
+    ...rules.where.areas.map((id) => registries.areas[id]?.name ?? id),
     ...rules.where.labels.map(
       (id) => labels.find((label) => label.label_id === id)?.name ?? id
     ),
   ];
   return places.length
-    ? formatListWithAnds(hass.locale, places)
-    : hass.localize("ui.panel.config.apple_home.share.where_none");
+    ? formatListWithAnds(i18n.locale, places)
+    : i18n.localize("ui.panel.config.apple_home.share.where_none");
 };
 
 /** For example "1 never shared: Garage light". */
 export const describeExceptions = (
-  hass: HomeAssistant,
+  i18n: HomeAssistantInternationalization,
+  nameOf: EntityNameFunc,
   rules: HomeKitRules
 ) => {
-  const localize = hass.localize;
+  const localize = i18n.localize;
   const always = rules.always.length + rules.always_globs.length;
   const never = rules.never.length + rules.never_globs.length;
   const parts: string[] = [];
@@ -302,7 +314,7 @@ export const describeExceptions = (
     parts.push(
       localize("ui.panel.config.apple_home.share.exceptions_always", {
         count: always,
-        names: names(hass, rules.always, rules.always_globs),
+        names: names(i18n, nameOf, rules.always, rules.always_globs),
       })
     );
   }
@@ -310,7 +322,7 @@ export const describeExceptions = (
     parts.push(
       localize("ui.panel.config.apple_home.share.exceptions_never", {
         count: never,
-        names: names(hass, rules.never, rules.never_globs),
+        names: names(i18n, nameOf, rules.never, rules.never_globs),
       })
     );
   }
@@ -320,13 +332,17 @@ export const describeExceptions = (
 };
 
 /** For example "2 changed: Garden sprinkler, Coffee machine". */
-export const describeShowAs = (hass: HomeAssistant, changed: string[]) => {
+export const describeShowAs = (
+  i18n: HomeAssistantInternationalization,
+  nameOf: EntityNameFunc,
+  changed: string[]
+) => {
   if (!changed.length) {
-    return hass.localize("ui.panel.config.apple_home.share.show_as_none");
+    return i18n.localize("ui.panel.config.apple_home.share.show_as_none");
   }
-  return hass.localize("ui.panel.config.apple_home.share.show_as_changed", {
+  return i18n.localize("ui.panel.config.apple_home.share.show_as_changed", {
     count: changed.length,
-    names: names(hass, changed),
+    names: names(i18n, nameOf, changed),
   });
 };
 
@@ -335,13 +351,15 @@ export const describeShowAs = (hass: HomeAssistant, changed: string[]) => {
  * "All covers, except Garage door".
  */
 export const describeBridge = (
-  hass: HomeAssistant,
+  i18n: HomeAssistantInternationalization,
+  nameOf: EntityNameFunc,
+  registries: Pick<HomeAssistantRegistries, "areas" | "floors">,
   overview: HomeKitOverview,
   bridge: HomeKitBridge,
   catalog?: HomeKitCatalog,
   labels?: LabelRegistryEntry[]
 ): string | undefined => {
-  const localize = hass.localize;
+  const localize = i18n.localize;
   if (overview.management === "auto") {
     return bridge.entity_count >= bridge.capacity
       ? localize("ui.panel.config.apple_home.bridges.full")
@@ -363,7 +381,7 @@ export const describeBridge = (
       parts.push(
         localize("ui.panel.config.apple_home.bridges.all_of", {
           types: formatListWithAnds(
-            hass.locale,
+            i18n.locale,
             on.map((type) =>
               localize(`ui.panel.config.apple_home.types.${type}.name` as any)
             )
@@ -376,12 +394,12 @@ export const describeBridge = (
       on.length === 0 &&
       rules.always.length + rules.always_globs.length
     ) {
-      parts.push(names(hass, rules.always, rules.always_globs));
+      parts.push(names(i18n, nameOf, rules.always, rules.always_globs));
     } else if (!isDefault && catalog) {
       parts.push(describeTypes(localize, rules, catalog));
     }
     if (rules.where !== null) {
-      parts.push(describeWhere(hass, rules, labels));
+      parts.push(describeWhere(i18n, registries, rules, labels));
     }
   }
   // Default types in the whole home, on a bridge that is not the main one
@@ -391,7 +409,7 @@ export const describeBridge = (
   if (description && rules.never.length + rules.never_globs.length) {
     return localize("ui.panel.config.apple_home.bridges.except", {
       shares: description,
-      names: names(hass, rules.never, rules.never_globs),
+      names: names(i18n, nameOf, rules.never, rules.never_globs),
     });
   }
   return description || undefined;
@@ -404,18 +422,17 @@ export const describeBridge = (
  */
 export const saveRulesWithPreview = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  api: HomeAssistantApi,
+  nameOf: EntityNameFunc,
   rules: HomeKitRules,
   bridgeId?: string,
   attempts = 3
 ): Promise<boolean> => {
-  const preview = await previewHomeKitRules(hass, rules, bridgeId);
+  const preview = await previewHomeKitRules(api, rules, bridgeId);
   let unmatched: HomeKitUnmatched = "keep";
   if (preview.no_longer_matching.length) {
     const choice = await showAppleHomeAffectedDialog(element, {
-      entities: preview.no_longer_matching.map((entityId) =>
-        entityName(hass, entityId)
-      ),
+      entities: preview.no_longer_matching.map(nameOf),
     });
     if (!choice) {
       return false;
@@ -423,11 +440,18 @@ export const saveRulesWithPreview = async (
     unmatched = choice;
   }
   try {
-    await updateHomeKitRules(hass, rules, unmatched, bridgeId, preview.token);
+    await updateHomeKitRules(api, rules, unmatched, bridgeId, preview.token);
   } catch (err: unknown) {
     // Something changed since the preview, so ask again with the new one
     if (isHomeKitPreviewOutdated(err) && attempts > 1) {
-      return saveRulesWithPreview(element, hass, rules, bridgeId, attempts - 1);
+      return saveRulesWithPreview(
+        element,
+        api,
+        nameOf,
+        rules,
+        bridgeId,
+        attempts - 1
+      );
     }
     throw err;
   }
@@ -473,7 +497,7 @@ export const appleHomeErrorMessage = (
 /** Runs an action, telling what went wrong; returns whether it worked. */
 export const runAppleHomeAction = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   action: () => Promise<unknown>
 ): Promise<boolean> => {
   try {
@@ -481,8 +505,8 @@ export const runAppleHomeAction = async (
     return true;
   } catch (err: unknown) {
     await showAlertDialog(element, {
-      title: hass.localize("ui.panel.config.apple_home.errors.title"),
-      text: appleHomeErrorMessage(hass.localize, err),
+      title: localize("ui.panel.config.apple_home.errors.title"),
+      text: appleHomeErrorMessage(localize, err),
       warning: true,
     });
     return false;
@@ -491,10 +515,10 @@ export const runAppleHomeAction = async (
 
 export const confirmUnpair = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  api: HomeAssistantApi,
   entryId: string
 ) => {
-  const localize = hass.localize;
   const confirmed = await showConfirmationDialog(element, {
     title: localize("ui.panel.config.apple_home.settings.unpair"),
     text: localize("ui.panel.config.apple_home.settings.unpair_confirm"),
@@ -502,19 +526,19 @@ export const confirmUnpair = async (
     destructive: true,
   });
   if (confirmed) {
-    await runAppleHomeAction(element, hass, () =>
-      unpairHomeKitEntry(hass, entryId)
+    await runAppleHomeAction(element, localize, () =>
+      unpairHomeKitEntry(api, entryId)
     );
   }
 };
 
 export const confirmDeleteEntry = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  api: HomeAssistantApi,
   entryId: string,
   kind: "bridge" | "accessory"
 ) => {
-  const localize = hass.localize;
   const confirmed = await showConfirmationDialog(element, {
     title: localize(`ui.panel.config.apple_home.settings.delete_${kind}`),
     text: localize(`ui.panel.config.apple_home.settings.delete_${kind}_text`),
@@ -523,8 +547,8 @@ export const confirmDeleteEntry = async (
   });
   if (
     confirmed &&
-    (await runAppleHomeAction(element, hass, () =>
-      deleteConfigEntry(hass, entryId)
+    (await runAppleHomeAction(element, localize, () =>
+      deleteConfigEntry(api, entryId)
     ))
   ) {
     navigate(APPLE_HOME_PATH, { replace: true });
@@ -546,15 +570,15 @@ export const leaveWhenGone = (element: HTMLElement, isGone: () => boolean) =>
 /** Asks before leaving a page with changes that are not saved. */
 export const confirmDiscardChanges = (
   element: HTMLElement,
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   addHistory = true
 ) =>
   showConfirmationDialog(element, {
     addHistory,
-    title: hass.localize("ui.panel.config.apple_home.unsaved_title"),
-    text: hass.localize("ui.panel.config.apple_home.unsaved_text"),
-    confirmText: hass.localize("ui.common.leave"),
-    dismissText: hass.localize("ui.common.stay"),
+    title: localize("ui.panel.config.apple_home.unsaved_title"),
+    text: localize("ui.panel.config.apple_home.unsaved_text"),
+    confirmText: localize("ui.common.leave"),
+    dismissText: localize("ui.common.stay"),
     destructive: true,
   });
 
@@ -565,11 +589,11 @@ export const confirmDiscardChanges = (
  */
 export const leavePage = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   dirty: boolean,
   fallbackPath: string
 ) => {
-  if (dirty && !(await confirmDiscardChanges(element, hass))) {
+  if (dirty && !(await confirmDiscardChanges(element, localize))) {
     return;
   }
   afterNextRender(() => goBack(fallbackPath));

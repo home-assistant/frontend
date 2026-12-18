@@ -1,6 +1,8 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { extractSearchParam } from "../../../../common/url/search-params";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -8,6 +10,12 @@ import "../../../../components/ha-card";
 import "../../../../components/list/ha-list-nav";
 import "../../../../components/item/ha-list-item-button";
 import "../../../../components/ha-icon-next";
+import {
+  apiContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { HomeKitEntityOptions } from "../../../../data/homekit";
 import { fetchHomeKitEntityOptions } from "../../../../data/homekit";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
@@ -15,7 +23,11 @@ import "../../../../layouts/hass-subpage";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { PreventUnsavedMixin } from "../../../../mixins/prevent-unsaved-mixin";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import {
   APPLE_HOME_PATH,
   appleHomeErrorMessage,
@@ -35,11 +47,28 @@ import type { HaAppleHomeOptionRows } from "./ha-apple-home-option-rows";
 class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
   DirtyStateProviderMixin<Record<string, unknown>, "options">()(LitElement)
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public itemId = "";
 
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _saving = false;
 
@@ -84,14 +113,14 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
     this._error = undefined;
     const entityId = this.itemId;
     try {
-      const options = await fetchHomeKitEntityOptions(this.hass, entityId);
+      const options = await fetchHomeKitEntityOptions(this._api, entityId);
       // Another entity may be shown by now
       if (this.itemId === entityId) {
         this._options = options;
       }
     } catch (err: any) {
       if (this.itemId === entityId) {
-        this._error = appleHomeErrorMessage(this.hass.localize, err);
+        this._error = appleHomeErrorMessage(this._i18n.localize, err);
       }
     }
   }
@@ -101,12 +130,11 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
   }
 
   protected render() {
-    const localize = this.hass.localize;
-    const name = entityName(this.hass, this.itemId);
+    const localize = this._i18n.localize;
+    const name = entityName(this._states, this._formatEntityName, this.itemId);
     const videoStream = this._videoStream;
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .backCallback=${this._back}
         .header=${
           videoStream
@@ -127,7 +155,6 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                   <div class="card-content list">
                     <ha-apple-home-option-rows
                       form
-                      .hass=${this.hass}
                       .entityId=${this.itemId}
                       .options=${this._options}
                       .groups=${["video_stream"]}
@@ -151,7 +178,6 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                     </div>
                     <div class="card-content list">
                       <ha-apple-home-option-rows
-                        .hass=${this.hass}
                         .entityId=${this.itemId}
                         .options=${this._options}
                         .groups=${["options"]}
@@ -189,7 +215,6 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
                     </div>
                     <div class="card-content list">
                       <ha-apple-home-option-rows
-                        .hass=${this.hass}
                         .entityId=${this.itemId}
                         .options=${this._options}
                         .groups=${["linked"]}
@@ -214,11 +239,11 @@ class HaAppleHomeEntityOptions extends PreventUnsavedMixin(
   }
 
   protected async promptDiscardChanges(): Promise<boolean> {
-    return confirmDiscardChanges(this, this.hass, false);
+    return confirmDiscardChanges(this, this._i18n.localize, false);
   }
 
   private _back = () =>
-    leavePage(this, this.hass, this.isDirtyState, APPLE_HOME_PATH);
+    leavePage(this, this._i18n.localize, this.isDirtyState, APPLE_HOME_PATH);
 
   static get styles(): CSSResultGroup {
     return [haStyle, appleHomePageStyles];

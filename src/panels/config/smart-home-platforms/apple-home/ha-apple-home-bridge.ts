@@ -1,13 +1,20 @@
 import { mdiBridge, mdiHome } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { formatListWithAnds } from "../../../../common/string/format-list";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/progress/ha-progress-bar";
+import {
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type {
   HomeKitCatalog,
   HomeKitEntityInfo,
@@ -16,7 +23,10 @@ import type {
 import "../../../../layouts/hass-loading-screen";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import {
   APPLE_HOME_PATH,
   entityName,
@@ -30,8 +40,6 @@ import "./ha-apple-home-pairing";
 
 @customElement("ha-apple-home-bridge")
 class HaAppleHomeBridge extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public overview?: HomeKitOverview;
 
   @property({ attribute: false }) public itemId = "";
@@ -44,6 +52,25 @@ class HaAppleHomeBridge extends LitElement {
   >;
 
   @property({ attribute: false }) public catalog?: HomeKitCatalog;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  private _entityName = (entityId: string) =>
+    entityName(this._states, this._formatEntityName, entityId);
 
   private _leaving?: ReturnType<typeof setTimeout>;
 
@@ -77,13 +104,12 @@ class HaAppleHomeBridge extends LitElement {
     if (!this.overview || !bridge) {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const overview = this.overview;
     const index = overview.bridges.indexOf(bridge) + 1;
     const fill = Math.min(100, (bridge.entity_count / bridge.capacity) * 100);
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path=${APPLE_HOME_PATH}
         .header=${bridge.title}
         .narrow=${this.narrow}
@@ -135,9 +161,9 @@ class HaAppleHomeBridge extends LitElement {
                     )}
                   >
                     ${formatListWithAnds(
-                      this.hass.locale,
+                      this._i18n.locale,
                       bridge.no_longer_matching.map((entityId) =>
-                        entityName(this.hass, entityId)
+                        this._entityName(entityId)
                       )
                     )}
                     <ha-button
@@ -168,9 +194,9 @@ class HaAppleHomeBridge extends LitElement {
                     ${localize("ui.panel.config.apple_home.bridge.not_added", {
                       count: bridge.not_added.length,
                       names: formatListWithAnds(
-                        this.hass.locale,
+                        this._i18n.locale,
                         bridge.not_added.map((entityId) =>
-                          entityName(this.hass, entityId)
+                          this._entityName(entityId)
                         )
                       ),
                     })}
@@ -180,7 +206,6 @@ class HaAppleHomeBridge extends LitElement {
           </ha-card>
 
           <ha-apple-home-shared-card
-            .hass=${this.hass}
             .bridge=${bridge}
             .rules=${rulesTarget(overview, bridge.entry_id).rules}
             .entities=${this.entities}
@@ -192,7 +217,6 @@ class HaAppleHomeBridge extends LitElement {
             // The user manages the bridges, so each has its own rules
             overview.management === "manual" && bridge.rules
               ? html`<ha-apple-home-share-card
-                  .hass=${this.hass}
                   .rules=${bridge.rules}
                   .bridgeId=${bridge.entry_id}
                   .devices=${bridge.devices}
@@ -203,7 +227,6 @@ class HaAppleHomeBridge extends LitElement {
           }
 
           <ha-apple-home-entry-settings
-            .hass=${this.hass}
             .overview=${overview}
             .entry=${bridge}
           ></ha-apple-home-entry-settings>

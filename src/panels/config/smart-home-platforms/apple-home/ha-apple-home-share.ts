@@ -1,4 +1,5 @@
 import type { ContextType } from "@lit/context";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import {
   mdiAsterisk,
   mdiClose,
@@ -45,7 +46,14 @@ import "../../../../components/list/ha-list-nav";
 import "../../../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../../../components/list/ha-list-selectable";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
-import { labelsContext } from "../../../../data/context";
+import {
+  apiContext,
+  formattersContext,
+  internationalizationContext,
+  labelsContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import type { FloorAreasFilterValue } from "../../../../data/data_table_filters";
 import type {
   HomeKitCatalog,
@@ -68,7 +76,12 @@ import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider
 import { PreventUnsavedMixin } from "../../../../mixins/prevent-unsaved-mixin";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../../../types";
 import {
   APPLE_HOME_PATH,
   appleHomeErrorMessage,
@@ -159,8 +172,6 @@ interface WhereDraft {
 class HaAppleHomeShare extends PreventUnsavedMixin(
   DirtyStateProviderMixin<Partial<WhereDraft>>()(LitElement)
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public overview?: HomeKitOverview;
 
   @property({ attribute: false }) public itemId = "";
@@ -170,6 +181,29 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   @state()
   @consume({ context: labelsContext, subscribe: true })
   private _labels?: ContextType<typeof labelsContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _bridgeId: string | null = null;
 
@@ -271,17 +305,20 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     this._triggerDevices = undefined;
     this._triggerDevicesError = undefined;
     try {
-      const triggerDevices = await fetchHomeKitTriggerDevices(this.hass);
+      const triggerDevices = await fetchHomeKitTriggerDevices(this._api);
       this._triggerDevices = new Set(
         triggerDevices.map((device) => device.device_id)
       );
     } catch (err: any) {
       this._triggerDevicesError = appleHomeErrorMessage(
-        this.hass.localize,
+        this._i18n.localize,
         err
       );
     }
   }
+
+  private _entityName = (entityId: string) =>
+    entityName(this._states, this._formatEntityName, entityId);
 
   private get _devices(): string[] {
     return this._pendingDevices ?? this._triggersBridge?.devices ?? [];
@@ -310,7 +347,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _back = () =>
-    leavePage(this, this.hass, this.isDirtyState, this._backPath);
+    leavePage(this, this._i18n.localize, this.isDirtyState, this._backPath);
 
   /** The bridge whose buttons and doorbells the page edits */
   private get _triggersBridge() {
@@ -325,7 +362,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
     if (!this.overview || !this.catalog) {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const title = localize(SECTION_TITLES[this._section]);
     const showReset =
       this._section !== "show-as" &&
@@ -333,7 +370,6 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       !this._isDefault(this._rules);
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path=${this._backPath}
         .backCallback=${this._back}
         .header=${title}
@@ -392,7 +428,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _renderTypes(catalog: HomeKitCatalog) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const on = effectiveHomeKitDomains(this._rules, catalog);
     return html`
       ${Object.entries(DOMAIN_GROUPS).map(([group, ids], index) => {
@@ -427,7 +463,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _renderDomainRow(domain: HomeKitDomainInfo, on: string[]) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const checked = on.includes(domain.id);
     const parts: string[] = [];
     if (!domain.count) {
@@ -474,7 +510,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _renderWhere(catalog: HomeKitCatalog) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const where = this._rules.where;
     const count = (value: number | undefined) =>
       localize("ui.panel.config.apple_home.shared.count", {
@@ -590,17 +626,17 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _placeCount = (type: "floors" | "areas", id: string) =>
-    this.hass.localize("ui.panel.config.apple_home.shared.count", {
+    this._i18n.localize("ui.panel.config.apple_home.shared.count", {
       count: this.catalog?.[type][id] ?? 0,
     });
 
   private _entityPlace(entityId: string) {
     const areaId = getEntityAreaId(
       entityId,
-      this.hass.entities,
-      this.hass.devices
+      this._registries.entities,
+      this._registries.devices
     );
-    return areaId ? this.hass.areas[areaId]?.name : undefined;
+    return areaId ? this._registries.areas[areaId]?.name : undefined;
   }
 
   private _renderAddHeader(title: string, text: string, kind: AddingKind) {
@@ -617,17 +653,20 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
           @click=${this._startAdding}
         >
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.common.add")}
+          ${this._i18n.localize("ui.common.add")}
         </ha-button>
       </div>
     `;
   }
 
   private _renderExceptionCard(kind: "always" | "never") {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const entityIds = this._rules[kind];
     const patterns = this._rules[GLOBS[kind]];
-    const patternCounts = this._patternCounts(patterns, this.hass.entities);
+    const patternCounts = this._patternCounts(
+      patterns,
+      this._registries.entities
+    );
     const adding = this._adding === kind;
     return html`
       <ha-card>
@@ -654,10 +693,10 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
                       <ha-list-item-base>
                         <ha-state-icon
                           slot="start"
-                          .stateObj=${this.hass.states[entityId]}
+                          .stateObj=${this._states[entityId]}
                         ></ha-state-icon>
                         <span slot="headline"
-                          >${entityName(this.hass, entityId)}</span
+                          >${this._entityName(entityId)}</span
                         >
                         <span slot="supporting-text"
                           >${[
@@ -712,7 +751,6 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
             adding && !this._addingPattern
               ? html`<ha-entity-picker
                   autofocus
-                  .hass=${this.hass}
                   .excludeEntities=${entityIds}
                   .placeholder=${localize(
                     "ui.panel.config.apple_home.share.exception_placeholder"
@@ -776,9 +814,9 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   private _patternCounts = memoizeOne(
     (
       patterns: string[],
-      _entities: HomeAssistant["entities"]
+      _entities: HomeAssistantRegistries["entities"]
     ): Record<string, number> => {
-      const entityIds = Object.keys(this.hass.states);
+      const entityIds = Object.keys(this._states);
       return Object.fromEntries(
         patterns.map((pattern) => {
           const regex = patternRegex(pattern);
@@ -792,7 +830,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   );
 
   private _renderExceptions() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       ${this._renderExceptionCard("always")}
       ${this._renderExceptionCard("never")}
@@ -803,7 +841,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _renderShowAs() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const changed = this._showAsChanged(this.entities, this._bridgeId);
     return html`
       <ha-card>
@@ -817,7 +855,6 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
             ? html`<div class="card-content">
                 <ha-entity-picker
                   autofocus
-                  .hass=${this.hass}
                   .includeDomains=${HOMEKIT_SHOW_AS_DOMAINS}
                   @value-changed=${this._pickShowAs}
                 ></ha-entity-picker>
@@ -835,11 +872,9 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
                       >
                         <ha-state-icon
                           slot="start"
-                          .stateObj=${this.hass.states[entityId]}
+                          .stateObj=${this._states[entityId]}
                         ></ha-state-icon>
-                        <div slot="headline">
-                          ${entityName(this.hass, entityId)}
-                        </div>
+                        <div slot="headline">${this._entityName(entityId)}</div>
                         <div slot="supporting-text">
                           ${localize(
                             "ui.panel.config.apple_home.share.show_as_row",
@@ -875,7 +910,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   private _showAsChanged = memoizeOne(showAsChangedIds);
 
   private _renderTriggers() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const devices = this._devices;
     return html`
       <ha-card>
@@ -911,9 +946,9 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
             ? html`<div class="card-content list">
                 <ha-list-base>
                   ${devices.map((deviceId) => {
-                    const device = this.hass.devices[deviceId];
+                    const device = this._registries.devices[deviceId];
                     const area = device?.area_id
-                      ? this.hass.areas[device.area_id]?.name
+                      ? this._registries.areas[device.area_id]?.name
                       : undefined;
                     return html`
                       <ha-list-item-base>
@@ -980,8 +1015,8 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       return;
     }
     if (bridge.paired) {
-      const localize = this.hass.localize;
-      const device = this.hass.devices[deviceId];
+      const localize = this._i18n.localize;
+      const device = this._registries.devices[deviceId];
       const name = device
         ? computeDeviceNameDisplay(device, localize)
         : deviceId;
@@ -1018,7 +1053,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
         return;
       }
       try {
-        await updateHomeKitEntry(this.hass, entryId, { devices });
+        await updateHomeKitEntry(this._api, entryId, { devices });
         if (this._pendingDevices === devices) {
           this._savedDevices = devices;
         }
@@ -1026,7 +1061,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
         if (this._pendingDevices === devices) {
           this._pendingDevices = undefined;
         }
-        this._error = appleHomeErrorMessage(this.hass.localize, err);
+        this._error = appleHomeErrorMessage(this._i18n.localize, err);
       }
     };
     const result = this._devicesSaving.then(save);
@@ -1036,7 +1071,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
 
   private _typeLabel(type: string) {
     return (
-      this.hass.localize(
+      this._i18n.localize(
         `component.homekit.selector.type.options.${type}` as any
       ) || type
     );
@@ -1054,7 +1089,8 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       try {
         const saved = await saveRulesWithPreview(
           this,
-          this.hass,
+          this._api,
+          this._entityName,
           rules,
           entryId
         );
@@ -1070,7 +1106,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
         if (this._pending === rules) {
           this._pending = undefined;
         }
-        this._error = appleHomeErrorMessage(this.hass.localize, err);
+        this._error = appleHomeErrorMessage(this._i18n.localize, err);
         return false;
       }
     };
@@ -1164,13 +1200,13 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   private _patternHint() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     if (!isPattern(this._pattern)) {
       return localize("ui.panel.config.apple_home.share.exception_helper");
     }
     const regex = patternRegex(this._pattern.trim());
     return localize("ui.panel.config.apple_home.share.pattern_matches", {
-      count: Object.keys(this.hass.states).filter((entityId) =>
+      count: Object.keys(this._states).filter((entityId) =>
         regex.test(entityId)
       ).length,
     });
@@ -1244,7 +1280,7 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
   }
 
   protected async promptDiscardChanges(): Promise<boolean> {
-    return confirmDiscardChanges(this, this.hass, false);
+    return confirmDiscardChanges(this, this._i18n.localize, false);
   }
 
   private async _reset() {
@@ -1259,14 +1295,14 @@ class HaAppleHomeShare extends PreventUnsavedMixin(
       case "exceptions":
         if (
           !(await showConfirmationDialog(this, {
-            title: this.hass.localize(
+            title: this._i18n.localize(
               "ui.panel.config.apple_home.share.reset_exceptions_title"
             ),
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.panel.config.apple_home.share.reset_exceptions_text",
               { count: homeKitExceptionCount(rules) }
             ),
-            confirmText: this.hass.localize(
+            confirmText: this._i18n.localize(
               "ui.panel.config.apple_home.share.reset"
             ),
             destructive: true,

@@ -12,6 +12,10 @@ import "../../../../components/ha-selector/ha-selector";
 import "../../../../components/item/ha-list-item-switch";
 import "../../../../components/item/ha-row-item";
 import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import {
   dirtyStateContext,
   type DirtyStateContext,
 } from "../../../../data/context/dirty-state";
@@ -25,7 +29,10 @@ import {
   fetchHomeKitEntityOptions,
   updateHomeKitEntityOptions,
 } from "../../../../data/homekit";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import { appleHomeErrorMessage } from "./apple-home-helpers";
 
 // The camera card shows these as switches, as the Apple Home page designs do
@@ -48,7 +55,12 @@ const BATTERY_OPTIONS = [
  */
 @customElement("ha-apple-home-option-rows")
 export class HaAppleHomeOptionRows extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ attribute: false }) public entityId!: string;
 
@@ -129,7 +141,7 @@ export class HaAppleHomeOptionRows extends LitElement {
     );
     if (this.options.conflict) {
       return html`<ha-alert alert-type="warning">
-        ${this.hass.localize("ui.panel.config.apple_home.options.conflict")}
+        ${this._i18n.localize("ui.panel.config.apple_home.options.conflict")}
         <ha-button
           slot="action"
           class="alert-action"
@@ -138,7 +150,7 @@ export class HaAppleHomeOptionRows extends LitElement {
           variant="warning"
           appearance="plain"
         >
-          ${this.hass.localize("ui.panel.config.apple_home.options.open_repairs")}
+          ${this._i18n.localize("ui.panel.config.apple_home.options.open_repairs")}
         </ha-button>
       </ha-alert>`;
     }
@@ -150,7 +162,7 @@ export class HaAppleHomeOptionRows extends LitElement {
   }
 
   private _renderCameraSwitches() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const hasMotion = Boolean(this._value("linked_motion_sensor"));
     const rows: [string, boolean, boolean][] = [
       ["copy_video", this._value("video_codec") === "copy", false],
@@ -191,7 +203,7 @@ export class HaAppleHomeOptionRows extends LitElement {
   }
 
   private _renderField(field: HomeKitEntityOptionField) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const disabled =
       BATTERY_OPTIONS.includes(field.name) &&
       !this._value("linked_battery_sensor");
@@ -220,7 +232,6 @@ export class HaAppleHomeOptionRows extends LitElement {
           this._resets[field.name] ?? 0,
           html`<ha-selector
             slot="end"
-            .hass=${this.hass}
             .selector=${this._selector(field)}
             .value=${this._value(field.name)}
             .placeholder=${
@@ -258,7 +269,7 @@ export class HaAppleHomeOptionRows extends LitElement {
   }
 
   private _localizeValue = (key: string) =>
-    this.hass.localize(`component.homekit.selector.${key}` as any);
+    this._i18n.localize(`component.homekit.selector.${key}` as any);
 
   private _cameraSwitchChanged(ev) {
     const checked: boolean = ev.currentTarget.checked;
@@ -328,9 +339,9 @@ export class HaAppleHomeOptionRows extends LitElement {
     this._error = undefined;
     let saved = true;
     try {
-      await updateHomeKitEntityOptions(this.hass, this.entityId, values);
+      await updateHomeKitEntityOptions(this._api, this.entityId, values);
     } catch (err: any) {
-      this._error = appleHomeErrorMessage(this.hass.localize, err);
+      this._error = appleHomeErrorMessage(this._i18n.localize, err);
       saved = false;
       if (!this.form) {
         const resets = { ...this._resets };
@@ -343,10 +354,10 @@ export class HaAppleHomeOptionRows extends LitElement {
     // Also after an error, so the rows show what is saved
     try {
       fireEvent(this, "apple-home-options-changed", {
-        options: await fetchHomeKitEntityOptions(this.hass, this.entityId),
+        options: await fetchHomeKitEntityOptions(this._api, this.entityId),
       });
     } catch (err: any) {
-      this._error = appleHomeErrorMessage(this.hass.localize, err);
+      this._error = appleHomeErrorMessage(this._i18n.localize, err);
     }
     return saved;
   }

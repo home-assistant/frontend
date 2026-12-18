@@ -1,18 +1,27 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
 import type {
   HomeKitCatalog,
   HomeKitEntityInfo,
   HomeKitOverview,
 } from "../../../../data/homekit";
 import { getConfigEntries } from "../../../../data/config_entries";
+import { ConnectionSubscriptionController } from "../../../../data/connection-subscription-controller";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import { emptyHomeKitRules, subscribeHomeKit } from "../../../../data/homekit";
 import type { RouterOptions } from "../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../layouts/hass-router-page";
-import { SubscribeMixin } from "../../../../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 
 /**
  * Routes of the Apple Home page. Holds the live overview, and what is shared
@@ -26,10 +35,22 @@ import type { HomeAssistant } from "../../../../types";
  * - `network/<entry_id>`: port and addresses of a bridge or accessory
  */
 @customElement("ha-config-apple-home")
-class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigAppleHome extends HassRouterPage {
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _overview?: HomeKitOverview;
 
@@ -42,8 +63,6 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
 
   // Entries that are all disabled, so setting up again would abort
   @state() private _notLoaded = false;
-
-  protected hassSubscribeRequiredHostProps = ["_homekitLoaded"];
 
   protected routerOptions: RouterOptions = {
     defaultPage: "overview",
@@ -76,12 +95,25 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
     },
   };
 
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => this._homekitLoaded === true,
+      subscribe: (connection) =>
+        subscribeHomeKit(connection, (data) => {
+          this._overview = data.overview;
+          this._entities = data.entities;
+          this._catalog = data.catalog;
+        }),
+    });
+  }
+
   protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    if (!changedProps.has("hass") || this._homekitLoaded) {
+    if (!changedProps.has("_config") || !this._config || this._homekitLoaded) {
       return;
     }
-    if (isComponentLoaded(this.hass.config, "homekit")) {
+    if (isComponentLoaded(this._config, "homekit")) {
       this._homekitLoaded = true;
     } else if (!this._overview) {
       this._checkEntries();
@@ -98,28 +130,17 @@ class HaConfigAppleHome extends SubscribeMixin(HassRouterPage) {
   }
 
   private async _checkEntries() {
-    const entries = await getConfigEntries(this.hass, { domain: "homekit" });
+    const entries = await getConfigEntries(this._api, { domain: "homekit" });
     this._notLoaded = entries.some((entry) => entry.source !== "ignore");
   }
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     // Labels of the options in the entity option selectors
-    this.hass.loadBackendTranslation("selector", "homekit");
-  }
-
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeHomeKit(this.hass.connection, (data) => {
-        this._overview = data.overview;
-        this._entities = data.entities;
-        this._catalog = data.catalog;
-      }),
-    ];
+    this._i18n.loadBackendTranslation("selector", "homekit");
   }
 
   protected updatePageEl(pageEl) {
-    pageEl.hass = this.hass;
     pageEl.narrow = this.narrow;
     pageEl.overview = this._overview;
     pageEl.notLoaded = this._notLoaded && !this._homekitLoaded;

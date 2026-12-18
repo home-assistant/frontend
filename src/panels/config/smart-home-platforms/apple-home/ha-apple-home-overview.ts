@@ -1,4 +1,5 @@
 import type { ContextType } from "@lit/context";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { mdiBridge, mdiHome, mdiPlus, mdiQrcode } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -21,7 +22,14 @@ import "../../../../components/list/ha-list-base";
 import "../../../../components/list/ha-list-nav";
 import "../../../../components/voice-assistant-brand-icon";
 import "./ha-apple-home-pairing";
-import { labelsContext } from "../../../../data/context";
+import {
+  apiContext,
+  formattersContext,
+  internationalizationContext,
+  labelsContext,
+  registriesContext,
+  statesContext,
+} from "../../../../data/context";
 import type {
   HomeKitAccessory,
   HomeKitBridge,
@@ -43,7 +51,12 @@ import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-
 import "../../../../layouts/hass-loading-screen";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../../../types";
 import {
   accessoryIcon,
   accessoryName,
@@ -62,8 +75,6 @@ import { appleHomePageStyles } from "./apple-home-styles";
 
 @customElement("ha-apple-home-overview")
 class HaAppleHomeOverview extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public overview?: HomeKitOverview;
 
   @property({ type: Boolean }) public narrow = false;
@@ -85,8 +96,34 @@ class HaAppleHomeOverview extends LitElement {
 
   @property({ attribute: false }) public catalog?: HomeKitCatalog;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HassEntityStates;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: HomeAssistantRegistries;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  private _entityName = (entityId: string) =>
+    entityName(this._states, this._formatEntityName, entityId);
+
   protected render(): TemplateResult {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     if (!this.overview) {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
@@ -94,7 +131,6 @@ class HaAppleHomeOverview extends LitElement {
     const managedByHa = overview.management === "auto";
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path="/config/smart-home-platforms"
         .header=${localize("ui.panel.config.apple_home.title")}
         .narrow=${this.narrow}
@@ -123,7 +159,6 @@ class HaAppleHomeOverview extends LitElement {
                           ? html`${overview.bridges.map(
                               (bridge) => html`
                                 <ha-apple-home-shared-card
-                                  .hass=${this.hass}
                                   .bridge=${bridge}
                                   .rules=${overview.rules}
                                   .entities=${this.entities}
@@ -136,7 +171,6 @@ class HaAppleHomeOverview extends LitElement {
                             ${overview.bridges.map(
                               (bridge) => html`
                                 <ha-apple-home-entry-settings
-                                  .hass=${this.hass}
                                   .overview=${overview}
                                   .entry=${bridge}
                                 ></ha-apple-home-entry-settings>
@@ -151,7 +185,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderNotSetUp() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <ha-card>
         <div class="status">
@@ -179,7 +213,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderNotLoaded() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <ha-card>
         <div class="status">
@@ -204,7 +238,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderAddFirstBridge() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <ha-card .header=${localize("ui.panel.config.apple_home.bridges.title")}>
         <div class="card-content">
@@ -222,7 +256,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderStatus(overview: HomeKitOverview) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <ha-card>
         <div class="status">
@@ -292,7 +326,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderBridges(overview: HomeKitOverview) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const manual = overview.management === "manual";
     return html`
       <ha-card>
@@ -337,9 +371,11 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderBridgeRow(overview: HomeKitOverview, bridge: HomeKitBridge) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const summary = describeBridge(
-      this.hass,
+      this._i18n,
+      this._entityName,
+      this._registries,
       overview,
       bridge,
       this.catalog,
@@ -391,7 +427,6 @@ class HaAppleHomeOverview extends LitElement {
     const main = overview.bridges.find((b) => b.main);
     return html`
       <ha-apple-home-share-card
-        .hass=${this.hass}
         .rules=${overview.rules}
         .devices=${main?.devices ?? []}
         .catalog=${this.catalog}
@@ -401,7 +436,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderAccessories(overview: HomeKitOverview) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <ha-card>
         <div class="card-header">
@@ -451,7 +486,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderAccessoryRow(accessory: HomeKitAccessory) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <ha-list-item-button
         href=${`${APPLE_HOME_PATH}/accessory/${accessory.entry_id}`}
@@ -460,7 +495,7 @@ class HaAppleHomeOverview extends LitElement {
           slot="start"
           .path=${accessoryIcon(accessory.entity_id)}
         ></ha-svg-icon>
-        <div slot="headline">${accessoryName(this.hass, accessory)}</div>
+        <div slot="headline">${accessoryName(this._entityName, accessory)}</div>
         <div slot="supporting-text">
           <span class="dot ${accessory.paired ? "on" : "off"}"></span>
           ${pairingStatus(localize, accessory)}
@@ -480,7 +515,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private _renderSuggestion(suggestion: HomeKitSuggestion) {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const domain = computeDomain(suggestion.entity_id);
     const kind =
       domain === "camera" || domain === "lock" || domain === "remote"
@@ -498,9 +533,7 @@ class HaAppleHomeOverview extends LitElement {
           slot="start"
           .path=${accessoryIcon(suggestion.entity_id)}
         ></ha-svg-icon>
-        <span slot="headline"
-          >${entityName(this.hass, suggestion.entity_id)}</span
-        >
+        <span slot="headline">${this._entityName(suggestion.entity_id)}</span>
         <span slot="supporting-text">${why}</span>
         <ha-button
           slot="end"
@@ -524,8 +557,8 @@ class HaAppleHomeOverview extends LitElement {
     const target = ev.target;
     const enabled: boolean = target.checked;
     if (
-      !(await runAppleHomeAction(this, this.hass, () =>
-        setHomeKitEnabled(this.hass, enabled)
+      !(await runAppleHomeAction(this, this._i18n.localize, () =>
+        setHomeKitEnabled(this._api, enabled)
       ))
     ) {
       target.checked = !enabled;
@@ -533,7 +566,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private async _addBridge() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     if (this.overview?.management === "auto") {
       const confirmed = await showConfirmationDialog(this, {
         title: localize("ui.panel.config.apple_home.bridges.manage_title"),
@@ -552,11 +585,11 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private async _letHaManage() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     let preview: HomeKitPreview | undefined;
     if (
-      !(await runAppleHomeAction(this, this.hass, async () => {
-        preview = await previewHomeKitManagement(this.hass, "auto");
+      !(await runAppleHomeAction(this, this._i18n.localize, async () => {
+        preview = await previewHomeKitManagement(this._api, "auto");
       })) ||
       !preview
     ) {
@@ -597,7 +630,7 @@ class HaAppleHomeOverview extends LitElement {
         ? localize("ui.panel.config.apple_home.bridges.let_ha_manage_removed", {
             count: preview.removed_bridges.length,
             bridges: formatListWithAnds(
-              this.hass.locale,
+              this._i18n.locale,
               preview.removed_bridges.map(bridgeTitle)
             ),
           })
@@ -615,9 +648,9 @@ class HaAppleHomeOverview extends LitElement {
     }
     const token = preview.token;
     let outdated = false;
-    await runAppleHomeAction(this, this.hass, async () => {
+    await runAppleHomeAction(this, this._i18n.localize, async () => {
       try {
-        await setHomeKitManagement(this.hass, "auto", token);
+        await setHomeKitManagement(this._api, "auto", token);
       } catch (err: unknown) {
         if (!isHomeKitPreviewOutdated(err)) {
           throw err;
@@ -643,9 +676,9 @@ class HaAppleHomeOverview extends LitElement {
     this._adding = new Set([...this._adding, entityId]);
     let entryId: string | undefined;
     try {
-      await runAppleHomeAction(this, this.hass, async () => {
+      await runAppleHomeAction(this, this._i18n.localize, async () => {
         entryId =
-          (await createHomeKitAccessory(this.hass, entityId)).entry_id ??
+          (await createHomeKitAccessory(this._api, entityId)).entry_id ??
           undefined;
       });
     } finally {
@@ -659,7 +692,7 @@ class HaAppleHomeOverview extends LitElement {
   }
 
   private async _confirmLeavingPairedBridge(entityId: string) {
-    const info = (await fetchHomeKitEntities(this.hass, [entityId]))[entityId];
+    const info = (await fetchHomeKitEntities(this._api, [entityId]))[entityId];
     // On a bridge the Apple Home app does not know yet, nothing is lost
     const paired = (this.overview?.bridges ?? []).filter(
       (bridge) => bridge.paired && info?.entry_ids.includes(bridge.entry_id)
@@ -667,19 +700,19 @@ class HaAppleHomeOverview extends LitElement {
     if (!paired.length) {
       return true;
     }
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return showConfirmationDialog(this, {
       title: localize(
         "ui.panel.config.apple_home.accessories.leave_bridge_title",
         {
-          name: entityName(this.hass, entityId),
+          name: this._entityName(entityId),
         }
       ),
       text: localize(
         "ui.panel.config.apple_home.accessories.leave_bridge_text",
         {
           bridges: formatListWithAnds(
-            this.hass.locale,
+            this._i18n.locale,
             paired.map((bridge) => bridge.title)
           ),
         }

@@ -1,10 +1,15 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/input/ha-input-multi";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import type { HomeKitOverview } from "../../../../data/homekit";
 import { updateHomeKitEntry } from "../../../../data/homekit";
 import "../../../../layouts/hass-loading-screen";
@@ -12,7 +17,10 @@ import "../../../../layouts/hass-subpage";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { PreventUnsavedMixin } from "../../../../mixins/prevent-unsaved-mixin";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import {
   APPLE_HOME_PATH,
   appleHomeErrorMessage,
@@ -39,13 +47,18 @@ interface NetworkValues {
 class HaAppleHomeNetwork extends PreventUnsavedMixin(
   DirtyStateProviderMixin<NetworkValues>()(LitElement)
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public overview?: HomeKitOverview;
 
   @property({ attribute: false }) public itemId = "";
 
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _data?: NetworkData;
 
@@ -85,7 +98,7 @@ class HaAppleHomeNetwork extends PreventUnsavedMixin(
   }
 
   private _back = () =>
-    leavePage(this, this.hass, this.isDirtyState, this._backPath);
+    leavePage(this, this._i18n.localize, this.isDirtyState, this._backPath);
 
   private _values(data: NetworkData): NetworkValues {
     return {
@@ -96,7 +109,7 @@ class HaAppleHomeNetwork extends PreventUnsavedMixin(
   }
 
   protected async promptDiscardChanges(): Promise<boolean> {
-    return confirmDiscardChanges(this, this.hass, false);
+    return confirmDiscardChanges(this, this._i18n.localize, false);
   }
 
   private _leaving?: ReturnType<typeof setTimeout>;
@@ -122,10 +135,9 @@ class HaAppleHomeNetwork extends PreventUnsavedMixin(
     if (!entry || !this._data) {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path=${this._backPath}
         .backCallback=${this._back}
         .header=${localize("ui.panel.config.apple_home.settings.network")}
@@ -221,10 +233,10 @@ class HaAppleHomeNetwork extends PreventUnsavedMixin(
     this._error = undefined;
     const data = this._data!;
     try {
-      await updateHomeKitEntry(this.hass, this.itemId, this._values(data));
+      await updateHomeKitEntry(this._api, this.itemId, this._values(data));
       this._markDirtyStateClean();
     } catch (err: any) {
-      this._error = appleHomeErrorMessage(this.hass.localize, err);
+      this._error = appleHomeErrorMessage(this._i18n.localize, err);
     } finally {
       this._saving = false;
     }
