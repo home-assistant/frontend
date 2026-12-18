@@ -8,7 +8,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
@@ -22,10 +21,7 @@ import {
 } from "../../../../data/context";
 import { clearStatistics, getStatisticLabel } from "../../../../data/recorder";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import type { DialogStatisticsFixParams } from "./show-dialog-statistics-fix";
@@ -39,12 +35,10 @@ export class DialogStatisticsFix extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -55,9 +49,10 @@ export class DialogStatisticsFix extends LitElement {
   private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

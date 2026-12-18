@@ -28,7 +28,6 @@ import type {
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { navigate } from "../../../common/navigate";
@@ -62,7 +61,7 @@ import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-svg-icon";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistantUI, Route } from "../../../types";
+import type { Route } from "../../../types";
 import { showMarketplaceAddFromLink } from "../tools/add-from-link";
 import "../components/ha-marketplace-discover";
 import type { MarketplaceRepositoryMenuItem } from "../components/ha-marketplace-repository-overflow-menu";
@@ -204,9 +203,10 @@ export class HaMarketplaceDashboard extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

@@ -14,7 +14,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
@@ -51,9 +50,7 @@ import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { haStyle } from "../../../../../resources/styles";
 import type {
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
   Route,
 } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
@@ -102,16 +99,18 @@ export class ModbusConfigDashboard extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

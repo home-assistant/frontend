@@ -7,7 +7,6 @@ import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import {
@@ -40,10 +39,6 @@ import {
   zwaveTryParseDskFromQrCode,
   zwaveValidateDskAndEnterPin,
 } from "../../../../../../data/zwave_js";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../../../../../types";
 import {
   backButtonStages,
   closeButtonStages,
@@ -93,18 +88,20 @@ class DialogZWaveJSAddNode extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) => !!value?.auth?.external?.config.hasBarCodeScanner,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => !!value?.auth?.external?.config.hasBarCodeScanner,
   })
   private _hasBarCodeScanner?: boolean;
 

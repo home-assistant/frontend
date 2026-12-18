@@ -3,13 +3,11 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-area-picker";
 import { apiContext, devicesContext } from "../../data/context";
 import { updateDeviceRegistryEntry } from "../../data/device/device_registry";
-import type { HomeAssistant } from "../../types";
 import { showAlertDialog } from "../generic/show-dialog-box";
 import { AssistantSetupStyles } from "./styles";
 
@@ -20,9 +18,10 @@ export class HaVoiceAssistantSetupStepArea extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<HomeAssistant["devices"], string | undefined>({
-    transformer: function (this: HaVoiceAssistantSetupStepArea, devices) {
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: HaVoiceAssistantSetupStepArea, devices) {
       return devices?.[this.deviceId]?.area_id ?? undefined;
     },
     watch: ["deviceId"],

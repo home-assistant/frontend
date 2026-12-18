@@ -4,14 +4,12 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-expansion-panel";
 import { connectionContext } from "../../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
 import type { LoRaWANDevice } from "../../../../../../data/lorawan";
 import { subscribeLoRaWANDevices } from "../../../../../../data/lorawan";
-import type { HomeAssistantConnection } from "../../../../../../types";
 import "../../../../integrations/integration-panels/lorawan/lorawan-device-details";
 
 @customElement("ha-device-info-lorawan")
@@ -23,9 +21,10 @@ export class HaDeviceInfoLoRaWAN extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection | undefined>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

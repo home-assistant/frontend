@@ -1,11 +1,10 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dialog-footer";
@@ -16,7 +15,6 @@ import { configContext, statesContext } from "../../../data/context";
 import type { HomeZoneMutableParams } from "../../../data/zone";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../types";
 import type { HomeZoneDetailDialogParams } from "./show-dialog-home-zone-detail";
 import {
   HOME_ZONE_ENTITY_ID,
@@ -41,16 +39,18 @@ class DialogHomeZoneDetail extends DirtyStateProviderMixin<HomeZoneMutableParams
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, string | undefined>({
-    transformer: (states) => states?.[HOME_ZONE_ENTITY_ID]?.attributes.icon,
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: (states) => states?.[HOME_ZONE_ENTITY_ID]?.attributes.icon,
   })
   private _homeIcon?: string;
 

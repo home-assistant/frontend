@@ -18,7 +18,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
@@ -70,7 +69,6 @@ import {
 import { haStyle } from "../../resources/styles";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   Route,
 } from "../../types";
@@ -114,9 +112,10 @@ class PanelMediaBrowser extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (config) => !!config?.user?.is_admin,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (config) => !!config?.user?.is_admin,
   })
   private _isAdmin = false;
 

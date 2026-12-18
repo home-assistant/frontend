@@ -8,7 +8,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { round } from "../../../common/number/round";
 import { blankBeforePercent } from "../../../common/translations/blank_before_percent";
 import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
@@ -47,12 +46,7 @@ import "../../../layouts/hass-tabs-subpage";
 import type { ECOption } from "../../../resources/echarts/echarts";
 import { haStyle } from "../../../resources/styles";
 import { DefaultPrimaryColor } from "../../../resources/theme/color/color.globals";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantUI,
-  Route,
-} from "../../../types";
+import type { HomeAssistant, Route } from "../../../types";
 import { hardwareBrandsUrl } from "../../../util/brands-url";
 import { hardwareTabs } from "./ha-config-hardware";
 
@@ -80,16 +74,18 @@ class HaConfigHardwareOverview extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistant["config"]>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HomeAssistant["config"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

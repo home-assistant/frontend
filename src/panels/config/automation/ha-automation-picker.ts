@@ -30,7 +30,6 @@ import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
@@ -133,7 +132,6 @@ import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-
 import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistant,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantUI,
   Route,
@@ -218,18 +216,20 @@ class HaAutomationPicker extends LitElement {
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
-    transformer: ({ dockedSidebar }) => dockedSidebar,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ dockedSidebar }) => dockedSidebar,
   })
   private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

@@ -1,11 +1,9 @@
 import { mdiCheck, mdiCloseCircleOutline } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-next";
@@ -35,9 +33,10 @@ export class RadioFrequencyConfigDashboard extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, number>({
-    transformer: function (this: RadioFrequencyConfigDashboard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: RadioFrequencyConfigDashboard, states) {
       return this.devices.filter((device) => {
         const stateObj = states?.[device.entity_id];
         return stateObj && stateObj.state !== UNAVAILABLE;

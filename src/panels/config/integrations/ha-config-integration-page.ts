@@ -21,7 +21,6 @@ import { ensureArray } from "../../../common/array/ensure-array";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
 import {
@@ -99,7 +98,7 @@ import { showLiveLogDialog } from "./show-dialog-live-log";
 import "../../../layouts/hass-subpage";
 import { multiTermSearch } from "../../../resources/fuseMultiTerm";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, HomeAssistantUI, Panels } from "../../../types";
+import type { HomeAssistant, Panels } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrl } from "../../../util/documentation-url";
 import { fileDownload } from "../../../util/file_download";
@@ -201,9 +200,10 @@ class HaConfigIntegrationPage extends LitElement {
   private _areas!: ContextType<typeof areasContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, UiParts>({
-    transformer: ({ panels, themes }) => pickUiParts(panels, themes?.darkMode),
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels, themes }) => pickUiParts(panels, themes?.darkMode),
   })
   private _ui!: UiParts;
 

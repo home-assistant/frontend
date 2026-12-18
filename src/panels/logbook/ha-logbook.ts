@@ -7,7 +7,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { throttle } from "../../common/util/throttle";
@@ -17,16 +16,16 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   formattersContext,
   registriesContext,
-  statesContext,
 } from "../../data/context";
 import type { LogbookEntry, LogbookStreamMessage } from "../../data/logbook";
 import { subscribeLogbook } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { loadTraceContexts } from "../../data/trace";
 import { fetchUsers } from "../../data/user";
-import type { HomeAssistantConnection } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import "./ha-logbook-renderer";
 import type { LogbookNameDetail } from "./logbook-entry-model";
 import { computeLogbookCauseKey, computeRowCause } from "./logbook-entry-model";
@@ -124,14 +123,15 @@ export class HaLogbook extends LitElement {
   private _hassConfig?: ContextType<typeof configContext>;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection!: Connection;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: ContextType<typeof statesContext>;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @consume({ context: registriesContext, subscribe: true })
   private _registries?: ContextType<typeof registriesContext>;
@@ -247,7 +247,7 @@ export class HaLogbook extends LitElement {
       this._userIdToName,
       this._systemUserIds,
       this._personUserIds,
-      this._states,
+      this._hub,
       this._registries,
       this._localize
     );
@@ -258,39 +258,37 @@ export class HaLogbook extends LitElement {
       maxEntries ? entries.slice(0, maxEntries) : entries
   );
 
-  private _filterEntriesByCause = memoizeOne(
-    (
-      entries: LogbookEntry[] | undefined,
-      causeFilter: string[] | undefined,
-      userIdToName: Record<string, string>,
-      systemUserIds: Set<string>,
-      personUserIds: Set<string>,
-      states: ContextType<typeof statesContext> | undefined,
-      registries: ContextType<typeof registriesContext> | undefined,
-      localize: LocalizeFunc
-    ): LogbookEntry[] | undefined => {
-      if (!entries || !causeFilter?.length || !states || !registries) {
-        return entries;
-      }
-      const causes = new Set(causeFilter);
-      return entries.filter((entry) =>
-        causes.has(
-          computeLogbookCauseKey(
-            entry,
-            computeRowCause(
-              states,
-              registries,
-              localize,
-              entry,
-              userIdToName,
-              systemUserIds
-            ),
-            personUserIds
-          )
-        )
-      );
+  private _filterEntriesByCause(
+    entries: LogbookEntry[] | undefined,
+    causeFilter: string[] | undefined,
+    userIdToName: Record<string, string>,
+    systemUserIds: Set<string>,
+    personUserIds: Set<string>,
+    hub: EntityStatesHub | undefined,
+    registries: ContextType<typeof registriesContext> | undefined,
+    localize: LocalizeFunc
+  ): LogbookEntry[] | undefined {
+    if (!entries || !causeFilter?.length || !hub || !registries) {
+      return entries;
     }
-  );
+    const causes = new Set(causeFilter);
+    return entries.filter((entry) =>
+      causes.has(
+        computeLogbookCauseKey(
+          entry,
+          computeRowCause(
+            hub.states,
+            registries,
+            localize,
+            entry,
+            userIdToName,
+            systemUserIds
+          ),
+          personUserIds
+        )
+      )
+    );
+  }
 
   public async refresh(force = false) {
     if (!force && (this._unsubLogbook || this._logbookEntries === undefined)) {
@@ -618,7 +616,7 @@ export class HaLogbook extends LitElement {
       this._hassConfig?.user?.is_admin && fetchUsers(this._api.callWS);
 
     // Process persons
-    for (const entity of Object.values(this._states ?? {})) {
+    for (const entity of this._hub?.states.values() ?? []) {
       if (
         entity.attributes.user_id &&
         computeStateDomain(entity) === "person"

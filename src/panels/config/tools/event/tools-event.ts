@@ -4,7 +4,6 @@ import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
@@ -15,7 +14,6 @@ import { apiContext, configContext } from "../../../../data/context";
 import type { HaInput } from "../../../../components/input/ha-input";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import "./event-subscribe-card";
 import "./events-list";
@@ -27,9 +25,10 @@ class HaPanelDevEvent extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

@@ -6,7 +6,6 @@ import { customElement, state } from "lit/decorators";
 import { mdiContentCopy } from "@mdi/js";
 import { formatTime } from "../../../../../common/datetime/format_time";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -22,10 +21,7 @@ import {
 } from "../../../../../data/context";
 import type { MQTTMessage } from "../../../../../data/mqtt";
 import { subscribeMQTTTopic } from "../../../../../data/mqtt";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 
 import { storage } from "../../../../../common/decorators/storage";
@@ -40,9 +36,10 @@ class MqttSubscribeCard extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

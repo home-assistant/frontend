@@ -8,7 +8,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import { computeDeviceNameDisplay } from "../../../../../../common/entity/compute_device_name";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
@@ -45,19 +44,18 @@ class DialogMQTTDeviceDebugInfo extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: DialogMQTTDeviceDebugInfo, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogMQTTDeviceDebugInfo, states) {
       const picked: HassEntityStates = {};
       if (states && this._debugInfo) {
         for (const { entity_id } of this._debugInfo.entities) {

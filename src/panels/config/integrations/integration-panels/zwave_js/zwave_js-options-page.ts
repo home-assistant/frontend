@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -21,7 +20,7 @@ import {
 } from "../../../../../data/zwave_js";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistantConnection, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { showZWaveJSRebuildNetworkRoutesDialog } from "./dialog-zwave_js-rebuild-network-routes/show-dialog-zwave_js-rebuild-network-routes";
 import { showZWaveJSRemoveNodeDialog } from "./show-dialog-zwave_js-remove-node";
 
@@ -29,9 +28,10 @@ import { showZWaveJSRemoveNodeDialog } from "./show-dialog-zwave_js-remove-node"
 class ZWaveJSOptionsPage extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 

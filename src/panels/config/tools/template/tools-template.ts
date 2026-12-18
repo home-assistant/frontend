@@ -12,7 +12,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import type {
@@ -40,10 +39,6 @@ import { configContext, connectionContext } from "../../../../data/context";
 import { subscribeRenderTemplate } from "../../../../data/ws-templates";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle, haStyleScrollbar } from "../../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showToast } from "../../../../util/toast";
 
@@ -93,15 +88,17 @@ class HaPanelDevTemplate extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection!: Connection;
 

@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { stringCompare } from "../../../../common/string/compare";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type {
@@ -43,7 +42,6 @@ import "../../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../../resources/styles";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantInternationalization,
   Route,
@@ -72,9 +70,10 @@ export class HaConfigLovelaceResources extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) => Boolean(value?.config?.safe_mode),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => Boolean(value?.config?.safe_mode),
   })
   private _safeMode = false;
 

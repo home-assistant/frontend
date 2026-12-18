@@ -12,7 +12,6 @@ import { relativeTime } from "../../../../../common/datetime/relative_time";
 import type { HASSDomTargetEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
 import { consume } from "../../../../../common/decorators/consume";
-import { transform } from "../../../../../common/decorators/transform";
 import { getDeviceArea } from "../../../../../common/entity/context/get_device_context";
 import { navigate } from "../../../../../common/navigate";
 import type {
@@ -46,11 +45,7 @@ import {
   subscribeMatterNetworkTopology,
 } from "../../../../../data/matter";
 import "../../../../../layouts/hass-subpage";
-import type {
-  HomeAssistant,
-  HomeAssistantUI,
-  Route,
-} from "../../../../../types";
+import type { HomeAssistant, Route } from "../../../../../types";
 import {
   createMatterNetworkChartData,
   getBridgedDeviceId,
@@ -95,9 +90,10 @@ export class MatterNetworkVisualization extends LitElement {
   private _areas!: HomeAssistant["areas"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistant["themes"]>({
-    transformer: (value) => value?.themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes,
   })
   private _themes!: HomeAssistant["themes"];
 

@@ -19,7 +19,6 @@ import { QueryParamsController } from "../../../common/controllers/query-params-
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
@@ -116,7 +115,6 @@ import { haStyle } from "../../../resources/styles";
 import type { FrontendLocaleData } from "../../../data/translation";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   Route,
 } from "../../../types";
@@ -211,9 +209,10 @@ export class HaConfigDeviceDashboard extends LitElement {
   private _floors!: ContextType<typeof floorsContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaConfigDeviceDashboard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigDeviceDashboard, states) {
       const picked: HassEntityStates = {};
       for (const [entityId, stateObj] of Object.entries(states ?? {})) {
         const deviceClass = stateObj.attributes.device_class;
@@ -227,19 +226,18 @@ export class HaConfigDeviceDashboard extends LitElement {
   private _batteryStates: HassEntityStates = {};
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"]
-  >({
-    transformer: ({ formatEntityState }) => formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityState }) => formatEntityState,
   })
   private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 

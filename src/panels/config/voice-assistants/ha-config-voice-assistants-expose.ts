@@ -14,7 +14,6 @@ import { DataTableSettingsController } from "../../../common/controllers/data-ta
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -61,7 +60,6 @@ import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   Route,
@@ -108,9 +106,10 @@ export class VoiceAssistantsExpose extends LitElement {
   private _areas!: HomeAssistant["areas"];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, HassEntityStates | undefined>({
-    transformer: function (this: VoiceAssistantsExpose, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: VoiceAssistantsExpose, states) {
       if (!states) {
         return this._states;
       }
@@ -151,19 +150,18 @@ export class VoiceAssistantsExpose extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

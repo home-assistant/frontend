@@ -1,7 +1,4 @@
-import type {
-  HassEntityState,
-  HassEntityStates,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -9,7 +6,6 @@ import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { navigate } from "../../../../../common/navigate";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
@@ -33,7 +29,6 @@ import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../../../resources/styles";
 import type {
   HomeAssistant,
-  HomeAssistantFormatters,
   HomeAssistantInternationalization,
   Route,
 } from "../../../../../types";
@@ -63,16 +58,18 @@ export class RadioFrequencyDevicesPage extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, HomeAssistant["formatEntityName"]>({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistant["formatEntityName"];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState>>({
-    transformer: function (this: RadioFrequencyDevicesPage, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: RadioFrequencyDevicesPage, states) {
       const picked: Record<string, HassEntityState> = {};
       this.devices.forEach(({ entity_id }) => {
         if (states?.[entity_id]) {

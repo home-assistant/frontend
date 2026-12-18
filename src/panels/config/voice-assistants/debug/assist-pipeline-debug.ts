@@ -9,7 +9,6 @@ import { customElement, property, state } from "lit/decorators";
 import type { HassConfig, UnsubscribeFunc } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
 import "../../../../components/ha-control-select-menu";
 import type { SelectOption } from "../../../../components/ha-control-select-menu";
@@ -34,7 +33,6 @@ import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantInternationalization,
   Route,
@@ -64,9 +62,10 @@ export class AssistPipelineDebug extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

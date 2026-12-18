@@ -15,7 +15,6 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-logo-svg";
@@ -38,7 +37,7 @@ import "../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../layouts/panel-ready";
 import { mdiHomeAssistant } from "../../../resources/home-assistant-logo-svg";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistantUI, Route } from "../../../types";
+import type { Route } from "../../../types";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
 
 const JS_TYPE = __BUILD__;
@@ -113,9 +112,10 @@ class HaConfigInfo extends LitElement {
   private _connection!: ContextType<typeof connectionContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: (value) => value?.themes?.darkMode ?? false,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode ?? false,
   })
   private _darkMode = false;
 

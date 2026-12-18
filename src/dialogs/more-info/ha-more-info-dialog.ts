@@ -35,7 +35,6 @@ import { fireEvent } from "../../common/dom/fire_event";
 import { mainWindow } from "../../common/dom/get_main_window";
 import { stopPropagation } from "../../common/dom/stop_propagation";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { computeDomain } from "../../common/entity/compute_domain";
 import {
   computeEntityEntryNameParts,
@@ -96,7 +95,6 @@ import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
 } from "../../types";
@@ -198,9 +196,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   private _states?: HassEntityStates;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, boolean | undefined>({
-    transformer: (value) => value?.connected,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connected,
   })
   private _connected?: boolean;
 
@@ -231,9 +230,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
   @state() private _hasLocation = false;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityState | undefined>({
-    transformer: function (this: MoreInfoDialog, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: MoreInfoDialog, states) {
       this._states = states;
       const stateObj = this._entityId ? states?.[this._entityId] : undefined;
       this._hasLocation =
@@ -1324,10 +1324,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
       css`
         :host {
           --ha-bottom-sheet-height: calc(
-            100vh - max(var(--safe-area-inset-top), 48px)
-          );
-          --ha-bottom-sheet-height: calc(
-            100dvh - max(var(--safe-area-inset-top), 48px)
+            var(--ha-dynamic-viewport-height) - max(
+                var(--safe-area-inset-top),
+                48px
+              )
           );
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
         }
@@ -1342,25 +1342,16 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
         ha-adaptive-dialog.camera,
         ha-adaptive-dialog.image {
           --more-info-media-max-height: calc(
-            100vh - var(--ha-space-20) - var(--safe-area-inset-y, 0px) -
+            var(--ha-small-viewport-height) - var(--ha-space-20) - var(
+                --safe-area-inset-y,
+                0px
+              ) -
               68px - var(--more-info-media-reserved-height, 0px)
           );
           /* Along with the height of the picture */
           --ha-dialog-width-transition:
             min-width var(--ha-animation-duration-normal) ease-out,
             max-width var(--ha-animation-duration-normal) ease-out;
-        }
-
-        /* A custom property takes any value, so it can't fall back to the
-           declaration before it. svh like the height limit of the dialog. */
-        @supports (height: 1svh) {
-          ha-adaptive-dialog.camera,
-          ha-adaptive-dialog.image {
-            --more-info-media-max-height: calc(
-              100svh - var(--ha-space-20) - var(--safe-area-inset-y, 0px) -
-                68px - var(--more-info-media-reserved-height, 0px)
-            );
-          }
         }
 
         ha-adaptive-dialog.camera {

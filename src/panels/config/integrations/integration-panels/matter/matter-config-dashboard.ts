@@ -15,7 +15,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -37,7 +36,7 @@ import {
 import { fetchMatterNetworkTopology } from "../../../../../data/matter";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, HomeAssistantUI } from "../../../../../types";
+import type { HomeAssistant } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import { showMatterAddDeviceDialog } from "./show-dialog-add-matter-device";
 
@@ -63,9 +62,10 @@ export class MatterConfigDashboard extends LitElement {
   private _hassConfig!: ContextType<typeof configContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

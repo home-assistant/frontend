@@ -15,7 +15,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { stateActive } from "../../../common/entity/state_active";
@@ -55,10 +54,8 @@ import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
-  HomeAssistantUI,
 } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import "../components/hui-marquee";
@@ -104,23 +101,26 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -412,7 +412,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     `;
   }
 
-  // Runs after @transform has refreshed _stateObj for a new config, which
+  // Runs after the consume transform has refreshed _stateObj for a new config, which
   // happens after willUpdate.
   protected update(changedProps: PropertyValues): void {
     if (

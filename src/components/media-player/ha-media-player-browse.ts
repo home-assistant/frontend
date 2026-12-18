@@ -20,7 +20,6 @@ import {
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { getShadowRootHost } from "../../common/dom/get-shadow-root-host";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
@@ -59,10 +58,7 @@ import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { panelIsReady } from "../../layouts/panel-ready";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 import { getWsErrorMessage } from "../../util/ws-error";
 import "../entity/ha-entity-picker";
@@ -197,9 +193,10 @@ export class HaMediaPlayerBrowse extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

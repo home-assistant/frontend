@@ -484,10 +484,14 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
 
           :host([type="standard"]) wa-dialog::part(dialog) {
             /* Make the dialog fill the whole screen height and not the safe height */
-            min-height: var(--ha-dialog-min-height, 100vh);
-            min-height: var(--ha-dialog-min-height, 100dvh);
-            max-height: var(--ha-dialog-max-height, 100vh);
-            max-height: var(--ha-dialog-max-height, 100dvh);
+            min-height: var(
+              --ha-dialog-min-height,
+              var(--ha-dynamic-viewport-height)
+            );
+            max-height: var(
+              --ha-dialog-max-height,
+              var(--ha-dynamic-viewport-height)
+            );
             margin-top: 0;
             margin-bottom: 0;
             /* Use safe area as padding instead of the container size */

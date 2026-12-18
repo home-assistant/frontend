@@ -1,9 +1,8 @@
 import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { navigate } from "../../common/navigate";
 import { sanitizeNavigationPath } from "../../common/url/sanitize-navigation-path";
 import "../../components/ha-alert";
@@ -19,7 +18,6 @@ import type { LovelaceConfig } from "../../data/lovelace/config/types";
 import { haStyle } from "../../resources/styles";
 import type {
   HomeAssistant,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
   PanelInfo,
 } from "../../types";
@@ -30,7 +28,21 @@ import { DEFAULT_POWER_COLLECTION_KEY } from "../../data/energy";
 
 @customElement("ha-panel-energy")
 class PanelEnergy extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @query("hui-root") private _huiRoot?: HTMLElement & { hass?: HomeAssistant };
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this._huiRoot) {
+      this._huiRoot.hass = hass;
+    }
+  }
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -40,9 +52,10 @@ class PanelEnergy extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 
@@ -60,7 +73,7 @@ class PanelEnergy extends LitElement {
   @state()
   private _error?: string;
 
-  public willUpdate(changedProps: PropertyValues<this>) {
+  public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
     // Initial setup
     if (!this.hasUpdated) {
@@ -68,12 +81,13 @@ class PanelEnergy extends LitElement {
       return;
     }
 
-    if (!changedProps.has("hass")) {
+    if (!changedProps.has("_i18n")) {
       return;
     }
 
-    const oldHass = changedProps.get("hass") as this["hass"];
-    if (this._lovelace && oldHass && oldHass.localize !== this.hass.localize) {
+    const oldI18n = changedProps.get("_i18n") as
+      HomeAssistantInternationalization | undefined;
+    if (this._lovelace && oldI18n && oldI18n.localize !== this._i18n.localize) {
       this._setLovelace();
     }
   }

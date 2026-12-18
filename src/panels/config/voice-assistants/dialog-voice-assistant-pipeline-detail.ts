@@ -1,10 +1,8 @@
 import { mdiDotsVertical } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-button";
@@ -66,9 +64,10 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean>({
-    transformer: function (this: DialogVoiceAssistantPipelineDetail, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogVoiceAssistantPipelineDetail, states) {
       if (!this._open) {
         return this._hasWakeWordEntities;
       }

@@ -1,10 +1,8 @@
 import { mdiHelpCircleOutline } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isEmptyEntityDomainFilter } from "../../../common/entity/entity_domain_filter";
@@ -45,9 +43,10 @@ export class CloudGooglePref extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, number>({
-    transformer: function (this: CloudGooglePref, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: CloudGooglePref, states) {
       if (!this.exposedEntities || !states) {
         return 0;
       }

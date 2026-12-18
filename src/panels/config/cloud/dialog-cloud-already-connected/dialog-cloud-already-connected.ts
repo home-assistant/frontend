@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { formatDateTime } from "../../../../common/datetime/format_date_time";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -17,10 +16,7 @@ import {
   internationalizationContext,
 } from "../../../../data/context";
 import { haStyleDialog } from "../../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import { obfuscateUrl } from "../../../../util/url";
 import type { CloudAlreadyConnectedParams as CloudAlreadyConnectedDialogParams } from "./show-dialog-cloud-already-connected";
 
@@ -31,9 +27,10 @@ class DialogCloudAlreadyConnected extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

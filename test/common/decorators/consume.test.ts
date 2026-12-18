@@ -2,13 +2,13 @@ import { ContextProvider, createContext } from "@lit/context";
 import { html, LitElement } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, state } from "lit/decorators";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   consume,
   consumeContext,
   ContextController,
+  ContextSubscriptionController,
 } from "../../../src/common/decorators/consume";
-import { transform } from "../../../src/common/decorators/transform";
 
 interface TestValue {
   a: number;
@@ -21,7 +21,6 @@ declare global {
   interface HTMLElementTagNameMap {
     "test-consume-state": TestConsumeState;
     "test-consume-no-state": TestConsumeNoState;
-    "test-consume-transform": TestConsumeTransform;
     "test-consume-once": TestConsumeOnce;
     "test-consume-inline-transform": TestConsumeInlineTransform;
     "test-consume-inline-transform-no-state": TestConsumeInlineTransformNoState;
@@ -58,22 +57,6 @@ class TestConsumeNoState extends RenderCounter {
 
   protected render() {
     return html`static`;
-  }
-}
-
-@customElement("test-consume-transform")
-class TestConsumeTransform extends RenderCounter {
-  @state()
-  @consume({ context: testContext, subscribe: true })
-  @transform<TestValue, number>({ transformer: ({ a }) => a })
-  private _a?: number;
-
-  public get a() {
-    return this._a;
-  }
-
-  protected render() {
-    return html`${this._a}`;
   }
 }
 
@@ -222,23 +205,6 @@ describe("consume", () => {
     expect(el.renderCount).toBe(1);
   });
 
-  it("only rerenders when the transformed value changes", async () => {
-    const { el, provider } = await mount<TestConsumeTransform>(
-      "test-consume-transform"
-    );
-    expect(el.a).toBe(1);
-    expect(el.renderCount).toBe(1);
-
-    provider.setValue({ a: 1, b: 2 });
-    await el.updateComplete;
-    expect(el.renderCount).toBe(1);
-
-    provider.setValue({ a: 3, b: 2 });
-    await el.updateComplete;
-    expect(el.a).toBe(3);
-    expect(el.renderCount).toBe(2);
-  });
-
   it.each([
     ["with", "test-consume-inline-transform"],
     ["without", "test-consume-inline-transform-no-state"],
@@ -335,5 +301,71 @@ describe("consumeContext", () => {
     const controller = new TestTypedController(el);
     await Promise.resolve();
     expect(controller.a).toBe(1);
+  });
+});
+
+describe("ContextSubscriptionController.dispose", () => {
+  it("unsubscribes once and does not resubscribe on reconnect", async () => {
+    const { el, provider } = await mount<TestConsumeNoState>(
+      "test-consume-no-state"
+    );
+    const assign = vi.fn();
+    const removeSpy = vi.spyOn(el, "removeController");
+    const controller = new ContextSubscriptionController(
+      el,
+      testContext,
+      assign
+    );
+    expect(assign).toHaveBeenCalledTimes(1);
+
+    controller.dispose();
+    controller.dispose();
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    provider.setValue({ a: 2, b: 2 });
+    el.remove();
+    host!.appendChild(el);
+    provider.setValue({ a: 3, b: 3 });
+
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects and unsubscribes a delayed delivery after disposal", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    let pendingCallback:
+      ((value: TestValue, unsubscribe?: () => void) => void) | undefined;
+    host.addEventListener("context-request", (ev: Event) => {
+      const contextEv = ev as Event & {
+        context: unknown;
+        callback: (value: TestValue, unsubscribe?: () => void) => void;
+      };
+      if (contextEv.context === testContext) {
+        ev.stopPropagation();
+        pendingCallback = contextEv.callback;
+      }
+    });
+
+    const el = document.createElement(
+      "test-consume-no-state"
+    ) as TestConsumeNoState;
+    host.appendChild(el);
+    await el.updateComplete;
+
+    const assign = vi.fn();
+    const controller = new ContextSubscriptionController(
+      el,
+      testContext,
+      assign
+    );
+    expect(pendingCallback).toBeDefined();
+
+    controller.dispose();
+
+    const lateUnsub = vi.fn();
+    pendingCallback!({ a: 9, b: 9 }, lateUnsub);
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(lateUnsub).toHaveBeenCalledTimes(1);
   });
 });

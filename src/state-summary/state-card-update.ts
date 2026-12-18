@@ -8,7 +8,6 @@ import { haStyle } from "../resources/styles";
 import { consumeEntityRegistryEntry } from "../common/decorators/consume-context-entry";
 import type { EntityRegistryDisplayEntry } from "../data/entity/entity_registry";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import {
   formattersContext,
   internationalizationContext,
@@ -25,12 +24,10 @@ export class StateCardUpdate extends LitElement {
   private _i18n?: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 

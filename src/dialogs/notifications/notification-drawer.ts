@@ -10,7 +10,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
 import { consumeStates } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { estimateDirection } from "../../common/util/estimate-direction";
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -23,7 +22,6 @@ import {
   connectionContext,
   internationalizationContext,
 } from "../../data/context";
-import type { HomeAssistantConnection } from "../../types";
 import "./notification-item";
 import "../../components/ha-header-bar";
 import "../../components/ha-button";
@@ -47,9 +45,10 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
   private _configurators: HassEntityStates = {};
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 

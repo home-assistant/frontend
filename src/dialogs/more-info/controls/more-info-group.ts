@@ -7,7 +7,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { dynamicElement } from "../../../common/dom/dynamic-element-directive";
 import { statesContext } from "../../../data/context";
 import type { GroupEntity } from "../../../data/group";
@@ -24,9 +23,10 @@ class MoreInfoGroup extends LitElement {
   @property({ attribute: false }) public stateObj?: GroupEntity;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: MoreInfoGroup, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: MoreInfoGroup, states) {
       const picked: HassEntityStates = {};
       for (const entityId of this.stateObj?.attributes.entity_id ?? []) {
         const entityState = states?.[entityId];

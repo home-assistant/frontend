@@ -27,7 +27,6 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { navigate } from "../../../common/navigate";
 import { formatListWithAnds } from "../../../common/string/format-list";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
@@ -113,9 +112,10 @@ export class HaConfigEntryRow extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["panels"]>({
-    transformer: ({ panels }) => panels,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => panels,
   })
   private _panels!: HomeAssistantUI["panels"];
 

@@ -11,7 +11,6 @@ import {
   consumeEntityRegistryEntry,
   consumeEntityStates,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-spinner";
@@ -42,7 +41,6 @@ import type {
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import type { DialogStatisticsAdjustSumParams } from "./show-dialog-statistics-adjust-sum";
 
@@ -71,9 +69,10 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HassConfig;
 

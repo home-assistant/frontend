@@ -5,7 +5,6 @@ import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
@@ -35,11 +34,7 @@ import { apiContext, configContext } from "../../../../data/context";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  ValueChangedEvent,
-} from "../../../../types";
+import type { HomeAssistantApi, ValueChangedEvent } from "../../../../types";
 import "../components/config/ha-backup-config-data";
 import type { BackupConfigData } from "../components/config/ha-backup-config-data";
 import "../components/ha-backup-agents-picker";
@@ -76,9 +71,10 @@ class DialogGenerateBackup
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ config }) => isComponentLoaded(config, "hassio"),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
   })
   private _isHassio!: boolean;
 

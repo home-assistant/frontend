@@ -1,6 +1,5 @@
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { listenMediaQuery } from "../../common/dom/media_query";
 import { uiContext } from "../../data/context";
 import type { RouterOptions } from "../../layouts/hass-router-page";
@@ -37,9 +36,10 @@ class HaMarketplaceRouter extends HassRouterPage {
   @property({ type: Boolean }) public narrow!: boolean;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistantUI["dockedSidebar"]>({
-    transformer: (ui) => ui?.dockedSidebar,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.dockedSidebar,
   })
   private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
 

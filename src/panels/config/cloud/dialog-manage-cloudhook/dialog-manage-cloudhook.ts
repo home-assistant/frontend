@@ -4,14 +4,12 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-dialog-footer";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { configContext } from "../../../../data/context";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import type { WebhookDialogParams } from "./show-dialog-manage-cloudhook";
 
@@ -24,9 +22,10 @@ export class DialogManageCloudhook extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config?.version ?? "",
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config?.version ?? "",
   })
   private _version!: string;
 

@@ -14,7 +14,6 @@ import type {
 } from "../../../../../common/dom/fire_event";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { navigate } from "../../../../../common/navigate";
@@ -40,7 +39,6 @@ import type { LoRaWANTopology, LoRaWANTopologyNode } from "./lorawan_topology";
 import { buildLoRaWANTopology } from "./lorawan_topology";
 import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
-import type { HomeAssistantUI } from "../../../../../types";
 
 @customElement("lorawan-topology")
 export class LoRaWANTopologyPanel extends LitElement {
@@ -50,8 +48,11 @@ export class LoRaWANTopologyPanel extends LitElement {
   @state() private _search = "";
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({ transformer: ({ themes }) => themes })
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
+  })
   // @ts-ignore graph colors cache key only, its value is never read
   private _themes?: Themes;
   @consume({ context: connectionContext, subscribe: true })

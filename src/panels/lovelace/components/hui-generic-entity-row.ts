@@ -1,8 +1,4 @@
-import type {
-  HassConfig,
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import {
@@ -16,12 +12,11 @@ import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
 import { DOMAINS_INPUT_ROW } from "../../../common/const";
+import { consume } from "../../../common/decorators/consume";
 import {
-  consume,
-  ContextSubscriptionController,
-} from "../../../common/decorators/consume";
-import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -34,16 +29,9 @@ import "../../../components/entity/ha-entity-content";
 import "../../../components/entity/state-badge";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-tooltip";
-import {
-  configContext,
-  formattersContext,
-  statesContext,
-} from "../../../data/context";
+import { configContext, formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { secondaryInfoToContent } from "../common/entity-secondary-info-config";
@@ -73,9 +61,10 @@ export class HuiGenericEntityRow extends LitElement {
   private _localize?: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -84,11 +73,9 @@ export class HuiGenericEntityRow extends LitElement {
   private _formatters?: HomeAssistantFormatters;
 
   // Custom rows may pass only `config`; built-in rows pass `stateObj`.
-  @state() private _fallbackStateObj?: HassEntityState;
-
-  private _states?: HassEntityStates | null;
-
-  private _statesController?: ContextSubscriptionController<HassEntityStates>;
+  @state()
+  @consumeEntityState({ entityIdPath: ["_fallbackEntityId"] })
+  private _fallbackStateObj?: HassEntityState;
 
   @query(".row > slot") private _controlSlot?: HTMLSlotElement;
 
@@ -213,32 +200,9 @@ export class HuiGenericEntityRow extends LitElement {
     `;
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>): void {
-    super.willUpdate(changedProps);
-    const needsFallback = !this.stateObj && Boolean(this.config?.entity);
-    if (needsFallback && !this._statesController) {
-      this._statesController = new ContextSubscriptionController(
-        this,
-        statesContext,
-        (states) => {
-          this._states = states;
-          this._fallbackStateObj = this._pickFallbackStateObj();
-        }
-      );
-    } else if (!needsFallback && this._statesController) {
-      this._statesController.hostDisconnected();
-      this.removeController(this._statesController);
-      this._statesController = undefined;
-      this._states = undefined;
-      this._fallbackStateObj = undefined;
-    } else if (needsFallback && changedProps.has("config")) {
-      this._fallbackStateObj = this._pickFallbackStateObj();
-    }
-  }
-
-  private _pickFallbackStateObj(): HassEntityState | undefined {
-    const entityId = this.config?.entity;
-    return entityId ? this._states?.[entityId] : undefined;
+  // Read by @consumeEntityState
+  protected get _fallbackEntityId(): string | undefined {
+    return this.stateObj ? undefined : this.config?.entity;
   }
 
   protected updated(changedProps: PropertyValues<this>): void {

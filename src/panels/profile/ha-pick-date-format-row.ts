@@ -7,7 +7,6 @@ import {
   parseCustomDateFormat,
 } from "../../common/datetime/format_date";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-card";
@@ -18,10 +17,7 @@ import type { HaInput } from "../../components/input/ha-input";
 import "../../components/input/ha-input";
 import { configContext, internationalizationContext } from "../../data/context";
 import { DateFormat } from "../../data/translation";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 
 const DEFAULT_CUSTOM_DATE_FORMAT = "YYYY-MM-DD";
 
@@ -32,9 +28,10 @@ class DateFormatRow extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

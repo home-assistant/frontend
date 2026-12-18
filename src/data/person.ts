@@ -1,10 +1,14 @@
 import type {
-  HassEntityStates,
   HassEntityState,
   HassEntityStateAttributeBase,
   HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import {
+  entityStateValues,
+  getEntityState,
+} from "../common/entity/entity_state_lookup";
 
 import type { HomeAssistant } from "../types";
 
@@ -93,26 +97,27 @@ const cachedUserPerson: Record<string, string> = {};
 
 export const getUserPerson = (
   userId: string | undefined,
-  states: HassEntityStates
+  states: EntityStatesLookup
 ): undefined | HassEntityState => {
   if (!userId) {
     return undefined;
   }
   const cachedPersonEntityId = cachedUserPerson[userId];
   if (cachedPersonEntityId) {
-    const stateObj = states[cachedPersonEntityId];
+    const stateObj = getEntityState(states, cachedPersonEntityId);
     if (stateObj && stateObj.attributes.user_id === userId) {
       return stateObj;
     }
   }
 
-  const result = Object.values(states).find(
-    (state) =>
+  for (const state of entityStateValues(states)) {
+    if (
       state.attributes.user_id === userId &&
       computeStateDomain(state) === "person"
-  );
-  if (result) {
-    cachedUserPerson[userId] = result.entity_id;
+    ) {
+      cachedUserPerson[userId] = state.entity_id;
+      return state;
+    }
   }
-  return result;
+  return undefined;
 };

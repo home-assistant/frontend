@@ -2,7 +2,6 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import type { CloudStatus } from "../../../data/cloud";
 import { statesContext } from "../../../data/context";
@@ -49,9 +48,10 @@ class HaConfigScene extends HassRouterPage {
   };
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, SceneEntity[] | undefined>({
-    transformer: function (this: HaConfigScene, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigScene, states) {
       if (!states) {
         return this._scenes;
       }

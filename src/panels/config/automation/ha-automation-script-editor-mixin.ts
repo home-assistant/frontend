@@ -10,7 +10,6 @@ import { css, html } from "lit";
 import { property, query, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { goBack, navigate } from "../../../common/navigate";
 import { debounce } from "../../../common/util/debounce";
 import { afterNextRender } from "../../../common/util/render-status";
@@ -183,9 +182,10 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     @state() protected blueprintConfig?: TConfig;
 
     @state()
-    @consume({ context: fullEntitiesContext, subscribe: true })
-    @transform<EntityRegistryEntry[], EntityRegistryEntry>({
-      transformer: function (this: { currentEntityId?: string }, value) {
+    @consume({
+      context: fullEntitiesContext,
+      subscribe: true,
+      transform: function (this: AutomationScriptEditorClass, value) {
         return value?.find(
           ({ entity_id }) => entity_id === this.currentEntityId
         );

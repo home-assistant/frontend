@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { replaceCurrentUrl } from "../../../common/navigate";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -35,11 +34,7 @@ import {
   type SupervisorUpdateConfig,
 } from "../../../data/supervisor/update";
 import "../../../layouts/hass-subpage";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrl } from "../../../util/documentation-url";
 import "./components/config/ha-backup-config-agents";
@@ -58,9 +53,10 @@ class HaConfigBackupSettings extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

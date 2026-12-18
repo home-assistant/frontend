@@ -6,12 +6,14 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { arrayWith, arrayWithout } from "../../common/array/array-with";
+import { QueryParamsController } from "../../common/controllers/query-params-controller";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
+import { calendarQueryParamConfig } from "../../common/url/calendar-query-params";
+import { decodeQueryParams } from "../../common/url/query-params";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
@@ -26,7 +28,10 @@ import type { HaListItemOption } from "../../components/item/ha-list-item-option
 import "../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../components/list/ha-list-selectable";
 import type { Calendar } from "../../data/calendar";
-import { getCalendars } from "../../data/calendar";
+import {
+  calendarEventFromQueryParams,
+  getCalendars,
+} from "../../data/calendar";
 import { CalendarEventsController } from "../../data/calendar-events-controller";
 import {
   apiContext,
@@ -44,11 +49,11 @@ import { haStyle } from "../../resources/styles";
 import type {
   CalendarViewChanged,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
 } from "../../types";
 import "./ha-full-calendar";
+import { showCalendarEventEditDialog } from "./show-dialog-calendar-event-editor";
 
 @customElement("ha-panel-calendar")
 class PanelCalendar extends LitElement {
@@ -65,9 +70,10 @@ class PanelCalendar extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) => !!value?.user?.is_admin,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => !!value?.user?.is_admin,
   })
   private _isAdmin!: boolean;
 
@@ -95,6 +101,16 @@ class PanelCalendar extends LitElement {
   private _end?: Date;
 
   private _events = new CalendarEventsController(this);
+
+  private _queryParams = new QueryParamsController(
+    this,
+    calendarQueryParamConfig,
+    {
+      enabled: () => true,
+      navigated: () => this._openEventDialogFromUrl(),
+      path: "/calendar",
+    }
+  );
 
   private _showPaneController = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width > 750,
@@ -132,6 +148,11 @@ class PanelCalendar extends LitElement {
     if (changedProps.has("_entityRegistry")) {
       this._calendars = this._computeCalendars();
     }
+  }
+
+  protected firstUpdated(changedProps: PropertyValues<this>) {
+    super.firstUpdated(changedProps);
+    this._openEventDialogFromUrl();
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -372,6 +393,24 @@ class PanelCalendar extends LitElement {
       },
     });
   };
+
+  private _openEventDialogFromUrl() {
+    const searchParams = this._queryParams.searchParams();
+    if (!searchParams) {
+      return;
+    }
+    const params = decodeQueryParams(searchParams, calendarQueryParamConfig);
+    if (!params.add_event) {
+      return;
+    }
+
+    this._queryParams.write({});
+    showCalendarEventEditDialog(this, {
+      calendarId: params.entity_id,
+      newEvent: calendarEventFromQueryParams(params),
+      updated: () => this._handleRefresh(),
+    });
+  }
 
   private async _handleViewChanged(
     ev: HASSDomEvent<CalendarViewChanged>

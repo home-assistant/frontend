@@ -7,7 +7,6 @@ import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
 import type { DataTableColumnContainer } from "../../../../../components/data-table/ha-data-table";
 import { apiContext, devicesContext } from "../../../../../data/context";
@@ -69,12 +68,10 @@ class ZWaveJSProvisioned extends LitElement {
   @state() private _loadFailed = false;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<
-    ContextType<typeof devicesContext>,
-    Record<number, DeviceRegistryEntry>
-  >({
-    transformer: function (this: ZWaveJSProvisioned, devices) {
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: ZWaveJSProvisioned, devices) {
       return buildNodeIdToDeviceMap(devices, this.configEntryId);
     },
     watch: ["configEntryId"],

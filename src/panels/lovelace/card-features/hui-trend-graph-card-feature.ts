@@ -2,7 +2,6 @@ import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type {
   Connection,
   HassConfig,
-  HassEntityStates,
   HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
@@ -15,26 +14,17 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { isNumericFromAttributes } from "../../../common/number/format_number";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
-import {
-  configContext,
-  connectionContext,
-  statesContext,
-} from "../../../data/context";
+import { configContext, connectionContext } from "../../../data/context";
 import {
   type EntityHistoryState,
   limitedHistoryFromStateObj,
   subscribeHistoryStatesTimeWindow,
 } from "../../../data/history";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import { coordinatesMinimalResponseCompressedState } from "../common/graph/coordinates";
 import "../components/hui-graph-base";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
@@ -77,9 +67,10 @@ class HuiHistoryChartCardFeature
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -88,23 +79,12 @@ class HuiHistoryChartCardFeature
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
-
-  // Read live, so states changing don't rerender the feature
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates;
-
-  // Only to retry the subscription once the states exist
-  @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, boolean>({
-    transformer: (states) => !!states,
-  })
-  private _hasStates = false;
 
   @state() private _coordinates?: [number, number][];
 
@@ -296,7 +276,7 @@ class HuiHistoryChartCardFeature
     ) {
       if (
         changedProps.has("_connection") ||
-        changedProps.has("_hasStates") ||
+        changedProps.has("_stateObj") ||
         changedProps.has("_config") ||
         changedProps.has("context")
       ) {
@@ -324,7 +304,7 @@ class HuiHistoryChartCardFeature
       !this._hassConfig ||
       !isComponentLoaded(this._hassConfig, "history") ||
       !this._connection ||
-      !this._hasStates ||
+      !this._stateObj ||
       !this.context?.entity_id ||
       !this._config ||
       this._subscribed
@@ -335,7 +315,8 @@ class HuiHistoryChartCardFeature
     const hourToShow = this._config.hours_to_show ?? DEFAULT_HOURS_TO_SHOW;
     this._subscribed = subscribeHistoryStatesTimeWindow(
       this._connection,
-      () => this._states ?? {},
+      () =>
+        this._stateObj ? { [this._stateObj.entity_id]: this._stateObj } : {},
       (historyStates) => {
         const entityId = this.context!.entity_id!;
         let history = historyStates[entityId];

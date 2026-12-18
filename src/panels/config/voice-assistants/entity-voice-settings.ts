@@ -7,7 +7,6 @@ import type { HassConfig } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import {
   computeEntityEntryNameParts,
@@ -50,11 +49,7 @@ import { exposeEntities, voiceAssistants } from "../../../data/expose";
 import type { GoogleEntity } from "../../../data/google_assistant";
 import { fetchCloudGoogleEntity } from "../../../data/google_assistant";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantRegistries,
-} from "../../../types";
+import type { HomeAssistantApi, HomeAssistantRegistries } from "../../../types";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
 import type { EntityRegistrySettings } from "../entities/entity-registry-settings";
 
@@ -79,9 +74,10 @@ export class EntityVoiceSettings extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

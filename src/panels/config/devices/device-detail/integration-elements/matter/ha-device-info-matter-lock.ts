@@ -13,7 +13,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../../common/decorators/transform";
 import "../../../../../../components/ha-expansion-panel";
 import "../../../../../../components/ha-svg-icon";
 import {
@@ -60,9 +59,10 @@ export class HaDeviceInfoMatterLock extends LitElement {
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaDeviceInfoMatterLock, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaDeviceInfoMatterLock, states) {
       const picked: HassEntityStates = {};
       if (states && this._lockEntityId) {
         for (const entityId of [this._lockEntityId, ...this._eventEntityIds]) {

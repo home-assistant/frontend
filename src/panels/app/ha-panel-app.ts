@@ -8,7 +8,6 @@ import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
 import { computeRouteTail } from "../../common/url/route";
@@ -54,9 +53,10 @@ class HaPanelApp extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, AppPanelUi>({
-    transformer: function (this: HaPanelApp, ui) {
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: HaPanelApp, ui) {
       return this._ui?.dockedSidebar === ui?.dockedSidebar &&
         this._ui?.kioskMode === ui?.kioskMode
         ? this._ui

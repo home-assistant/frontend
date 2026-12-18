@@ -4,7 +4,6 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { deepEqual } from "../../common/util/deep-equal";
 import "../../components/animation/ha-fade-in";
@@ -31,7 +30,6 @@ import { haStyle } from "../../resources/styles";
 import type {
   HomeAssistant,
   HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantInternationalization,
 } from "../../types";
 import { showToast } from "../../util/toast";
@@ -55,9 +53,10 @@ export abstract class HaHomeSummaryPanelBase<
   @consume({ context: configContext, subscribe: true })
   private _hassConfig!: HomeAssistantConfig;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection!: Connection;
 

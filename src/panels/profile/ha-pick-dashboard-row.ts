@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon";
@@ -28,7 +27,6 @@ import type {
   HomeAssistantApi,
   HomeAssistantConfig,
   HomeAssistantConnection,
-  HomeAssistantUI,
   PanelInfo,
   Panels,
 } from "../../types";
@@ -41,9 +39,10 @@ class HaPickDashboardRow extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Panels>({
-    transformer: ({ panels }) => panels,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => panels,
   })
   private _panels?: Panels;
 

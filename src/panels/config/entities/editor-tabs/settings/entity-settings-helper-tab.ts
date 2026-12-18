@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeEntityState } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { dynamicElement } from "../../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -25,10 +24,7 @@ import { removeEntityRegistryEntry } from "../../../../../data/entity/entity_reg
 import { HELPERS_CRUD } from "../../../../../data/helpers_crud";
 import { showConfirmationDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  ValueChangedEvent,
-} from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 import type { Helper } from "../../../helpers/const";
 import "../../../helpers/forms/ha-counter-form";
 import "../../../helpers/forms/ha-input_boolean-form";
@@ -55,9 +51,10 @@ export class EntitySettingsHelperTab extends LitElement {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: function (this: EntitySettingsHelperTab, value) {
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: function (this: EntitySettingsHelperTab, value) {
       return (
         !!value?.config &&
         !!this.entry &&

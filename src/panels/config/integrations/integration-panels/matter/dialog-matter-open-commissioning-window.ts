@@ -8,7 +8,6 @@ import { consumeLocalize } from "../../../../../common/decorators/consume-contex
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
-import { transform } from "../../../../../common/decorators/transform";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -36,7 +35,7 @@ import {
   shareMatterDeviceExternal,
 } from "../../../../../data/matter";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant, HomeAssistantUI } from "../../../../../types";
+import type { HomeAssistant } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 import type { MatterOpenCommissioningWindowDialogParams } from "./show-dialog-matter-open-commissioning-window";
 
@@ -55,9 +54,10 @@ class DialogMatterOpenCommissioningWindow extends LitElement {
   private _hassConfig!: ContextType<typeof configContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

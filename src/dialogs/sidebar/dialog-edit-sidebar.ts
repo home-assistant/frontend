@@ -10,7 +10,6 @@ import {
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-alert";
 import "../../components/ha-button";
@@ -46,11 +45,7 @@ import {
   getPanelTitle,
 } from "../../data/panel";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
-import type {
-  HomeAssistant,
-  HomeAssistantUI,
-  ValueChangedEvent,
-} from "../../types";
+import type { HomeAssistant, ValueChangedEvent } from "../../types";
 import { showConfirmationDialog } from "../generic/show-dialog-box";
 
 interface SidebarState {
@@ -67,9 +62,10 @@ class DialogEditSidebar extends DirtyStateProviderMixin<SidebarState>()(
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, HomeAssistant["panels"]>({
-    transformer: ({ panels }) => panels,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels }) => panels,
   })
   private _panels!: HomeAssistant["panels"];
 

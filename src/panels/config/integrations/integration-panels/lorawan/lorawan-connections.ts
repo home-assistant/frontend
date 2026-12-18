@@ -4,7 +4,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -22,7 +21,6 @@ import type { LoRaWANDevices } from "../../../../../data/lorawan";
 import { subscribeLoRaWANDevices } from "../../../../../data/lorawan";
 import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
-import type { HomeAssistantUI } from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 
 @customElement("lorawan-connections")
@@ -32,9 +30,10 @@ export class LoRaWANConnections extends LitElement {
   @state() private _error = false;
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
   @state()

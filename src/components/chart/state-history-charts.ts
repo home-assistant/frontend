@@ -1,5 +1,5 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import {
@@ -12,16 +12,18 @@ import {
 import { styleMap } from "lit/directives/style-map";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../common/decorators/consume-context-entry";
 import { restoreScroll } from "../../common/decorators/restore-scroll";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
-import { configContext, statesContext } from "../../data/context";
+import { configContext } from "../../data/context";
 import type {
   HistoryResult,
   LineChartUnit,
@@ -29,7 +31,6 @@ import type {
 } from "../../data/history";
 import { expectedHistoryCharts } from "../../data/history";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type { HomeAssistantConfig } from "../../types";
 import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
 import { chartPlaceholderStyles } from "./chart-placeholder";
 import "./state-history-chart-line";
@@ -145,27 +146,24 @@ export class StateHistoryCharts extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
-  private _currentStates?: HassEntityStates;
+  /* The states only shape the placeholders shown while loading, so they are
+     only followed then, rather than on every state change once charts are drawn */
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_placeholderEntityIds"] })
+  private _placeholderStates?: Record<string, HassEntityState>;
 
-  /* The states only shape the placeholders shown while loading, so a change
-     rerenders then, rather than on every state change once charts are drawn */
-  @consume({ context: statesContext, subscribe: true })
-  private set _states(states: HassEntityStates | undefined) {
-    this._currentStates = states;
-
-    if (this.isLoadingData && !this.historyData) {
-      this.requestUpdate();
-    }
-  }
-
-  private get _states(): HassEntityStates | undefined {
-    return this._currentStates;
+  // Read by @consumeEntityStates
+  protected get _placeholderEntityIds(): string[] | undefined {
+    return this.isLoadingData && !this.historyData
+      ? this.loadingEntityIds
+      : undefined;
   }
 
   @queryAll("state-history-chart-line, state-history-chart-timeline")
@@ -233,10 +231,13 @@ export class StateHistoryCharts extends LitElement {
     );
 
     const expected =
-      this.loadingEntityIds && this._states && !this.height && !this.virtualize
+      this.loadingEntityIds &&
+      this._placeholderStates &&
+      !this.height &&
+      !this.virtualize
         ? expectedHistoryCharts(
             this.loadingEntityIds,
-            this._states,
+            this._placeholderStates,
             this._hassConfig.unit_system.temperature,
             this.splitDeviceClasses
           )

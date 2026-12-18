@@ -5,7 +5,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent, type HASSDomEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
 import "../components/ha-analytics";
@@ -19,7 +18,6 @@ import {
 } from "../data/analytics";
 import { apiContext, configContext } from "../data/context";
 import { onboardAnalyticsStep } from "../data/onboarding";
-import type { HomeAssistantConfig } from "../types";
 import { documentationUrlForVersion } from "../util/documentation-url";
 import { onBoardingStyles } from "./styles";
 
@@ -30,9 +28,10 @@ class OnboardingAnalytics extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _version?: string;
 

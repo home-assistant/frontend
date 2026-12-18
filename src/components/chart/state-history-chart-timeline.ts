@@ -1,4 +1,3 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -10,13 +9,15 @@ import type {
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import millisecondsToDuration from "../../common/datetime/milliseconds_to_duration";
 import { consume } from "../../common/decorators/consume";
+import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import { computeRTL } from "../../common/util/compute_rtl";
 import {
   configContext,
+  entityStatesHubContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
 import type { TimelineEntity } from "../../data/history";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type {
   HomeAssistantConfig,
   HomeAssistantInternationalization,
@@ -91,8 +92,8 @@ export class StateHistoryChartTimeline extends LitElement {
   @consume({ context: configContext, subscribe: true })
   private _hassConfig!: HomeAssistantConfig;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   protected render() {
     return html`
@@ -343,7 +344,10 @@ export class StateHistoryChartTimeline extends LitElement {
   private _generateData() {
     this._chartTime = new Date();
     this._chartData = generateStateHistoryChartTimelineData({
-      states: this._states ?? {},
+      states: pickEntityStates(
+        this._hub,
+        this.data.map((entity) => entity.entity_id)
+      ),
       data: this.data,
       startTime: this.startTime,
       endTime: this.endTime,

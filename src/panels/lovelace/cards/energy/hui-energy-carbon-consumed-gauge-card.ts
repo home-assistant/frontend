@@ -1,15 +1,10 @@
 import { mdiInformationOutline } from "@mdi/js";
-import type {
-  HassConfig,
-  HassEntityState,
-  HassEntityStates,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeEntityState } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { round } from "../../../../common/number/round";
 import "../../../../components/ha-card";
 import "../../../../components/ha-gauge";
@@ -29,7 +24,6 @@ import {
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../../../types";
 import { createEntityNotFoundWarning } from "../../components/hui-warning";
@@ -72,9 +66,10 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -87,9 +82,10 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
      there to say, assume it will. Only needed until the data comes, so the
      registry isn't scanned on every state change after that. */
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, boolean>({
-    transformer: function (this: HuiEnergyCarbonGaugeCard, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiEnergyCarbonGaugeCard, states) {
       if (this._data) {
         return this._hasCo2Signal;
       }

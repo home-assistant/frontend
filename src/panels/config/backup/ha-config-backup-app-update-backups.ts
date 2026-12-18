@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-alert";
@@ -16,7 +15,7 @@ import {
   type SupervisorUpdateConfig,
 } from "../../../data/supervisor/update";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistantApi, HomeAssistantConfig } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import "./components/config/ha-backup-config-addon";
 
 @customElement("ha-config-backup-app-update-backups")
@@ -24,9 +23,10 @@ class HaConfigBackupAppUpdateBackups extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ config }) => isComponentLoaded(config, "hassio"),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
   })
   private _isHassio!: boolean;
 

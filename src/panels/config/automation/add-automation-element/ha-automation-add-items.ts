@@ -15,7 +15,6 @@ import memoizeOne from "memoize-one";
 import "@home-assistant/components/info-button";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -88,9 +87,10 @@ export class HaAutomationAddItems extends LitElement {
   private _labelRegistry?: LabelRegistryEntry[];
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: function (value) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (value) {
       return value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined;

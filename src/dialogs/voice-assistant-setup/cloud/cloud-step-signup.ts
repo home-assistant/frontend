@@ -2,7 +2,6 @@ import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import { LitElement, css, html } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-spinner";
@@ -19,19 +18,16 @@ import {
   subscribeCloudEvents,
 } from "../../../data/cloud";
 import "../../../panels/config/cloud/register/cloud-register-card";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConnection,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistantApi, HomeAssistantConnection } from "../../../types";
 import { AssistantSetupStyles } from "../styles";
 
 @customElement("cloud-step-signup")
 export class CloudStepSignup extends LitElement {
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

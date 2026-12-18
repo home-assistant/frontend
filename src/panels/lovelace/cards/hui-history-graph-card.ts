@@ -14,7 +14,6 @@ import { theme2hex } from "../../../common/color/convert-color";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { createSearchParam } from "../../../common/url/search-params";
 import { computeRTL } from "../../../common/util/compute_rtl";
 import "../../../components/chart/state-history-charts";
@@ -40,8 +39,6 @@ import {
 } from "../../../data/history";
 import { fetchStatistics, type Statistics } from "../../../data/recorder";
 import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../types";
@@ -87,16 +84,18 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
   private _i18n?: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig?: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection?: Connection;
 
