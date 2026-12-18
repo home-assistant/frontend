@@ -45,6 +45,7 @@ import type {
   HomeAssistantInternationalization,
   ValueChangedEvent,
 } from "../../types";
+import { showAlertDialog } from "../generic/show-dialog-box";
 import type { FlowConfig } from "./show-dialog-data-entry-flow";
 import { configFlowContentStyles } from "./styles";
 
@@ -84,6 +85,8 @@ class StepFlowForm extends LitElement {
 
   // Undefined until the current log level of the integration is known
   @state() private _debugLogging?: boolean;
+
+  @state() private _debugLoggingChanging = false;
 
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
@@ -208,7 +211,12 @@ class StepFlowForm extends LitElement {
         ${this._i18n.localize(
           "ui.panel.config.integrations.config_flow.debug_logging_suggestion"
         )}
-        <ha-button slot="action" size="s" @click=${this._enableDebugLogging}>
+        <ha-button
+          slot="action"
+          size="s"
+          .loading=${this._debugLoggingChanging}
+          @click=${this._enableDebugLogging}
+        >
           ${this._i18n.localize("ui.common.enable")}
         </ha-button>
       </ha-alert>`;
@@ -231,6 +239,7 @@ class StepFlowForm extends LitElement {
         size="s"
         variant="warning"
         appearance="filled"
+        .loading=${this._debugLoggingChanging}
         @click=${this._disableAndDownloadDebugLog}
       >
         ${this._i18n.localize(
@@ -255,37 +264,63 @@ class StepFlowForm extends LitElement {
   }
 
   private async _enableDebugLogging() {
-    await setIntegrationLogLevel(
-      this._api.callWS,
-      this.domain!,
-      LogSeverity[LogSeverity.DEBUG],
-      "once"
-    );
-    this._debugLogging = true;
+    this._debugLoggingChanging = true;
+    try {
+      await setIntegrationLogLevel(
+        this._api.callWS,
+        this.domain!,
+        LogSeverity[LogSeverity.DEBUG],
+        "once"
+      );
+      this._debugLogging = true;
+    } catch (err: unknown) {
+      this._showDebugLoggingError(err);
+    } finally {
+      this._debugLoggingChanging = false;
+    }
   }
 
   private async _disableAndDownloadDebugLog() {
     const domain = this.domain!;
-    await setIntegrationLogLevel(
-      this._api.callWS,
-      domain,
-      LogSeverity[LogSeverity.NOTSET],
-      "once"
-    );
-    this._debugLogging = false;
-    if (
-      checkDebugLogDownloadAvailable(
-        this,
-        this._i18n.localize,
-        this._hassConfig.config
-      )
-    ) {
-      await downloadIntegrationDebugLog(
-        this._api.callWS,
-        this._hassConfig.config,
-        domain
-      );
+    this._debugLoggingChanging = true;
+    try {
+      try {
+        await setIntegrationLogLevel(
+          this._api.callWS,
+          domain,
+          LogSeverity[LogSeverity.NOTSET],
+          "once"
+        );
+      } catch (err: unknown) {
+        this._showDebugLoggingError(err);
+        return;
+      }
+      this._debugLogging = false;
+      if (
+        checkDebugLogDownloadAvailable(
+          this,
+          this._i18n.localize,
+          this._hassConfig.config
+        )
+      ) {
+        await downloadIntegrationDebugLog(
+          this._api.callWS,
+          this._hassConfig.config,
+          domain
+        );
+      }
+    } finally {
+      this._debugLoggingChanging = false;
     }
+  }
+
+  private _showDebugLoggingError(err: unknown) {
+    showAlertDialog(this, {
+      text: this._i18n.localize(
+        "ui.panel.config.integrations.config_flow.error_debug_logging",
+        { error: (err as { message?: string })?.message ?? "Unknown error" }
+      ),
+    });
   }
 
   private _setError(ev: HASSDomEvent<DataEntryFlowStepForm["errors"]>) {
