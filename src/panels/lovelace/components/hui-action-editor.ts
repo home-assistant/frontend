@@ -1,7 +1,19 @@
 import type { ContextType } from "@lit/context";
+import {
+  mdiCancel,
+  mdiCommentProcessingOutline,
+  mdiInformationOutline,
+  mdiOpenInNew,
+  mdiRestore,
+  mdiRoomService,
+  mdiSignDirection,
+  mdiToggleSwitchOutline,
+} from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
+import "@home-assistant/components/info-button";
 import { refine } from "superstruct";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
@@ -11,7 +23,6 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../components/ha-form/types";
-import "../../../components/ha-help-tooltip";
 import "../../../components/ha-navigation-picker";
 import type { HaSelectSelectEvent } from "../../../components/ha-select";
 import "../../../components/ha-service-control";
@@ -25,7 +36,6 @@ import type {
   UrlActionConfig,
 } from "../../../data/lovelace/config/action";
 import type { ServiceAction } from "../../../data/script";
-import type { HomeAssistant } from "../../../types";
 import { canToggleState } from "../../../common/entity/can_toggle_state";
 import { canToggleDomain } from "../../../common/entity/can_toggle_domain";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -51,6 +61,17 @@ const DEFAULT_ACTIONS: UiAction[] = [
   "assist",
   "none",
 ];
+
+const ACTION_ICONS: Record<UiAction, string> = {
+  "more-info": mdiInformationOutline,
+  toggle: mdiToggleSwitchOutline,
+  navigate: mdiSignDirection,
+  url: mdiOpenInNew,
+  "perform-action": mdiRoomService,
+  "call-service": mdiRoomService,
+  assist: mdiCommentProcessingOutline,
+  none: mdiCancel,
+};
 
 export const supportedActions = (struct: any, supported_actions: UiAction[]) =>
   refine(struct, supported_actions.toString(), (value: any) =>
@@ -92,8 +113,6 @@ export class HuiActionEditor extends LitElement {
 
   @property({ attribute: false }) public tooltipText?: string;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public required?: boolean;
 
   @property({ attribute: false })
@@ -105,6 +124,7 @@ export class HuiActionEditor extends LitElement {
   @consume({ context: servicesContext, subscribe: true })
   private _services!: ContextType<typeof servicesContext>;
 
+  @state()
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
 
@@ -157,10 +177,6 @@ export class HuiActionEditor extends LitElement {
   );
 
   protected render() {
-    if (!this.hass) {
-      return nothing;
-    }
-
     let action = this.config?.action || (this.required ? "" : "default");
 
     let actions = this.actions ?? DEFAULT_ACTIONS;
@@ -188,6 +204,9 @@ export class HuiActionEditor extends LitElement {
 
     const defaultOption = {
       value: "default",
+      iconPath: this.defaultAction
+        ? ACTION_ICONS[this.defaultAction]
+        : mdiRestore,
       label: `${this._localize(
         "ui.panel.lovelace.editor.action-editor.actions.default_action"
       )} ${
@@ -199,32 +218,52 @@ export class HuiActionEditor extends LitElement {
       }`,
     };
 
+    const placeholder = action ? undefined : this.label;
+
     return html`
-      <div class="dropdown">
-        <ha-select
-          .label=${this.label}
-          .configValue=${"action"}
-          @selected=${this._actionPicked}
-          .value=${action}
-          .options=${[
-            ...(this.required ? [] : [defaultOption]),
-            ...actions.map((actn) => ({
-              value: actn,
-              label: this._localize(
-                `ui.panel.lovelace.editor.action-editor.actions.${actn}`
-              ),
-            })),
-          ]}
-        >
-        </ha-select>
-        ${
-          this.tooltipText
-            ? html`
-                <ha-help-tooltip .label=${this.tooltipText}></ha-help-tooltip>
-              `
-            : nothing
-        }
-      </div>
+      ${
+        this.label || this.tooltipText
+          ? html`
+              <div class="header">
+                ${this.label ? html`<span>${this.label}</span>` : nothing}
+                ${
+                  this.tooltipText
+                    ? html`<hac-info-button
+                        placement="bottom-start"
+                        .accessibleLabel=${
+                          this.label
+                            ? this._localize(
+                                "ui.panel.lovelace.editor.action-editor.about",
+                                { name: this.label }
+                              )
+                            : undefined
+                        }
+                        >${this.tooltipText}</hac-info-button
+                      >`
+                    : nothing
+                }
+              </div>
+            `
+          : nothing
+      }
+      <ha-select
+        aria-label=${ifDefined(this.label)}
+        .label=${placeholder}
+        .configValue=${"action"}
+        @selected=${this._actionPicked}
+        .value=${action}
+        .options=${[
+          ...(this.required ? [] : [defaultOption]),
+          ...actions.map((actn) => ({
+            value: actn,
+            iconPath: ACTION_ICONS[actn],
+            label: this._localize(
+              `ui.panel.lovelace.editor.action-editor.actions.${actn}`
+            ),
+          })),
+        ]}
+      >
+      </ha-select>
       ${
         this.config?.action === "navigate"
           ? html`
@@ -260,7 +299,6 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "perform-action"
           ? html`
               <ha-service-control
-                .hass=${this.hass}
                 .value=${this._serviceAction(this.config)}
                 narrow
                 @value-changed=${this._serviceValueChanged}
@@ -286,9 +324,6 @@ export class HuiActionEditor extends LitElement {
 
   private _actionPicked(ev: HaSelectSelectEvent): void {
     ev.stopPropagation();
-    if (!this.hass) {
-      return;
-    }
     let action = this.config?.action;
 
     if (action === "call-service") {
@@ -330,9 +365,6 @@ export class HuiActionEditor extends LitElement {
     ev: InputEvent & { target: HaInput & { configValue?: string } }
   ): void {
     ev.stopPropagation();
-    if (!this.hass) {
-      return;
-    }
     const { configValue } = ev.target;
     const value = ev.target.value ?? "";
     if (this[`_${configValue}`] === value) {
@@ -381,16 +413,12 @@ export class HuiActionEditor extends LitElement {
   }
 
   static styles = css`
-    .dropdown {
-      position: relative;
-    }
-    ha-help-tooltip {
-      position: absolute;
-      right: 40px;
-      top: 16px;
-      inset-inline-start: initial;
-      inset-inline-end: 40px;
-      direction: var(--direction);
+    .header {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-1);
+      min-height: var(--ha-space-7);
+      margin-bottom: var(--ha-space-1);
     }
     ha-select,
     ha-input {

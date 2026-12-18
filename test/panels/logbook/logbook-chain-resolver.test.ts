@@ -4,16 +4,20 @@ import type { LogbookFetcher } from "../../../src/panels/logbook/logbook-chain-r
 import { resolveLogbookChain } from "../../../src/panels/logbook/logbook-chain-resolver";
 import type { HomeAssistant } from "../../../src/types";
 
-const hass = {
-  language: "en",
-  translationMetadata: { translations: {} },
-  states: {},
-  entities: {},
-  devices: {},
-  areas: {},
-  floors: {},
-  localize: () => "",
-} as unknown as HomeAssistant;
+const resolve = (
+  item: LogbookEntry,
+  options: Parameters<typeof resolveLogbookChain>[5],
+  fetch: LogbookFetcher
+) =>
+  resolveLogbookChain(
+    (() => Promise.reject()) as HomeAssistant["callWS"],
+    {},
+    { entities: {}, devices: {}, areas: {}, floors: {} },
+    () => "",
+    item,
+    options,
+    fetch
+  );
 
 const USERS = { user_1: "Alice" };
 
@@ -79,7 +83,7 @@ describe("resolveLogbookChain", () => {
       return [];
     });
 
-    const chain = await resolveLogbookChain(hass, effect, {}, fetch);
+    const chain = await resolve(effect, {}, fetch);
 
     // One context fetch + one trigger fetch: no candidate discovery.
     expect(calls).toHaveLength(2);
@@ -114,7 +118,7 @@ describe("resolveLogbookChain", () => {
       return [];
     });
 
-    const chain = await resolveLogbookChain(hass, effect, {}, fetch);
+    const chain = await resolve(effect, {}, fetch);
 
     expect(calls[0].entityIds).toEqual(["automation.wake_up"]);
     expect(calls[1].contextId).toBe("ctx_other");
@@ -131,7 +135,7 @@ describe("resolveLogbookChain", () => {
         : []
     );
 
-    const chain = await resolveLogbookChain(hass, effect, {}, fetch);
+    const chain = await resolve(effect, {}, fetch);
 
     expect(chain.runRow).toBeUndefined();
     expect(chain.rows).toEqual([effect]);
@@ -151,12 +155,7 @@ describe("resolveLogbookChain", () => {
     });
     const { fetch, calls } = makeFetcher(() => []);
 
-    const chain = await resolveLogbookChain(
-      hass,
-      direct,
-      { userIdToName: USERS },
-      fetch
-    );
+    const chain = await resolve(direct, { userIdToName: USERS }, fetch);
 
     expect(calls).toHaveLength(0);
     expect(chain.rows).toEqual([direct]);
@@ -183,7 +182,7 @@ describe("resolveLogbookChain", () => {
       return [];
     });
 
-    const chain = await resolveLogbookChain(hass, effect, {}, fetch);
+    const chain = await resolve(effect, {}, fetch);
 
     expect(chain.triggerRow?.when).toBe(480);
     expect(chain.triggerRow?.state).toBe("off");
@@ -213,12 +212,7 @@ describe("resolveLogbookChain", () => {
       contextId === "ctx_run" ? [fetched, effect] : []
     );
 
-    const chain = await resolveLogbookChain(
-      hass,
-      clicked,
-      { userIdToName: USERS },
-      fetch
-    );
+    const chain = await resolve(clicked, { userIdToName: USERS }, fetch);
 
     expect(chain.runRow).toBe(clicked);
     expect(chain.rows).toEqual([clicked, effect]);
@@ -250,7 +244,7 @@ describe("resolveLogbookChain", () => {
       contextId === "ctx_run" ? [fetched, effect] : []
     );
 
-    const chain = await resolveLogbookChain(hass, clicked, {}, fetch);
+    const chain = await resolve(clicked, {}, fetch);
 
     expect(chain.runRow).toBe(clicked);
     expect(chain.origins).toHaveLength(1);
@@ -275,12 +269,7 @@ describe("resolveLogbookChain", () => {
       contextId === "ctx_run" ? [fetched, effect] : []
     );
 
-    const chain = await resolveLogbookChain(
-      hass,
-      effect,
-      { userIdToName: USERS },
-      fetch
-    );
+    const chain = await resolve(effect, { userIdToName: USERS }, fetch);
 
     expect(chain.runRow).toBe(fetched);
     expect(chain.origins).toHaveLength(1);
@@ -306,12 +295,7 @@ describe("resolveLogbookChain", () => {
       contextId === "ctx_run" ? [fetched, effect] : []
     );
 
-    const chain = await resolveLogbookChain(
-      hass,
-      effect,
-      { userIdToName: USERS },
-      fetch
-    );
+    const chain = await resolve(effect, { userIdToName: USERS }, fetch);
 
     expect(chain.origins).toHaveLength(1);
     expect(chain.origins[0].type).toBe("user");

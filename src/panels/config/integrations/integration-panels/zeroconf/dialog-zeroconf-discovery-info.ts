@@ -1,18 +1,19 @@
 import type { TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-dialog";
-import type { HomeAssistant } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 import type { ZeroconfDiscoveryInfoDialogParams } from "./show-dialog-zeroconf-discovery-info";
 
 @customElement("dialog-zeroconf-device-info")
 class DialogZeroconfDiscoveryInfo extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: ZeroconfDiscoveryInfoDialogParams;
 
@@ -41,7 +42,7 @@ class DialogZeroconfDiscoveryInfo extends LitElement {
 
     await copyToClipboard(JSON.stringify(this._params!.entry));
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -53,27 +54,27 @@ class DialogZeroconfDiscoveryInfo extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.zeroconf.discovery_information"
         )}
         @closed=${this._dialogClosed}
       >
         <p>
-          <b>${this.hass.localize("ui.panel.config.zeroconf.name")}</b>:
+          <b>${this._localize("ui.panel.config.zeroconf.name")}</b>:
           ${this._params.entry.name.slice(
             0,
             -this._params.entry.type.length - 1
           )}
           <br />
-          <b>${this.hass.localize("ui.panel.config.zeroconf.type")}</b>:
+          <b>${this._localize("ui.panel.config.zeroconf.type")}</b>:
           ${this._params.entry.type}
           <br />
-          <b>${this.hass.localize("ui.panel.config.zeroconf.port")}</b>:
+          <b>${this._localize("ui.panel.config.zeroconf.port")}</b>:
           ${this._params.entry.port}
           <br />
         </p>
 
-        <h4>${this.hass.localize("ui.panel.config.zeroconf.ip_addresses")}</h4>
+        <h4>${this._localize("ui.panel.config.zeroconf.ip_addresses")}</h4>
         <table width="100%">
           <tbody>
             ${this._params.entry.ip_addresses.map(
@@ -86,7 +87,7 @@ class DialogZeroconfDiscoveryInfo extends LitElement {
           </tbody>
         </table>
 
-        <h4>${this.hass.localize("ui.panel.config.zeroconf.properties")}</h4>
+        <h4>${this._localize("ui.panel.config.zeroconf.properties")}</h4>
         <table width="100%">
           <tbody>
             ${Object.entries(this._params.entry.properties).map(
@@ -105,7 +106,7 @@ class DialogZeroconfDiscoveryInfo extends LitElement {
             appearance="plain"
             @click=${this._copyToClipboard}
           >
-            ${this.hass.localize("ui.panel.config.zeroconf.copy_to_clipboard")}
+            ${this._localize("ui.panel.config.zeroconf.copy_to_clipboard")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

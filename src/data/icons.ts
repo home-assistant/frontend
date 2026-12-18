@@ -292,7 +292,9 @@ export const getPlatformIcons = async (
   }
   if (
     !isComponentLoaded(hassConfig, integration) ||
-    !atLeastVersion(connection.haVersion, 2024, 2)
+    // Only the Cast receiver can meet a Core before 2024.2, which has no
+    // frontend/get_icons
+    (__BACKWARDS_COMPAT__ && !atLeastVersion(connection.haVersion, 2024, 2))
   ) {
     return undefined;
   }
@@ -309,7 +311,8 @@ export const getComponentIcons = async (
   domain: string,
   force = false
 ): Promise<ComponentIcons | undefined> => {
-  // For Cast, old instances can connect to it.
+  // Only the Cast receiver can meet a Core before 2024.2, which has no
+  // frontend/get_icons, so it uses the icons bundled with the frontend
   if (__BACKWARDS_COMPAT__ && !atLeastVersion(connection.haVersion, 2024, 2)) {
     return import("../fake_data/entity_component_icons")
       .then((mod) => mod.ENTITY_COMPONENT_ICONS)
@@ -500,17 +503,18 @@ export const entityIcon = async (
 };
 
 export const entryIcon = async (
-  hass: HomeAssistant,
-  entry: EntityRegistryEntry | EntityRegistryDisplayEntry
+  hassConfig: HomeAssistant["config"],
+  hassConnection: Connection,
+  entry: EntityRegistryEntry | EntityRegistryDisplayEntry,
+  stateObj?: HassEntityState
 ) => {
   if (entry.icon) {
     return entry.icon;
   }
-  const stateObj = hass.states[entry.entity_id] as HassEntityState | undefined;
   const domain = computeDomain(entry.entity_id);
   return getEntityIcon(
-    hass.config,
-    hass.connection,
+    hassConfig,
+    hassConnection,
     domain,
     stateObj,
     undefined,

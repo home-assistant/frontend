@@ -35,7 +35,6 @@ import {
   getTriggerObjectId,
   isTriggerList,
 } from "../../../../data/trigger";
-import type { HomeAssistant } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../ha-automation-note";
 import { overflowStyles, sidebarEditorStyles } from "../styles";
@@ -47,8 +46,6 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-trigger")
 export default class HaAutomationSidebarTrigger extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: TriggerSidebarConfig;
@@ -359,7 +356,6 @@ export default class HaAutomationSidebarTrigger extends LitElement {
           this.sidebarKey,
           html`<ha-automation-trigger-editor
             class="sidebar-editor"
-            .hass=${this.hass}
             .trigger=${this.config.config}
             .description=${this.config.description}
             @value-changed=${this._valueChangedSidebar}

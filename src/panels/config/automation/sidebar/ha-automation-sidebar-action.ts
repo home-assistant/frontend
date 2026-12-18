@@ -46,7 +46,6 @@ import type {
   RepeatAction,
   ServiceAction,
 } from "../../../../data/script";
-import type { HomeAssistant } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import type HaAutomationConditionEditor from "../action/ha-automation-action-editor";
 import { getRepeatType } from "../action/types/ha-automation-action-repeat";
@@ -59,8 +58,6 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-action")
 export default class HaAutomationSidebarAction extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
@@ -414,7 +411,6 @@ export default class HaAutomationSidebarAction extends LitElement {
               this.sidebarKey,
               html`<ha-automation-action-editor
                 class="sidebar-editor"
-                .hass=${this.hass}
                 .action=${actionConfig}
                 .yamlMode=${this.yamlMode}
                 .uiSupported=${this.config.uiSupported}

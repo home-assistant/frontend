@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-card";
 import { connectionContext } from "../../../data/context";
@@ -33,9 +32,10 @@ export class HuiPictureHeaderFooter
   @state() protected _config?: PictureHeaderFooterConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
 

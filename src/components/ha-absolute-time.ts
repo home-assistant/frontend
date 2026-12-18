@@ -4,13 +4,9 @@ import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { absoluteTime } from "../common/datetime/absolute_time";
 import { configContext, internationalizationContext } from "../data/context";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../types";
+import type { HomeAssistantInternationalization } from "../types";
 
 const SAFE_MARGIN = 5 * 1000;
 
@@ -23,9 +19,10 @@ class HaAbsoluteTime extends ReactiveElement {
   private _i18n?: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config?: HassConfig;
 

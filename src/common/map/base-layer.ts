@@ -1,16 +1,15 @@
-import type { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import type { Map as LeafletMap, TileLayerOptions } from "leaflet";
 import type { setWorkerUrl, StyleSpecification } from "maplibre-gl";
-import { deepEqual } from "../util/deep-equal";
-import type { LeafletModuleType } from "../dom/setup-leaflet-map";
 import type { ResolvedMapStyle } from "./map-styles";
 import {
   MAP_TILES_PATH,
   mapTilesUrl,
   refreshMapTilesToken,
   subscribeMapTilesToken,
-  withMapTilesToken,
 } from "../../data/map_tiles";
+
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports
+export type LeafletModuleType = typeof import("leaflet");
 
 // The default style, written out by build-scripts/gulp/map-assets.js; every
 // other one is built in the browser. The attribution comes from the TileJSON,
@@ -35,8 +34,7 @@ const OSM_ATTRIBUTION =
 export const CONTEXT_RESTORE_GRACE = 2000;
 export const RECOVERY_THROTTLE = 30000;
 
-// On the map, not the layer: marker clustering throws without a maximum. The
-// floor is 1 because at Leaflet zoom 0 the adapter drives MapLibre to -1.
+// On the map, not the layer: marker clustering throws without a maximum.
 export const MAP_MIN_ZOOM = 1;
 export const MAP_MAX_ZOOM = 20;
 // OSM's raster stops at 19 and the proxy refuses higher, so Leaflet scales the
@@ -46,14 +44,10 @@ const RASTER_MAX_NATIVE_ZOOM = 19;
 // Leaflet substitutes any option into the URL template; its types do not.
 type TokenTileLayerOptions = TileLayerOptions & { token?: string };
 
-export interface MapBaseLayer {
-  // A no-op for raster, which has no dark variant and is inverted in CSS.
-  setMapStyle: (style: ResolvedMapStyle) => void;
-}
-
 let webGL2Supported: boolean | undefined;
 
-// Rules out iOS below 15, older Android tablets and blocklisted drivers.
+// Rules out older Android tablets, blocklisted drivers, and browsers without
+// WebGL2 (Chrome before 56, Safari before 15).
 export const supportsWebGL2 = (): boolean => {
   if (webGL2Supported === undefined) {
     try {
@@ -68,10 +62,9 @@ export const supportsWebGL2 = (): boolean => {
   return webGL2Supported;
 };
 
-// The one gate for MapLibre, whether through the Leaflet adapter or the
-// engine `ha-map` drives directly. Its worker is bundled per build target
+// The one gate for MapLibre. Its worker is bundled per build target
 // like the rest of it, so wherever the page runs, the worker runs too: the
-// legacy floor (Chrome 67 / Safari 15) guarantees the BigInt literals MapLibre
+// legacy floor (Chrome 67 / Safari 15.4) guarantees the BigInt literals MapLibre
 // uses, which Babel cannot transpile.
 export const supportsVectorMaps = (): boolean => supportsWebGL2();
 
@@ -156,165 +149,13 @@ export const ensureWorkerUrl = (setUrl: typeof setWorkerUrl) => {
   setUrl(new URL(__MAPLIBRE_WORKER_URL__, filesBase()).href);
 };
 
-const createVectorLayer = async (
-  createLayer: typeof maplibreGL,
-  leaflet: LeafletModuleType,
-  map: LeafletMap,
-  mapStyle: ResolvedMapStyle,
-  token: string | undefined
-): Promise<MapBaseLayer | undefined> => {
-  let layer: ReturnType<typeof maplibreGL> | undefined;
-
-  try {
-    layer = createLayer({
-      style: await loadStyle(mapStyle),
-      // Absolute, or the worker fetching tiles cannot resolve them.
-      transformRequest: (url) => ({
-        ...withMapTilesToken(url),
-        // OSM asks a website for a referrer, and the demo has no instance
-        // hostname to leak.
-        referrerPolicy: __DEMO__ ? "origin" : undefined,
-      }),
-    });
-    // The plugin builds the MapLibre map in `onAdd`, so a refused WebGL
-    // context throws here. Keep it guarded or that loses the fallback. The
-    // worker is spawned asynchronously and its failures never surface, which
-    // is why the worker is built to run wherever the page does.
-    layer.addTo(map);
-  } catch {
-    if (layer) {
-      try {
-        layer.remove();
-      } catch {
-        // May never have finished being added.
-      }
-    }
-    return undefined;
-  }
-
-  // Tracked apart so a failed request rolls back to what is displayed, not to
-  // whatever was asked for before it - which with several in flight differs.
-  let appliedStyle = mapStyle;
-  let requestedStyle = mapStyle;
-  // Styles are fetched, so only the newest request may touch the map.
-  let latestRequest = 0;
-  let vector = true;
-  let refused = false;
-  // A fallback hands this to the raster layer, and a rotation that already
-  // happened is not announced again.
-  let currentToken = token;
-
-  const glMap = layer.getMaplibreMap();
-  let fallbackTimeout: number | undefined;
-  let contextLost = false;
-
-  // Declared first, but only ever called once all three exist.
-  const handleVisibilityChange = () => {
-    if (contextLost) {
-      scheduleSwap();
-    }
-  };
-
-  const swapToRaster = () => {
-    vector = false;
-    document.removeEventListener("visibilitychange", handleVisibilityChange);
-    try {
-      layer.remove();
-    } catch {
-      // Nothing left to detach.
-    }
-    createRasterLayer(leaflet, map, currentToken);
-  };
-
-  const scheduleSwap = () => {
-    clearTimeout(fallbackTimeout);
-    // Backgrounding drops it too, and there it comes back on return.
-    if (!vector || document.hidden) {
-      return;
-    }
-    fallbackTimeout = window.setTimeout(swapToRaster, CONTEXT_RESTORE_GRACE);
-  };
-
-  glMap.on("webglcontextlost", () => {
-    contextLost = true;
-    scheduleSwap();
-  });
-  glMap.on("webglcontextrestored", () => {
-    contextLost = false;
-    clearTimeout(fallbackTimeout);
-  });
-  document.addEventListener("visibilitychange", handleVisibilityChange);
-
-  map.on("unload", () => {
-    // Otherwise the timer revives a map that is already gone.
-    clearTimeout(fallbackTimeout);
-    document.removeEventListener("visibilitychange", handleVisibilityChange);
-  });
-
-  const applyStyle = (newStyle: ResolvedMapStyle) => {
-    const request = ++latestRequest;
-
-    loadStyle(newStyle)
-      .then((style) => {
-        if (request === latestRequest) {
-          appliedStyle = newStyle;
-          layer.getMaplibreMap()?.setStyle(style);
-        }
-      })
-      .catch(() => {
-        if (request === latestRequest) {
-          requestedStyle = appliedStyle;
-        }
-      });
-  };
-
-  // A refused request leaves the source dead: the TileJSON is fetched once and
-  // is never retried, so the style has to be applied again once there is a new
-  // token. Throttled, or a proxy refusing for another reason loops.
-  let lastRecovery = 0;
-  glMap.on("error", (event) => {
-    const status = (event.error as { status?: number } | undefined)?.status;
-    // 403 is a stale token, 404 the proxy not registered yet during a restart,
-    // and no status at all a network failure. All three recover the same way,
-    // and a token that comes back unchanged costs nothing.
-    if (status !== undefined && status !== 403 && status !== 404) {
-      return;
-    }
-    if (Date.now() - lastRecovery < RECOVERY_THROTTLE) {
-      return;
-    }
-    lastRecovery = Date.now();
-    refused = true;
-    refreshMapTilesToken();
-  });
-
-  // Only a new token clears the refusal. A style change in between applies a
-  // style that is refused just as the last one was, so it proves nothing.
-  const unsubscribeToken = subscribeMapTilesToken((newToken) => {
-    currentToken = newToken;
-    if (vector && refused) {
-      refused = false;
-      applyStyle(requestedStyle);
-    }
-  });
-  map.on("unload", unsubscribeToken);
-
-  return {
-    setMapStyle: (newStyle: ResolvedMapStyle) => {
-      if (!vector || deepEqual(newStyle, requestedStyle)) {
-        return;
-      }
-      requestedStyle = newStyle;
-      applyStyle(newStyle);
-    },
-  };
-};
-
-const createRasterLayer = (
+// The Leaflet engine's base layer, for browsers without WebGL2 and after
+// MapLibre fails
+export const createRasterLayer = (
   leaflet: LeafletModuleType,
   map: LeafletMap,
   token: string | undefined
-): MapBaseLayer => {
+): void => {
   const layer = leaflet
     .tileLayer(__DEMO__ ? DEMO_RASTER_TILE_URL : mapTilesUrl(RASTER_TILE_URL), {
       attribution: OSM_ATTRIBUTION,
@@ -350,39 +191,4 @@ const createRasterLayer = (
     }
   });
   map.on("unload", unsubscribe);
-
-  return { setMapStyle: () => undefined };
-};
-
-export const createBaseLayer = async (
-  leaflet: LeafletModuleType,
-  map: LeafletMap,
-  mapStyle: ResolvedMapStyle,
-  token: string | undefined,
-  // Skip the vector layer, e.g. after a permanent WebGL context loss
-  rasterOnly = false
-): Promise<MapBaseLayer> => {
-  if (!rasterOnly && supportsVectorMaps()) {
-    let vectorLayer: MapBaseLayer | undefined;
-    try {
-      const [{ maplibreGL: createLayer }, maplibre] = await Promise.all([
-        import("@maplibre/maplibre-gl-leaflet"),
-        import("maplibre-gl"),
-      ]);
-      ensureWorkerUrl(maplibre.setWorkerUrl);
-      vectorLayer = await createVectorLayer(
-        createLayer,
-        leaflet,
-        map,
-        mapStyle,
-        token
-      );
-    } catch {
-      // No chunk, no vector map - but still a map.
-    }
-    if (vectorLayer) {
-      return vectorLayer;
-    }
-  }
-  return createRasterLayer(leaflet, map, token);
 };

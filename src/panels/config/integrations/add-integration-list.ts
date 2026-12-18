@@ -1,6 +1,7 @@
 import type { IFuseOptions } from "fuse.js";
 import type { HaListVirtualizedItem } from "../../../components/list/ha-list-virtualized";
 import { inIntegrationCategory } from "../../../data/integration_category";
+import type { IntegrationCollection } from "../../../data/integration_collections";
 
 export interface IntegrationListItem extends HaListVirtualizedItem {
   name: string;
@@ -32,6 +33,7 @@ export type BrowseBy = "category" | "brand";
 
 export interface BrowseView {
   brand?: string;
+  collection?: IntegrationCollection;
   category?: string;
   subcategory?: string;
   discovered?: boolean;

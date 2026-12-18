@@ -1,10 +1,18 @@
+import type { Connection } from "home-assistant-js-websocket";
 import { html, nothing } from "lit";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-alert";
 import {
   getBackupState,
   type BackupManagerState,
 } from "../../data/backup_manager";
+import {
+  extractApiErrorMessage,
+  ignoreSupervisorError,
+} from "../../data/hassio/common";
+import { rebootHost, shutdownHost } from "../../data/hassio/host";
 import type { HomeAssistant } from "../../types";
+import { HOST_ACTION_TOAST_ID, showToast } from "../../util/toast";
 import {
   showAlertDialog,
   showConfirmationDialog,
@@ -14,10 +22,9 @@ import { showRestartWaitDialog } from "./show-dialog-restart";
 
 export type RestartAction =
   "restart" | "reboot" | "shutdown" | "restart-safe-mode";
-type ConfirmationContext = Pick<HomeAssistant, "connection" | "localize">;
 
 function getBackupProgressMessage(
-  localize: HomeAssistant["localize"],
+  localize: LocalizeFunc,
   backupState: BackupManagerState
 ) {
   switch (backupState) {
@@ -34,25 +41,23 @@ function getBackupProgressMessage(
 
 export async function confirmRestartAction(
   element: HTMLElement,
-  hass: ConfirmationContext,
+  localize: LocalizeFunc,
+  connection: Connection,
   action: RestartAction,
   run: () => Promise<void>
 ) {
-  const backupState = await getBackupState(hass).catch(() => "idle" as const);
-  const backupProgressMessage = getBackupProgressMessage(
-    hass.localize,
-    backupState
+  const backupState = await getBackupState(connection).catch(
+    () => "idle" as const
   );
+  const backupProgressMessage = getBackupProgressMessage(localize, backupState);
   const confirmed = await showConfirmationDialog(element, {
-    title: hass.localize(`ui.dialogs.restart.${action}.confirm_title`),
-    text: html`${hass.localize(
-        `ui.dialogs.restart.${action}.confirm_description`
-      )}${
+    title: localize(`ui.dialogs.restart.${action}.confirm_title`),
+    text: html`${localize(`ui.dialogs.restart.${action}.confirm_description`)}${
         backupProgressMessage
           ? html`<br /><br /><ha-alert>${backupProgressMessage}</ha-alert>`
           : nothing
       } <br /><br /><automation-restart-status></automation-restart-status>`,
-    confirmText: hass.localize(
+    confirmText: localize(
       `ui.dialogs.restart.${action}.confirm_action${backupState === "idle" ? "" : "_backup"}`
     ),
     destructive: true,
@@ -64,7 +69,7 @@ export async function confirmRestartAction(
 
   if (backupState !== "idle") {
     showRestartWaitDialog(element, {
-      title: hass.localize(`ui.dialogs.restart.${action}.title`),
+      title: localize(`ui.dialogs.restart.${action}.title`),
       initialBackupState: backupState,
       action: run,
     });
@@ -76,21 +81,72 @@ export async function confirmRestartAction(
 
 export function showRestartConfirmation(
   element: HTMLElement,
-  hass: ConfirmationContext & Pick<HomeAssistant, "callService">,
+  localize: LocalizeFunc,
+  connection: Connection,
+  callService: HomeAssistant["callService"],
   action: "restart" | "restart-safe-mode" = "restart"
 ) {
-  return confirmRestartAction(element, hass, action, async () => {
-    try {
-      await hass.callService(
-        "homeassistant",
-        "restart",
-        action === "restart-safe-mode" ? { safe_mode: true } : undefined
-      );
-    } catch (err: any) {
-      showAlertDialog(element, {
-        title: hass.localize(`ui.dialogs.restart.${action}.failed`),
-        text: err.message,
-      });
+  return confirmRestartAction(
+    element,
+    localize,
+    connection,
+    action,
+    async () => {
+      try {
+        await callService(
+          "homeassistant",
+          "restart",
+          action === "restart-safe-mode" ? { safe_mode: true } : undefined
+        );
+      } catch (err: any) {
+        showAlertDialog(element, {
+          title: localize(`ui.dialogs.restart.${action}.failed`),
+          text: err.message,
+        });
+      }
     }
-  });
+  );
+}
+
+export function showHostActionConfirmation(
+  element: HTMLElement,
+  localize: LocalizeFunc,
+  connection: Connection,
+  callWS: HomeAssistant["callWS"],
+  action: "reboot" | "shutdown"
+) {
+  return confirmRestartAction(
+    element,
+    localize,
+    connection,
+    action,
+    async () => {
+      showToast(element, {
+        id: HOST_ACTION_TOAST_ID,
+        message: localize(`ui.dialogs.restart.${action}.action_toast`),
+        duration: -1,
+      });
+
+      try {
+        if (action === "reboot") {
+          await rebootHost(callWS);
+        } else {
+          await shutdownHost(callWS);
+        }
+      } catch (err: any) {
+        // Ignore connection errors, these are all expected
+        if (connection.connected && !ignoreSupervisorError(err)) {
+          showToast(element, {
+            id: HOST_ACTION_TOAST_ID,
+            message: "",
+            duration: 0,
+          });
+          showAlertDialog(element, {
+            title: localize(`ui.dialogs.restart.${action}.failed`),
+            text: extractApiErrorMessage(err),
+          });
+        }
+      }
+    }
+  );
 }

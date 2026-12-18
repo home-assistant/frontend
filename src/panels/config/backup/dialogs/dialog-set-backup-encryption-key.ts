@@ -1,7 +1,9 @@
 import { mdiContentCopy, mdiDownload } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import "../../../../components/ha-button";
@@ -13,9 +15,13 @@ import {
   downloadEmergencyKit,
   generateEncryptionKey,
 } from "../../../../data/backup";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantConfig } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import type { SetBackupEncryptionKeyDialogParams } from "./show-dialog-set-backup-encryption-key";
 
@@ -25,7 +31,12 @@ type Step = (typeof STEPS)[number];
 
 @customElement("ha-dialog-set-backup-encryption-key")
 class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
 
   @state() private _open = false;
 
@@ -80,7 +91,7 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
 
     const dialogTitle =
       this._step === "key"
-        ? this.hass.localize(
+        ? this._i18n.localize(
             `ui.panel.config.backup.dialogs.set_encryption_key.key.title`
           )
         : "";
@@ -102,14 +113,14 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
                     @click=${this._submit}
                     .disabled=${!this._newEncryptionKey}
                   >
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.backup.dialogs.set_encryption_key.actions.set"
                     )}
                   </ha-button>
                 `
               : html`
                   <ha-button slot="primaryAction" @click=${this._done}>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.backup.dialogs.set_encryption_key.actions.done"
                     )}
                   </ha-button>
@@ -125,7 +136,7 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
       case "key":
         return html`
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.dialogs.set_encryption_key.new.description"
             )}
           </p>
@@ -133,18 +144,18 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
             <p>${this._newEncryptionKey}</p>
             <ha-icon-button
               .path=${mdiContentCopy}
-              .label=${this.hass.localize("ui.common.copy")}
+              .label=${this._i18n.localize("ui.common.copy")}
               @click=${this._copyKeyToClipboard}
             ></ha-icon-button>
           </div>
           <ha-row-item wrap-supporting-text>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.encryption_key.download_emergency_kit"
               )}
             </span>
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.encryption_key.download_emergency_kit_description"
               )}
             </span>
@@ -155,7 +166,7 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
               @click=${this._download}
             >
               <ha-svg-icon .path=${mdiDownload} slot="start"></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.encryption_key.download_emergency_kit_action"
               )}
             </ha-button>
@@ -169,7 +180,7 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
               alt="Casita Home Assistant logo"
             />
             <h1>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.backup.dialogs.set_encryption_key.done.title"
               )}
             </h1>
@@ -182,7 +193,7 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
   private async _copyKeyToClipboard() {
     await copyToClipboard(this._newEncryptionKey, this._copyContainer!);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._i18n.localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -190,7 +201,13 @@ class DialogSetBackupEncryptionKey extends LitElement implements HassDialog {
     if (!this._newEncryptionKey) {
       return;
     }
-    downloadEmergencyKit(this.hass, this._newEncryptionKey);
+    downloadEmergencyKit(
+      this._i18n.localize,
+      this._i18n.locale,
+      this._hassConfig.config,
+      this._hassConfig.auth.data.hassUrl,
+      this._newEncryptionKey
+    );
   }
 
   private async _submit() {

@@ -33,7 +33,6 @@ import {
   type DeviceCompositeSplits,
 } from "../../../../../data/device/device_registry";
 import type { EntityRegistryEntry } from "../../../../../data/entity/entity_registry";
-import type { HomeAssistant } from "../../../../../types";
 import {
   deviceAutomationErrorText,
   deviceErrorText,
@@ -45,8 +44,6 @@ export class HaDeviceCondition extends LitElement {
   private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
     inlineFields: ["device_id", "domain"],
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -132,7 +129,8 @@ export class HaDeviceCondition extends LitElement {
 
   private async _resolveReplacements(compositeSplits: DeviceCompositeSplits) {
     this._replacementDeviceIds = await fetchReplacementDevices(
-      { devices: this._devices, callWS: this._api.callWS },
+      this._devices,
+      this._api.callWS,
       this._entityReg,
       this.condition,
       compositeSplits,
@@ -205,7 +203,6 @@ export class HaDeviceCondition extends LitElement {
         this._capabilities?.extra_fields
           ? html`
               <ha-form
-                .hass=${this.hass}
                 .data=${this._extraFieldsData(this.condition, this._capabilities)}
                 .schema=${this._capabilities.extra_fields}
                 .disabled=${this.disabled}

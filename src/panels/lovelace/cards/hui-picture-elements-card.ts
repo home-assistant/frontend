@@ -5,7 +5,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
@@ -16,8 +15,10 @@ import type {
   ActionHandlerOptions,
   ActionHandlerResolution,
 } from "../../../data/lovelace/action_handler";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
 import type { Themes } from "../../../data/ws-themes";
-import type { HomeAssistant, HomeAssistantUI } from "../../../types";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
+import type { HomeAssistant } from "../../../types";
 import { findEntities } from "../common/find-entities";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import type { LovelaceElement, LovelaceElementConfig } from "../elements/types";
@@ -55,11 +56,43 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     return document.createElement("hui-picture-elements-card-editor");
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (hass && this._elements) {
+      const customHass = this._legacyHassStates.apply(hass);
+      for (const element of this._elements) {
+        element.hass = this._customElements.has(element) ? customHass : hass;
+      }
+    }
+    if (Boolean(oldHass) !== Boolean(hass)) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ type: Boolean }) public preview = false;
 
   @state() private _elements?: LovelaceElement[];
+
+  private _customElements = new WeakSet<LovelaceElement>();
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      for (const element of this._elements ?? []) {
+        if (this._customElements.has(element)) {
+          element.hass = hass;
+        }
+      }
+    },
+  });
 
   @query("#root") private _root?: HTMLElement;
 
@@ -109,9 +142,10 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
   private _imageEntity?: HassEntityState;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -139,6 +173,7 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     this._config = config;
     this._editorPreview.bridge = config[PICTURE_ELEMENTS_EDITOR_BRIDGE];
 
+    this._legacyHassStates.setActive(hasCustomType(config.elements));
     this._elements = config.elements.map((element) => {
       const cardElement = this._createElement(element);
       return cardElement;
@@ -150,12 +185,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
     if (!this._config) {
       return;
-    }
-
-    if (this._elements && this.hass && changedProps.has("hass")) {
-      for (const element of this._elements) {
-        element.hass = this.hass;
-      }
     }
 
     if (this._elements && changedProps.has("preview")) {
@@ -322,7 +351,6 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
           @touchend=${this._editorPreview.blockTouch}
         >
           <hui-image
-            .hass=${this.hass}
             .image=${image}
             .stateImage=${this._config.state_image}
             .stateFilter=${this._config.state_filter}
@@ -386,8 +414,14 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
     elementConfig: LovelaceElementConfig
   ): LovelaceElement {
     const element = createStyledHuiElement(elementConfig) as LovelaceCard;
+    const custom = hasCustomType([elementConfig]);
+    if (custom) {
+      this._customElements.add(element);
+    }
     if (this.hass) {
-      element.hass = this.hass;
+      element.hass = custom
+        ? this._legacyHassStates.apply(this.hass)
+        : this.hass;
     }
     element.preview = this.preview;
     element.addEventListener(

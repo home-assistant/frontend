@@ -15,15 +15,12 @@ import type { HaInput } from "../../../../../components/input/ha-input";
 import type { ServiceAction } from "../../../../../data/script";
 import { serviceActionStruct } from "../../../../../data/script";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../../types";
 import { errorMessage, targetErrorText } from "../../automation-errors";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
 import type { ActionElement } from "../ha-automation-action-row";
 
 @customElement("ha-automation-action-service")
 export class HaServiceAction extends LitElement implements ActionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
@@ -107,7 +104,6 @@ export class HaServiceAction extends LitElement implements ActionElement {
     return html`
       <ha-service-control
         .narrow=${this.narrow}
-        .hass=${this.hass}
         .value=${this._action}
         .disabled=${this.disabled}
         .hidePicker=${!!this._action.metadata}

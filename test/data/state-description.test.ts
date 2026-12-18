@@ -16,9 +16,10 @@ import {
   TimeFormat,
   TimeZone,
 } from "../../src/data/translation";
+import type { DelayAction } from "../../src/data/script";
 import { describeAction } from "../../src/data/script_i18n";
 import en from "../../src/translations/en.json";
-import type { HomeAssistant } from "../../src/types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../src/types";
 
 type TranslationNode = string | { [key: string]: TranslationNode };
 
@@ -59,14 +60,35 @@ const hass = {
     },
   },
   entities: {},
-  formatEntityState: (_stateObj, state?: string) => state ?? "",
 } as unknown as HomeAssistant;
 
+const formatters = {
+  formatEntityState: (_stateObj, state?: string) => state ?? "",
+} as HomeAssistantFormatters;
+
 const describeRowTrigger = (trigger: Trigger) =>
-  describeTrigger(trigger, hass, []);
+  describeTrigger(
+    trigger,
+    [],
+    hass.localize,
+    hass.locale,
+    hass.config,
+    hass.states,
+    hass.entities,
+    formatters
+  );
 
 const describeRowCondition = (condition: Condition) =>
-  describeCondition(condition, hass, []);
+  describeCondition(
+    condition,
+    [],
+    hass.localize,
+    hass.locale,
+    hass.config,
+    hass.states,
+    hass.entities,
+    formatters
+  );
 
 describe("describing state triggers and conditions", () => {
   const trigger: Trigger = {
@@ -178,14 +200,121 @@ describe("standalone trigger-condition descriptions", () => {
       condition: "trigger",
       id: ["motion", "timer"],
     };
-    expect(describeCondition(condition, hass, [])).toBe("If triggered by");
-    expect(describeAction(hass, [], condition)).toBe("Test: If triggered by");
-    const aliased = { ...condition, alias: "Custom label" };
-    expect(describeCondition(aliased, hass, [])).toBe("Custom label");
-    expect(describeAction(hass, [], aliased)).toBe("Custom label");
     expect(
-      describeAction(hass, [], aliased, undefined, { ignoreAlias: true })
+      describeCondition(
+        condition,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
+      )
+    ).toBe("If triggered by");
+    expect(
+      describeAction(
+        condition,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
     ).toBe("Test: If triggered by");
+    const aliased = { ...condition, alias: "Custom label" };
+    expect(
+      describeCondition(
+        aliased,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        formatters
+      )
+    ).toBe("Custom label");
+    expect(
+      describeAction(
+        aliased,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe("Custom label");
+    expect(
+      describeAction(
+        aliased,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters,
+        undefined,
+        { ignoreAlias: true }
+      )
+    ).toBe("Test: If triggered by");
+  });
+});
+
+describe("describing durations given as text", () => {
+  // Home Assistant reads two parts as hours and minutes, so "0:05" is 5 minutes
+  it.each([
+    ["0:05", "5:00"],
+    ["00:00:30", "30 seconds"],
+    // Text that is not a duration is shown as it is
+    ["oops", "oops"],
+    ["01:bad:00", "01:bad:00"],
+  ])("describes %s as %s", (text, duration) => {
+    expect(
+      describeRowTrigger({
+        trigger: "state",
+        entity_id: "light.kitchen",
+        to: "on",
+        for: text,
+      })
+    ).toBe(`State changed to on for ${duration}`);
+    expect(
+      describeAction(
+        { delay: text },
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe(`Delay for ${duration}`);
+  });
+
+  it("describes a zero delay given as text as it is", () => {
+    expect(
+      describeAction(
+        { delay: "00:00:00" },
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe("Delay for 00:00:00");
   });
 });
 
@@ -202,9 +331,19 @@ describe("describing durations given in seconds", () => {
         for: seconds,
       })
     ).toBe(`State changed to on for ${duration}`);
-    expect(describeAction(hass, [], { delay: seconds })).toBe(
-      `Delay for ${duration}`
-    );
+    expect(
+      describeAction(
+        { delay: seconds },
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe(`Delay for ${duration}`);
   });
 
   // Home Assistant also takes a number of seconds for a time offset
@@ -215,5 +354,27 @@ describe("describing durations given in seconds", () => {
         at: { entity_id: "sensor.alarm", offset: -300 },
       } as unknown as Trigger)
     ).toContain("offset by -5:00");
+  });
+});
+
+describe("describing delays", () => {
+  // Home Assistant also takes a template for each unit of a delay
+  it.each([
+    [{ minutes: "{{ states('input_number.delay') | int }}" }],
+    [{ hours: 1, minutes: "{{ states('input_number.delay') | int }}" }],
+  ])("describes a delay of %o as based on a template", (delay) => {
+    expect(
+      describeAction(
+        { delay } as unknown as DelayAction,
+        [],
+        hass.localize,
+        hass.locale,
+        hass.config,
+        hass.states,
+        hass.entities,
+        hass.services,
+        formatters
+      )
+    ).toBe("Delay based on a template");
   });
 });

@@ -91,6 +91,7 @@ Built on `ReactiveElement`, not `LitElement`. Draws entities, zones, history pat
 - `integration.1` Gets states, config, UI, localisation, formatters and the connection from context, not from `hass`.
 - `integration.2` Only maps that draw entities ask for the entity registry.
 - `integration.3` Map card label modes are defined here.
+- `integration.4` Redraws only when one of its entities, or a zone that one of its people or trackers is in, changes.
 
 ### Ruled out
 

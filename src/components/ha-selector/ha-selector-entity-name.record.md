@@ -5,7 +5,7 @@ code:
   - src/components/ha-selector/ha-selector-entity-name.ts
 figma: "[open]"
 related:
-  - src/components/entity/ha-entity-name-picker.record.md
+  - src/components/entity/ha-entity-content-picker.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -27,7 +27,7 @@ editors: []
 
 `[review]`
 
-Wraps `ha-entity-name-picker`.
+Wraps `ha-entity-content-picker`, limited to names and custom text.
 
 ### Out of scope
 
@@ -54,7 +54,9 @@ Wraps `ha-entity-name-picker`.
 **Behaviour** `[review]`
 
 - `behaviour.1` The entity comes from the selector, else from the context.
-- `behaviour.2` Custom names are allowed unless the selector turns them off.
+- `behaviour.2` Custom text is allowed unless the selector turns it off.
+- `behaviour.3` Without a value, the default name of the entity shows.
+- `behaviour.4` The value keeps the name format: a text for a single custom text, a single name for one part, a list otherwise, and an empty text when everything is removed.
 
 **Content**
 
@@ -80,7 +82,7 @@ Wraps `ha-entity-name-picker`.
 
 `[review]`
 
-A `LitElement` that renders `ha-entity-name-picker` and passes the selector inputs to it. No custom properties of its own.
+A `LitElement` that renders `ha-entity-content-picker` and converts the value between the name format and the content format. No custom properties of its own.
 
 ## 4. Usage
 

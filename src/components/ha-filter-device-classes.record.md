@@ -81,7 +81,7 @@ Extends `ha-filter-states`. See its record. Only the differences from the parent
 
 `[review]`
 
-Extends `HaFilterStates` and only sets its options.
+Extends `HaFilterStates` and only sets its options, so it renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

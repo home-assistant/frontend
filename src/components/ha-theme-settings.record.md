@@ -67,7 +67,7 @@ A `LitElement` list of theme settings: theme, light or dark mode and custom colo
 **Content** `[review]`
 
 - `content.1` Labels can be passed in.
-- `content.2` Mismatch: when labels are not passed in, the row labels, mode options and reset button fall back to hard-coded English text.
+- `content.2` When labels are not passed in, the row labels, mode options and reset button fall back to hard-coded English text. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -97,8 +97,9 @@ A `LitElement` that renders `ha-list-base` rows with `ha-theme-picker`, `ha-radi
 
 ## 5. Decision log
 
-| Date          | Decision                                                                | Reason                                                       | By           |
-| ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------ | ------------ |
-| before record | With "use default theme" the mode stays editable                        | The mode then picks the default light or dark theme          | code comment |
-| before record | The mode shows no value for a theme that supports neither mode          | Its colours are fixed, so neither light nor dark is accurate | code comment |
-| before record | A theme that only sets the palette uses its base step as primary colour | That is the colour such a theme sets                         | code comment |
+| Date          | Decision                                                                | Reason                                                                                                                                                                                                                          | By           |
+| ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | With "use default theme" the mode stays editable                        | The mode then picks the default light or dark theme                                                                                                                                                                             | code comment |
+| before record | The mode shows no value for a theme that supports neither mode          | Its colours are fixed, so neither light nor dark is accurate                                                                                                                                                                    | code comment |
+| before record | A theme that only sets the palette uses its base step as primary colour | That is the colour such a theme sets                                                                                                                                                                                            | code comment |
+| 2026-12-16    | English fallback when a translation is missing, on purpose              | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |

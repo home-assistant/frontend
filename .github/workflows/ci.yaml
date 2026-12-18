@@ -50,7 +50,7 @@ jobs:
         run: pnpm dedupe --check
       - name: Build resources
         id: build_resources
-        run: ./node_modules/.bin/gulp gen-icons-json build-translations build-locale-data gather-gallery-pages
+        run: ./node_modules/.bin/gulp gen-icons-json gen-integration-collections build-translations build-locale-data gather-gallery-pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Setup lint cache
@@ -93,7 +93,7 @@ jobs:
         with:
           node-modules-cache: true
       - name: Build resources
-        run: ./node_modules/.bin/gulp gen-icons-json build-translations build-locale-data
+        run: ./node_modules/.bin/gulp gen-icons-json gen-integration-collections build-translations build-locale-data
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Run Tests

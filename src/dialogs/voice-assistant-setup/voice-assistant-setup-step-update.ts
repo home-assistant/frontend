@@ -1,9 +1,18 @@
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-spinner";
 import "../../components/progress/ha-progress-ring";
+import { apiContext } from "../../data/context";
 import { ON, UNAVAILABLE } from "../../data/entity/entity";
 import {
   updateCanInstall,
@@ -11,20 +20,26 @@ import {
   updateIsInstalling,
   updateUsesProgress,
 } from "../../data/update";
-import type { HomeAssistant } from "../../types";
 import { AssistantSetupStyles } from "./styles";
 
 @customElement("ha-voice-assistant-setup-step-update")
 export class HaVoiceAssistantSetupStepUpdate extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public updateEntityId?: string;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["updateEntityId"] })
+  private _updateEntity?: HassEntityState;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   private _updated = false;
 
   private _refreshTimeout?: number;
 
-  protected override willUpdate(changedProperties: PropertyValues<this>): void {
+  protected override willUpdate(changedProperties: PropertyValues): void {
     super.willUpdate(changedProperties);
 
     if (!this.updateEntityId) {
@@ -32,20 +47,17 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
       return;
     }
 
-    if (changedProperties.has("hass") && this.updateEntityId) {
-      const oldHass = changedProperties.get("hass") as this["hass"] | undefined;
-      if (oldHass) {
-        const oldState = oldHass.states[this.updateEntityId];
-        const newState = this.hass.states[this.updateEntityId];
-        if (
-          (oldState?.state === UNAVAILABLE &&
-            newState?.state !== UNAVAILABLE) ||
-          (oldState?.state !== ON && newState?.state === ON)
-        ) {
-          // Device is rebooted, let's move on
-          this._tryUpdate(false);
-          return;
-        }
+    if (this.hasUpdated && changedProperties.has("_updateEntity")) {
+      const oldState = changedProperties.get("_updateEntity") as
+        HassEntityState | undefined;
+      const newState = this._updateEntity;
+      if (
+        (oldState?.state === UNAVAILABLE && newState?.state !== UNAVAILABLE) ||
+        (oldState?.state !== ON && newState?.state === ON)
+      ) {
+        // Device is rebooted, let's move on
+        this._tryUpdate(false);
+        return;
       }
     }
 
@@ -55,12 +67,11 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
   }
 
   protected override render() {
-    if (!this.updateEntityId || !(this.updateEntityId in this.hass.states)) {
+    if (!this.updateEntityId || !this._updateEntity) {
       return nothing;
     }
 
-    const stateObj = this.hass.states[this.updateEntityId] as
-      UpdateEntity | undefined;
+    const stateObj = this._updateEntity as UpdateEntity;
 
     const progressIsNumeric = stateObj && updateUsesProgress(stateObj);
 
@@ -73,16 +84,16 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
         ${
           stateObj &&
           (stateObj.state === "unavailable" || updateIsInstalling(stateObj))
-            ? this.hass.localize(
+            ? this._localize(
                 "ui.panel.config.voice_assistants.satellite_wizard.update.title"
               )
-            : this.hass.localize(
+            : this._localize(
                 "ui.panel.config.voice_assistants.satellite_wizard.update.checking"
               )
         }
       </h1>
       <p class="secondary">
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.voice_assistants.satellite_wizard.update.secondary"
         )}
       </p>
@@ -112,22 +123,21 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
     if (!this.updateEntityId) {
       return;
     }
-    const updateEntity = this.hass.states[this.updateEntityId] as
-      UpdateEntity | undefined;
+    const updateEntity = this._updateEntity as UpdateEntity | undefined;
     if (
       updateEntity &&
-      this.hass.states[updateEntity.entity_id].state === ON &&
+      updateEntity.state === ON &&
       updateCanInstall(updateEntity)
     ) {
       this._updated = true;
-      await this.hass.callService(
+      await this._api.callService(
         "update",
         "install",
         {},
         { entity_id: updateEntity.entity_id }
       );
     } else if (refreshUpdate) {
-      await this.hass.callService(
+      await this._api.callService(
         "homeassistant",
         "update_entity",
         {},

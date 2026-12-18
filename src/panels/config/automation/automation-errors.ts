@@ -200,6 +200,8 @@ const BLOCK_KEYS = new Set([
   "or",
   "not",
   "wait_for_trigger",
+  "on_complete",
+  "on_timeout",
 ]);
 
 /**

@@ -1,13 +1,26 @@
+import type { ContextType } from "@lit/context";
 import { startOfYesterday, subHours } from "date-fns";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { createSearchParam } from "../../common/url/search-params";
+import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/chart/state-history-charts";
 import "../../components/chart/statistics-chart";
 import "../../components/ha-alert";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  entitiesContext,
+  formattersContext,
+  internationalizationContext,
+  statesContext,
+} from "../../data/context";
 import type { HistoryResult } from "../../data/history";
 import {
   computeHistory,
@@ -20,7 +33,6 @@ import type {
 } from "../../data/recorder";
 import { fetchStatistics, getStatisticMetadata } from "../../data/recorder";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 
 declare global {
   interface HASSDomEvents {
@@ -32,9 +44,34 @@ const statTypes: StatisticsTypes = ["state", "min", "mean", "max"];
 
 @customElement("ha-more-info-history")
 export class MoreInfoHistory extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entityId!: string;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _hassConfig?: HassConfig;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: ContextType<typeof entitiesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: ContextType<typeof formattersContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection?: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: ContextType<typeof apiContext>;
 
   @state() private _stateHistory?: HistoryResult;
 
@@ -58,16 +95,16 @@ export class MoreInfoHistory extends LitElement {
     }
 
     return html`${
-      isComponentLoaded(this.hass.config, "history")
+      this._hassConfig && isComponentLoaded(this._hassConfig, "history")
         ? html`<div class="header">
               <div>
                 <h2>
-                  ${this.hass.localize("ui.dialogs.more_info_control.history")}
+                  ${this._i18n.localize("ui.dialogs.more_info_control.history")}
                 </h2>
                 ${
                   this._statistics
                     ? html`<div class="header-secondary">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.dialogs.more_info_control.aggregate"
                         )}
                       </div>`
@@ -78,7 +115,7 @@ export class MoreInfoHistory extends LitElement {
                 __DEMO__
                   ? nothing
                   : html`<a href=${this._showMoreHref}
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.dialogs.more_info_control.show_more"
                       )}</a
                     >`
@@ -87,7 +124,7 @@ export class MoreInfoHistory extends LitElement {
             ${
               this._error
                 ? html`<ha-alert alert-type="error">
-                    ${this.hass.localize("ui.components.history_charts.error")}:
+                    ${this._i18n.localize("ui.components.history_charts.error")}:
                     ${this._error.message || this._error.code}
                   </ha-alert>`
                 : this._statistics
@@ -112,7 +149,7 @@ export class MoreInfoHistory extends LitElement {
     }`;
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>): void {
+  protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
     if (changedProps.has("entityId")) {
@@ -133,17 +170,15 @@ export class MoreInfoHistory extends LitElement {
 
       this._getStateHistory();
     } else if (
-      changedProps.has("hass") &&
+      changedProps.has("_hassConfig") &&
       this.entityId &&
       !this._subscribed &&
       !this._error
     ) {
       // Retry when components become available after backend restart
-      const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-      if (
-        oldHass &&
-        oldHass.config.components !== this.hass.config.components
-      ) {
+      const oldConfig = changedProps.get("_hassConfig") as
+        HassConfig | undefined;
+      if (oldConfig?.components !== this._hassConfig?.components) {
         this._getStateHistory();
       }
     }
@@ -191,7 +226,7 @@ export class MoreInfoHistory extends LitElement {
 
   private async _getStatisticsMetaData(statisticIds: string[] | undefined) {
     const statsMetadataArray = await getStatisticMetadata(
-      this.hass.callWS,
+      this._api!.callWS,
       statisticIds
     );
     const statisticsMetaData = {};
@@ -207,7 +242,7 @@ export class MoreInfoHistory extends LitElement {
     // faster.
     const _metadata = this._getStatisticsMetaData([this.entityId]);
     const _statistics = fetchStatistics(
-      this.hass!.callWS,
+      this._api!.callWS,
       subHours(new Date(), 24),
       undefined,
       [this.entityId],
@@ -226,11 +261,14 @@ export class MoreInfoHistory extends LitElement {
   }
 
   private async _getStateHistory(): Promise<void> {
+    if (!this._hassConfig) {
+      return;
+    }
     if (
-      isComponentLoaded(this.hass.config, "recorder") &&
+      isComponentLoaded(this._hassConfig, "recorder") &&
       computeDomain(this.entityId) === "sensor"
     ) {
-      const stateObj = this.hass.states[this.entityId];
+      const stateObj = this._states?.[this.entityId];
       // If there is no state class, the integration providing the entity
       // has not opted into statistics so there is no need to check as it
       // requires another round-trip to the server.
@@ -244,7 +282,7 @@ export class MoreInfoHistory extends LitElement {
       }
     }
 
-    if (!isComponentLoaded(this.hass.config, "history")) {
+    if (!isComponentLoaded(this._hassConfig, "history")) {
       return;
     }
     if (this._subscribed) {
@@ -252,18 +290,24 @@ export class MoreInfoHistory extends LitElement {
     }
 
     this._subscribed = subscribeHistoryStatesTimeWindow(
-      this.hass!.connection,
-      () => this.hass!.states,
+      this._connection!.connection,
+      () => this._states ?? {},
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload
           return;
         }
+        const i18n = this._i18n;
         this._stateHistory = computeHistory(
-          this.hass!,
+          this._states ?? {},
+          this._entities ?? {},
+          this._hassConfig!,
+          i18n.locale,
+          i18n.localize,
+          this._formatters!.formatEntityName,
+          computeRTL(i18n.language, i18n.translationMetadata.translations),
           combinedHistory,
-          [this.entityId],
-          this.hass!.localize
+          [this.entityId]
         );
       },
       24,

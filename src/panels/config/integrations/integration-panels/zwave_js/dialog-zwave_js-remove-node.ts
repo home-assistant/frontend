@@ -1,8 +1,11 @@
 import { mdiClose } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -13,16 +16,22 @@ import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-base";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import {
+  apiContext,
+  connectionContext,
+  devicesContext,
+} from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import {
   fetchZwaveNodeMetadata,
   fetchZwaveNodeStatus,
   NodeStatus,
   removeFailedZwaveNode,
+  stopZwaveExclusion,
 } from "../../../../../data/zwave_js";
 import type { ZwaveJSNodeMetadata } from "../../../../../data/zwave_js";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZWaveJSRemoveNodeDialogParams } from "./show-dialog-zwave_js-remove-node";
 
 const EXCLUSION_TIMEOUT_SECONDS = 120;
@@ -35,13 +44,35 @@ export interface ZWaveJSRemovedNode {
 
 @customElement("dialog-zwave_js-remove-node")
 class DialogZWaveJSRemoveNode extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entryId?: string;
 
   @state() private _deviceId?: string;
 
+  @state()
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: DialogZWaveJSRemoveNode, devices) {
+      return this._deviceId ? devices?.[this._deviceId] : undefined;
+    },
+    watch: ["_deviceId"],
+  })
   private _device?: DeviceRegistryEntry;
+
+  private _pendingStart?: { skipConfirmation?: boolean };
 
   @state() private _step:
     | "start"
@@ -72,22 +103,38 @@ class DialogZWaveJSRemoveNode extends LitElement {
     this._unsubscribe();
   }
 
-  public async showDialog(
-    params: ZWaveJSRemoveNodeDialogParams
-  ): Promise<void> {
+  public showDialog(params: ZWaveJSRemoveNodeDialogParams): void {
     this._entryId = params.entryId;
     this._deviceId = params.deviceId;
     this._onClose = params.onClose;
     this._metadata = undefined;
+    this._pendingStart = { skipConfirmation: params.skipConfirmation };
     this._open = true;
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (this._pendingStart && this._connection) {
+      const { skipConfirmation } = this._pendingStart;
+      this._pendingStart = undefined;
+      this._start(skipConfirmation);
+    }
+  }
+
+  private async _start(skipConfirmation?: boolean): Promise<void> {
     if (this._deviceId) {
-      const nodeStatus = await fetchZwaveNodeStatus(this.hass, this._deviceId!);
-      this._device = this.hass.devices[this._deviceId];
+      const requestedDeviceId = this._deviceId;
+      const nodeStatus = await fetchZwaveNodeStatus(
+        this._api.callWS,
+        requestedDeviceId
+      );
+      if (this._deviceId !== requestedDeviceId) {
+        return;
+      }
       this._step =
         nodeStatus.status === NodeStatus.Dead ? "start_removal" : "start";
       if (nodeStatus.status !== NodeStatus.Dead) {
-        const requestedDeviceId = this._deviceId;
-        fetchZwaveNodeMetadata(this.hass, requestedDeviceId).then(
+        fetchZwaveNodeMetadata(this._api.callWS, requestedDeviceId).then(
           (metadata) => {
             if (this._deviceId === requestedDeviceId) {
               this._metadata = metadata;
@@ -98,7 +145,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
           }
         );
       }
-    } else if (params.skipConfirmation) {
+    } else if (skipConfirmation) {
       this._startExclusion();
     } else {
       this._step = "start_exclusion";
@@ -110,7 +157,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
       return nothing;
     }
 
-    const dialogTitle = this.hass.localize(
+    const dialogTitle = this._localize(
       this._deviceId
         ? "ui.panel.config.zwave_js.remove_node.title"
         : "ui.panel.config.zwave_js.common.remove_node"
@@ -127,7 +174,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
           slot="headerNavigationIcon"
           .path=${mdiClose}
           @click=${this.closeDialog}
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._localize("ui.common.close")}
         ></ha-icon-button>
         <div class="content">${this._renderStepContent()}</div>
         ${
@@ -145,13 +192,11 @@ class DialogZWaveJSRemoveNode extends LitElement {
     if (this._step === "start") {
       return html`
         <p>
-          ${this.hass.localize(
-            "ui.panel.config.zwave_js.remove_node.introduction"
-          )}
+          ${this._localize("ui.panel.config.zwave_js.remove_node.introduction")}
         </p>
         <ha-list-base class="menu-options">
           <ha-list-item-button
-            .headline=${this.hass.localize(
+            .headline=${this._localize(
               "ui.panel.config.zwave_js.remove_node.menu_exclude_device"
             )}
             @click=${this._startExclusion}
@@ -159,7 +204,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
             <ha-icon-next slot="end"></ha-icon-next>
           </ha-list-item-button>
           <ha-list-item-button
-            .headline=${this.hass.localize(
+            .headline=${this._localize(
               "ui.panel.config.zwave_js.remove_node.menu_remove_device"
             )}
             @click=${this._startRemoval}
@@ -173,7 +218,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
     if (this._step === "start_removal") {
       return html`
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.zwave_js.remove_node.failed_node_intro",
             { name: this._device!.name_by_user || this._device!.name }
           )}
@@ -184,7 +229,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
     if (this._step === "start_exclusion") {
       return html`
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.zwave_js.remove_node.exclusion_intro"
           )}
         </p>
@@ -198,11 +243,11 @@ class DialogZWaveJSRemoveNode extends LitElement {
         <div>
           <p>
             <b
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.zwave_js.remove_node.ready_to_remove"
               )}</b
             >
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.zwave_js.remove_node.trigger_device_exclusion"
             )}
           </p>
@@ -210,7 +255,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
             exclusion
               ? html`<ha-markdown breaks .content=${exclusion}></ha-markdown>`
               : html`<p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.remove_node.follow_device_instructions"
                   )}
                 </p>`
@@ -224,7 +269,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
         <ha-spinner></ha-spinner>
         <div>
           <p>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.zwave_js.remove_node.removing_device"
             )}
           </p>
@@ -234,7 +279,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
 
     if (this._step === "finished") {
       return html`<p>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.zwave_js.remove_node.exclusion_finished",
           { id: html`<b>${this._node!.node_id}</b>` }
         )}
@@ -244,7 +289,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
     // failed
     return html`
       <p>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.zwave_js.remove_node.exclusion_failed"
         )}
       </p>
@@ -268,14 +313,14 @@ class DialogZWaveJSRemoveNode extends LitElement {
           slot="secondaryAction"
           @click=${this.closeDialog}
         >
-          ${this.hass.localize("ui.common.cancel")}
+          ${this._localize("ui.common.cancel")}
         </ha-button>
         <ha-button
           slot="primaryAction"
           @click=${this._startRemoval}
           destructive
         >
-          ${this.hass.localize("ui.common.remove")}
+          ${this._localize("ui.common.remove")}
         </ha-button>
       `;
     }
@@ -287,14 +332,14 @@ class DialogZWaveJSRemoveNode extends LitElement {
           slot="secondaryAction"
           @click=${this.closeDialog}
         >
-          ${this.hass.localize("ui.common.cancel")}
+          ${this._localize("ui.common.cancel")}
         </ha-button>
         <ha-button
           slot="primaryAction"
           @click=${this._startExclusion}
           destructive
         >
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.zwave_js.remove_node.start_exclusion"
           )}
         </ha-button>
@@ -303,7 +348,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
 
     return html`
       <ha-button slot="primaryAction" @click=${this.closeDialog}>
-        ${this.hass.localize(
+        ${this._localize(
           this._step === "exclusion"
             ? "ui.panel.config.zwave_js.remove_node.cancel_exclusion"
             : "ui.common.close"
@@ -313,16 +358,14 @@ class DialogZWaveJSRemoveNode extends LitElement {
   }
 
   private _startExclusion() {
-    this._subscribed = this.hass.connection
-      .subscribeMessage(this._handleMessage, {
-        type: "zwave_js/remove_node",
-        entry_id: this._entryId,
-      })
-      .catch((err) => {
-        this._step = "failed";
-        this._error = err.message;
-        return undefined;
-      });
+    this._subscribed = this._connection!.subscribeMessage(this._handleMessage, {
+      type: "zwave_js/remove_node",
+      entry_id: this._entryId,
+    }).catch((err) => {
+      this._step = "failed";
+      this._error = err.message;
+      return undefined;
+    });
     this._step = "exclusion";
     this._removeNodeTimeoutHandle = window.setTimeout(() => {
       this._unsubscribe();
@@ -332,7 +375,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
 
   private _startRemoval() {
     this._subscribed = removeFailedZwaveNode(
-      this.hass,
+      this._connection!,
       this._deviceId!,
       this._handleMessage
     ).catch((err) => {
@@ -360,10 +403,7 @@ class DialogZWaveJSRemoveNode extends LitElement {
 
   private _stopExclusion(): void {
     try {
-      this.hass.callWS({
-        type: "zwave_js/stop_exclusion",
-        entry_id: this._entryId,
-      });
+      stopZwaveExclusion(this._api.callWS, this._entryId!);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error(err);
@@ -393,7 +433,9 @@ class DialogZWaveJSRemoveNode extends LitElement {
 
   public handleDialogClosed(): void {
     this._unsubscribe();
+    this._pendingStart = undefined;
     this._entryId = undefined;
+    this._deviceId = undefined;
     this._metadata = undefined;
     this._step = "start";
     this._open = false;
