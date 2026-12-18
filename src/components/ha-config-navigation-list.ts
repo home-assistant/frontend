@@ -33,9 +33,14 @@ class HaConfigNavigationList extends LitElement {
           const externalApp = page.path.endsWith("#external-app-configuration");
           const description = this.hasSecondary ? page.description : undefined;
           // Android System WebView 83 keeps the accessible name a <button> had
-          // when it was created, so recreate the row when its text changes
+          // when it was created, so recreate the button row when its text
+          // changes. Link rows are not affected, and recreating a focused row
+          // loses keyboard focus.
+          const key = externalApp
+            ? `${page.path}|${page.name}|${description}`
+            : page.path;
           return keyed(
-            `${page.path}|${page.name}|${description}`,
+            key,
             html`
               <ha-list-item-button
                 .href=${externalApp ? undefined : page.path}
