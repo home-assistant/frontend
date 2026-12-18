@@ -15,6 +15,7 @@ import { consume } from "../common/decorators/consume";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext } from "../data/context";
+import "./ha-resize-handle";
 import type { HaResizeHandle, HaResizeMenuItem } from "./ha-resize-handle";
 
 const SPLIT_KEY_STEP = 1;
