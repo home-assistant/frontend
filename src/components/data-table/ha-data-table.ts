@@ -55,12 +55,8 @@ import "../ha-alert";
 import "../ha-button";
 import "../ha-checkbox";
 import type { HaCheckbox } from "../ha-checkbox";
-import "../ha-dropdown-item";
-import {
-  animateResize,
-  type HaResizeHandle,
-  type HaResizeMenuItem,
-} from "../ha-resize-handle";
+import "../ha-resize-handle";
+import type { HaResizeHandle, HaResizeMenuItem } from "../ha-resize-handle";
 import "../skeleton/ha-skeleton-icon";
 import "../skeleton/ha-skeleton-text";
 import { skeletonOr } from "../skeleton/skeleton-arrival";
@@ -317,14 +313,6 @@ export class HaDataTable extends LitElement {
   // The column being dragged and its width when the drag began
   private _dragStart?: { key: string; width: number };
 
-  // In-flight menu/keyboard width animation
-  private _resizeAnim?: {
-    key: string;
-    target: number;
-    from: number;
-    cancel: () => void;
-  };
-
   @query(".resize-guide") private _guide?: HTMLElement;
 
   @queryAll(".mdc-data-table__header-cell")
@@ -458,7 +446,6 @@ export class HaDataTable extends LitElement {
     super.disconnectedCallback();
     this._resizeObserver.disconnect();
     document.fonts?.removeEventListener("loadingdone", this._measureHeadings);
-    this._cancelResizeAnimation();
     // The handles drop their drags when taken out, without ending them, so
     // a drag going on ends here unsaved
     this._dragStart = undefined;
@@ -526,7 +513,6 @@ export class HaDataTable extends LitElement {
       (properties.has("narrow") || properties.has("resizableColumns")) &&
       !this._resizable
     ) {
-      this._cancelResizeAnimation();
       this._dragStart = undefined;
       this._liveWidth = undefined;
       this._guideKey = undefined;
@@ -1113,6 +1099,13 @@ export class HaDataTable extends LitElement {
           localize?.("ui.components.data-table.resize.reset") || "Reset width",
         iconPath: mdiRestore,
       },
+      {
+        action: "reset_all",
+        label:
+          localize?.("ui.components.data-table.resize.reset_all") ||
+          "Reset all widths",
+        iconPath: mdiTableRefresh,
+      },
     ]
   );
 
@@ -1152,15 +1145,7 @@ export class HaDataTable extends LitElement {
       @resize-action=${this._handleResizeAction}
       @resize-cancel=${this._hideGuide}
       @focusout=${this._hideGuide}
-    >
-      <ha-dropdown-item slot="menu-bottom" value="reset_all">
-        <ha-svg-icon slot="icon" .path=${mdiTableRefresh}></ha-svg-icon>
-        ${
-          this._i18n?.localize?.("ui.components.data-table.resize.reset_all") ||
-          "Reset all widths"
-        }
-      </ha-dropdown-item>
-    </ha-resize-handle>`;
+    ></ha-resize-handle>`;
   }
 
   // Group headers are keyed by their group, so they keep their actions' state
@@ -1934,7 +1919,6 @@ export class HaDataTable extends LitElement {
 
   /** Clears every width someone set, and fires `column-widths-changed`. */
   public resetColumnWidths() {
-    this._cancelResizeAnimation();
     // A drag going on, such as with another finger, ends without saving
     this._dragStart = undefined;
     this._liveWidth = undefined;
@@ -1991,59 +1975,6 @@ export class HaDataTable extends LitElement {
     return Math.ceil(widest);
   }
 
-  private _cancelResizeAnimation(commit = false) {
-    const anim = this._resizeAnim;
-    if (!anim) {
-      return;
-    }
-    anim.cancel();
-    this._resizeAnim = undefined;
-    this._liveWidth = undefined;
-    if (commit) {
-      this._setColumnWidth(anim.key, anim.target, anim.from);
-    }
-  }
-
-  private _animateColumnWidth(key: string, width: number, from: number) {
-    // The live width belongs to a drag while one is going, so a change made
-    // meanwhile, such as from another column's menu, lands at once
-    if (this._dragStart) {
-      this._setColumnWidth(key, width, from);
-      return;
-    }
-    if (this._resizeAnim && this._resizeAnim.key !== key) {
-      this._cancelResizeAnimation(true);
-    }
-    const target = this._clampWidth(key, width, from);
-    const startWidth = this._drawnWidth(key);
-    this._cancelResizeAnimation();
-
-    const reposition = () =>
-      this._headerCell(key)
-        ?.querySelector<HaResizeHandle>(".resize-handle")
-        ?.repositionMenu();
-
-    const cancel = animateResize({
-      from: startWidth,
-      to: target,
-      epsilon: 1,
-      onFrame: (value) => {
-        this._liveWidth = { key, width: Math.round(value) };
-        this.updateComplete.then(reposition);
-      },
-      onDone: (value) => {
-        this._resizeAnim = undefined;
-        this._liveWidth = undefined;
-        this._setColumnWidth(key, value, from);
-        this.updateComplete.then(reposition);
-      },
-    });
-
-    if (cancel) {
-      this._resizeAnim = { key, target, from, cancel };
-    }
-  }
-
   // One column drags at a time: another finger on another handle is ignored
   private _handleResizeStart(
     ev: HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
@@ -2051,7 +1982,6 @@ export class HaDataTable extends LitElement {
     if (this._dragStart) {
       return;
     }
-    this._cancelResizeAnimation(true);
     const key = ev.currentTarget.columnId;
     this._dragStart = { key, width: this._drawnWidth(key) };
   }
@@ -2100,12 +2030,9 @@ export class HaDataTable extends LitElement {
     const step =
       (ev.detail.large ? RESIZE_BIG_STEP : RESIZE_STEP) *
       ev.detail.inlineDirection;
-    const base =
-      this._resizeAnim?.key === key
-        ? this._resizeAnim.target
-        : this._drawnWidth(key);
-    const from = this._resizeAnim?.key === key ? this._resizeAnim.from : base;
-    this._animateColumnWidth(key, base + step, from);
+
+    const drawn = this._drawnWidth(key);
+    this._setColumnWidth(key, drawn + step, drawn);
     this._guideKey = key;
   }
 
@@ -2114,15 +2041,13 @@ export class HaDataTable extends LitElement {
       HASSDomCurrentTargetEvent<HaResizeHandle & { columnId: string }>
   ) {
     const key = ev.currentTarget.columnId;
-    const from =
-      this._resizeAnim?.key === key
-        ? this._resizeAnim.from
-        : this._drawnWidth(key);
+    const from = this._drawnWidth(key);
     const target =
       ev.detail.edge === "start"
         ? (this._headingMins[key] ?? 0)
         : Math.max(RESIZE_MAX_WIDTH, from);
-    this._animateColumnWidth(key, target, from);
+
+    this._setColumnWidth(key, target, from);
     this._guideKey = key;
   }
 
@@ -2134,12 +2059,8 @@ export class HaDataTable extends LitElement {
     const { action } = ev.detail;
     if (action === "wider" || action === "narrower") {
       const step = action === "wider" ? RESIZE_MENU_STEP : -RESIZE_MENU_STEP;
-      const base =
-        this._resizeAnim?.key === key
-          ? this._resizeAnim.target
-          : this._drawnWidth(key);
-      const from = this._resizeAnim?.key === key ? this._resizeAnim.from : base;
-      this._animateColumnWidth(key, base + step, from);
+      const drawn = this._drawnWidth(key);
+      this._setColumnWidth(key, drawn + step, drawn);
       return;
     }
     if (action === "reset_all") {
@@ -2147,11 +2068,9 @@ export class HaDataTable extends LitElement {
       return;
     }
     if (action === "fit") {
-      const drawn = this._drawnWidth(key);
-      this._animateColumnWidth(key, this._fitWidth(key), drawn);
+      this._setColumnWidth(key, this._fitWidth(key), this._drawnWidth(key));
       return;
     }
-    this._cancelResizeAnimation();
     this._setColumnWidth(key, undefined);
   }
 
@@ -2402,8 +2321,6 @@ export class HaDataTable extends LitElement {
         :host {
           height: 100%;
           --_cell-padding-inline: 16px;
-          /* The header row's height, which the resize guide lines up with */
-          --_header-row-height: 56px;
           --_inset-left: var(--data-table-inset-left, 0px);
           --_inset-right: var(--data-table-inset-right, 0px);
         }
@@ -2504,7 +2421,7 @@ export class HaDataTable extends LitElement {
         }
 
         .mdc-data-table__header-row {
-          height: var(--_header-row-height);
+          height: 56px;
           flex-shrink: 0;
           display: flex;
           border-bottom: 1px solid var(--divider-color);
@@ -2874,76 +2791,55 @@ export class HaDataTable extends LitElement {
         .mdc-data-table__header-cell.sortable {
           cursor: pointer;
         }
-        .mdc-data-table__header-cell .sort-button span,
-        .mdc-data-table__header-cell .sort-button ha-svg-icon {
+        .mdc-data-table__header-cell span,
+        .mdc-data-table__header-cell ha-svg-icon {
           transition: var(--float-start) 0.2s ease;
         }
-        .mdc-data-table__header-cell--numeric .sort-button ha-svg-icon {
+        .mdc-data-table__header-cell--numeric ha-svg-icon {
           transition: var(--float-end) 0.2s ease;
         }
-        .mdc-data-table__header-cell .sort-button ha-svg-icon {
+        .mdc-data-table__header-cell ha-svg-icon {
           top: calc(var(--ha-space-1) - 3px);
           position: absolute;
         }
-        .mdc-data-table__header-cell.not-sorted .sort-button ha-svg-icon {
+        .mdc-data-table__header-cell.not-sorted ha-svg-icon {
           left: -20px;
           inset-inline-start: -20px;
           inset-inline-end: initial;
         }
-        .mdc-data-table__header-cell.sortable:not(.not-sorted)
-          .sort-button
-          span,
-        .mdc-data-table__header-cell.sortable.not-sorted:hover
-          .sort-button
-          span,
-        .mdc-data-table__header-cell.sortable.not-sorted:focus-within
-          .sort-button
-          span {
+        .mdc-data-table__header-cell.sortable:not(.not-sorted) span,
+        .mdc-data-table__header-cell.sortable.not-sorted:hover span,
+        .mdc-data-table__header-cell.sortable.not-sorted:focus-within span {
           left: 24px;
           inset-inline-start: 24px;
           inset-inline-end: initial;
         }
-        .mdc-data-table__header-cell.sortable:not(.not-sorted)
-          .sort-button
-          ha-svg-icon,
-        .mdc-data-table__header-cell.sortable:hover.not-sorted
-          .sort-button
-          ha-svg-icon,
+        .mdc-data-table__header-cell.sortable:not(.not-sorted) ha-svg-icon,
+        .mdc-data-table__header-cell.sortable:hover.not-sorted ha-svg-icon,
         .mdc-data-table__header-cell.sortable:focus-within.not-sorted
-          .sort-button
           ha-svg-icon {
           left: 12px;
           inset-inline-start: 12px;
           inset-inline-end: initial;
         }
-        .mdc-data-table__header-cell--numeric.not-sorted
-          .sort-button
-          ha-svg-icon {
+        .mdc-data-table__header-cell--numeric.not-sorted ha-svg-icon {
           right: -20px;
           inset-inline-end: -20px;
           inset-inline-start: initial;
         }
         .mdc-data-table__header-cell--numeric.sortable:not(.not-sorted)
-          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.sortable:hover.not-sorted
-          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.sortable:focus-within.not-sorted
-          .sort-button
           ha-svg-icon {
           right: 12px;
           inset-inline-end: 12px;
           inset-inline-start: initial;
         }
-        .mdc-data-table__header-cell--numeric.sortable:not(.not-sorted)
-          .sort-button
-          span,
-        .mdc-data-table__header-cell--numeric.sortable:hover.not-sorted
-          .sort-button
-          span,
+        .mdc-data-table__header-cell--numeric.sortable:not(.not-sorted) span,
+        .mdc-data-table__header-cell--numeric.sortable:hover.not-sorted span,
         .mdc-data-table__header-cell--numeric.sortable:focus-within.not-sorted
-          .sort-button
           span {
           left: -24px;
           inset-inline-start: -24px;
@@ -3051,7 +2947,7 @@ export class HaDataTable extends LitElement {
           text-overflow: ellipsis;
         }
 
-        .mdc-data-table__header-cell--resizable .sort-button ha-svg-icon {
+        .mdc-data-table__header-cell--resizable ha-svg-icon {
           top: 50%;
           transform: translateY(-50%);
         }
@@ -3086,13 +2982,10 @@ export class HaDataTable extends LitElement {
         .mdc-data-table__header-cell--numeric.mdc-data-table__header-cell--resizable.sortable:not(
             .not-sorted
           )
-          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.mdc-data-table__header-cell--resizable.sortable:hover.not-sorted
-          .sort-button
           ha-svg-icon,
         .mdc-data-table__header-cell--numeric.mdc-data-table__header-cell--resizable.sortable:focus-within.not-sorted
-          .sort-button
           ha-svg-icon {
           right: calc(
             var(--data-table-resize-handle-size, 24px) - var(--ha-space-1)
