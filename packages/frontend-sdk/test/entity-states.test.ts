@@ -227,6 +227,26 @@ describe("from the entity states hub", () => {
     expect(second).toHaveBeenCalledExactlyOnceWith(null);
   });
 
+  it("waits for a hub that is provided before Home Assistant connects", () => {
+    const { root, card } = mount({
+      "light.kitchen": entity("light.kitchen", "stale"),
+    });
+    const hubProvider = new ContextProvider(root, { context: hubContext });
+    const callback = vi.fn();
+    const allCallback = vi.fn();
+    subscribeEntityState(card, "light.kitchen", callback);
+    subscribeAllEntityStates(card, allCallback);
+    expect(callback).toHaveBeenLastCalledWith(null);
+    expect(allCallback.mock.lastCall![0]).toBeNull();
+
+    const hub = new FakeHub();
+    const light = entity("light.kitchen", "on");
+    hub.set(light);
+    hubProvider.setValue(hub);
+    expect(callback).toHaveBeenLastCalledWith(light);
+    expect(allCallback.mock.lastCall![0]).toBe(hub.states);
+  });
+
   it("falls back to the states context on a hub without all its members", () => {
     const light = entity("light.kitchen", "on");
     const { root, card } = mount({ "light.kitchen": light });

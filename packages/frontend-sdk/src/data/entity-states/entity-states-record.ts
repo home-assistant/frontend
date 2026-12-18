@@ -1,7 +1,7 @@
 import { getOwn } from "../../common/get-own";
 import { isolateCallback } from "../../common/isolate-callback";
 import type { HassEntityState, Unsubscribe } from "../../types";
-import { getHub, type ReadEntityState, subscribeHubEntities } from "./hub";
+import { type ReadEntityState, subscribeHubEntities, usesHub } from "./hub";
 import { subscribeStatesContext } from "./states-context";
 
 type EntityStatesRecord = Record<string, HassEntityState>;
@@ -59,7 +59,7 @@ export const subscribeEntityStatesRecord = (
     last = next && { ...next };
     onStates(next);
   };
-  return getHub(host)
+  return usesHub(host)
     ? subscribeHubEntities(host, ids, emit)
     : subscribeStatesContext(host, (states) =>
         emit(states ? (entityId) => getOwn(states, entityId) : null)

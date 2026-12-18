@@ -48,14 +48,17 @@ const isHub = (value: unknown): value is EntityStatesHub => {
   );
 };
 
-const queryHub = (host: Element): unknown => {
+/**
+ * Whether to read from the hub. Home Assistant provides the hub context
+ * before it has connected, without a value, so an element added that early
+ * still uses the hub and gets `null` until it comes.
+ */
+export const usesHub = (host: Element): boolean => {
   const query = queryContext<unknown>(host, CONTEXT_KEYS.entityStatesHub);
-  return query.found ? query.value : undefined;
-};
-
-export const getHub = (host: Element): EntityStatesHub | undefined => {
-  const hub = queryHub(host);
-  return isHub(hub) ? hub : undefined;
+  return (
+    query.found &&
+    (query.value === undefined || query.value === null || isHub(query.value))
+  );
 };
 
 const subscribeHubContext = (

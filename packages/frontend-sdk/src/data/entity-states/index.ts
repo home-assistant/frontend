@@ -3,7 +3,7 @@ import { getOwn } from "../../common/get-own";
 import { isolateCallback } from "../../common/isolate-callback";
 import { subscribeSelection } from "../../common/subscribe-selection";
 import {
-  getHub,
+  usesHub,
   subscribeHubAllEntityStates,
   subscribeHubEntityState,
 } from "./hub";
@@ -34,7 +34,7 @@ export const subscribeEntityState = (
   callback: (state: HassEntityState | null | undefined) => void
 ): Unsubscribe => {
   const onState = isolateCallback(callback);
-  return getHub(host)
+  return usesHub(host)
     ? subscribeSelection<
         HassEntityState | null | undefined,
         HassEntityState | null | undefined
@@ -69,7 +69,7 @@ export const subscribeAllEntityStates = (
   callback: (states: EntityStates | null, change: EntityStatesChange) => void
 ): Unsubscribe => {
   const onStates = isolateCallback(callback);
-  if (getHub(host)) {
+  if (usesHub(host)) {
     return subscribeHubAllEntityStates(host, onStates);
   }
   let previous: HassEntityStates | null = null;
