@@ -1089,28 +1089,28 @@ export class HaDataTable extends LitElement {
     (localize: LocalizeFunc | undefined): HaResizeMenuItem[] => [
       {
         action: "wider",
-        label: localize?.("ui.components.data-table.resize.wider") ?? "Wider",
+        label: localize?.("ui.components.data-table.resize.wider") || "Wider",
         iconPath: mdiArrowExpandHorizontal,
         keepOpen: true,
       },
       {
         action: "narrower",
         label:
-          localize?.("ui.components.data-table.resize.narrower") ?? "Narrower",
+          localize?.("ui.components.data-table.resize.narrower") || "Narrower",
         iconPath: mdiArrowCollapseHorizontal,
         keepOpen: true,
       },
       {
         action: "fit",
         label:
-          localize?.("ui.components.data-table.resize.fit") ?? "Fit to content",
+          localize?.("ui.components.data-table.resize.fit") || "Fit to content",
         iconPath: mdiTableColumnWidth,
       },
       "divider",
       {
         action: "reset",
         label:
-          localize?.("ui.components.data-table.resize.reset") ?? "Reset width",
+          localize?.("ui.components.data-table.resize.reset") || "Reset width",
         iconPath: mdiRestore,
       },
     ]
@@ -1134,12 +1134,12 @@ export class HaDataTable extends LitElement {
       .columnId=${key}
       .label=${
         title
-          ? (this._i18n?.localize?.("ui.components.data-table.resize.column", {
+          ? this._i18n?.localize?.("ui.components.data-table.resize.column", {
               name: title,
-            }) ?? `Resize ${title} column`)
-          : (this._i18n?.localize?.(
+            }) || `Resize ${title} column`
+          : this._i18n?.localize?.(
               "ui.components.data-table.resize.column_generic"
-            ) ?? "Resize column")
+            ) || "Resize column"
       }
       .valueMin=${this._headingMins[key]}
       .menuItems=${this._resizeMenuItems(this._i18n?.localize)}
@@ -1156,7 +1156,7 @@ export class HaDataTable extends LitElement {
       <ha-dropdown-item slot="menu-bottom" value="reset_all">
         <ha-svg-icon slot="icon" .path=${mdiTableRefresh}></ha-svg-icon>
         ${
-          this._i18n?.localize?.("ui.components.data-table.resize.reset_all") ??
+          this._i18n?.localize?.("ui.components.data-table.resize.reset_all") ||
           "Reset all widths"
         }
       </ha-dropdown-item>

@@ -95,7 +95,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 **Content** `[review]`
 
 - `content.1` Texts are localised.
-- `content.2` Without localisation, the error, retry, loading, empty, expand, collapse and ungrouped texts fall back to hard-coded English. This is on purpose, see the decision log.
+- `content.2` Without localisation, the error, retry, loading, empty, expand, collapse, ungrouped and resize texts fall back to hard-coded English. This is on purpose, see the decision log.
 
 **Accessibility** `[review]`
 
