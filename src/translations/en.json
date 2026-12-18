@@ -3843,6 +3843,8 @@
           "caption": "Areas",
           "description": "Group devices and entities into areas",
           "edit_settings": "Area settings",
+          "edit_area": "Edit area",
+          "open_area": "Open area",
           "quick_links": {
             "devices": "[%key:ui::panel::config::common::quick_links::devices%]",
             "entities": "[%key:ui::panel::config::common::quick_links::entities%]",
