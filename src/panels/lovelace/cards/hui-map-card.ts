@@ -19,13 +19,14 @@ import {
   consume,
   ContextSubscriptionController,
 } from "../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { getUserPerson } from "../../../data/person";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { resolveThemeColor } from "../../../common/color/compute-color";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { computeRTL } from "../../../common/util/compute_rtl";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
+import type { EntityStatesLookup } from "../../../common/entity/entity_state_lookup";
+import { entityStateValues } from "../../../common/entity/entity_state_lookup";
 import { getEntityLocation } from "../../../common/entity/get_entity_location";
 import { deepEqual } from "../../../common/util/deep-equal";
 import parseAspectRatio from "../../../common/util/parse-aspect-ratio";
@@ -59,12 +60,13 @@ import {
   connectionContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import type {
   HomeAssistant,
@@ -152,9 +154,8 @@ class HuiMapCard extends LitElement implements LovelaceCard {
 
   private _filteredMapEntities: HaMapEntity[] = [];
 
-  // The overview lists people the map snapshot missed (e.g. no location yet),
-  // so it holds the map entities plus those, who may have no marker of their
-  // own until they are located.
+  // The overview also lists people without a location yet, so it holds the map
+  // entities plus those, who have no marker until they are located.
   private _overviewEntities: HaMapEntity[] = [];
 
   @state() private _error?: { code: string; message: string };
@@ -211,23 +212,18 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   private _areas!: HomeAssistant["areas"];
 
   // Read on demand; rerenders come from _trackedStates
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   // The states the markers, trails and conditions are built from, so only
   // changes to those rerender the card
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiMapCard, states) {
-      return this._selectTrackedStates(states);
-    },
-    watch: ["_config"],
+  @consumeStates<HuiMapCard>({
+    filter: (entityId, stateObj, host) => host._isTracked(entityId, stateObj),
+    when: (host) => Boolean(host._config),
+    watch: ["_config", "_user"],
   })
-  private _trackedStates?: Record<string, HassEntityState>;
-
-  private _lastTrackedStates?: Record<string, HassEntityState>;
+  private _trackedStates: HassEntityStates = {};
 
   @state() private _clusterMarkers = true;
 
@@ -248,18 +244,21 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   private _subscribed?: Promise<(() => Promise<void>) | undefined>;
 
   private _getAllEntities(): string[] {
-    const states = this._states;
+    const states = this._hub?.states;
+    if (!states) {
+      return [];
+    }
     const personSources = new Set<string>();
     const locationEntities: string[] = [];
-    Object.values(states).forEach((entity) => {
+    for (const entity of states.values()) {
       if (!getEntityLocation(entity, states)) {
-        return;
+        continue;
       }
       locationEntities.push(entity.entity_id);
       if (computeStateDomain(entity) === "person" && entity.attributes.source) {
         personSources.add(entity.attributes.source);
       }
-    });
+    }
 
     return locationEntities.filter(
       (entityId) =>
@@ -267,48 +266,50 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     );
   }
 
-  private _selectTrackedStates(
-    states: HassEntityStates | undefined
-  ): Record<string, HassEntityState> | undefined {
-    const config = this._config;
-    if (!states || !config) {
-      return undefined;
-    }
-    const next: Record<string, HassEntityState> = {};
-    const track = (entityId: string) => {
-      const stateObj = states[entityId];
-      if (stateObj) {
-        next[entityId] = stateObj;
-      }
-    };
-    (this._configEntities ?? []).forEach((entity) => track(entity.entity));
-    const conditions = config.conditions ?? [];
-    extractConditionEntityIds(conditions).forEach(track);
-    const trackLocation = hasLocationCondition(conditions);
-    if (trackLocation) {
-      const person = getUserPerson(this._user?.id, states);
-      if (person) {
-        next[person.entity_id] = person;
-      }
-    }
-    if (config.geo_location_sources || config.show_all || trackLocation) {
-      for (const stateObj of Object.values(states)) {
-        const domain = computeStateDomain(stateObj);
-        if (
-          (config.geo_location_sources && domain === "geo_location") ||
-          (config.show_all &&
-            (domain === "person" || domain === "device_tracker")) ||
-          ((config.show_all || trackLocation) && domain === "zone")
-        ) {
-          next[stateObj.entity_id] = stateObj;
-        }
-      }
-    }
-    this._lastTrackedStates = preserveUnchangedEntityStatesRecord(
-      this._lastTrackedStates,
-      next
+  private _trackedConfig = memoizeOne(
+    (
+      configEntities: MapEntityConfig[] | undefined,
+      conditions: Condition[] | undefined
+    ) => ({
+      entityIds: new Set([
+        ...(configEntities ?? []).map((entity) => entity.entity),
+        ...extractConditionEntityIds(conditions),
+      ]),
+      location: hasLocationCondition(conditions),
+    })
+  );
+
+  private _isTracked(entityId: string, stateObj: HassEntityState): boolean {
+    const config = this._config!;
+    const { entityIds, location } = this._trackedConfig(
+      this._configEntities,
+      config.conditions
     );
-    return this._lastTrackedStates;
+    if (entityIds.has(entityId)) {
+      return true;
+    }
+    const domain = computeDomain(entityId);
+    if (config.geo_location_sources && domain === "geo_location") {
+      return true;
+    }
+    if (config.show_all) {
+      return (
+        domain === "person" ||
+        domain === "device_tracker" ||
+        domain === "zone" ||
+        (typeof stateObj.attributes.latitude === "number" &&
+          typeof stateObj.attributes.longitude === "number")
+      );
+    }
+    if (location) {
+      return (
+        domain === "zone" ||
+        (domain === "person" &&
+          !!this._user?.id &&
+          stateObj.attributes.user_id === this._user.id)
+      );
+    }
+    return false;
   }
 
   public setConfig(config: MapCardConfig): void {
@@ -340,7 +341,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
       );
     }
     this._config = { ...config };
-    if (this._states && config.show_all) {
+    if (this._hub?.ready && config.show_all) {
       this._config.entities = this._getAllEntities();
     }
     this._configEntities = this._config.entities
@@ -518,15 +519,17 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     const changed = changedProps as PropertyValues;
     if (
       this._config?.show_all &&
-      !this._config?.entities &&
-      this._states &&
+      this._hub?.ready &&
       changed.has("_trackedStates")
     ) {
-      this._config.entities = this._getAllEntities();
-      this._configEntities = processConfigEntities<MapEntityConfig>(
-        this._config.entities
-      );
-      this._mapEntities = this._getMapEntities();
+      const entities = this._getAllEntities();
+      if (!deepEqual(entities, this._config.entities)) {
+        this._config.entities = entities;
+        this._configEntities = processConfigEntities<MapEntityConfig>(entities);
+        this._mapEntities = this._getMapEntities();
+        this._unsubscribeHistory();
+        this._stateHistory = undefined;
+      }
     }
     if (
       changed.has("_trackedStates") &&
@@ -558,8 +561,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         this._overviewLoaded = true;
         void import("./map/hui-map-overview");
       }
-      // Keep people and standalone trackers the snapshot missed so they appear
-      // once they locate.
+      // Also list people and standalone trackers without a location yet.
       const entities = this._config?.show_all
         ? this._withMissingTracked(this._filteredMapEntities)
         : this._filteredMapEntities;
@@ -589,7 +591,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     return checkConditionsMet(
       conditions.map((condition) => addEntityToCondition(condition, entityId)),
       {
-        states: this._states,
+        states: this._hub?.states ?? {},
         user: this._user,
         locale: this._i18n.locale,
         config: this._hassConfig,
@@ -601,27 +603,27 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     );
   }
 
-  // show_all freezes located entities, so a person or standalone tracker that
-  // locates later is missing. Add every eligible one and let the map and
+  // show_all only lists located entities, so a person or standalone tracker
+  // without coordinates is missing. Add every eligible one and let the map and
   // overview skip it until it has coordinates. Trackers owned by a person are
   // shown through that person, so they are left out here.
   private _withMissingTracked(entities: HaMapEntity[]): HaMapEntity[] {
-    const states = this._states;
+    const states = this._hub?.states;
     if (!states) {
       return entities;
     }
     const present = new Set(entities.map((entity) => entity.entity_id));
     const personSources = new Set<string>();
-    Object.values(states).forEach((stateObj) => {
+    for (const stateObj of states.values()) {
       if (
         computeStateDomain(stateObj) === "person" &&
         stateObj.attributes.source
       ) {
         personSources.add(stateObj.attributes.source);
       }
-    });
+    }
     const extra: HaMapEntity[] = [];
-    Object.values(states).forEach((stateObj) => {
+    for (const stateObj of states.values()) {
       const entityId = stateObj.entity_id;
       const domain = computeStateDomain(stateObj);
       const eligible =
@@ -635,7 +637,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
       ) {
         extra.push({ entity_id: entityId, color: this._getColor(entityId) });
       }
-    });
+    }
     return extra.length ? [...entities, ...extra] : entities;
   }
 
@@ -722,7 +724,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     }
     this._subscribed = subscribeHistoryStatesTimeWindow(
       this._connection,
-      () => this._states ?? {},
+      () => this._hub?.states ?? {},
       (combinedHistory) => {
         if (!this._subscribed) {
           // Message came in before we had a chance to unload
@@ -878,7 +880,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   }
 
   private _focusEntity(entityId: string) {
-    const stateObj = this._states[entityId];
+    const stateObj = this._hub?.get(entityId);
     const center = this._entityCenter(entityId);
     if (!stateObj || !center) {
       return;
@@ -899,8 +901,9 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   }
 
   private _entityCenter(entityId: string): MapLatLng | undefined {
-    const stateObj = this._states[entityId];
-    const location = stateObj && getEntityLocation(stateObj, this._states);
+    const hub = this._hub;
+    const stateObj = hub?.get(entityId);
+    const location = stateObj && getEntityLocation(stateObj, hub!.states);
     return location && [location.latitude, location.longitude];
   }
 
@@ -967,7 +970,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
   private _getColor(entityId: string): string {
     const computedStyles = getComputedStyle(this);
     if (computeDomain(entityId) === "zone") {
-      const stateObj = this._states?.[entityId];
+      const stateObj = this._hub?.get(entityId);
       return zoneColor(
         entityId,
         !!stateObj?.attributes.passive,
@@ -978,7 +981,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     return entityMapColor(entityId, this._entityReg, computedStyles);
   }
 
-  private _getSourceEntities(states?: HassEntityStates): GeoEntity[] {
+  private _getSourceEntities(states?: EntityStatesLookup): GeoEntity[] {
     if (!states || !this._config?.geo_location_sources) {
       return [];
     }
@@ -990,7 +993,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
     const geoEntities: GeoEntity[] = [];
     // Calculate visible geo location sources
     const allSource = sourceObjs.find((s) => s.source === "all");
-    for (const stateObj of Object.values(states)) {
+    for (const stateObj of entityStateValues(states)) {
       const sourceObj = sourceObjs.find(
         (s) => s.source === stateObj.attributes.source
       );
@@ -1025,7 +1028,7 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         focus: entityConf.focus,
         name: entityConf.name,
       })),
-      ...this._getSourceEntities(this._states).map((entity) => ({
+      ...this._getSourceEntities(this._hub?.states).map((entity) => ({
         ...entity,
         color: this._getColor(entity.entity_id),
       })),
@@ -1072,11 +1075,10 @@ class HuiMapCard extends LitElement implements LovelaceCard {
         const entityConfig = this._configEntities?.find(
           (e) => e.entity === entityId
         );
+        const stateObj = this._hub?.get(entityId);
         const name =
           entityConfig?.name ??
-          (entityId in this._states
-            ? formatEntityName(this._states[entityId])
-            : entityId);
+          (stateObj ? formatEntityName(stateObj) : entityId);
 
         paths.push({
           points,

@@ -41,7 +41,7 @@ describe("calculateNextTimeUpdate", () => {
         after: "08:00",
       });
 
-      // Should be ~1 hour + 1 minute buffer = 61 minutes
+      // Should be ~1 hour + 1 second buffer
       expect(result).toBeGreaterThan(60 * 60 * 1000); // > 60 minutes
       expect(result).toBeLessThan(62 * 60 * 1000); // < 62 minutes
     });
@@ -54,7 +54,7 @@ describe("calculateNextTimeUpdate", () => {
         after: "08:00",
       });
 
-      // Should be ~23 hours + 1 minute buffer
+      // Should be ~23 hours + 1 second buffer
       expect(result).toBeGreaterThan(23 * 60 * 60 * 1000);
       expect(result).toBeLessThan(24 * 60 * 60 * 1000);
     });
@@ -79,7 +79,7 @@ describe("calculateNextTimeUpdate", () => {
         after: "08:00:00",
       });
 
-      // Should be ~30 seconds + 1 minute buffer
+      // Should be ~30 seconds + 1 second buffer
       expect(result).toBeGreaterThan(30 * 1000);
       expect(result).toBeLessThan(2 * 60 * 1000);
     });
@@ -94,7 +94,7 @@ describe("calculateNextTimeUpdate", () => {
         before: "17:00",
       });
 
-      // Should be ~1 hour + 1 minute buffer
+      // Should be ~1 hour + 1 second buffer
       expect(result).toBeGreaterThan(60 * 60 * 1000);
       expect(result).toBeLessThan(62 * 60 * 1000);
     });
@@ -107,7 +107,7 @@ describe("calculateNextTimeUpdate", () => {
         before: "17:00",
       });
 
-      // Should be ~23 hours + 1 minute buffer
+      // Should be ~23 hours + 1 second buffer
       expect(result).toBeGreaterThan(23 * 60 * 60 * 1000);
       expect(result).toBeLessThan(24 * 60 * 60 * 1000);
     });
@@ -247,7 +247,7 @@ describe("calculateNextTimeUpdate", () => {
   });
 
   describe("buffer addition", () => {
-    it("should add 1 minute buffer to next update time", () => {
+    it("should add 1 second buffer to next update time", () => {
       // Set time to 7:59 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 59, 0));
 
@@ -255,9 +255,21 @@ describe("calculateNextTimeUpdate", () => {
         after: "08:00",
       });
 
-      // Should be ~1 minute for the boundary + 1 minute buffer = ~2 minutes
-      expect(result).toBeGreaterThan(60 * 1000); // > 1 minute
-      expect(result).toBeLessThan(3 * 60 * 1000); // < 3 minutes
+      // 1 minute for the boundary + 1 second buffer
+      expect(result).toBe(61 * 1000);
+    });
+
+    it("should fire inside a sub-minute window instead of skipping it", () => {
+      // Set time to 7:59 AM
+      vi.setSystemTime(new Date(2024, 0, 15, 7, 59, 0));
+
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00:00",
+        before: "08:00:30",
+      });
+
+      // Fires at 08:00:01, inside the 08:00:00 to 08:00:30 window
+      expect(result).toBe(61 * 1000);
     });
   });
 
@@ -303,7 +315,7 @@ describe("calculateNextTimeUpdate", () => {
         after: "00:00",
       });
 
-      // Should be ~1 hour + 1 minute buffer until midnight
+      // Should be ~1 hour + 1 second buffer until midnight
       expect(result).toBeGreaterThan(60 * 60 * 1000);
       expect(result).toBeLessThan(62 * 60 * 1000);
     });
@@ -316,7 +328,7 @@ describe("calculateNextTimeUpdate", () => {
         before: "23:59",
       });
 
-      // Should be ~59 minutes + 1 minute buffer
+      // Should be ~59 minutes + 1 second buffer
       expect(result).toBeGreaterThan(59 * 60 * 1000);
       expect(result).toBeLessThan(61 * 60 * 1000);
     });
@@ -329,7 +341,7 @@ describe("calculateNextTimeUpdate", () => {
         after: "08:00:00",
       });
 
-      // Should be ~10 seconds + 1 minute buffer
+      // Should be ~10 seconds + 1 second buffer
       expect(result).toBeGreaterThan(10 * 1000);
       expect(result).toBeLessThan(2 * 60 * 1000);
     });

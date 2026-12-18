@@ -2074,38 +2074,24 @@ class AddIntegrationDialog extends DialogHistoryMixin<
         --dialog-content-padding: 0;
         /* Fixed height, so switching views doesn't resize it */
         --add-integration-sheet-height: calc(
-          100vh - max(var(--safe-area-inset-top), var(--ha-space-12))
+          var(--ha-dynamic-viewport-height) - max(
+              var(--safe-area-inset-top),
+              var(--ha-space-12)
+            )
         );
         --ha-bottom-sheet-height: var(--add-integration-sheet-height);
         --ha-bottom-sheet-max-height: var(--add-integration-sheet-height);
         --add-integration-height: min(
           920px,
           calc(
-            100vh - max(var(--safe-area-inset-bottom), var(--ha-space-4)) - max(
-                var(--safe-area-inset-top),
+            var(--ha-dynamic-viewport-height) - max(
+                var(--safe-area-inset-bottom),
                 var(--ha-space-4)
-              )
+              ) - max(var(--safe-area-inset-top), var(--ha-space-4))
           )
         );
         --ha-dialog-min-height: var(--add-integration-height);
         --ha-dialog-max-height: var(--add-integration-height);
-      }
-      /* A custom property doesn't fall back to an earlier one it can't use */
-      @supports (height: 100dvh) {
-        ha-adaptive-dialog {
-          --add-integration-sheet-height: calc(
-            100dvh - max(var(--safe-area-inset-top), var(--ha-space-12))
-          );
-          --add-integration-height: min(
-            920px,
-            calc(
-              100dvh - max(
-                  var(--safe-area-inset-bottom),
-                  var(--ha-space-4)
-                ) - max(var(--safe-area-inset-top), var(--ha-space-4))
-            )
-          );
-        }
       }
       .search-row {
         display: flex;

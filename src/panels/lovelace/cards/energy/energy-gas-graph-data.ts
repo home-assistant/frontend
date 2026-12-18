@@ -1,5 +1,5 @@
 import type { BarSeriesOption } from "echarts/charts";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import { fillDataGapsAndRoundCaps } from "../../../../components/chart/round-caps";
 import type {
@@ -19,7 +19,7 @@ import {
 } from "./common/energy-chart-options";
 
 export interface EnergyGasGraphDataParams {
-  states: HassEntityStates;
+  states: EntityStatesLookup;
   formatEntityName: HomeAssistant["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;

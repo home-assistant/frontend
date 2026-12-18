@@ -154,6 +154,7 @@ import { configSections } from "../config-sections";
 import type { Helper } from "../helpers/const";
 import { isHelperDomain } from "../helpers/const";
 import "../integrations/ha-integration-overflow-menu";
+import { integrationGroupActions } from "../integrations/integration-group-actions";
 import { showAddIntegrationDialog } from "../integrations/show-add-integration-dialog";
 import { showLabelDetailDialog } from "../labels/show-dialog-label-detail";
 import {
@@ -163,6 +164,8 @@ import {
 import { getAvailableAssistants } from "../voice-assistants/expose/available-assistants";
 
 const EXPOSE_TOAST_ID = "entities-expose";
+
+const entityDomains = (entity: EntityRow) => [entity.platform];
 
 export interface StateEntity extends Omit<
   EntityRegistryEntry,
@@ -971,6 +974,12 @@ export class HaConfigEntities extends LitElement {
         selectable
         .selected=${this._selected.length}
         .initialGroupColumn=${this._tableSettings.grouping}
+        .renderGroupActions=${this._groupActions(
+          this._tableSettings.grouping,
+          "localized_platform",
+          filteredEntities,
+          entityDomains
+        )}
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -1775,6 +1784,8 @@ ${rejected
       navigateToResult: true,
     });
   }
+
+  private _groupActions = memoize(integrationGroupActions<EntityRow>);
 
   private _handleCollapseChanged(ev: CustomEvent) {
     this._activeCollapsed = ev.detail.value;

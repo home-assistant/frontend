@@ -415,12 +415,16 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
         }
         wa-drawer::part(dialog) {
           max-height: min(
-            var(--ha-bottom-sheet-max-height, 90vh),
-            calc(100vh - max(var(--safe-area-inset-top), 48px))
-          );
-          max-height: min(
-            var(--ha-bottom-sheet-max-height, 90dvh),
-            calc(100dvh - max(var(--safe-area-inset-top), 48px))
+            var(
+              --ha-bottom-sheet-max-height,
+              calc(0.9 * var(--ha-dynamic-viewport-height))
+            ),
+            calc(
+              var(--ha-dynamic-viewport-height) - max(
+                  var(--safe-area-inset-top),
+                  48px
+                )
+            )
           );
           align-items: center;
           transform: var(--dialog-transform);

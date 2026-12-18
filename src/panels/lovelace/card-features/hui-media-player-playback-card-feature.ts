@@ -101,7 +101,9 @@ class HuiMediaPlayerPlaybackCardFeature
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
     return (
-      hasConfigChanged(this, changedProps) || changedProps.has("_stateObj")
+      hasConfigChanged(this, changedProps) ||
+      changedProps.has("context") ||
+      changedProps.has("_stateObj")
     );
   }
 

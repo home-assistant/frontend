@@ -50,7 +50,7 @@ Wraps `ha-selector-select`. The field `ha-form` renders for a `select` schema.
 
 **States** `[review]`
 
-- `state.1` Required: valid only with a value.
+- `state.1` Required: valid only with a value. `ha-form` checks this: `0` is a value; `undefined`, `null` and `""` are empty.
 - `state.2` Disabled is passed to the select.
 
 **Behaviour** `[review]`
@@ -83,7 +83,7 @@ Wraps `ha-selector-select`. The field `ha-form` renders for a `select` schema.
 
 `[review]`
 
-A `LitElement` that passes the current value and option values to `ha-selector-select` as strings so the radio group can match numeric options. If values have the same string representation, the first option is used for both display and selection. No custom properties of its own.
+A `LitElement` that passes the current value and option values to `ha-selector-select` as strings so the radio group can match numeric options. If values have the same string representation, the first option is used for both display and selection. It has no `reportValidity` of its own, so `ha-form` applies its required-value check. No custom properties of its own.
 
 ## 4. Usage
 
@@ -91,6 +91,7 @@ A `LitElement` that passes the current value and option values to `ha-selector-s
 
 ## 5. Decision log
 
-| Date          | Decision                                                   | Reason                                                                                               | By           |
-| ------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------ |
-| before record | A picked value is mapped back to the original option value | The select returns strings, and the source type, like a number from a backend schema, has to be kept | code comment |
+| Date          | Decision                                                   | Reason                                                                                                                                                                    | By           |
+| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | A picked value is mapped back to the original option value | The select returns strings, and the source type, like a number from a backend schema, has to be kept                                                                      | code comment |
+| 2026-12-18    | Leave the required check to `ha-form`                      | Its empty-value rule already treats `0` as a value, so a copy here is not needed ([review](https://github.com/home-assistant/frontend/pull/57072#discussion_r4974514448)) | MindFreeze   |

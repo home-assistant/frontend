@@ -21,7 +21,6 @@ import {
 import type {
   Connection,
   HassConfig,
-  HassEntityStates,
   HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
@@ -64,9 +63,9 @@ import {
   configContext,
   connectionContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
@@ -92,6 +91,7 @@ import type {
 import { showTodoItemEditDialog } from "../../todo/show-dialog-todo-item-editor";
 import { findEntities } from "../common/find-entities";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
 import type { TodoListCardConfig } from "./types";
 
@@ -138,8 +138,8 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
   @consumeEntityState({ entityIdPath: ["_entityId"] })
   private _stateObj?: HassEntityState;
 
-  @consume({ context: statesContext, subscribe: true })
-  protected _states!: HassEntityStates;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @consume({ context: entitiesContext, subscribe: true })
   protected _entities!: HomeAssistant["entities"];
@@ -910,7 +910,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
     if (!this._connection || !this._entityId) {
       return;
     }
-    if (!(this._entityId in this._states)) {
+    if (!this._hub?.get(this._entityId)) {
       return;
     }
 

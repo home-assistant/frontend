@@ -1,6 +1,7 @@
 import { endOfToday, isSameDay } from "date-fns";
 import type { LineSeriesOption } from "echarts/charts";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
+import { getEntityState } from "../../../../common/entity/entity_state_lookup";
 import { hex2rgb } from "../../../../common/color/convert-color";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
@@ -19,7 +20,7 @@ type PowerSourceType = "solar" | "grid" | "battery";
 export interface PowerSourcesGraphDataParams {
   localize: LocalizeFunc;
   formatPower: (powerWatts: number) => string;
-  states: HassEntityStates;
+  states: EntityStatesLookup;
   energyData: EnergyData;
   computedStyles: CSSStyleDeclaration;
   /** Current time, injected (was `Date.now()`). */
@@ -107,7 +108,7 @@ const getSplitTypes = (
 
 export function getPowerLegendValues(
   energyData: EnergyData,
-  states: HassEntityStates,
+  states: EntityStatesLookup,
   formatPower: (powerWatts: number) => string,
   combineSources = true
 ): Record<string, string> {
@@ -117,7 +118,7 @@ export function getPowerLegendValues(
   for (const source of energyData.prefs.energy_sources) {
     if (source.type === "home") {
       if (source.stat_rate) {
-        const w = getPowerFromState(states[source.stat_rate]);
+        const w = getPowerFromState(getEntityState(states, source.stat_rate));
         if (w !== undefined) {
           homeWatts = (homeWatts ?? 0) + w;
         }
@@ -130,7 +131,7 @@ export function getPowerLegendValues(
         source.type === "battery") &&
       source.stat_rate
     ) {
-      const w = getPowerFromState(states[source.stat_rate]);
+      const w = getPowerFromState(getEntityState(states, source.stat_rate));
       if (w !== undefined) {
         const key = splitTypes.has(source.type)
           ? sourceSeriesId(source.type, source.stat_rate)
@@ -333,7 +334,7 @@ export function generatePowerSourcesGraphData(
     const stats = [...(statsById[id] ?? [])];
     if (showingToday) {
       // Append current state if we are showing today
-      const currentStateWatts = getPowerFromState(states[id]);
+      const currentStateWatts = getPowerFromState(getEntityState(states, id));
       if (currentStateWatts !== undefined) {
         // getPowerFromState returns power in W; convert to kW for this graph
         stats.push({

@@ -1,13 +1,13 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import type { ConditionStateReads } from "../../../common/condition/extract";
+import { ConditionStateReadsController } from "../../../common/condition/subscribe-state-reads";
 import { consume } from "../../../common/decorators/consume";
 import {
   configContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../../data/context";
 import type {
   HomeAssistant,
@@ -15,7 +15,7 @@ import type {
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
 } from "../../../types";
-import { computeEntityFilterEntityIds } from "../common/compute-entity-filter-entity-ids";
+import { computeEntityFilterStateReads } from "../common/compute-entity-filter-entity-ids";
 import { evaluateStateFilter } from "../common/evaluate-filter";
 import { processConfigEntities } from "../common/process-config-entities";
 import type { ConditionHass } from "../common/validate-condition";
@@ -52,32 +52,12 @@ export class HuiEntityFilterBadge
 
   @state() private _config?: EntityFilterBadgeConfig;
 
-  @state() private _entityIds?: string[];
+  private _stateReads?: ConditionStateReads;
 
-  private _latestStates?: HassEntityStates;
-
-  // Keeps the previous states object until a tracked entity changes, so
-  // unrelated state updates don't rerun the filter.
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEntityFilterBadge, states) {
-      this._latestStates = states ?? undefined;
-      const previous = this._states;
-      if (
-        previous &&
-        states &&
-        (!this._entityIds ||
-          this._entityIds.every((id) => states[id] === previous[id]))
-      ) {
-        return previous;
-      }
-      return states ?? undefined;
-    },
-    watch: ["_entityIds"],
-  })
-  private _states?: HassEntityStates;
+  private _statesController = new ConditionStateReadsController(
+    this,
+    () => this._stateReads
+  );
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -125,7 +105,7 @@ export class HuiEntityFilterBadge
     this._placeholderBadge = undefined;
 
     this._configEntities = processConfigEntities(config.entities);
-    this._entityIds = computeEntityFilterEntityIds(
+    this._stateReads = computeEntityFilterStateReads(
       this._configEntities,
       config.conditions
     );
@@ -140,7 +120,7 @@ export class HuiEntityFilterBadge
   protected update(changedProperties: PropertyValues<this>) {
     super.update(changedProperties);
     if (
-      !this._latestStates ||
+      !this._statesController.hub?.ready ||
       !this._i18n ||
       !this._hassConfig ||
       !this._config ||
@@ -149,7 +129,7 @@ export class HuiEntityFilterBadge
       return;
     }
 
-    const states = this._latestStates;
+    const states = this._statesController.hub.states;
     const conditionHass: ConditionHass = {
       states,
       user: this._hassConfig.user,
@@ -161,7 +141,7 @@ export class HuiEntityFilterBadge
     };
 
     const entitiesList = this._configEntities.filter((entityConf) => {
-      const stateObj = states[entityConf.entity];
+      const stateObj = states.get(entityConf.entity);
       if (!stateObj) return false;
 
       const conditions = entityConf.conditions ?? this._config!.conditions;

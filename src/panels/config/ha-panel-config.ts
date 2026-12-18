@@ -42,7 +42,21 @@ declare global {
 
 @customElement("ha-panel-config")
 class HaPanelConfig extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    const page = this.lastChild as
+      (HTMLElement & { hass?: HomeAssistant }) | null;
+    if (page?.localName === "ha-config-lovelace") {
+      page.hass = hass;
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -424,7 +438,7 @@ class HaPanelConfig extends HassRouterPage {
 
     el.route = this.routeTail;
     if (el.localName === "ha-config-lovelace") {
-      el.hass = this.hass;
+      el.hass = this._hass;
     }
     el.isWide = isWide;
     el.narrow = this.narrow;

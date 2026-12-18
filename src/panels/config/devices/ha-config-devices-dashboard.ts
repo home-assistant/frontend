@@ -129,6 +129,7 @@ import {
 } from "../common/data-table-columns";
 import { configSections } from "../config-sections";
 import "../integrations/ha-integration-overflow-menu";
+import { integrationGroupActions } from "../integrations/integration-group-actions";
 import { showAddIntegrationDialog } from "../integrations/show-add-integration-dialog";
 import { showLabelDetailDialog } from "../labels/show-dialog-label-detail";
 
@@ -139,6 +140,8 @@ interface DeviceRowData extends DeviceRegistryEntry {
   battery_entity?: [string | undefined, string | undefined];
   label_entries: LabelRegistryEntry[];
 }
+
+const deviceDomains = (device: { domains: string[] }) => device.domains;
 
 @customElement("ha-config-devices-dashboard")
 export class HaConfigDeviceDashboard extends LitElement {
@@ -973,6 +976,12 @@ export class HaConfigDeviceDashboard extends LitElement {
           Object.values(this._filters).map((filter) => filter.value)
         )}
         .initialGroupColumn=${this._tableSettings.grouping}
+        .renderGroupActions=${this._groupActions(
+          this._tableSettings.grouping,
+          "integration",
+          devicesOutput,
+          deviceDomains
+        )}
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -1435,6 +1444,10 @@ ${rejected
   private _clearSelection() {
     this._dataTable.clearSelection();
   }
+
+  private _groupActions = memoizeOne(
+    integrationGroupActions<{ domains: string[] }>
+  );
 
   private _handleCollapseChanged(ev: CustomEvent) {
     this._activeCollapsed = ev.detail.value;

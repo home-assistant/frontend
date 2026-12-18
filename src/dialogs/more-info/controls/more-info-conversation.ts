@@ -12,6 +12,7 @@ import "../../../components/ha-spinner";
 import "../../../components/ha-alert";
 import type { AssistPipeline } from "../../../data/assist_pipeline";
 import { getAssistPipeline } from "../../../data/assist_pipeline";
+import { conversationAgentHandlesAudio } from "../../../data/conversation";
 
 @customElement("more-info-conversation")
 class MoreInfoConversation extends LitElement {
@@ -86,7 +87,9 @@ class MoreInfoConversation extends LitElement {
             ? html`
                 <ha-assist-chat
                   .pipeline=${this._pipeline}
-                  disable-speech
+                  .disableSpeech=${!conversationAgentHandlesAudio(
+                    this.stateObj
+                  )}
                 ></ha-assist-chat>
               `
             : html`<div class="pipelines-loading">

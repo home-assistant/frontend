@@ -1,8 +1,10 @@
 import { mdiPackageUp } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-card";
@@ -12,7 +14,6 @@ import "../../../components/tile/ha-tile-info";
 import {
   configContext,
   internationalizationContext,
-  statesContext,
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { countInstallableUpdates } from "../../../data/update";
@@ -44,12 +45,10 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
   private _user?: CurrentUser;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: countInstallableUpdates,
-  })
-  private _updateCount?: number;
+  @consumeStates({ filter: (entityId) => entityId.startsWith("update.") })
+  private _updateStates: HassEntityStates = {};
+
+  private _updateCount = 0;
 
   public setConfig(config: UpdatesCardConfig): void {
     this._config = config;
@@ -94,6 +93,13 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
       hasAction(this._config?.hold_action) ||
       hasAction(this._config?.double_tap_action)
     );
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_updateStates")) {
+      this._updateCount = countInstallableUpdates(this._updateStates);
+    }
   }
 
   protected update(changedProps: PropertyValues): void {

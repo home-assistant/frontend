@@ -249,7 +249,7 @@ class PartialPanelResolver extends HassRouterPage {
     this._hiddenTimeout = window.setTimeout(() => {
       this._hiddenTimeout = undefined;
       // setTimeout can be delayed in the background and only fire
-      // when we switch to the tab or app again (Hey Android!)
+      // when we switch to the tab or app again
       if (!document.hidden) {
         return;
       }
@@ -283,6 +283,9 @@ class PartialPanelResolver extends HassRouterPage {
       this._hiddenTimeout = undefined;
     }
     if (this._disconnectedPanel) {
+      if (this._hass) {
+        (this._disconnectedPanel as PanelElement).hass = this._hass;
+      }
       this.appendChild(this._disconnectedPanel);
       this._disconnectedPanel = undefined;
     }

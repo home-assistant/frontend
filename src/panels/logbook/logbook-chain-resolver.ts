@@ -1,4 +1,4 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../common/entity/entity_state_lookup";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { LogbookEntry } from "../../data/logbook";
 import { getLogbookDataFromServer } from "../../data/logbook";
@@ -105,7 +105,7 @@ const resolveTriggerRow = async (
 
 export const resolveLogbookChain = async (
   callWS: HomeAssistant["callWS"],
-  states: HassEntityStates,
+  states: EntityStatesLookup,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   entry: LogbookEntry,

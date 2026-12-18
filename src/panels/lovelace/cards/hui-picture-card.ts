@@ -1,3 +1,4 @@
+import { mdiImageOffOutline } from "@mdi/js";
 import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -16,6 +17,7 @@ import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
+import "../../../components/ha-svg-icon";
 import {
   apiContext,
   configContext,
@@ -225,11 +227,13 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
     }
 
     let image: string | undefined = this._resolvedImage;
+    let imageUnavailable = false;
     if (this._config.image_entity) {
       const domain: string = computeDomain(this._config.image_entity);
       switch (domain) {
         case "image":
           image = computeImageUrl(stateObj as ImageEntity);
+          imageUnavailable = image === undefined;
           break;
         case "person":
           if ((stateObj as PersonEntity).attributes.entity_picture) {
@@ -239,7 +243,7 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
       }
     }
 
-    if (image === undefined) {
+    if (image === undefined && !imageUnavailable) {
       // Bail if we're waiting for our image to be resolved from the media-source.
       return nothing;
     }
@@ -248,6 +252,10 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
       (this._config.image_entity && !this._config.tap_action) ||
       hasAnyAction(this._config)
     );
+
+    const altText =
+      this._config.alt_text ||
+      (stateObj ? this._formatters.formatEntityName(stateObj) : undefined);
 
     return html`
       <ha-card
@@ -265,15 +273,20 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
           clickable,
         })}
       >
-        <img
-          alt=${ifDefined(
-            this._config.alt_text ||
-              (stateObj
-                ? this._formatters.formatEntityName(stateObj)
-                : undefined)
-          )}
-          src=${this._reconnectImg ? nothing : live(this._hassUrl(image))}
-        />
+        ${
+          image === undefined
+            ? html`<div
+                class="unavailable"
+                role="img"
+                aria-label=${ifDefined(altText)}
+              >
+                <ha-svg-icon .path=${mdiImageOffOutline}></ha-svg-icon>
+              </div>`
+            : html`<img
+                alt=${ifDefined(altText)}
+                src=${this._reconnectImg ? nothing : live(this._hassUrl(image))}
+              />`
+        }
       </ha-card>
     `;
   }
@@ -291,6 +304,18 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
     img {
       display: block;
       width: 100%;
+    }
+
+    .unavailable {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      aspect-ratio: 16 / 9;
+      color: var(--secondary-text-color);
+      background-color: var(--ha-color-fill-neutral-normal-resting);
+      --mdc-icon-size: 40px;
     }
   `;
 

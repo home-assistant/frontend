@@ -1421,6 +1421,14 @@
         "automation": "Automations",
         "blueprint": "Blueprint"
       },
+      "resize-handle": {
+        "resize": "Resize",
+        "move_left": "Move left",
+        "move_right": "Move right",
+        "move_up": "Move up",
+        "move_down": "Move down",
+        "reset_size": "Reset size"
+      },
       "data-table": {
         "search": "Search",
         "no-data": "No data",
@@ -1589,6 +1597,7 @@
           "completed": "Completed",
           "completed_time": "Completed { datetime }",
           "not_all_required_fields": "Not all required fields are filled in",
+          "list_rejected": "{requested} doesn't exist or can't add items, so {selected} was selected instead.",
           "confirm_delete": {
             "delete": "Delete item",
             "prompt": "Do you want to delete this item?"
@@ -4685,6 +4694,8 @@
               "copy_result": "Copy result",
               "layout_stacked": "Drag to resize, click for stacked view",
               "layout_side_by_side": "Drag to resize, click for side-by-side view",
+              "stacked_view": "Stacked view",
+              "side_by_side_view": "Side-by-side view",
               "reset": "Reset to demo template",
               "confirm_reset": "Do you want to reset your current template back to the demo template?",
               "confirm_clear": "Do you want to clear your current template?",
@@ -7013,6 +7024,9 @@
                   "label": "Wait for a trigger",
                   "timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_template::timeout%]",
                   "continue_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_template::continue_timeout%]",
+                  "on_complete": "On complete",
+                  "on_timeout": "On timeout",
+                  "branches_need_timeout": "These actions need a timeout with \"Continue on timeout\" enabled. Set a timeout and enable it, or remove these actions.",
                   "description": {
                     "picker": "Waits for a trigger to perform a sequence of actions.",
                     "wait_for_a_trigger": "Wait for a trigger",
@@ -8373,6 +8387,7 @@
           "none_found": "No integrations found",
           "none_found_detail": "Adjust your search criteria.",
           "integration_not_found": "Integration not found.",
+          "open_integration": "Open integration",
           "details": "Integration details",
           "rename_dialog": "Edit the name of this config entry",
           "rename_input_label": "Entry name",
@@ -15309,7 +15324,8 @@
         "information": "More info",
         "delete_confirm_title": "Remove {name}?",
         "delete_confirm_text": "Are you sure you want to remove this list and all of its items?",
-        "restart_confirm": "Restart Home Assistant to finish removing this to-do list"
+        "restart_confirm": "Restart Home Assistant to finish removing this to-do list",
+        "no_list_can_add_items": "None of your to-do lists can add items."
       },
       "page-authorize": {
         "initializing": "Initializing",
