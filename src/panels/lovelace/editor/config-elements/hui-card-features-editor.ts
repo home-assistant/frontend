@@ -343,7 +343,11 @@ export class HuiCardFeaturesEditor extends LitElement {
   public set hass(hass: HomeAssistant | undefined) {
     const prev = this._hass;
     this._hass = hass;
-    if (!prev && hass) {
+    const areaId = this.context?.area_id;
+    if (
+      (!prev && hass) ||
+      (areaId && prev?.areas?.[areaId] !== hass?.areas?.[areaId])
+    ) {
       this.requestUpdate();
     }
   }
