@@ -19,6 +19,7 @@ import { EnergyCollectionController } from "../../../../data/energy-collection-c
 import {
   ENERGY_RESOURCE_MAP,
   getResourceSources,
+  isMeteredResource,
 } from "../../../../data/energy-resources";
 import type { HomeAssistantInternationalization } from "../../../../types";
 import type { LovelaceBadge } from "../../types";
@@ -70,7 +71,11 @@ export class HuiEnergyRateTotalBadge
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (!resource || !ENERGY_RESOURCE_MAP[resource]?.rateUnitClass) {
+    if (
+      !resource ||
+      !isMeteredResource(resource) ||
+      !ENERGY_RESOURCE_MAP[resource].rateUnitClass
+    ) {
       throw new Error(`Unsupported resource: ${resource}`);
     }
     this._resource = resource;

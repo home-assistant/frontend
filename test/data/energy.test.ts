@@ -3232,6 +3232,31 @@ describe("heat statistics", () => {
     );
   });
 
+  it("converts BTU/h heat power sensors to watts", () => {
+    const prefs: EnergyPreferences = {
+      ...EMPTY_PREFERENCES,
+      sources: [
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "sensor.heat",
+          stat_rate: "sensor.heat_power",
+        },
+      ],
+    };
+    assert.closeTo(
+      computeTotalPower("heat", prefs, {
+        "sensor.heat_power": createMockEntityState(
+          "sensor.heat_power",
+          "10000",
+          { unit_of_measurement: "BTU/h" }
+        ),
+      }),
+      2930.7107,
+      0.001
+    );
+  });
+
   it("requests consumption and configured or generated costs for heat", () => {
     const prefs: EnergyPreferences = {
       ...EMPTY_PREFERENCES,

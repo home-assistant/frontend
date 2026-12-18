@@ -26,7 +26,10 @@ import {
 import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import { validateEnergyCollectionKey } from "../../../../data/energy";
-import { getResourceSources } from "../../../../data/energy-resources";
+import {
+  getResourceSources,
+  isMeteredResource,
+} from "../../../../data/energy-resources";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
@@ -166,8 +169,8 @@ export class HuiEnergyResourceGraphCard
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (!resource) {
-      throw new Error("Missing resource");
+    if (!resource || !isMeteredResource(resource)) {
+      throw new Error(`Unsupported resource: ${resource}`);
     }
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);

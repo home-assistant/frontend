@@ -53,6 +53,7 @@ import type { LocalizeKeys } from "../../../../common/translations/localize";
 import {
   ENERGY_RESOURCE_MAP,
   getResourceDevices,
+  isMeteredResource,
 } from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG = {
@@ -132,8 +133,8 @@ export class HuiEnergyResourceSankeyCard
     const resource =
       ("resource" in config ? config.resource : undefined) ??
       this.defaultResource;
-    if (!resource) {
-      throw new Error("Missing resource");
+    if (!resource || !isMeteredResource(resource)) {
+      throw new Error(`Unsupported resource: ${resource}`);
     }
     this.resource = resource;
     if (config.collection_key) {
