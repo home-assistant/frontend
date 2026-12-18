@@ -391,6 +391,11 @@ export class HaLogbook extends LitElement {
       this._unsubLogbook.then((unsub) => unsub());
       this._unsubLogbook = undefined;
       this._pendingStreamMessages = [];
+      // The stream keeps sending until the backend confirms the unsubscribe,
+      // which only goes out once the subscription is set up. Ignore those
+      // messages, else its history is added again to that of the next
+      // subscription and every entry shows twice.
+      this._logbookSubscriptionId++;
     }
     this._logbookEntries = loading ? undefined : [];
   }
