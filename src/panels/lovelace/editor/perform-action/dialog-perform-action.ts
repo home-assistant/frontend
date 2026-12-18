@@ -1,7 +1,7 @@
 import type { ContextType } from "@lit/context";
 import { mdiDotsVertical, mdiPlaylistEdit } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { listenMediaQuery } from "../../../../common/dom/media_query";
@@ -10,12 +10,14 @@ import { computeObjectId } from "../../../../common/entity/compute_object_id";
 import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 import { isTemplate } from "../../../../common/string/has-template";
 import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../../components/ha-adaptive-dialog";
+import "../../../../components/ha-alert";
 import "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-control";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-yaml-editor";
+import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
 import {
   internationalizationContext,
   manifestsContext,
@@ -65,7 +67,12 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
 
   @state() private _yamlMode = false;
 
+  /** The YAML isn't applied, as it is invalid or not a perform action. */
+  @state() private _yamlError?: "invalid" | "not_perform_action";
+
   @state() private _narrow = false;
+
+  @query("ha-yaml-editor") private _yamlEditor?: HaYamlEditor;
 
   private _unsubNarrow?: () => void;
 
@@ -84,6 +91,7 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
     }
     this._config = this.params.config;
     this._yamlMode = false;
+    this._yamlError = undefined;
     this._showPicker = this._needsPicker(this._config);
   }
 
@@ -94,7 +102,9 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
   }
 
   protected supportedShortcutsInInput(): SupportedShortcuts {
-    return this.params ? { Y: () => this._toggleYamlMode() } : {};
+    return this.params && !this._yamlError
+      ? { Y: () => this._toggleYamlMode() }
+      : {};
   }
 
   private _needsPicker(config: CallServiceActionConfig): boolean {
@@ -146,7 +156,7 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
             .label=${localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
-          <ha-dropdown-item value="toggle_yaml">
+          <ha-dropdown-item value="toggle_yaml" .disabled=${!!this._yamlError}>
             <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
             <div class="overflow-label">
               ${localize(
@@ -168,12 +178,21 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
         </ha-dropdown>
         ${
           this._yamlMode
-            ? html`<ha-yaml-editor
-                .defaultValue=${this._config}
-                require-mapping
-                autofocus
-                @value-changed=${this._yamlChanged}
-              ></ha-yaml-editor>`
+            ? html`${
+                  this._yamlError === "not_perform_action"
+                    ? html`<ha-alert alert-type="error">
+                        ${localize(
+                          "ui.panel.lovelace.editor.action-editor.yaml_not_perform_action"
+                        )}
+                      </ha-alert>`
+                    : nothing
+                }
+                <ha-yaml-editor
+                  .defaultValue=${this._config}
+                  require-mapping
+                  in-dialog
+                  @value-changed=${this._yamlChanged}
+                ></ha-yaml-editor>`
             : html`<ha-service-control
                 narrow
                 .value=${serviceAction}
@@ -200,19 +219,34 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
   private _yamlChanged(ev: CustomEvent<{ value: unknown; isValid: boolean }>) {
     ev.stopPropagation();
     const { value, isValid } = ev.detail;
-    if (!isValid || !isPerformActionConfig(value)) {
+    if (!isValid) {
+      this._yamlError = "invalid";
       return;
     }
+    if (!isPerformActionConfig(value)) {
+      this._yamlError = "not_perform_action";
+      return;
+    }
+    this._yamlError = undefined;
     this._setConfig(
       serviceActionToPerformAction(performActionToServiceAction(value), value)
     );
   }
 
-  private _toggleYamlMode() {
+  private async _toggleYamlMode() {
     if (this._yamlMode) {
+      if (this._yamlError) {
+        return;
+      }
+      // Leave full screen while the editor can still tell the dialog
+      this._yamlEditor?.disableCodeEditorFullscreen();
       this._showPicker ||= this._needsPicker(this._config!);
+      this._yamlMode = false;
+      return;
     }
-    this._yamlMode = !this._yamlMode;
+    this._yamlMode = true;
+    await this.updateComplete;
+    this._yamlEditor?.focus();
   }
 
   static styles = [
@@ -229,6 +263,10 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
       ha-yaml-editor {
         display: block;
         padding: 0 var(--ha-space-4) var(--ha-space-4);
+      }
+      ha-alert {
+        display: block;
+        margin: 0 var(--ha-space-4) var(--ha-space-4);
       }
     `,
   ];
