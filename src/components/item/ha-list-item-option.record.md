@@ -6,12 +6,13 @@ code:
 figma: "[open]"
 related:
   - src/components/item/ha-list-item-base.record.md
+  - src/components/list/ha-list-selectable.record.md
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -21,7 +22,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A list row that people pick, in a list people pick from.
 
 ### Scope
 
@@ -40,11 +43,13 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 1. **checkbox**: a decorative `ha-checkbox`, in checkbox appearance.
 2. **ripple**: the press and hover effect.
 
+The row's other parts are those of the list item (`src/components/item/ha-list-item-base.record.md`).
+
 ### Statements
 
-**Function**
+**Function** `[review]`
 
-`[open]`
+- `function.1` A row people pick in a selectable list.
 
 **Variants** `[review]`
 
@@ -95,10 +100,24 @@ Extends `ha-list-item-base`. See its record. Only the differences from the paren
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- The options of a selectable list (`src/components/list/ha-list-selectable.record.md`).
+
+**Use something else**
+
+- A row that opens something or runs an action: a list item button (`src/components/item/ha-list-item-button.record.md`).
+- A row that only shows information: a list item (`src/components/item/ha-list-item-base.record.md`).
+
+**Guidelines**
+
+- Follow the guidelines of the list item (`src/components/item/ha-list-item-base.record.md`).
 
 ## 5. Decision log
 
-| Date          | Decision                                             | Reason                                                                                 | By           |
-| ------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------ |
-| before record | An indeterminate row is described as partly selected | The `option` role has no mixed state, and the row would otherwise read as not selected | code comment |
+| Date          | Decision                                             | Reason                                                                                                     | By                |
+| ------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | An indeterminate row is described as partly selected | The `option` role has no mixed state, and the row would otherwise read as not selected                     | code comment      |
+| before record | Migrated from the contributors site                  | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8` | contributors site |

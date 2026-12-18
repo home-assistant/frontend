@@ -4,7 +4,6 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import {
   apiContext,
   configContext,
@@ -16,7 +15,6 @@ import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import { setTimeValue } from "../../../data/time";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   ValueChangedEvent,
@@ -38,19 +36,18 @@ class HuiTimeEntityRow extends LitElement implements LovelaceRow {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

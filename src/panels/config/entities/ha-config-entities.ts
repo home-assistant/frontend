@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiAlertCircle,
@@ -17,7 +18,7 @@ import {
   mdiToggleSwitch,
   mdiToggleSwitchOffOutline,
 } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -86,7 +87,16 @@ import "../../../components/ha-tooltip";
 import type { CloudStatus } from "../../../data/cloud";
 import type { ConfigEntry, SubEntry } from "../../../data/config_entries";
 import { getConfigEntries, getSubEntries } from "../../../data/config_entries";
-import { fullEntitiesContext, labelsContext } from "../../../data/context";
+import {
+  apiContext,
+  configContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  labelsContext,
+  registriesContext,
+  statesContext,
+} from "../../../data/context";
 import type {
   DataTableFiltersItems,
   DataTableFiltersValues,
@@ -107,18 +117,18 @@ import { updateEntityRegistryEntry } from "../../../data/entity/entity_registry"
 import type { EntitySources } from "../../../data/entity/entity_sources";
 import { fetchEntitySourcesWithCache } from "../../../data/entity/entity_sources";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import type {
   ExposeEntitySettings,
   SharingPlatformId,
 } from "../../../data/expose";
-import { subscribeHomeKit } from "../../../data/homekit";
 import {
   exposeEntities,
   listExposedEntities,
   sharingPlatforms,
   voiceAssistants,
 } from "../../../data/expose";
-
+import { subscribeHomeKit } from "../../../data/homekit";
 import { HELPERS_CRUD } from "../../../data/helpers_crud";
 import type { IntegrationManifest } from "../../../data/integration";
 import {
@@ -207,8 +217,6 @@ const getVoiceAssistantIds = (
 
 @customElement("ha-config-entities")
 export class HaConfigEntities extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -216,6 +224,53 @@ export class HaConfigEntities extends LitElement {
   @property({ attribute: false }) public route!: Route;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _hassConfig!: HomeAssistant["config"];
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistant["formatEntityName"];
+
+  // The rows only follow states when another input changes, so the full map
+  // is read on demand
+  private _allStates: HassEntityStates = {};
+
+  // Changes only when an entity is added, for the entities without unique id
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigEntities, states) {
+      const previous = this._allStates;
+      this._allStates = states ?? {};
+      return this._statesWithEntityAdded &&
+        Object.keys(this._allStates).every((id) => id in previous)
+        ? this._statesWithEntityAdded
+        : this._allStates;
+    },
+  })
+  private _statesWithEntityAdded?: HassEntityStates;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entries?: ConfigEntry[];
 
@@ -233,11 +288,6 @@ export class HaConfigEntities extends LitElement {
   // entities exposed to one or more voice assistants,
   // including entities without unique id
   @state() private _exposedEntities?: Record<string, ExposeEntitySettings>;
-
-  /** The entities Apple Home shares, which it does outside the expose system */
-  @state() private _homekitShared?: Set<string>;
-
-  private _unsubHomeKit?: UnsubscribeFunc;
 
   private _tableSettings = new DataTableSettingsController(
     this,
@@ -294,7 +344,30 @@ export class HaConfigEntities extends LitElement {
   private _activeHiddenColumns?: string[];
 
   private get _availableAssistants() {
-    return getSharingPlatforms(this.cloudStatus, this.hass);
+    return getSharingPlatforms(this.cloudStatus, this._hassConfig);
+  }
+
+  /** The entities Apple Home shares, which it does outside the expose system */
+  @state() private _homekitShared?: Set<string>;
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () =>
+        this._hassConfig !== undefined &&
+        isComponentLoaded(this._hassConfig, "homekit"),
+      subscribe: (connection) =>
+        subscribeHomeKit(connection, (data) => {
+          this._homekitShared = new Set(
+            Object.entries(data.entities)
+              .filter(
+                ([, info]) =>
+                  info.kind !== "waiting" && info.kind !== "not_added"
+              )
+              .map(([entityId]) => entityId)
+          );
+        }),
+    });
   }
 
   @query("hass-tabs-subpage-data-table", true)
@@ -317,10 +390,6 @@ export class HaConfigEntities extends LitElement {
       "exposed-entities-changed",
       this._fetchExposedEntities
     );
-    // The first time, hass is set in firstUpdated
-    if (this.hasUpdated) {
-      this._subscribeHomeKit();
-    }
   }
 
   public disconnectedCallback(): void {
@@ -329,27 +398,10 @@ export class HaConfigEntities extends LitElement {
       "exposed-entities-changed",
       this._fetchExposedEntities
     );
-    this._unsubHomeKit?.();
-    this._unsubHomeKit = undefined;
-  }
-
-  private _subscribeHomeKit() {
-    if (this._unsubHomeKit || !isComponentLoaded(this.hass.config, "homekit")) {
-      return;
-    }
-    this._unsubHomeKit = subscribeHomeKit(this.hass.connection, (data) => {
-      this._homekitShared = new Set(
-        Object.entries(data.entities)
-          .filter(
-            ([, info]) => info.kind !== "waiting" && info.kind !== "not_added"
-          )
-          .map(([entityId]) => entityId)
-      );
-    });
   }
 
   private _getDeviceClass(entry: StateEntity): string | null {
-    return this.hass.states[entry.entity_id]?.attributes.device_class ?? null;
+    return this._allStates[entry.entity_id]?.attributes.device_class ?? null;
   }
 
   private _getDeviceClassName(
@@ -483,9 +535,7 @@ export class HaConfigEntities extends LitElement {
         template: (entry) =>
           entry.disabled_by === null
             ? ""
-            : this.hass.localize(
-                `config_entry.disabled_by.${entry.disabled_by}`
-              ),
+            : localize(`config_entry.disabled_by.${entry.disabled_by}`),
       },
       status: {
         title: localize("ui.panel.config.entities.picker.headers.status"),
@@ -529,22 +579,22 @@ export class HaConfigEntities extends LitElement {
                   >
                     ${
                       entry.restored
-                        ? this.hass.localize(
+                        ? localize(
                             "ui.panel.config.entities.picker.status.not_provided"
                           )
                         : entry.unavailable
-                          ? this.hass.localize(
+                          ? localize(
                               "ui.panel.config.entities.picker.status.unavailable"
                             )
                           : entry.disabled_by
-                            ? this.hass.localize(
+                            ? localize(
                                 "ui.panel.config.entities.picker.status.disabled"
                               )
                             : entry.hidden_by
-                              ? this.hass.localize(
+                              ? localize(
                                   "ui.panel.config.entities.picker.status.hidden"
                                 )
-                              : this.hass.localize(
+                              : localize(
                                   "ui.panel.config.entities.picker.status.unmanageable"
                                 )
                     }
@@ -553,8 +603,16 @@ export class HaConfigEntities extends LitElement {
               `
             : "—",
       },
-      created_at: getCreatedAtTableColumn(localize, this.hass),
-      modified_at: getModifiedAtTableColumn(localize, this.hass),
+      created_at: getCreatedAtTableColumn(
+        localize,
+        this._i18n.locale,
+        this._hassConfig
+      ),
+      modified_at: getModifiedAtTableColumn(
+        localize,
+        this._i18n.locale,
+        this._hassConfig
+      ),
       available: {
         title: localize("ui.panel.config.entities.picker.headers.availability"),
         sortable: true,
@@ -579,7 +637,6 @@ export class HaConfigEntities extends LitElement {
       labels: getLabelsTableColumn(),
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         this._availableAssistants,
         entitiesToCheck,
         undefined,
@@ -726,7 +783,7 @@ export class HaConfigEntities extends LitElement {
           // none, and matches neither
           filteredEntities = filteredEntities.filter(
             (entry) =>
-              entry.entity_id in this.hass.states &&
+              entry.entity_id in this._allStates &&
               matchesListFilter(filter, [this._getDeviceClass(entry)])
           );
         } else if (
@@ -769,7 +826,7 @@ export class HaConfigEntities extends LitElement {
       const duplicatedDevicesNames = getDuplicatedDeviceNames(devices);
 
       for (const entry of filteredEntities) {
-        const entity = this.hass.states[entry.entity_id];
+        const entity = this._allStates[entry.entity_id];
         const unavailable = entity?.state === UNAVAILABLE;
         const restored = entity?.attributes.restored === true;
         const deviceId = entry.device_id;
@@ -827,7 +884,7 @@ export class HaConfigEntities extends LitElement {
           name:
             entityName ||
             deviceName ||
-            (entity ? this.hass.formatEntityName(entity) : entry.entity_id),
+            (entity ? this._formatEntityName(entity) : entry.entity_id),
           device: deviceName,
           area: areaName,
           device_full: deviceFullName,
@@ -872,12 +929,14 @@ export class HaConfigEntities extends LitElement {
   private _renderLabelItems = (slot = "") =>
     html`${this._labels?.map((label) => {
         const selected = this._selected.every((entityId) =>
-          this.hass.entities[entityId]?.labels.includes(label.label_id)
+          this._registries.entities?.[entityId]?.labels.includes(label.label_id)
         );
         const partial =
           !selected &&
           this._selected.some((entityId) =>
-            this.hass.entities[entityId]?.labels.includes(label.label_id)
+            this._registries.entities?.[entityId]?.labels.includes(
+              label.label_id
+            )
           );
         return html`<ha-dropdown-item
           .slot=${slot}
@@ -903,20 +962,20 @@ export class HaConfigEntities extends LitElement {
       })}
       <wa-divider .slot=${slot}></wa-divider>
       <ha-dropdown-item .slot=${slot} value="label_create">
-        ${this.hass.localize("ui.panel.config.labels.add_label")}
+        ${this._i18n.localize("ui.panel.config.labels.add_label")}
       </ha-dropdown-item>`;
 
   protected render() {
-    if (!this.hass || this._entities === undefined) {
+    if (this._entities === undefined) {
       return html` <hass-loading-screen></hass-loading-screen> `;
     }
 
     const { filteredEntities, filteredDomains } =
       this._filteredEntitiesAndDomains(
-        this.hass.localize,
+        this._i18n.localize,
         this._entities,
-        this.hass.devices,
-        this.hass.areas,
+        this._registries.devices,
+        this._registries.areas,
         this._entitiesWithoutUniqueId,
         this._filters,
         this._filteredItems,
@@ -927,7 +986,7 @@ export class HaConfigEntities extends LitElement {
 
     const exposableAssistants = this._exposableAssistants(
       this.cloudStatus,
-      this.hass
+      this._hassConfig
     );
 
     const includeAddDeviceFab =
@@ -938,18 +997,17 @@ export class HaConfigEntities extends LitElement {
 
     return html`
       <hass-tabs-subpage-data-table
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.devices}
         .columns=${this._columns(
-          this.hass.localize,
+          this._i18n.localize,
           filteredEntities,
           this._filtersByAssistant
         )}
         .data=${filteredEntities}
-        .searchLabel=${this.hass.localize(
+        .searchLabel=${this._i18n.localize(
           "ui.panel.config.entities.picker.search",
           { number: filteredEntities.length }
         )}
@@ -981,7 +1039,6 @@ export class HaConfigEntities extends LitElement {
         class=${this.narrow ? "narrow" : ""}
       >
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
 
@@ -993,7 +1050,7 @@ export class HaConfigEntities extends LitElement {
               >
                 <ha-assist-chip
                   slot="trigger"
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.automation.picker.bulk_actions.add_label"
                   )}
                 >
@@ -1010,7 +1067,7 @@ export class HaConfigEntities extends LitElement {
           ${
             this.narrow
               ? html`<ha-assist-chip
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.automation.picker.bulk_action"
                   )}
                   slot="trigger"
@@ -1022,7 +1079,7 @@ export class HaConfigEntities extends LitElement {
                 </ha-assist-chip>`
               : html`<ha-icon-button
                   .path=${mdiDotsVertical}
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.panel.config.automation.picker.bulk_action"
                   )}
                   slot="trigger"
@@ -1031,7 +1088,7 @@ export class HaConfigEntities extends LitElement {
           ${
             this.narrow
               ? html`<ha-dropdown-item>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.automation.picker.bulk_actions.add_label"
                     )}
                     <ha-icon-next slot="end"></ha-icon-next>
@@ -1043,7 +1100,7 @@ export class HaConfigEntities extends LitElement {
 
           <ha-dropdown-item value="enable_selected">
             <ha-svg-icon slot="icon" .path=${mdiToggleSwitch}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.enable_selected.button"
             )}
           </ha-dropdown-item>
@@ -1052,7 +1109,7 @@ export class HaConfigEntities extends LitElement {
               slot="icon"
               .path=${mdiToggleSwitchOffOutline}
             ></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.disable_selected.button"
             )}
           </ha-dropdown-item>
@@ -1060,13 +1117,13 @@ export class HaConfigEntities extends LitElement {
 
           <ha-dropdown-item value="unhide_selected">
             <ha-svg-icon slot="icon" .path=${mdiEye}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.unhide_selected.button"
             )}
           </ha-dropdown-item>
           <ha-dropdown-item value="hide_selected">
             <ha-svg-icon slot="icon" .path=${mdiEyeOff}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.hide_selected.button"
             )}
           </ha-dropdown-item>
@@ -1080,7 +1137,7 @@ export class HaConfigEntities extends LitElement {
                       slot="icon"
                       .path=${mdiMicrophoneMessage}
                     ></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.entities.picker.expose_selected.button"
                     )}
                     ${this._renderVoiceAssistantItems(
@@ -1093,7 +1150,7 @@ export class HaConfigEntities extends LitElement {
                       slot="icon"
                       .path=${mdiMicrophoneMessageOff}
                     ></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.entities.picker.unexpose_selected.button"
                     )}
                     ${this._renderVoiceAssistantItems(
@@ -1108,7 +1165,7 @@ export class HaConfigEntities extends LitElement {
 
           <ha-dropdown-item value="restore_entity_id_selected">
             <ha-svg-icon slot="icon" .path=${mdiRestore}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.restore_entity_id_selected.button"
             )}
           </ha-dropdown-item>
@@ -1117,7 +1174,7 @@ export class HaConfigEntities extends LitElement {
 
           <ha-dropdown-item value="delete_selected" variant="danger">
             <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.delete_selected.button"
             )}
           </ha-dropdown-item>
@@ -1126,7 +1183,7 @@ export class HaConfigEntities extends LitElement {
           Array.isArray(this._filters.config_entry) &&
           this._filters.config_entry.length
             ? html`<ha-alert slot="filter-pane">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.entities.picker.filtering_by_config_entry"
                 )}
                 ${
@@ -1169,7 +1226,7 @@ export class HaConfigEntities extends LitElement {
           @expanded-changed=${this._filterExpanded}
         ></ha-filter-devices>
         <ha-filter-device-classes
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.entities.picker.headers.device_class"
           )}
           .value=${this._filters["ha-filter-device-classes"]}
@@ -1196,11 +1253,11 @@ export class HaConfigEntities extends LitElement {
           @expanded-changed=${this._filterExpanded}
         ></ha-filter-integrations>
         <ha-filter-states
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.entities.picker.headers.status"
           )}
           .value=${this._filters["ha-filter-states"]}
-          .states=${this._states(this.hass.localize)}
+          .states=${this._states(this._i18n.localize)}
           @data-table-filter-changed=${this._filterChanged}
           slot="filter-pane"
           .expanded=${this._expandedFilter === "ha-filter-states"}
@@ -1218,11 +1275,11 @@ export class HaConfigEntities extends LitElement {
         <ha-filter-voice-assistants
           .value=${this._filters["ha-filter-voice-assistants"]}
           .assistants=${this._filterAssistants(
-            isComponentLoaded(this.hass.config, "homekit")
+            isComponentLoaded(this._hassConfig, "homekit")
           )}
           .label=${
-            isComponentLoaded(this.hass.config, "homekit")
-              ? this.hass.localize(
+            isComponentLoaded(this._hassConfig, "homekit")
+              ? this._i18n.localize(
                   "ui.panel.config.entities.picker.headers.shared_with"
                 )
               : undefined
@@ -1237,7 +1294,7 @@ export class HaConfigEntities extends LitElement {
           includeAddDeviceFab
             ? html`<ha-button size="l" @click=${this._addDevice} slot="fab">
                 <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                ${this.hass.localize("ui.panel.config.devices.add_device")}
+                ${this._i18n.localize("ui.panel.config.devices.add_device")}
               </ha-button>`
             : nothing
         }
@@ -1288,10 +1345,9 @@ export class HaConfigEntities extends LitElement {
   }
 
   protected firstUpdated() {
-    this.hass.loadBackendTranslation("entity_component");
+    this._i18n.loadBackendTranslation("entity_component");
     this._fetchExposedEntities();
-    this._subscribeHomeKit();
-    fetchEntitySourcesWithCache(this.hass.callWS, this.hass.states).then(
+    fetchEntitySourcesWithCache(this._api.callWS, this._allStates).then(
       (sources) => {
         this._entitySources = sources;
       }
@@ -1380,7 +1436,7 @@ export class HaConfigEntities extends LitElement {
   private _fetchExposedEntities = async () => {
     try {
       this._exposedEntities = (
-        await listExposedEntities(this.hass)
+        await listExposedEntities(this._api.callWS)
       ).exposed_entities;
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -1412,20 +1468,16 @@ export class HaConfigEntities extends LitElement {
       this._applyLink();
     }
 
-    const oldHass = changedProps.get("hass");
     let changed = false;
-    if (!this.hass || !this._entities) {
+    if (!this._entities) {
       return;
     }
 
     // Only the *set* of entity ids matters for the list below. A plain state
     // value change on an existing entity cannot add an "entity without unique
-    // id", so detecting a newly added entity lets us skip the (potentially
-    // large) rebuild on every state update, which fires constantly.
-    const stateEntityAdded =
-      changedProps.has("hass") &&
-      (!oldHass ||
-        Object.keys(this.hass.states).some((id) => !(id in oldHass.states)));
+    // id", so _statesWithEntityAdded only changes when an entity is added,
+    // which skips the (potentially large) rebuild on every state update.
+    const stateEntityAdded = changedProps.has("_statesWithEntityAdded");
 
     if (
       stateEntityAdded ||
@@ -1435,7 +1487,7 @@ export class HaConfigEntities extends LitElement {
       changedProps.has("_homekitShared")
     ) {
       // represent all entities without unique id
-      // (entities present in this.hass.states but not in fullEntitiesContext)
+      // (entities present in the states but not in fullEntitiesContext)
       // as StateEntities, so this component can treat them the same as the
       // entities with id
       const entitiesWithoutUniqueId: StateEntity[] = [];
@@ -1443,18 +1495,15 @@ export class HaConfigEntities extends LitElement {
         this._entities.map((entity) => entity.entity_id)
       );
 
-      for (const entityId of Object.keys(this.hass.states)) {
+      for (const entityId of Object.keys(this._allStates)) {
         if (regEntityIds.has(entityId)) {
           continue;
         }
-        if (
-          changedProps.has("_entitySources") ||
-          (changedProps.has("hass") && (!oldHass || !oldHass.states[entityId]))
-        ) {
+        if (changedProps.has("_entitySources") || stateEntityAdded) {
           changed = true;
         }
         entitiesWithoutUniqueId.push({
-          name: this.hass.formatEntityName(this.hass.states[entityId]),
+          name: this._formatEntityName(this._allStates[entityId]),
           entity_id: entityId,
           platform:
             this._entitySources?.[entityId]?.domain || computeDomain(entityId),
@@ -1490,22 +1539,22 @@ export class HaConfigEntities extends LitElement {
 
   private _enableSelected = async () => {
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.entities.picker.enable_selected.confirm_title",
         { number: this._selected.length }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.entities.picker.enable_selected.confirm_text"
       ),
-      confirmText: this.hass.localize("ui.common.enable"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.enable"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       confirm: async () => {
         let require_restart = false;
         let reload_delay = 0;
         const result = await Promise.allSettled(
           this._selected.map(async (entity) => {
             const updateResult = await updateEntityRegistryEntry(
-              this.hass.callWS,
+              this._api.callWS,
               entity,
               {
                 disabled_by: null,
@@ -1523,7 +1572,7 @@ export class HaConfigEntities extends LitElement {
         if (hasRejectedItems(result)) {
           const rejected = rejectedItems(result);
           showAlertDialog(this, {
-            title: this.hass.localize(
+            title: this._i18n.localize(
               "ui.panel.config.common.multiselect.failed",
               {
                 number: rejected.length,
@@ -1541,13 +1590,13 @@ export class HaConfigEntities extends LitElement {
         // Otherwise, show a dialog explaining that some patience is needed
         if (require_restart) {
           showAlertDialog(this, {
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.dialogs.entity_registry.editor.enabled_restart_confirm"
             ),
           });
         } else if (reload_delay) {
           showAlertDialog(this, {
-            text: this.hass.localize(
+            text: this._i18n.localize(
               "ui.dialogs.entity_registry.editor.enabled_delay_confirm",
               { delay: reload_delay }
             ),
@@ -1559,18 +1608,18 @@ export class HaConfigEntities extends LitElement {
 
   private _disableSelected = () => {
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.entities.picker.disable_selected.confirm_title",
         { number: this._selected.length }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.entities.picker.disable_selected.confirm_text"
       ),
-      confirmText: this.hass.localize("ui.common.disable"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.disable"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       confirm: () => {
         this._selected.forEach((entity) =>
-          updateEntityRegistryEntry(this.hass.callWS, entity, {
+          updateEntityRegistryEntry(this._api.callWS, entity, {
             disabled_by: "user",
           })
         );
@@ -1581,18 +1630,18 @@ export class HaConfigEntities extends LitElement {
 
   private _hideSelected = () => {
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.entities.picker.hide_selected.confirm_title",
         { number: this._selected.length }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.entities.picker.hide_selected.confirm"
       ),
-      confirmText: this.hass.localize("ui.common.hide"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.hide"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       confirm: () => {
         this._selected.forEach((entity) =>
-          updateEntityRegistryEntry(this.hass.callWS, entity, {
+          updateEntityRegistryEntry(this._api.callWS, entity, {
             hidden_by: "user",
           })
         );
@@ -1603,7 +1652,7 @@ export class HaConfigEntities extends LitElement {
 
   private _unhideSelected = () => {
     this._selected.forEach((entity) =>
-      updateEntityRegistryEntry(this.hass.callWS, entity, {
+      updateEntityRegistryEntry(this._api.callWS, entity, {
         hidden_by: null,
       })
     );
@@ -1634,13 +1683,13 @@ export class HaConfigEntities extends LitElement {
     const promises: Promise<UpdateEntityRegistryEntryResult>[] = [];
     this._selected.forEach((entityId) => {
       const entityReg =
-        this.hass.entities[entityId] ||
+        this._registries.entities?.[entityId] ||
         this._entities.find((entReg) => entReg.entity_id === entityId);
       if (!entityReg) {
         return;
       }
       promises.push(
-        updateEntityRegistryEntry(this.hass.callWS, entityId, {
+        updateEntityRegistryEntry(this._api.callWS, entityId, {
           labels:
             action === "add"
               ? entityReg.labels.concat(label)
@@ -1652,9 +1701,12 @@ export class HaConfigEntities extends LitElement {
     if (hasRejectedItems(result)) {
       const rejected = rejectedItems(result);
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.common.multiselect.failed", {
-          number: rejected.length,
-        }),
+        title: this._i18n.localize(
+          "ui.panel.config.common.multiselect.failed",
+          {
+            number: rejected.length,
+          }
+        ),
         text: html`<pre>
 ${rejected
             .map((r) => r.reason.message || r.reason.code || r.reason)
@@ -1666,26 +1718,31 @@ ${rejected
   private _bulkCreateLabel = () => {
     showLabelDetailDialog(this, {
       createEntry: async (values) => {
-        const label = await createLabelRegistryEntry(this.hass.callWS, values);
+        const label = await createLabelRegistryEntry(this._api.callWS, values);
         this._bulkLabel(label.label_id, "add");
       },
     });
   };
 
   private _restoreEntityIdSelected = () => {
-    regenerateEntityIds(this, this.hass, this._selected);
+    regenerateEntityIds(
+      this,
+      this._api.callWS,
+      this._i18n.localize,
+      this._selected
+    );
 
     this._clearSelection();
   };
 
   private _removeSelected = async () => {
-    if (!this._entities || !this.hass) {
+    if (!this._entities) {
       return;
     }
 
     const manifestsProm = this._manifests
       ? undefined
-      : fetchIntegrationManifests(this.hass);
+      : fetchIntegrationManifests(this._api.callWS);
     const helperDomains = [
       ...new Set(this._selected.map((s) => computeDomain(s))),
     ].filter((d) => isHelperDomain(d));
@@ -1694,7 +1751,7 @@ ${rejected
       ? undefined
       : this._loadConfigEntries();
     const domainProms = helperDomains.map((d) =>
-      HELPERS_CRUD[d].fetch(this.hass)
+      HELPERS_CRUD[d].fetch(this._api.callWS)
     );
     const helpersResult = await Promise.all(domainProms);
     let fetchedHelpers: Helper[] = [];
@@ -1710,7 +1767,8 @@ ${rejected
 
     const removeableEntities = this._selected.filter((entity_id) =>
       isDeletableEntity(
-        this.hass,
+        this._allStates,
+        this._hassConfig,
         entity_id,
         this._manifests!,
         this._entities,
@@ -1719,28 +1777,30 @@ ${rejected
       )
     );
     showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         `ui.panel.config.entities.picker.delete_selected.confirm_title`
       ),
       text:
         removeableEntities.length === this._selected.length
-          ? this.hass.localize(
+          ? this._i18n.localize(
               "ui.panel.config.entities.picker.delete_selected.confirm_text"
             )
-          : this.hass.localize(
+          : this._i18n.localize(
               "ui.panel.config.entities.picker.delete_selected.confirm_partly_text",
               {
                 deletable: removeableEntities.length,
                 selected: this._selected.length,
               }
             ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
       confirm: () => {
         removeableEntities.forEach((entity_id) =>
           deleteEntity(
-            this.hass,
+            this._api,
+            this._allStates,
+            this._hassConfig,
             entity_id,
             this._manifests!,
             this._entities,
@@ -1763,20 +1823,20 @@ ${rejected
   }
 
   private async _loadConfigEntries() {
-    this._entries = await getConfigEntries(this.hass);
+    this._entries = await getConfigEntries(this._api);
   }
 
   private async _loadSubEntries(entryId: string) {
-    this._subEntries = await getSubEntries(this.hass.callWS, entryId);
+    this._subEntries = await getSubEntries(this._api.callWS, entryId);
   }
 
   private _addDevice() {
     const { filteredConfigEntry, filteredDomains } =
       this._filteredEntitiesAndDomains(
-        this.hass.localize,
+        this._i18n.localize,
         this._entities!,
-        this.hass.devices,
-        this.hass.areas,
+        this._registries.devices,
+        this._registries.areas,
         this._entitiesWithoutUniqueId,
         this._filters,
         this._filteredItems,
@@ -1792,10 +1852,10 @@ ${rejected
     ) {
       protocolIntegrationPicked(
         this,
-        this.hass.callWS,
-        this.hass.localize,
-        this.hass.loadBackendTranslation,
-        this.hass.config,
+        this._api.callWS,
+        this._i18n.localize,
+        this._i18n.loadBackendTranslation,
+        this._hassConfig,
         [...filteredDomains][0],
         {
           config_entry: filteredConfigEntry?.entry_id,
@@ -1869,7 +1929,7 @@ ${rejected
       const assistant = action.substring(action.indexOf("_") + 1);
       this._exposeSelected(
         assistant === "all"
-          ? this._exposableAssistants(this.cloudStatus, this.hass)
+          ? this._exposableAssistants(this.cloudStatus, this._hassConfig)
           : [assistant],
         action.startsWith("expose_")
       );
@@ -1879,8 +1939,11 @@ ${rejected
   // Alexa and Google Home can't be exposed to from the UI when they
   // are configured manually in YAML, same as on the voice assistants expose page
   private _exposableAssistants = memoize(
-    (cloudStatus: CloudStatus | undefined, hass: HomeAssistant) =>
-      getAvailableAssistants(cloudStatus, hass).filter(
+    (
+      cloudStatus: CloudStatus | undefined,
+      hassConfig: HomeAssistant["config"]
+    ) =>
+      getAvailableAssistants(cloudStatus, hassConfig).filter(
         (assistant) =>
           !(
             cloudStatus?.logged_in &&
@@ -1908,7 +1971,7 @@ ${rejected
     ${
       assistants.length > 1
         ? html`<ha-dropdown-item slot="submenu" .value=${`${action}_all`}>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.entities.picker.expose_selected.all_assistants"
             )}
           </ha-dropdown-item>`
@@ -1919,12 +1982,12 @@ ${rejected
   private async _exposeSelected(assistants: string[], shouldExpose: boolean) {
     // Only entities with a state can be exposed, same as the expose page
     const entityIds = this._selected.filter(
-      (entityId) => entityId in this.hass.states
+      (entityId) => entityId in this._allStates
     );
 
     if (!entityIds.length) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.entities.picker.expose_selected.no_entities"
         ),
       });
@@ -1938,7 +2001,7 @@ ${rejected
           assistant,
           entityIds: (
             await exposeEntities(
-              this.hass,
+              this._api.callWS,
               [assistant],
               entityIds,
               shouldExpose
@@ -1957,7 +2020,7 @@ ${rejected
 
     showToast(this, {
       id: EXPOSE_TOAST_ID,
-      message: this.hass.localize(
+      message: this._i18n.localize(
         shouldExpose
           ? "ui.panel.config.entities.picker.expose_selected.toast"
           : "ui.panel.config.entities.picker.unexpose_selected.toast",
@@ -1972,7 +2035,7 @@ ${rejected
       ),
       duration: 8000,
       action: {
-        text: this.hass.localize("ui.common.undo"),
+        text: this._i18n.localize("ui.common.undo"),
         action: () => this._undoExpose(changedEntities, shouldExpose),
       },
     });
@@ -1987,7 +2050,12 @@ ${rejected
         changedEntities
           .filter(({ entityIds }) => entityIds.length)
           .map(({ assistant, entityIds }) =>
-            exposeEntities(this.hass, [assistant], entityIds, !shouldExpose)
+            exposeEntities(
+              this._api.callWS,
+              [assistant],
+              entityIds,
+              !shouldExpose
+            )
           )
       );
     } catch (err: any) {

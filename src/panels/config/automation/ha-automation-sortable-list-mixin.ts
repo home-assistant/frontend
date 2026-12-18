@@ -6,7 +6,7 @@ import { storage } from "../../../common/decorators/storage";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { nextRender } from "../../../common/util/render-status";
 import type { AutomationClipboard } from "../../../data/automation";
-import type { Constructor, HomeAssistant } from "../../../types";
+import type { Constructor } from "../../../types";
 import { AutomationPathController } from "./automation-path";
 
 const rowKeys = new WeakMap<object, string>();
@@ -67,8 +67,6 @@ export const AutomationSortableListMixin = <T extends object>(
   superClass: Constructor<LitElement>
 ) => {
   class AutomationSortableListClass extends superClass {
-    @property({ attribute: false }) public hass!: HomeAssistant;
-
     @property({ type: Boolean }) public disabled = false;
 
     @property({ type: Boolean }) public narrow = false;

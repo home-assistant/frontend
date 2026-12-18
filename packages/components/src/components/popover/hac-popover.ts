@@ -1,7 +1,7 @@
 import type { Placement } from "@floating-ui/dom";
 import { css, type PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
-import { containsComposed, deepActiveElement } from "../../utils/element/focus";
+import { activeElementFrom, containsComposed } from "../../utils/element/focus";
 import { setAriaExpanded } from "../../utils/element/aria";
 import { listen } from "../../utils/element/listen";
 import { PopupBase, type PopupHideDetail } from "../../utils/popup/popup-base";
@@ -126,10 +126,7 @@ export class HacPopover extends PopupBase {
   }
 
   private _focusInside(): boolean {
-    const root = this.getRootNode();
-    const active = deepActiveElement(
-      root instanceof ShadowRoot ? root : document
-    );
+    const active = activeElementFrom(this);
     return (
       containsComposed(this, active) ||
       (this.anchor ? containsComposed(this.anchor, active) : false)

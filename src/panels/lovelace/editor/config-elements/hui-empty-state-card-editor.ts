@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -11,11 +11,11 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { EmptyStateCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
@@ -36,6 +36,7 @@ const cardConfigStruct = assign(
   baseLovelaceCardConfig,
   object({
     content_only: optional(boolean()),
+    placeholder: optional(boolean()),
     icon: optional(string()),
     icon_color: optional(string()),
     title: optional(string()),
@@ -136,7 +137,7 @@ export class HuiEmptyStateCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: EmptyStateCardConfig;
 
@@ -150,7 +151,7 @@ export class HuiEmptyStateCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -159,11 +160,10 @@ export class HuiEmptyStateCardEditor
       style: this._config.content_only ? "content-only" : "card",
     };
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}

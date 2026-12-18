@@ -45,9 +45,14 @@ export class HuiIframeCard extends LitElement implements LovelaceCard {
     if (!this._config) {
       return 5;
     }
-    const aspectRatio = this._config.aspect_ratio
-      ? Number(this._config.aspect_ratio.replace("%", ""))
-      : 50;
+    // Height as a percentage of the width, parsed like in render()
+    let aspectRatio = 50;
+    if (this._config.aspect_ratio) {
+      const ratio = parseAspectRatio(this._config.aspect_ratio);
+      if (ratio && ratio.w > 0 && ratio.h > 0) {
+        aspectRatio = (100 * ratio.h) / ratio.w;
+      }
+    }
     return 1 + aspectRatio / 25;
   }
 

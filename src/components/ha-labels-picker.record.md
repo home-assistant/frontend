@@ -76,7 +76,7 @@ Built on `LitElement`. Picks several labels. Wraps `ha-label-picker` and shows t
 
 - `integration.1` Opens the label detail dialog from `src/panels/config/labels/` and saves changes through the label registry.
 - `integration.2` Reads the labels from the labels context, so it only works inside the app's context providers.
-- `integration.4` Mismatch: the JSDoc for `excludeLabels` gives the attribute `exclude-labels`, but the code declares `exclude-label`. The property is also never read.
+- `integration.4` Mismatch: `excludeLabels`, with the attribute `exclude-label`, is declared but never read.
 
 ### Ruled out
 
@@ -98,5 +98,6 @@ A `LitElement` that renders `ha-label-picker` with a chip set in its default slo
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                                                                                 | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | The attribute name in the JSDoc is fixed; `integration.4` keeps only the part that is still a Mismatch | matthiasdebaat |

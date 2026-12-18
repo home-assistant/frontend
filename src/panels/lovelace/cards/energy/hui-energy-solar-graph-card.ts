@@ -7,7 +7,6 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   formatNumber,
   formatNumberWithUnit,
@@ -36,7 +35,6 @@ import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -97,9 +95,10 @@ export class HuiEnergySolarGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -120,6 +119,7 @@ export class HuiEnergySolarGraphCard
     new EnergyCollectionController(this, {
       config: () => this._config,
       onData: (data) => this._fetchForecasts(data),
+      loading: () => !this._data,
     });
   }
 
@@ -184,9 +184,10 @@ export class HuiEnergySolarGraphCard
               this._yAxisFractionDigits
             )}
             chart-type="bar"
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
-            !this._chartData.length
+            this._data && !this._chartData.length
               ? html`<div class="no-data">
                   ${
                     isToday(this._start)

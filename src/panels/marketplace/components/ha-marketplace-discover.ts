@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { formatNumber } from "../../../common/number/format_number";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
@@ -18,7 +17,6 @@ import {
 import type { MarketplaceData } from "../../../data/marketplace/marketplace";
 import type { RepositoryBase } from "../../../data/marketplace/repository";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistantConfig, HomeAssistantUI } from "../../../types";
 import { browseUrl, timestamp } from "../dashboards/dashboard-repositories";
 import { renderRepositoryIcon } from "../tools/repository-icon";
 
@@ -76,16 +74,18 @@ export class HaMarketplaceDiscover extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 

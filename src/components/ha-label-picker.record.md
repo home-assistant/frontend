@@ -74,7 +74,7 @@ Built on `ha-generic-picker`. Picks one label, and can create a new one.
 **Integration** `[review]`
 
 - `integration.1` Opens the label detail dialog from `src/panels/config/labels`.
-- `integration.2` Mismatch: the JSDoc names the attribute `exclude-labels`, but the code uses `exclude-label`.
+- `integration.2` The attribute for labels to leave out is `exclude-label`.
 
 ### Ruled out
 
@@ -96,5 +96,6 @@ A `LitElement` that renders `ha-generic-picker` and gives it the items, the row 
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                                 | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------ | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `integration.2` rewritten | matthiasdebaat |

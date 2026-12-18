@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `hac-info-button`: icon button that opens help text, which can contain
+  links, in a popover.
+
 ## 0.1.0-beta.0
 
 First beta release.

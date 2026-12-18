@@ -1,14 +1,14 @@
 import memoizeOne from "memoize-one";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CloudStatus } from "../../../../data/cloud";
 import type { SharingPlatformId } from "../../../../data/expose";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
-import type { HomeAssistant } from "../../../../types";
 
 export const getAvailableAssistants = memoizeOne(
-  (cloudStatus: CloudStatus | undefined, hass: HomeAssistant) => {
+  (cloudStatus: CloudStatus | undefined, config: HassConfig) => {
     const showAssistants: string[] = [];
 
-    if (isComponentLoaded(hass.config, "conversation")) {
+    if (isComponentLoaded(config, "conversation")) {
       showAssistants.push("conversation");
     }
 
@@ -32,9 +32,9 @@ export const getAvailableAssistants = memoizeOne(
  * HomeKit subscription list it.
  */
 export const getSharingPlatforms = memoizeOne(
-  (cloudStatus: CloudStatus | undefined, hass: HomeAssistant): string[] => {
-    const assistants = getAvailableAssistants(cloudStatus, hass);
-    return isComponentLoaded(hass.config, "homekit")
+  (cloudStatus: CloudStatus | undefined, config: HassConfig): string[] => {
+    const assistants = getAvailableAssistants(cloudStatus, config);
+    return isComponentLoaded(config, "homekit")
       ? [...assistants, "homekit" satisfies SharingPlatformId]
       : assistants;
   }

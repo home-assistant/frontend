@@ -1,4 +1,4 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type { Connection, HassEntityState } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { HomeAssistant } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
@@ -26,20 +26,20 @@ export interface AssistSatelliteConfiguration {
 }
 
 export const interceptWakeWord = (
-  hass: HomeAssistant,
+  connection: Connection,
   entity_id: string,
   callback: (result: WakeWordInterceptMessage) => void
 ) =>
-  hass.connection.subscribeMessage(callback, {
+  connection.subscribeMessage(callback, {
     type: "assist_satellite/intercept_wake_word",
     entity_id,
   });
 
 export const testAssistSatelliteConnection = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
 ) =>
-  hass.callWS<{
+  callWS<{
     status: "success" | "timeout";
   }>({
     type: "assist_satellite/test_connection",
@@ -47,7 +47,7 @@ export const testAssistSatelliteConnection = (
   });
 
 export const assistSatelliteAnnounce = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   args: {
     message?: string;
@@ -55,23 +55,23 @@ export const assistSatelliteAnnounce = (
     preannounce?: boolean;
     preannounce_media_id?: string;
   }
-) => hass.callService("assist_satellite", "announce", args, { entity_id });
+) => callService("assist_satellite", "announce", args, { entity_id });
 
 export const fetchAssistSatelliteConfiguration = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
 ) =>
-  hass.callWS<AssistSatelliteConfiguration>({
+  callWS<AssistSatelliteConfiguration>({
     type: "assist_satellite/get_configuration",
     entity_id,
   });
 
 export const setWakeWords = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string,
   wake_word_ids: string[]
 ) =>
-  hass.callWS({
+  callWS({
     type: "assist_satellite/set_wake_words",
     entity_id,
     wake_word_ids,

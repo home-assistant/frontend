@@ -9,6 +9,7 @@ import {
   energyCardKey,
   hasEnergySource,
   hasGasDevices,
+  hasHeatDevices,
   hasHeatSource,
   hasGasRateSource,
   hasNowViewContent,
@@ -28,6 +29,7 @@ const makePrefs = (
   device_consumption: [],
   device_consumption_water: [],
   device_consumption_gas: [],
+  device_consumption_heat: [],
   fixed_costs: [],
   ...prefs,
 });
@@ -376,5 +378,24 @@ describe("heat sources", () => {
         "heat.energy-heat-graph",
       ])
     ).toBe(true);
+  });
+
+  it("shows the heat device cards with heat devices only", () => {
+    const prefs = makePrefs({
+      device_consumption_heat: [
+        {
+          stat_consumption: "sensor.heat_device",
+          stat_rate: "sensor.heat_device_power",
+        },
+      ],
+    });
+    expect(hasHeatDevices(prefs)).toBe(true);
+    expect(hasHeatDevices(makePrefs())).toBe(false);
+    expect(applicableEnergyCardKeys("heat", prefs)).toEqual([
+      "heat.heat-devices-detail-graph",
+      "heat.heat-devices-graph",
+      "heat.heat-sankey",
+    ]);
+    expect(hasNowViewContent(prefs)).toBe(false);
   });
 });

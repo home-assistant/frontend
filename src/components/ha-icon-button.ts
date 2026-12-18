@@ -84,7 +84,7 @@ export class HaIconButton extends LitElement {
       isolation: isolate;
       --wa-form-control-padding-inline: var(
         --ha-icon-button-padding-inline,
-        --ha-space-2
+        var(--ha-space-2)
       );
       --wa-color-on-normal: currentColor;
       --wa-color-fill-quiet: transparent;

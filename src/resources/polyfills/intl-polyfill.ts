@@ -16,7 +16,9 @@ import {
 
 const _polyfillTimeZoneData = polyfillTimeZoneData;
 
-// The DateTimeFormat and DurationFormat polyfills call BigInt() when formatting
+// The DateTimeFormat and DurationFormat polyfills call BigInt() when formatting.
+// Browsers below the [legacy] floor lack it when they continue past the
+// unsupported browser page.
 const hasBigInt = typeof BigInt !== "undefined";
 
 // The FormatJS DateTimeFormat polyfill defaults to UTC instead of the

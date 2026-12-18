@@ -154,6 +154,11 @@ describe("automation errors", () => {
         },
         { action: "light.turn_on", data: { default: { a: 1 } } },
         { repeat: { while: { condition: "template" }, sequence: [] } },
+        {
+          wait_for_trigger: [],
+          on_complete: { delay: "abc" },
+          on_timeout: [{ delay: 1 }, { delay: "abc" }],
+        },
       ],
     };
     expect(
@@ -168,6 +173,12 @@ describe("automation errors", () => {
     expect(
       configErrorPath(config, ["actions", 2, "repeat", "while", "value"])
     ).toEqual(["actions", 2, "repeat", "while", 0, "value"]);
+    expect(
+      configErrorPath(config, ["actions", 3, "on_complete", "delay"])
+    ).toEqual(["actions", 3, "on_complete", 0, "delay"]);
+    expect(
+      configErrorPath(config, ["actions", 3, "on_timeout", 1, "delay"])
+    ).toEqual(["actions", 3, "on_timeout", 1, "delay"]);
     // Keys inside fields are not blocks
     expect(
       configErrorPath(config, ["actions", 1, "data", "default", "a"])
@@ -259,6 +270,24 @@ describe("automation errors", () => {
       rowPathsShifted(
         { actions: [{ if: [], then: [delay], else: [light] }] },
         { actions: [{ if: [], then: [light], else: [delay] }] }
+      )
+    ).toBe(true);
+    // Rows reordered within or swapped between wait slots
+    const wait = { wait_for_trigger: [], on_complete: [delay, light] };
+    expect(
+      rowPathsShifted(
+        { actions: [wait] },
+        { actions: [{ ...wait, on_complete: [light, delay] }] }
+      )
+    ).toBe(true);
+    expect(
+      rowPathsShifted(
+        { actions: [{ ...wait, on_timeout: [choose] }] },
+        {
+          actions: [
+            { ...wait, on_complete: [choose], on_timeout: [delay, light] },
+          ],
+        }
       )
     ).toBe(true);
     // Parsed from YAML again, every row is a new object

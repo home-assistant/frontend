@@ -1,9 +1,18 @@
+import type { ContextType } from "@lit/context";
+import type {
+  Connection,
+  HassConfig,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { isIPAddress } from "../../../common/string/is_ip_address";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
@@ -14,17 +23,35 @@ import "../../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../../components/item/ha-list-item-switch";
 import type { CloudStatus } from "../../../data/cloud";
 import { fetchCloudStatus } from "../../../data/cloud";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+} from "../../../data/context";
 import { saveCoreConfig } from "../../../data/core";
 import type { HttpConfigWithMeta } from "../../../data/http";
 import { fetchHttpConfig } from "../../../data/http";
 import { getNetworkUrls, type NetworkUrls } from "../../../data/network";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../../../types";
 import { obfuscateUrl } from "../../../util/url";
 
 @customElement("ha-config-url-form")
-class ConfigUrlForm extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class ConfigUrlForm extends LitElement {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
 
   @state() private _error?: string;
 
@@ -56,19 +83,51 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
   @query('[data-name="internal_url"]')
   private _internalUrlField?: HaInputCopy;
 
-  protected hassSubscribe() {
-    return [
-      this.hass.connection.subscribeEvents(() => {
-        // update the data when the urls are updated in core
-        this._fetchUrls();
-      }, "core_config_updated"),
-    ];
+  private _subscribedConnection?: Connection;
+
+  private _unsubCoreConfig?: Promise<UnsubscribeFunc>;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    this._subscribeCoreConfig();
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribeCoreConfig();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._subscribeCoreConfig();
+    }
+  }
+
+  private _subscribeCoreConfig() {
+    const connection = this._connection?.connection;
+    if (connection === this._subscribedConnection) {
+      return;
+    }
+    this._unsubscribeCoreConfig();
+    if (!connection || !this.isConnected) {
+      return;
+    }
+    this._subscribedConnection = connection;
+    this._unsubCoreConfig = connection.subscribeEvents(() => {
+      // update the data when the urls are updated in core
+      this._fetchUrls();
+    }, "core_config_updated");
+  }
+
+  private _unsubscribeCoreConfig() {
+    this._unsubCoreConfig?.then((unsub) => unsub());
+    this._unsubCoreConfig = undefined;
+    this._subscribedConnection = undefined;
   }
 
   protected render() {
-    const canEdit = ["storage", "default"].includes(
-      this.hass.config.config_source
-    );
+    const canEdit = ["storage", "default"].includes(this._config.config_source);
     const disabled = this._working || !canEdit;
 
     if (this._cloudStatus === undefined || this._urls === undefined) {
@@ -118,11 +177,11 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
           ? `:${placeholderPort}`
           : "",
     };
-    const internalUrlPlaceholder = this.hass.localize(
+    const internalUrlPlaceholder = this._localize(
       "ui.panel.config.url.internal_url_placeholder",
       placeholderParts
     );
-    const externalUrlPlaceholder = this.hass.localize(
+    const externalUrlPlaceholder = this._localize(
       "ui.panel.config.url.external_url_placeholder",
       placeholderParts
     );
@@ -130,14 +189,14 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize("ui.panel.config.url.caption")}
+        .header=${this._localize("ui.panel.config.url.caption")}
       >
         <div class="card-content">
           ${
             !canEdit
               ? html`
                   <ha-alert>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.core.section.core.core_config.edit_requires_storage"
                     )}
                   </ha-alert>
@@ -151,12 +210,10 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
           }
 
           <div class="description">
-            ${this.hass.localize("ui.panel.config.url.description")}
+            ${this._localize("ui.panel.config.url.description")}
           </div>
 
-          <h4>
-            ${this.hass.localize("ui.panel.config.url.external_url_label")}
-          </h4>
+          <h4>${this._localize("ui.panel.config.url.external_url_label")}</h4>
           ${
             hasCloud
               ? html`
@@ -166,7 +223,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
                     @change=${this._toggleCloud}
                   >
                     <span slot="headline"
-                      >${this.hass.localize(
+                      >${this._localize(
                         "ui.panel.config.url.external_use_ha_cloud"
                       )}</span
                     >
@@ -177,7 +234,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
           <div class="url-container">
             <ha-input-copy
               auto-validate
-              .validationMessage=${this.hass.localize(
+              .validationMessage=${this._localize(
                 "ui.panel.config.url.invalid_url"
               )}
               data-name="external_url"
@@ -197,11 +254,11 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
             </ha-input-copy>
           </div>
           ${
-            hasCloud || !isComponentLoaded(this.hass.config, "cloud")
+            hasCloud || !isComponentLoaded(this._config, "cloud")
               ? nothing
               : html`
                   <ha-alert alert-type="info">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.url.external_get_ha_cloud"
                     )}
                     <ha-button
@@ -210,7 +267,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
                       slot="action"
                     >
                       <span class="no-wrap"
-                        >${this.hass.localize(
+                        >${this._localize(
                           "ui.panel.config.cloud.register.start_trial"
                         )}</span
                       >
@@ -227,7 +284,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
                           <div class="row">
                             <div class="flex"></div>
                             <a href="/config/cloud"
-                              >${this.hass.localize(
+                              >${this._localize(
                                 "ui.panel.config.url.manage_ha_cloud"
                               )}</a
                             >
@@ -235,7 +292,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
                         `
                       : html`
                           <ha-alert alert-type="error">
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.url.ha_cloud_remote_not_enabled"
                             )}
                             <ha-button
@@ -244,7 +301,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
                               href="/config/cloud"
                               slot="action"
                             >
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.config.url.enable_remote"
                               )}
                             </ha-button>
@@ -255,21 +312,19 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
               : nothing
           }
 
-          <h4>
-            ${this.hass.localize("ui.panel.config.url.internal_url_label")}
-          </h4>
+          <h4>${this._localize("ui.panel.config.url.internal_url_label")}</h4>
           <ha-list-item-switch
             .disabled=${disabled}
             .checked=${!this._showCustomInternalUrl}
             @change=${this._toggleInternalAutomatic}
           >
             <span slot="headline"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.url.internal_url_automatic"
               )}</span
             >
             <span slot="supporting-text"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.url.internal_url_automatic_description"
               )}</span
             >
@@ -278,7 +333,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
           <div class="url-container">
             <ha-input-copy
               auto-validate
-              .validationMessage=${this.hass.localize(
+              .validationMessage=${this._localize(
                 "ui.panel.config.url.invalid_url"
               )}
               data-name="internal_url"
@@ -310,11 +365,11 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
                     .alertType=${
                       this._showCustomInternalUrl ? "info" : "warning"
                     }
-                    .title=${this.hass.localize(
+                    .title=${this._localize(
                       "ui.panel.config.url.internal_url_https_error_title"
                     )}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.url.internal_url_https_error_description"
                     )}
                   </ha-alert>
@@ -324,7 +379,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
         </div>
         <div class="card-actions">
           <ha-button @click=${this._save} .disabled=${disabled}>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.core.section.core.core_config.save_button"
             )}
           </ha-button>
@@ -336,11 +391,11 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
   protected override firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
 
-    if (isComponentLoaded(this.hass.config, "cloud")) {
-      fetchCloudStatus(this.hass.callWS).then((cloudStatus) => {
+    if (isComponentLoaded(this._config, "cloud")) {
+      fetchCloudStatus(this._api.callWS).then((cloudStatus) => {
         this._cloudStatus = cloudStatus;
         this._showCustomExternalUrl = !(
-          this._cloudStatus.logged_in && !this.hass.config.external_url
+          this._cloudStatus.logged_in && !this._config.external_url
         );
       });
     } else {
@@ -348,7 +403,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
     }
     this._fetchUrls();
     // Best-effort: the placeholder still works without it, just without a port.
-    fetchHttpConfig(this.hass).then(
+    fetchHttpConfig(this._api.callWS).then(
       ({ stable, default: defaultConfig }) => {
         this._httpConfig = stable;
         this._httpDefault = defaultConfig;
@@ -385,7 +440,7 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
     this._working = true;
     this._error = undefined;
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this._api.callWS, {
         external_url: this._showCustomExternalUrl
           ? this._external_url || null
           : null,
@@ -401,13 +456,12 @@ class ConfigUrlForm extends SubscribeMixin(LitElement) {
   }
 
   private async _fetchUrls() {
-    this._urls = await getNetworkUrls(this.hass);
+    this._urls = await getNetworkUrls(this._api.callWS);
     this._cloudChecked =
-      this._urls?.cloud === this._urls?.external &&
-      !this.hass.config.external_url;
-    this._showCustomInternalUrl = !!this.hass.config.internal_url;
+      this._urls?.cloud === this._urls?.external && !this._config.external_url;
+    this._showCustomInternalUrl = !!this._config.internal_url;
     this._showCustomExternalUrl = !(
-      this._cloudStatus?.logged_in && !this.hass.config.external_url
+      this._cloudStatus?.logged_in && !this._config.external_url
     );
     this._internal_url = this._urls?.internal ?? "";
     this._external_url = this._urls?.external ?? "";

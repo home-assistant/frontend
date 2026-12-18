@@ -1,3 +1,4 @@
+import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant } from "../types";
 
 export type ZwaveCredentialType =
@@ -151,29 +152,28 @@ export interface DeleteZwaveCredentialParams {
 // backend contract violation — surface it as a localized error rather than
 // letting `cannot read property of undefined` bubble up.
 const unwrapEntityResponse = <T>(
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   response: Record<string, T> | undefined,
   entity_id: string
 ): T => {
   const value = response?.[entity_id];
   if (value === undefined) {
     throw new Error(
-      hass.localize(
-        "ui.panel.config.zwave_js.credentials.errors.empty_response"
-      )
+      localize("ui.panel.config.zwave_js.credentials.errors.empty_response")
     );
   }
   return value;
 };
 
 const callCredentialService = async <T>(
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
+  localize: LocalizeFunc,
   service: string,
   entity_id: string,
   params: Record<string, unknown> = {}
 ): Promise<T> => {
   // notifyOnError=false — callers surface errors in-dialog instead.
-  const result = await hass.callService<Record<string, T>>(
+  const result = await callService<Record<string, T>>(
     "zwave_js",
     service,
     params,
@@ -181,32 +181,41 @@ const callCredentialService = async <T>(
     false,
     true
   );
-  return unwrapEntityResponse(hass, result.response, entity_id);
+  return unwrapEntityResponse(localize, result.response, entity_id);
 };
 
 export const getZwaveCredentialCapabilities = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
+  localize: LocalizeFunc,
   entity_id: string
 ): Promise<ZwaveCredentialCapabilities> =>
   callCredentialService<ZwaveCredentialCapabilities>(
-    hass,
+    callService,
+    localize,
     "get_credential_capabilities",
     entity_id
   );
 
 export const getZwaveUsers = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
+  localize: LocalizeFunc,
   entity_id: string
 ): Promise<ZwaveUsersResponse> =>
-  callCredentialService<ZwaveUsersResponse>(hass, "get_users", entity_id);
+  callCredentialService<ZwaveUsersResponse>(
+    callService,
+    localize,
+    "get_users",
+    entity_id
+  );
 
 export const setZwaveUser = async (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
+  localize: LocalizeFunc,
   entity_id: string,
   params: SetZwaveUserParams
 ): Promise<SetZwaveUserResult> => {
   // notifyOnError=false — caller surfaces errors in-dialog instead.
-  const result = await hass.callService<Record<string, SetZwaveUserResult>>(
+  const result = await callService<Record<string, SetZwaveUserResult>>(
     "zwave_js",
     "set_user",
     params,
@@ -214,46 +223,40 @@ export const setZwaveUser = async (
     false,
     true
   );
-  return unwrapEntityResponse(hass, result.response, entity_id);
+  return unwrapEntityResponse(localize, result.response, entity_id);
 };
 
 export const deleteZwaveUser = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   user_id: number
-) =>
-  hass.callService(
-    "zwave_js",
-    "delete_user",
-    { user_id },
-    { entity_id },
-    false
-  );
+) => callService("zwave_js", "delete_user", { user_id }, { entity_id }, false);
 
-export const deleteZwaveAllUsers = (hass: HomeAssistant, entity_id: string) =>
-  hass.callService("zwave_js", "delete_all_users", {}, { entity_id }, false);
+export const deleteZwaveAllUsers = (
+  callService: HomeAssistant["callService"],
+  entity_id: string
+) => callService("zwave_js", "delete_all_users", {}, { entity_id }, false);
 
 export const setZwaveCredential = async (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
+  localize: LocalizeFunc,
   entity_id: string,
   params: SetZwaveCredentialParams
 ): Promise<SetZwaveCredentialResult> => {
   // notifyOnError=false — caller surfaces errors in-dialog instead.
-  const result = await hass.callService<
-    Record<string, SetZwaveCredentialResult>
-  >("zwave_js", "set_credential", params, { entity_id }, false, true);
-  return unwrapEntityResponse(hass, result.response, entity_id);
+  const result = await callService<Record<string, SetZwaveCredentialResult>>(
+    "zwave_js",
+    "set_credential",
+    params,
+    { entity_id },
+    false,
+    true
+  );
+  return unwrapEntityResponse(localize, result.response, entity_id);
 };
 
 export const deleteZwaveCredential = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   params: DeleteZwaveCredentialParams
-) =>
-  hass.callService(
-    "zwave_js",
-    "delete_credential",
-    params,
-    { entity_id },
-    false
-  );
+) => callService("zwave_js", "delete_credential", params, { entity_id }, false);

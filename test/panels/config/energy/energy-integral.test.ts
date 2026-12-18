@@ -195,13 +195,26 @@ describe("pendingPowerIntegrals", () => {
     ]);
   });
 
-  it("skips a signed sensor without splitSigned", () => {
+  it("offers nothing while the power settings are unchanged", () => {
     expect(
       pendingPowerIntegrals(
         states,
         {},
         "standard",
         { stat_rate: "sensor.import_power" },
+        ENERGY_UNITS,
+        false
+      )
+    ).toEqual([]);
+    expect(
+      pendingPowerIntegrals(
+        states,
+        { stat_energy_from: "sensor.import_energy", stat_energy_to: null },
+        "two_sensors",
+        {
+          stat_rate_from: "sensor.import_power",
+          stat_rate_to: "sensor.export_power",
+        },
         ENERGY_UNITS,
         false
       )

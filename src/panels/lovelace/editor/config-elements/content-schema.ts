@@ -1,4 +1,3 @@
-import { mdiTextShort } from "@mdi/js";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 
 export interface TileContentFormConfig {
@@ -16,7 +15,7 @@ export interface BadgeContentFormConfig {
   displayed_elements?: string[];
 }
 
-const colorSchema = {
+export const colorSchema = {
   name: "color",
   selector: {
     ui_color: {
@@ -56,125 +55,6 @@ export const displayedElementsSchema = {
     },
   },
 } as const satisfies HaFormSchema;
-
-export const tileContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
-  ({
-    name: "content",
-    flatten: true,
-    type: "expandable",
-    iconPath: mdiTextShort,
-    schema: [
-      {
-        name: "name",
-        selector: {
-          entity_name: {},
-        },
-        context: { entity: "entity" },
-      },
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          {
-            name: "icon",
-            selector: {
-              icon: {},
-            },
-            context: { icon_entity: "entity" },
-          },
-          colorSchema,
-          {
-            name: "show_entity_picture",
-            selector: {
-              boolean: {},
-            },
-          },
-          {
-            name: "hide_state",
-            selector: {
-              boolean: {},
-            },
-          },
-        ],
-      },
-      {
-        name: "state_content",
-        visible: { field: "hide_state", operator: "not_eq", value: true },
-        selector: {
-          ui_state_content: {
-            allow_context: true,
-          },
-        },
-        context: {
-          filter_entity: "entity",
-        },
-      },
-      {
-        name: "time_format",
-        visible: showTimeFormat,
-        selector: {
-          ui_time_format: { date_only: dateOnly },
-        },
-      },
-      contentLayoutSchema,
-    ],
-  }) as const satisfies HaFormSchema;
-
-export const badgeContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
-  ({
-    name: "content",
-    type: "expandable",
-    flatten: true,
-    iconPath: mdiTextShort,
-    schema: [
-      {
-        name: "name",
-        selector: {
-          entity_name: {},
-        },
-        context: { entity: "entity" },
-      },
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          colorSchema,
-          {
-            name: "icon",
-            selector: {
-              icon: {},
-            },
-            context: { icon_entity: "entity" },
-          },
-          {
-            name: "show_entity_picture",
-            selector: {
-              boolean: {},
-            },
-          },
-        ],
-      },
-      displayedElementsSchema,
-      {
-        name: "state_content",
-        selector: {
-          ui_state_content: {
-            allow_name: true,
-          },
-        },
-        context: {
-          filter_entity: "entity",
-        },
-      },
-      {
-        name: "time_format",
-        visible: showTimeFormat,
-        selector: {
-          ui_time_format: { date_only: dateOnly },
-        },
-      },
-    ],
-  }) as const satisfies HaFormSchema;
 
 export const tileContentFormData = <T extends TileContentFormConfig>(
   config: T

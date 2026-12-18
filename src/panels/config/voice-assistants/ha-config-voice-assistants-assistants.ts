@@ -1,20 +1,26 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
 import type { CloudStatus } from "../../../data/cloud";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import "../../../components/ha-tip";
-import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../types";
 import "./assist-current-device-pref";
 import "./assist-pref";
 import { voiceAssistantTabs } from "./ha-config-voice-assistants";
 
 @customElement("ha-config-voice-assistants-assistants")
 export class HaConfigVoiceAssistantsAssistants extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
   @property({ attribute: false }) public exposedEntities?: Record<
@@ -26,24 +32,26 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
 
   @property({ attribute: false }) public route!: Route;
 
-  protected render() {
-    if (!this.hass) {
-      return html`<hass-loading-screen></hass-loading-screen>`;
-    }
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  protected render() {
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config"
         .route=${this.route}
         .tabs=${voiceAssistantTabs}
       >
         <div class="content">
           ${
-            isComponentLoaded(this.hass.config, "assist_pipeline")
+            isComponentLoaded(this._hassConfig.config, "assist_pipeline")
               ? html`
                   <assist-pref
-                    .hass=${this.hass}
                     .cloudStatus=${this.cloudStatus}
                     .exposedEntities=${this.exposedEntities}
                   ></assist-pref>
@@ -51,20 +59,18 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
               : nothing
           }
           ${
-            this.hass.auth.external?.config.hasAssistSettings
+            this._hassConfig.auth.external?.config.hasAssistSettings
               ? html`
-                  <assist-current-device-pref
-                    .hass=${this.hass}
-                  ></assist-current-device-pref>
+                  <assist-current-device-pref></assist-current-device-pref>
                 `
               : nothing
           }
           <ha-tip>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.voice_assistants.assistants.moved_platforms",
               {
                 link: html`<a href="/config/smart-home-platforms"
-                  >${this.hass.localize(
+                  >${this._i18n.localize(
                     "ui.panel.config.dashboard.smart_home_platforms.main"
                   )}</a
                 >`,

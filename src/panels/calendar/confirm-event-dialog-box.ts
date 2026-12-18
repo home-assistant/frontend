@@ -1,9 +1,11 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
 } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-dialog";
 import "../../components/ha-dialog-footer";
@@ -11,7 +13,6 @@ import "../../components/radio/ha-radio-group";
 import type { HaRadioGroup } from "../../components/radio/ha-radio-group";
 import "../../components/radio/ha-radio-option";
 import { RecurrenceRange } from "../../data/calendar";
-import type { HomeAssistant } from "../../types";
 import type { ConfirmEventDialogBoxParams } from "./show-confirm-event-dialog-box";
 
 // `RecurrenceRange.THISEVENT` is "", which the radio group treats as unselected
@@ -21,7 +22,7 @@ type RecurrenceScope = "this" | "future";
 
 @customElement("confirm-event-dialog-box")
 class ConfirmEventDialogBox extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: ConfirmEventDialogBoxParams;
 
@@ -74,7 +75,7 @@ class ConfirmEventDialogBox extends LitElement {
             ?autofocus=${!recurring && destructive}
             slot="secondaryAction"
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -90,10 +91,10 @@ class ConfirmEventDialogBox extends LitElement {
   }
 
   private _renderRecurrenceRange() {
-    const thisEvent = this.hass.localize(
+    const thisEvent = this._localize(
       "ui.components.calendar.event.recurrence_range.this_event"
     );
-    const thisAndFuture = this.hass.localize(
+    const thisAndFuture = this._localize(
       "ui.components.calendar.event.recurrence_range.this_and_future"
     );
 

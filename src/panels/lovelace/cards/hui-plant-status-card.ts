@@ -4,11 +4,7 @@ import {
   mdiWaterPercent,
   mdiWhiteBalanceSunny,
 } from "@mdi/js";
-import type {
-  HassConfig,
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -16,10 +12,9 @@ import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityRegistryEntry,
   consumeEntityState,
+  consumeEntityStates,
   consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { batteryLevelIcon } from "../../../common/entity/battery_icon";
@@ -30,19 +25,13 @@ import "../../../components/ha-svg-icon";
 import {
   configContext,
   formattersContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
 import type { EntityRegistryDisplayEntry } from "../../../data/entity/entity_registry";
 import type { Themes } from "../../../data/ws-themes";
 import { computeCssVariable } from "../../../resources/css-variables";
 import type { LocalizeFunc } from "../../../common/translations/localize";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
@@ -93,13 +82,7 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
   _entity?: EntityRegistryDisplayEntry;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState>>({
-    transformer: function (this: HuiPlantStatusCard, states) {
-      return this._selectSensorStates(states);
-    },
-    watch: ["_config"],
-  })
+  @consumeEntityStates({ entityIdPath: ["_sensorIds"] })
   private _sensorStates?: Record<string, HassEntityState>;
 
   @state()
@@ -111,18 +94,25 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
+
+  // Read by @consumeEntityStates
+  protected get _sensorIds(): string[] {
+    return Object.values(this._stateObj?.attributes.sensors ?? {});
+  }
 
   public getCardSize(): number {
     return 3;
@@ -314,23 +304,6 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
       color: var(--secondary-text-color);
     }
   `;
-
-  private _selectSensorStates(
-    states: HassEntityStates | undefined
-  ): Record<string, HassEntityState> | undefined {
-    const plantId = this._config?.entity;
-    const sensors = plantId ? states?.[plantId]?.attributes.sensors : undefined;
-    if (!states || !sensors) {
-      return undefined;
-    }
-    const next: Record<string, HassEntityState> = {};
-    for (const entityId of Object.values(sensors) as string[]) {
-      if (states[entityId]) {
-        next[entityId] = states[entityId];
-      }
-    }
-    return preserveUnchangedEntityStatesRecord(this._sensorStates, next);
-  }
 
   private _formatSensorValue(
     stateObj: HassEntityState,

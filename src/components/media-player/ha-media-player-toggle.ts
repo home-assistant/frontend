@@ -131,10 +131,6 @@ class HaMediaPlayerToggle extends LitElement {
           color: var(--primary-text-color);
         }
 
-        .main-text[take-height] {
-          line-height: 40px;
-        }
-
         .secondary-text {
           color: var(--secondary-text-color);
           overflow: hidden;

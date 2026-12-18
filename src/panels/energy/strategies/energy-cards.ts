@@ -64,6 +64,9 @@ export const hasWaterDevices = (prefs: EnergyPreferences): boolean =>
 export const hasGasDevices = (prefs: EnergyPreferences): boolean =>
   (prefs.device_consumption_gas?.length ?? 0) > 0;
 
+export const hasHeatDevices = (prefs: EnergyPreferences): boolean =>
+  prefs.device_consumption_heat.length > 0;
+
 export const hasDeviceConsumption = (prefs: EnergyPreferences): boolean =>
   prefs.device_consumption.length > 0;
 
@@ -297,6 +300,24 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "energy-sources-table",
     "ui.panel.energy.cards.energy_sources_table_title",
     hasHeatSource
+  ),
+  entry(
+    "heat",
+    "heat-devices-detail-graph",
+    "ui.panel.energy.cards.energy_devices_detail_graph_title",
+    hasHeatDevices
+  ),
+  entry(
+    "heat",
+    "heat-devices-graph",
+    "ui.panel.energy.cards.energy_devices_graph_title",
+    hasHeatDevices
+  ),
+  entry(
+    "heat",
+    "heat-sankey",
+    "ui.panel.energy.cards.heat_sankey_title",
+    hasHeatDevices
   ),
 
   // --- Water ---
