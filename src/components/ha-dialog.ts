@@ -87,8 +87,6 @@ type DialogHideEvent = CustomEvent<{ source?: Element }>;
  * To automatically focus an element when the dialog opens, add the `autofocus` attribute to it.
  * Components with `delegatesFocus: true` (like `ha-form`) will forward focus to their first focusable child.
  * Example: `<ha-form autofocus .schema=${schema}></ha-form>`
- *
- * @see https://github.com/home-assistant/frontend/issues/27143
  */
 @customElement("ha-dialog")
 export class HaDialog extends ScrollableFadeMixin(LitElement) {

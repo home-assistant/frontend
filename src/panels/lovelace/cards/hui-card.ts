@@ -125,11 +125,6 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       return options || {};
     }
     if (this._element.getLayoutOptions) {
-      // Disabled for now to avoid spamming the console, need to be re-enabled when hui-card performance are fixed
-
-      // console.warn(
-      //   `This card (${this.config?.type}) is using "getLayoutOptions" and it is deprecated, contact the developer to suggest to use "getGridOptions" instead`
-      // );
       const options = migrateLayoutToGridOptions(
         this._element.getLayoutOptions()
       );

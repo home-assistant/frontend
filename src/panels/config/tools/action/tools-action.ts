@@ -1,6 +1,5 @@
 import type { ContextType } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
-import type { HassService } from "home-assistant-js-websocket";
 import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import { dump, JSON_SCHEMA, load } from "js-yaml";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
@@ -55,6 +54,7 @@ import {
   getServiceHiddenFields,
   serviceCallWillDisconnect,
 } from "../../../../data/service";
+import type { ServiceField } from "../../../../data/service";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant, ToggleButton } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
@@ -506,10 +506,9 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       }
       const target = "target" in serviceDomains[domain][service];
       const fields = serviceDomains[domain][service].fields;
-      const result: (HassService["fields"] & { key: string })[] = [];
+      const result: (ServiceField & { key: string })[] = [];
 
-      // TODO: replace any by proper type when updated in home-assistant-js-websocket
-      const getFields = (flds: any) => {
+      const getFields = (flds: Record<string, ServiceField>) => {
         Object.keys(flds).forEach((field) => {
           const fieldData = flds[field];
           if (fieldData.fields) {
@@ -523,7 +522,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
         });
       };
 
-      getFields(fields);
+      getFields(fields as Record<string, ServiceField>);
 
       return {
         target,
