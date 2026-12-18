@@ -62,14 +62,6 @@ export class HaFormSelect extends LitElement implements HaFormElement {
     })
   );
 
-  public reportValidity(): boolean {
-    // Options can be numbers from the backend, so 0 is a valid value.
-    return (
-      !this.schema.required ||
-      (this.data !== undefined && this.data !== null && this.data !== "")
-    );
-  }
-
   protected render(): TemplateResult {
     return html`
       <ha-selector-select
