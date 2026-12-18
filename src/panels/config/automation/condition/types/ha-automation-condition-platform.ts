@@ -665,7 +665,7 @@ export class HaPlatformCondition extends LitElement {
         referenced_entities.map((entityId) =>
           getRecorderEntityOptions(this._api, entityId)
             .then((options) => options.recording_disabled_by !== null)
-            // Unknown entity or command unavailable on older cores: don't warn.
+            // Unknown entity: don't warn.
             .catch(() => false)
         )
       );

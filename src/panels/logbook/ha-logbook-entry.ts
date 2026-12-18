@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -19,15 +19,16 @@ import {
   brandsAccessTokenContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../data/context";
 import { UNAVAILABLE } from "../../data/entity/entity";
 import type { LogbookEntry } from "../../data/logbook";
 import { haStyle } from "../../resources/styles";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type {
   LogbookCause,
   LogbookCauseType,
@@ -132,8 +133,8 @@ class HaLogbookEntry extends LitElement {
 
   // Not reactive: rows keep the names they rendered with instead of
   // rerendering on every state change.
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates | null;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   // Reading custom properties forces a style recalc, costly to repeat per row
   // while scrolling — resolve once and cache.
@@ -148,7 +149,7 @@ class HaLogbookEntry extends LitElement {
       this._i18n.translationMetadata.translations
     );
     const item = computeLogbookItem(
-      this._states ?? {},
+      this._hub?.states ?? {},
       this._registries,
       this._i18n.localize,
       this._formatters,
@@ -379,7 +380,7 @@ class HaLogbookEntry extends LitElement {
     entityId: string | undefined,
     entityName: string | undefined
   ) {
-    const stateObj = entityId ? this._states?.[entityId] : undefined;
+    const stateObj = entityId ? this._hub?.get(entityId) : undefined;
     return (
       entityName ||
       (stateObj ? this._formatters.formatEntityName(stateObj) : entityId)
@@ -393,7 +394,7 @@ class HaLogbookEntry extends LitElement {
     if (message.indexOf(".") !== -1) {
       const messageParts = message.split(" ");
       for (let i = 0, size = messageParts.length; i < size; i++) {
-        const stateObj = this._states?.[messageParts[i]];
+        const stateObj = this._hub?.get(messageParts[i]);
         if (stateObj) {
           const entityId = messageParts[i];
           if (seenEntities.includes(entityId)) {

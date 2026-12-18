@@ -15,7 +15,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
-import { atLeastVersion } from "../../../common/config/version";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
@@ -829,10 +828,7 @@ export class HaConfigLogs extends LitElement {
       id: provider.key,
       primary: provider.name,
       addon: provider.addon,
-      hasAppIcon: provider.addon
-        ? atLeastVersion(this._hassConfig.version, 0, 105) &&
-          provider.addon.icon
-        : undefined,
+      hasAppIcon: provider.addon ? provider.addon.icon : undefined,
       icon_path: provider.addon
         ? mdiPuzzle
         : this._getProviderIconPath(provider.key),
@@ -876,10 +872,7 @@ export class HaConfigLogs extends LitElement {
         id: provider.key,
         primary: provider.name,
         addon: provider.addon,
-        hasAppIcon: provider.addon
-          ? atLeastVersion(this._hassConfig.version, 0, 105) &&
-            provider.addon.icon
-          : undefined,
+        hasAppIcon: provider.addon ? provider.addon.icon : undefined,
         icon_path: provider.addon
           ? mdiPuzzle
           : this._getProviderIconPath(provider.key),

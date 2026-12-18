@@ -4,7 +4,10 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
-import { consumeEntityState } from "../../../../common/decorators/consume-context-entry";
+import {
+  consumeEntityState,
+  consumeEntityStates,
+} from "../../../../common/decorators/consume-context-entry";
 import { round } from "../../../../common/number/round";
 import "../../../../components/ha-card";
 import "../../../../components/ha-gauge";
@@ -14,7 +17,6 @@ import {
   configContext,
   entitiesContext,
   internationalizationContext,
-  statesContext,
 } from "../../../../data/context";
 import type { EnergyData } from "../../../../data/energy";
 import {
@@ -77,32 +79,32 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
   @consume({ context: entitiesContext, subscribe: true })
   private _entities?: HomeAssistant["entities"];
 
-  /* Whether the energy data will find a CO2 Signal sensor: one with a
-     current state in %, as getEnergyData picks it. Until the registry is
-     there to say, assume it will. Only needed until the data comes, so the
-     registry isn't scanned on every state change after that. */
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyCarbonGaugeCard, states) {
-      if (this._data) {
-        return this._hasCo2Signal;
-      }
+  @consumeEntityStates({ entityIdPath: ["_co2SignalEntityIds"] })
+  private _co2SignalStates?: Record<string, HassEntityState>;
 
-      if (!this._entities || !states) {
-        return true;
-      }
+  /* Only needed until the data comes, so the registry isn't scanned and
+     the sensors aren't followed after that. */
+  protected get _co2SignalEntityIds(): string[] | undefined {
+    if (this._data || !this._entities) {
+      return undefined;
+    }
+    return Object.values(this._entities)
+      .filter((entity) => entity.platform === "co2signal")
+      .map((entity) => entity.entity_id);
+  }
 
-      return Object.values(this._entities).some(
-        (entity) =>
-          entity.platform === "co2signal" &&
-          states[entity.entity_id]?.attributes.unit_of_measurement === "%"
-      );
-    },
-    watch: ["_entities", "_data"],
-  })
-  private _hasCo2Signal = true;
+  /* Whether the energy data will find a CO2 Signal sensor: one with a
+     current state in %, as getEnergyData picks it. Until the registry and
+     the states are there to say, assume it will. */
+  private get _hasCo2Signal(): boolean {
+    return (
+      !this._co2SignalStates ||
+      Object.values(this._co2SignalStates).some(
+        (stateObj) => stateObj.attributes.unit_of_measurement === "%"
+      )
+    );
+  }
 
   constructor() {
     super();

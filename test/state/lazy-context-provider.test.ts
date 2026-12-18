@@ -145,4 +145,23 @@ describe("LazyContextProvider", () => {
       vi.useRealTimers();
     }
   });
+
+  it("hands its subscriptions to a nested provider without looping", () => {
+    const provider = createProvider((_conn, set) => {
+      set(["a"]);
+      return () => undefined;
+    });
+    provider.setConnection(connection);
+    const callback = request(addConsumer());
+
+    const nested = addConsumer();
+    nested.dispatchEvent(
+      Object.assign(new Event("context-provider", { bubbles: true }), {
+        context: testContext,
+        contextTarget: nested,
+      })
+    );
+
+    expect(callback.mock.calls.length).toBeLessThan(5);
+  });
 });

@@ -16,7 +16,7 @@ import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
+import { consumeStates } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
@@ -28,6 +28,7 @@ import { extractSearchParamsObject } from "../../common/url/search-params";
 import {
   createTodoQueryString,
   decodeTodoQueryParams,
+  type TodoQueryParams,
 } from "../../common/url/todo-query-params";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
@@ -48,12 +49,15 @@ import {
   entitiesContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
 import { getExtendedEntityRegistryEntry } from "../../data/entity/entity_registry";
 import { fetchIntegrationManifest } from "../../data/integration";
 import type { LovelaceCardConfig } from "../../data/lovelace/config/card";
-import { TodoListEntityFeature, getTodoLists } from "../../data/todo";
+import {
+  TodoListEntityFeature,
+  getTodoLists,
+  todoItemFromQueryParams,
+} from "../../data/todo";
 import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
 import {
   showAlertDialog,
@@ -107,21 +111,7 @@ class PanelTodo extends LitElement {
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: PanelTodo, states) {
-      const picked: HassEntityStates = {};
-      if (states) {
-        for (const entityId of Object.keys(states)) {
-          if (computeDomain(entityId) === "todo") {
-            picked[entityId] = states[entityId];
-          }
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(this._todoStates, picked);
-    },
-  })
+  @consumeStates({ filter: (entityId) => computeDomain(entityId) === "todo" })
   private _todoStates: HassEntityStates = {};
 
   @state()
@@ -141,7 +131,7 @@ class PanelTodo extends LitElement {
 
   @query("hui-card") private _card?: HuiCard;
 
-  private _openAddItemFromUrl = false;
+  private _addItemFromUrl?: TodoQueryParams;
 
   private _showPaneController = new ResizeController(this, {
     callback: (entries) => entries[0]?.contentRect.width > 750,
@@ -197,7 +187,7 @@ class PanelTodo extends LitElement {
       this._i18n.loadFragmentTranslation("lovelace");
 
       const params = decodeTodoQueryParams(extractSearchParamsObject());
-      this._openAddItemFromUrl = params.add_item ?? false;
+      this._addItemFromUrl = params.add_item ? params : undefined;
 
       if (params.entity_id) {
         this._entityId = params.entity_id;
@@ -215,25 +205,58 @@ class PanelTodo extends LitElement {
       this._setupTodoElement();
     }
 
-    if (!this._openAddItemFromUrl || !this._entityId) {
+    if (!this._addItemFromUrl) {
       return;
     }
 
-    this._openAddItemFromUrl = false;
-    navigate(
+    const addItemParams = this._addItemFromUrl;
+    const requestedId = this._addItemFromUrl.entity_id;
+    this._addItemFromUrl = undefined;
+
+    const canAddItems = (entityId: string) =>
+      entityId in this._todoStates &&
+      supportsFeature(
+        this._todoStates[entityId],
+        TodoListEntityFeature.CREATE_TODO_ITEM
+      );
+
+    const entityId =
+      this._entityId && canAddItems(this._entityId)
+        ? this._entityId
+        : this._getTodoLists().find((list) => canAddItems(list.entity_id))
+            ?.entity_id;
+    if (entityId) {
+      this._entityId = entityId;
+    }
+
+    const urlReplaced = navigate(
       constructUrlCurrentPath(
         createTodoQueryString({ entity_id: this._entityId })
       ),
       { replace: true }
     );
-    if (
-      supportsFeature(
-        this._todoStates[this._entityId],
-        TodoListEntityFeature.CREATE_TODO_ITEM
-      )
-    ) {
-      this._addItem();
-    }
+    // Navigating closes open dialogs, so open one once the URL is replaced.
+    urlReplaced.then(() => {
+      if (!entityId) {
+        showAlertDialog(this, {
+          text: this._i18n.localize("ui.panel.todo.no_list_can_add_items"),
+        });
+        return;
+      }
+      showTodoItemEditDialog(this, {
+        entity: entityId,
+        item: todoItemFromQueryParams(
+          addItemParams,
+          this._todoStates[entityId]
+        ),
+        rejectedList:
+          requestedId && requestedId !== entityId
+            ? requestedId in this._todoStates
+              ? this._formatEntityName(this._todoStates[requestedId])
+              : requestedId
+            : undefined,
+      });
+    });
   }
 
   private _setupTodoElement(): void {

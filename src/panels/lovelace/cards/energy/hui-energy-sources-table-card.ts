@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -15,11 +15,12 @@ import "../../../../components/ha-card";
 import {
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   EnergyData,
   EnergySourceByType,
@@ -115,27 +116,10 @@ export class HuiEnergySourcesTableCard
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
-  // Not @state: energy sensors update constantly and labels only need names.
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
-
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergySourcesTableCard, states) {
-      const next: Record<string, string | undefined> = {};
-      if (this._data) {
-        for (const source of energySourcesByType(this._data.prefs).gas ?? []) {
-          next[source.stat_energy_from] =
-            states?.[source.stat_energy_from]?.attributes.unit_of_measurement;
-        }
-      }
-      return shallowEqual(this._gasUnits, next) ? this._gasUnits : next;
-    },
-    watch: ["_data"],
-  })
-  private _gasUnits?: Record<string, string | undefined>;
+  // Read on demand for labels and gas units, so state changes don't rerender
+  // the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @state()
   @consume({
@@ -191,7 +175,8 @@ export class HuiEnergySourcesTableCard
     moreInfo = true
   ) {
     const displayPrecision =
-      type === "gas" && this._gasUnits?.[statId] === energyUnit
+      type === "gas" &&
+      this._hub.get(statId)?.attributes.unit_of_measurement === energyUnit
         ? this._gasDisplayPrecisions?.[statId]
         : undefined;
 
@@ -225,7 +210,7 @@ export class HuiEnergySourcesTableCard
     const label =
       name ||
       getStatisticLabel(
-        this._states,
+        this._hub.states,
         this._formatEntityName,
         statId,
         this._data?.statsMetadata[statId]
@@ -490,7 +475,9 @@ export class HuiEnergySourcesTableCard
 
     const gasDisplayPrecisions = types.gas
       ?.filter(
-        (source) => this._gasUnits?.[source.stat_energy_from] === units.gas
+        (source) =>
+          this._hub.get(source.stat_energy_from)?.attributes
+            .unit_of_measurement === units.gas
       )
       .map((source) => this._gasDisplayPrecisions?.[source.stat_energy_from])
       .filter((precision): precision is number => precision !== undefined);
@@ -562,7 +549,7 @@ export class HuiEnergySourcesTableCard
       // Before the data, a source shows unless its sensor is gone, as the
       // table leaves out sources without data
       const noData = placeholder
-        ? !isExternalStatistic(statId) && !this._states[statId]
+        ? !isExternalStatistic(statId) && !this._hub.get(statId)
         : energy === null && (!compare || compareEnergy === null);
 
       if (noData) {
@@ -922,7 +909,7 @@ export class HuiEnergySourcesTableCard
                 }
 
                 const name = getBatteryName(
-                  this._states,
+                  this._hub.states,
                   this._formatEntityName,
                   source,
                   data.statsMetadata

@@ -7,6 +7,7 @@ import { navigate } from "../../common/navigate";
 import { deepEqual } from "../../common/util/deep-equal";
 import { internationalizationContext } from "../../data/context";
 import type { CustomPanelInfo } from "../../data/panel_custom";
+import { LegacyHassStatesController } from "../../state/legacy-hass-states";
 import type {
   HomeAssistant,
   HomeAssistantInternationalization,
@@ -46,10 +47,21 @@ export class HaPanelCustom extends ReactiveElement {
 
   private _wasDisconnected = false;
 
+  // Custom panels expect a new `hass` on every state change.
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => this._setProperties?.({ hass }),
+  });
+
   // Set for embedded-iframe panels that opt out of the container padding via
   // `handle_safe_area`; we then inject the resolved insets into the (same
   // origin) iframe document so the panel can consume `--safe-area-inset-*`.
   private _syncSafeArea = false;
+
+  constructor() {
+    super();
+    this._legacyHassStates.setActive(true);
+  }
 
   protected createRenderRoot() {
     return this;
@@ -63,7 +75,7 @@ export class HaPanelCustom extends ReactiveElement {
 
   public registerIframe(initialize, setProperties) {
     initialize(this.panel, {
-      hass: this.hass,
+      hass: this._legacyHassStates.apply(this.hass),
       narrow: this.narrow,
       route: this.route,
     });
@@ -153,7 +165,8 @@ export class HaPanelCustom extends ReactiveElement {
     const props = {};
     // @ts-ignore
     for (const key of changedProps.keys()) {
-      props[key] = this[key];
+      props[key] =
+        key === "hass" ? this._legacyHassStates.apply(this.hass) : this[key];
     }
     this._setProperties(props);
   }
@@ -238,7 +251,7 @@ export class HaPanelCustom extends ReactiveElement {
             setCustomPanelProperties(element, props);
           setCustomPanelProperties(element, {
             panel,
-            hass: this.hass,
+            hass: this._legacyHassStates.apply(this.hass),
             narrow: this.narrow,
             route: this.route,
           });

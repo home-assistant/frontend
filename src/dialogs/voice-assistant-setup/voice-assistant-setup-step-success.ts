@@ -18,6 +18,7 @@ import "../../components/ha-tts-voice-picker";
 import "../../components/input/ha-input";
 import type { AssistPipeline } from "../../data/assist_pipeline";
 import {
+  isConversationEntityPipeline,
   listAssistPipelines,
   updateAssistPipeline,
 } from "../../data/assist_pipeline";
@@ -30,6 +31,7 @@ import { fetchCloudStatus } from "../../data/cloud";
 import {
   apiContext,
   devicesContext,
+  entitiesContext,
   formattersContext,
   internationalizationContext,
 } from "../../data/context";
@@ -37,6 +39,10 @@ import type { DeviceRegistryEntry } from "../../data/device/device_registry";
 import { updateDeviceRegistryEntry } from "../../data/device/device_registry";
 import type { InputSelectEntity } from "../../data/input_select";
 import { setSelectOption } from "../../data/select";
+import {
+  fetchEntityConfigFlow,
+  showEntityConfigFlow,
+} from "../config-flow/entity-config-flow";
 import { showVoiceAssistantPipelineDetailDialog } from "../../panels/config/voice-assistants/show-dialog-voice-assistant-pipeline-detail";
 import type {
   HomeAssistantFormatters,
@@ -90,6 +96,9 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: ContextType<typeof entitiesContext>;
 
   private _deviceName?: string;
 
@@ -296,7 +305,8 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
 
   private async _setTtsSettings() {
     const [pipeline] = await this._getPipeline();
-    if (!pipeline) {
+    // A conversation entity that handles audio has its own voice
+    if (!pipeline || isConversationEntityPipeline(pipeline)) {
       this._ttsSettings = undefined;
       return;
     }
@@ -362,6 +372,19 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
     const [pipeline] = await this._getPipeline();
 
     if (!pipeline) {
+      return;
+    }
+
+    if (isConversationEntityPipeline(pipeline)) {
+      // The integration of the entity holds its settings
+      const configFlow = await fetchEntityConfigFlow(
+        this._api.callWS,
+        this._entities,
+        pipeline.id
+      );
+      if (configFlow) {
+        showEntityConfigFlow(this, this._api, configFlow);
+      }
       return;
     }
 

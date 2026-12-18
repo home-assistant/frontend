@@ -625,7 +625,7 @@ class HUIRoot extends KeyboardShortcutMixin(LitElement) {
           <ha-tab-group-tab
             id="move-view-${index}"
             slot="nav"
-            panel=${index}
+            panel=${String(index)}
             .active=${current}
             .disabled=${hidden}
             aria-label=${ifDefined(view.title)}

@@ -353,7 +353,8 @@ export class MasonryView extends LitElement implements LovelaceViewElement {
       min-width: 0;
     }
 
-    /* Fix for safari */
+    /* Changes nothing on its own (flex-grow is already 1), but makes Safari
+       re-evaluate the :not(:has()) rule below. Don't remove it as a no-op. */
     .column:has(> *) {
       flex-grow: 1;
     }

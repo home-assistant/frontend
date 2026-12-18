@@ -1,5 +1,5 @@
 import { endOfToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -12,12 +12,13 @@ import "../../../../components/ha-card";
 import "../../../../components/chart/ha-chart-base";
 import {
   configContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   DeviceConsumptionResource,
   EnergyData,
@@ -119,8 +120,9 @@ export class HuiEnergyDevicesDetailGraphCard
   })
   private _hassConfig!: HassConfig;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -240,7 +242,7 @@ export class HuiEnergyDevicesDetailGraphCard
     if (isExternalStatistic(entityId)) {
       return;
     }
-    if (this._states[entityId]) {
+    if (this._hub.get(entityId)) {
       fireEvent(this, "hass-more-info", { entityId });
     }
   }
@@ -340,7 +342,7 @@ export class HuiEnergyDevicesDetailGraphCard
       resource: this.resource,
       localize: this._i18n.localize,
       locale: this._i18n.locale,
-      states: this._states,
+      states: this._hub.states,
       formatEntityName: this._formatters.formatEntityName,
       darkMode: this._ui.themes.darkMode,
       energyData,
