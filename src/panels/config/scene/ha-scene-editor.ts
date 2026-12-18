@@ -55,6 +55,7 @@ import {
   type RelatedContextItem,
 } from "../../../data/context";
 import type { DeviceRegistryEntry } from "../../../data/device/device_registry";
+import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import {
   entityRegistryByEntityId,
@@ -1229,8 +1230,12 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
     const output: SceneEntities = {};
     this._entities.forEach((entityId) => {
       const entityState = this._getCurrentState(entityId);
-      if (entityState) {
-        output[entityId] = entityState;
+      const sceneState =
+        entityState?.state === UNAVAILABLE
+          ? this._config!.entities[entityId]
+          : entityState;
+      if (sceneState != null && sceneState !== "") {
+        output[entityId] = sceneState;
       }
     });
     return output;
