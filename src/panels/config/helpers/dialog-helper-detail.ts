@@ -591,6 +591,13 @@ export class DialogHelperDetail extends DirtyStateProviderMixin<
     if (!this._domain || !this._item) {
       return;
     }
+    // Pending changes, like copying an empty day, can remove the last block.
+    if (
+      this._domain === "schedule" &&
+      !hasScheduleBlocks(this._item as Partial<Schedule>)
+    ) {
+      return;
+    }
     const domain = this._domain;
     const params = this._params;
     const area = this._area;

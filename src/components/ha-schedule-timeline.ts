@@ -230,7 +230,7 @@ export class HaScheduleTimeline extends LitElement {
       this.value![day].map(
         (block, index) =>
           html`<ha-tooltip for=${blockId(day, index)} .disabled=${!!this._drag}>
-            ${this._blockLabel(day, block, blockRange(block), false)}
+            ${this._blockLabel(day, block, blockRange(block))}
           </ha-tooltip>`
       )
     );
@@ -239,12 +239,11 @@ export class HaScheduleTimeline extends LitElement {
   private _blockLabel(
     day: ScheduleWeekday,
     block: ScheduleBlock,
-    range: MinuteRange,
-    mentionData = true
+    range: MinuteRange
   ): string {
     const { locale, localize } = this._i18n;
     return localize(
-      mentionData && hasBlockData(block)
+      hasBlockData(block)
         ? "ui.dialogs.helper_settings.schedule.block_label_with_data"
         : "ui.dialogs.helper_settings.schedule.block_label",
       {
