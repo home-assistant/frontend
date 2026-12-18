@@ -60,7 +60,7 @@ In reactive controllers, extend `ContextController` and decorate fields with `co
 
 For lazily created subscriptions, use `ContextSubscriptionController` from the same file instead of `@lit/context`'s `ContextConsumer`, which also forces a host update. Its callback must store the value in a reactive field or call `host.requestUpdate()` itself when the host needs to rerender.
 
-For websocket subscriptions in components that don't take `hass`, use `ConnectionSubscriptionController` from `src/data/connection-subscription-controller.ts`. It takes the connection from `connectionContext` and subscribes while the host is connected, in place of `SubscribeMixin`.
+For websocket subscriptions in components that don't take `hass`, use `ConnectionSubscriptionController` from `src/data/connection-subscription-controller.ts`. It takes the connection from `connectionContext` and subscribes while the host is connected.
 
 Use entity-scoped helpers when the component watches an entity ID held on the host:
 
