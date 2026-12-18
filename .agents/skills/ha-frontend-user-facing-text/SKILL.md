@@ -49,7 +49,7 @@ Sentence case examples:
 
 Use "integration" instead of "component" for user-facing product language unless referring to a frontend component in developer context.
 
-Technical product terms are lowercase in prose: automation, entity, device, service.
+Technical product terms are lowercase in prose: automation, entity, device, action.
 
 ## Delete, Remove, Create, Add
 
