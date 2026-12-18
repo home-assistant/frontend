@@ -65,6 +65,8 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 - `behaviour.11` `[open]` Replace in the row menu, keeping the target and the data the new action supports. Cancelling Replace may return to the card editor.
 - `behaviour.12` `[open]` Run action, in the row menu and in the edit dialog.
 - `behaviour.13` `[open]` Copy in the row menu.
+- `behaviour.14` The edit dialog has a menu with "Edit in YAML", which `Ctrl+Shift+Y` also toggles, or `Cmd+Shift+Y` on macOS. Changes in YAML apply right away too.
+- `behaviour.15` YAML that isn't a valid perform action isn't applied. The edit dialog then shows an error and stays in YAML until the YAML is valid again.
 
 **Content**
 
