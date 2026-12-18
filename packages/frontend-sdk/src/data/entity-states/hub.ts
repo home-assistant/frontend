@@ -63,12 +63,13 @@ const subscribeHubContext = (
   subscribeToHub: (hub: EntityStatesHub) => Unsubscribe,
   onInvalid: () => void
 ): Unsubscribe => {
-  let active = true;
+  let generation = 0;
   let unsubscribeData: Unsubscribe | undefined;
   const unsubscribeHub = subscribeContext<unknown>(
     host,
     CONTEXT_KEYS.entityStatesHub,
     (hub) => {
+      const current = ++generation;
       unsubscribeData?.();
       unsubscribeData = undefined;
       if (!isHub(hub)) {
@@ -76,8 +77,9 @@ const subscribeHubContext = (
         return;
       }
       const unsubscribe = subscribeToHub(hub);
-      // The callback can unsubscribe while the new hub subscribes
-      if (active) {
+      // The first value can unsubscribe, or move the host to another hub,
+      // before this subscription returns
+      if (current === generation) {
         unsubscribeData = unsubscribe;
       } else {
         unsubscribe();
@@ -85,7 +87,7 @@ const subscribeHubContext = (
     }
   );
   return () => {
-    active = false;
+    generation++;
     unsubscribeData?.();
     unsubscribeData = undefined;
     unsubscribeHub();
