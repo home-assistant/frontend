@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type {
+  HaFormExpandableSchema,
+  HaFormSchema,
+} from "../../../../../src/components/ha-form/types";
 import type { AreaCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import type { AreaCardFormData } from "../../../../../src/panels/lovelace/editor/config-elements/hui-area-card-editor";
 import { AreaCardEditor } from "../../../../../src/panels/lovelace/editor/config-elements/hui-area-card-editor";
+import type { HomeAssistant } from "../../../../../src/types";
 
 // These protect the YAML people already have. Old keys have to keep working,
-// and opening a card in the visual editor must not write keys the card
+// and a change made in the visual editor must not write keys the card
 // ignores. Nobody would notice either breaking until a dashboard changed.
 
 const editor = new AreaCardEditor();
@@ -193,5 +198,120 @@ describe("AreaCardEditor.dataToConfig", () => {
     expect(editor.dataToConfig(formData({ features: [] }))).not.toHaveProperty(
       "features"
     );
+  });
+});
+
+describe("AreaCardEditor.getActions", () => {
+  const AREA_ACTIONS = ["navigate", "url", "perform-action", "none"];
+
+  // The card has no entity, so its tap action can't show more info.
+  it("limits the tap action to the actions an area can do", () => {
+    expect(
+      editor.getActions(formData({ display_type: "picture" })).tap_action
+    ).toEqual({ default: "none", actions: AREA_ACTIONS });
+  });
+
+  it("has no image tap action in compact", () => {
+    expect(
+      editor.getActions(formData({ display_type: "compact" }))
+    ).not.toHaveProperty("image_tap_action");
+  });
+
+  it("offers more info on the image only for the camera type", () => {
+    expect(
+      editor.getActions(formData({ display_type: "camera" })).image_tap_action
+    ).toEqual({
+      default: "more-info",
+      actions: ["more-info", ...AREA_ACTIONS],
+    });
+    expect(
+      editor.getActions(formData({ display_type: "picture" })).image_tap_action
+    ).toEqual({ default: "none", actions: AREA_ACTIONS });
+  });
+});
+
+describe("AreaCardEditor.getSchema", () => {
+  // Only what getSchema reads. The area controls feature is supported when
+  // the area exists, so an unknown area has no compatible features.
+  const hass = {
+    states: {},
+    entities: {},
+    devices: {},
+    floors: {},
+    areas: { living_room: { area_id: "living_room", name: "Living room" } },
+    localize: () => "",
+    locale: { language: "en" },
+  } as unknown as HomeAssistant;
+
+  const appearance = (data: Partial<AreaCardFormData>) => {
+    const schema = editor.getSchema(formData(data), hass);
+    if (!("tabs" in schema)) {
+      throw new Error("Expected tabs");
+    }
+    const tab = schema.tabs.find((item) => item.name === "appearance");
+    return tab!.schema as readonly HaFormSchema[];
+  };
+
+  const group = (schema: readonly HaFormSchema[], name: string) =>
+    schema.find((item) => item.name === name) as
+      HaFormExpandableSchema | undefined;
+
+  const fieldNames = (item: HaFormExpandableSchema | undefined) =>
+    item?.schema.map((field) => field.name);
+
+  it("leaves out the structure group outside compact without compatible features", () => {
+    expect(
+      group(
+        appearance({ area: "unknown", display_type: "picture" }),
+        "structure"
+      )
+    ).toBeUndefined();
+  });
+
+  it("shows the structure group outside compact only with features", () => {
+    const structure = group(
+      appearance({ display_type: "picture" }),
+      "structure"
+    );
+    expect(structure?.visible).toEqual({
+      field: "features",
+      operator: "exists",
+    });
+    expect(fieldNames(structure)).toEqual(["features_position"]);
+  });
+
+  it("shows the content layout only in compact", () => {
+    const structure = group(
+      appearance({ display_type: "compact" }),
+      "structure"
+    );
+    expect(structure?.visible).toBeUndefined();
+    expect(fieldNames(structure)).toEqual([
+      "content_layout",
+      "features_position",
+    ]);
+  });
+
+  // Features always sit below the content in a vertical layout.
+  it("hides the features position in a vertical compact layout", () => {
+    expect(
+      fieldNames(
+        group(
+          appearance({ display_type: "compact", content_layout: "vertical" }),
+          "structure"
+        )
+      )
+    ).toEqual(["content_layout"]);
+  });
+
+  it("shows the camera view only for the camera type", () => {
+    const cameraView = group(
+      appearance({ display_type: "picture" }),
+      "display"
+    )?.schema.find((field) => field.name === "camera_view");
+    expect(cameraView?.visible).toEqual({
+      field: "display_type",
+      value: "camera",
+    });
   });
 });
