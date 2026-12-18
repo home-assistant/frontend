@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -17,11 +17,12 @@ import "../../../../components/ha-card";
 import {
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type { EnergyData } from "../../../../data/energy";
 import {
   calculateSourceTypeCost,
@@ -99,24 +100,6 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   @state()
   @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyGasGraphCard, states) {
-      const units: Record<string, string> = {};
-      this._gasStatIds?.forEach((statId) => {
-        const unit = states[statId]?.attributes.unit_of_measurement;
-        if (unit !== undefined) {
-          units[statId] = unit;
-        }
-      });
-      return preserveUnchangedRecord(this._gasUnits, units, (a, b) => a === b);
-    },
-    watch: ["_gasStatIds"],
-  })
-  private _gasUnits?: Record<string, string>;
-
-  @state()
-  @consume({
     context: entitiesContext,
     subscribe: true,
     transform: function (this: HuiEnergyGasGraphCard, entities) {
@@ -137,8 +120,10 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
   })
   private _gasPrecisions?: Record<string, number>;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels and units, so state changes don't rerender
+  // the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -176,7 +161,10 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
 
   private get _displayPrecision(): number | undefined {
     const gasDisplayPrecisions = this._gasStatIds
-      ?.filter((statId) => this._gasUnits?.[statId] === this._unit)
+      ?.filter(
+        (statId) =>
+          this._hub.get(statId)?.attributes.unit_of_measurement === this._unit
+      )
       .map((statId) => this._gasPrecisions?.[statId])
       .filter((precision): precision is number => precision !== undefined);
 
@@ -330,7 +318,7 @@ export class HuiEnergyGasGraphCard extends LitElement implements LovelaceCard {
     );
 
     const result = generateEnergyGasGraphData({
-      states: this._states,
+      states: this._hub.states,
       formatEntityName: this._formatters.formatEntityName,
       darkMode: this._ui.themes.darkMode,
       energyData,
