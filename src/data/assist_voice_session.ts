@@ -50,8 +50,6 @@ interface VoiceTurn {
  *   conversation entity that handles audio can send `stt-end` late or never.
  * - A turn with a spoken response ends when both the audio and the pipeline
  *   run have ended. The audio can end first.
- * - An audio error is reported only when the response has speech. The audio
- *   can fail before the speech starts.
  */
 export class AssistVoiceSession {
   private _recorder?: AudioRecorder;

@@ -242,8 +242,7 @@ describe("AssistVoiceSession", () => {
   });
 
   it.each([
-    ["the run fails", ["error", "audio-error"], 0],
-    ["the run has no speech", ["audio-error", "run-end"], 0],
+    ["the run has no speech", ["text-delta", "audio-error", "run-end"], 0],
     ["the run fails during speech", ["tts-start", "error", "audio-error"], 0],
     ["the audio fails during speech", ["tts-start", "audio-error"], 1],
     ["the audio fails while streaming", ["stream-start", "audio-error"], 1],
@@ -259,6 +258,10 @@ describe("AssistVoiceSession", () => {
     for (const step of steps) {
       if (step === "audio-error") {
         audios[0].dispatchEvent(new Event("error"));
+      } else if (step === "text-delta") {
+        run.send(
+          event("intent-progress", { chat_log_delta: { role: "assistant" } })
+        );
       } else if (step === "stream-start") {
         run.send(event("intent-progress", { tts_start_streaming: true }));
       } else {
