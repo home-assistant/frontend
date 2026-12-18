@@ -1,22 +1,22 @@
 import type { ContextType } from "@lit/context";
 import { mdiZigbee } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntities } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
+import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { transform } from "../../../common/decorators/transform";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-badge";
 import "../../../components/ha-svg-icon";
 import {
   apiContext,
   devicesContext,
-  fullEntitiesContext,
   internationalizationContext,
+  statesContext,
 } from "../../../data/context";
-import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import type { ZHADevice } from "../../../data/zha";
 import { fetchDevices } from "../../../data/zha";
 import type {
@@ -26,7 +26,6 @@ import type {
 import {
   batteryLevel,
   deviceEntityIds,
-  devicesWithEntities,
   findings,
   healthSummary,
   managedDevices,
@@ -64,24 +63,31 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
   @consume({ context: devicesContext, subscribe: true })
   private _haDevices?: ContextType<typeof devicesContext>;
 
-  /** The full registry, as the display registry leaves out disabled entities. */
-  @state()
-  @consume({ context: fullEntitiesContext, subscribe: true })
-  private _entityReg?: EntityRegistryEntry[];
-
   @state() private _config?: ZigbeeHealthBadgeConfig;
 
   @state() private _devices?: ZHADevice[];
 
   /**
-   * The entities of all ZHA devices, whose states the badge reads. Read by
-   * consumeEntityStates through its path, hence not private.
+   * The battery sensors of the ZHA devices, the only states the badge reads.
+   * Other state changes leave this record as it was, so they do not re-render
+   * the badge.
    */
-  @state() protected _entityIds: string[] = [];
-
   @state()
-  @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _states?: Record<string, HassEntity>;
+  @consume({ context: statesContext, subscribe: true })
+  @transform<HassEntities, HassEntities>({
+    transformer: function (this: HuiZigbeeHealthBadge, states) {
+      const tracked: HassEntities = {};
+      for (const entityId of deviceEntityIds(this._devices ?? [])) {
+        const stateObj = states?.[entityId];
+        if (stateObj?.attributes.device_class === "battery") {
+          tracked[entityId] = stateObj;
+        }
+      }
+      return preserveUnchangedEntityStatesRecord(this._batteryStates, tracked);
+    },
+    watch: ["_devices"],
+  })
+  private _batteryStates: HassEntities = {};
 
   private _refreshInterval?: number;
 
@@ -117,29 +123,24 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
       return;
     }
     try {
-      const devices = await fetchDevices(this._api);
-      this._devices = devices;
-      this._entityIds = deviceEntityIds(devices);
+      this._devices = await fetchDevices(this._api);
     } catch (_err: unknown) {
       // Not an admin, or ZHA is not running. Drop the last snapshot rather
       // than keep showing it: a stale "Healthy" would hide that ZHA is down.
       this._devices = undefined;
-      this._entityIds = [];
     }
   }
-
-  private _devicesWithEntities = memoizeOne(devicesWithEntities);
 
   private _links = memoizeOne(neighborLinkQualities);
 
   private _readings: DeviceReadings = {
-    batteryLevel: (device) => batteryLevel(device, this._states),
+    batteryLevel: (device) => batteryLevel(device, this._batteryStates),
     isDisabled: (device) =>
       Boolean(this._haDevices?.[device.device_reg_id]?.disabled_by),
-    hasRegisteredEntities: (device) =>
-      this._devicesWithEntities(this._entityReg ?? []).has(
-        device.device_reg_id
-      ),
+    // Telling an unfinished setup from a device whose entities are all
+    // disabled takes the full entity registry, which the dashboard does not
+    // load. The network health page makes that check, so the badge skips it.
+    hasRegisteredEntities: () => true,
   };
 
   private _handleAction(): void {
@@ -147,7 +148,7 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
   }
 
   protected render() {
-    if (!this._config || !this._i18n || !this._devices || !this._entityReg) {
+    if (!this._config || !this._i18n || !this._devices) {
       return nothing;
     }
 
@@ -166,7 +167,6 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
       <ha-badge
         type="button"
         .label=${name}
-        .accessibleLabel=${name}
         style=${styleMap({ "--badge-color": STATUS_COLOR[summary.status] })}
         @action=${this._handleAction}
         .actionHandler=${actionHandler()}
