@@ -1234,7 +1234,7 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
         entityState?.state === UNAVAILABLE
           ? this._config!.entities[entityId]
           : entityState;
-      if (sceneState != null && sceneState !== "") {
+      if (sceneState != null) {
         output[entityId] = sceneState;
       }
     });

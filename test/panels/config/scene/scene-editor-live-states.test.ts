@@ -12,19 +12,27 @@ describe("scene editor live mode", () => {
         "light.lamp": { state: "off" },
         // scenes.yaml is parsed as YAML 1.1, so an unquoted off is false.
         "switch.fan": false,
+        "input_text.note": "",
       },
     };
-    el._entities = ["light.desk", "light.lamp", "switch.fan"];
+    el._entities = [
+      "light.desk",
+      "light.lamp",
+      "switch.fan",
+      "input_text.note",
+    ];
     el._states = {
       "light.desk": { state: "unavailable", attributes: {} },
       "light.lamp": { state: "on", attributes: { brightness: 200 } },
       "switch.fan": { state: "unavailable", attributes: {} },
+      "input_text.note": { state: "unavailable", attributes: {} },
     };
 
     expect(el._calculateStates()).toEqual({
       "light.desk": { state: "on", brightness: 120 },
       "light.lamp": { state: "on", brightness: 200 },
       "switch.fan": false,
+      "input_text.note": "",
     });
   });
 });
