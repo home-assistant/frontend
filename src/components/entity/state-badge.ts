@@ -9,6 +9,7 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { computeCssColor } from "../../common/color/compute-color";
 import { computeDomain } from "../../common/entity/compute_domain";
+import { computeEntityPicture } from "../../common/entity/compute_entity_picture";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { stateActive } from "../../common/entity/state_active";
 import {
@@ -23,11 +24,8 @@ import {
   connectionContext,
   uiContext,
 } from "../../data/context";
-import { UNAVAILABLE } from "../../data/entity/entity";
 import { darkBrandUrl, isBrandUrl } from "../../util/brands-url";
 import "../ha-state-icon";
-
-const SELF_SERVED_PICTURE_DOMAINS = ["camera", "image"];
 
 @customElement("state-badge")
 export class StateBadge extends LitElement {
@@ -170,14 +168,9 @@ export class StateBadge extends LitElement {
       const domain = computeDomain(stateObj.entity_id);
       const color = this._color;
       if (this.overrideImage === undefined) {
-        const picture =
-          stateObj.attributes.entity_picture_local ||
-          stateObj.attributes.entity_picture;
-        const pictureUnavailable =
-          stateObj.state === UNAVAILABLE &&
-          SELF_SERVED_PICTURE_DOMAINS.includes(domain);
+        const picture = computeEntityPicture(stateObj);
         // hide icon if we have entity picture
-        if (picture && !pictureUnavailable && !this.overrideIcon) {
+        if (picture && !this.overrideIcon) {
           let imageUrl = this._resolveImageUrl(picture);
           if (domain === "camera") {
             imageUrl = cameraUrlWithWidthHeight(imageUrl, 80, 80);

@@ -1,6 +1,7 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { DOMAINS_TOGGLE } from "../../../../common/const";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import { computeEntityPicture } from "../../../../common/entity/compute_entity_picture";
 import {
   entityNameToContent,
   type EntityContent,
@@ -56,9 +57,7 @@ export const getTileImageUrl = (
   stateObj: HassEntityState,
   size = 80
 ): string | undefined => {
-  const entityPicture =
-    stateObj.attributes.entity_picture_local ||
-    stateObj.attributes.entity_picture;
+  const entityPicture = computeEntityPicture(stateObj);
 
   if (!entityPicture) {
     return undefined;
