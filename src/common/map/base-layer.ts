@@ -46,8 +46,8 @@ type TokenTileLayerOptions = TileLayerOptions & { token?: string };
 
 let webGL2Supported: boolean | undefined;
 
-// Rules out older Android tablets, blocklisted drivers, and browsers below the
-// [legacy] floor.
+// Rules out older Android tablets, blocklisted drivers, and browsers without
+// WebGL2 (Chrome before 56, Safari before 15).
 export const supportsWebGL2 = (): boolean => {
   if (webGL2Supported === undefined) {
     try {
