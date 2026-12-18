@@ -190,7 +190,6 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
                 <ha-yaml-editor
                   .defaultValue=${this._config}
                   require-mapping
-                  in-dialog
                   @value-changed=${this._yamlChanged}
                 ></ha-yaml-editor>`
             : html`<ha-service-control
