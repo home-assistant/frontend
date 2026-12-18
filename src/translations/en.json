@@ -1814,10 +1814,11 @@
         },
         "schema": {
           "required": "Required",
-          "example": "Example:",
-          "default": "Default:",
-          "unknown_field": "Unknown field: \"{field}\"",
-          "missing_field": "Required field missing: \"{field}\"",
+          "example": "Example: {value}",
+          "default": "Default: {value}",
+          "unknown_field": "Unknown field: {field}",
+          "missing_field": "Required field missing: {field}",
+          "unknown_value": "Unknown value: {value}. Expected one of: {options}",
           "jinja_template": "Jinja2 template",
           "jinja_block": "Jinja2 block"
         }
@@ -7219,146 +7220,295 @@
             "paste_invalid_yaml": "Pasted value is not valid YAML",
             "paste_invalid_config": "Pasted automation is not editable in the visual editor",
             "yaml_schema": {
-              "trigger_base": {
-                "trigger": "The trigger type (platform).",
-                "id": "An optional ID for the trigger, used to identify it in conditions or templates.",
-                "alias": "A friendly name for this trigger.",
-                "enabled": "Whether this trigger is enabled. Defaults to true.",
-                "variables": "Variables to set when this trigger fires."
-              },
-              "condition_base": {
-                "condition": "The condition type.",
-                "alias": "A friendly name for this condition.",
-                "enabled": "Whether this condition is enabled. Defaults to true."
-              },
-              "action_base": {
-                "alias": "A friendly name for this action.",
-                "enabled": "Whether this action is enabled. Defaults to true.",
-                "continue_on_error": "If true, the automation continues even if this action fails."
-              },
-              "actions": {
-                "delay": {
-                  "delay": "Duration to wait. Can be a number (seconds), a time string (HH:MM:SS), or a mapping with hours/minutes/seconds/milliseconds."
-                },
-                "wait_template": {
-                  "wait_template": "A Jinja2 template that must evaluate to true before continuing.",
-                  "timeout": "Maximum time to wait. After this the action continues (or stops if continue_on_timeout is false).",
-                  "continue_on_timeout": "Whether to continue when the timeout is reached. Defaults to true."
-                },
-                "wait_for_trigger": {
-                  "wait_for_trigger": "One or more triggers to wait for before continuing.",
-                  "timeout": "Maximum time to wait.",
-                  "continue_on_timeout": "[%key:ui::panel::config::automation::editor::yaml_schema::actions::wait_template::continue_on_timeout%]"
-                },
-                "event": {
-                  "event": "The event type to fire.",
-                  "event_data": "Data to include with the event.",
-                  "event_data_template": "Templated data to include with the event."
-                },
-                "condition": {
-                  "condition": "The condition type to check. The automation stops if the condition is false."
-                },
-                "stop": {
-                  "stop": "Message to log when stopping the automation.",
-                  "error": "If true, this is logged as an error. Defaults to false.",
-                  "response_variable": "Variable name to store when stopping and returning a response."
-                },
-                "repeat": {
-                  "repeat": "Repeat configuration — use count, while, until, or for_each.",
-                  "count": "Number of times to repeat.",
-                  "while": "Repeat while these conditions are true.",
-                  "until": "Repeat until these conditions are true.",
-                  "for_each": "List of items to iterate over.",
-                  "sequence": "Actions to perform on each iteration."
-                },
-                "choose": {
-                  "choose": "List of options; the first matching one is executed.",
-                  "conditions": "Conditions that must be met for this option to run.",
-                  "sequence": "Actions to run if the conditions match.",
-                  "alias": "A friendly name for this option.",
-                  "default": "Actions to run when no option matched."
-                },
-                "if": {
-                  "if": "Conditions to check.",
-                  "then": "Actions to run when the condition is true.",
-                  "else": "Actions to run when the condition is false."
-                },
-                "sequence": {
-                  "sequence": "A list of actions to run in order."
-                },
-                "parallel": {
-                  "parallel": "A list of actions (or scripts) to run in parallel."
-                },
-                "variables": {
-                  "variables": "Key/value pairs to set as variables in the automation context."
-                },
-                "set_conversation_response": {
-                  "set_conversation_response": "The text response to return to the conversation agent."
-                },
-                "service": {
-                  "data": "Service call data (field values).",
-                  "response_variable": "Variable name to store the action response in.",
-                  "action": "The action to call."
-                }
-              },
-              "conditions": {
-                "zone": {
-                  "zone": "The zone the entity must be in.",
-                  "entity_id": "The person or device_tracker entity to check."
-                },
-                "and": {
-                  "conditions": "All of these conditions must be true."
-                },
-                "or": {
-                  "conditions": "At least one of these conditions must be true."
-                },
-                "not": {
-                  "conditions": "None of these conditions must be true."
-                },
-                "options": "Condition options."
+              "trigger": {
+                "trigger": "The type of trigger.",
+                "platform": "The type of trigger. This key is deprecated, use trigger instead.",
+                "triggers": "Triggers to combine. Any of them can start the automation.",
+                "id": "An ID that tells which trigger started the automation, for use in conditions and templates.",
+                "alias": "A name for this trigger, shown in the editor and in traces.",
+                "note": "A note about this trigger, shown in the editor.",
+                "enabled": "Whether this trigger is used. Defaults to true.",
+                "variables": "Variables to set when this trigger fires.",
+                "target": "The entities, devices, areas, floors, or labels this trigger watches.",
+                "options": "The options of this trigger."
               },
               "triggers": {
-                "event": {
-                  "event_type": "The event type to listen for.",
-                  "event_data": "Optional event data to match.",
-                  "context": "Optional context to match (e.g. user_id)."
+                "state": {
+                  "entity_id": "The entities to watch.",
+                  "attribute": "Watch this attribute instead of the state.",
+                  "from": "Only trigger when the state changes from one of these values.",
+                  "to": "Only trigger when the state changes to one of these values.",
+                  "not_from": "Don't trigger when the state changes from one of these values.",
+                  "not_to": "Don't trigger when the state changes to one of these values.",
+                  "for": "How long the new state must last before the trigger fires."
                 },
-                "zone": {
-                  "entity_id": "The person or device_tracker entity to watch.",
-                  "zone": "The zone to watch.",
-                  "event": "Whether to trigger on zone entry or exit."
+                "numeric_state": {
+                  "entity_id": "[%key:ui::panel::config::automation::editor::yaml_schema::triggers::state::entity_id%]",
+                  "attribute": "[%key:ui::panel::config::automation::editor::yaml_schema::triggers::state::attribute%]",
+                  "value_template": "A template that turns the state or attribute into the number to compare.",
+                  "above": "Trigger when the value rises above this number, or above the state of this entity.",
+                  "below": "Trigger when the value drops below this number, or below the state of this entity.",
+                  "for": "How long the value must stay in range before the trigger fires."
+                },
+                "event": {
+                  "event_type": "The types of event to listen for.",
+                  "event_data": "Only trigger when the event data contains these values.",
+                  "context": "Only trigger for events with this context, like events fired by certain users.",
+                  "user_id": "Only trigger for events fired by these users.",
+                  "parent_id": "Only trigger for events with this parent context ID.",
+                  "context_id": "Only trigger for events with this context ID."
+                },
+                "homeassistant": {
+                  "event": "Trigger when Home Assistant starts or shuts down."
+                },
+                "mqtt": {
+                  "topic": "The MQTT topic to subscribe to.",
+                  "payload": "Only trigger when the payload matches this value.",
+                  "value_template": "A template that turns the payload into the value to compare with payload.",
+                  "encoding": "The encoding of the payload. Defaults to utf-8.",
+                  "qos": "The quality of service level of the subscription."
+                },
+                "sun": {
+                  "event": "Trigger at sunrise or sunset.",
+                  "offset": "Time before (negative) or after the event, like -00:30:00."
                 },
                 "tag": {
-                  "tag_id": "The NFC/QR tag ID(s) to watch."
+                  "tag_id": "The ID of the tag to watch.",
+                  "device_id": "Only trigger when one of these devices scans the tag."
+                },
+                "template": {
+                  "value_template": "Trigger when this template turns true.",
+                  "for": "How long the template must stay true before the trigger fires."
+                },
+                "time": {
+                  "at": "The time to trigger at, or a date and time helper or timestamp sensor that holds it.",
+                  "weekday": "Only trigger on these days of the week."
+                },
+                "time_pattern": {
+                  "hours": "The hours to trigger at. Use a / prefix to trigger every so many hours, like /2.",
+                  "minutes": "The minutes to trigger at. Use a / prefix to trigger every so many minutes, like /5.",
+                  "seconds": "The seconds to trigger at. Use a / prefix to trigger every so many seconds, like /30."
                 },
                 "webhook": {
-                  "webhook_id": "The webhook ID. Will be part of the webhook URL.",
-                  "allowed_methods": "HTTP methods that are accepted (default: POST, PUT).",
-                  "local_only": "Only allow requests from the local network. Defaults to true."
+                  "webhook_id": "The ID of the webhook. Treat it like a password: keep it secret and make it hard to guess.",
+                  "allowed_methods": "The HTTP methods the webhook accepts. Defaults to POST and PUT.",
+                  "local_only": "Only accept requests from the local network. Defaults to true."
+                },
+                "persistent_notification": {
+                  "notification_id": "Only trigger for the notification with this ID.",
+                  "update_type": "Only trigger for these kinds of updates."
+                },
+                "zone": {
+                  "entity_id": "The people or trackers to watch.",
+                  "zone": "The zone to watch.",
+                  "event": "Trigger when entering or leaving the zone."
+                },
+                "geo_location": {
+                  "source": "The geolocation integration that creates the entities to watch.",
+                  "zone": "[%key:ui::panel::config::automation::editor::yaml_schema::triggers::zone::zone%]",
+                  "event": "Trigger when an entity appears in or disappears from the zone."
+                },
+                "calendar": {
+                  "entity_id": "The calendar to watch.",
+                  "event": "Trigger when a calendar event starts or ends.",
+                  "offset": "Time before (negative) or after the start or end, like -00:15:00."
                 },
                 "conversation": {
-                  "command": "The voice command phrase(s) to match."
+                  "command": "The sentences to listen for."
                 },
-                "options": "Trigger options."
+                "device": {
+                  "device_id": "The device to watch.",
+                  "domain": "The integration that provides the trigger.",
+                  "type": "The type of device trigger."
+                }
+              },
+              "condition": {
+                "condition": "The type of condition.",
+                "alias": "A name for this condition, shown in the editor and in traces.",
+                "note": "A note about this condition, shown in the editor.",
+                "enabled": "Whether this condition is used. Defaults to true.",
+                "target": "The entities, devices, areas, floors, or labels this condition checks.",
+                "options": "The options of this condition.",
+                "conditions": "The conditions to combine.",
+                "and": "All of these conditions must pass.",
+                "or": "At least one of these conditions must pass.",
+                "not": "None of these conditions may pass."
+              },
+              "conditions": {
+                "state": {
+                  "entity_id": "The entities to check.",
+                  "attribute": "Check this attribute instead of the state.",
+                  "state": "The states to pass on.",
+                  "for": "How long the entity must have been in the state.",
+                  "match": "Whether all entities or any entity must match. Defaults to all."
+                },
+                "numeric_state": {
+                  "entity_id": "[%key:ui::panel::config::automation::editor::yaml_schema::conditions::state::entity_id%]",
+                  "attribute": "[%key:ui::panel::config::automation::editor::yaml_schema::conditions::state::attribute%]",
+                  "value_template": "[%key:ui::panel::config::automation::editor::yaml_schema::triggers::numeric_state::value_template%]",
+                  "above": "Pass when the value is above this number, or above the state of this entity.",
+                  "below": "Pass when the value is below this number, or below the state of this entity."
+                },
+                "template": {
+                  "value_template": "Pass when this template renders true."
+                },
+                "time": {
+                  "after": "Pass after this time, or after the time a date and time helper or timestamp sensor holds.",
+                  "before": "Pass before this time, or before the time a date and time helper or timestamp sensor holds.",
+                  "weekday": "Only pass on these days of the week."
+                },
+                "sun": {
+                  "after": "Pass after sunrise or sunset.",
+                  "before": "Pass before sunrise or sunset.",
+                  "after_offset": "Time before (negative) or after the event set in after, like -01:00:00.",
+                  "before_offset": "Time before (negative) or after the event set in before, like 01:00:00."
+                },
+                "zone": {
+                  "entity_id": "The people or trackers to check.",
+                  "zone": "The zone they must be in."
+                },
+                "trigger": {
+                  "id": "Pass when a trigger with one of these IDs started the automation."
+                },
+                "device": {
+                  "device_id": "The device to check.",
+                  "domain": "The integration that provides the condition.",
+                  "type": "The type of device condition."
+                }
+              },
+              "action": {
+                "alias": "A name for this action, shown in the editor and in traces.",
+                "note": "A note about this action, shown in the editor.",
+                "enabled": "Whether this action runs. Defaults to true.",
+                "continue_on_error": "Keep going when this action fails. Defaults to false."
+              },
+              "actions": {
+                "service": {
+                  "action": "The action to perform, like light.turn_on.",
+                  "service": "The action to perform. This key is deprecated, use action instead.",
+                  "target": "The entities, devices, areas, floors, or labels to perform the action on.",
+                  "entity_id": "The entities to perform the action on. This key is deprecated, use target instead.",
+                  "data": "The options of the action.",
+                  "data_template": "The options of the action. This key is deprecated, use data instead.",
+                  "response_variable": "A variable to store the response of the action in.",
+                  "metadata": "Information the editor keeps about this action."
+                },
+                "delay": {
+                  "delay": "How long to wait, like 00:00:30."
+                },
+                "wait_template": {
+                  "wait_template": "Wait until this template renders true.",
+                  "timeout": "How long to wait at most.",
+                  "continue_on_timeout": "Keep going when the timeout is reached. Defaults to true."
+                },
+                "wait_for_trigger": {
+                  "wait_for_trigger": "Wait until one of these triggers fires.",
+                  "timeout": "[%key:ui::panel::config::automation::editor::yaml_schema::actions::wait_template::timeout%]",
+                  "continue_on_timeout": "[%key:ui::panel::config::automation::editor::yaml_schema::actions::wait_template::continue_on_timeout%]",
+                  "on_complete": "Actions to run when one of the triggers fired.",
+                  "on_timeout": "Actions to run when the timeout is reached."
+                },
+                "event": {
+                  "event": "The type of event to fire.",
+                  "event_data": "The data to fire the event with.",
+                  "event_data_template": "The data to fire the event with. This key is deprecated, use event_data instead."
+                },
+                "condition": {
+                  "condition": "The type of condition to test. When it fails, the actions after it don't run."
+                },
+                "repeat": {
+                  "repeat": "Repeat a sequence of actions.",
+                  "count": "How many times to repeat.",
+                  "while": "Repeat while these conditions pass. They are tested before each run.",
+                  "until": "Repeat until these conditions pass. They are tested after each run.",
+                  "for_each": "Repeat once for each item of this list.",
+                  "sequence": "The actions to repeat."
+                },
+                "choose": {
+                  "choose": "Options to choose from. The first option whose conditions pass runs.",
+                  "conditions": "The conditions this option needs to pass.",
+                  "sequence": "The actions to run for this option.",
+                  "alias": "A name for this option, shown in the editor and in traces.",
+                  "note": "A note about this option, shown in the editor.",
+                  "default": "Actions to run when no option's conditions pass."
+                },
+                "if": {
+                  "if": "The conditions to test.",
+                  "then": "Actions to run when the conditions pass.",
+                  "else": "Actions to run when the conditions fail."
+                },
+                "sequence": {
+                  "sequence": "Actions to run in order, as one group."
+                },
+                "parallel": {
+                  "parallel": "Actions to run at the same time."
+                },
+                "variables": {
+                  "variables": "Variables to set for the actions after this one."
+                },
+                "stop": {
+                  "stop": "Stop running, and log this reason.",
+                  "error": "Stop as an error. Defaults to false.",
+                  "response_variable": "A variable whose value the script returns."
+                },
+                "set_conversation_response": {
+                  "set_conversation_response": "The response the voice assistant gives."
+                },
+                "device": {
+                  "device_id": "The device to control.",
+                  "domain": "The integration that provides the action.",
+                  "type": "The type of device action."
+                }
               },
               "target": {
-                "target": "The target entities, devices, areas, floors, or labels.",
-                "entity_id": "One or more entity IDs to target.",
-                "device_id": "One or more device IDs to target.",
-                "area_id": "One or more area IDs to target.",
-                "floor_id": "One or more floor IDs to target.",
-                "label_id": "One or more label IDs to target."
+                "entity_id": "The entities to target.",
+                "device_id": "The devices to target.",
+                "area_id": "The areas to target.",
+                "floor_id": "The floors to target.",
+                "label_id": "The labels to target.",
+                "exclude": "Entities, devices, areas, floors, or labels to leave out."
               },
               "numeric_threshold": {
-                "active_choice": "Whether to use a fixed number or an entity state.",
-                "number": "Fixed numeric value.",
-                "entity": "Entity whose state provides the value.",
-                "unit_of_measurement": "Unit of measurement.",
-                "value_entry": "Threshold value entry.",
-                "type": "Comparison type.",
-                "value": "Threshold value (for above / below types).",
-                "value_min": "Lower bound (for between / outside types).",
-                "value_max": "Upper bound (for between / outside types)."
+                "type": "How to compare the value.",
+                "value": "The value to compare with.",
+                "value_min": "The lowest value of the range.",
+                "value_max": "The highest value of the range.",
+                "active_choice": "Whether to compare with a fixed number or with the state of an entity.",
+                "number": "The number to compare with.",
+                "entity": "The entity whose state to compare with.",
+                "unit_of_measurement": "The unit of the number."
+              },
+              "automation": {
+                "alias": "The name of the automation.",
+                "description": "What the automation does.",
+                "triggers": "What starts the automation. Any of them can start it.",
+                "conditions": "Conditions that must pass for the actions to run.",
+                "actions": "What the automation does when it starts.",
+                "mode": "What happens when the automation starts while it is still running.",
+                "max": "How many runs can be queued or run in parallel at most.",
+                "max_exceeded": "The log level used when a run is skipped because too many are running. Defaults to warning.",
+                "variables": "Variables available to the conditions and actions.",
+                "trigger_variables": "Variables available to the triggers. Only templates that don't depend on states can use them.",
+                "trace": "Settings for the traces kept of each run.",
+                "stored_traces": "How many traces to keep. Defaults to 5.",
+                "id": "The unique ID of the automation.",
+                "initial_state": "Whether the automation is turned on when Home Assistant starts.",
+                "trigger": "What starts the automation. This key is deprecated, use triggers instead.",
+                "condition": "Conditions that must pass for the actions to run. This key is deprecated, use conditions instead.",
+                "action": "What the automation does when it starts. This key is deprecated, use actions instead.",
+                "use_blueprint": "The blueprint this automation is created from.",
+                "path": "The path of the blueprint file.",
+                "input": "The values for the inputs of the blueprint."
+              },
+              "script": {
+                "alias": "The name of the script.",
+                "description": "What the script does.",
+                "icon": "The icon of the script.",
+                "fields": "The fields the script takes when it runs.",
+                "sequence": "The actions of the script.",
+                "mode": "What happens when the script runs while it is still running.",
+                "variables": "Variables available to the actions.",
+                "use_blueprint": "The blueprint this script is created from."
               }
             }
           },

@@ -1,17 +1,13 @@
 /**
- * CodeMirror completion source and hover tooltip source for field-aware YAML
- * editing in the automation/script/card YAML editors.
+ * Field-aware completions, hover tooltips and lint diagnostics for YAML
+ * documents described by a `YamlFieldSchema`, such as triggers, conditions,
+ * actions, automations and scripts.
  *
- * Given a `YamlFieldSchemaMap` describing the valid keys (and their selectors,
- * descriptions, etc.), this module provides:
+ * Everything works on a `YamlOutline` of the document, so completions, hover
+ * and lint agree on which field a key or value belongs to.
  *
- *  - `haYamlCompletionSource`  — key completions at the current indent level
- *                                plus value completions driven by the selector.
- *  - `haYamlHoverSource`       — a `hoverTooltip` callback that shows field
- *                                description, required status and example on hover.
- *
- * The module is intentionally free of Lit/HA runtime imports so it can be
- * consumed in the same lazy code-split chunk as ha-code-editor.
+ * The module is free of Lit and Home Assistant runtime state so it can live in
+ * the same lazy chunk as CodeMirror.
  */
 
 import type {
@@ -19,673 +15,652 @@ import type {
   CompletionContext,
   CompletionResult,
 } from "@codemirror/autocomplete";
-import { syntaxTree } from "@codemirror/language";
+import { snippetCompletion } from "@codemirror/autocomplete";
+import type { Diagnostic } from "@codemirror/lint";
+import type { EditorState, Text } from "@codemirror/state";
 import type { EditorView, Tooltip } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
-import { NodeProp } from "@lezer/common";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
-import type { AreaRegistryEntry } from "../data/area/area_registry";
-import type { DeviceRegistryEntry } from "../data/device/device_registry";
-import type { FloorRegistryEntry } from "../data/floor_registry";
-import type { LabelRegistryEntry } from "../data/label/label_registry";
-import type { SelectSelector } from "../data/selector";
+import { ensureArray } from "../common/array/ensure-array";
+import { computeDomain } from "../common/entity/compute_domain";
+import { getStates } from "../common/entity/get_states";
 import type { LocalizeFunc } from "../common/translations/localize";
-import {
-  buildAreaCompletions,
-  buildDeviceCompletions,
-  buildEntityCompletions,
-  buildFloorCompletions,
-  buildLabelCompletions,
-} from "./ha_completion_items";
-import {
-  buildArgTooltipDom,
-  type HassArgHoverContext,
-  type JinjaArgType,
-} from "./jinja_ha_completions";
-import "../components/ha-code-editor-jinja-arg-hover";
+import type {
+  AttributeSelector,
+  EntitySelector,
+  EntitySelectorFilter,
+  SelectSelector,
+  StateSelector,
+} from "../data/selector";
 import "../components/ha-code-editor-yaml-hover";
-import type { YamlFieldSchema, YamlFieldSchemaMap } from "./yaml_field_schema";
-import { hasAllowUnknownFields } from "./yaml_field_schema";
+import type { HassArgHoverContext, JinjaArgType } from "./jinja_ha_completions";
+import { buildArgTooltipDom } from "./jinja_ha_completions";
+import type {
+  YamlFieldSchema,
+  YamlFieldSchemaMap,
+  YamlMappingView,
+} from "./yaml_field_schema";
+import {
+  describeYamlField,
+  hasAllowUnknownFields,
+  selectorType,
+  yamlFieldsFor,
+} from "./yaml_field_schema";
+import type {
+  YamlOutline,
+  YamlOutlineEntry,
+  YamlOutlineMapping,
+  YamlOutlineToken,
+} from "./yaml_outline";
+import {
+  parseYamlOutline,
+  splitYamlFlowSequence,
+  stripYamlComment,
+  unquoteYamlScalar,
+} from "./yaml_outline";
 
 // ---------------------------------------------------------------------------
-// Helpers – YAML syntax tree traversal
+// Outline and schema resolution
 // ---------------------------------------------------------------------------
+
+const fullOutlines = new WeakMap<Text, YamlOutline>();
+
+/** The outline of a document, parsed once per document version. */
+const outlineOf = (doc: Text): YamlOutline => {
+  let outline = fullOutlines.get(doc);
+  if (!outline) {
+    outline = parseYamlOutline(doc.toJSON());
+    fullOutlines.set(doc, outline);
+  }
+  return outline;
+};
+
+// The completion source and the entity completions in ha-code-editor both ask
+// for the outline at the cursor on the same keystroke.
+const cursorOutlineOf = memoizeOne(
+  (doc: Text, line: number, col: number): YamlOutline =>
+    parseYamlOutline(doc.toJSON(), { line, col })
+);
+
+const cursorOutline = (state: EditorState, pos: number): YamlOutline => {
+  const line = state.doc.lineAt(pos);
+  return cursorOutlineOf(state.doc, line.number - 1, pos - line.from);
+};
+
+const fieldOf = (
+  map: YamlFieldSchemaMap | undefined,
+  key: string
+): YamlFieldSchema | undefined =>
+  map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+
+/** The value of a key or item as a scalar or list of scalars. */
+const tokenValue = (token: YamlOutlineToken): string | string[] | undefined => {
+  if (token.child?.kind === "sequence") {
+    return token.child.items
+      .filter((item) => !item.child && item.value)
+      .map((item) => unquoteYamlScalar(stripYamlComment(item.value)));
+  }
+  if (token.child) {
+    return undefined;
+  }
+  const value = stripYamlComment(token.value);
+  if (!value) {
+    return undefined;
+  }
+  if (value.startsWith("[")) {
+    return splitYamlFlowSequence(value).map((part) =>
+      unquoteYamlScalar(part.text)
+    );
+  }
+  return unquoteYamlScalar(value);
+};
 
 /**
- * Returns the text content of a syntax node.
+ * Resolves which field schema applies to each mapping and value of one
+ * outline. Results are cached for the lifetime of the resolver.
  */
-function nodeText(node: SyntaxNode, doc: string): string {
-  return doc.slice(node.from, node.to);
+class YamlSchemaResolver {
+  private _views = new Map<YamlOutlineMapping, YamlMappingView>();
+
+  private _fields = new Map<
+    YamlOutlineMapping,
+    YamlFieldSchemaMap | undefined
+  >();
+
+  constructor(private _root: YamlFieldSchema) {}
+
+  public view(mapping?: YamlOutlineMapping): YamlMappingView {
+    if (!mapping) {
+      return { keys: [], value: () => undefined };
+    }
+    let view = this._views.get(mapping);
+    if (!view) {
+      const entries = mapping.entries.filter((entry) => !entry.partial);
+      view = {
+        keys: entries.map((entry) => entry.key),
+        value: (key) => {
+          const entry = entries.find((e) => e.key === key);
+          return entry ? tokenValue(entry) : undefined;
+        },
+      };
+      this._views.set(mapping, view);
+    }
+    return view;
+  }
+
+  /** The field that describes the value of a key or item. */
+  public fieldOfToken(
+    token: YamlOutlineToken | undefined
+  ): YamlFieldSchema | undefined {
+    if (!token) {
+      return this._root;
+    }
+    if (token.kind === "entry") {
+      return fieldOf(this.fieldsOf(token.parent), token.key);
+    }
+    // The items of a list share the field of the key holding the list.
+    return this.fieldOfToken(token.parent.owner);
+  }
+
+  /** The keys a mapping can hold. */
+  public fieldsOf(mapping: YamlOutlineMapping): YamlFieldSchemaMap | undefined {
+    if (this._fields.has(mapping)) {
+      return this._fields.get(mapping);
+    }
+    const fields = yamlFieldsFor(
+      this.fieldOfToken(mapping.owner),
+      this.view(mapping)
+    );
+    this._fields.set(mapping, fields);
+    return fields;
+  }
 }
 
-/**
- * Resolve the field schema for a given key path through a nested schema map.
- * Returns `undefined` if the path is not found.
- */
-function resolveFieldSchema(
-  schema: YamlFieldSchemaMap,
-  path: string[]
-): YamlFieldSchema | undefined {
-  if (path.length === 0) return undefined;
-  const [head, ...rest] = path;
-  const field = schema[head];
-  if (!field) return undefined;
-  if (rest.length === 0) return field;
-  if (field.fields) return resolveFieldSchema(field.fields, rest);
-  return undefined;
+/** Whether a field holds a list of mappings. */
+const holdsMappingList = (field: YamlFieldSchema): boolean => {
+  const type = selectorType(field.selector);
+  if (type === "action" || type === "condition" || type === "trigger") {
+    return true;
+  }
+  return (
+    type === "object" &&
+    !!(field.selector as { object?: { multiple?: boolean } | null }).object
+      ?.multiple
+  );
+};
+
+/** Whether a field holds a mapping or a list of mappings. */
+const holdsMappings = (field: YamlFieldSchema): boolean =>
+  !!field.fields || !!field.resolveFields || holdsMappingList(field);
+
+// ---------------------------------------------------------------------------
+// Value completions driven by the selector
+// ---------------------------------------------------------------------------
+
+export interface HaYamlCompletionContext {
+  /** Schema of the document. Completions are off without one. */
+  schema?: YamlFieldSchema;
+  /** Localize callback for descriptions and labels. */
+  localize?: LocalizeFunc;
+  /** Language for the possible states of an entity. */
+  language?: string;
+  /** Entity states, for entity filters and for state and attribute values. */
+  states?: HassEntityStates;
+  /** Completions for entity IDs, with the entity ID as `apply`. */
+  entityCompletions?: () => Completion[];
+  /** Completions for device IDs. */
+  deviceCompletions?: () => Completion[];
+  /** Completions for area IDs. */
+  areaCompletions?: () => Completion[];
+  /** Completions for floor IDs. */
+  floorCompletions?: () => Completion[];
+  /** Completions for label IDs. */
+  labelCompletions?: () => Completion[];
+  formatEntityState?: (stateObj: HassEntityState, state?: string) => string;
+  formatEntityAttributeName?: (
+    stateObj: HassEntityState,
+    attribute: string
+  ) => string;
 }
-
-// ---------------------------------------------------------------------------
-// Value completions driven by selector type
-// ---------------------------------------------------------------------------
-
-/** validFor pattern for value completions — matches any typed text. */
-const VALUE_VALID_FOR = /^.*$/;
 
 const BOOLEAN_COMPLETIONS: Completion[] = [
   { label: "true", type: "keyword" },
   { label: "false", type: "keyword" },
 ];
 
-/** "Required" marker shown as the `detail` of a required key completion. */
-function requiredLabel(ctx: HaYamlCompletionContext): string | undefined {
-  return ctx.localize?.("ui.components.yaml-editor.schema.required");
-}
-
-/**
- * A field's description, translated when it is a translation key. Descriptions
- * coming from the backend (service/trigger/condition descriptions) are already
- * translated plain text and pass through unchanged.
- */
-function describe(
-  field: YamlFieldSchema,
-  ctx: { localize?: LocalizeFunc }
-): string | undefined {
-  if (!field.description) return undefined;
-  return (
-    ctx.localize?.(field.description as Parameters<LocalizeFunc>[0]) ||
-    field.description
-  );
-}
-
-// Registry-derived completion lists are rebuilt for every completion request,
-// and there can be thousands of entities — memoize on the registry identity so
-// typing doesn't remap the whole registry on each keystroke.
-const memoEntityCompletions = memoizeOne(buildEntityCompletions);
-const memoDeviceCompletions = memoizeOne(buildDeviceCompletions);
-const memoAreaCompletions = memoizeOne(buildAreaCompletions);
-const memoFloorCompletions = memoizeOne(buildFloorCompletions);
-const memoLabelCompletions = memoizeOne(buildLabelCompletions);
-
-function valueCompletionsForSelector(
-  field: YamlFieldSchema,
-  ctx: HaYamlCompletionContext
-): Completion[] | null {
-  const { selector } = field;
-  if (!selector) return null;
-  const type = Object.keys(selector)[0];
-
-  if (type === "boolean") {
-    return BOOLEAN_COMPLETIONS;
+const matchesEntityFilter = (
+  filter: EntitySelectorFilter,
+  entityId: string,
+  stateObj: HassEntityState | undefined
+): boolean => {
+  if (
+    filter.domain &&
+    !ensureArray(filter.domain).includes(computeDomain(entityId))
+  ) {
+    return false;
   }
-
-  if (type === "select") {
-    const opts = (selector as SelectSelector).select?.options;
-    if (Array.isArray(opts)) {
-      return opts.map((option) =>
-        typeof option === "object"
-          ? { label: option.value, type: "enum", detail: option.label }
-          : { label: option, type: "enum" }
-      );
+  if (filter.device_class) {
+    const deviceClass = stateObj?.attributes.device_class;
+    if (
+      typeof deviceClass !== "string" ||
+      !ensureArray(filter.device_class).includes(deviceClass)
+    ) {
+      return false;
     }
   }
+  return true;
+};
 
-  if (type === "entity" && ctx.states) {
-    return memoEntityCompletions(ctx.states);
+const entityCompletionsFor = (
+  config: EntitySelector["entity"],
+  ctx: HaYamlCompletionContext
+): Completion[] => {
+  const completions = ctx.entityCompletions?.() ?? [];
+  if (!config) {
+    return completions;
   }
-
-  if (type === "device" && ctx.devices) {
-    return memoDeviceCompletions(ctx.devices);
+  // Older selectors put the filter on the selector itself.
+  const legacy = config as EntitySelectorFilter;
+  const filters: EntitySelectorFilter[] = [
+    ...ensureArray(config.filter ?? []),
+    ...(legacy.domain || legacy.device_class
+      ? [{ domain: legacy.domain, device_class: legacy.device_class }]
+      : []),
+  ];
+  const include = config.include_entities;
+  const exclude = config.exclude_entities;
+  if (!filters.length && !include && !exclude) {
+    return completions;
   }
+  return completions.filter((completion) => {
+    const entityId = completion.apply as string;
+    if (include && !include.includes(entityId)) return false;
+    if (exclude?.includes(entityId)) return false;
+    return (
+      !filters.length ||
+      filters.some((filter) =>
+        matchesEntityFilter(filter, entityId, ctx.states?.[entityId])
+      )
+    );
+  });
+};
 
-  if (type === "area" && ctx.areas) {
-    return memoAreaCompletions(ctx.areas);
+/** The first entity of the mapping the value belongs to. */
+const siblingEntity = (
+  siblings: YamlMappingView,
+  ctx: HaYamlCompletionContext
+): HassEntityState | undefined => {
+  const entityIds = siblings.value("entity_id");
+  const entityId = Array.isArray(entityIds) ? entityIds[0] : entityIds;
+  return entityId ? ctx.states?.[entityId] : undefined;
+};
+
+const stateCompletionsFor = (
+  config: StateSelector["state"],
+  siblings: YamlMappingView,
+  ctx: HaYamlCompletionContext
+): Completion[] | null => {
+  const stateObj = siblingEntity(siblings, ctx);
+  if (!stateObj || !ctx.states) return null;
+  const attribute = siblings.value("attribute");
+  const attributeName = typeof attribute === "string" ? attribute : undefined;
+  const hidden = config?.hide_states;
+  return getStates(ctx.states, ctx.language ?? "en", stateObj, attributeName)
+    .filter((state) => !hidden?.includes(state))
+    .map((state) => {
+      const formatted = attributeName
+        ? undefined
+        : ctx.formatEntityState?.(stateObj, state);
+      return {
+        label: state,
+        type: "enum",
+        detail: formatted && formatted !== state ? formatted : undefined,
+      };
+    });
+};
+
+const attributeCompletionsFor = (
+  config: AttributeSelector["attribute"],
+  siblings: YamlMappingView,
+  ctx: HaYamlCompletionContext
+): Completion[] | null => {
+  const stateObj = siblingEntity(siblings, ctx);
+  if (!stateObj) return null;
+  const hidden = config?.hide_attributes;
+  return Object.keys(stateObj.attributes)
+    .filter((attribute) => !hidden?.includes(attribute))
+    .map((attribute) => {
+      const name = ctx.formatEntityAttributeName?.(stateObj, attribute);
+      return {
+        label: attribute,
+        type: "property",
+        detail: name && name !== attribute ? name : undefined,
+      };
+    });
+};
+
+const templateCompletions = (
+  ctx: HaYamlCompletionContext,
+  quoted: boolean
+): Completion[] => {
+  // A plain YAML value can't start with "{", so wrap the template in quotes
+  // unless the user already typed one.
+  const q = quoted ? "" : '"';
+  return [
+    snippetCompletion(`${q}{{ \${} }}${q}`, {
+      label: `${q}{{ }}${q}`,
+      type: "text",
+      detail: ctx.localize?.("ui.components.yaml-editor.schema.jinja_template"),
+    }),
+    snippetCompletion(`${q}{% \${} %}${q}`, {
+      label: `${q}{% %}${q}`,
+      type: "text",
+      detail: ctx.localize?.("ui.components.yaml-editor.schema.jinja_block"),
+    }),
+  ];
+};
+
+const selectOptions = (
+  selector: SelectSelector
+): { value: string; label?: string; description?: string }[] =>
+  (selector.select?.options ?? []).map((option) =>
+    typeof option === "string" ? { value: option } : option
+  );
+
+const valueCompletions = (
+  field: YamlFieldSchema,
+  siblings: YamlMappingView,
+  ctx: HaYamlCompletionContext,
+  quoted: boolean
+): Completion[] | null => {
+  const { selector } = field;
+  if (!selector) return null;
+
+  if ("boolean" in selector) {
+    return quoted ? null : BOOLEAN_COMPLETIONS;
   }
-
-  if (type === "floor" && ctx.floors) {
-    return memoFloorCompletions(ctx.floors);
+  if ("select" in selector) {
+    return selectOptions(selector as SelectSelector).map((option) => ({
+      label: option.value,
+      type: "enum",
+      detail:
+        option.label && option.label !== option.value
+          ? option.label
+          : undefined,
+      info: option.description,
+    }));
   }
-
-  if (type === "label" && ctx.labels) {
-    return memoLabelCompletions(ctx.labels);
+  if ("entity" in selector) {
+    return entityCompletionsFor((selector as EntitySelector).entity, ctx);
   }
-
-  if (type === "template") {
-    return ctx.localize
-      ? [
-          {
-            label: "{{ }}",
-            type: "text",
-            detail: ctx.localize(
-              "ui.components.yaml-editor.schema.jinja_template"
-            ),
-          },
-          {
-            label: "{% %}",
-            type: "text",
-            detail: ctx.localize(
-              "ui.components.yaml-editor.schema.jinja_block"
-            ),
-          },
-        ]
-      : [
-          { label: "{{ }}", type: "text" },
-          { label: "{% %}", type: "text" },
-        ];
+  if ("device" in selector) {
+    return ctx.deviceCompletions?.() ?? null;
   }
-
+  if ("area" in selector) {
+    return ctx.areaCompletions?.() ?? null;
+  }
+  if ("floor" in selector) {
+    return ctx.floorCompletions?.() ?? null;
+  }
+  if ("label" in selector) {
+    return ctx.labelCompletions?.() ?? null;
+  }
+  if ("state" in selector) {
+    return stateCompletionsFor(
+      (selector as StateSelector).state,
+      siblings,
+      ctx
+    );
+  }
+  if ("attribute" in selector) {
+    return attributeCompletionsFor(
+      (selector as AttributeSelector).attribute,
+      siblings,
+      ctx
+    );
+  }
+  if ("template" in selector) {
+    return templateCompletions(ctx, quoted);
+  }
   return null;
-}
+};
 
 // ---------------------------------------------------------------------------
 // Completion source
 // ---------------------------------------------------------------------------
 
-export interface HaYamlCompletionContext {
-  /** The current field schema map, or undefined when no schema is active. */
-  schema?: YamlFieldSchemaMap;
-  /** Localize callback for the completion chrome (badges, type hints). */
-  localize?: LocalizeFunc;
-  /** Optional entity states for EntitySelector completions. */
-  states?: HassEntities;
-  /** Optional device registry for DeviceSelector completions. */
-  devices?: Record<string, DeviceRegistryEntry>;
-  /** Optional area registry for AreaSelector completions. */
-  areas?: Record<string, AreaRegistryEntry>;
-  /** Optional floor registry for FloorSelector completions. */
-  floors?: Record<string, FloorRegistryEntry>;
-  /** Optional label registry for LabelSelector completions. */
-  labels?: LabelRegistryEntry[];
+const KEY_VALID_FOR = /^[\w-]*$/;
+const VALUE_VALID_FOR = /^[^\s,[\]{}#"']*$/;
+
+interface ValueTarget {
+  from: number;
+  typed: string;
+  quoted: boolean;
 }
 
 /**
- * Returns a CodeMirror `CompletionSource` for field-aware YAML completions.
- *
- * `getContext` is called on every completion request rather than captured once,
- * so a schema or registry that changes after the editor was created is picked
- * up without recreating the editor. Register the result once per editor via
- * `autocompletion({ override: [..., haYamlCompletionSource(getContext)] })`.
+ * Where the value being typed starts, inside quotes or after the last comma
+ * of a flow sequence. Undefined when the cursor is somewhere no value
+ * completion fits, such as in a template or a comment.
  */
-export function haYamlCompletionSource(
-  getContext: () => HaYamlCompletionContext
-): (context: CompletionContext) => CompletionResult | null {
-  return (context: CompletionContext): CompletionResult | null => {
-    const ctx = getContext();
-    const rootSchema = ctx.schema;
-    if (!rootSchema) return null;
-
-    const { state, pos } = context;
-    const doc = state.doc.toString();
-
-    const tree = syntaxTree(state);
-    const node = tree.resolveInner(pos, -1);
-
-    // ---- SEQUENCE ITEM position: cursor is inside a list item ---------------
-    // Lezer YAML: Pair → BlockSequence → Item → Literal
-    if (
-      node.name === "Literal" &&
-      node.parent?.name === "Item" &&
-      node.parent?.parent?.name === "BlockSequence"
-    ) {
-      const seqNode = node.parent.parent; // BlockSequence
-      const pairNode = seqNode.parent; // Pair
-      if (pairNode?.name === "Pair") {
-        const keyNode = pairNode.getChild("Key");
-        const keyLit = keyNode?.firstChild ?? keyNode;
-        if (keyLit) {
-          const keyText = nodeText(keyLit, doc);
-          const ancestorPath = getAncestorKeyPath(pairNode.parent, doc);
-          const fullPath = [...ancestorPath, keyText];
-          const field = resolveFieldSchema(rootSchema, fullPath);
-          if (field) {
-            const completions = valueCompletionsForSelector(field, ctx);
-            if (completions) {
-              return {
-                options: completions,
-                from: node.from,
-                validFor: VALUE_VALID_FOR,
-              };
-            }
-          }
-        }
-      }
-      return null;
-    }
-
-    // ---- EMPTY SEQUENCE ITEM: cursor after "- " with no Literal yet ----------
-    if (node.name === "-" && node.parent?.name === "BlockSequence") {
-      // Only fire when cursor is strictly past the dash (space has been typed).
-      if (pos <= node.to) return null;
-      const seqNode = node.parent;
-      const pairNode = seqNode.parent;
-      if (pairNode?.name === "Pair") {
-        const keyNode = pairNode.getChild("Key");
-        const keyLit = keyNode?.firstChild ?? keyNode;
-        if (keyLit) {
-          const keyText = nodeText(keyLit, doc);
-          const ancestorPath = getAncestorKeyPath(pairNode.parent, doc);
-          const fullPath = [...ancestorPath, keyText];
-          const field = resolveFieldSchema(rootSchema, fullPath);
-          if (field) {
-            const completions = valueCompletionsForSelector(field, ctx);
-            if (completions) {
-              return {
-                options: completions,
-                from: pos,
-                validFor: VALUE_VALID_FOR,
-              };
-            }
-          }
-        }
-      }
-      return null;
-    }
-
-    // ---- VALUE position: cursor is in a Literal value of a Pair --------------
-    // Lezer YAML: Pair → Key, ":", Literal(value)
-    if (node.name === "Literal" && node.parent?.name === "Pair") {
-      const pair = node.parent;
-      const keyNode = pair.getChild("Key");
-      if (keyNode) {
-        const keyLit = keyNode.firstChild ?? keyNode;
-        const keyText = nodeText(keyLit, doc);
-        const ancestorPath = getAncestorKeyPath(pair.parent, doc);
-        const fullPath = [...ancestorPath, keyText];
-        const field = resolveFieldSchema(rootSchema, fullPath);
-        if (field) {
-          // If this field has sub-fields (nested mapping), the Literal is
-          // actually the first key being typed — offer key completions from
-          // the sub-schema rather than value completions.
-          if (field.fields && Object.keys(field.fields).length > 0) {
-            const word = context.matchBefore(/[\w_-]*/);
-            const fromPos = word ? word.from : pos;
-            const completions: Completion[] = Object.entries(field.fields).map(
-              ([key, subField]) => ({
-                label: key,
-                type: "yaml-key",
-                detail: subField.required ? requiredLabel(ctx) : undefined,
-                info: describe(subField, ctx),
-                apply: buildKeyApply(key, subField),
-                boost: subField.required ? 10 : 0,
-              })
-            );
-            if (completions.length === 0) return null;
-            return {
-              options: completions,
-              from: fromPos,
-              validFor: /^[\w_-]*$/,
-            };
-          }
-
-          const completions = valueCompletionsForSelector(field, ctx);
-          if (completions) {
-            const valueLiteral =
-              pair
-                .getChildren("Literal")
-                .find((n) => n !== keyNode.firstChild && n !== keyNode) ?? null;
-            const from = valueLiteral ? valueLiteral.from : pos;
-            return { options: completions, from, validFor: VALUE_VALID_FOR };
-          }
-        }
-      }
-      return null;
-    }
-
-    // ---- EMPTY VALUE: cursor is right after "key: " with no value yet --------
-    // When there's no value Literal, lezer puts the cursor on the ":" node
-    // inside the Pair, or on the Pair itself just after the colon.
-    if (node.name === ":" && node.parent?.name === "Pair") {
-      const pair = node.parent;
-      // Only fire when cursor is strictly past the colon (i.e. at least one
-      // space has been typed), so we don't insert right after "key:".
-      if (pos > node.to) {
-        const keyNode = pair.getChild("Key");
-        if (keyNode) {
-          const keyLit = keyNode.firstChild ?? keyNode;
-          const keyText = nodeText(keyLit, doc);
-          const ancestorPath = getAncestorKeyPath(pair.parent, doc);
-          const fullPath = [...ancestorPath, keyText];
-          const field = resolveFieldSchema(rootSchema, fullPath);
-          if (field) {
-            // Nested mapping field — offer key completions from sub-schema.
-            if (field.fields && Object.keys(field.fields).length > 0) {
-              const completions: Completion[] = Object.entries(
-                field.fields
-              ).map(([key, subField]) => ({
-                label: key,
-                type: "yaml-key",
-                detail: subField.required ? requiredLabel(ctx) : undefined,
-                info: describe(subField, ctx),
-                apply: buildKeyApply(key, subField),
-                boost: subField.required ? 10 : 0,
-              }));
-              if (completions.length > 0) {
-                return { options: completions, from: pos };
-              }
-            }
-            const completions = valueCompletionsForSelector(field, ctx);
-            if (completions) {
-              return {
-                options: completions,
-                from: pos,
-                validFor: VALUE_VALID_FOR,
-              };
-            }
-          }
-        }
-      }
-      return null;
-    }
-
-    // ---- KEY position: cursor is on a Key Literal or start of a new Pair ----
-    // Determine which schema level to offer completions at.
-    let schemaLevel: YamlFieldSchemaMap = rootSchema;
-    // Find the BlockMapping we are inside.
-    let keyLiteralNode: SyntaxNode | null = null;
-
-    // Are we inside a Key node?
-    if (node.name === "Literal" && node.parent?.name === "Key") {
-      keyLiteralNode = node;
-    } else if (node.name === "Key") {
-      // cursor is directly on a Key node, no literal node to pin
-    }
-
-    // Guard: walk up from the cursor node. If we pass through a node that is
-    // a non-BlockMapping value child of a Pair (scalar Literal, FlowSequence,
-    // FlowMapping, or a "," / "[" / "]" inside a flow node), the cursor is in
-    // a value position — do not offer key completions.
-    {
-      let n: SyntaxNode | null = keyLiteralNode ?? node;
-      while (n) {
-        const p = n.parent;
-        if (p?.name === "Pair") {
-          // n is a direct child of a Pair. If it is NOT a Key, it is value-side.
-          if (n.name !== "Key" && n.name !== ":") {
-            // BlockMapping / BlockSequence as value means nested keys — OK.
-            if (n.name !== "BlockMapping" && n.name !== "BlockSequence") {
-              return null;
-            }
-          }
-        }
-        // Inside any flow node (FlowSequence, FlowMapping) → value position.
-        if (
-          n.name === "FlowSequence" ||
-          n.name === "FlowMapping" ||
-          n.name === "," ||
-          n.name === "[" ||
-          n.name === "]" ||
-          n.name === "{" ||
-          n.name === "}"
-        ) {
-          return null;
-        }
-        n = p;
-      }
-    }
-
-    // Also guard: cursor is past end of an inner BlockMapping (e.g. "brightness: |"
-    // where the inner BM ends at the colon). Find the deepest Pair whose ":"
-    // is on the cursor line and which has no block value — that means cursor is
-    // in a scalar value gap.
-    // Also handles: empty sequence item "- |" where cursor is past the BlockSequence
-    // end — find the "-" on the cursor line by text-scanning, then locate it in
-    // the syntax tree to determine the field and return value completions.
-    {
-      const curLine = state.doc.lineAt(pos);
-      const lineText = state.doc.sliceString(curLine.from, curLine.to);
-      // Only proceed if the line looks like a sequence item (optional spaces + "- ")
-      const dashMatch = /^(\s*)-(\s*)$/.exec(lineText);
-      if (dashMatch && pos > curLine.from + dashMatch[1].length) {
-        // Find the "-" node in the tree by resolving at its text position.
-        const dashPos = curLine.from + dashMatch[1].length;
-        const dashNode = syntaxTree(state).resolveInner(dashPos, 1);
-        // Walk up to find the BlockSequence → Pair → field schema.
-        let n: SyntaxNode | null = dashNode;
-        while (n) {
-          if (n.name === "BlockSequence") {
-            const pairNode2 = n.parent;
-            if (pairNode2?.name === "Pair") {
-              const keyNode2 = pairNode2.getChild("Key");
-              const keyLit2 = keyNode2?.firstChild ?? keyNode2;
-              if (keyLit2) {
-                const keyText2 = nodeText(keyLit2, doc);
-                const ancestorPath2 = getAncestorKeyPath(pairNode2.parent, doc);
-                const field2 = resolveFieldSchema(rootSchema, [
-                  ...ancestorPath2,
-                  keyText2,
-                ]);
-                if (field2) {
-                  const completions = valueCompletionsForSelector(field2, ctx);
-                  if (completions) {
-                    return {
-                      options: completions,
-                      from: pos,
-                      validFor: VALUE_VALID_FOR,
-                    };
-                  }
-                }
-              }
-            }
-            return null;
-          }
-          n = n.parent;
-        }
-      }
-    }
-
-    // ---- SCALAR VALUE GAP: cursor is after "key: " but lezer has no Literal ----
-    // Resolve from the start of the cursor line to find the Pair whose key
-    // is on this line. Walking up from `pos` can land inside a sibling node's
-    // BlockSequence when the previous field has list items, causing us to
-    // miss the current Pair entirely.
-    {
-      const curLine2 = state.doc.lineAt(pos);
-      const lineText2 = state.doc.sliceString(curLine2.from, curLine2.to);
-      // Only proceed if line looks like "  key: " (optional spaces, a key, colon, optional space)
-      // and NOT a sequence item ("- ").
-      const keyColonMatch = /^(\s*)[\w_-]+\s*:\s*$/.test(lineText2);
-      if (keyColonMatch) {
-        // Resolve a node at the line start to find the Pair for this key.
-        const lineStartNode = syntaxTree(state).resolveInner(
-          curLine2.from + lineText2.search(/\S/),
-          1
-        );
-        let n: SyntaxNode | null = lineStartNode;
-        while (n) {
-          if (n.name === "Pair") {
-            const colon = n.getChild(":");
-            if (
-              colon &&
-              state.doc.lineAt(colon.from).number === curLine2.number &&
-              pos > colon.to
-            ) {
-              const hasBlockValue =
-                n.getChild("BlockMapping") !== null ||
-                n.getChild("BlockSequence") !== null ||
-                n.getChild("FlowSequence") !== null ||
-                n.getChild("FlowMapping") !== null;
-              const hasScalarValue = n.getChildren("Literal").length > 1;
-              if (!hasBlockValue && !hasScalarValue) {
-                // Cursor is in scalar value gap (e.g. "area_id: |").
-                const keyNode2 = n.getChild("Key");
-                const keyLit2 = keyNode2?.firstChild ?? keyNode2;
-                if (keyLit2) {
-                  const keyText2 = nodeText(keyLit2, doc);
-                  const ancestorPath2 = getAncestorKeyPath(n.parent, doc);
-                  const field2 = resolveFieldSchema(rootSchema, [
-                    ...ancestorPath2,
-                    keyText2,
-                  ]);
-                  if (field2) {
-                    const completions2 = valueCompletionsForSelector(
-                      field2,
-                      ctx
-                    );
-                    if (completions2) {
-                      return {
-                        options: completions2,
-                        from: pos,
-                        validFor: VALUE_VALID_FOR,
-                      };
-                    }
-                  }
-                }
-                return null;
-              }
-            }
-            break; // found the Pair for this line, stop searching
-          }
-          n = n.parent;
-        }
-      }
-    }
-
-    // Walk up to find which BlockMapping this key belongs to.
-    // When the cursor is on an empty/blank line, resolveInner returns a parent
-    // BlockMapping rather than the inner one we're actually inside.
-    // Strategy: find the indentation of the cursor line, then look backwards
-    // for the nearest non-empty line at a *greater* indent — that line's first
-    // char resolves into the inner BlockMapping we want.
-    let bmNode: SyntaxNode | null = null;
-    let pairNode: SyntaxNode | null = null;
-    {
-      const curLine = state.doc.lineAt(pos);
-      const lineText = state.doc.sliceString(curLine.from, curLine.to);
-      const curIndent = lineText.search(/\S/);
-
-      let resolvePos: number;
-      if (curIndent >= 0) {
-        // Line has content — resolve from its first non-space char.
-        resolvePos = curLine.from + curIndent;
-      } else {
-        // Empty/blank line — scan backwards for a line with greater indent
-        // (i.e. a sibling or child line that's already inside the same block).
-        resolvePos = pos; // fallback
-        for (let ln = curLine.number - 1; ln >= 1; ln--) {
-          const prevLine = state.doc.line(ln);
-          const prevText = state.doc.sliceString(prevLine.from, prevLine.to);
-          const prevIndent = prevText.search(/\S/);
-          if (prevIndent < 0) continue; // skip blank lines
-          // A line with more indentation is inside the same or deeper block.
-          if (prevIndent > 0) {
-            resolvePos = prevLine.from + prevIndent;
-            break;
-          }
-          // Hit a root-level line — we're at root level.
-          break;
-        }
-      }
-
-      const resolveNode = syntaxTree(state).resolveInner(resolvePos, -1);
-      let n: SyntaxNode | null = keyLiteralNode ?? resolveNode;
-      while (n) {
-        if (n.name === "Pair") pairNode = n;
-        if (n.name === "BlockMapping") {
-          bmNode = n;
-          break;
-        }
-        n = n.parent;
-      }
-    }
-
-    if (bmNode) {
-      // Build the path of ancestor keys above this BlockMapping.
-      const ancestorPath = getAncestorKeyPath(bmNode, doc);
-      if (ancestorPath.length > 0) {
-        const parentField = resolveFieldSchema(rootSchema, ancestorPath);
-        schemaLevel = parentField?.fields ?? {};
-      }
-    }
-
-    if (Object.keys(schemaLevel).length === 0) return null;
-
-    // Determine what has already been typed for this key.
-    const word = context.matchBefore(/[\w_-]*/);
-    if (!word && !context.explicit) return null;
-    const fromPos = word ? word.from : pos;
-
-    // Exclude keys already present in the current mapping.
-    const alreadyUsed = new Set<string>();
-    if (bmNode) {
-      let c = bmNode.firstChild;
-      while (c) {
-        if (c.name === "Pair" && c !== pairNode) {
-          const k = c.getChild("Key");
-          const lit = k?.firstChild ?? k;
-          if (lit) alreadyUsed.add(nodeText(lit, doc));
-        }
-        c = c.nextSibling;
-      }
-    }
-
-    const completions: Completion[] = Object.entries(schemaLevel)
-      .filter(([key]) => !alreadyUsed.has(key))
-      .map(([key, field]) => ({
-        label: key,
-        type: "yaml-key",
-        detail: field.required ? requiredLabel(ctx) : undefined,
-        info: describe(field, ctx),
-        // Insert "key: " or "key:\n  " depending on selector type
-        apply: buildKeyApply(key, field),
-        boost: field.required ? 10 : 0,
-      }));
-
-    if (completions.length === 0) return null;
-    return { options: completions, from: fromPos, validFor: /^[\w_-]*$/ };
-  };
-}
-
-/**
- * Build the text to insert when a key completion is accepted.
- * For object/sequence selectors we add a newline; for simple values "key: ".
- */
-function buildKeyApply(key: string, field: YamlFieldSchema): string {
-  const type = field.selector ? Object.keys(field.selector)[0] : null;
-  if (type === "object" || type === "action" || type === "condition") {
-    return `${key}:\n  `;
+const valueTarget = (value: string, from: number): ValueTarget | undefined => {
+  if (value.startsWith("[")) {
+    const separator = Math.max(value.lastIndexOf("["), value.lastIndexOf(","));
+    if (value.includes("]", separator)) return undefined;
+    const after = value.slice(separator + 1);
+    const start = after.length - after.trimStart().length;
+    return valueTarget(after.trimStart(), from + separator + 1 + start);
   }
-  if (field.fields && Object.keys(field.fields).length > 0) {
-    return `${key}:\n  `;
+  if (value.startsWith('"') || value.startsWith("'")) {
+    const typed = value.slice(1);
+    if (typed.includes(value[0]) || /^[{]/.test(typed)) return undefined;
+    return { from: from + 1, typed, quoted: true };
+  }
+  if (/^[{|>&*!#]/.test(value) || /\s#/.test(value)) {
+    return undefined;
+  }
+  return { from, typed: value, quoted: false };
+};
+
+const indentation = (col: number) => " ".repeat(col);
+
+/** The text inserted for a key, ready for its value. */
+const keyApply = (key: string, field: YamlFieldSchema, col: number) => {
+  if (holdsMappingList(field)) {
+    return `${key}:\n${indentation(col + 2)}- `;
+  }
+  if (holdsMappings(field)) {
+    return `${key}:\n${indentation(col + 2)}`;
   }
   return `${key}: `;
+};
+
+const keyCompletions = (
+  fields: YamlFieldSchemaMap,
+  used: Set<string>,
+  col: number,
+  ctx: HaYamlCompletionContext,
+  replacesKey: boolean
+): Completion[] => {
+  const required = ctx.localize?.("ui.components.yaml-editor.schema.required");
+  return Object.entries(fields)
+    .filter(([key, field]) => !used.has(key) && !field.legacy)
+    .map(([key, field]) => ({
+      label: key,
+      type: "yaml-key",
+      detail: field.required ? required : undefined,
+      info: describeYamlField(field, ctx.localize),
+      // When the key already has a colon after the cursor, only the name is
+      // replaced.
+      apply: replacesKey ? key : keyApply(key, field, col),
+      boost: field.required ? 10 : 0,
+    }));
+};
+
+interface YamlCursorField {
+  resolver: YamlSchemaResolver;
+  outline: YamlOutline;
+  token: YamlOutlineToken;
 }
 
+const cursorField = (
+  state: EditorState,
+  pos: number,
+  schema: YamlFieldSchema
+): YamlCursorField | undefined => {
+  const outline = cursorOutline(state, pos);
+  const token = outline.cursorToken;
+  if (!token) return undefined;
+  return { resolver: new YamlSchemaResolver(schema), outline, token };
+};
+
 /**
- * Walk up from a node (expected to be a BlockMapping) and collect the
- * sequence of Pair keys that enclose it.
+ * The field whose value the cursor is in, if the schema knows it. Lets other
+ * completion sources stay out of the way where this one has better
+ * suggestions.
  */
-function getAncestorKeyPath(bm: SyntaxNode | null, doc: string): string[] {
-  const path: string[] = [];
-  let cur: SyntaxNode | null = bm;
-  while (cur) {
-    if (cur.name === "Pair") {
-      const keyNode = cur.getChild("Key");
-      const lit = keyNode?.firstChild ?? keyNode;
-      if (lit) path.unshift(nodeText(lit, doc));
+export const yamlSchemaFieldAtCursor = (
+  state: EditorState,
+  pos: number,
+  schema: YamlFieldSchema
+): YamlFieldSchema | undefined => {
+  const cursor = cursorField(state, pos, schema);
+  if (!cursor) return undefined;
+  const { token, resolver } = cursor;
+  if (token.kind === "entry" && token.partial) return undefined;
+  return resolver.fieldOfToken(token);
+};
+
+const keyResult = (
+  context: CompletionContext,
+  fields: YamlFieldSchemaMap | undefined,
+  used: Set<string>,
+  col: number,
+  from: number,
+  ctx: HaYamlCompletionContext
+): CompletionResult | null => {
+  if (!fields) return null;
+  const line = context.state.doc.lineAt(context.pos);
+  const after = line.text.slice(context.pos - line.from);
+  // Typing in the middle of an existing key, such as `ent|ity_id: x`.
+  const rest = /^[\w-]*(?=[ \t]*:(?:[ \t]|$))/.exec(after);
+  const options = keyCompletions(fields, used, col, ctx, !!rest);
+  if (!options.length) return null;
+  return {
+    from,
+    to: rest ? context.pos + rest[0].length : undefined,
+    options,
+    validFor: KEY_VALID_FOR,
+  };
+};
+
+const valueResult = (
+  context: CompletionContext,
+  field: YamlFieldSchema | undefined,
+  siblings: YamlMappingView,
+  value: string,
+  valueFrom: number,
+  ctx: HaYamlCompletionContext
+): CompletionResult | null => {
+  if (!field) return null;
+  const target = valueTarget(value, valueFrom);
+  if (!target) return null;
+  const options = valueCompletions(field, siblings, ctx, target.quoted);
+  if (!options?.length) return null;
+  const line = context.state.doc.lineAt(context.pos);
+  const rest = /^[^\s,[\]{}#"']*/.exec(
+    line.text.slice(context.pos - line.from)
+  );
+  return {
+    from: target.from,
+    to: rest?.[0] ? context.pos + rest[0].length : undefined,
+    options,
+    validFor: VALUE_VALID_FOR,
+  };
+};
+
+/**
+ * Returns a CodeMirror completion source for field-aware YAML completions:
+ * keys at the cursor's level and values driven by the field's selector.
+ *
+ * `getContext` is called on every request, so a schema or registry that
+ * changes after the editor was created is picked up.
+ */
+export const haYamlCompletionSource =
+  (getContext: () => HaYamlCompletionContext) =>
+  (context: CompletionContext): CompletionResult | null => {
+    const ctx = getContext();
+    if (!ctx.schema) return null;
+    const cursor = cursorField(context.state, context.pos, ctx.schema);
+    if (!cursor) return null;
+    const { token, resolver } = cursor;
+
+    if (token.kind === "entry") {
+      const mapping = token.parent;
+      if (token.partial) {
+        const used = new Set(
+          mapping.entries.filter((e) => e !== token).map((e) => e.key)
+        );
+        return keyResult(
+          context,
+          resolver.fieldsOf(mapping),
+          used,
+          token.keyFrom - context.state.doc.lineAt(token.keyFrom).from,
+          token.keyFrom,
+          ctx
+        );
+      }
+      if (!token.separated) return null;
+      return valueResult(
+        context,
+        resolver.fieldOfToken(token),
+        resolver.view(mapping),
+        token.value,
+        token.valueFrom,
+        ctx
+      );
     }
-    cur = cur.parent;
-  }
-  return path.filter(Boolean);
-}
+
+    // A list item: the start of a mapping in a list of mappings, or a value.
+    if (token.valueFrom === token.dashFrom + 1) return null;
+    const field = resolver.fieldOfToken(token);
+    if (!field) return null;
+    const owner = token.parent.owner;
+    const siblings = resolver.view(
+      owner?.kind === "entry" ? owner.parent : undefined
+    );
+    if (holdsMappings(field) && /^[\w-]*$/.test(token.value)) {
+      const fields = yamlFieldsFor(field, resolver.view());
+      const line = context.state.doc.lineAt(token.valueFrom);
+      return keyResult(
+        context,
+        fields,
+        new Set(),
+        token.valueFrom - line.from,
+        token.valueFrom,
+        ctx
+      );
+    }
+    return valueResult(
+      context,
+      field,
+      siblings,
+      token.value,
+      token.valueFrom,
+      ctx
+    );
+  };
 
 // ---------------------------------------------------------------------------
 // Hover tooltip source
 // ---------------------------------------------------------------------------
 
 /**
- * Selector types whose values are HA IDs, mapped to the Jinja arg type that
- * knows how to render a rich tooltip for them.
+ * Selector types whose values are Home Assistant IDs, mapped to the Jinja
+ * argument type that renders a tooltip for them.
  */
 const SELECTOR_ARG_TYPES: Record<string, JinjaArgType | undefined> = {
   entity: "entity_id",
@@ -696,230 +671,222 @@ const SELECTOR_ARG_TYPES: Record<string, JinjaArgType | undefined> = {
 };
 
 export interface HaYamlHoverContext {
-  /** The current field schema map. */
-  schema: YamlFieldSchemaMap;
-  /**
-   * Optional localize callback used to translate field descriptions that are
-   * i18n keys, and the tooltip's own labels. When absent, the raw string is
-   * displayed and the labels fall back to English.
-   */
+  /** Schema of the document. */
+  schema: YamlFieldSchema;
+  /** Localize callback for descriptions and labels. */
   localize?: LocalizeFunc;
-  /** Optional HA context for rich entity/device/area value tooltips. */
+  /** Home Assistant data for tooltips on entity, device and area values. */
   hassContext?: HassArgHoverContext;
 }
 
+const tokenAt = (
+  outline: YamlOutline,
+  pos: number
+): { token: YamlOutlineToken; onKey: boolean } | undefined => {
+  for (const token of outline.tokens) {
+    if (
+      token.kind === "entry" &&
+      token.keyFrom < token.keyTo &&
+      pos >= token.keyFrom &&
+      pos <= token.keyTo
+    ) {
+      return { token, onKey: true };
+    }
+    if (token.value && pos >= token.valueFrom && pos <= token.valueTo) {
+      return { token, onKey: false };
+    }
+  }
+  return undefined;
+};
+
+/** The scalar under the cursor in a value, which may be a flow sequence. */
+const scalarAt = (
+  token: YamlOutlineToken,
+  pos: number
+): { text: string; from: number; to: number } | undefined => {
+  const value = stripYamlComment(token.value);
+  if (!value || pos > token.valueFrom + value.length) return undefined;
+  if (!value.startsWith("[")) {
+    return {
+      text: unquoteYamlScalar(value),
+      from: token.valueFrom,
+      to: token.valueFrom + value.length,
+    };
+  }
+  const part = splitYamlFlowSequence(value).find(
+    ({ text, offset }) =>
+      pos >= token.valueFrom + offset &&
+      pos <= token.valueFrom + offset + text.length
+  );
+  return part
+    ? {
+        text: unquoteYamlScalar(part.text),
+        from: token.valueFrom + part.offset,
+        to: token.valueFrom + part.offset + part.text.length,
+      }
+    : undefined;
+};
+
 /**
- * Returns a `hoverTooltip` callback.  Register it via:
- *
- *   hoverTooltip((view, pos) => haYamlHoverSource(view, pos, ctx))
+ * A `hoverTooltip` source: the description of a key, or details of the
+ * entity, device, area, floor or label a value refers to.
  */
-export function haYamlHoverSource(
+export const haYamlHoverSource = (
   view: EditorView,
   pos: number,
   ctx: HaYamlHoverContext
-): Tooltip | null {
-  const doc = view.state.doc.toString();
-  const tree = syntaxTree(view.state);
-  const node = tree.resolveInner(pos, -1);
-
-  // ---- Value hover: entity/device/area Literal in a Pair value or list item --
-  if (ctx.hassContext && node.name === "Literal") {
-    // Resolve the Pair that owns this value — either directly (scalar value)
-    // or via BlockSequence → Item (list item).
-    let pair: SyntaxNode | null = null;
-    if (node.parent?.name === "Pair") {
-      // scalar value: Literal is a direct child of Pair (not the Key)
-      const keyNode = node.parent.getChild("Key");
-      const keyLit2 = keyNode?.firstChild ?? keyNode;
-      if (keyLit2 && node !== keyLit2 && node.from !== keyLit2.from) {
-        pair = node.parent;
-      }
-    } else if (
-      node.parent?.name === "Item" &&
-      node.parent.parent?.name === "BlockSequence" &&
-      node.parent.parent.parent?.name === "Pair"
-    ) {
-      // list item: Literal → Item → BlockSequence → Pair
-      pair = node.parent.parent.parent;
-    }
-
-    if (pair) {
-      const keyNode = pair.getChild("Key");
-      const keyLit2 = keyNode?.firstChild ?? keyNode;
-      if (keyLit2) {
-        const keyText2 = nodeText(keyLit2, doc);
-        const ancestorPath2 = getAncestorKeyPath(pair.parent, doc);
-        const field2 = resolveFieldSchema(ctx.schema, [
-          ...ancestorPath2,
-          keyText2,
-        ]);
-        if (field2?.selector) {
-          const selectorType = Object.keys(field2.selector)[0];
-          const argType = SELECTOR_ARG_TYPES[selectorType];
-          if (argType) {
-            const value = nodeText(node, doc);
-            const dom = buildArgTooltipDom(argType, value, ctx.hassContext);
-            if (dom) {
-              return {
-                pos: node.from,
-                end: node.to,
-                above: true,
-                create: () => ({ dom }),
-              };
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // ---- Key hover: show field name, description, type, example, default ----
-  let keyLit: SyntaxNode | null = null;
-  if (node.name === "Literal" && node.parent?.name === "Key") {
-    keyLit = node;
-  } else if (node.name === "Key") {
-    keyLit = node.firstChild;
-  }
-  if (!keyLit) return null;
-
-  const keyText = nodeText(keyLit, doc);
-  if (!keyText) return null;
-
-  // Build the path from ancestor BlockMappings.
-  const pairNode = keyLit.parent?.parent; // Literal → Key → Pair
-  const bmNode = pairNode?.parent; // Pair → BlockMapping
-  const ancestorPath = getAncestorKeyPath(bmNode ?? null, doc);
-  const fullPath = [...ancestorPath, keyText];
-
-  const field = resolveFieldSchema(ctx.schema, fullPath);
+): Tooltip | null => {
+  const outline = outlineOf(view.state.doc);
+  const hit = tokenAt(outline, pos);
+  if (!hit) return null;
+  const resolver = new YamlSchemaResolver(ctx.schema);
+  const field = resolver.fieldOfToken(hit.token);
   if (!field) return null;
 
+  if (hit.onKey) {
+    const entry = hit.token as YamlOutlineEntry;
+    return {
+      pos: entry.keyFrom,
+      end: entry.keyTo,
+      above: true,
+      create: () => {
+        const dom = document.createElement("ha-code-editor-yaml-hover");
+        dom.fieldName = entry.key;
+        dom.fieldSchema = field;
+        dom.localize = ctx.localize;
+        return { dom };
+      },
+    };
+  }
+
+  const argType = SELECTOR_ARG_TYPES[selectorType(field.selector) ?? ""];
+  if (!argType || !ctx.hassContext) return null;
+  const scalar = scalarAt(hit.token, pos);
+  if (!scalar) return null;
+  const dom = buildArgTooltipDom(argType, scalar.text, ctx.hassContext);
+  if (!dom) return null;
   return {
-    pos: keyLit.from,
-    end: keyLit.to,
+    pos: scalar.from,
+    end: scalar.to,
     above: true,
-    create() {
-      const dom = document.createElement("ha-code-editor-yaml-hover");
-      dom.fieldName = keyText;
-      dom.fieldSchema = field;
-      dom.localize = ctx.localize;
-      return { dom };
-    },
+    create: () => ({ dom }),
   };
-}
+};
 
 // ---------------------------------------------------------------------------
 // Linting
 // ---------------------------------------------------------------------------
 
-export interface Diagnostic {
-  from: number;
-  to: number;
-  severity: "error" | "warning" | "info";
-  message: string;
-}
+const isTemplateOrAlias = (value: string) =>
+  value.includes("{{") || value.includes("{%") || /^[*!&]/.test(value);
 
 /**
- * Produces lint diagnostics for a YAML document given a field schema.
- *
- * Checks, at every mapping level the schema describes:
- *   - Keys the schema doesn't know (warning), unless the level was marked with
- *     `allowUnknownFields()`
- *   - Required keys that are missing (error)
+ * Produces lint diagnostics for a YAML document, at every mapping level the
+ * schema describes:
+ *   - keys the schema doesn't know (warning), unless the level was marked
+ *     with `allowUnknownFields()`
+ *   - required keys that are missing (error)
+ *   - values that are not one of the options of a select (warning)
  */
-export function haYamlLintSource(
+export const haYamlLintSource = (
   view: EditorView,
-  schema: YamlFieldSchemaMap,
+  schema: YamlFieldSchema,
   localize?: LocalizeFunc
-): Diagnostic[] {
+): Diagnostic[] => {
+  const outline = outlineOf(view.state.doc);
+  if (!outline.root) return [];
+  const resolver = new YamlSchemaResolver(schema);
   const diagnostics: Diagnostic[] = [];
-  const doc = view.state.doc.toString();
-  function lintMapping(
-    bmNode: SyntaxNode,
-    schemaLevel: YamlFieldSchemaMap
-  ): void {
-    const presentKeys = new Set<string>();
 
-    let child = bmNode.firstChild;
-    while (child) {
-      if (child.name === "Pair") {
-        const keyNode = child.getChild("Key");
-        const lit = keyNode?.firstChild ?? keyNode;
-        if (lit) {
-          const key = nodeText(lit, doc);
-          presentKeys.add(key);
+  const lintValue = (token: YamlOutlineToken, field: YamlFieldSchema) => {
+    const selector = field.selector as SelectSelector | undefined;
+    if (!selector?.select || selector.select.custom_value) return;
+    const options = selectOptions(selector).map((option) => option.value);
+    if (!options.length) return;
+    const value = stripYamlComment(token.value);
+    const scalars = value.startsWith("[")
+      ? splitYamlFlowSequence(value)
+      : value
+        ? [{ text: value, offset: 0 }]
+        : [];
+    for (const scalar of scalars) {
+      const text = unquoteYamlScalar(scalar.text);
+      if (isTemplateOrAlias(scalar.text) || options.includes(text)) continue;
+      diagnostics.push({
+        from: token.valueFrom + scalar.offset,
+        to: token.valueFrom + scalar.offset + scalar.text.length,
+        severity: "warning",
+        message:
+          localize?.("ui.components.yaml-editor.schema.unknown_value", {
+            value: text,
+            options: options.join(", "),
+          }) ||
+          `Unknown value "${text}". Expected one of: ${options.join(", ")}`,
+      });
+    }
+  };
 
-          if (!(key in schemaLevel)) {
-            if (!hasAllowUnknownFields(schemaLevel)) {
-              diagnostics.push({
-                from: lit.from,
-                to: lit.to,
-                severity: "warning",
-                message:
-                  localize?.("ui.components.yaml-editor.schema.unknown_field", {
-                    field: key,
-                  }) || `Unknown field: "${key}"`,
-              });
-            }
-          } else {
-            // Recurse into nested mappings.
-            const fieldDef = schemaLevel[key];
-            if (fieldDef.fields) {
-              const valueNode = child.getChildren("BlockMapping").find(Boolean);
-              if (valueNode) lintMapping(valueNode, fieldDef.fields);
-            }
-          }
-        }
+  const lintToken = (token: YamlOutlineToken) => {
+    if (token.child?.kind === "mapping") {
+      lintMapping(token.child);
+    } else if (token.child?.kind === "sequence") {
+      token.child.items.forEach(lintToken);
+    } else {
+      const field = resolver.fieldOfToken(token);
+      if (field) lintValue(token, field);
+    }
+  };
+
+  const lintMapping = (mapping: YamlOutlineMapping) => {
+    const fields = resolver.fieldsOf(mapping);
+    if (!fields || !mapping.entries.length) return;
+    const open = hasAllowUnknownFields(fields);
+    const present = new Set<string>();
+
+    for (const entry of mapping.entries) {
+      present.add(entry.key);
+      if (fieldOf(fields, entry.key)) {
+        lintToken(entry);
+      } else if (!open) {
+        diagnostics.push({
+          from: entry.keyFrom,
+          to: entry.keyTo,
+          severity: "warning",
+          message:
+            localize?.("ui.components.yaml-editor.schema.unknown_field", {
+              field: entry.key,
+            }) || `Unknown field "${entry.key}"`,
+        });
       }
-      child = child.nextSibling;
     }
 
-    // Report required fields that are missing from this mapping. Anchored to
-    // the start of the mapping, since there is no key to point at.
-    for (const [key, fieldDef] of Object.entries(schemaLevel)) {
-      if (fieldDef.required && !presentKeys.has(key)) {
-        const from = bmNode.parent?.from ?? 0;
+    // Point missing keys at the key or list item holding the mapping, or at
+    // its first key for the document itself.
+    const owner = mapping.owner;
+    const anchor =
+      owner?.kind === "entry"
+        ? { from: owner.keyFrom, to: owner.keyTo }
+        : owner?.kind === "item"
+          ? { from: owner.dashFrom, to: owner.dashFrom + 1 }
+          : { from: mapping.entries[0].keyFrom, to: mapping.entries[0].keyTo };
+    for (const [key, field] of Object.entries(fields)) {
+      if (field.required && !present.has(key)) {
         diagnostics.push({
-          from,
-          to: from + 1,
+          ...anchor,
           severity: "error",
           message:
             localize?.("ui.components.yaml-editor.schema.missing_field", {
               field: key,
-            }) || `Required field missing: "${key}"`,
+            }) || `Required field "${key}" is missing`,
         });
       }
     }
-  }
+  };
 
-  // Find the root BlockMapping.
-  // With jinja({ base: yaml() }) the outer tree is Template → Text, and the
-  // YAML parse is mounted on the Text node via NodeProp.mounted. With plain
-  // yaml() the tree is Stream → Document → BlockMapping directly.
-  let bm: SyntaxNode | null = null;
-
-  const outerTree = syntaxTree(view.state);
-  // Try plain yaml() path first: walk down until BlockMapping.
-  let cur: SyntaxNode | null = outerTree.topNode;
-  while (cur && cur.name !== "BlockMapping") {
-    // If this node has a mounted subtree (jinja wrapper), use that tree instead.
-    const mounted = cur.node?.tree
-      ? cur.node.tree.prop(NodeProp.mounted)
-      : null;
-    if (mounted) {
-      // The mounted tree root — walk down into it.
-      cur = mounted.tree.topNode;
-      continue;
-    }
-    cur = cur.firstChild;
+  if (outline.root.kind === "mapping") {
+    lintMapping(outline.root);
+  } else {
+    outline.root.items.forEach(lintToken);
   }
-  if (cur?.name === "BlockMapping") {
-    bm = cur;
-  }
-
-  if (bm) {
-    lintMapping(bm, schema);
-  }
-
   return diagnostics;
-}
+};

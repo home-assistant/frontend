@@ -97,12 +97,8 @@ export {
   haYamlCompletionSource,
   haYamlHoverSource,
   haYamlLintSource,
+  yamlSchemaFieldAtCursor,
 } from "./yaml_ha_completions";
-export type {
-  HaYamlCompletionContext,
-  HaYamlHoverContext,
-} from "./yaml_ha_completions";
-export type { YamlFieldSchemaMap, YamlFieldSchema } from "./yaml_field_schema";
 export { closePercentBrace };
 
 export const langCompartment = new Compartment();
@@ -110,6 +106,7 @@ export const readonlyCompartment = new Compartment();
 export const linewrapCompartment = new Compartment();
 export const yamlLintCompartment = new Compartment();
 export const phrasesCompartment = new Compartment();
+export const yamlSchemaCompartment = new Compartment();
 
 // CodeMirror renders the search panel, the go to line dialog and the fold
 // markers with hardcoded English text, looked up through `state.phrase()`.
@@ -151,7 +148,6 @@ export const localizedPhrases = (localize: LocalizeFunc) => {
     Object.fromEntries(Object.entries(phrases).filter(([, value]) => value))
   );
 };
-export const yamlSchemaCompartment = new Compartment();
 
 // ---------------------------------------------------------------------------
 // YAML scalar type highlighter

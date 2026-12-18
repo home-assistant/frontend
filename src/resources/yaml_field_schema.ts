@@ -1,67 +1,113 @@
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../common/translations/localize";
 import type { Selector } from "../data/selector";
 
 /**
- * Describes a single field in a YAML schema used for editor assistance
- * (completions, hover tooltips, and linting) in ha-yaml-editor / ha-code-editor.
- *
- * This is intentionally kept separate from superstruct structs (which are
- * runtime-validation only) and from ha-form schemas (which drive form UI).
- * It maps closely to the shape of TriggerDescription.fields,
- * ConditionDescription.fields, and HassService.fields so the automation editor
- * can forward those descriptions into the YAML editor with minimal conversion.
+ * The keys of one YAML mapping and their scalar values, as far as the YAML
+ * editor can read them while the user types. Field schemas use it to pick the
+ * keys of a mapping that depend on its content, such as the `trigger` key of a
+ * trigger.
  */
-export interface YamlFieldSchema {
-  /** Human-readable description shown in the hover tooltip. */
-  description?: string;
+export interface YamlMappingView {
+  /** The keys present in the mapping, in document order. */
+  readonly keys: readonly string[];
   /**
-   * Selector driving value completions and type hints. When present,
-   * the completion source will offer relevant value suggestions based on
-   * the selector type (boolean → true/false, select → option list, etc.).
+   * The value of a key when it is a scalar or a list of scalars, without
+   * quotes. Undefined when the key is missing or holds a mapping.
    */
-  selector?: Selector;
-  /** Whether the field is required (shown in the hover tooltip). */
-  required?: boolean;
-  /** Example value shown in the hover tooltip. */
-  example?: unknown;
-  /** Default value shown in the hover tooltip. */
-  default?: unknown;
-  /**
-   * Nested field schema for object/mapping values.  When set, drilling
-   * into this key's value will offer the nested fields as completions.
-   */
-  fields?: YamlFieldSchemaMap;
+  value(key: string): string | string[] | undefined;
 }
 
 /**
- * A map of YAML key → field schema. Passed to ha-yaml-editor / ha-code-editor.
+ * Describes a YAML field for editor assistance: completions, hover tooltips
+ * and linting in `ha-code-editor`.
  *
- * Keys are the YAML keys valid at this mapping level; see
- * `allowUnknownFields()` for levels where that set is not statically known.
+ * It maps closely to the fields of trigger, condition and service
+ * descriptions, so those can be forwarded with little conversion. It is
+ * separate from superstruct structs, which validate at runtime, and from
+ * `ha-form` schemas, which drive form UI.
+ */
+export interface YamlFieldSchema {
+  /** Description that is already translated, such as one from the backend. */
+  description?: string;
+  /**
+   * Translation key of the description. Takes precedence over `description`
+   * when it resolves to a translation.
+   */
+  descriptionKey?: LocalizeKeys;
+  /** Selector that drives value completions and the type shown on hover. */
+  selector?: Selector;
+  /** Whether the field must be present. */
+  required?: boolean;
+  /**
+   * Whether the field is still accepted but replaced by another, such as
+   * `service` by `action`. Legacy fields are not offered as completions.
+   */
+  legacy?: boolean;
+  /** Example value shown on hover. */
+  example?: unknown;
+  /** Default value shown on hover. */
+  default?: unknown;
+  /**
+   * Keys of the mapping this field holds, or of each mapping in the list it
+   * holds.
+   */
+  fields?: YamlFieldSchemaMap;
+  /**
+   * Like `fields`, for mappings whose keys depend on their own content, such
+   * as the triggers, conditions or actions of a list. Takes precedence over
+   * `fields` when it returns a map.
+   */
+  resolveFields?: (mapping: YamlMappingView) => YamlFieldSchemaMap | undefined;
+}
+
+/**
+ * A map of YAML key to field schema.
+ *
+ * Keys are the YAML keys valid at this mapping level. See
+ * `allowUnknownFields()` for levels where that set is not known up front.
  */
 export type YamlFieldSchemaMap = Record<string, YamlFieldSchema>;
 
-/**
- * Marks a map as accepting keys beyond the ones it lists. Kept on a symbol so
- * it can never collide with a real YAML key, and so it stays out of the
- * Object.keys() / Object.entries() iteration used for completions and
- * required-field checks.
- */
-const ALLOW_UNKNOWN_FIELDS = Symbol("allowUnknownFields");
+// A WeakSet rather than a property, so spreading a marked map into a new one
+// doesn't carry the mark along without the caller asking for it.
+const OPEN_MAPS = new WeakSet<YamlFieldSchemaMap>();
 
 /**
- * Mark a `YamlFieldSchemaMap` so that the linter does not warn about unknown
- * keys at this mapping level. Use it for schemas where the full set of valid
- * keys is not statically known (e.g. device triggers/conditions/actions that
- * accept integration-specific fields). Returns the same object for convenience.
+ * Mark a `YamlFieldSchemaMap` so the linter does not warn about keys it does
+ * not list. Use it where the full set of valid keys is not known, such as
+ * device triggers that take integration-specific fields. Returns the same
+ * object.
  */
-export function allowUnknownFields(
+export const allowUnknownFields = (
   map: YamlFieldSchemaMap
-): YamlFieldSchemaMap {
-  (map as Record<symbol, boolean>)[ALLOW_UNKNOWN_FIELDS] = true;
+): YamlFieldSchemaMap => {
+  OPEN_MAPS.add(map);
   return map;
-}
+};
 
-/** Return true if the map was marked via `allowUnknownFields()`. */
-export function hasAllowUnknownFields(map: YamlFieldSchemaMap): boolean {
-  return (map as Record<symbol, boolean>)[ALLOW_UNKNOWN_FIELDS] === true;
-}
+/** Whether the map was marked with `allowUnknownFields()`. */
+export const hasAllowUnknownFields = (map: YamlFieldSchemaMap): boolean =>
+  OPEN_MAPS.has(map);
+
+/** The translated description of a field, if it has one. */
+export const describeYamlField = (
+  field: YamlFieldSchema,
+  localize?: LocalizeFunc
+): string | undefined =>
+  (field.descriptionKey && localize?.(field.descriptionKey)) ||
+  field.description ||
+  undefined;
+
+/** The keys a field's mapping value can hold, given that mapping's content. */
+export const yamlFieldsFor = (
+  field: YamlFieldSchema | undefined,
+  mapping: YamlMappingView
+): YamlFieldSchemaMap | undefined =>
+  field?.resolveFields?.(mapping) ?? field?.fields;
+
+/** The type of a selector, such as `entity` for `{ entity: {} }`. */
+export const selectorType = (selector?: Selector): string | undefined =>
+  selector ? Object.keys(selector)[0] : undefined;

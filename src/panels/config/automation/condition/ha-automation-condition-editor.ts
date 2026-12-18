@@ -1,7 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
@@ -15,7 +17,9 @@ import {
   pickRowConfig,
 } from "../../../../data/automation";
 import type { ConditionDescription } from "../../../../data/condition";
+import { conditionDescriptionsContext } from "../../../../data/context";
 import { COLLAPSIBLE_CONDITION_ELEMENTS } from "../../../../data/condition";
+import { conditionYamlSchema } from "../automation-yaml-schema";
 import "../ha-automation-editor-warning";
 import { editorStyles, indentStyle } from "../styles";
 import type { ConditionElement } from "./ha-automation-condition-row";
@@ -24,6 +28,12 @@ import "./types/ha-automation-condition-platform";
 @customElement("ha-automation-condition-editor")
 export default class HaAutomationConditionEditor extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: conditionDescriptionsContext, subscribe: true })
+  private _conditionDescriptions?: ContextType<
+    typeof conditionDescriptionsContext
+  >;
 
   @property({ attribute: false }) condition!: Condition;
 
@@ -85,6 +95,10 @@ export default class HaAutomationConditionEditor extends LitElement {
                 }
                 <ha-yaml-editor
                   .defaultValue=${this.condition}
+                  .yamlFieldSchema=${conditionYamlSchema(
+                    this._localize,
+                    this._conditionDescriptions
+                  )}
                   @value-changed=${this._onYamlChange}
                   .readOnly=${this.disabled}
                 ></ha-yaml-editor>
