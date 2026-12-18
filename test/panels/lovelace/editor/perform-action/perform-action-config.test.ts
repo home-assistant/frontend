@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getPastePerformAction,
   getServiceActionTarget,
+  isPerformActionConfig,
   performActionToServiceAction,
   serviceActionToPerformAction,
 } from "../../../../../src/panels/lovelace/editor/perform-action/perform-action-config";
@@ -126,5 +127,41 @@ describe("perform action config", () => {
         action: { action: "light.turn_on", entity_id: "{{ entity }}" },
       })
     ).toBeUndefined();
+  });
+
+  it("only accepts YAML that performs a service", () => {
+    expect(
+      isPerformActionConfig({ action: "perform-action", perform_action: "a.b" })
+    ).toBe(true);
+    expect(
+      isPerformActionConfig({ action: "call-service", service: "a.b" })
+    ).toBe(true);
+    expect(isPerformActionConfig({ action: "toggle" })).toBe(false);
+    expect(
+      isPerformActionConfig({ action: "perform-action", perform_action: 1 })
+    ).toBe(false);
+    expect(isPerformActionConfig("perform-action")).toBe(false);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        target: { entity_id: "light.kitchen" },
+        data: null,
+      })
+    ).toBe(true);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        target: "light.kitchen",
+      })
+    ).toBe(false);
+    expect(
+      isPerformActionConfig({
+        action: "call-service",
+        service: "light.turn_on",
+        service_data: ["brightness"],
+      })
+    ).toBe(false);
   });
 });

@@ -56,6 +56,29 @@ export const serviceActionToPerformAction = (
   };
 };
 
+const isMappingOrEmpty = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "object" && !Array.isArray(value));
+
+export const isPerformActionConfig = (
+  value: unknown
+): value is PerformActionConfig => {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const config = value as Record<string, unknown>;
+  return (
+    (config.action === "perform-action" || config.action === "call-service") &&
+    (["perform_action", "service"] as const).every(
+      (key) => config[key] === undefined || typeof config[key] === "string"
+    ) &&
+    (["data", "service_data", "target"] as const).every((key) =>
+      isMappingOrEmpty(config[key])
+    )
+  );
+};
+
 const TARGET_KEYS = [
   "entity_id",
   "device_id",
