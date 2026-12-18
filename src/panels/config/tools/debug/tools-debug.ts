@@ -1,27 +1,46 @@
+import type { ContextType } from "@lit/context";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-entity-picker";
 import "../../../../components/ha-card";
 import "../../../../components/ha-yaml-editor";
 import "../../../../components/list/ha-list-base";
+import {
+  apiContext,
+  devicesContext,
+  statesContext,
+} from "../../../../data/context";
 import type { ExtEntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import { getExtendedEntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import {
   getStatisticMetadata,
   validateStatistics,
 } from "../../../../data/recorder";
-import { SubscribeMixin } from "../../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import "./ha-debug-connection-row";
 import "./ha-debug-disable-view-transition-row";
 import "./ha-debug-safe-area-tool-row";
 import "./ha-debug-viewport-environment-card";
 
 @customElement("tools-debug")
-class HaPanelDevDebug extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class HaPanelDevDebug extends LitElement {
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
 
   @state() private _entityId?: string;
 
@@ -31,28 +50,22 @@ class HaPanelDevDebug extends SubscribeMixin(LitElement) {
     return html`
       <div class="content">
         <ha-card
-          .header=${this.hass.localize(
-            "ui.panel.config.tools.tabs.debug.title"
-          )}
+          .header=${this._localize("ui.panel.config.tools.tabs.debug.title")}
         >
           <ha-list-base>
             <ha-debug-safe-area-tool-row></ha-debug-safe-area-tool-row>
-            <ha-debug-connection-row
-              .hass=${this.hass}
-            ></ha-debug-connection-row>
-            <ha-debug-disable-view-transition-row
-              .hass=${this.hass}
-            ></ha-debug-disable-view-transition-row>
+            <ha-debug-connection-row></ha-debug-connection-row>
+            <ha-debug-disable-view-transition-row></ha-debug-disable-view-transition-row>
           </ha-list-base>
         </ha-card>
         <ha-card
-          .header=${this.hass.localize(
+          .header=${this._localize(
             "ui.panel.config.tools.tabs.debug.entity_diagnostic.title"
           )}
         >
           <div class="card-content">
             <ha-entity-picker
-              .helper=${this.hass.localize(
+              .helper=${this._localize(
                 "ui.panel.config.tools.tabs.debug.entity_diagnostic.description"
               )}
               @value-changed=${this._entityPicked}
@@ -69,9 +82,7 @@ class HaPanelDevDebug extends SubscribeMixin(LitElement) {
               : nothing
           }
         </ha-card>
-        <ha-debug-viewport-environment-card
-          .hass=${this.hass}
-        ></ha-debug-viewport-environment-card>
+        <ha-debug-viewport-environment-card></ha-debug-viewport-environment-card>
       </div>
     `;
   }
@@ -86,8 +97,8 @@ class HaPanelDevDebug extends SubscribeMixin(LitElement) {
     let statistic;
     if (computeDomain(id) === "sensor") {
       const [metadata, issues] = await Promise.all([
-        getStatisticMetadata(this.hass.callWS, [id]),
-        validateStatistics(this.hass),
+        getStatisticMetadata(this._api.callWS, [id]),
+        validateStatistics(this._api.callWS),
       ]);
       const issue = issues[id];
       if (metadata || issue) {
@@ -99,7 +110,7 @@ class HaPanelDevDebug extends SubscribeMixin(LitElement) {
     }
     let entity: ExtEntityRegistryEntry | undefined;
     try {
-      entity = await getExtendedEntityRegistryEntry(this.hass.callWS, id);
+      entity = await getExtendedEntityRegistryEntry(this._api.callWS, id);
     } catch {
       // not in the registry
     }
@@ -107,10 +118,10 @@ class HaPanelDevDebug extends SubscribeMixin(LitElement) {
       // A different entity was picked while loading
       return;
     }
-    const device = entity?.device_id && this.hass.devices[entity.device_id];
+    const device = entity?.device_id && this._devices?.[entity.device_id];
 
     this._entityDiagnostic = {
-      state: this.hass.states[id],
+      state: this._states?.[id],
       entity,
       device,
       statistic,

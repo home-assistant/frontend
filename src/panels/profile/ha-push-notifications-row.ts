@@ -1,47 +1,57 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { pushSupported } from "../../components/ha-push-notifications-toggle";
 import "../../components/item/ha-row-item";
-import type { HomeAssistant } from "../../types";
+import { configContext } from "../../data/context";
 import {
-  documentationUrl,
+  documentationUrlForVersion,
   SECURE_CONNECTION_DOCUMENTATION_PATH,
 } from "../../util/documentation-url";
 
 @customElement("ha-push-notifications-row")
 class HaPushNotificationsRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _config!: HassConfig;
 
   protected render(): TemplateResult {
-    const platformLoaded = isComponentLoaded(this.hass.config, "html5.notify");
+    const platformLoaded = isComponentLoaded(this._config, "html5.notify");
     let description: string;
     let documentationPath = "/integrations/html5";
 
     if (!window.isSecureContext) {
-      description = this.hass.localize(
+      description = this._localize(
         "ui.components.secure_connection_required.push_notifications"
       );
       documentationPath = SECURE_CONNECTION_DOCUMENTATION_PATH;
     } else if (!pushSupported) {
-      description = this.hass.localize(
+      description = this._localize(
         "ui.panel.profile.push_notifications.error_not_supported"
       );
     } else if (!platformLoaded) {
-      description = this.hass.localize(
+      description = this._localize(
         "ui.panel.profile.push_notifications.error_load_platform"
       );
     } else {
-      description = this.hass.localize(
+      description = this._localize(
         "ui.panel.profile.push_notifications.description"
       );
     }
 
     const isDisabled = !platformLoaded || !pushSupported;
-    const label = this.hass.localize(
-      "ui.panel.profile.push_notifications.header"
-    );
+    const label = this._localize("ui.panel.profile.push_notifications.header");
 
     return html`
       <ha-row-item>
@@ -49,10 +59,13 @@ class HaPushNotificationsRow extends LitElement {
         <span slot="supporting-text"
           >${description}
           <a
-            href=${documentationUrl(this.hass, documentationPath)}
+            href=${documentationUrlForVersion(
+              this._config.version,
+              documentationPath
+            )}
             target="_blank"
             rel="noreferrer"
-            >${this.hass.localize(
+            >${this._localize(
               "ui.panel.profile.push_notifications.link_promo"
             )}</a
           ></span

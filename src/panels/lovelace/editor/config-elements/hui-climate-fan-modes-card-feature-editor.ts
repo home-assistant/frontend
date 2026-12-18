@@ -8,12 +8,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateFanModesCardFeat
     featureType: "climate-fan-modes",
     i18nFeatureId: "climate-fan-modes",
     modeField: "fan_modes",
+    stateAttribute: "fan_mode",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.fan_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj
-        ? hass.formatEntityAttributeValue(stateObj, "fan_mode", mode)
-        : mode,
   };
 
 @customElement("hui-climate-fan-modes-card-feature-editor")

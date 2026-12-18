@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { EnergyPreferences } from "./energy";
 import { getEnergyGasUnitClass } from "./energy";
 import type { StatisticsMetaData } from "./recorder";
@@ -28,7 +28,7 @@ export interface EnergyMeterSuggestion {
 export interface EnergySuggestionInput {
   statistics: StatisticsMetaData[];
   preferences: EnergyPreferences;
-  states: HassEntities;
+  states: HassEntityStates;
   dismissed?: string[];
 }
 

@@ -1,6 +1,6 @@
 import { endOfToday, isSameDay } from "date-fns";
 import type { LineSeriesOption } from "echarts/charts";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { hex2rgb } from "../../../../common/color/convert-color";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
@@ -19,13 +19,9 @@ type PowerSourceType = "solar" | "grid" | "battery";
 export interface PowerSourcesGraphDataParams {
   localize: LocalizeFunc;
   formatPower: (powerWatts: number) => string;
-  states: HassEntities;
+  states: HassEntityStates;
   energyData: EnergyData;
   computedStyles: CSSStyleDeclaration;
-  /** Previous chart start, used for the "showing today" current-state check. */
-  start: Date;
-  /** Previous chart end, used for the "showing today" current-state check. */
-  end: Date;
   /** Current time, injected (was `Date.now()`). */
   now: number;
   combineSources?: boolean;
@@ -111,7 +107,7 @@ const getSplitTypes = (
 
 export function getPowerLegendValues(
   energyData: EnergyData,
-  states: HassEntities,
+  states: HassEntityStates,
   formatPower: (powerWatts: number) => string,
   combineSources = true
 ): Record<string, string> {
@@ -317,11 +313,12 @@ export function generatePowerSourcesGraphData(
     },
   };
 
+  const start = energyData.start;
+  const end = energyData.end || endOfToday();
   const now = params.now;
   // Whether we are showing "today" is independent of the stat id, so compute
   // it once instead of inside the per-id map below.
-  const showingToday =
-    isSameDay(now, params.start) && isSameDay(now, params.end);
+  const showingToday = isSameDay(now, start) && isSameDay(now, end);
   const seriesData: Record<
     string,
     {
@@ -431,9 +428,6 @@ export function generatePowerSourcesGraphData(
       });
     });
   });
-
-  const start = energyData.start;
-  const end = energyData.end || endOfToday();
 
   const chartData = fillLineGaps(datasets);
 

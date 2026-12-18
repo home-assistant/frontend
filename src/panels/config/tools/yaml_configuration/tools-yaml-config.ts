@@ -1,19 +1,32 @@
+import type { ContextType } from "@lit/context";
+import { mdiContentCopy } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { componentsWithService } from "../../../../common/config/components_with_service";
+import { consume } from "../../../../common/decorators/consume";
+import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { stringCompare } from "../../../../common/string/compare";
+import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import "../../../../components/buttons/ha-call-service-button";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
+import "../../../../components/ha-icon-button";
+import type { HaIconButton } from "../../../../components/ha-icon-button";
 import "../../../../components/ha-spinner";
+import {
+  apiContext,
+  internationalizationContext,
+  servicesContext,
+} from "../../../../data/context";
 import type { CheckConfigResult } from "../../../../data/core";
 import { checkCoreConfig } from "../../../../data/core";
 import { domainToName } from "../../../../data/integration";
 import { showRestartDialog } from "../../../../dialogs/restart/show-dialog-restart";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant, Route, TranslationDict } from "../../../../types";
+import type { Route, TranslationDict } from "../../../../types";
+import { showToast } from "../../../../util/toast";
 
 type ReloadableDomain = Exclude<
   keyof TranslationDict["ui"]["panel"]["config"]["tools"]["tabs"]["yaml"]["section"]["reloading"],
@@ -28,8 +41,6 @@ interface TranslatedReloadableItem {
 
 @customElement("tools-yaml-config")
 export class ToolsYamlConfig extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -42,44 +53,53 @@ export class ToolsYamlConfig extends LitElement {
 
   @state() private _validateResult?: CheckConfigResult;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   public disconnectedCallback() {
     super.disconnectedCallback();
     this._validateResult = undefined;
   }
 
-  protected updated(changedProperties: PropertyValues<this>) {
-    const oldHass = changedProperties.get("hass");
+  protected willUpdate(changedProperties: PropertyValues) {
+    super.willUpdate(changedProperties);
     if (
-      changedProperties.has("hass") &&
-      (!oldHass ||
-        oldHass.config.components !== this.hass.config.components ||
-        oldHass.localize !== this.hass.localize)
+      this._services &&
+      (changedProperties.has("_services") || changedProperties.has("_i18n"))
     ) {
       this._reloadableItems = (
-        componentsWithService(this.hass, "reload") as ReloadableDomain[]
+        componentsWithService(this._services, "reload") as ReloadableDomain[]
       )
         .map<TranslatedReloadableItem>((domain) => ({
           domain,
           name:
-            this.hass.localize(
+            this._i18n.localize(
               `ui.panel.config.tools.tabs.yaml.section.reloading.${domain}`
             ) ||
-            this.hass.localize(
+            this._i18n.localize(
               "ui.panel.config.tools.tabs.yaml.section.reloading.reload",
-              { domain: domainToName(this.hass.localize, domain) }
+              { domain: domainToName(this._i18n.localize, domain) }
             ),
         }))
         .concat([
           {
             domain: "frontend",
             service: "reload_themes",
-            name: this.hass.localize(
+            name: this._i18n.localize(
               `ui.panel.config.tools.tabs.yaml.section.reloading.themes`
             ),
           },
         ])
         .sort((a, b) =>
-          stringCompare(a.name, b.name, this.hass.locale.language)
+          stringCompare(a.name, b.name, this._i18n.locale.language)
         );
     }
   }
@@ -89,12 +109,12 @@ export class ToolsYamlConfig extends LitElement {
       <div class="content">
         <ha-card
           outlined
-          header=${this.hass.localize(
+          header=${this._i18n.localize(
             "ui.panel.config.tools.tabs.yaml.section.validation.heading"
           )}
         >
           <div class="card-content">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.tools.tabs.yaml.section.validation.introduction"
             )}
             ${
@@ -112,10 +132,10 @@ export class ToolsYamlConfig extends LitElement {
                     }">
                         ${
                           this._validateResult.result === "valid"
-                            ? this.hass.localize(
+                            ? this._i18n.localize(
                                 "ui.panel.config.tools.tabs.yaml.section.validation.valid"
                               )
-                            : this.hass.localize(
+                            : this._i18n.localize(
                                 "ui.panel.config.tools.tabs.yaml.section.validation.invalid"
                               )
                         }
@@ -125,7 +145,7 @@ export class ToolsYamlConfig extends LitElement {
                       this._validateResult.errors
                         ? html`<ha-alert
                             alert-type="error"
-                            .title=${this.hass.localize(
+                            .title=${this._i18n.localize(
                               "ui.panel.config.tools.tabs.yaml.section.validation.errors"
                             )}
                           >
@@ -133,6 +153,15 @@ export class ToolsYamlConfig extends LitElement {
                             <pre class="validate-log">${
                               this._validateResult.errors
                             }</pre>
+                            <ha-icon-button
+                              slot="action"
+                              .path=${mdiContentCopy}
+                              .label=${this._i18n.localize(
+                                "ui.panel.config.tools.tabs.yaml.section.validation.copy_errors"
+                              )}
+                              data-value=${this._validateResult.errors}
+                              @click=${this._copyLog}
+                            ></ha-icon-button>
                           </ha-alert>`
                         : ""
                     }
@@ -140,7 +169,7 @@ export class ToolsYamlConfig extends LitElement {
                       this._validateResult.warnings
                         ? html`<ha-alert
                             alert-type="warning"
-                            .title=${this.hass.localize(
+                            .title=${this._i18n.localize(
                               "ui.panel.config.tools.tabs.yaml.section.validation.warnings"
                             )}
                           >
@@ -148,6 +177,15 @@ export class ToolsYamlConfig extends LitElement {
                             <pre class="validate-log">${
                               this._validateResult.warnings
                             }</pre>
+                            <ha-icon-button
+                              slot="action"
+                              .path=${mdiContentCopy}
+                              .label=${this._i18n.localize(
+                                "ui.panel.config.tools.tabs.yaml.section.validation.copy_warnings"
+                              )}
+                              data-value=${this._validateResult.warnings}
+                              @click=${this._copyLog}
+                            ></ha-icon-button>
                           </ha-alert>`
                         : ""
                     }
@@ -157,7 +195,7 @@ export class ToolsYamlConfig extends LitElement {
           </div>
           <div class="card-actions">
             <ha-button appearance="plain" @click=${this._validateConfig}>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.tools.tabs.yaml.section.validation.check_config"
               )}
             </ha-button>
@@ -167,7 +205,7 @@ export class ToolsYamlConfig extends LitElement {
               @click=${this._restart}
               .disabled=${this._validateResult?.result === "invalid"}
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.tools.tabs.yaml.section.server_management.restart"
               )}
             </ha-button>
@@ -175,18 +213,18 @@ export class ToolsYamlConfig extends LitElement {
         </ha-card>
         <ha-card
           outlined
-          header=${this.hass.localize(
+          header=${this._i18n.localize(
             "ui.panel.config.tools.tabs.yaml.section.reloading.heading"
           )}
         >
           <div class="card-content">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.tools.tabs.yaml.section.reloading.introduction"
             )}
           </div>
           <div class="card-actions">
             <ha-call-service-button domain="homeassistant" service="reload_all"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.panel.config.tools.tabs.yaml.section.reloading.all"
               )}
             </ha-call-service-button>
@@ -195,7 +233,7 @@ export class ToolsYamlConfig extends LitElement {
             <ha-call-service-button
               domain="homeassistant"
               service="reload_core_config"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.panel.config.tools.tabs.yaml.section.reloading.core"
               )}
             </ha-call-service-button>
@@ -216,11 +254,24 @@ export class ToolsYamlConfig extends LitElement {
     `;
   }
 
+  private async _copyLog(ev: HASSDomCurrentTargetEvent<HaIconButton>) {
+    const value = ev.currentTarget.dataset.value;
+
+    if (value === undefined) {
+      return;
+    }
+
+    await copyToClipboard(value);
+    showToast(this, {
+      message: this._i18n.localize("ui.common.copied_clipboard"),
+    });
+  }
+
   private async _validateConfig() {
     this._validating = true;
     this._validateResult = undefined;
 
-    this._validateResult = await checkCoreConfig(this.hass);
+    this._validateResult = await checkCoreConfig(this._api.callApi);
     this._validating = false;
   }
 
@@ -255,6 +306,11 @@ export class ToolsYamlConfig extends LitElement {
           white-space: pre-wrap;
           direction: ltr;
           margin: 0;
+        }
+
+        ha-alert + ha-alert {
+          display: block;
+          margin-top: var(--ha-space-2);
         }
 
         .content {

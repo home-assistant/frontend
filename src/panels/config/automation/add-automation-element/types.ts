@@ -66,10 +66,6 @@ export interface ElementSources {
 }
 
 export interface AddElementHistoryData {
-  // dialog instance that pushed the entry, entries can outlive a page reload
-  dialogId: string;
-  // number of history entries the dialog pushed up to this one
-  depth: number;
   target?: SingleHassServiceTarget;
   group?: string;
   collectionIndex?: number;

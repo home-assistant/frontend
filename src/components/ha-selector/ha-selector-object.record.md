@@ -1,0 +1,106 @@
+---
+component: Object selector
+element: ha-selector-object
+code:
+  - src/components/ha-selector/ha-selector-object.ts
+figma: "[open]"
+related:
+  - src/components/ha-yaml-editor.record.md
+  - src/components/ha-sortable.record.md
+lifecycle: built
+status:
+  requirements: stub
+  design: stub
+  implementation: stub
+  usage: stub
+editors: []
+---
+
+# Object selector
+
+## 1. Requirements
+
+### Purpose
+
+`[open]`
+
+### Scope
+
+`[review]`
+
+Built on `LitElement`. Shows a list of items edited in a form dialog when the selector has fields, else `ha-yaml-editor`.
+
+### Out of scope
+
+`[open]`
+
+### Anatomy
+
+`[review]`
+
+1. **label**: optional, above the items.
+2. **item**: a row with an optional drag handle, a label, an optional description, and edit and delete buttons.
+3. **add button**: opens the form dialog.
+4. **YAML editor**: when the selector has no fields, with optional helper text.
+
+### Statements
+
+**Function**
+
+`[open]`
+
+**Variants** `[review]`
+
+- `variant.1` Fields, multiple: a list of items, reorderable unless the selector turns it off.
+- `variant.2` Fields, single: one item, or an add button when empty.
+- `variant.3` No fields: a YAML editor.
+
+**States** `[review]`
+
+- `state.1` Disabled makes the YAML editor read-only.
+
+**Behaviour** `[review]`
+
+- `behaviour.1` Add and edit open a form dialog. New items start from the field defaults.
+- `behaviour.2` Deleting the single item sets the value to an empty string.
+- `behaviour.3` The YAML editor only fires valid values, and follows value changes from outside.
+
+**Content** `[review]`
+
+- `content.1` The item label is the label field when the selector names one, else all field values joined with a dot.
+- `content.2` Field values are formatted and can be translated through the selector's translation key.
+- `content.3` Delete shows a bin icon for a list and a close icon for a single item.
+- `content.4` The helper text only shows with the YAML editor.
+
+**Accessibility** `[review]`
+
+- `accessibility.1` Edit and delete buttons have localised labels.
+- `accessibility.2` Reordering uses the drag handle. The code has no keyboard alternative.
+
+**Integration** `[review]`
+
+- `integration.1` Loaded by `ha-selector` for the `object` selector type.
+
+### Ruled out
+
+`[open]`
+
+## 2. Design
+
+`[open]`
+
+## 3. Implementation
+
+`[review]`
+
+A `LitElement` that renders a sortable list with `ha-sortable`, or `ha-yaml-editor`. It opens items in the form dialog. No custom properties of its own.
+
+## 4. Usage
+
+`[open]`
+
+## 5. Decision log
+
+| Date          | Decision                                                            | Reason                 | By           |
+| ------------- | ------------------------------------------------------------------- | ---------------------- | ------------ |
+| before record | Field labels fall back to the older translation key without `.name` | Backward compatibility | code comment |

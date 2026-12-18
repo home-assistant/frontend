@@ -9,7 +9,7 @@ import {
   WEEKDAYS_LONG,
 } from "../common/datetime/weekday";
 import { clamp } from "../common/number/clamp";
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistantApi } from "../types";
 import type { FrontendLocaleData } from "./translation";
 
 export type ScheduleWeekday = WeekdayLong;
@@ -75,8 +75,8 @@ export interface ScheduleMutableParams extends ScheduleDays {
   icon: string;
 }
 
-export const fetchSchedule = (hass: HomeAssistant) =>
-  hass.callWS<Schedule[]>({ type: "schedule/list" });
+export const fetchSchedule = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<Schedule[]>({ type: "schedule/list" });
 
 export const createSchedule = (
   callWS: HomeAssistantApi["callWS"],
@@ -88,18 +88,21 @@ export const createSchedule = (
   });
 
 export const updateSchedule = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<ScheduleMutableParams>
 ) =>
-  hass.callWS<Schedule>({
+  callWS<Schedule>({
     type: "schedule/update",
     schedule_id: id,
     ...updates,
   });
 
-export const deleteSchedule = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteSchedule = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "schedule/delete",
     schedule_id: id,
   });

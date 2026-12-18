@@ -1,4 +1,3 @@
-import type { ReactiveControllerHost } from "@lit/reactive-element/reactive-controller";
 import type {
   ConditionContext,
   VisibilityCondition,
@@ -6,7 +5,7 @@ import type {
 import { addEntityToCondition } from "../../panels/lovelace/common/validate-condition";
 import type { HomeAssistant } from "../../types";
 import type { ConditionEvaluation } from "../controllers/condition-evaluator-controller";
-import { ConditionEvaluatorController } from "../controllers/condition-evaluator-controller";
+import { ConditionEvaluator } from "../controllers/condition-evaluator-controller";
 import { dropInvalidConditions } from "./sanitize";
 
 export interface VisibilitySubscription {
@@ -28,17 +27,9 @@ export const subscribeVisibility = (
   onChange: (result: ConditionEvaluation, error?: string) => void,
   context: ConditionContext = {}
 ): VisibilitySubscription => {
-  // The controller only needs a host to register with and to re-render.
-  const host: ReactiveControllerHost = {
-    addController: () => undefined,
-    removeController: () => undefined,
-    requestUpdate: () => undefined,
-    updateComplete: Promise.resolve(true),
-  };
-
   let active = true;
 
-  const controller = new ConditionEvaluatorController(host, {
+  const evaluator = new ConditionEvaluator({
     resubscribeDelay: 0,
     onResult: (result, error) => {
       if (active) {
@@ -57,18 +48,19 @@ export const subscribeVisibility = (
     : sanitized;
   const getContext = () => context;
 
-  controller.hostConnected();
-  controller.observe(validConditions, hass, getContext);
+  evaluator.connect();
+  evaluator.setInputs(hass, hass.connection, hass.localize);
+  evaluator.observe(validConditions, getContext);
 
   return {
     update: (newHass) => {
       if (active) {
-        controller.observe(validConditions, newHass, getContext);
+        evaluator.setInputs(newHass, newHass.connection, newHass.localize);
       }
     },
     unsubscribe: () => {
       active = false;
-      controller.hostDisconnected();
+      evaluator.disconnect();
     },
   };
 };

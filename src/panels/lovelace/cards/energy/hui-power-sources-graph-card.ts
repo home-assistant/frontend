@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -7,7 +7,6 @@ import memoizeOne from "memoize-one";
 import type { LineSeriesOption } from "echarts/charts";
 import type { PropertyValues } from "lit";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import "../../../../components/chart/ha-chart-base";
 import "../../../../components/ha-card";
 import {
@@ -26,7 +25,6 @@ import { EnergyCollectionController } from "../../../../data/energy-collection-c
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -71,7 +69,7 @@ export class HuiPowerSourcesGraphCard
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state() private _legendData?: CustomLegendOption["data"];
 
@@ -88,9 +86,10 @@ export class HuiPowerSourcesGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -136,7 +135,8 @@ export class HuiPowerSourcesGraphCard
     if (changedProps.size !== 1 || !changedProps.has("_states")) {
       return true;
     }
-    const oldStates = changedProps.get("_states") as HassEntities | undefined;
+    const oldStates = changedProps.get("_states") as
+      HassEntityStates | undefined;
     return (
       !oldStates ||
       this._statRateIds(this._energyData).some(
@@ -214,8 +214,10 @@ export class HuiPowerSourcesGraphCard
               this._yAxisFractionDigits
             )}
             .expandLegend=${this._config.expand_legend}
+            ?loading=${!this._energyData}
           ></ha-chart-base>
           ${
+            this._energyData &&
             !this._chartData.some((dataset) => dataset.data!.length)
               ? html`<div class="no-data">
                   ${
@@ -277,8 +279,6 @@ export class HuiPowerSourcesGraphCard
       states: this._states,
       energyData,
       computedStyles: getComputedStyle(this),
-      start: this._start,
-      end: this._end,
       now: Date.now(),
       combineSources:
         this._config?.combine_sources ?? energyData.combineSources ?? true,

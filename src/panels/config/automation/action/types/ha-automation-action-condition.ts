@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type {
@@ -23,7 +24,7 @@ import {
 } from "../../../../../data/condition";
 import { conditionDescriptionsContext } from "../../../../../data/context";
 import { domainToName } from "../../../../../data/integration";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 import { checkElementUiSupport } from "../../ui-support";
 import "../../condition/ha-automation-condition-editor";
 import type HaAutomationConditionEditor from "../../condition/ha-automation-condition-editor";
@@ -42,7 +43,7 @@ import type { ActionElement } from "../ha-automation-action-row";
 
 @customElement("ha-automation-action-condition")
 export class HaConditionAction extends LitElement implements ActionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -93,14 +94,14 @@ export class HaConditionAction extends LitElement implements ActionElement {
         this.inSidebar || (!this.inSidebar && !this.indent)
           ? html`
               <ha-generic-picker
-                .label=${this.hass.localize(
+                .label=${this._localize(
                   "ui.panel.config.automation.editor.conditions.type_select"
                 )}
                 .disabled=${this.disabled}
                 .value=${value}
                 .getItems=${this._processedTypes(
                   this._conditionDescriptions,
-                  this.hass.localize
+                  this._localize
                 )}
                 .rowRenderer=${this._rowRenderer}
                 .valueRenderer=${this._valueRenderer}
@@ -118,7 +119,6 @@ export class HaConditionAction extends LitElement implements ActionElement {
                 .condition=${this.action}
                 .description=${this._conditionDescriptions[this.action.condition]}
                 .disabled=${this.disabled}
-                .hass=${this.hass}
                 @value-changed=${this._conditionChanged}
                 .narrow=${this.narrow}
                 .uiSupported=${this._uiSupported(
@@ -143,12 +143,12 @@ export class HaConditionAction extends LitElement implements ActionElement {
       const domain = getConditionDomain(condition);
       const conditionObjId = getConditionObjectId(condition);
       label =
-        this.hass.localize(
+        this._localize(
           `component.${domain}.conditions.${conditionObjId}.name`
         ) || condition;
     } else {
       label =
-        this.hass.localize(
+        this._localize(
           `ui.panel.config.automation.editor.conditions.type.${condition}.label` as LocalizeKeys
         ) || condition;
     }
@@ -201,7 +201,7 @@ export class HaConditionAction extends LitElement implements ActionElement {
         return {
           id: `${DYNAMIC_PREFIX}${condition}`,
           primary,
-          secondary: domainToName(this.hass.localize, domain),
+          secondary: domainToName(this._localize, domain),
           sorting_label: primary,
           search_labels: {
             condition,

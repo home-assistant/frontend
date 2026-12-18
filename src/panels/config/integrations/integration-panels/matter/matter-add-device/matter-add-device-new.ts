@@ -1,26 +1,42 @@
+import type { ContextType } from "@lit/context";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-spinner";
+import { apiContext, configContext } from "../../../../../../data/context";
 import {
   canCommissionMatterExternal,
   startExternalCommissioning,
 } from "../../../../../../data/matter";
-import type { HomeAssistant } from "../../../../../../types";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 
 @customElement("matter-add-device-new")
 class MatterAddDeviceNew extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   protected firstUpdated(): void {
-    if (!canCommissionMatterExternal(this.hass)) {
+    const external = this._hassConfig.auth.external;
+    if (!canCommissionMatterExternal(external)) {
       return;
     }
-    startExternalCommissioning(this.hass);
+    startExternalCommissioning(
+      this._api.callWS,
+      this._hassConfig.config,
+      external!
+    );
   }
 
   render() {
-    if (canCommissionMatterExternal(this.hass)) {
+    if (canCommissionMatterExternal(this._hassConfig.auth.external)) {
       return html`
         <div class="content">
           <ha-spinner size="medium"></ha-spinner>
@@ -30,9 +46,9 @@ class MatterAddDeviceNew extends LitElement {
 
     return html`
       <div class="content">
-        <p>${this.hass.localize("ui.dialogs.matter-add-device.new.note")}</p>
+        <p>${this._localize("ui.dialogs.matter-add-device.new.note")}</p>
         <p>
-          ${this.hass.localize("ui.dialogs.matter-add-device.new.download_app")}
+          ${this._localize("ui.dialogs.matter-add-device.new.download_app")}
         </p>
         <div class="app-qr">
           <a
@@ -43,17 +59,13 @@ class MatterAddDeviceNew extends LitElement {
             <img
               loading="lazy"
               src="/static/images/appstore.svg"
-              alt=${this.hass.localize(
-                "ui.dialogs.matter-add-device.new.appstore"
-              )}
+              alt=${this._localize("ui.dialogs.matter-add-device.new.appstore")}
               class="icon"
             />
             <img
               loading="lazy"
               src="/static/images/qr-appstore.svg"
-              alt=${this.hass.localize(
-                "ui.dialogs.matter-add-device.new.appstore"
-              )}
+              alt=${this._localize("ui.dialogs.matter-add-device.new.appstore")}
             />
           </a>
           <a
@@ -64,7 +76,7 @@ class MatterAddDeviceNew extends LitElement {
             <img
               loading="lazy"
               src="/static/images/playstore.svg"
-              alt=${this.hass.localize(
+              alt=${this._localize(
                 "ui.dialogs.matter-add-device.new.playstore"
               )}
               class="icon"
@@ -72,7 +84,7 @@ class MatterAddDeviceNew extends LitElement {
             <img
               loading="lazy"
               src="/static/images/qr-playstore.svg"
-              alt=${this.hass.localize(
+              alt=${this._localize(
                 "ui.dialogs.matter-add-device.new.playstore"
               )}
             />

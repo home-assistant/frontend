@@ -111,6 +111,11 @@ export class HaControlCircularSlider extends LitElement {
 
   @state() public _lastSlider?: ActiveSlider;
 
+  // Position of the other handle before the active one started pushing it
+  private _lowBeforePush?: number;
+
+  private _highBeforePush?: number;
+
   private _valueToPercentage(value: number) {
     return (
       (clamp(value, this.min, this.max) - this.min) / (this.max - this.min)
@@ -122,19 +127,12 @@ export class HaControlCircularSlider extends LitElement {
   }
 
   private _steppedValue(value: number) {
-    return Math.round(value / this.step) * this.step;
+    // Rounding to the step can overshoot min/max when they aren't multiples of it
+    return clamp(Math.round(value / this.step) * this.step, this.min, this.max);
   }
 
   private _boundedValue(value: number) {
-    const min =
-      this._activeSlider === "high"
-        ? Math.min(this._localLow ?? this.max)
-        : this.min;
-    const max =
-      this._activeSlider === "low"
-        ? Math.max(this._localHigh ?? this.min)
-        : this.max;
-    return Math.min(Math.max(value, min), max);
+    return Math.min(Math.max(value, this.min), this.max);
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -152,6 +150,8 @@ export class HaControlCircularSlider extends LitElement {
       });
     }
     if (!this._activeSlider) {
+      this._lowBeforePush = undefined;
+      this._highBeforePush = undefined;
       if (changedProps.has("value")) {
         this._localValue = this.value;
       }
@@ -235,9 +235,19 @@ export class HaControlCircularSlider extends LitElement {
     switch (this._activeSlider) {
       case "high":
         this._localHigh = value;
+        // Push the low handle along instead of stopping at it, and let it
+        // return to where it was if the drag comes back
+        if (this._localLow != null) {
+          this._lowBeforePush ??= this._localLow;
+          this._localLow = Math.min(this._lowBeforePush, value);
+        }
         break;
       case "low":
         this._localLow = value;
+        if (this._localHigh != null) {
+          this._highBeforePush ??= this._localHigh;
+          this._localHigh = Math.max(this._highBeforePush, value);
+        }
         break;
       case "value":
         this._localValue = value;

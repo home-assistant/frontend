@@ -6,13 +6,12 @@ import {
   mdiPencil,
   mdiShape,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { type HASSDomEvent, fireEvent } from "../../common/dom/fire_event";
 import {
   computeEntityPickerDisplay,
@@ -54,7 +53,7 @@ type StatisticItemType = "entity" | "external" | "no_state";
 
 interface StatisticComboBoxItem extends PickerComboBoxItem {
   statistic_id?: string;
-  stateObj?: HassEntity;
+  stateObj?: HassEntityState;
   domainName?: string;
   type?: StatisticItemType;
 }
@@ -96,12 +95,10 @@ export class HaStatisticPicker extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

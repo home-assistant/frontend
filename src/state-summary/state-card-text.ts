@@ -4,7 +4,6 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { stopPropagation } from "../common/dom/stop_propagation";
 import type { HASSDomTargetEvent } from "../common/dom/fire_event";
 import "../components/entity/state-badge";
@@ -22,12 +21,10 @@ class StateCardText extends LitElement {
   @property({ attribute: false }) public stateObj!: TextEntity;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -31,7 +31,7 @@ import type {
 } from "./types";
 
 const supportsMediaPlayerPlaybackCardFeatureFromState = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "media_player";
@@ -101,7 +101,9 @@ class HuiMediaPlayerPlaybackCardFeature
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
     return (
-      hasConfigChanged(this, changedProps) || changedProps.has("_stateObj")
+      hasConfigChanged(this, changedProps) ||
+      changedProps.has("context") ||
+      changedProps.has("_stateObj")
     );
   }
 

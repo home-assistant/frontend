@@ -1,6 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { internationalizationContext } from "../../../../../data/context";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import {
   sortWeekdays,
@@ -12,7 +15,6 @@ import "../../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { TimeCondition } from "../../../../../data/automation";
 import type { FrontendLocaleData } from "../../../../../data/translation";
-import type { HomeAssistant } from "../../../../../types";
 import type { ConditionElement } from "../ha-automation-condition-row";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
@@ -22,7 +24,9 @@ export class HaTimeCondition extends LitElement implements ConditionElement {
     inlineFields: ["after", "before", "weekday"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @property({ attribute: false }) public condition!: TimeCondition;
 
@@ -141,8 +145,8 @@ export class HaTimeCondition extends LitElement implements ConditionElement {
         this.condition.after?.startsWith("sensor."));
 
     const schema = this._schema(
-      this.hass.localize,
-      this.hass.locale,
+      this._i18n.localize,
+      this._i18n.locale,
       inputModeAfter,
       inputModeBefore
     );
@@ -157,7 +161,6 @@ export class HaTimeCondition extends LitElement implements ConditionElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .disabled=${this.disabled}
@@ -179,7 +182,7 @@ export class HaTimeCondition extends LitElement implements ConditionElement {
 
     if (newValue.weekday) {
       newValue.weekday = sortWeekdays(
-        this.hass.locale,
+        this._i18n.locale,
         ensureArray(newValue.weekday)
       );
     }
@@ -198,7 +201,7 @@ export class HaTimeCondition extends LitElement implements ConditionElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._i18n.localize(
       `ui.panel.config.automation.editor.conditions.type.time.${schema.name}`
     );
 }

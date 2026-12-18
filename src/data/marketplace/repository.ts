@@ -10,6 +10,9 @@ export interface RepositoryBase {
   can_install: boolean;
   category: RepositoryType;
   config_flow: boolean;
+  // How an integration connects, like `zigbee` or `cloud`. Empty for other
+  // repositories and for integrations that don't set it.
+  connectivity?: string[];
   custom: boolean;
   description: string;
   domain: string | null;

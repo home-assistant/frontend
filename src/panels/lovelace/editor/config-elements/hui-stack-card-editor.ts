@@ -11,6 +11,7 @@ import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import memoizeOne from "memoize-one";
 import {
   any,
   array,
@@ -20,13 +21,12 @@ import {
   optional,
   string,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-icon-button-arrow-next";
 import "../../../../components/ha-icon-button-arrow-prev";
@@ -44,6 +44,7 @@ import type { ConfigChangedEvent } from "../hui-element-editor";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import type { GUIModeChangedEvent } from "../types";
 import { configElementStyle } from "./config-elements-style";
+import { editorTranslations } from "../editor-translations";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -85,7 +86,13 @@ export class HuiStackCardEditor
 
   @state() protected _guiModeAvailable? = true;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   protected _keys = new Map<string, string>();
+
+  private _translations = memoizeOne((localize: LocalizeFunc, type: string) =>
+    editorTranslations(localize, `ui.panel.lovelace.editor.card.${type}`)
+  );
 
   protected _schema: readonly HaFormSchema[] = SCHEMA;
 
@@ -114,12 +121,15 @@ export class HuiStackCardEditor
 
     const isGuiMode = !this._cardEditorEl || this._GUImode;
 
+    const translations = this._translations(this._localize, this._config.type);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this.formData()}
         .schema=${this._schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
       <div class="card-config">
@@ -139,9 +149,7 @@ export class HuiStackCardEditor
           <ha-icon-button
             @click=${this._handleAddCard}
             .path=${mdiPlus}
-            .label=${this.hass!.localize(
-              "ui.panel.lovelace.editor.edit_card.add"
-            )}
+            .label=${this._localize("ui.panel.lovelace.editor.edit_card.add")}
           ></ha-icon-button>
         </div>
 
@@ -154,7 +162,7 @@ export class HuiStackCardEditor
                       class="gui-mode-button"
                       @click=${this._toggleMode}
                       .disabled=${!this._guiModeAvailable}
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         isGuiMode
                           ? "ui.panel.lovelace.editor.edit_card.show_code_editor"
                           : "ui.panel.lovelace.editor.edit_card.show_visual_editor"
@@ -164,7 +172,7 @@ export class HuiStackCardEditor
 
                     <ha-icon-button-arrow-prev
                       .disabled=${selected === 0}
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.move_before"
                       )}
                       @click=${this._handleMove}
@@ -172,7 +180,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button-arrow-prev>
 
                     <ha-icon-button-arrow-next
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.move_after"
                       )}
                       .disabled=${selected === numcards - 1}
@@ -181,7 +189,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button-arrow-next>
 
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.copy"
                       )}
                       .path=${mdiContentCopy}
@@ -189,7 +197,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button>
 
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.cut"
                       )}
                       .path=${mdiContentCut}
@@ -197,7 +205,7 @@ export class HuiStackCardEditor
                     ></ha-icon-button>
 
                     <ha-icon-button
-                      .label=${this.hass!.localize(
+                      .label=${this._localize(
                         "ui.panel.lovelace.editor.edit_card.delete"
                       )}
                       .path=${mdiDelete}
@@ -328,11 +336,6 @@ export class HuiStackCardEditor
   protected _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  protected _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) =>
-    this.hass!.localize(
-      `ui.panel.lovelace.editor.card.${this._config!.type}.${schema.name}`
-    );
 
   static get styles(): CSSResultGroup {
     return [

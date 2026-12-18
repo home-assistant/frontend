@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import { computeTimelineColor } from "../../../src/components/chart/timeline-color";
 import { createMockComputedStyle } from "../../fixtures/computed-style";
@@ -6,7 +6,7 @@ import { createMockComputedStyle } from "../../fixtures/computed-style";
 const entity = (
   entity_id: string,
   attributes: Record<string, unknown> = {}
-): HassEntity =>
+): HassEntityState =>
   ({
     entity_id,
     state: "",
@@ -14,7 +14,7 @@ const entity = (
     last_changed: "",
     last_updated: "",
     context: { id: "", parent_id: null, user_id: null },
-  }) as HassEntity;
+  }) as HassEntityState;
 
 describe("computeTimelineColor", () => {
   it("uses a themed color for a custom state of an uncolored domain", () => {

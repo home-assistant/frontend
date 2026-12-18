@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import {
   computeGroupMemberEntries,
@@ -9,15 +12,15 @@ import type { HomeAssistant } from "../../src/types";
 
 const entity = (
   entity_id: string,
-  attributes: HassEntity["attributes"] = {}
-): HassEntity =>
+  attributes: HassEntityState["attributes"] = {}
+): HassEntityState =>
   ({
     entity_id,
     state: "on",
     attributes,
-  }) as HassEntity;
+  }) as HassEntityState;
 
-const toStates = (...entities: HassEntity[]): HassEntities =>
+const toStates = (...entities: HassEntityState[]): HassEntityStates =>
   Object.fromEntries(entities.map((e) => [e.entity_id, e]));
 
 // The home summary's lights-on count and the more-info member list rely on

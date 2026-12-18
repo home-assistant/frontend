@@ -6,5 +6,6 @@ export const setTimeValue = (
   time: string | undefined = undefined
 ) => {
   const param = { entity_id: entityId, time: time };
-  callService("time", "set_value", param);
+
+  return callService("time", "set_value", param);
 };

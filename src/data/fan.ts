@@ -6,8 +6,8 @@ import {
   mdiFanSpeed3,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { stateActive } from "../common/entity/state_active";
 import type { HomeAssistant } from "../types";
@@ -21,7 +21,7 @@ export enum FanEntityFeature {
   TURN_ON = 32,
 }
 
-interface FanEntityAttributes extends HassEntityAttributeBase {
+interface FanEntityAttributes extends HassEntityStateAttributeBase {
   direction?: string;
   oscillating?: boolean;
   percentage?: number;
@@ -30,7 +30,7 @@ interface FanEntityAttributes extends HassEntityAttributeBase {
   preset_modes?: string[];
 }
 
-export interface FanEntity extends HassEntityBase {
+export interface FanEntity extends HassEntityStateBase {
   attributes: FanEntityAttributes;
 }
 

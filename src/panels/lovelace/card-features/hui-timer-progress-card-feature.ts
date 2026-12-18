@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -36,7 +36,7 @@ class HuiTimerProgressCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consume({ context: reducedMotionContext, subscribe: true })
@@ -73,7 +73,7 @@ class HuiTimerProgressCardFeature
     super.update(changedProps);
   }
 
-  private _ratio(stateObj: HassEntity, offset = 0): number {
+  private _ratio(stateObj: HassEntityState, offset = 0): number {
     const { duration } = stateObj.attributes;
     const total =
       typeof duration === "string" ? durationToSeconds(duration) : 0;

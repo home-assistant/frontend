@@ -39,7 +39,10 @@ declare global {
     "hass-language-select": string;
     "hass-number-format-select": NumberFormat;
     "hass-time-format-select": TimeFormat;
-    "hass-date-format-select": DateFormat;
+    "hass-date-format-select": {
+      date_format: DateFormat;
+      date_format_custom?: string;
+    };
     "hass-time-zone-select": TimeZone;
     "hass-first-weekday-select": FirstWeekday;
     "translations-updated": undefined;
@@ -100,10 +103,10 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
         );
       });
       this.addEventListener("hass-date-format-select", (e) => {
-        this._selectDateFormat(
-          (e as HASSDomEvent<HASSDomEvents["hass-date-format-select"]>).detail,
-          true
-        );
+        const { date_format, date_format_custom } = (
+          e as HASSDomEvent<HASSDomEvents["hass-date-format-select"]>
+        ).detail;
+        this._selectDateFormat(date_format, true, date_format_custom);
       });
       this.addEventListener("hass-time-zone-select", (e) => {
         this._selectTimeZone(
@@ -161,10 +164,15 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
         }
         if (
           locale?.date_format &&
-          this.hass!.locale.date_format !== locale.date_format
+          (this.hass!.locale.date_format !== locale.date_format ||
+            this.hass!.locale.date_format_custom !== locale.date_format_custom)
         ) {
           // We just got date_format from backend, no need to save back
-          this._selectDateFormat(locale.date_format, false);
+          this._selectDateFormat(
+            locale.date_format,
+            false,
+            locale.date_format_custom
+          );
         }
         if (
           locale?.time_zone &&
@@ -227,11 +235,16 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
       }
     }
 
-    private _selectDateFormat(date_format: DateFormat, saveToBackend: boolean) {
+    private _selectDateFormat(
+      date_format: DateFormat,
+      saveToBackend: boolean,
+      date_format_custom = this.hass!.locale.date_format_custom
+    ) {
       this._updateHass({
         locale: {
           ...this.hass!.locale,
           date_format: date_format,
+          date_format_custom,
         },
       });
       if (saveToBackend) {

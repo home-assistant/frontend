@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import type { EnergyPreferences } from "../../src/data/energy";
 import {
@@ -44,7 +44,7 @@ const buildInput = (
   preferences: EnergyPreferences = EMPTY_PREFERENCES,
   dismissed: string[] = []
 ): EnergySuggestionInput => {
-  const states: HassEntities = {};
+  const states: HassEntityStates = {};
   for (const sensor of sensors) {
     if (sensor.noState) {
       continue;

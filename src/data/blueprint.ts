@@ -58,18 +58,18 @@ export const fetchBlueprints = (
   domain: BlueprintDomain
 ) => callWS<Blueprints>({ type: "blueprint/list", domain });
 
-export const importBlueprint = (hass: HomeAssistant, url: string) =>
-  hass.callWS<BlueprintImportResult>({ type: "blueprint/import", url });
+export const importBlueprint = (callWS: HomeAssistant["callWS"], url: string) =>
+  callWS<BlueprintImportResult>({ type: "blueprint/import", url });
 
 export const saveBlueprint = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: BlueprintDomain,
   path: string,
   yaml: string,
   source_url?: string,
   allow_override?: boolean
 ) =>
-  hass.callWS<{ overrides_existing: boolean }>({
+  callWS<{ overrides_existing: boolean }>({
     type: "blueprint/save",
     domain,
     path,
@@ -79,11 +79,11 @@ export const saveBlueprint = (
   });
 
 export const deleteBlueprint = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: BlueprintDomain,
   path: string
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "blueprint/delete",
     domain,
     path,
@@ -108,12 +108,12 @@ export const getBlueprintSourceType = (
 export const substituteBlueprint = <
   T extends BlueprintDomain = BlueprintDomain,
 >(
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: T,
   path: string,
   input: Record<string, any>
 ) =>
-  hass.callWS<BlueprintSubstituteResults[T]>({
+  callWS<BlueprintSubstituteResults[T]>({
     type: "blueprint/substitute",
     domain,
     path,

@@ -1,7 +1,10 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/animation/ha-fade-in";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
@@ -23,15 +26,19 @@ import {
   isLocalAgent,
   updateBackupConfig,
 } from "../../../data/backup";
+import { apiContext } from "../../../data/context";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { HomeAssistantApi, ValueChangedEvent } from "../../../types";
 import { showConfirmationDialog } from "../../lovelace/custom-card-helpers";
 import "./components/config/ha-backup-config-retention";
 import "./components/ha-backup-data-picker";
 
 @customElement("ha-config-backup-location")
 class HaConfigBackupDetails extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -56,25 +63,16 @@ class HaConfigBackupDetails extends LitElement {
   }
 
   protected render() {
-    if (!this.hass) {
-      return nothing;
-    }
-
     const encrypted = this._isEncryptionTurnedOn();
 
     const agentName =
       (this._agent &&
-        computeBackupAgentName(
-          this.hass.localize,
-          this.agentId,
-          this.agents
-        )) ||
-      this.hass.localize("ui.panel.config.backup.location.header");
+        computeBackupAgentName(this._localize, this.agentId, this.agents)) ||
+      this._localize("ui.panel.config.backup.location.header");
 
     return html`
       <hass-subpage
         back-path="/config/backup/settings"
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .header=${agentName}
       >
@@ -88,11 +86,11 @@ class HaConfigBackupDetails extends LitElement {
               ? html`
                   <ha-alert
                     alert-type="warning"
-                    .title=${this.hass.localize(
+                    .title=${this._localize(
                       "ui.panel.config.backup.location.not_found"
                     )}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.backup.location.not_found_description",
                       { agentId: this.agentId }
                     )}
@@ -105,7 +103,7 @@ class HaConfigBackupDetails extends LitElement {
                 : html`
                     <ha-card>
                       <div class="card-header">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.backup.location.configuration.title"
                         )}
                       </div>
@@ -114,7 +112,7 @@ class HaConfigBackupDetails extends LitElement {
                           ? html`
                               <div class="card-content">
                                 <p>
-                                  ${this.hass.localize(
+                                  ${this._localize(
                                     "ui.panel.config.backup.location.configuration.cloud_description"
                                   )}
                                 </p>
@@ -127,7 +125,7 @@ class HaConfigBackupDetails extends LitElement {
                                 )
                                   ? html`<div class="card-content">
                                       <ha-alert alert-type="info">
-                                        ${this.hass.localize(
+                                        ${this._localize(
                                           "ui.panel.config.backup.location.retention_inactive"
                                         )}
                                       </ha-alert>
@@ -135,11 +133,10 @@ class HaConfigBackupDetails extends LitElement {
                                   : nothing
                               }<ha-backup-config-retention
                                 location-specific
-                                .headline=${this.hass.localize(
+                                .headline=${this._localize(
                                   `ui.panel.config.backup.location.retention_for_${isLocalAgent(this.agentId) ? "this_system" : "location"}`,
                                   { location: agentName }
                                 )}
-                                .hass=${this.hass}
                                 .retention=${
                                   !this.config
                                     ? undefined
@@ -152,13 +149,13 @@ class HaConfigBackupDetails extends LitElement {
                     </ha-card>
                     <ha-card>
                       <div class="card-header">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.backup.location.encryption.title"
                         )}
                       </div>
                       <div class="card-content">
                         <p>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.backup.location.encryption.description"
                           )}
                         </p>
@@ -167,12 +164,12 @@ class HaConfigBackupDetails extends LitElement {
                             ? html`
                                 <ha-row-item wrap-supporting-text>
                                   <span slot="headline">
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.config.backup.location.encryption.location_encrypted"
                                     )}
                                   </span>
                                   <span slot="supporting-text">
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.config.backup.location.encryption.location_encrypted_cloud_description"
                                     )}
                                   </span>
@@ -184,7 +181,7 @@ class HaConfigBackupDetails extends LitElement {
                                     appearance="plain"
                                     size="s"
                                   >
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.config.backup.location.encryption.location_encrypted_cloud_learn_more"
                                     )}
                                   </ha-button>
@@ -194,12 +191,12 @@ class HaConfigBackupDetails extends LitElement {
                               ? html`
                                   <ha-row-item wrap-supporting-text>
                                     <span slot="headline">
-                                      ${this.hass.localize(
+                                      ${this._localize(
                                         "ui.panel.config.backup.location.encryption.location_encrypted"
                                       )}
                                     </span>
                                     <span slot="supporting-text">
-                                      ${this.hass.localize(
+                                      ${this._localize(
                                         `ui.panel.config.backup.location.encryption.location_encrypted_description`
                                       )}
                                     </span>
@@ -209,7 +206,7 @@ class HaConfigBackupDetails extends LitElement {
                                       @click=${this._turnOffEncryption}
                                       variant="danger"
                                     >
-                                      ${this.hass.localize(
+                                      ${this._localize(
                                         "ui.panel.config.backup.location.encryption.encryption_turn_off"
                                       )}
                                     </ha-button>
@@ -218,22 +215,22 @@ class HaConfigBackupDetails extends LitElement {
                               : html`
                                   <ha-alert
                                     alert-type="warning"
-                                    .title=${this.hass.localize(
+                                    .title=${this._localize(
                                       "ui.panel.config.backup.location.encryption.warning_encryption_turn_off"
                                     )}
                                   >
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.config.backup.location.encryption.warning_encryption_turn_off_description"
                                     )}
                                   </ha-alert>
                                   <ha-row-item wrap-supporting-text>
                                     <span slot="headline">
-                                      ${this.hass.localize(
+                                      ${this._localize(
                                         "ui.panel.config.backup.location.encryption.location_unencrypted"
                                       )}
                                     </span>
                                     <span slot="supporting-text">
-                                      ${this.hass.localize(
+                                      ${this._localize(
                                         `ui.panel.config.backup.location.encryption.location_unencrypted_description`
                                       )}
                                     </span>
@@ -242,7 +239,7 @@ class HaConfigBackupDetails extends LitElement {
                                       slot="end"
                                       @click=${this._turnOnEncryption}
                                     >
-                                      ${this.hass.localize(
+                                      ${this._localize(
                                         "ui.panel.config.backup.location.encryption.encryption_turn_on"
                                       )}
                                     </ha-button>
@@ -270,7 +267,7 @@ class HaConfigBackupDetails extends LitElement {
 
   private async _fetchAgent() {
     try {
-      const { agents } = await fetchBackupAgentsInfo(this.hass);
+      const { agents } = await fetchBackupAgentsInfo(this._api.callWS);
       const agent = agents.find((a) => a.agent_id === this.agentId);
       if (!agent) {
         throw new Error("Agent not found");
@@ -278,8 +275,7 @@ class HaConfigBackupDetails extends LitElement {
       this._agent = agent;
     } catch (err: any) {
       this._error =
-        err?.message ||
-        this.hass.localize("ui.panel.config.backup.details.error");
+        err?.message || this._localize("ui.panel.config.backup.details.error");
     }
   }
 
@@ -291,12 +287,12 @@ class HaConfigBackupDetails extends LitElement {
         ...config,
       };
 
-      await updateBackupConfig(this.hass, {
+      await updateBackupConfig(this._api.callWS, {
         agents,
       });
       fireEvent(this, "ha-refresh-backup-config");
     } catch (err: any) {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.backup.location.save_error",
         { error: err.message }
       );
@@ -322,16 +318,16 @@ class HaConfigBackupDetails extends LitElement {
 
   private async _turnOffEncryption() {
     const response = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.backup.location.encryption.encryption_turn_off_confirm_title"
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.backup.location.encryption.encryption_turn_off_confirm_text"
       ),
-      confirmText: this.hass.localize(
+      confirmText: this._localize(
         "ui.panel.config.backup.location.encryption.encryption_turn_off_confirm_action"
       ),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      dismissText: this._localize("ui.common.cancel"),
       destructive: true,
     });
     if (response) {

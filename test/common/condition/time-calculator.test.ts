@@ -37,7 +37,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00",
+      });
 
       // Should be ~1 hour + 1 minute buffer = 61 minutes
       expect(result).toBeGreaterThan(60 * 60 * 1000); // > 60 minutes
@@ -48,7 +50,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 9:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 9, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00",
+      });
 
       // Should be ~23 hours + 1 minute buffer
       expect(result).toBeGreaterThan(23 * 60 * 60 * 1000);
@@ -59,7 +63,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 8:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 8, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00",
+      });
 
       // Should be scheduled for tomorrow
       expect(result).toBeGreaterThan(23 * 60 * 60 * 1000);
@@ -69,7 +75,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:59:30 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 59, 30));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00:00",
+      });
 
       // Should be ~30 seconds + 1 minute buffer
       expect(result).toBeGreaterThan(30 * 1000);
@@ -82,7 +90,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 4:00 PM
       vi.setSystemTime(new Date(2024, 0, 15, 16, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { before: "17:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        before: "17:00",
+      });
 
       // Should be ~1 hour + 1 minute buffer
       expect(result).toBeGreaterThan(60 * 60 * 1000);
@@ -93,7 +103,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 6:00 PM
       vi.setSystemTime(new Date(2024, 0, 15, 18, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { before: "17:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        before: "17:00",
+      });
 
       // Should be ~23 hours + 1 minute buffer
       expect(result).toBeGreaterThan(23 * 60 * 60 * 1000);
@@ -106,7 +118,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         after: "08:00",
         before: "17:00",
       });
@@ -120,7 +132,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 10:00 AM (within 08:00-17:00 range)
       vi.setSystemTime(new Date(2024, 0, 15, 10, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         after: "08:00",
         before: "17:00",
       });
@@ -134,7 +146,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 11:00 PM
       vi.setSystemTime(new Date(2024, 0, 15, 23, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         after: "22:00",
         before: "06:00",
       });
@@ -150,7 +162,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to Monday 10:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 10, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         weekdays: ["mon", "wed", "fri"],
       });
 
@@ -163,7 +175,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to Monday 10:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 10, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
       });
 
@@ -175,7 +187,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to Monday 7:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         after: "08:00",
         weekdays: ["mon", "wed", "fri"],
       });
@@ -189,7 +201,7 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to Monday 11:00 PM
       vi.setSystemTime(new Date(2024, 0, 15, 23, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         after: "08:00",
         weekdays: ["mon", "wed", "fri"],
       });
@@ -204,7 +216,11 @@ describe("calculateNextTimeUpdate", () => {
     it("should return undefined when no conditions specified", () => {
       vi.setSystemTime(new Date(2024, 0, 15, 10, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {});
+      const result = calculateNextTimeUpdate(
+        mockHass.locale,
+        mockHass.config,
+        {}
+      );
 
       expect(result).toBeUndefined();
     });
@@ -212,7 +228,7 @@ describe("calculateNextTimeUpdate", () => {
     it("should return undefined when only all weekdays specified", () => {
       vi.setSystemTime(new Date(2024, 0, 15, 10, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
       });
 
@@ -222,7 +238,7 @@ describe("calculateNextTimeUpdate", () => {
     it("should return undefined when empty weekdays array", () => {
       vi.setSystemTime(new Date(2024, 0, 15, 10, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, {
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
         weekdays: [],
       });
 
@@ -235,7 +251,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:59 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 59, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00",
+      });
 
       // Should be ~1 minute for the boundary + 1 minute buffer = ~2 minutes
       expect(result).toBeGreaterThan(60 * 1000); // > 1 minute
@@ -251,7 +269,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:00 AM local time
       vi.setSystemTime(new Date(2024, 0, 15, 7, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00",
+      });
 
       // Should calculate based on server timezone
       expect(result).toBeDefined();
@@ -264,7 +284,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:00 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00",
+      });
 
       // Should calculate based on local timezone
       expect(result).toBeDefined();
@@ -277,7 +299,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 11:00 PM
       vi.setSystemTime(new Date(2024, 0, 15, 23, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "00:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "00:00",
+      });
 
       // Should be ~1 hour + 1 minute buffer until midnight
       expect(result).toBeGreaterThan(60 * 60 * 1000);
@@ -288,7 +312,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 11:00 PM
       vi.setSystemTime(new Date(2024, 0, 15, 23, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { before: "23:59" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        before: "23:59",
+      });
 
       // Should be ~59 minutes + 1 minute buffer
       expect(result).toBeGreaterThan(59 * 60 * 1000);
@@ -299,7 +325,9 @@ describe("calculateNextTimeUpdate", () => {
       // Set time to 7:59:50 AM
       vi.setSystemTime(new Date(2024, 0, 15, 7, 59, 50));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "08:00:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "08:00:00",
+      });
 
       // Should be ~10 seconds + 1 minute buffer
       expect(result).toBeGreaterThan(10 * 1000);
@@ -310,7 +338,9 @@ describe("calculateNextTimeUpdate", () => {
       // March 10, 2024 at 1:00 AM PST - before spring forward
       vi.setSystemTime(new Date(2024, 2, 10, 1, 0, 0));
 
-      const result = calculateNextTimeUpdate(mockHass, { after: "03:00" });
+      const result = calculateNextTimeUpdate(mockHass.locale, mockHass.config, {
+        after: "03:00",
+      });
 
       // Should handle the transition where 2:00 AM doesn't exist
       expect(result).toBeDefined();

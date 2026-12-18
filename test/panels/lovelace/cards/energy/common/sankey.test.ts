@@ -19,10 +19,7 @@ import type {
 import type { DeviceConsumptionEnergyPreference } from "../../../../../../src/data/energy";
 import type { HomeAssistantRegistries } from "../../../../../../src/types";
 import { createMockComputedStyle } from "../../../../../fixtures/computed-style";
-import {
-  createMockEntityState,
-  mockLocalize,
-} from "../../../../../fixtures/hass";
+import { mockLocalize } from "../../../../../fixtures/hass";
 
 const computedStyle = createMockComputedStyle();
 
@@ -103,6 +100,35 @@ describe("getSankeyDeviceSections", () => {
       [grandparent, parent, child]
     );
     expect(sections).toEqual([[grandparent], [parent], [child]]);
+  });
+
+  it("places each parent's untracked node right after its parent", () => {
+    const node = (id: string): Node => ({ id, value: 1, index: 4 });
+    const sections = getSankeyDeviceSections(
+      {
+        parent: "grandparent",
+        child: "parent",
+        untracked_grandparent: "grandparent",
+        untracked_parent: "parent",
+        child2: "parent2",
+        untracked_parent2: "parent2",
+      },
+      [
+        "grandparent",
+        "parent",
+        "child",
+        "untracked_grandparent",
+        "untracked_parent",
+        "parent2",
+        "child2",
+        "untracked_parent2",
+      ].map(node)
+    );
+    expect(sections.map((section) => section.map((n) => n.id))).toEqual([
+      ["grandparent", "parent2"],
+      ["parent", "untracked_grandparent", "untracked_parent2"],
+      ["child", "child2", "untracked_parent"],
+    ]);
   });
 });
 
@@ -338,6 +364,9 @@ describe("buildSankeyDeviceNodes", () => {
       n.id.startsWith("untracked_")
     );
     expect(residual?.id).toBe("untracked_parent");
+    expect(residual?.label).toBe(
+      "parent (ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked)"
+    );
     expect(residual?.value).toBe(6); // 10 - 4
     expect(result.untrackedConsumption).toBe(0); // parent (top-level) subtracted
   });
@@ -355,6 +384,27 @@ describe("buildSankeyDeviceNodes", () => {
       })
     );
     expect(result.deviceNodes.some((n) => n.id.startsWith("untracked_"))).toBe(
+      false
+    );
+  });
+
+  it("omits the per-parent residual when showUntracked is false", () => {
+    const result = buildSankeyDeviceNodes(
+      cumulativeOpts({
+        devices: devices(
+          { stat_consumption: "parent" },
+          { stat_consumption: "child", included_in_stat: "parent" }
+        ),
+        values: { parent: 10, child: 4 },
+        initialUntracked: 10,
+        showUntracked: false,
+      })
+    );
+    expect(result.deviceNodes.some((n) => n.id.startsWith("untracked_"))).toBe(
+      false
+    );
+    expect(result.parentLinks).toEqual({ child: "parent" });
+    expect(result.links.some((l) => l.target.startsWith("untracked_"))).toBe(
       false
     );
   });
@@ -890,7 +940,6 @@ describe("buildSankeyDeviceNodes", () => {
 
       // flow conservation: every device node plus untracked accounts for home
       const { nodes } = buildSankeyLayout({
-        states: {},
         registries: emptyRegistries,
         computedStyle,
         localize: mockLocalize,
@@ -911,18 +960,12 @@ describe("buildSankeyDeviceNodes", () => {
 });
 
 describe("groupSankeyDevicesByFloorAndArea", () => {
-  const states = {
-    "sensor.a": createMockEntityState("sensor.a", "1"),
-    "sensor.b": createMockEntityState("sensor.b", "2"),
-  };
-
-  it("buckets devices by their entity's area and floor, unknown ones under no_area", () => {
+  it("buckets historical device nodes using registry entries alone", () => {
     const nodes: Node[] = [
       { id: "sensor.a", value: 3, index: 4 },
       { id: "sensor.b", value: 2, index: 4 },
     ];
     const { areas, floors } = groupSankeyDevicesByFloorAndArea(
-      states,
       kitchenRegistries,
       nodes
     );
@@ -939,7 +982,6 @@ describe("buildSankeyLayout", () => {
   it("links top-level devices to the root and emits the untracked node above the floor", () => {
     const deviceNodes: SankeyDeviceNode[] = [{ id: "a", value: 10, index: 4 }];
     const { nodes, links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -961,9 +1003,26 @@ describe("buildSankeyLayout", () => {
     });
   });
 
+  it("omits the untracked node when showUntracked is false", () => {
+    const { nodes, links } = buildSankeyLayout({
+      registries: emptyRegistries,
+      computedStyle,
+      localize: mockLocalize,
+      deviceNodes: [{ id: "a", value: 10, index: 4 }],
+      parentLinks: {},
+      rootNodeId: "home",
+      groupByFloor: false,
+      groupByArea: false,
+      untrackedConsumption: 2,
+      untrackedFloor: 0,
+      showUntracked: false,
+    });
+    expect(nodes.some((n) => n.id === "untracked")).toBe(false);
+    expect(links.some((l) => l.target === "untracked")).toBe(false);
+  });
+
   it("suppresses the untracked node at or below the floor", () => {
     const { nodes } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -980,7 +1039,6 @@ describe("buildSankeyLayout", () => {
 
   it("honors a non-home root node id (single-source water-flow case)", () => {
     const { links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1001,7 +1059,6 @@ describe("buildSankeyLayout", () => {
 
   it("numbers device sections and the untracked node by section depth", () => {
     const { nodes } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1025,10 +1082,6 @@ describe("buildSankeyLayout", () => {
 
   it("builds floor and area nodes and links devices through them", () => {
     const { nodes, links } = buildSankeyLayout({
-      states: {
-        "sensor.a": createMockEntityState("sensor.a", "3"),
-        "sensor.b": createMockEntityState("sensor.b", "2"),
-      },
       registries: kitchenRegistries,
       computedStyle,
       localize: mockLocalize,

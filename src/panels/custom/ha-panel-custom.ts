@@ -1,11 +1,17 @@
 import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
 import { customElement, property } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
 import type { NavigateOptions } from "../../common/navigate";
 import { navigate } from "../../common/navigate";
 import { deepEqual } from "../../common/util/deep-equal";
+import { internationalizationContext } from "../../data/context";
 import type { CustomPanelInfo } from "../../data/panel_custom";
-import type { HomeAssistant, Route } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../types";
 import { createCustomPanelElement } from "../../util/custom-panel/create-custom-panel-element";
 import {
   getUrl,
@@ -31,6 +37,10 @@ export class HaPanelCustom extends ReactiveElement {
   @property({ attribute: false }) public route!: Route;
 
   @property({ attribute: false }) public panel!: CustomPanelInfo;
+
+  // Not reactive, as update() forwards every changed property to the panel.
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   private _setProperties?: (props: Record<string, unknown>) => void;
 
@@ -196,16 +206,16 @@ export class HaPanelCustom extends ReactiveElement {
     ) {
       if (
         !confirm(
-          `${this.hass.localize(
+          `${this._i18n.localize(
             "ui.panel.custom.external_panel.question_trust",
             { name: config.name, link: tempA.href }
           )}
 
-           ${this.hass.localize(
+           ${this._i18n.localize(
              "ui.panel.custom.external_panel.complete_access"
            )}
 
-           (${this.hass.localize(
+           (${this._i18n.localize(
              "ui.panel.custom.external_panel.hide_message"
            )})`
         )

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkboxPlugin } from "workbox-core";
 import {
   createNavigationFallbackPlugin,
+  getInvalidProxyCredentialReason,
   navigationCacheKey,
+  shouldBypassServiceWorker,
 } from "../../src/util/service-worker-navigation";
 
 type RespondParam = Parameters<
@@ -147,5 +149,105 @@ describe("service-worker-navigation", () => {
     const response = await respond("/config/devices", 404);
 
     expect(response.status).toBe(404);
+  });
+
+  it("bypasses the service worker for api, auth, signed, manifest, and onboarding URLs", () => {
+    expect(
+      shouldBypassServiceWorker(
+        new URL(
+          "/api/backup/download/abc123?agent_id=hassio.local&authSig=token",
+          ORIGIN
+        )
+      )
+    ).toBe(true);
+    expect(
+      shouldBypassServiceWorker(
+        new URL("/api/camera_proxy_stream/camera.front?token=abc", ORIGIN)
+      )
+    ).toBe(true);
+    expect(shouldBypassServiceWorker(new URL("/auth/authorize", ORIGIN))).toBe(
+      true
+    );
+    expect(
+      shouldBypassServiceWorker(
+        new URL("/media/local/video.mp4?authSig=token", ORIGIN)
+      )
+    ).toBe(true);
+    expect(shouldBypassServiceWorker(new URL("/manifest.json", ORIGIN))).toBe(
+      true
+    );
+    expect(shouldBypassServiceWorker(new URL("/onboarding.html", ORIGIN))).toBe(
+      true
+    );
+
+    expect(shouldBypassServiceWorker(new URL("/", ORIGIN))).toBe(false);
+    expect(
+      shouldBypassServiceWorker(new URL("/lovelace/api/dashboard", ORIGIN))
+    ).toBe(false);
+    expect(
+      shouldBypassServiceWorker(new URL("/config/backup/details/abc", ORIGIN))
+    ).toBe(false);
+    expect(shouldBypassServiceWorker(new URL("/local/photo.jpg", ORIGIN))).toBe(
+      false
+    );
+  });
+
+  it("flags invalid or expired camera/image proxy credentials while letting valid ones pass", () => {
+    const now = 1_700_000_000_000;
+    const makeJwt = (expSeconds: number) => {
+      const encode = (obj: unknown) =>
+        btoa(JSON.stringify(obj))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      return `${encode({ alg: "HS256" })}.${encode({ exp: expSeconds })}.sig`;
+    };
+
+    expect(
+      getInvalidProxyCredentialReason(
+        new URL("/api/camera_proxy/camera.front?token=undefined", ORIGIN),
+        now
+      )
+    ).toBe("Invalid token");
+    expect(
+      getInvalidProxyCredentialReason(
+        new URL("/api/image_proxy/image.front?token=", ORIGIN),
+        now
+      )
+    ).toBe("Invalid token");
+    expect(
+      getInvalidProxyCredentialReason(
+        new URL(
+          `/api/camera_proxy_stream/camera.front?authSig=${makeJwt(
+            Math.floor(now / 1000) + 2
+          )}`,
+          ORIGIN
+        ),
+        now
+      )
+    ).toBe("Signature expired");
+    expect(
+      getInvalidProxyCredentialReason(
+        new URL(
+          `/api/camera_proxy_stream/camera.front?authSig=${makeJwt(
+            Math.floor(now / 1000) + 60
+          )}`,
+          ORIGIN
+        ),
+        now
+      )
+    ).toBeNull();
+    expect(
+      getInvalidProxyCredentialReason(
+        new URL("/api/camera_proxy_stream/camera.front?token=valid", ORIGIN),
+        now
+      )
+    ).toBeNull();
+    expect(
+      getInvalidProxyCredentialReason(
+        new URL("/api/backup/download/abc?token=undefined", ORIGIN),
+        now
+      )
+    ).toBeNull();
   });
 });

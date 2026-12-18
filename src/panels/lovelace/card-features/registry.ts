@@ -41,6 +41,7 @@ import { supportsSelectOptionsCardFeature } from "./hui-select-options-card-feat
 import { supportsTemperatureForecastCardFeature } from "./hui-temperature-forecast-card-feature";
 import { supportsTargetHumidityCardFeature } from "./hui-target-humidity-card-feature";
 import { supportsTargetTemperatureCardFeature } from "./hui-target-temperature-card-feature";
+import { supportsTimeSetCardFeature } from "./hui-time-set-card-feature";
 import { supportsTimerActionsCardFeature } from "./hui-timer-actions-card-feature";
 import { supportsTimerPresetsCardFeature } from "./hui-timer-presets-card-feature";
 import { supportsTimerProgressCardFeature } from "./hui-timer-progress-card-feature";
@@ -109,6 +110,7 @@ export const UI_FEATURE_TYPES = [
   "trend-graph",
   "target-humidity",
   "target-temperature",
+  "time-set",
   "timer-actions",
   "timer-presets",
   "timer-progress",
@@ -169,6 +171,7 @@ export const SUPPORTS_FEATURE_TYPES: Record<UiFeatureType, SupportsFeature> = {
   "target-humidity": supportsTargetHumidityCardFeature,
   "target-temperature": supportsTargetTemperatureCardFeature,
   "temperature-forecast": supportsTemperatureForecastCardFeature,
+  "time-set": supportsTimeSetCardFeature,
   "timer-actions": supportsTimerActionsCardFeature,
   "timer-presets": supportsTimerPresetsCardFeature,
   "timer-progress": supportsTimerProgressCardFeature,
