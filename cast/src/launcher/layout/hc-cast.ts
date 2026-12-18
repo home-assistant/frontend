@@ -164,6 +164,8 @@ class HcCast extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
 
+    // Cast can connect to any Core, and Core before 0.107 has only the single
+    // legacy dashboard config
     const llColl = atLeastVersion(this.connection.haVersion, 0, 107)
       ? getLovelaceCollection(this.connection)
       : getLegacyLovelaceCollection(this.connection);
