@@ -1,7 +1,7 @@
 {
   "name": "@home-assistant/frontend-sdk",
   "version": "0.1.0-alpha.0",
-  "description": "Helpers for building Home Assistant custom cards, badges, features and panels",
+  "description": "An easy, standard way to build stable custom cards, badges, features and panels for Home Assistant",
   "keywords": [
     "home-assistant",
     "custom-cards",
