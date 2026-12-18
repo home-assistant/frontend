@@ -38,6 +38,17 @@ const getSchemaTabs = (
   return [{ name: "config", schema: schema.schema }];
 };
 
+export const normalizeConfigEditorConfig = (
+  editor: LovelaceConfigEditor,
+  config: LovelaceCardConfig,
+  hass: HomeAssistant
+): LovelaceCardConfig => {
+  if (!editor.normalizeConfig) {
+    return config;
+  }
+  return editor.normalizeConfig(config, hass);
+};
+
 export const getConfigEditorData = (
   editor: LovelaceConfigEditor,
   config: LovelaceCardConfig
@@ -127,14 +138,11 @@ export class HuiConfigEditor extends LitElement implements LovelaceCardEditor {
   }
 
   private _renderForm(schema: readonly HaFormSchema[]) {
-    if (!this.hass || !this._config || !this._localize) {
+    if (!this.hass || !this.content || !this._localize) {
       return nothing;
     }
 
-    const editor = this.editor;
-    const data = editor
-      ? getConfigEditorData(editor, this._config)
-      : this._config;
+    const data = this.content.data;
     const translations = this._translations(
       this._localize,
       this.elementType,
@@ -154,13 +162,22 @@ export class HuiConfigEditor extends LitElement implements LovelaceCardEditor {
     `;
   }
 
+  private _dataToConfig(data: LovelaceCardConfig): LovelaceCardConfig {
+    const editor = this.editor;
+    if (!editor) {
+      return data;
+    }
+    const config = editor.dataToConfig ? editor.dataToConfig(data) : data;
+    if (!this.hass) {
+      return config;
+    }
+    return normalizeConfigEditorConfig(editor, config, this.hass);
+  }
+
   private _valueChanged(ev: ValueChangedEvent<LovelaceCardConfig>): void {
     ev.stopPropagation();
-    const editor = this.editor;
-    const config = editor?.dataToConfig
-      ? editor.dataToConfig(ev.detail.value)
-      : ev.detail.value;
-    const keyOrder = editor?.configKeyOrder;
+    const config = this._dataToConfig(ev.detail.value);
+    const keyOrder = this.editor?.configKeyOrder;
 
     if (!keyOrder) {
       fireEvent(this, "config-changed", { config });

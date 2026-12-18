@@ -9,6 +9,8 @@ import { computeDomain } from "../common/entity/compute_domain";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/compute_entity_name_display";
 import { computeStateDisplayFromEntityAttributes } from "../common/entity/compute_state_display";
 import { computeStateNameFromEntityAttributes } from "../common/entity/compute_state_name";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import { getEntityState } from "../common/entity/entity_state_lookup";
 import type { FormatEntityNameFunc } from "../common/translations/entity-state";
 import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant } from "../types";
@@ -99,14 +101,15 @@ export interface HistoryStreamMessage {
 }
 
 export const entityIdHistoryNeedsAttributes = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entityId: string
 ) =>
-  !states[entityId] || NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
+  !getEntityState(states, entityId) ||
+  NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
 
 export const fetchDateWS = (
   callWS: HomeAssistant["callWS"],
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   startTime: Date,
   endTime: Date,
   entityIds: string[],
@@ -271,7 +274,7 @@ export class HistoryStream {
 
 export const subscribeHistoryStatesTimeWindow = (
   connection: HomeAssistant["connection"],
-  getStates: () => HomeAssistant["states"],
+  getStates: () => EntityStatesLookup,
   callbackFunction: (data: HistoryStates) => void,
   hoursToShow: number,
   entityIds: string[],

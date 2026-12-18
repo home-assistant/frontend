@@ -29,6 +29,8 @@ import { calcDateRange } from "../common/datetime/calc_date_range";
 import { computeAreaName } from "../common/entity/compute_area_name";
 import { getEntityAreaId } from "../common/entity/context/get_entity_context";
 import type { EntityNameItem } from "../common/entity/entity_name_config";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import { getEntityState } from "../common/entity/entity_state_lookup";
 import { formatNumberWithUnit } from "../common/number/format_number";
 import { normalizeValueBySIPrefix } from "../common/number/normalize-by-si-prefix";
 import { groupBy } from "../common/util/group-by";
@@ -667,7 +669,7 @@ const ENERGY_DEVICE_ENTITY_NAME = [
  * `computeAmbiguousEnergyDevices`.
  */
 export const computeEnergyLabel = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   statisticId: string,
   statisticsMetaData?: StatisticsMetaData,
@@ -678,7 +680,7 @@ export const computeEnergyLabel = (
     return customName;
   }
 
-  const entity = states[statisticId];
+  const entity = getEntityState(states, statisticId);
   const deviceName =
     entity &&
     formatEntityName(
@@ -702,7 +704,7 @@ export const computeEnergyLabel = (
  * batteries configured with totals are labelled by each statistic instead.
  */
 export const getBatteryName = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   source: BatterySourceTypeEnergyPreference,
   statsMetadata?: Record<string, StatisticsMetaData>
@@ -742,7 +744,7 @@ export const computeEnergyStatisticArea = (
  * those would not tell them apart, unless a custom name takes the same label.
  */
 export const computeAmbiguousEnergyDevices = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   devices: Partial<DeviceConsumptionEnergyPreference>[],
   statisticKey: "stat_consumption" | "stat_rate" = "stat_consumption"
@@ -755,7 +757,7 @@ export const computeAmbiguousEnergyDevices = (
     if (!statisticId) {
       continue;
     }
-    const entity = states[statisticId];
+    const entity = getEntityState(states, statisticId);
     // A name set by the user is the label, so it counts towards a collision,
     // but it is never the one that gives way. Statistics named after their
     // entity or their metadata are distinct enough already.
@@ -781,7 +783,10 @@ export const computeAmbiguousEnergyDevices = (
       const unnamed = [...statisticIds].filter((id) => !named.has(id));
       const entityLabels = new Set(
         unnamed.map((statisticId) =>
-          formatEntityName(states[statisticId], ENERGY_DEVICE_ENTITY_NAME)
+          formatEntityName(
+            getEntityState(states, statisticId)!,
+            ENERGY_DEVICE_ENTITY_NAME
+          )
         )
       );
       if (unnamed.length < statisticIds.size || entityLabels.size > 1) {
@@ -801,7 +806,7 @@ export const computeAmbiguousEnergyDevices = (
  * without the requested statistic are left out.
  */
 export const computeEnergyDeviceLabels = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   devices: DeviceConsumptionEnergyPreference[],
   statsMetadata?: Record<string, StatisticsMetaData>,
@@ -1489,7 +1494,7 @@ export const getNextEnergyPeriodStart = (
 export interface EnergyCollectionOptions {
   callWS: HomeAssistant["callWS"];
   entities: HomeAssistant["entities"];
-  states: HomeAssistant["states"];
+  states: EntityStatesLookup;
   locale: HomeAssistant["locale"];
   config: HomeAssistant["config"];
   // Picks the default collection when `key` is not set.
@@ -1862,7 +1867,7 @@ export const getResourceUnitClass = (
  */
 export const getResourceUnit = (
   resource: EnergyResourceType,
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   config: HomeAssistant["config"],
   prefs: EnergyPreferences,
   statisticsMetaData: Record<string, StatisticsMetaData> = {}
@@ -2564,7 +2569,7 @@ export const getFlowRateFromState = (
 export const computeTotalFlowRate = (
   resource: MeteredResourceType,
   prefs: EnergyPreferences,
-  states: HomeAssistant["states"]
+  states: EntityStatesLookup
 ): { value: number; unit: string } => {
   let targetUnit: string | undefined;
   let totalFlow = 0;
@@ -2574,7 +2579,7 @@ export const computeTotalFlowRate = (
       return;
     }
 
-    const stateObj = states[source.stat_rate];
+    const stateObj = getEntityState(states, source.stat_rate);
     if (!stateObj) {
       return;
     }
@@ -2644,10 +2649,10 @@ export const formatFlowRateShort = (
 export const getFlowRateUnit = (
   resource: EnergyResourceType,
   prefs: EnergyPreferences,
-  states: HomeAssistant["states"]
+  states: EntityStatesLookup
 ): string | undefined => {
   for (const id of getResourceRateStatIds(prefs, resource)) {
-    const unit = states[id]?.attributes.unit_of_measurement;
+    const unit = getEntityState(states, id)?.attributes.unit_of_measurement;
     if (unit) {
       return unit;
     }
@@ -2670,7 +2675,7 @@ export const getFlowRateInUnit = (
  * @returns Power value in W (watts), or undefined if entity not found or invalid
  */
 export const getPowerFromState = (
-  stateObj: HassEntityState
+  stateObj: HassEntityState | undefined
 ): number | undefined => {
   if (!stateObj) {
     return undefined;

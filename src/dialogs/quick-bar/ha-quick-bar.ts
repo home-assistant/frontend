@@ -948,16 +948,16 @@ export class QuickBar extends LitElement {
           --dialog-surface-margin-top: var(--ha-space-10);
           --ha-dialog-min-height: 620px;
           --ha-bottom-sheet-height: calc(
-            100vh - max(var(--safe-area-inset-top), 48px)
-          );
-          --ha-bottom-sheet-height: calc(
-            100dvh - max(var(--safe-area-inset-top), 48px)
-          );
-          --ha-bottom-sheet-max-height: calc(
-            100vh - max(var(--safe-area-inset-top), 48px)
+            var(--ha-dynamic-viewport-height) - max(
+                var(--safe-area-inset-top),
+                48px
+              )
           );
           --ha-bottom-sheet-max-height: calc(
-            100dvh - max(var(--safe-area-inset-top), 48px)
+            var(--ha-dynamic-viewport-height) - max(
+                var(--safe-area-inset-top),
+                48px
+              )
           );
           --dialog-content-padding: 0;
           --safe-area-inset-bottom: 0px;

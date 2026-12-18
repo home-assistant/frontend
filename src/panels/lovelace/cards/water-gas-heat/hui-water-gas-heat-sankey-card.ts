@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -7,11 +7,12 @@ import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import {
   configContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type { MeteredResourceType, EnergyData } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
@@ -96,9 +97,9 @@ abstract class HuiWaterGasHeatSankeyCard
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  // Not @state: labels refresh with _data, not per state.
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   constructor() {
     super();
@@ -251,7 +252,7 @@ abstract class HuiWaterGasHeatSankeyCard
         label:
           source.name ||
           getStatisticLabel(
-            this._states,
+            this._hub.states,
             this._formatEntityName,
             source.stat_energy_from,
             data.statsMetadata[source.stat_energy_from]
@@ -269,7 +270,7 @@ abstract class HuiWaterGasHeatSankeyCard
     });
 
     const deviceLabels = computeEnergyDeviceLabels(
-      this._states,
+      this._hub.states,
       this._formatEntityName,
       prefDevices,
       data.statsMetadata
@@ -278,7 +279,7 @@ abstract class HuiWaterGasHeatSankeyCard
     const deviceLabel = (statConsumption: string) =>
       deviceLabels[statConsumption] ||
       getStatisticLabel(
-        this._states,
+        this._hub.states,
         this._formatEntityName,
         statConsumption,
         data.statsMetadata[statConsumption]

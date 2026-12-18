@@ -16,6 +16,7 @@ import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { resolveTimeZone } from "../../../../common/datetime/resolve-time-zone";
 import { consume } from "../../../../common/decorators/consume";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import {
@@ -555,7 +556,14 @@ export class HaCardConditionEditor extends LitElement {
                       this._hassConfig,
                       this._states,
                       this._entities,
-                      this._formatters
+                      this._formatters,
+                      // Use the display time zone so the times show unconverted
+                      {
+                        timeConditionTimeZone: resolveTimeZone(
+                          this._i18n.locale.time_zone,
+                          this._hassConfig.time_zone
+                        ),
+                      }
                     )
                   )
                 : this._i18n.localize(

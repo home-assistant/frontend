@@ -1,9 +1,13 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import {
@@ -11,7 +15,6 @@ import {
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
 import type {
@@ -125,44 +128,41 @@ class HuiPowerSankeyCard
   @state() private _data?: EnergyData;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiPowerSankeyCard, states) {
-      const tracked: HassEntityStates = {};
-      const prefs = this._data?.prefs;
-      if (states && prefs) {
-        [
-          ...prefs.sources.flatMap((source) => {
-            if (source.resource === "gas" || source.resource === "water") {
-              return [];
-            }
-            if (isBatterySource(source)) {
-              const rates = getBatteryFlowPowerIds(source);
-              if (rates) {
-                return [
-                  ...Object.values(rates),
-                  // Names a battery that has no name of its own
-                  source.name ? undefined : getBatteryPrimaryStat(source),
-                ];
-              }
-            }
-            return [source.stat_rate];
-          }),
-          ...getResourceDevices(prefs, "electricity").map(
-            (device) => device.stat_rate
-          ),
-        ].forEach((entityId) => {
-          if (entityId && states[entityId]) {
-            tracked[entityId] = states[entityId];
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _trackedStates?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): (string | null | undefined)[] {
+    const prefs = this._data?.prefs;
+    if (!prefs) {
+      return [];
+    }
+    return [
+      ...prefs.sources.flatMap((source) => {
+        if (source.resource !== "electricity") {
+          return [];
+        }
+        if (isBatterySource(source)) {
+          const rates = getBatteryFlowPowerIds(source);
+          if (rates) {
+            return [
+              ...Object.values(rates),
+              // Names a battery that has no name of its own
+              source.name ? undefined : getBatteryPrimaryStat(source),
+            ];
           }
-        });
-      }
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data"],
-  })
-  private _states: HassEntityStates = {};
+        }
+        return [source.stat_rate];
+      }),
+      ...getResourceDevices(prefs, "electricity").map(
+        (device) => device.stat_rate
+      ),
+    ];
+  }
+
+  private get _states(): HassEntityStates {
+    return this._trackedStates ?? {};
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

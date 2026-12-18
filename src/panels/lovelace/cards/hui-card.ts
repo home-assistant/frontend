@@ -6,6 +6,8 @@ import "../../../components/ha-svg-icon";
 import "../../../components/skeleton/ha-skeleton-overlay";
 import { skeletonKey } from "../../../components/skeleton/skeleton-sizes";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import { migrateLayoutToGridOptions } from "../common/compute-card-grid-size";
@@ -52,7 +54,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       return;
     }
     try {
-      this._element.hass = hass;
+      this._element.hass = this._legacyHassStates.apply(hass);
     } catch (e: any) {
       // eslint-disable-next-line no-console
       console.error(this.config?.type, e);
@@ -64,6 +66,26 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
   }
 
   private _elementConfig?: LovelaceCardConfig;
+
+  private _loadingElement = false;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._loadingElement || !this._element) {
+        return;
+      }
+      try {
+        this._element.hass = hass;
+      } catch (e: any) {
+        // eslint-disable-next-line no-console
+        console.error(this.config?.type, e);
+        this._loadElement({ type: "error" });
+        return;
+      }
+      this._updateVisibility();
+    },
+  });
 
   public load() {
     if (!this.config) {
@@ -125,11 +147,6 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       return options || {};
     }
     if (this._element.getLayoutOptions) {
-      // Disabled for now to avoid spamming the console, need to be re-enabled when hui-card performance are fixed
-
-      // console.warn(
-      //   `This card (${this.config?.type}) is using "getLayoutOptions" and it is deprecated, contact the developer to suggest to use "getGridOptions" instead`
-      // );
       const options = migrateLayoutToGridOptions(
         this._element.getLayoutOptions()
       );
@@ -169,87 +186,93 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
   }
 
   private _loadElement(config: LovelaceCardConfig) {
+    this._loadingElement = true;
     try {
-      this._element = tryCreateCardElement(config);
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : undefined;
-      const errorConfig: ErrorCardConfig = {
-        type: "error",
-        message: errorMessage,
-      };
-      if (err instanceof LovelaceConfigError) {
-        errorConfig.message_translation_key = err.translationKey;
-      }
-      this._element = createErrorCardElement(errorConfig);
-    }
-    this._elementConfig = config;
-    if (this.hass) {
-      this._element.hass = this.hass;
-    }
-    this._element.layout = this.layout;
-    this._element.preview = this.preview;
-    // For backwards compatibility
-    (this._element as any).editMode = this.preview;
-    // Update element when the visibility of the card changes (e.g. conditional card or filter card)
-    this._element.addEventListener("card-visibility-changed", (ev: Event) => {
-      ev.stopPropagation();
-      this._updateVisibility();
-    });
-    this._element.addEventListener(
-      "ll-upgrade",
-      (ev: Event) => {
-        ev.stopPropagation();
-        if (this.hass) {
-          this._element!.hass = this.hass;
+      try {
+        this._element = tryCreateCardElement(config);
+      } catch (err: unknown) {
+        const errorMessage = err instanceof Error ? err.message : undefined;
+        const errorConfig: ErrorCardConfig = {
+          type: "error",
+          message: errorMessage,
+        };
+        if (err instanceof LovelaceConfigError) {
+          errorConfig.message_translation_key = err.translationKey;
         }
-        fireEvent(this, "card-updated");
-      },
-      { once: true }
-    );
-    this._element.addEventListener(
-      "ll-rebuild",
-      (ev: Event) => {
-        ev.stopPropagation();
-        this._loadElement(config);
-        fireEvent(this, "card-updated");
-      },
-      { once: true }
-    );
-    while (this.lastChild) {
-      this.removeChild(this.lastChild);
-    }
-
-    // Initialize visibility conditions before attaching the child so a hidden
-    // card is never appended while detached and then removed on connect.
-    this._syncConditionContext();
-    this.setupConditionalListeners();
-
-    this._overlay.replaceChildren();
-    this._setSkeletonKeys(config);
-    this.appendChild(this._overlay);
-
-    // A card whose code is still loading has nothing to show yet, so its
-    // wave holds the height it had last time, the height of the last card of
-    // its type, or a typical height for its type, and at least a row
-    const element = this._element;
-    const pending = lovelaceElementPending(element);
-    this._overlay.loading = pending !== undefined;
-    this._overlay.estimating = pending !== undefined;
-    this._overlay.estimatedHeight = pending
-      ? estimatedCardHeight(config.type)
-      : undefined;
-    this._overlay.style.minHeight = pending
-      ? "var(--row-height, var(--ha-section-grid-row-height, 56px))"
-      : "";
-
-    pending?.then(() => {
-      if (this._element === element) {
-        this._overlay.loading = false;
-        this._overlay.estimating = false;
-        this._overlay.estimatedHeight = undefined;
-        this._overlay.style.minHeight = "";
+        this._element = createErrorCardElement(errorConfig);
       }
-    });
+      this._elementConfig = config;
+      this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
+      if (this.hass) {
+        this._element.hass = this._legacyHassStates.apply(this.hass);
+      }
+      this._element.layout = this.layout;
+      this._element.preview = this.preview;
+      // For backwards compatibility
+      (this._element as any).editMode = this.preview;
+      // Update element when the visibility of the card changes (e.g. conditional card or filter card)
+      this._element.addEventListener("card-visibility-changed", (ev: Event) => {
+        ev.stopPropagation();
+        this._updateVisibility();
+      });
+      this._element.addEventListener(
+        "ll-upgrade",
+        (ev: Event) => {
+          ev.stopPropagation();
+          if (this.hass) {
+            this._element!.hass = this._legacyHassStates.apply(this.hass);
+          }
+          fireEvent(this, "card-updated");
+        },
+        { once: true }
+      );
+      this._element.addEventListener(
+        "ll-rebuild",
+        (ev: Event) => {
+          ev.stopPropagation();
+          this._loadElement(config);
+          fireEvent(this, "card-updated");
+        },
+        { once: true }
+      );
+      while (this.lastChild) {
+        this.removeChild(this.lastChild);
+      }
+
+      // Initialize visibility conditions before attaching the child so a hidden
+      // card is never appended while detached and then removed on connect.
+      this._syncConditionContext();
+      this.setupConditionalListeners();
+
+      this._overlay.replaceChildren();
+      this._setSkeletonKeys(config);
+      this.appendChild(this._overlay);
+
+      // A card whose code is still loading has nothing to show yet, so its
+      // wave holds the height it had last time, the height of the last card of
+      // its type, or a typical height for its type, and at least a row
+      const element = this._element;
+      const pending = lovelaceElementPending(element);
+      this._overlay.loading = pending !== undefined;
+      this._overlay.estimating = pending !== undefined;
+      this._overlay.estimatedHeight = pending
+        ? estimatedCardHeight(config.type)
+        : undefined;
+      this._overlay.style.minHeight = pending
+        ? "var(--row-height, var(--ha-section-grid-row-height, 56px))"
+        : "";
+
+      pending?.then(() => {
+        if (this._element === element) {
+          this._overlay.loading = false;
+          this._overlay.estimating = false;
+          this._overlay.estimatedHeight = undefined;
+          this._overlay.style.minHeight = "";
+        }
+      });
+    } finally {
+      this._loadingElement = false;
+    }
 
     this._updateVisibility();
   }

@@ -7,6 +7,7 @@
 import { expect, test } from "@playwright/test";
 import { load } from "js-yaml";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   appSidebar,
   appSidebarConfig,
@@ -520,6 +521,24 @@ test.describe("Lovelace dashboard", () => {
     await expect(
       page.locator("[data-testid='edit-mode-button'], ha-menu-button")
     ).toBeAttached({ timeout: QUICK_TIMEOUT });
+  });
+
+  test("can return to the previous tab after navigating to a hidden view", async ({
+    page,
+  }) => {
+    // The app's registry polyfill passes numeric attributes to Lit without stringifying them.
+    await page.addInitScript({
+      path: fileURLToPath(
+        import.meta.resolve("@webcomponents/scoped-custom-element-registry")
+      ),
+    });
+    await goToPanel(page, "/?scenario=hidden-view#/lovelace/home");
+    await page.getByText("Open cameras").click();
+    await expect(
+      page.getByRole("tab", { name: "Cameras", selected: true })
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Home" }).click();
+    await expect(page).toHaveURL(/#\/lovelace\/home$/);
   });
 
   test("going back after leaving edit mode does not enter it again", async ({

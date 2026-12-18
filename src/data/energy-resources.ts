@@ -5,7 +5,9 @@ import {
   mdiRadiator,
   mdiWater,
 } from "@mdi/js";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import { getEntityState } from "../common/entity/entity_state_lookup";
 import type { HomeAssistant } from "../types";
 import type {
   DeviceConsumptionEnergyPreference,
@@ -30,7 +32,7 @@ export type EnergyRateUnitClass = "power" | "volume_flow_rate";
 export interface EnergyExtraDataContext {
   callWS: HomeAssistant["callWS"];
   entities: HomeAssistant["entities"];
-  states: HassEntities;
+  states: EntityStatesLookup;
   prefs: EnergyPreferences;
   info: EnergyInfo;
   period: "5minute" | "hour" | "day" | "month";
@@ -103,14 +105,14 @@ const electricityStatIds = (source: EnergySource): string[] => {
 
 const findCo2SignalEntity = (
   entities: HomeAssistant["entities"],
-  states: HassEntities
+  states: EntityStatesLookup
 ): string | undefined => {
   for (const entity of Object.values(entities)) {
     if (entity.platform !== "co2signal") {
       continue;
     }
     // The integration offers 2 entities. We want the % one.
-    const co2State = states[entity.entity_id];
+    const co2State = getEntityState(states, entity.entity_id);
     if (co2State?.attributes.unit_of_measurement === "%") {
       return co2State.entity_id;
     }

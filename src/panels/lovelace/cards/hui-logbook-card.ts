@@ -2,6 +2,7 @@ import type { ContextType } from "@lit/context";
 import { startOfYesterday } from "date-fns";
 import type {
   Connection,
+  HassEntityStates,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
@@ -25,8 +26,8 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
 import {
@@ -35,6 +36,7 @@ import {
 } from "../../../data/device/device_registry";
 import { resolveEntityIDs } from "../../../data/selector";
 import type { Themes } from "../../../data/ws-themes";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
 import type { HomeAssistant, HomeAssistantRegistries } from "../../../types";
 import "../../logbook/ha-logbook";
 import type { HaLogbook } from "../../logbook/ha-logbook";
@@ -51,6 +53,8 @@ import type {
 import type { LogbookCardConfig } from "./types";
 
 export const DEFAULT_HOURS_TO_SHOW = 24;
+
+const EMPTY_STATES: HassEntityStates = {};
 
 @customElement("hui-logbook-card")
 export class HuiLogbookCard extends LitElement implements LovelaceCard {
@@ -97,8 +101,8 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: ContextType<typeof statesContext>;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -303,7 +307,7 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
       areas: HomeAssistant["areas"]
     ): string[] =>
       resolveEntityIDs(
-        this._states,
+        this._hub?.states ?? EMPTY_STATES,
         targetPickerValue,
         entities,
         devices,

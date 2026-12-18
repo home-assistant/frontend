@@ -1,16 +1,13 @@
 import { mdiHomeLightningBolt } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
-import {
-  internationalizationContext,
-  statesContext,
-} from "../../../../data/context";
+import { internationalizationContext } from "../../../../data/context";
 import type { EnergyData, EnergyPreferences } from "../../../../data/energy";
 import {
   getPowerFromState,
@@ -27,25 +24,17 @@ import type { PowerTotalBadgeConfig } from "../types";
 @customElement("hui-power-total-badge")
 export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiPowerTotalBadge, states) {
-      const tracked: HassEntityStates = {};
-      this._data?.prefs.sources.forEach((source) => {
-        if (
-          source.resource === "electricity" &&
-          source.stat_rate &&
-          states?.[source.stat_rate]
-        ) {
-          tracked[source.stat_rate] = states[source.stat_rate];
-        }
-      });
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data"],
-  })
-  private _states: HassEntityStates = {};
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _states?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): string[] | undefined {
+    return this._data?.prefs.sources.flatMap((source) =>
+      source.resource === "electricity" && source.stat_rate
+        ? [source.stat_rate]
+        : []
+    );
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -70,7 +59,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   }
 
   private _getCurrentPower(entityId: string): number {
-    return getPowerFromState(this._states[entityId]) ?? 0;
+    return getPowerFromState(this._states?.[entityId]) ?? 0;
   }
 
   private _computeTotalPower(prefs: EnergyPreferences): number {
@@ -78,7 +67,7 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
       (source) => isHomeSource(source) && source.stat_rate
     );
     if (homeSource?.type === "home" && homeSource.stat_rate) {
-      const home = getPowerFromState(this._states[homeSource.stat_rate]);
+      const home = getPowerFromState(this._states?.[homeSource.stat_rate]);
       if (home !== undefined) {
         return Math.max(0, home);
       }

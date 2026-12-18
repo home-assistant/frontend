@@ -1,9 +1,5 @@
 import type { ContextType } from "@lit/context";
-import type {
-  HassConfig,
-  HassEntityState,
-  HassEntityStates,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { mdiStateMachine } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -23,17 +19,18 @@ import {
   brandsAccessTokenContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
   servicesContext,
-  statesContext,
   uiContext,
 } from "../../data/context";
 import type { LogbookEntry } from "../../data/logbook";
 import { createHistoricState, localizeTriggerSource } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { haStyle } from "../../resources/styles";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type { HomeAssistant } from "../../types";
 import type { LogbookChain } from "./logbook-chain-resolver";
 import type { LogbookCause, LogbookGlyph } from "./logbook-entry-model";
@@ -67,9 +64,9 @@ class HaLogbookChain extends LitElement {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: ContextType<typeof formattersContext>;
 
-  @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Not reactive: the chain describes a past event.
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -148,7 +145,7 @@ class HaLogbookChain extends LitElement {
 
   // A div rather than a button: a run row nests the trace link inside it.
   private _renderRow(entityId: string | undefined, content: TemplateResult) {
-    if (!entityId || !(entityId in this._states)) {
+    if (!entityId || !this._hub.states.has(entityId)) {
       return html`<div class="chain-row">${content}</div>`;
     }
     return html`
@@ -220,7 +217,7 @@ class HaLogbookChain extends LitElement {
       ? (triggerRow?.state ?? originRow.context_state)
       : undefined;
     const stateObj = origin.entityId
-      ? this._states[origin.entityId]
+      ? this._hub.get(origin.entityId)
       : undefined;
     const triggerValue = triggerState
       ? stateObj
@@ -230,7 +227,7 @@ class HaLogbookChain extends LitElement {
     const secondary = isState
       ? origin.entityId
         ? entityDisplay(
-            this._states[origin.entityId],
+            this._hub.get(origin.entityId),
             this._registries,
             this._isRTL()
           ).secondary
@@ -315,7 +312,7 @@ class HaLogbookChain extends LitElement {
 
   private _computeItem(row: LogbookEntry) {
     return computeLogbookItem(
-      this._states,
+      this._hub.states,
       this._registries,
       this._i18n.localize,
       this._formatters,
@@ -370,7 +367,7 @@ class HaLogbookChain extends LitElement {
 
   private _renderEffectNode(row: LogbookEntry) {
     const item = this._computeItem(row);
-    const stateObj = row.entity_id ? this._states[row.entity_id] : undefined;
+    const stateObj = row.entity_id ? this._hub.get(row.entity_id) : undefined;
     const historicStateObj = stateObj
       ? createHistoricState(stateObj, row.state)
       : undefined;
