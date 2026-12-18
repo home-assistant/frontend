@@ -56,7 +56,13 @@ export const serviceActionToPerformAction = (
   };
 };
 
-const TARGET_KEYS = ["entity_id", "device_id", "area_id"] as const;
+const TARGET_KEYS = [
+  "entity_id",
+  "device_id",
+  "area_id",
+  "floor_id",
+  "label_id",
+] as const;
 
 /** Also reads the IDs that older configs have in `data`. */
 export const getServiceActionTarget = (

@@ -76,9 +76,20 @@ describe("perform action config", () => {
       getServiceActionTarget({
         action: "light.turn_on",
         target: { area_id: "kitchen" },
-        data: { entity_id: "light.kitchen", area_id: "hall", brightness: 1 },
+        data: {
+          entity_id: "light.kitchen",
+          area_id: "hall",
+          floor_id: "ground",
+          label_id: "evening",
+          brightness: 1,
+        },
       })
-    ).toEqual({ area_id: "kitchen", entity_id: "light.kitchen" });
+    ).toEqual({
+      area_id: "kitchen",
+      entity_id: "light.kitchen",
+      floor_id: "ground",
+      label_id: "evening",
+    });
   });
 
   it("only pastes actions that perform a service", () => {
