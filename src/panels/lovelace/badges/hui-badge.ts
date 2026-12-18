@@ -34,6 +34,7 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
 
   private _hass?: HomeAssistant;
 
+  @property({ attribute: false, noAccessor: true })
   public get hass(): HomeAssistant | undefined {
     return this._hass;
   }

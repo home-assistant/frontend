@@ -21,6 +21,7 @@ export class HuiConditionalBase extends ConditionalListenerMixin<
 >(ReactiveElement) {
   private _hass?: HomeAssistant;
 
+  @property({ attribute: false, noAccessor: true })
   public get hass(): HomeAssistant | undefined {
     return this._hass;
   }

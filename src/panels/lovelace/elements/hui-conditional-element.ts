@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import {
   hasCustomType,
   isCustomType,
@@ -29,6 +29,7 @@ class HuiConditionalElement
 
   private _hass?: HomeAssistant;
 
+  @property({ attribute: false, noAccessor: true })
   public get hass(): HomeAssistant | undefined {
     return this._hass;
   }
