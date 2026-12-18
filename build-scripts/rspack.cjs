@@ -328,9 +328,10 @@ const createRspackConfig = ({
         // Only include the JS of entrypoints
         filter: (file) => file.isInitial && !file.name.endsWith(".map"),
       }),
-      // Babel can miscompile Lit's pre-minified runtime when downleveling to
-      // ES5. Compile lit-html from its development sources for legacy builds,
-      // then let the normal production minifier handle the final bundle.
+      // Babel can miscompile Lit's pre-minified runtime when lowering it for
+      // the legacy targets. Compile lit-html from its development sources for
+      // legacy builds, then let the normal production minifier handle the
+      // final bundle.
       !latestBuild &&
         new rspack.NormalModuleReplacementPlugin(
           /^(?:lit-html(?:\/.*)?|\.{1,2}\/.*\.js)$/,
@@ -427,7 +428,7 @@ const createRspackConfig = ({
       // core-js ships a Node-only helper that evaluates
       // `Function('return require("...")')()` when its runtime environment
       // detection mis-classifies the page as Node. That produces a
-      // ReferenceError on browsers (observed on Safari 14). Since browser
+      // ReferenceError in any browser. Since browser
       // bundles never need to access Node built-in modules, replace it with
       // a CommonJS no-op stub matching the helper's API (returns undefined).
       new rspack.NormalModuleReplacementPlugin(
@@ -457,8 +458,9 @@ const createRspackConfig = ({
     resolve: {
       extensions: [".ts", ".js", ".json"],
       alias: {
-        // @formatjs/bigdecimal uses BigInt (Safari 14, Chrome 67), which
-        // breaks the NumberFormat and PluralRules polyfills
+        // @formatjs/bigdecimal uses BigInt, which browsers below the [legacy]
+        // floor lack when they continue past the unsupported browser page.
+        // Without it the NumberFormat and PluralRules polyfills break.
         ...(!latestBuild && {
           "@formatjs/bigdecimal$": path.join(
             paths.root_dir,

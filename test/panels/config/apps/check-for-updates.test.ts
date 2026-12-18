@@ -3,7 +3,8 @@ import type { HassioAddonInfo } from "../../../../src/data/hassio/addon";
 import { showAlertDialog } from "../../../../src/dialogs/generic/show-dialog-box";
 import type { ShowToastParams } from "../../../../src/managers/notification-manager";
 import { checkForAppUpdates } from "../../../../src/panels/config/apps/common/check-for-updates";
-import type { HomeAssistant } from "../../../../src/types";
+import type { LocalizeFunc } from "../../../../src/common/translations/localize";
+import type { CallWS } from "../../../../src/types";
 
 vi.mock("../../../../src/dialogs/generic/show-dialog-box", () => ({
   showAlertDialog: vi.fn(),
@@ -12,7 +13,7 @@ vi.mock("../../../../src/dialogs/generic/show-dialog-box", () => ({
 const app = (slug: string, updateAvailable: boolean) =>
   ({ slug, update_available: updateAvailable }) as HassioAddonInfo;
 
-const mockHass = (
+const mockApi = (
   addons: HassioAddonInfo[],
   failingEndpoint?: "/store/reload" | "/addons"
 ) => {
@@ -22,12 +23,9 @@ const mockHass = (
     }
     return endpoint === "/addons" ? { addons } : {};
   });
-  const hass = {
-    callWS,
-    localize: (key: string, args?: Record<string, unknown>) =>
-      args ? `${key} ${JSON.stringify(args)}` : key,
-  } as unknown as HomeAssistant;
-  return { hass, callWS };
+  const localize = ((key: string, args?: Record<string, unknown>) =>
+    args ? `${key} ${JSON.stringify(args)}` : key) as LocalizeFunc;
+  return { callWS: callWS as unknown as CallWS, localize };
 };
 
 const element = () => {
@@ -48,8 +46,8 @@ describe("checkForAppUpdates", () => {
   // Supervisor only answers once every repository is pulled, which can take
   // longer than the default timeout of the websocket proxy.
   it("reloads the store without a timeout", async () => {
-    const { hass, callWS } = mockHass([]);
-    await checkForAppUpdates(element().el, hass);
+    const { callWS, localize } = mockApi([]);
+    await checkForAppUpdates(element().el, callWS, localize);
     expect(callWS).toHaveBeenCalledWith({
       type: "supervisor/api",
       endpoint: "/store/reload",
@@ -74,10 +72,12 @@ describe("checkForAppUpdates", () => {
   ])(
     "replaces the checking toast with $result and returns the apps",
     async ({ addons, result }) => {
-      const { hass } = mockHass(addons);
+      const { callWS, localize } = mockApi(addons);
       const { el, toasts } = element();
 
-      expect(await checkForAppUpdates(el, hass)).toEqual({ addons });
+      expect(await checkForAppUpdates(el, callWS, localize)).toEqual({
+        addons,
+      });
 
       expect(toasts).toEqual([
         {
@@ -93,10 +93,10 @@ describe("checkForAppUpdates", () => {
   it.each(["/store/reload", "/addons"] as const)(
     "closes the toast, shows the error and returns nothing when %s fails",
     async (failingEndpoint) => {
-      const { hass } = mockHass([app("ssh", true)], failingEndpoint);
+      const { callWS, localize } = mockApi([app("ssh", true)], failingEndpoint);
       const { el, toasts } = element();
 
-      expect(await checkForAppUpdates(el, hass)).toBeUndefined();
+      expect(await checkForAppUpdates(el, callWS, localize)).toBeUndefined();
 
       expect(toasts).toEqual([
         {

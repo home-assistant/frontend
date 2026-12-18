@@ -323,7 +323,7 @@ export const closeDialog = async (
   }
   const dialogElement = await LOADED[dialogTag].element;
   if (dialogElement && dialogElement.closeDialog) {
-    return dialogElement.closeDialog(historyState) !== false;
+    return (await dialogElement.closeDialog(historyState)) !== false;
   }
   return true;
 };

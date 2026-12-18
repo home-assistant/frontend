@@ -128,14 +128,14 @@ interface ComputeCardsOptions {
 }
 
 export const computeCards = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistant["formatEntityName"],
   entityIds: string[],
   entityCardOptions: Partial<EntitiesCardConfig>,
   options: ComputeCardsOptions = {}
 ): LovelaceCardConfig[] => {
   const { renderFooterEntities = true, entityName } = options;
   const cards: LovelaceCardConfig[] = [];
-  const states = hass.states;
   // For entity card
   const entitiesConf: (string | EntityConfig)[] = [];
 
@@ -243,17 +243,17 @@ export const computeCards = (
     return stringCompare(
       typeof a === "string"
         ? states[a]
-          ? hass.formatEntityName(states[a])
+          ? formatEntityName(states[a])
           : ""
         : states[a.entity]
-          ? hass.formatEntityName(states[a.entity], a.name)
+          ? formatEntityName(states[a.entity], a.name)
           : "",
       typeof b === "string"
         ? states[b]
-          ? hass.formatEntityName(states[b])
+          ? formatEntityName(states[b])
           : ""
         : states[b.entity]
-          ? hass.formatEntityName(states[b.entity], b.name)
+          ? formatEntityName(states[b.entity], b.name)
           : ""
     );
   });
@@ -261,10 +261,16 @@ export const computeCards = (
   // If we ended up with footer entities but no normal entities,
   // render the footer entities as normal entities.
   if (entitiesConf.length === 0 && footerEntities.length > 0) {
-    return computeCards(hass, entityIds, entityCardOptions, {
-      ...options,
-      renderFooterEntities: false,
-    });
+    return computeCards(
+      states,
+      formatEntityName,
+      entityIds,
+      entityCardOptions,
+      {
+        ...options,
+        renderFooterEntities: false,
+      }
+    );
   }
 
   if (entitiesConf.length > 0 || footerEntities.length > 0) {
@@ -434,7 +440,8 @@ export const generateViewConfig = (
     .forEach((domain) => {
       cards.push(
         ...computeCards(
-          hass,
+          hass.states,
+          hass.formatEntityName,
           ungroupedEntitites[domain].sort((a, b) =>
             stringCompare(
               hass.formatEntityName(entities[a]),
@@ -518,10 +525,15 @@ export const generateDefaultViewConfig = (
 
   for (const groupEntity of splittedByGroups.groups) {
     groupCards.push(
-      ...computeCards(hass, groupEntity.attributes.entity_id, {
-        title: hass.formatEntityName(groupEntity),
-        show_header_toggle: groupEntity.attributes.control !== "hidden",
-      })
+      ...computeCards(
+        hass.states,
+        hass.formatEntityName,
+        groupEntity.attributes.entity_id,
+        {
+          title: hass.formatEntityName(groupEntity),
+          show_header_toggle: groupEntity.attributes.control !== "hidden",
+        }
+      )
     );
   }
 
@@ -553,7 +565,8 @@ export const generateDefaultViewConfig = (
 
     areaCards.push(
       ...computeCards(
-        hass,
+        hass.states,
+        hass.formatEntityName,
         areaEntities.map((entity) => entity.entity_id),
         {
           title: area.name,
@@ -579,7 +592,8 @@ export const generateDefaultViewConfig = (
     const device = deviceEntries[deviceId];
     deviceCards.push(
       ...computeCards(
-        hass,
+        hass.states,
+        hass.formatEntityName,
         deviceEntities.map((entity) => entity.entity_id),
         {
           title:

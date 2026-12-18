@@ -9,7 +9,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { ensureArray } from "../common/array/ensure-array";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
@@ -66,11 +65,7 @@ import {
   multiTermSortedSearch,
   type FuseWeightedKey,
 } from "../resources/fuseMultiTerm";
-import type {
-  HomeAssistant,
-  HomeAssistantUI,
-  ValueChangedEvent,
-} from "../types";
+import type { HomeAssistant, ValueChangedEvent } from "../types";
 import { brandsUrl } from "../util/brands-url";
 import type { HaDevicePickerDeviceFilterFunc } from "./device/ha-device-picker";
 import "./ha-button";
@@ -174,9 +169,10 @@ export class HaTargetPicker extends LitElement {
   private _states!: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HomeAssistant["states"], boolean>({
-    transformer: function (this: HaTargetPicker, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaTargetPicker, states) {
       return !!this._pendingEntityId && !!states?.[this._pendingEntityId];
     },
     watch: ["_pendingEntityId"],
@@ -192,9 +188,10 @@ export class HaTargetPicker extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (ui) => ui?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

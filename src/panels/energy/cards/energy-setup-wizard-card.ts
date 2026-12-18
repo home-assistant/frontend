@@ -1,13 +1,20 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
+import {
+  apiContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import type { EnergyInfo, EnergyPreferences } from "../../../data/energy";
 import { getEnergyInfo, saveEnergyPreferences } from "../../../data/energy";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import "../../config/energy/components/ha-energy-battery-settings";
 import "../../config/energy/components/ha-energy-device-settings";
 import "../../config/energy/components/ha-energy-gas-settings";
@@ -22,9 +29,20 @@ const STEPS = 6;
 
 @customElement("energy-setup-wizard-card")
 export class EnergySetupWizard extends LitElement implements LovelaceCard {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state() private _info?: EnergyInfo;
 
@@ -35,6 +53,7 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
     device_consumption: [],
     device_consumption_water: [],
     device_consumption_gas: [],
+    device_consumption_heat: [],
     fixed_costs: [],
   };
 
@@ -49,14 +68,14 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
   }
 
   protected firstUpdated() {
-    this.hass.loadFragmentTranslation("config");
+    this._i18n.loadFragmentTranslation("config");
     this._fetchconfig();
   }
 
   protected render(): TemplateResult {
     return html`
       <p>
-        ${this.hass.localize("ui.panel.energy.setup.step", {
+        ${this._i18n.localize("ui.panel.energy.setup.step", {
           step: this._step + 1,
           steps: STEPS,
         })}
@@ -64,37 +83,31 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
       ${
         this._step === 0
           ? html`<ha-energy-grid-settings
-              .hass=${this.hass}
               .preferences=${this._preferences}
               @value-changed=${this._prefsChanged}
             ></ha-energy-grid-settings>`
           : this._step === 1
             ? html`<ha-energy-solar-settings
-                .hass=${this.hass}
                 .preferences=${this._preferences}
                 .info=${this._info}
                 @value-changed=${this._prefsChanged}
               ></ha-energy-solar-settings>`
             : this._step === 2
               ? html`<ha-energy-battery-settings
-                  .hass=${this.hass}
                   .preferences=${this._preferences}
                   @value-changed=${this._prefsChanged}
                 ></ha-energy-battery-settings>`
               : this._step === 3
                 ? html`<ha-energy-gas-settings
-                    .hass=${this.hass}
                     .preferences=${this._preferences}
                     @value-changed=${this._prefsChanged}
                   ></ha-energy-gas-settings>`
                 : this._step === 4
                   ? html`<ha-energy-water-settings
-                      .hass=${this.hass}
                       .preferences=${this._preferences}
                       @value-changed=${this._prefsChanged}
                     ></ha-energy-water-settings>`
                   : html`<ha-energy-device-settings
-                      .hass=${this.hass}
                       .preferences=${this._preferences}
                       @value-changed=${this._prefsChanged}
                     ></ha-energy-device-settings>`
@@ -103,17 +116,17 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
         ${
           this._step > 0
             ? html`<ha-button appearance="plain" @click=${this._back}
-                >${this.hass.localize("ui.panel.energy.setup.back")}</ha-button
+                >${this._i18n.localize("ui.panel.energy.setup.back")}</ha-button
               >`
             : html`<div></div>`
         }
         ${
           this._step < STEPS - 1
             ? html`<ha-button @click=${this._next}
-                >${this.hass.localize("ui.panel.energy.setup.next")}</ha-button
+                >${this._i18n.localize("ui.panel.energy.setup.next")}</ha-button
               >`
             : html`<ha-button @click=${this._setupDone}>
-                ${this.hass.localize("ui.panel.energy.setup.done")}
+                ${this._i18n.localize("ui.panel.energy.setup.done")}
               </ha-button>`
         }
       </div>
@@ -121,7 +134,7 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
   }
 
   private async _fetchconfig() {
-    this._info = await getEnergyInfo(this.hass.callWS);
+    this._info = await getEnergyInfo(this._api.callWS);
   }
 
   private _prefsChanged(ev: CustomEvent) {
@@ -152,10 +165,10 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
       this._preferences.energy_sources.length === 0
     ) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.energy.setup.no_statistics_selected_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.energy.setup.no_statistics_selected_description"
         ),
       });
@@ -163,7 +176,9 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
     }
     try {
       this._preferences = await saveEnergyPreferences(
-        this.hass,
+        this._api.callWS,
+        this._connection.connection,
+        this._ui.panelUrl,
         this._preferences
       );
     } catch (err: any) {

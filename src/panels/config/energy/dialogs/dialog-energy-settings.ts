@@ -24,9 +24,10 @@ const HEADERS = {
   gas: "ui.panel.config.energy.gas.dialog.header",
   heat: "ui.panel.config.energy.heat.dialog.header",
   water: "ui.panel.config.energy.water.dialog.header",
-  water_gas_device: {
+  resource_device: {
     water: "ui.panel.config.energy.device_consumption_water.dialog.header",
     gas: "ui.panel.config.energy.device_consumption_gas.dialog.header",
+    heat: "ui.panel.config.energy.device_consumption_heat.dialog.header",
   },
   fixed_cost: "ui.panel.config.energy.fixed_costs.dialog.header",
 } as const;
@@ -79,9 +80,11 @@ export class DialogEnergySettings extends DialogMixin<EnergySettingsDialogParams
   }
 
   private _header(editor: EnergyEditorConfig) {
-    return editor.kind === "water_gas_device"
-      ? HEADERS.water_gas_device[editor.params.resource]
-      : HEADERS[editor.kind];
+    if (editor.kind === "water_gas_device" || editor.kind === "device") {
+      const resource = editor.params.resource;
+      return resource ? HEADERS.resource_device[resource] : HEADERS.device;
+    }
+    return HEADERS[editor.kind];
   }
 
   private _statusChanged(

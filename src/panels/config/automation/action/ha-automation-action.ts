@@ -1,11 +1,19 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, queryAll } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import { ifDefined } from "lit/directives/if-defined";
+import {
+  areasContext,
+  devicesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
+import { consume } from "../../../../common/decorators/consume";
 import { renderMoveShortcutHint } from "../../../../common/keyboard/render-move-shortcut-hint";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
@@ -34,6 +42,19 @@ import "./ha-automation-action-row";
 export default class HaAutomationAction extends AutomationSortableListMixin<Action>(
   LitElement
 ) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
   @property({ type: Boolean }) public root = false;
 
   @property({ type: Boolean, attribute: false }) public editorDirty = false;
@@ -92,7 +113,6 @@ export default class HaAutomationAction extends AutomationSortableListMixin<Acti
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .highlight=${this.highlightedActions?.includes(action)}
                 .optionsInSidebar=${this.optionsInSidebar}
                 .sortSelected=${this.rowSortSelected === idx}
@@ -124,8 +144,8 @@ export default class HaAutomationAction extends AutomationSortableListMixin<Acti
                                   for="move-row-${idx}"
                                 >
                                   ${renderMoveShortcutHint(
-                                    this.hass.localize("ui.common.move_up"),
-                                    this.hass.localize("ui.common.move_down")
+                                    this._i18n.localize("ui.common.move_up"),
+                                    this._i18n.localize("ui.common.move_down")
                                   )}
                                 </ha-tooltip>`
                               : nothing
@@ -145,7 +165,7 @@ export default class HaAutomationAction extends AutomationSortableListMixin<Acti
               .size=${this.root ? "m" : "s"}
             >
               <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.actions.add"
               )}
             </ha-button>
@@ -158,14 +178,14 @@ export default class HaAutomationAction extends AutomationSortableListMixin<Acti
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
 
-    if (!this.hass) {
+    if (!this._states || !this._devices || !this._areas) {
       return;
     }
 
     const addActionTargetFromQuery = getAddAutomationElementTargetFromQuery(
-      this.hass.states,
-      this.hass.devices,
-      this.hass.areas,
+      this._states,
+      this._devices,
+      this._areas,
       "action"
     );
 

@@ -3,10 +3,14 @@ import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
 import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
@@ -25,9 +29,17 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  statesContext,
+  uiContext,
+} from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import type { HomeAssistantFormatters } from "../../../../types";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -41,8 +53,6 @@ const isHeatSource = (
 
 @customElement("ha-energy-heat-settings")
 export class EnergyHeatSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -60,10 +70,40 @@ export class EnergyHeatSettings extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey)}
@@ -88,23 +128,22 @@ export class EnergyHeatSettings extends LitElement {
       <ha-card>
         <h1 class="card-header">
           <ha-svg-icon .path=${mdiRadiator}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.energy.heat.title")}
+          ${this._localize("ui.panel.config.energy.heat.title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this.hass.localize("ui.panel.config.energy.heat.sub")}
+            ${this._localize("ui.panel.config.energy.heat.sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrl(this.hass, "/docs/energy/heat/")}
-              >${this.hass.localize("ui.panel.config.energy.heat.learn_more")}</a
+              href=${documentationUrlForVersion(this._haVersion ?? "", "/docs/energy/heat/")}
+              >${this._localize("ui.panel.config.energy.heat.learn_more")}</a
             >
           </p>
           ${heatValidation.map(
             (result) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${result}
               ></ha-energy-validation-result>
             `
@@ -114,8 +153,7 @@ export class EnergyHeatSettings extends LitElement {
               ? html`
                   <div class="items">
                     ${heatSources.map((source) => {
-                      const entityState =
-                        this.hass.states[source.stat_energy_from];
+                      const entityState = this._states[source.stat_energy_from];
                       return html`
                         <ha-card outlined>
                           <ha-automation-row
@@ -141,7 +179,7 @@ export class EnergyHeatSettings extends LitElement {
                             </div>
                             <ha-icon-button
                               slot="icons"
-                              .label=${this.hass.localize(
+                              .label=${this._localize(
                                 "ui.panel.config.energy.heat.delete_heat_source"
                               )}
                               .path=${mdiDelete}
@@ -164,7 +202,7 @@ export class EnergyHeatSettings extends LitElement {
             size="s"
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.energy.heat.add_heat_source")}
+            ${this._localize("ui.panel.config.energy.heat.add_heat_source")}
           </ha-button>
         </div>
       </ha-card>
@@ -175,8 +213,8 @@ export class EnergyHeatSettings extends LitElement {
     return (
       source.name ||
       getStatisticLabel(
-        this.hass.states,
-        this.hass.formatEntityName,
+        this._states,
+        this._formatEntityName,
         source.stat_energy_from,
         this.statsMetadata?.[source.stat_energy_from]
       )
@@ -251,18 +289,14 @@ export class EnergyHeatSettings extends LitElement {
     if (!source) {
       return {
         editor,
-        title: this.hass.localize(
-          "ui.panel.config.energy.heat.add_heat_source"
-        ),
+        title: this._localize("ui.panel.config.energy.heat.add_heat_source"),
       };
     }
     return {
       editor,
       title: this._sourceName(source),
       delete: {
-        label: this.hass.localize(
-          "ui.panel.config.energy.heat.delete_heat_source"
-        ),
+        label: this._localize("ui.panel.config.energy.heat.delete_heat_source"),
         action: () => this._deleteSource(source),
       },
     };
@@ -309,7 +343,7 @@ export class EnergyHeatSettings extends LitElement {
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.delete_source"),
+        title: this._localize("ui.panel.config.energy.delete_source"),
       }))
     ) {
       return false;
@@ -328,7 +362,7 @@ export class EnergyHeatSettings extends LitElement {
       });
     } catch (err: unknown) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.save_config_failed", {
+        title: this._localize("ui.panel.config.energy.save_config_failed", {
           error: err instanceof Error ? err.message : String(err),
         }),
       });
@@ -338,7 +372,12 @@ export class EnergyHeatSettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

@@ -1,13 +1,14 @@
 import { customElement } from "lit/decorators";
-import type { HuiStateLabelBadgeEditor } from "../editor/config-elements/hui-state-label-badge-editor";
+import type { LovelaceConfigEditor } from "../types";
 import { HuiEntityBadge } from "./hui-entity-badge";
 import type { EntityBadgeConfig, StateLabelBadgeConfig } from "./types";
 
 @customElement("hui-state-label-badge")
 export class HuiStateLabelBadge extends HuiEntityBadge {
-  public static async getConfigElement(): Promise<HuiStateLabelBadgeEditor> {
-    await import("../editor/config-elements/hui-state-label-badge-editor");
-    return document.createElement("hui-state-label-badge-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-state-label-badge-editor");
+    return new editor.StateLabelBadgeEditor();
   }
 
   // @ts-ignore

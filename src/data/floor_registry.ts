@@ -31,30 +31,30 @@ export const createFloorRegistryEntry = (
   });
 
 export const updateFloorRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   floorId: string,
   updates: Partial<FloorRegistryEntryMutableParams>
 ) =>
-  hass.callWS<FloorRegistryEntry>({
+  callWS<FloorRegistryEntry>({
     type: "config/floor_registry/update",
     floor_id: floorId,
     ...updates,
   });
 
 export const deleteFloorRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   floorId: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/floor_registry/delete",
     floor_id: floorId,
   });
 
 export const reorderFloorRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   floorIds: string[]
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/floor_registry/reorder",
     floor_ids: floorIds,
   });

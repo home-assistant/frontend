@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiDragHorizontalVariant, mdiPlus } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import type { HassServiceTarget } from "home-assistant-js-websocket";
@@ -16,7 +17,13 @@ import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import type { Trigger } from "../../../../data/automation";
-import { triggerDescriptionsContext } from "../../../../data/context";
+import {
+  areasContext,
+  devicesContext,
+  internationalizationContext,
+  statesContext,
+  triggerDescriptionsContext,
+} from "../../../../data/context";
 import type { TriggerDescriptions } from "../../../../data/trigger";
 import { isTriggerList } from "../../../../data/trigger";
 import { createTrigger } from "../automation-element-config";
@@ -36,6 +43,19 @@ import type HaAutomationTriggerRow from "./ha-automation-trigger-row";
 export default class HaAutomationTrigger extends AutomationSortableListMixin<Trigger>(
   LitElement
 ) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
   @property({ attribute: false }) public triggers!: Trigger[];
 
   @property({ attribute: false }) public highlightedTriggers?: Trigger[];
@@ -64,7 +84,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("triggers");
+    this._i18n.loadBackendTranslation("triggers");
   }
 
   protected render() {
@@ -98,7 +118,6 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
                 @move-down=${this.moveDown}
                 @move-up=${this.moveUp}
                 @value-changed=${this.itemChanged}
-                .hass=${this.hass}
                 .disabled=${this.disabled}
                 .narrow=${this.narrow}
                 .highlight=${this.highlightedTriggers?.includes(trg)}
@@ -132,8 +151,8 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
                                   for="move-row-${idx}"
                                 >
                                   ${renderMoveShortcutHint(
-                                    this.hass.localize("ui.common.move_up"),
-                                    this.hass.localize("ui.common.move_down")
+                                    this._i18n.localize("ui.common.move_up"),
+                                    this._i18n.localize("ui.common.move_down")
                                   )}
                                 </ha-tooltip>`
                               : nothing
@@ -152,7 +171,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
               .appearance=${this.root ? "accent" : "filled"}
               .size=${this.root ? "m" : "s"}
             >
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.triggers.add"
               )}
               <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
@@ -193,14 +212,14 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
   protected updated(changedProps: PropertyValues<this>) {
     super.updated(changedProps);
 
-    if (!this.hass) {
+    if (!this._states || !this._devices || !this._areas) {
       return;
     }
 
     const addTriggerTargetFromQuery = getAddAutomationElementTargetFromQuery(
-      this.hass.states,
-      this.hass.devices,
-      this.hass.areas,
+      this._states,
+      this._devices,
+      this._areas,
       "trigger"
     );
 

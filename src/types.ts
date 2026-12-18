@@ -266,7 +266,7 @@ export interface HomeAssistantApi {
     parameters?: Record<string, any>,
     headers?: Record<string, string>
   ): Promise<T>;
-  callApiRaw( // introduced in 2024.11
+  callApiRaw(
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     parameters?: Record<string, any>,

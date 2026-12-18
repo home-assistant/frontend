@@ -8,9 +8,14 @@ import {
 import type { HomeAssistant } from "../../../types";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { EnergyViewStrategyConfig } from "./energy-cards";
-import { hasHeatSource, isEnergyCardVisible } from "./energy-cards";
+import {
+  hasHeatDevices,
+  hasHeatSource,
+  isEnergyCardVisible,
+} from "./energy-cards";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
+import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
 
 @customElement("heat-view-strategy")
 export class HeatViewStrategy extends ReactiveElement {
@@ -52,8 +57,8 @@ export class HeatViewStrategy extends ReactiveElement {
     }
     const prefs = energyCollection.prefs;
 
-    // No heat sources available
-    if (!prefs || !hasHeatSource(prefs)) {
+    // No heat sources or devices available
+    if (!prefs || (!hasHeatSource(prefs) && !hasHeatDevices(prefs))) {
       return view;
     }
 
@@ -93,6 +98,52 @@ export class HeatViewStrategy extends ReactiveElement {
         types: ["heat"],
         grid_options: {
           columns: 12,
+        },
+      });
+    }
+
+    if (
+      isEnergyCardVisible("heat", "heat-devices-detail-graph", prefs, hidden)
+    ) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_detail_graph_title"
+        ),
+        type: "heat-devices-detail-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 36,
+        },
+      });
+    }
+
+    if (isEnergyCardVisible("heat", "heat-devices-graph", prefs, hidden)) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_graph_title"
+        ),
+        type: "heat-devices-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 12,
+        },
+      });
+    }
+
+    if (isEnergyCardVisible("heat", "heat-sankey", prefs, hidden)) {
+      const showFloorsAndAreas = shouldShowFloorsAndAreas(
+        prefs.device_consumption_heat,
+        hass,
+        (d) => d.stat_consumption
+      );
+      section.cards!.push({
+        title: hass.localize("ui.panel.energy.cards.heat_sankey_title"),
+        type: "heat-sankey",
+        collection_key: collectionKey,
+        group_by_floor: showFloorsAndAreas,
+        group_by_area: showFloorsAndAreas,
+        grid_options: {
+          columns: 24,
         },
       });
     }

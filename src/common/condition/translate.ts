@@ -290,15 +290,5 @@ const translateLogicalCondition = (
 
   const conditions = logicalChildren(condition).map(translateToCoreCondition);
 
-  if (condition.condition === "not") {
-    // Lovelace `not` is NOT(AND); core `not` is NOT(OR). Keep the `and`
-    // wrapper even for one child: a skipped disabled child must stay false.
-    return {
-      ...rowConfig,
-      condition: "not",
-      conditions: [{ condition: "and", conditions }],
-    };
-  }
-
   return { ...rowConfig, condition: condition.condition, conditions };
 };

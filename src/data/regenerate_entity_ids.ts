@@ -4,6 +4,7 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../dialogs/generic/show-dialog-box";
+import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant } from "../types";
 import {
   getAutomaticEntityIds,
@@ -12,10 +13,11 @@ import {
 
 export const regenerateEntityIds = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  localize: LocalizeFunc,
   entities: string[]
 ): Promise<void> => {
-  const entityIdsMapping = await getAutomaticEntityIds(hass.callWS, entities);
+  const entityIdsMapping = await getAutomaticEntityIds(callWS, entities);
 
   const entityIdsEntries = Object.entries(entityIdsMapping);
 
@@ -36,23 +38,21 @@ export const regenerateEntityIds = async (
     .map(([oldId]) => html`<li>${oldId}</li>`);
   if (dialogRename.length) {
     showConfirmationDialog(element, {
-      title: hass.localize(
-        "ui.dialogs.recreate_entity_ids.confirm_rename_title"
-      ),
-      text: html`${hass.localize(
+      title: localize("ui.dialogs.recreate_entity_ids.confirm_rename_title"),
+      text: html`${localize(
           "ui.dialogs.recreate_entity_ids.confirm_rename_warning"
         )} <br /><br />
         <ha-expansion-panel outlined>
           <span slot="header"
-            >${hass.localize("ui.dialogs.recreate_entity_ids.will_rename", {
+            >${localize("ui.dialogs.recreate_entity_ids.will_rename", {
               count: dialogRename.length,
             })}</span
           >
           <div style="overflow: auto;">
             <table style="width: 100%; text-align: var(--float-start);">
               <tr>
-                <th>${hass.localize("ui.dialogs.recreate_entity_ids.old")}</th>
-                <th>${hass.localize("ui.dialogs.recreate_entity_ids.new")}</th>
+                <th>${localize("ui.dialogs.recreate_entity_ids.old")}</th>
+                <th>${localize("ui.dialogs.recreate_entity_ids.new")}</th>
               </tr>
               ${dialogRename}
             </table>
@@ -62,12 +62,9 @@ export const regenerateEntityIds = async (
           dialogCantRename.length
             ? html`<ha-expansion-panel outlined style="margin-top: 8px;">
                 <span slot="header"
-                  >${hass.localize(
-                    "ui.dialogs.recreate_entity_ids.cant_rename",
-                    {
-                      count: dialogCantRename.length,
-                    }
-                  )}</span
+                  >${localize("ui.dialogs.recreate_entity_ids.cant_rename", {
+                    count: dialogCantRename.length,
+                  })}</span
                 >
                 ${dialogCantRename}
               </ha-expansion-panel>`
@@ -77,29 +74,26 @@ export const regenerateEntityIds = async (
           dialogNoRename.length
             ? html`<ha-expansion-panel outlined style="margin-top: 8px;">
                 <span slot="header"
-                  >${hass.localize(
-                    "ui.dialogs.recreate_entity_ids.wont_change",
-                    {
-                      count: dialogNoRename.length,
-                    }
-                  )}</span
+                  >${localize("ui.dialogs.recreate_entity_ids.wont_change", {
+                    count: dialogNoRename.length,
+                  })}</span
                 >
                 ${dialogNoRename}
               </ha-expansion-panel>`
             : nothing
         }`,
-      confirmText: hass.localize("ui.common.update"),
-      dismissText: hass.localize("ui.common.cancel"),
+      confirmText: localize("ui.common.update"),
+      dismissText: localize("ui.common.cancel"),
       destructive: true,
       confirm: () => {
         entityIdsEntries
           .filter(([oldId, newId]) => newId && oldId !== newId)
           .forEach(([oldEntityId, newEntityId]) =>
-            updateEntityRegistryEntry(hass.callWS, oldEntityId, {
+            updateEntityRegistryEntry(callWS, oldEntityId, {
               new_entity_id: newEntityId!,
             }).catch((err: any) => {
               showAlertDialog(element, {
-                title: hass.localize(
+                title: localize(
                   "ui.dialogs.recreate_entity_ids.update_entity_error",
                   { entityId: oldEntityId }
                 ),
@@ -111,14 +105,14 @@ export const regenerateEntityIds = async (
     });
   } else {
     showAlertDialog(element, {
-      title: hass.localize(
+      title: localize(
         "ui.dialogs.recreate_entity_ids.confirm_no_renamable_entity_ids"
       ),
       text: html`${
         dialogCantRename.length
           ? html`<ha-expansion-panel outlined style="margin-top: 8px;">
               <span slot="header"
-                >${hass.localize("ui.dialogs.recreate_entity_ids.cant_rename", {
+                >${localize("ui.dialogs.recreate_entity_ids.cant_rename", {
                   count: dialogCantRename.length,
                 })}</span
               >
@@ -130,7 +124,7 @@ export const regenerateEntityIds = async (
         dialogNoRename.length
           ? html`<ha-expansion-panel outlined style="margin-top: 8px;">
               <span slot="header"
-                >${hass.localize("ui.dialogs.recreate_entity_ids.wont_change", {
+                >${localize("ui.dialogs.recreate_entity_ids.wont_change", {
                   count: dialogNoRename.length,
                 })}</span
               >

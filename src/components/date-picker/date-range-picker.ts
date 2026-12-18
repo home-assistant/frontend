@@ -13,7 +13,6 @@ import {
   formatDateMonthYear,
   formatISODateOnly,
 } from "../../common/datetime/format_date";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type {
   HASSDomCurrentTargetEvent,
@@ -24,7 +23,7 @@ import { configContext, internationalizationContext } from "../../data/context";
 import { TimeZone } from "../../data/translation";
 import { MobileAwareMixin } from "../../mixins/mobile-aware-mixin";
 import { haStyleScrollbar } from "../../resources/styles";
-import type { HomeAssistantConfig, ValueChangedEvent } from "../../types";
+import type { ValueChangedEvent } from "../../types";
 import "../chips/ha-chip-set";
 import "../chips/ha-filter-chip";
 import type { HaFilterChip } from "../chips/ha-filter-chip";
@@ -40,7 +39,9 @@ import type { DateRangePickerRanges } from "./ha-date-range-picker";
 import { datePickerStyles, dateRangePickerStyles } from "./styles";
 
 // Without a time zone, or where TZDate is invalid because Intl lacks
-// "longOffset" (Chrome < 95, Safari < 15.4), both use the browser time zone.
+// "longOffset" (Chrome before 95), both use the browser time zone. Safari
+// (15.4) and Firefox (91) have it at their [legacy] floors. Remove the fallback
+// when the [legacy] Chrome floor is 95.
 const zonedDate = (
   day: string,
   timeZone: string | undefined,
@@ -77,9 +78,10 @@ export class DateRangePicker extends MobileAwareMixin(LitElement) {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

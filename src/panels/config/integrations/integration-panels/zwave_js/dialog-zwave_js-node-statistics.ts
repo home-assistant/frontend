@@ -1,8 +1,10 @@
 import { mdiSwapHorizontal } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../../common/entity/compute_device_name";
 import "../../../../../components/ha-dialog";
@@ -11,6 +13,8 @@ import "../../../../../components/ha-help-tooltip";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/list/ha-list-base";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { connectionContext } from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import { subscribeDeviceRegistry } from "../../../../../data/device/device_registry";
 import type {
@@ -23,7 +27,6 @@ import {
   subscribeZwaveNodeStatistics,
 } from "../../../../../data/zwave_js";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZWaveJSNodeStatisticsDialogParams } from "./show-dialog-zwave_js-node-statistics";
 
 type WorkingRouteStatistics =
@@ -36,7 +39,15 @@ type WorkingRouteStatistics =
 
 @customElement("dialog-zwave_js-node-statistics")
 class DialogZWaveJSNodeStatistics extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
 
   @state() private device?: DeviceRegistryEntry;
 
@@ -60,12 +71,28 @@ class DialogZWaveJSNodeStatistics extends LitElement {
   public showDialog(params: ZWaveJSNodeStatisticsDialogParams): void {
     this.device = params.device;
     this._open = true;
-    this._subscribeDeviceRegistry();
-    this._subscribeNodeStatistics();
   }
 
   public closeDialog(): void {
     this._open = false;
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (
+      (changedProps.has("device") || changedProps.has("_connection")) &&
+      this.device &&
+      this._connection
+    ) {
+      this._unsubscribe();
+      this._subscribeDeviceRegistry(this._connection);
+      this._subscribeNodeStatistics(this._connection, this.device.id);
+    }
   }
 
   private _dialogClosed(): void {
@@ -85,7 +112,7 @@ class DialogZWaveJSNodeStatistics extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.zwave_js.node_statistics.title"
         )}
         @closed=${this._dialogClosed}
@@ -93,12 +120,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
         <ha-list-base>
           <ha-list-item-base>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_tx.label"
               )}</span
             >
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_tx.tooltip"
               )}
             </span>
@@ -106,12 +133,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
           </ha-list-item-base>
           <ha-list-item-base>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_rx.label"
               )}</span
             >
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_rx.tooltip"
               )}
             </span>
@@ -119,12 +146,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
           </ha-list-item-base>
           <ha-list-item-base>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_dropped_tx.label"
               )}</span
             >
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_dropped_tx.tooltip"
               )}
             </span>
@@ -132,12 +159,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
           </ha-list-item-base>
           <ha-list-item-base>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_dropped_rx.label"
               )}</span
             >
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.commands_dropped_rx.tooltip"
               )}
             </span>
@@ -145,12 +172,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
           </ha-list-item-base>
           <ha-list-item-base>
             <span slot="headline">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.timeout_response.label"
               )}</span
             >
             <span slot="supporting-text">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.zwave_js.node_statistics.timeout_response.tooltip"
               )}
             </span>
@@ -160,12 +187,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
             this._nodeStatistics?.rtt
               ? html`<ha-list-item-base>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.node_statistics.rtt.label"
                     )}</span
                   >
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.node_statistics.rtt.tooltip"
                     )}
                   </span>
@@ -177,12 +204,12 @@ class DialogZWaveJSNodeStatistics extends LitElement {
             this._nodeStatistics?.rssi_translated
               ? html`<ha-list-item-base>
                   <span slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.node_statistics.rssi.label"
                     )}</span
                   >
                   <span slot="supporting-text">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.node_statistics.rssi.tooltip"
                     )}
                   </span>
@@ -197,23 +224,23 @@ class DialogZWaveJSNodeStatistics extends LitElement {
           wrValue
             ? html`
                 <ha-expansion-panel
-                  .header=${this.hass.localize(
+                  .header=${this._localize(
                     `ui.panel.config.zwave_js.node_statistics.${wrKey}`
                   )}
                 >
                   <div class="row">
                     <span>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.route_statistics.protocol.label"
                       )}<ha-help-tooltip
-                        .label=${this.hass.localize(
+                        .label=${this._localize(
                           "ui.panel.config.zwave_js.route_statistics.protocol.tooltip"
                         )}
                       >
                       </ha-help-tooltip
                     ></span>
                     <span
-                      >${this.hass.localize(
+                      >${this._localize(
                         `ui.panel.config.zwave_js.route_statistics.protocol.protocol_data_rate.${
                           ProtocolDataRate[wrValue.protocol_data_rate]
                         }`
@@ -222,17 +249,17 @@ class DialogZWaveJSNodeStatistics extends LitElement {
                   </div>
                   <div class="row">
                     <span>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.route_statistics.data_rate.label"
                       )}<ha-help-tooltip
-                        .label=${this.hass.localize(
+                        .label=${this._localize(
                           "ui.panel.config.zwave_js.route_statistics.data_rate.tooltip"
                         )}
                       >
                       </ha-help-tooltip
                     ></span>
                     <span
-                      >${this.hass.localize(
+                      >${this._localize(
                         `ui.panel.config.zwave_js.route_statistics.data_rate.protocol_data_rate.${
                           ProtocolDataRate[wrValue.protocol_data_rate]
                         }`
@@ -243,10 +270,10 @@ class DialogZWaveJSNodeStatistics extends LitElement {
                     wrValue.rssi_translated
                       ? html`<div class="row">
                           <span>
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.zwave_js.route_statistics.rssi.label"
                             )}<ha-help-tooltip
-                              .label=${this.hass.localize(
+                              .label=${this._localize(
                                 "ui.panel.config.zwave_js.route_statistics.rssi.tooltip"
                               )}
                             >
@@ -258,10 +285,10 @@ class DialogZWaveJSNodeStatistics extends LitElement {
                   }
                   <div class="row">
                     <span>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.route_statistics.route_failed_between.label"
                       )}<ha-help-tooltip
-                        .label=${this.hass.localize(
+                        .label=${this._localize(
                           "ui.panel.config.zwave_js.route_statistics.route_failed_between.tooltip"
                         )}
                       >
@@ -276,7 +303,7 @@ class DialogZWaveJSNodeStatistics extends LitElement {
                                 .path=${mdiSwapHorizontal}
                               ></ha-svg-icon
                               >${wrValue.route_failed_between_translated[1]}`
-                          : this.hass.localize(
+                          : this._localize(
                               "ui.panel.config.zwave_js.route_statistics.route_failed_between.not_applicable"
                             )
                       }
@@ -284,10 +311,10 @@ class DialogZWaveJSNodeStatistics extends LitElement {
                   </div>
                   <div class="row">
                     <span>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.route_statistics.repeaters.label"
                       )}<ha-help-tooltip
-                        .label=${this.hass.localize(
+                        .label=${this._localize(
                           "ui.panel.config.zwave_js.route_statistics.repeaters.tooltip"
                         )}
                       >
@@ -298,21 +325,21 @@ class DialogZWaveJSNodeStatistics extends LitElement {
                           ? html`<div class="row">
                                 <span class="key-cell"
                                   ><b
-                                    >${this.hass.localize(
+                                    >${this._localize(
                                       "ui.panel.config.zwave_js.route_statistics.repeaters.repeaters"
                                     )}:</b
                                   ></span
                                 >
                                 <span class="value-cell"
                                   ><b
-                                    >${this.hass.localize(
+                                    >${this._localize(
                                       "ui.panel.config.zwave_js.route_statistics.repeaters.rssi"
                                     )}:</b
                                   ></span
                                 >
                               </div>
                               ${wrValue.repeater_rssi_table}`
-                          : html`${this.hass.localize(
+                          : html`${this._localize(
                               "ui.panel.config.zwave_js.route_statistics.repeaters.direct"
                             )}`
                       }</span
@@ -332,14 +359,14 @@ class DialogZWaveJSNodeStatistics extends LitElement {
   ): TemplateResult | string {
     if (Object.values(RssiError).includes(rssi)) {
       return html`<ha-help-tooltip
-        .label=${this.hass.localize(
+        .label=${this._localize(
           `ui.panel.config.zwave_js.rssi.rssi_error.${RssiError[rssi]}`
         )}
       ></ha-help-tooltip>`;
     }
     if (includeUnit) {
       return `${rssi}
-      ${this.hass.localize("ui.panel.config.zwave_js.rssi.unit")}`;
+      ${this._localize("ui.panel.config.zwave_js.rssi.unit")}`;
     }
     return rssi.toString();
   }
@@ -356,13 +383,13 @@ class DialogZWaveJSNodeStatistics extends LitElement {
     return this._deviceIDsToName[device_id] || "unknown device";
   }
 
-  private _subscribeNodeStatistics(): void {
-    if (!this.hass) {
-      return;
-    }
+  private _subscribeNodeStatistics(
+    connection: Connection,
+    deviceId: string
+  ): void {
     this._subscribedNodeStatistics = subscribeZwaveNodeStatistics(
-      this.hass,
-      this.device!.id,
+      connection,
+      deviceId,
       (message: ZWaveJSNodeStatisticsUpdatedMessage) => {
         this._nodeStatistics = {
           ...message,
@@ -423,18 +450,15 @@ class DialogZWaveJSNodeStatistics extends LitElement {
     );
   }
 
-  private _subscribeDeviceRegistry(): void {
-    if (!this.hass) {
-      return;
-    }
+  private _subscribeDeviceRegistry(connection: Connection): void {
     this._subscribedDeviceRegistry = subscribeDeviceRegistry(
-      this.hass.connection,
+      connection,
       (devices: DeviceRegistryEntry[]) => {
         const devicesIdToName = {};
         devices.forEach((device) => {
           devicesIdToName[device.id] = computeDeviceNameDisplay(
             device,
-            this.hass.localize
+            this._localize
           );
         });
         this._deviceIDsToName = devicesIdToName;

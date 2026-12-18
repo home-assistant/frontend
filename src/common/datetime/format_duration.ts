@@ -136,7 +136,8 @@ const fallbackDigitalFormat = (
   };
 };
 
-// The Intl.DurationFormat polyfill needs BigInt, which some legacy browsers lack
+// The Intl.DurationFormat polyfill needs BigInt, which browsers below the
+// [legacy] floor lack when they continue past the unsupported browser page
 const createDurationFormat = (
   language: string,
   options: DurationFormatOptions
@@ -227,10 +228,10 @@ export const formatDuration = (
   unit: DurationUnit,
   precision?: number | undefined
 ): string => {
+  // Only pre-round for whole units; rounding to decimal places before
+  // splitting into base-60 or base-24 skews repeating fractions (e.g. 2/60 h).
   const value =
-    precision !== undefined
-      ? round(parseFloat(duration), precision)
-      : parseFloat(duration);
+    precision === 0 ? round(parseFloat(duration), 0) : parseFloat(duration);
 
   switch (unit) {
     case "d": {

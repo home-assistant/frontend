@@ -45,7 +45,7 @@ Wraps `ha-assist-chip`. Adds an optional leading icon and a count badge.
 
 **Function** `[review]`
 
-- `function.1` Mismatch: the JSDoc says the chip opens a filter pane. The component has no click handling, so the caller does that.
+- `function.1` A chip for a filter pane, with a badge for the number of active filters. It has no click handling of its own: the caller opens the pane.
 
 **Variants**
 
@@ -92,5 +92,6 @@ A `LitElement` that renders `ha-assist-chip` and a badge. It sets the chip's cor
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                              | By             |
+| ---------- | --------------------------------- | --------------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `function.1` rewritten | matthiasdebaat |

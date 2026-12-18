@@ -11,7 +11,6 @@ import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import "@home-assistant/components/card";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
 import {
@@ -57,9 +56,10 @@ export class HaMoreInfoUnavailable extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<ContextType<typeof configContext>, boolean>({
-    transformer: ({ user }) => Boolean(user?.is_admin),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => Boolean(user?.is_admin),
   })
   private _isAdmin = false;
 

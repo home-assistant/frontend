@@ -230,7 +230,8 @@ export class HaHLSPlayer extends LitElement {
     const cleanUpCount = this._cleanUpCount;
     try {
       const { url } = await fetchStreamUrl(
-        { callWS: this._api.callWS, hassUrl: this._connection.hassUrl },
+        this._api.callWS,
+        this._connection.hassUrl,
         entityId
       );
 

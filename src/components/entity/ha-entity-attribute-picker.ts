@@ -8,7 +8,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { formattersContext } from "../../data/context";
@@ -53,9 +52,10 @@ class HaEntityAttributePicker extends LitElement {
   private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, FormatEntityAttributeName>({
-    transformer: (formatters) => formatters?.formatEntityAttributeName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityAttributeName,
   })
   private _formatEntityAttributeName!: FormatEntityAttributeName;
 

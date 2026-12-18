@@ -2,7 +2,7 @@ import { describe, test } from "vitest";
 import { generateStateHistoryChartLineData } from "../../src/components/chart/state-history-chart-line-data";
 import { computeHistory } from "../../src/data/history";
 import { createMockComputedStyle } from "../fixtures/computed-style";
-import { createMockHass, mockLocalize } from "../fixtures/hass";
+import { createMockHass } from "../fixtures/hass";
 import {
   FIXED_EPOCH_MS,
   generateClimateStates,
@@ -11,12 +11,19 @@ import {
 
 const computedStyles = createMockComputedStyle();
 const hass = createMockHass();
+const historyArgs = [
+  hass.states,
+  hass.entities,
+  hass.config,
+  hass.locale,
+  hass.localize,
+  hass.formatEntityName,
+  false,
+] as const;
 const dayMs = 24 * 60 * 60 * 1000;
 
 const toLineChartEntities = (history) =>
-  computeHistory(hass, history, [], mockLocalize).line.flatMap(
-    (unit) => unit.data
-  );
+  computeHistory(...historyArgs, history, []).line.flatMap((unit) => unit.data);
 
 const medium = toLineChartEntities(generateMixedHistory(1, "medium"));
 const large = toLineChartEntities(generateMixedHistory(2, "large"));

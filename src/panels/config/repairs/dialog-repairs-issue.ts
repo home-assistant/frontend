@@ -1,9 +1,12 @@
 import { mdiOpenInNew } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isNavigationClick } from "../../../common/dom/is-navigation-click";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import {
   isHomeAssistantUrl,
   sanitizeLinkUrl,
@@ -14,16 +17,20 @@ import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-markdown";
 import "../../../components/ha-svg-icon";
+import { apiContext } from "../../../data/context";
 import type { RepairsIssue } from "../../../data/repairs";
 import { ignoreRepairsIssue } from "../../../data/repairs";
 import "../../../dialogs/repairs-flow/dialog-repairs-issue-subtitle";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import type { RepairsIssueDialogParams } from "./show-repair-issue-dialog";
 
 @customElement("dialog-repairs-issue")
 class DialogRepairsIssue extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _issue?: RepairsIssue;
 
@@ -61,12 +68,12 @@ class DialogRepairsIssue extends LitElement {
     );
     const learnMoreUrl = sanitizeLinkUrl(this._issue.learn_more_url);
 
-    const issueTitle = this.hass.localize(
+    const issueTitle = this._localize(
       `component.${this._issue.domain}.issues.${this._issue.translation_key || this._issue.issue_id}.title`,
       this._issue.translation_placeholders || {}
     );
 
-    const shortIssueTitle = this.hass.localize(
+    const shortIssueTitle = this._localize(
       `component.${this._issue.domain}.issues.${this._issue.translation_key || this._issue.issue_id}.short_title`,
       this._issue.translation_placeholders || {}
     );
@@ -74,13 +81,12 @@ class DialogRepairsIssue extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${shortIssueTitle || this.hass.localize("ui.panel.config.repairs.dialog.title")}
+        header-title=${shortIssueTitle || this._localize("ui.panel.config.repairs.dialog.title")}
         aria-describedby="dialog-repairs-issue-description"
         @closed=${this._dialogClosed}
       >
         <dialog-repairs-issue-subtitle
           slot="headerSubtitle"
-          .hass=${this.hass}
           .issue=${this._issue}
         ></dialog-repairs-issue-subtitle>
         <div class="dialog-content">
@@ -89,7 +95,7 @@ class DialogRepairsIssue extends LitElement {
             this._issue.breaks_in_ha_version
               ? html`
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.repairs.dialog.breaks_in_version",
                       { version: this._issue.breaks_in_ha_version }
                     )}
@@ -103,7 +109,7 @@ class DialogRepairsIssue extends LitElement {
             breaks
             @click=${this._clickHandler}
             .content=${
-              this.hass.localize(
+              this._localize(
                 `component.${this._issue.domain}.issues.${
                   this._issue.translation_key || this._issue.issue_id
                 }.description`,
@@ -116,7 +122,7 @@ class DialogRepairsIssue extends LitElement {
             this._issue.dismissed_version
               ? html`
                   <br /><span class="dismissed">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.repairs.dialog.ignored_in_version",
                       { version: this._issue.dismissed_version }
                     )}</span
@@ -133,8 +139,8 @@ class DialogRepairsIssue extends LitElement {
           >
             ${
               this._issue!.ignored
-                ? this.hass!.localize("ui.panel.config.repairs.dialog.unignore")
-                : this.hass!.localize("ui.panel.config.repairs.dialog.ignore")
+                ? this._localize("ui.panel.config.repairs.dialog.unignore")
+                : this._localize("ui.panel.config.repairs.dialog.ignore")
             }
           </ha-button>
           ${
@@ -150,7 +156,7 @@ class DialogRepairsIssue extends LitElement {
                       learnMoreUrlIsHomeAssistant ? this.closeDialog : undefined
                     }
                   >
-                    ${this.hass!.localize("ui.panel.config.repairs.dialog.learn")}
+                    ${this._localize("ui.panel.config.repairs.dialog.learn")}
                     ${
                       learnMoreUrlIsHomeAssistant
                         ? nothing
@@ -169,7 +175,7 @@ class DialogRepairsIssue extends LitElement {
   }
 
   private _ignoreIssue() {
-    ignoreRepairsIssue(this.hass, this._issue!, !this._issue!.ignored);
+    ignoreRepairsIssue(this._api.callWS, this._issue!, !this._issue!.ignored);
     this.closeDialog();
   }
 

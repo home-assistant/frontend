@@ -5,19 +5,26 @@ import "../../../../../components/ha-alert";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-markdown";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { apiContext } from "../../../../../data/context";
 import type { HassioAddonDetails } from "../../../../../data/hassio/addon";
 import { fetchHassioAddonDocumentation } from "../../../../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../../../../data/hassio/common";
 import "../../../../../layouts/hass-loading-screen";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantApi } from "../../../../../types";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 
 @customElement("supervisor-app-documentation-tab")
 class SupervisorAppDocumentationDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public addon?: HassioAddonDetails;
+
+  @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _error?: string;
 
@@ -80,11 +87,11 @@ class SupervisorAppDocumentationDashboard extends LitElement {
     this._error = undefined;
     try {
       this._content = await fetchHassioAddonDocumentation(
-        this.hass,
+        this._api.callApi,
         this.addon!.slug
       );
     } catch (err: any) {
-      this._error = this.hass.localize(
+      this._error = this._localize(
         "ui.panel.config.apps.documentation.get_documentation",
         { error: extractApiErrorMessage(err) }
       );

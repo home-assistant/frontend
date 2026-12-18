@@ -1,35 +1,43 @@
 import { mdiCog } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-icon-button";
 import type { DisableConfigEntryResult } from "../../../data/config_entries";
 import { enableConfigEntry } from "../../../data/config_entries";
+import { apiContext } from "../../../data/context";
 import type { IntegrationManifest } from "../../../data/integration";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
 import type { ConfigEntryExtended } from "./ha-config-integrations";
 import "./ha-integration-action-card";
 
 @customElement("ha-disabled-config-entry-card")
 export class HaDisabledConfigEntryCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entry!: ConfigEntryExtended;
 
   @property({ attribute: false }) public manifest?: IntegrationManifest;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected render(): TemplateResult {
     return html`
       <ha-integration-action-card
-        .hass=${this.hass}
         .manifest=${this.manifest}
-        .banner=${this.hass.localize(
+        .banner=${this._localize(
           "ui.panel.config.integrations.config_entry.disable.disabled_cause",
           {
             cause:
-              this.hass.localize(
+              this._localize(
                 `ui.panel.config.integrations.config_entry.disable.disabled_by.${
                   this.entry.disabled_by!
                 }`
@@ -42,12 +50,12 @@ export class HaDisabledConfigEntryCard extends LitElement {
       >
         <ha-icon-button
           .path=${mdiCog}
-          .label=${this.hass.localize("ui.panel.config.integrations.details")}
+          .label=${this._localize("ui.panel.config.integrations.details")}
           href=${`/config/integrations/integration/${this.entry.domain}`}
           slot="header-button"
         ></ha-icon-button>
         <ha-button @click=${this._handleEnable} appearance="filled">
-          ${this.hass.localize("ui.common.enable")}
+          ${this._localize("ui.common.enable")}
         </ha-button>
       </ha-integration-action-card>
     `;
@@ -58,10 +66,10 @@ export class HaDisabledConfigEntryCard extends LitElement {
 
     let result: DisableConfigEntryResult;
     try {
-      result = await enableConfigEntry(this.hass, entryId);
+      result = await enableConfigEntry(this._api.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.integrations.config_entry.disable_error"
         ),
         text: err.message,
@@ -71,7 +79,7 @@ export class HaDisabledConfigEntryCard extends LitElement {
 
     if (result.require_restart) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.integrations.config_entry.enable_restart_confirm"
         ),
       });

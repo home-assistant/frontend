@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   assert,
@@ -11,11 +11,11 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type {
   EnergyCardBaseConfig,
   EnergyCardConfig,
@@ -119,7 +119,7 @@ export class HuiEnergyGraphCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?:
     | EnergyCardBaseConfig
@@ -139,19 +139,15 @@ export class HuiEnergyGraphCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const data = collectionKeyToFormData(this._config);
 
-    const translations = this._translations(
-      this.hass.localize,
-      this._config.type
-    );
+    const translations = this._translations(this._localize, this._config.type);
 
     return html` <ha-form
-      .hass=${this.hass}
       .data=${data}
       .schema=${this._schema(this._config.type)}
       .computeLabel=${translations.computeLabel}

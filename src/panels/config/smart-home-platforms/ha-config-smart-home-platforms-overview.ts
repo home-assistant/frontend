@@ -80,12 +80,7 @@ class HaConfigSmartHomePlatformsOverview extends LitElement {
       "ui.panel.config.dashboard.smart_home_platforms.main"
     );
     return html`
-      <hass-subpage
-        .hass=${this.hass}
-        back-path="/config"
-        .header=${title}
-        .narrow=${this.narrow}
-      >
+      <hass-subpage back-path="/config" .header=${title} .narrow=${this.narrow}>
         <ha-config-section .isWide=${this.isWide} full-width>
           <ha-card outlined>
             <ha-list-nav .ariaLabel=${title}>

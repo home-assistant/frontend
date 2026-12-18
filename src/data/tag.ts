@@ -24,35 +24,38 @@ export interface UpdateTagParams {
   description?: Tag["description"];
 }
 
-export const fetchTags = async (hass: HomeAssistant) =>
-  hass.callWS<Tag[]>({
+export const fetchTags = async (callWS: HomeAssistant["callWS"]) =>
+  callWS<Tag[]>({
     type: "tag/list",
   });
 
 export const createTag = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   params: UpdateTagParams,
   tagId?: string
 ) =>
-  hass.callWS<Tag>({
+  callWS<Tag>({
     type: "tag/create",
     tag_id: tagId,
     ...params,
   });
 
 export const updateTag = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   tagId: string,
   params: UpdateTagParams
 ) =>
-  hass.callWS<Tag>({
+  callWS<Tag>({
     ...params,
     type: "tag/update",
     tag_id: tagId,
   });
 
-export const deleteTag = async (hass: HomeAssistant, tagId: string) =>
-  hass.callWS<undefined>({
+export const deleteTag = async (
+  callWS: HomeAssistant["callWS"],
+  tagId: string
+) =>
+  callWS<undefined>({
     type: "tag/delete",
     tag_id: tagId,
   });

@@ -4,11 +4,14 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import {
   mdiCheckAll,
   mdiCheckCircleOutline,
+  mdiCloudDownloadOutline,
   mdiCompassOutline,
   mdiDotsVertical,
   mdiDownloadMultiple,
+  mdiHelpCircleOutline,
   mdiLinkPlus,
   mdiOpenInNew,
+  mdiSourceRepositoryMultiple,
   mdiStar,
   mdiStore,
   mdiViewGridOutline,
@@ -25,7 +28,6 @@ import type {
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { navigate } from "../../../common/navigate";
@@ -59,7 +61,7 @@ import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-svg-icon";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistantUI, Route } from "../../../types";
+import type { Route } from "../../../types";
 import { showMarketplaceAddFromLink } from "../tools/add-from-link";
 import "../components/ha-marketplace-discover";
 import type { MarketplaceRepositoryMenuItem } from "../components/ha-marketplace-repository-overflow-menu";
@@ -201,9 +203,10 @@ export class HaMarketplaceDashboard extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -599,22 +602,35 @@ export class HaMarketplaceDashboard extends LitElement {
           .label=${this._i18n.localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
-        <ha-dropdown-item value="documentation">
-          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
-        </ha-dropdown-item>
-        <ha-dropdown-item value="custom_repositories">
-          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
-        </ha-dropdown-item>
-        <ha-dropdown-item value="download_source">
-          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
-        </ha-dropdown-item>
         ${
           repositoriesContainsNew
             ? html`<ha-dropdown-item value="dismiss_new">
-                ${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
-              </ha-dropdown-item>`
+                  <ha-svg-icon slot="icon" .path=${mdiCheckAll}></ha-svg-icon>
+                  ${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
+                </ha-dropdown-item>
+                <wa-divider></wa-divider>`
             : nothing
         }
+        <ha-dropdown-item value="custom_repositories">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiSourceRepositoryMultiple}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="download_source">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiCloudDownloadOutline}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        <ha-dropdown-item value="documentation">
+          <ha-svg-icon slot="icon" .path=${mdiHelpCircleOutline}></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
+          <ha-svg-icon slot="details" .path=${mdiOpenInNew}></ha-svg-icon>
+        </ha-dropdown-item>
       </ha-dropdown>
     </div>`;
   }

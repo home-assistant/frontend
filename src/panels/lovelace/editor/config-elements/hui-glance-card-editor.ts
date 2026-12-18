@@ -1,6 +1,6 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import {
   array,
   assert,
@@ -23,7 +23,6 @@ import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import { migrateGlanceCardConfig } from "../../cards/hui-glance-card";
 import type { ConfigEntity, GlanceCardConfig } from "../../cards/types";
 import "../../components/hui-entity-editor";
@@ -91,8 +90,6 @@ export class HuiGlanceCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: GlanceCardConfig;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
@@ -193,7 +190,7 @@ export class HuiGlanceCardEditor
   }));
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -201,7 +198,7 @@ export class HuiGlanceCardEditor
       const entity =
         this._configEntities![this._subElementEditorConfig.index!]?.entity;
       const domain = entity ? computeDomain(entity) : "";
-      const dateOnly = stateContentHasDate(entity, this.hass.states[entity]);
+      const dateOnly = stateContentHasDate(entity, this._subElementStateObj);
       const showTimeFormat =
         dateOnly ||
         TIMESTAMP_STATE_DOMAINS.has(domain) ||
@@ -211,7 +208,6 @@ export class HuiGlanceCardEditor
           ));
       return html`
         <hui-sub-element-editor
-          .hass=${this.hass}
           .config=${this._subElementEditorConfig}
           .form=${this._subForm(showTimeFormat, dateOnly)}
           @go-back=${this._goBack}
@@ -240,7 +236,6 @@ export class HuiGlanceCardEditor
         @value-changed=${this._valueChanged}
       ></ha-form>
       <hui-entity-editor
-        .hass=${this.hass}
         can-edit
         .entities=${this._configEntities}
         @entities-changed=${this._entitiesChanged}

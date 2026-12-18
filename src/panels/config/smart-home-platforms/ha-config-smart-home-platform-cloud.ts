@@ -42,7 +42,7 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
 
   private async _fetchExposedEntities() {
     this._exposedEntities = (
-      await listExposedEntities(this.hass)
+      await listExposedEntities(this.hass.callWS)
     ).exposed_entities;
   }
 
@@ -52,7 +52,6 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
     );
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path="/config/smart-home-platforms"
         .header=${title}
         .narrow=${this.narrow}
@@ -70,7 +69,7 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
       </ha-fade-in>`;
     }
     if (!this.cloudStatus?.logged_in) {
-      return html`<cloud-discover .hass=${this.hass}></cloud-discover>
+      return html`<cloud-discover></cloud-discover>
         <p class="footnote">
           ${this.hass.localize(
             "ui.panel.config.smart_home_platforms.manual_setup",
@@ -94,12 +93,10 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
     }
     return this.platform === "alexa"
       ? html`<cloud-alexa-pref
-          .hass=${this.hass}
           .exposedEntities=${this._exposedEntities}
           .cloudStatus=${this.cloudStatus}
         ></cloud-alexa-pref>`
       : html`<cloud-google-pref
-          .hass=${this.hass}
           .exposedEntities=${this._exposedEntities}
           .cloudStatus=${this.cloudStatus}
         ></cloud-google-pref>`;

@@ -1,10 +1,17 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, query, queryAll } from "lit/decorators";
+import {
+  customElement,
+  property,
+  query,
+  queryAll,
+  state,
+} from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { Action, IfAction } from "../../../../../data/script";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { Condition } from "../../../../lovelace/common/validate-condition";
 import type HaAutomationCondition from "../../condition/ha-automation-condition";
 import "../ha-automation-action";
@@ -13,7 +20,7 @@ import type { ActionElement } from "../ha-automation-action-row";
 
 @customElement("ha-automation-action-if")
 export class HaIfAction extends LitElement implements ActionElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -41,7 +48,7 @@ export class HaIfAction extends LitElement implements ActionElement {
 
     return html`
       <h4>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.automation.editor.actions.type.if.if"
         )}:
       </h4>
@@ -50,13 +57,12 @@ export class HaIfAction extends LitElement implements ActionElement {
         .conditions=${action.if ?? []}
         .disabled=${this.disabled}
         @value-changed=${this._ifChanged}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .optionsInSidebar=${this.indent}
       ></ha-automation-condition>
 
       <h4>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.automation.editor.actions.type.if.then"
         )}:
       </h4>
@@ -65,12 +71,11 @@ export class HaIfAction extends LitElement implements ActionElement {
         .actions=${action.then ?? []}
         .disabled=${this.disabled}
         @value-changed=${this._thenChanged}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .optionsInSidebar=${this.indent}
       ></ha-automation-action>
       <h4>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.config.automation.editor.actions.type.if.else"
         )}:
       </h4>
@@ -79,7 +84,6 @@ export class HaIfAction extends LitElement implements ActionElement {
         .actions=${action.else || []}
         .disabled=${this.disabled}
         @value-changed=${this._elseChanged}
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .optionsInSidebar=${this.indent}
       ></ha-automation-action>

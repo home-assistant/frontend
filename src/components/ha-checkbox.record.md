@@ -73,7 +73,7 @@ Built on the Web Awesome checkbox, from the Home Assistant fork `@home-assistant
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the background fallback refers to `--wa-form-control-background-color` while setting that same variable, so without the theme value it is invalid.
+- `integration.1` Without its own background colour, the control uses the raised surface colour, like other form controls.
 
 ### Ruled out
 
@@ -96,6 +96,7 @@ Built on the Web Awesome checkbox, from the Home Assistant fork `@home-assistant
 
 ## 5. Decision log
 
-| Date          | Decision                                  | Reason                                                                                                                    | By           |
-| ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | The value is returned even when unchecked | Web Awesome returns `null` when unchecked to follow form rules, but Home Assistant components expect the configured value | code comment |
+| Date          | Decision                                  | Reason                                                                                                                    | By             |
+| ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | The value is returned even when unchecked | Web Awesome returns `null` when unchecked to follow form rules, but Home Assistant components expect the configured value | code comment   |
+| 2026-12-08    | Invalid CSS fixed                         | The background falls back to the raised surface colour instead of to itself                                               | matthiasdebaat |

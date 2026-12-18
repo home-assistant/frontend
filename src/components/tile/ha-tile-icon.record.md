@@ -76,8 +76,7 @@ A `LitElement` that shows an `ha-icon`, an `ha-svg-icon` or an image. Only used 
 **Integration** `[review]`
 
 - `integration.1` Imports the action handler from `src/panels/lovelace/`, so this component depends on dashboard code.
-- `integration.2` Mismatch: the JSDoc lists one custom property. The code also sets four `--tile-icon-*` variables on the host, and tile cards override them.
-- `integration.3` Mismatch: the JSDoc doesn't mention `interactive`, which decides whether the icon is a button.
+- `integration.2` The icon colour, background opacity, hover opacity and size are custom properties on the host. Tile cards override them.
 
 ### Ruled out
 
@@ -100,5 +99,6 @@ A `LitElement` that shows an `ha-icon`, an `ha-svg-icon` or an image. Only used 
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                                                          | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `integration.2` rewritten, `integration.3` removed | matthiasdebaat |

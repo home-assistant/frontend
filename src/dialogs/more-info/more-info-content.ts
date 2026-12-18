@@ -1,8 +1,12 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
 import { dynamicElement } from "../../common/dom/dynamic-element-directive";
 import {
   computeEntityNameParts,
@@ -11,17 +15,19 @@ import {
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { getEntityContext } from "../../common/entity/context/get_entity_context";
 import "../../components/ha-badge";
+import { registriesContext, statesContext } from "../../data/context";
 import type { ExtEntityRegistryEntry } from "../../data/entity/entity_registry";
 import { computeGroupMemberIds } from "../../data/group";
-import { supportsCoverPositionCardFeature } from "../../panels/lovelace/card-features/hui-cover-position-card-feature";
-import { supportsLightBrightnessCardFeature } from "../../panels/lovelace/card-features/hui-light-brightness-card-feature";
-import { supportsLightColorCardFeature } from "../../panels/lovelace/card-features/hui-light-color-card-feature";
-import { supportsLightColorTempCardFeature } from "../../panels/lovelace/card-features/hui-light-color-temp-card-feature";
+import { supportsCoverPositionCardFeatureFromState } from "../../panels/lovelace/card-features/hui-cover-position-card-feature";
+import { supportsLightBrightnessCardFeatureFromState } from "../../panels/lovelace/card-features/hui-light-brightness-card-feature";
+import { supportsLightColorCardFeatureFromState } from "../../panels/lovelace/card-features/hui-light-color-card-feature";
+import { supportsLightColorTempCardFeatureFromState } from "../../panels/lovelace/card-features/hui-light-color-temp-card-feature";
 import type { LovelaceCardFeatureConfig } from "../../panels/lovelace/card-features/types";
 import type { TileCardConfig } from "../../panels/lovelace/cards/types";
 import { importMoreInfoControl } from "../../panels/lovelace/custom-card-helpers";
 import "../../panels/lovelace/sections/hui-section";
-import type { HomeAssistant } from "../../types";
+import type { HuiSection } from "../../panels/lovelace/sections/hui-section";
+import type { HomeAssistant, HomeAssistantRegistries } from "../../types";
 import { stateMoreInfoType } from "./state_more_info_control";
 
 interface EntityInfo {
@@ -34,8 +40,24 @@ interface EntityInfo {
 type LightMainControl = HASSDomEvents["light-main-control-changed"]["control"];
 
 @customElement("more-info-content")
-class MoreInfoContent extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+export class MoreInfoContent extends LitElement {
+  private _hass?: HomeAssistant;
+
+  // Only custom_ui_more_info elements and the members section take hass
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (hass && this._section) {
+      this._section.hass = hass;
+    }
+    if (this._customMoreInfoType) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ attribute: false }) public stateObj?: HassEntityState;
 
@@ -49,6 +71,19 @@ class MoreInfoContent extends LitElement {
   // show the matching slider.
   @state() private _lightMainControl: LightMainControl = "brightness";
 
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries?: HomeAssistantRegistries;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: HassEntityStates;
+
+  @query("hui-section") private _section?: HuiSection;
+
+  private get _customMoreInfoType(): string | undefined {
+    return this.stateObj?.attributes?.custom_ui_more_info;
+  }
+
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     this.addEventListener("light-main-control-changed", (ev) => {
@@ -59,12 +94,10 @@ class MoreInfoContent extends LitElement {
   protected render() {
     let moreInfoType: string | undefined;
 
-    if (!this.stateObj || !this.hass) return nothing;
-    if (
-      this.stateObj.attributes &&
-      "custom_ui_more_info" in this.stateObj.attributes
-    ) {
-      moreInfoType = this.stateObj.attributes.custom_ui_more_info;
+    if (!this.stateObj || !this._registries) return nothing;
+    const customMoreInfoType = this._customMoreInfoType;
+    if (customMoreInfoType) {
+      moreInfoType = customMoreInfoType;
     } else {
       const type = stateMoreInfoType(this.stateObj);
       importMoreInfoControl(type);
@@ -76,25 +109,26 @@ class MoreInfoContent extends LitElement {
     const memberIds = this._getEntityMemberIds(
       this.stateObj,
       this.entry,
-      this.hass.entities
+      this._registries.entities
     );
 
     return html`
       ${dynamicElement(moreInfoType, {
-        hass: this.hass,
+        ...(customMoreInfoType ? { hass: this._hass } : {}),
         stateObj: this.stateObj,
         entry: this.entry,
         editMode: this.editMode,
         data: this.data,
       })}
       ${
-        memberIds?.length
+        memberIds?.length && this._hass
           ? html`
               <hui-section
-                .hass=${this.hass}
+                .hass=${this._hass}
                 .config=${this._entitiesSectionConfig(
                   memberIds,
-                  this._lightMainControl
+                  this._lightMainControl,
+                  this._registries
                 )}
               >
               </hui-section>
@@ -108,7 +142,7 @@ class MoreInfoContent extends LitElement {
     (
       stateObj: HassEntityState,
       entry: ExtEntityRegistryEntry | null | undefined,
-      entities: HomeAssistant["entities"]
+      entities: HomeAssistantRegistries["entities"]
     ): string[] | undefined => {
       if (computeStateDomain(stateObj) === "group") {
         // Don't show entity members for legacy groups as they already show
@@ -123,27 +157,34 @@ class MoreInfoContent extends LitElement {
   );
 
   private _entitiesSectionConfig = memoizeOne(
-    (entityIds: string[], lightMainControl: LightMainControl) => {
-      const hass = this.hass!;
+    (
+      entityIds: string[],
+      lightMainControl: LightMainControl,
+      registries: HomeAssistantRegistries
+    ) => {
+      const states = this._states ?? {};
 
       // Get entity names and areas for all visible entities
       const entityInfos = entityIds
         .map<EntityInfo | null>((entityId) => {
-          const entry = hass.entities[entityId];
+          const entry = registries.entities[entityId];
           if (entry?.hidden) {
             return null;
           }
-          const stateObj = hass.states[entityId];
+          const stateObj = states[entityId];
           if (!stateObj) {
             return null;
           }
-          const entityName = computeEntityNameParts(stateObj, hass).entity;
+          const entityName = computeEntityNameParts(
+            stateObj,
+            registries
+          ).entity;
           const { area, device } = getEntityContext(
             stateObj,
-            hass.entities,
-            hass.devices,
-            hass.areas,
-            hass.floors
+            registries.entities,
+            registries.devices,
+            registries.areas,
+            registries.floors
           );
           const areaId = area?.area_id;
           const deviceId = device?.id;
@@ -183,26 +224,26 @@ class MoreInfoContent extends LitElement {
 
       const cards = entityInfos.map(({ entityId }) => {
         const features: LovelaceCardFeatureConfig[] = [];
-        const context = { entity_id: entityId };
-        if (supportsCoverPositionCardFeature(hass, context)) {
+        const stateObj = states[entityId];
+        if (supportsCoverPositionCardFeatureFromState(stateObj)) {
           features.push({
             type: "cover-position",
           });
         } else if (
           lightMainControl === "color" &&
-          supportsLightColorCardFeature(hass, context)
+          supportsLightColorCardFeatureFromState(stateObj)
         ) {
           features.push({
             type: "light-color",
           });
         } else if (
           lightMainControl === "color_temp" &&
-          supportsLightColorTempCardFeature(hass, context)
+          supportsLightColorTempCardFeatureFromState(stateObj)
         ) {
           features.push({
             type: "light-color-temp",
           });
-        } else if (supportsLightBrightnessCardFeature(hass, context)) {
+        } else if (supportsLightBrightnessCardFeatureFromState(stateObj)) {
           features.push({
             type: "light-brightness",
           });

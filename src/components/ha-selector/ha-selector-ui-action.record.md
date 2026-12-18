@@ -53,7 +53,7 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 **Behaviour** `[review]`
 
 - `behaviour.1` The actions on offer and the default action come from the selector.
-- `behaviour.2` The helper text is passed as the editor's tooltip text.
+- `behaviour.2` The helper text is passed as the editor's tooltip text, which the editor shows in an info button next to the label above the field.
 
 **Content**
 

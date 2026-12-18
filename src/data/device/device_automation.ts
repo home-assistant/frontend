@@ -161,11 +161,11 @@ export const deviceAutomationsEqual = (
 // device picker can offer to fix the reference; a genuinely unknown device
 // cannot be edited visually. Returns "loading" while the split map is unknown.
 export const deviceAutomationEditorMode = (
-  hass: HomeAssistant,
+  devices: HomeAssistant["devices"],
   deviceId: string | undefined,
   compositeSplits: DeviceCompositeSplits | undefined
 ): "editable" | "loading" | "unknown-device" => {
-  if (!deviceId || deviceId in hass.devices) {
+  if (!deviceId || deviceId in devices) {
     return "editable";
   }
   if (compositeSplits === undefined) {
@@ -174,7 +174,7 @@ export const deviceAutomationEditorMode = (
   // Only editable if at least one of the split (replacement) devices still
   // exists; otherwise the reference is stale and cannot be fixed here.
   const split = compositeSplits[deviceId];
-  return split?.split_ids.some((id) => id in hass.devices)
+  return split?.split_ids.some((id) => id in devices)
     ? "editable"
     : "unknown-device";
 };
@@ -220,7 +220,8 @@ export const findEquivalentDeviceAutomation = <T extends DeviceAutomation>(
 // the given automation. Nothing in the registry says which of them took it over,
 // so each candidate has to be asked.
 export const fetchReplacementDevices = async <T extends DeviceAutomation>(
-  hass: HomeAssistant,
+  devices: HomeAssistant["devices"],
+  callWS: CallWS,
   entityRegistry: EntityRegistryEntry[],
   automation: DeviceAutomation,
   compositeSplits: DeviceCompositeSplits,
@@ -228,11 +229,11 @@ export const fetchReplacementDevices = async <T extends DeviceAutomation>(
 ): Promise<string[]> => {
   const candidates =
     compositeSplits[automation.device_id]?.split_ids.filter(
-      (id) => id in hass.devices
+      (id) => id in devices
     ) ?? [];
   const automationsPerCandidate = await Promise.all(
     candidates.map((id) =>
-      fetchDeviceAutomations(hass.callWS, id).catch(() => [] as T[])
+      fetchDeviceAutomations(callWS, id).catch(() => [] as T[])
     )
   );
   return candidates.filter((_id, index) =>
