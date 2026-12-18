@@ -47,6 +47,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 9. **resize handle** `[open]`: on each resizable column heading's end edge, with resizable columns.
 10. **resize guide** `[open]`: a line down through the rows at the edge being resized.
 11. **resize menu** `[open]`: opened from a resize handle.
+12. **scroll buttons** `[open]`: one over each end of the header row, with scroll edges.
 
 ### Statements
 
@@ -62,6 +63,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `variant.4` `[open]` Flexible row height: rows grow to fit their content, from the normal row height up, and cells sit at the top of the row. Group headers keep their normal height. Off by default, so rows keep one height. Has no effect with auto height, whose table height comes from a fixed row height. For tables whose cells can hold several lines, such as the States tool's attributes.
 - `variant.5` `[open]` Wrapping column: with flexible row height, a column marked to wrap shows its text over several lines instead of cutting it off. Off by default.
 - `variant.6` `[open]` Resizable columns: each column heading has a handle on its end edge that sets the column's width. Icon, icon button and overflow menu columns, and columns marked not resizable, keep their width. Off by default, and not in narrow mode, where only the main column shows. For tables whose values get cut off, such as the States tool.
+- `variant.7` `[open]` Scroll edges: when the columns are wider than the table, its edges fade where columns are out of view, and with a mouse or trackpad a scroll button over each end of the header row scrolls it by most of a view. Off by default, and not in narrow mode.
 
 **States** `[review]`
 
@@ -91,6 +93,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `behaviour.14` `[open]` A column given a width keeps it, and the other columns share the rest. When they don't fit, the table scrolls sideways.
 - `behaviour.15` `[open]` The table reports each width change, so the page can save the widths.
 - `behaviour.16` `[open]` Reset all widths clears every column's width at once. A page can do the same with `resetColumnWidths`, such as when the table settings' Restore defaults is pressed.
+- `behaviour.17` `[open]` With scroll edges, each scroll button shows only while there's more to scroll its way and the pointer is over the table, or it has focus, fading in and out. Away from the table it stays in the Tab order. Each press scrolls most of a view, smoothly, or at once when motion is reduced. Touch screens swipe, so they get no buttons. While the buttons can show, they and the fades stand in for the sideways scrollbar, which hides where the browser allows hiding one direction only. With no rows, there are no fades or buttons.
 
 **Content** `[review]`
 
@@ -109,6 +112,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - `accessibility.8` A page can return focus to a clickable row with `focusRow`, without scrolling. When the row isn't rendered, focus goes to the scroller.
 - `accessibility.9` `[open]` Each resize handle is a focusable separator named after its column, with the column's width as its value, and comes after its heading in the Tab order. The left and right arrow keys change the width, further with Shift, Home and End jump to the least and widest width, and Enter or Space open the resize menu. When the menu closes, focus goes back to the handle, unless it closed because something else was pressed.
 - `accessibility.10` `[open]` The resize menu is the way to resize without dragging (WCAG 2.2, 2.5.7 Dragging Movements). Each handle meets the minimum target size (2.5.8 Target Size).
+- `accessibility.11` `[open]` The scroll buttons are named "Scroll left" and "Scroll right" by the way they point on screen, which swaps right to left. A button with nothing left to scroll its way can't be focused, and when the focused one hides at its end, focus moves to the other.
 
 **Integration**
 
@@ -129,6 +133,7 @@ Built on `LitElement`. A virtualised table with sorting, filtering, grouping and
 - A `LitElement` with `lit-virtualizer`. Sorting and filtering run in `sort-filter-worker.ts`.
 - Rows have one height from `--data-table-row-height`. `flexible-row-height` lets them grow instead; `lit-virtualizer` already measures each row, so scrolling needs nothing more.
 - With `resizable-columns`, a column with a set width takes it as a fixed flex basis with the same least and most width, in its heading and its cells. Each column's least width is its heading text measured with a `Range`, unrounded, plus the sort arrow's room, the cell's padding and the handle. Resizable headings fill the header row's height, so their handles do too, and numeric columns get the handle's width as padding at both ends, so end-aligned headings and values stay clear of it. The resize handles use `ha-resize-handle`, which lazily renders `ha-dropdown` anchored to an `aria-hidden` element inside the pressed handle and carries Reset all widths in `menuItems`. The least widths are measured only when the columns change or a font loads, and the handles' values are written to them directly, so a drag renders once per move.
+- `scroll-edges` reuses `ScrollFadeController`, as the scrolling badges do. The table measures the fades again whenever it sets the rows' width, as recycled rows don't report column width changes, and a solid mask strip keeps the rows' scrollbar out of the end fade. The fades are wider than `scrollFadeStyles`' own. The scroll buttons sit outside `.mdc-data-table__table`, whose mask would fade them, placed from the table's own top, and show from `ScrollFadeController`'s `start` and `end`, drawn while the pointer is over the table or by `:focus-within`, which the button's host matches while its inner button has focus. The header row passes its scroll back to the rows only when it didn't come from them, as setting the rows' position stops their smooth scroll. `haStyleScrollbar` sets `scrollbar-width` and `scrollbar-color`, which turn off Chrome's `-webkit-` scrollbar rules, so while the buttons can show both go back to `auto` and only `::-webkit-scrollbar:horizontal` hides. Firefox keeps its scrollbar.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage

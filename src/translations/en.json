@@ -1459,7 +1459,9 @@
           "fit": "Fit to content",
           "reset": "Reset width",
           "reset_all": "Reset all widths"
-        }
+        },
+        "scroll_left": "Scroll left",
+        "scroll_right": "Scroll right"
       },
       "camera-player": {
         "play": "Play",
