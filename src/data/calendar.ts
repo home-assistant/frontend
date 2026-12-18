@@ -7,6 +7,7 @@ import {
 import { getColorByIndex } from "../common/color/colors";
 import { getContrastedColorHex, isOpaqueColor } from "../common/color/rgb";
 import { computeDomain } from "../common/entity/compute_domain";
+import { isDate, isDateOrDateTime } from "../common/string/is_date";
 import type { HomeAssistant, HomeAssistantFormatters } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
 import type { EntityRegistryEntry } from "./entity/entity_registry";
@@ -68,50 +69,6 @@ export enum CalendarEntityFeature {
 
 /** Type for date values that can come from REST API or subscription */
 type CalendarDateValue = string | { dateTime: string } | { date: string };
-
-export const fetchCalendarEvents = async (
-  hass: HomeAssistant,
-  start: Date,
-  end: Date,
-  calendars: Calendar[]
-): Promise<{ events: CalendarEvent[]; errors: string[] }> => {
-  const params = encodeURI(
-    `?start=${start.toISOString()}&end=${end.toISOString()}`
-  );
-
-  const calEvents: CalendarEvent[] = [];
-  const errors: string[] = [];
-  const promises: Promise<CalendarEventApiData[]>[] = [];
-
-  calendars.forEach((cal) => {
-    promises.push(
-      hass.callApi<CalendarEventApiData[]>(
-        "GET",
-        `calendars/${cal.entity_id}${params}`
-      )
-    );
-  });
-
-  for (const [idx, promise] of promises.entries()) {
-    let result: CalendarEventApiData[];
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      result = await promise;
-    } catch (_err) {
-      errors.push(calendars[idx].entity_id);
-      continue;
-    }
-    const cal = calendars[idx];
-    result.forEach((ev) => {
-      const normalized = normalizeSubscriptionEventData(ev, cal);
-      if (normalized) {
-        calEvents.push(normalized);
-      }
-    });
-  }
-
-  return { events: calEvents, errors };
-};
 
 export const getCalendarColors = (
   color: string | null | undefined,
@@ -298,5 +255,46 @@ export const normalizeSubscriptionEventData = (
     className: eventData.status === "tentative" ? "tentative" : undefined,
     calendar: calendar.entity_id,
     eventData: normalizedEventData,
+  };
+};
+
+// An all-day end is a date and exclusive, a timed end a date and time
+const endsAfter = (start: string, end: string): boolean =>
+  isDate(start)
+    ? isDate(end) && end > start
+    : !isDate(end) && new Date(end) > new Date(start);
+
+/**
+ * The new event an add event link fills in. A start that isn't valid is left
+ * out, and so is an end that isn't valid, isn't the same kind as the start (a
+ * date or a date and time) or isn't after it, so the editor uses its defaults.
+ * A rule loses an RRULE: prefix, so the rule shown is the rule saved.
+ */
+export const calendarEventFromQueryParams = ({
+  summary,
+  start,
+  end,
+  description,
+  location,
+  rrule,
+}: {
+  summary?: string;
+  start?: string;
+  end?: string;
+  description?: string;
+  location?: string;
+  rrule?: string;
+}): Partial<CalendarEventMutableParams> => {
+  const dtstart = start && isDateOrDateTime(start) ? start : undefined;
+  return {
+    summary,
+    dtstart,
+    dtend:
+      dtstart && end && isDateOrDateTime(end) && endsAfter(dtstart, end)
+        ? end
+        : undefined,
+    rrule: rrule?.replace(/^RRULE:/i, ""),
+    description,
+    location,
   };
 };

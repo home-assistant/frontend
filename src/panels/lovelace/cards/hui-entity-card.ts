@@ -37,6 +37,8 @@ import {
   formattersContext,
   uiContext,
 } from "../../../data/context";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type { Themes } from "../../../data/ws-themes";
 import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
@@ -115,6 +117,19 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
 
   private _footerElement?: HuiErrorCard | LovelaceHeaderFooter;
 
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => {
+      if (this._footerElement && "hass" in this._footerElement) {
+        this._footerElement.hass = hass;
+      }
+    },
+  });
+
+  private _footerHass(hass = this.hass) {
+    return hass ? this._legacyHassStates.apply(hass) : hass;
+  }
+
   protected _getStateColor(
     stateObj: HassEntityState,
     config: EntityCardConfig
@@ -136,6 +151,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
 
     this._config = config;
 
+    this._legacyHassStates.setActive(hasCustomType([this._config.footer]));
     if (this._config.footer) {
       const footerElement = createHeaderFooterElement(this._config.footer);
       // A lazy loaded footer has no `hass` accessor before it is upgraded,
@@ -144,7 +160,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
         "ll-upgrade",
         () => {
           if ("hass" in footerElement) {
-            footerElement.hass = this.hass;
+            footerElement.hass = this._footerHass();
           }
         },
         { once: true }
@@ -320,7 +336,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
 
   protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
     if (this._footerElement && "hass" in this._footerElement) {
-      this._footerElement.hass = this.hass;
+      this._footerElement.hass = this._footerHass();
     }
 
     return changedProps.size > 1 || !changedProps.has("hass");

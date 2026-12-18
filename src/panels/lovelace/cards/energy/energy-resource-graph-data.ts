@@ -1,5 +1,5 @@
 import type { BarSeriesOption } from "echarts/charts";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import { fillDataGapsAndRoundCaps } from "../../../../components/chart/round-caps";
 import type {
@@ -29,7 +29,7 @@ import {
 
 export interface EnergyResourceGraphDataParams {
   resource: MeteredResourceType;
-  states: HassEntityStates;
+  states: EntityStatesLookup;
   formatEntityName: HomeAssistant["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
@@ -38,8 +38,6 @@ export interface EnergyResourceGraphDataParams {
   now: Date;
   /** Sums all sources into one series with this name. */
   combinedName?: string;
-  /** Units of the source entities, by statistic id */
-  entityUnits?: Record<string, string | undefined>;
   /** Display precisions of the source entities, by statistic id */
   displayPrecisions?: Record<string, number | undefined>;
 }
@@ -167,7 +165,7 @@ export function generateEnergyResourceGraphData(
   const displayPrecision = getStatsDisplayPrecision(
     statIds,
     unit,
-    params.entityUnits,
+    params.states,
     params.displayPrecisions
   );
 

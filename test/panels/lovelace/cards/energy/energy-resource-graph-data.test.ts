@@ -519,10 +519,19 @@ describe("generateEnergyResourceGraphData", () => {
         generateEnergyResourceGraphData({
           ...baseParams,
           resource: "water",
+          states: Object.fromEntries(
+            Object.entries(entityUnits).map(([id, unit]) => [
+              id,
+              {
+                entity_id: id,
+                state: "0",
+                attributes: { unit_of_measurement: unit },
+              } as any,
+            ])
+          ),
           energyData,
           computedStyles,
           now,
-          entityUnits,
           displayPrecisions: { "sensor.water_0": 1, "sensor.water_1": 3 },
         }).displayPrecision;
 

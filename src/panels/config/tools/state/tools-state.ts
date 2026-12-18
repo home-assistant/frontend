@@ -815,6 +815,7 @@ class HaPanelDevState extends LitElement {
             class=${sidebarBeside ? "" : "closed"}
             .disabled=${!sidebarBeside}
             .position=${sidebarBeside ? 100 - this._sidebarWidth : 100}
+            .defaultPosition=${100 - DEFAULT_SIDEBAR_WIDTH}
             @wa-reposition=${this._sidebarResized}
           >
             <div slot="start" class="table-pane">${table}</div>

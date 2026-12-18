@@ -1,16 +1,19 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import "../../../../components/ha-card";
 import {
   configContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../../../data/context";
 import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import {
@@ -90,31 +93,28 @@ export class HuiEnergyResourceFlowSankeyCard
   @state() private _data?: EnergyData;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyResourceFlowSankeyCard, states) {
-      const tracked: HassEntityStates = {};
-      const prefs = this._data?.prefs;
-      if (states && prefs) {
-        [
-          ...prefs.sources.map((source) =>
-            source.resource === this.resource ? source.stat_rate : undefined
-          ),
-          ...getResourceDevices(prefs, this.resource).map(
-            (device) => device.stat_rate
-          ),
-        ].forEach((entityId) => {
-          if (entityId && states[entityId]) {
-            tracked[entityId] = states[entityId];
-          }
-        });
-      }
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data", "resource"],
-  })
-  private _states: HassEntityStates = {};
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _trackedStates?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): (string | null | undefined)[] {
+    const prefs = this._data?.prefs;
+    if (!prefs) {
+      return [];
+    }
+    return [
+      ...prefs.sources.map((source) =>
+        source.resource === this.resource ? source.stat_rate : undefined
+      ),
+      ...getResourceDevices(prefs, this.resource).map(
+        (device) => device.stat_rate
+      ),
+    ];
+  }
+
+  private get _states(): HassEntityStates {
+    return this._trackedStates ?? {};
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

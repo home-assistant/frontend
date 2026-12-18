@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -18,11 +18,12 @@ import "../../../../components/ha-card";
 import {
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import { validateEnergyCollectionKey } from "../../../../data/energy";
 import { getResourceSources } from "../../../../data/energy-resources";
@@ -115,24 +116,6 @@ export class HuiEnergyResourceGraphCard
 
   @state()
   @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyResourceGraphCard, states) {
-      const units: Record<string, string> = {};
-      this._statIds?.forEach((statId) => {
-        const unit = states[statId]?.attributes.unit_of_measurement;
-        if (unit !== undefined) {
-          units[statId] = unit;
-        }
-      });
-      return preserveUnchangedRecord(this._units, units, (a, b) => a === b);
-    },
-    watch: ["_statIds"],
-  })
-  private _units?: Record<string, string>;
-
-  @state()
-  @consume({
     context: entitiesContext,
     subscribe: true,
     transform: function (this: HuiEnergyResourceGraphCard, entities) {
@@ -153,8 +136,10 @@ export class HuiEnergyResourceGraphCard
   })
   private _precisions?: Record<string, number>;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels and units, so state changes don't rerender
+  // the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -194,9 +179,7 @@ export class HuiEnergyResourceGraphCard
   protected willUpdate(changedProps: PropertyValues) {
     if (
       this._data &&
-      (changedProps.has("_config") ||
-        changedProps.has("_units") ||
-        changedProps.has("_precisions"))
+      (changedProps.has("_config") || changedProps.has("_precisions"))
     ) {
       this._getStatistics(this._data);
     }
@@ -206,7 +189,7 @@ export class HuiEnergyResourceGraphCard
     return getStatsDisplayPrecision(
       this._statIds ?? [],
       this._unit,
-      this._units,
+      this._hub.states,
       this._precisions
     );
   }
@@ -358,7 +341,7 @@ export class HuiEnergyResourceGraphCard
 
     const result = generateEnergyResourceGraphData({
       resource,
-      states: this._states,
+      states: this._hub.states,
       formatEntityName: this._formatters.formatEntityName,
       darkMode: this._ui.themes.darkMode,
       energyData,
@@ -370,7 +353,6 @@ export class HuiEnergyResourceGraphCard
               `ui.panel.lovelace.cards.energy.energy_distribution.${resource}` as LocalizeKeys
             )
           : undefined,
-      entityUnits: this._units,
       displayPrecisions: this._precisions,
     });
 

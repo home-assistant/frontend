@@ -1,4 +1,3 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -16,12 +15,13 @@ import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/chart/ha-chart-base";
 import "../../../../components/chart/ha-chart-tooltip-marker";
 import {
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type { EnergyResourceType, EnergyData } from "../../../../data/energy";
 import {
   computeConsumptionData,
@@ -112,8 +112,9 @@ export class HuiEnergyDevicesGraphCard
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -360,7 +361,7 @@ export class HuiEnergyDevicesGraphCard
       // The untracked slice is not a statistic, so it has no label.
       (this._deviceLabels[statisticId] ||
         getStatisticLabel(
-          this._states,
+          this._hub.states,
           this._formatters.formatEntityName,
           statisticId,
           this._data?.statsMetadata[statisticId]
@@ -451,7 +452,7 @@ export class HuiEnergyDevicesGraphCard
       .filter(Boolean) as string[];
 
     this._deviceLabels = computeEnergyDeviceLabels(
-      this._states,
+      this._hub.states,
       this._formatters.formatEntityName,
       devices,
       energyData.statsMetadata
@@ -658,7 +659,7 @@ export class HuiEnergyDevicesGraphCard
         noLabelClick:
           id === "untracked" ||
           isExternalStatistic(id) ||
-          !(id in this._states),
+          !this._hub.states.has(id),
       };
     });
     // filter out hidden stats in place
@@ -687,7 +688,7 @@ export class HuiEnergyDevicesGraphCard
       e.detail.event?.target?.type === "tspan" // label
     ) {
       const id = (e.detail.data as any).id as string;
-      if (id !== "untracked" && !isExternalStatistic(id) && this._states[id]) {
+      if (id !== "untracked" && !isExternalStatistic(id) && this._hub.get(id)) {
         fireEvent(this, "hass-more-info", {
           entityId: id,
         });
@@ -699,7 +700,7 @@ export class HuiEnergyDevicesGraphCard
     ev: HASSDomEvent<HASSDomEvents["legend-label-click"]>
   ) {
     const entityId = ev.detail.id;
-    if (isExternalStatistic(entityId) || !this._states[entityId]) {
+    if (isExternalStatistic(entityId) || !this._hub.get(entityId)) {
       return;
     }
     fireEvent(this, "hass-more-info", { entityId });

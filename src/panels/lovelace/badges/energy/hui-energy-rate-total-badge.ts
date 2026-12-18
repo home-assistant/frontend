@@ -1,17 +1,14 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeKeys } from "../../../../common/translations/localize";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
-import {
-  internationalizationContext,
-  statesContext,
-} from "../../../../data/context";
+import { internationalizationContext } from "../../../../data/context";
 import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import {
   computeTotalFlowRate,
@@ -36,25 +33,18 @@ export class HuiEnergyRateTotalBadge
   protected readonly defaultResource?: MeteredResourceType;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyRateTotalBadge, states) {
-      const tracked: HassEntityStates = {};
-      if (this._data && this._resource) {
-        getResourceSources(this._data.prefs, this._resource).forEach(
-          (source) => {
-            if (source.stat_rate && states?.[source.stat_rate]) {
-              tracked[source.stat_rate] = states[source.stat_rate];
-            }
-          }
-        );
-      }
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data", "_resource"],
-  })
-  private _states: HassEntityStates = {};
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _states?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): string[] | undefined {
+    if (!this._data || !this._resource) {
+      return undefined;
+    }
+    return getResourceSources(this._data.prefs, this._resource).flatMap(
+      (source) => (source.stat_rate ? [source.stat_rate] : [])
+    );
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -92,18 +82,19 @@ export class HuiEnergyRateTotalBadge
       return nothing;
     }
 
+    const states = this._states ?? {};
     const definition = ENERGY_RESOURCE_MAP[this._resource];
     let displayValue: string;
     if (definition.rateUnitClass === "power") {
       displayValue = formatPowerShort(
         this._i18n.locale,
-        computeTotalPower(this._resource, this._data.prefs, this._states)
+        computeTotalPower(this._resource, this._data.prefs, states)
       );
     } else {
       const { value, unit } = computeTotalFlowRate(
         this._resource,
         this._data.prefs,
-        this._states
+        states
       );
       displayValue = formatNumberWithUnit(value, unit, this._i18n.locale, {
         maximumFractionDigits: 1,

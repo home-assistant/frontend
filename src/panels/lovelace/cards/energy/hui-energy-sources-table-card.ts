@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -20,11 +20,12 @@ import "../../../../components/ha-card";
 import {
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   EnergyData,
   EnergySourceByType,
@@ -130,27 +131,10 @@ export class HuiEnergySourcesTableCard
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
-  // Not @state: energy sensors update constantly and labels only need names.
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
-
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergySourcesTableCard, states) {
-      const next: Record<string, string | undefined> = {};
-      if (this._data) {
-        for (const source of this._data.prefs.sources.filter(isMeterSource)) {
-          next[source.stat_energy_from] =
-            states?.[source.stat_energy_from]?.attributes.unit_of_measurement;
-        }
-      }
-      return shallowEqual(this._meterUnits, next) ? this._meterUnits : next;
-    },
-    watch: ["_data"],
-  })
-  private _meterUnits?: Record<string, string | undefined>;
+  // Read on demand for labels and units, so state changes don't rerender
+  // the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @state()
   @consume({
@@ -210,7 +194,7 @@ export class HuiEnergySourcesTableCard
           getStatsDisplayPrecision(
             [statId],
             energyUnit,
-            this._meterUnits,
+            this._hub.states,
             this._meterDisplayPrecisions
           )
         )
@@ -238,7 +222,7 @@ export class HuiEnergySourcesTableCard
     const label =
       name ||
       getStatisticLabel(
-        this._states,
+        this._hub.states,
         this._formatEntityName,
         statId,
         this._data?.statsMetadata[statId]
@@ -478,7 +462,7 @@ export class HuiEnergySourcesTableCard
         getStatsDisplayPrecision(
           types[type]?.map((source) => source.stat_energy_from) ?? [],
           units[type],
-          this._meterUnits,
+          this._hub.states,
           this._meterDisplayPrecisions
         )
       );
@@ -538,7 +522,7 @@ export class HuiEnergySourcesTableCard
       // Before the data, a source shows unless its sensor is gone, as the
       // table leaves out sources without data
       const noData = placeholder
-        ? !isExternalStatistic(statId) && !this._states[statId]
+        ? !isExternalStatistic(statId) && !this._hub.get(statId)
         : energy === null && (!compare || compareEnergy === null);
 
       if (noData) {
@@ -902,7 +886,7 @@ export class HuiEnergySourcesTableCard
                 }
 
                 const name = getBatteryName(
-                  this._states,
+                  this._hub.states,
                   this._formatEntityName,
                   source,
                   data.statsMetadata

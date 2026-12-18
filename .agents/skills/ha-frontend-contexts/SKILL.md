@@ -16,8 +16,9 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 ## Core Files
 
 - Context definitions: `src/data/context/index.ts`
-- `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
+- `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint; call `dispose()` rather than `hostDisconnected()` + `removeController()` when permanently tearing down a dynamic `ContextSubscriptionController`)
 - Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
+- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly, except for on-demand reads (see below). A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`)
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
 - Providers are wired by `contextMixin` on `HassBaseEl`; consumers do not wire providers manually.
 
@@ -25,7 +26,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 
 | Context                                                              | Replaces                                                                                                  |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `statesContext`                                                      | `hass.states`                                                                                             |
+| `statesContext`                                                      | legacy `hass.states` compatibility record (prefer entity-scoped helpers)                                  |
 | `entitiesContext`, `devicesContext`, `areasContext`, `floorsContext` | `hass.entities`, `hass.devices`, `hass.areas`, `hass.floors`                                              |
 | `registriesContext`                                                  | all four registries together                                                                              |
 | `servicesContext`                                                    | `hass.services`                                                                                           |
@@ -39,11 +40,13 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 | `reducedMotionContext`                                               | `prefers-reduced-motion` media query                                                                      |
 | `brandsAccessTokenContext`                                           | the `hass` rerender that brand images wait for to get their token                                         |
 
-Lazy contexts subscribe on first consumer and tear down after the last consumer: `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
+Lazy contexts subscribe on first consumer and tear down after the last consumer: `statesContext`, `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
+
+`hass` does not change when entity states change. `hass.states` is a getter that builds the record when read, so it suits one-shot reads (strategies, `getStubConfig`, actions) but never triggers a render. Copy `hass` with `withHassStates` (`src/state/legacy-hass-states.ts`) or property descriptors, never with a spread, which builds the record. Custom cards, badges, rows, features, panels, editors and legacy strategies still get a new `hass` on every state change: their host activates a `LegacyHassStatesController` while it holds a custom element, and passes it every `hass` through `apply()`.
 
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 
-Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` and their values are a public API. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
+Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` (except the internal `entityStatesHubContext`) and their values are a public API. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
 
 ## Consumption Patterns
 
@@ -56,6 +59,8 @@ Import `consume` from `src/common/decorators/consume`, not from `@lit/context`. 
 In reactive controllers, extend `ContextController` and decorate fields with `consumeContext({ context, subscribe, transform })` from the same file. `transform` stores one part of the context value, and `contextUpdated()` runs only when that part changes. `@state()` does not work on controller fields; call `host.requestUpdate()` when the host needs to rerender. Example: `src/data/service-info-controller.ts`.
 
 For lazily created subscriptions, use `ContextSubscriptionController` from the same file instead of `@lit/context`'s `ContextConsumer`, which also forces a host update. Its callback must store the value in a reactive field or call `host.requestUpdate()` itself when the host needs to rerender.
+
+For websocket subscriptions in components that don't take `hass`, use `ConnectionSubscriptionController` from `src/data/connection-subscription-controller.ts`. It takes the connection from `connectionContext` and subscribes while the host is connected.
 
 Use entity-scoped helpers when the component watches an entity ID held on the host:
 
@@ -77,7 +82,7 @@ Use `consumeEntityStates` when the host property contains one or more entity IDs
 private _stateObjs?: Record<string, HassEntityState>;
 ```
 
-Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. `when` skips the scan while it returns false, for example while a dialog is closed. List the host properties that `filter` or `when` read in `watch`.
+Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. A state change runs `filter` only for the changed entities. While `when` returns false the component does not subscribe at all, for example while a dialog is closed or for a tile without a zone badge. List the host properties that `filter` or `when` read in `watch`; a change to one of them rescans all entities, and like `entityIdPath`, a custom `shouldUpdate` must let it through.
 
 ```ts
 @state() @consumeStates({
@@ -88,6 +93,12 @@ Use `consumeStates` when the component needs every entity matching a predicate, 
 private _configurators: HassEntityStates = {};
 ```
 
+Components that call `checkConditionsMet` themselves read states through `ConditionStateReadsController` (`src/common/condition/subscribe-state-reads.ts`). It updates the host only for the entities in its `ConditionStateReads`, plus every person and zone for a `location` condition, and passes `hub.states` to the condition checks. Shared helpers such as `checkConditionsMet`, `resolveEntityIDs` and `generateEntityFilter` take an `EntityStatesLookup`, so they accept the hub's live `Map` as well as a `hass.states` record. The map changes in place, so never memoize on its identity.
+
+Visibility conditions need no controller of their own: they go through `ConditionEvaluatorController`, which subscribes to the hub only for the entities a client condition reads.
+
+On-demand read exception: a leaf component that reads entity states on demand and never rerenders for them, such as the logbook components or `hui-map-card`, may consume the hub non-reactively with `@consume({ context: entityStatesHubContext, subscribe: true })` and no `@state()`. Say in a comment why it does not rerender, and let any rerender come from something narrower, such as `hui-map-card`'s `_trackedStates`. Components that render from entity states use the consume helpers above.
+
 For a single field from a grouped context, pass `transform` to `@consume`. Its input type comes from the context:
 
 ```ts
@@ -96,7 +107,7 @@ For a single field from a grouped context, pass `transform` to `@consume`. Its i
 private _themes!: Themes;
 ```
 
-Add `watch` when `transform` depends on a host property, such as a computed entity ID, and type `this` with a `function`: `transform: function (this: MyCard, states) { ... }, watch: ["_entityId"]`. `consumeEntityState` and `consumeEntityStates` only watch the first path segment.
+Add `watch` when `transform` depends on a host property, such as a computed entity ID, and type `this` with a `function`: `transform: function (this: MyCard, states) { ... }, watch: ["_entityId"]`. `consumeEntityState` and `consumeEntityStates` re-resolve `entityIdPath` in `hostUpdate` via `entityStatesHubContext`: any custom `shouldUpdate` must let changes to the first `entityIdPath` key through (otherwise Lit skips `hostUpdate` and the subscription stays bound to the previous entity ID), and `willUpdate` still sees the old state object on the update where the ID changes.
 
 To consume a whole group untransformed, omit `transform` and type the field as `ContextType<typeof statesContext>` or the matching context type.
 

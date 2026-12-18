@@ -1,16 +1,12 @@
 import type { ReactiveControllerHost } from "@lit/reactive-element/reactive-controller";
-import type {
-  Connection,
-  HassEntityStates,
-  UnsubscribeFunc,
-} from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { subscribeCondition } from "../../data/automation";
 import {
   configContext,
   connectionContext,
+  entityStatesHubContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../data/context";
 import type {
   Condition,
@@ -19,6 +15,7 @@ import type {
   VisibilityCondition,
 } from "../../panels/lovelace/common/validate-condition";
 import { checkConditionsMet } from "../../panels/lovelace/common/validate-condition";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type {
   HomeAssistantConfig,
   HomeAssistantInternationalization,
@@ -26,7 +23,10 @@ import type {
 } from "../../types";
 import { consumeContext, ContextController } from "../decorators/consume";
 import type { LocalizeFunc } from "../translations/localize";
+import type { ConditionStateReads } from "../condition/extract";
+import { extractConditionStateReads } from "../condition/extract";
 import { observeConditionChanges } from "../condition/listeners";
+import { subscribeConditionStateReads } from "../condition/subscribe-state-reads";
 import { isPureClientCondition } from "../condition/translate";
 import type {
   ClientConditionEvaluator,
@@ -386,14 +386,20 @@ export class ConditionEvaluator {
   }
 }
 
+const EMPTY_STATES: ConditionHass["states"] = new Map();
+
+const readsKey = (reads: ConditionStateReads | undefined) =>
+  reads && `${reads.location}|${reads.entityIds.join(",")}`;
+
 /**
  * {@link ConditionEvaluator} for a Lit host. Reads states, user, config,
  * locale, registries and the connection from context; the host only passes
- * the tree to {@link observe}.
+ * the tree to {@link observe}. Listens to state changes only for the
+ * entities that client conditions read.
  */
 export class ConditionEvaluatorController extends ContextController {
-  @consumeContext({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates | null;
+  @consumeContext({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub | null;
 
   @consumeContext({ context: configContext, subscribe: true })
   private _hassConfig?: HomeAssistantConfig | null;
@@ -417,6 +423,20 @@ export class ConditionEvaluatorController extends ContextController {
   private _observing = false;
 
   private _inputsStale = false;
+
+  private _connected = false;
+
+  private _stateReads?: ConditionStateReads;
+
+  private _readsConditions?: VisibilityCondition[];
+
+  private _readsEntityId?: string;
+
+  private _subscribedHub?: EntityStatesHub;
+
+  private _subscribedReads?: string;
+
+  private _unsubHub?: UnsubscribeFunc;
 
   constructor(
     host: ReactiveControllerHost & HTMLElement,
@@ -445,26 +465,61 @@ export class ConditionEvaluatorController extends ContextController {
     getContext?: () => ConditionContext
   ): void {
     this._observing = conditions !== undefined;
+    const entityId = getContext?.().entity_id;
+    if (
+      conditions !== this._readsConditions ||
+      entityId !== this._readsEntityId
+    ) {
+      this._readsConditions = conditions;
+      this._readsEntityId = entityId;
+      this._stateReads =
+        conditions && extractConditionStateReads(conditions, entityId);
+    }
     if (this._observing && this._inputsStale) {
       this._pushInputs();
     }
     this._evaluator.observe(conditions, getContext);
+    this._syncHubSubscription();
   }
 
   public hostConnected(): void {
+    this._connected = true;
     this._evaluator.connect();
+    this._syncHubSubscription();
   }
 
   public hostDisconnected(): void {
+    this._connected = false;
+    this._syncHubSubscription();
     this._evaluator.disconnect();
   }
 
   protected contextUpdated(): void {
+    this._syncHubSubscription();
     if (!this._observing) {
       this._inputsStale = true;
       return;
     }
     this._pushInputs();
+  }
+
+  private _syncHubSubscription(): void {
+    const hub = (this._connected && this._hub) || undefined;
+    const reads = hub && this._stateReads;
+    const key = readsKey(reads);
+    if (hub === this._subscribedHub && key === this._subscribedReads) {
+      return;
+    }
+    this._unsubHub?.();
+    this._unsubHub = undefined;
+    this._subscribedHub = hub;
+    this._subscribedReads = key;
+    if (!hub || !reads) {
+      return;
+    }
+    this._unsubHub = subscribeConditionStateReads(hub, reads, () =>
+      this._pushInputs()
+    );
   }
 
   private _pushInputs(): void {
@@ -476,7 +531,7 @@ export class ConditionEvaluatorController extends ContextController {
     this._evaluator.setInputs(
       hassConfig && locale
         ? {
-            states: this._states ?? {},
+            states: this._hub?.states ?? EMPTY_STATES,
             user: hassConfig.user,
             locale,
             config: hassConfig.config,
