@@ -19,6 +19,7 @@ import { SENSOR_NUMERIC_DEVICE_CLASSES } from "../../../../data/sensor_entity_co
 import type { HomeAssistant } from "../../../../types";
 import type { AreaCardFeatureContext } from "../../cards/hui-area-card";
 import { DEVICE_CLASSES, SUM_DEVICE_CLASSES } from "../../cards/hui-area-card";
+import { migrateAreaCardConfig } from "../../cards/area/area-card-helpers";
 import type { AreaCardConfig } from "../../cards/types";
 import type {
   LovelaceConfigEditor,
@@ -163,18 +164,7 @@ export class AreaCardEditor implements LovelaceConfigEditor<
   }
 
   public normalizeConfig(config: AreaCardConfig): AreaCardConfig {
-    const { navigation_path, show_camera, ...rest } = config;
-    const normalized: AreaCardConfig = { ...rest };
-
-    if (navigation_path && !normalized.tap_action) {
-      normalized.tap_action = { action: "navigate", navigation_path };
-    }
-
-    if (show_camera !== undefined && !normalized.display_type) {
-      normalized.display_type = show_camera ? "camera" : "picture";
-    }
-
-    return normalized;
+    return migrateAreaCardConfig(config);
   }
 
   public configToData(config: AreaCardConfig): AreaCardFormData {
