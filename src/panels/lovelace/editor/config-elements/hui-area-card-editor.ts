@@ -62,6 +62,7 @@ export interface AreaCardFormData extends AreaCardConfig {
 
 const areaDeviceClasses = (
   hass: HomeAssistant,
+  states: HassEntityStates,
   domain: "sensor" | "binary_sensor",
   area: string | undefined,
   excludeEntities: string[] | undefined
@@ -69,8 +70,6 @@ const areaDeviceClasses = (
   if (!area) {
     return [];
   }
-
-  const states: HassEntityStates = hass.states;
 
   const filter = generateEntityFilter(
     states,
@@ -237,6 +236,8 @@ export class AreaCardEditor implements LovelaceConfigEditor<
     hass: HomeAssistant
   ): LovelaceConfigEditorSchema {
     const { localize, locale } = hass;
+    // hass.states builds the whole record each time it is read.
+    const states: HassEntityStates = hass.states;
 
     const alertOptions = buildClassOptions(
       localize,
@@ -244,6 +245,7 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       "binary_sensor",
       areaDeviceClasses(
         hass,
+        states,
         "binary_sensor",
         data.area,
         data.exclude_entities
@@ -254,7 +256,13 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       localize,
       locale.language,
       "sensor",
-      areaDeviceClasses(hass, "sensor", data.area, data.exclude_entities),
+      areaDeviceClasses(
+        hass,
+        states,
+        "sensor",
+        data.area,
+        data.exclude_entities
+      ),
       data.sensor_classes ?? DEVICE_CLASSES.sensor
     );
 
@@ -344,7 +352,9 @@ export class AreaCardEditor implements LovelaceConfigEditor<
         type: "expandable",
         expanded: true,
         flatten: true,
-        visible: compact ? undefined : structureFields[0].visible,
+        visible: compact
+          ? undefined
+          : { field: "features", operator: "exists" },
         schema: structureFields,
       });
     }

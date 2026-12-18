@@ -11905,7 +11905,7 @@
                     "compact": "Shows the icon and name, like a tile",
                     "icon": "Shows a large area icon above the name",
                     "picture": "Shows the area picture, or its icon when it has none",
-                    "camera": "Shows a camera of the area, or its picture when it has none"
+                    "camera": "Shows a camera feed of the area, or its picture or icon when it has none"
                   }
                 },
                 "content_layout": {
