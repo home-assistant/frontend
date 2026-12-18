@@ -35,7 +35,13 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
 
   public set hass(hass: HomeAssistant | undefined) {
     this._hass = hass;
-    if (!this._element || !hass) {
+    if (!hass) {
+      return;
+    }
+    if (!this._element) {
+      if (this.config) {
+        this.requestUpdate();
+      }
       return;
     }
     try {

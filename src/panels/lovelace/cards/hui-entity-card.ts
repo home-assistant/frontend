@@ -141,7 +141,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
   }
 
   private _forwardFooterHass() {
-    if (this._footerElement && "hass" in this._footerElement) {
+    if (this._hass && this._footerElement && "hass" in this._footerElement) {
       this._footerElement.hass = this._footerHass();
     }
   }
@@ -175,7 +175,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
       footerElement.addEventListener(
         "ll-upgrade",
         () => {
-          if ("hass" in footerElement) {
+          if (this._hass && "hass" in footerElement) {
             footerElement.hass = this._footerHass();
           }
         },
