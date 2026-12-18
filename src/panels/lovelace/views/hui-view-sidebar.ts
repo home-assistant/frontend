@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, queryAll } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -8,6 +8,7 @@ import type { LovelaceViewSidebarConfig } from "../../../data/lovelace/config/vi
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import type { HomeAssistant } from "../../../types";
 import "../sections/hui-section";
+import type { HuiSection } from "../sections/hui-section";
 import {
   renderSectionContainer,
   sectionContainerStyles,
@@ -21,7 +22,22 @@ export const DEFAULT_VIEW_SIDEBAR_LAYOUT = "start";
 export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebarConfig>(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._sections?.forEach((section) => {
+      section.hass = hass;
+    });
+    this._updateVisibility();
+  }
+
+  @queryAll("hui-section") private _sections?: NodeListOf<HuiSection>;
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
@@ -37,13 +53,13 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
 
   protected updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
-    if (changedProperties.has("hass") || changedProperties.has("config")) {
+    if (changedProperties.has("config")) {
       this._updateVisibility();
     }
   }
 
   protected _updateVisibility(conditionsMet?: boolean) {
-    if (!this.hass || !this.config) return;
+    if (!this._hass || !this.config) return;
 
     const visible = conditionsMet ?? this._conditionsVisible();
 
@@ -78,7 +94,7 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
             const sectionElement = html`
               <hui-section
                 .config=${section}
-                .hass=${this.hass}
+                .hass=${this._hass}
                 .lovelace=${this.isStrategy ? this.lovelace : undefined}
                 .insideStrategy=${this.isStrategy}
                 .preview=${this.editMode}
