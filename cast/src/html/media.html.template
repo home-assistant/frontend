@@ -1,15 +1,22 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <!-- Fetch the launch image while the Cast framework loads, so it is ready when the receiver first paints -->
+    <link
+      rel="preload"
+      as="image"
+      href="https://www.home-assistant.io/images/cast/splash.png"
+    />
     <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
     <style>
       body {
-        --logo-image: url('https://www.home-assistant.io/images/home-assistant-logo.svg');
+        --logo-image: url('https://www.home-assistant.io/images/cast/splash.png');
         --logo-repeat: no-repeat;
+        --logo-size: cover;
         --playback-logo-image: url('https://www.home-assistant.io/images/home-assistant-logo.svg');
         --theme-hue: 200;
         --progress-color: #03a9f4;
-        --splash-image: url('https://home-assistant.io/images/cast/splash.png');
+        --splash-image: url('https://www.home-assistant.io/images/cast/splash.png');
         --splash-size: cover;
         --background-color: #41bdf5;
       }

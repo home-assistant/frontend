@@ -1,4 +1,5 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import { ContextProvider } from "@lit/context";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   MapEditableCircleHandle,
@@ -15,7 +16,10 @@ import type {
   HaMap,
   HaMapEditableLocation,
 } from "../../../src/components/map/ha-map";
+import { entityStatesHubContext } from "../../../src/data/context";
+import { EntityStatesHub } from "../../../src/state/entity-states-hub";
 import { createMockEntityState } from "../../fixtures/hass";
+import { createMockEntityStatesStore } from "../../state/mock-entity-states-store";
 
 const FORMATTERS = {
   formatEntityName: computeEntityNameDisplayWithoutContext,
@@ -186,7 +190,7 @@ const STATES = {
     last_changed: "2026-01-01T00:00:00Z",
     last_updated: "2026-01-01T00:00:00Z",
   },
-} as unknown as HassEntities;
+} as unknown as HassEntityStates;
 
 const ZONES = {
   "zone.paulus": createMockEntityState("zone.paulus", "0", {
@@ -210,19 +214,33 @@ const isLoaded = (el: HaMap) => (el as any)._loaded as boolean;
 const entityHandles = (el: HaMap) =>
   (el as any)._entityHandles as MapMarkerHandle[];
 
+let store: ReturnType<typeof createMockEntityStatesStore>;
+
+// Places the map under a provider of the entity states hub
+const mount = (el: HaMap, states: HassEntityStates = STATES) => {
+  const host = document.createElement("div");
+  store = createMockEntityStatesStore(states);
+  new ContextProvider(host, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(store),
+  });
+  host.appendChild(el);
+  document.body.appendChild(host);
+  return host;
+};
+
 const createMap = async (
-  states: HassEntities = STATES,
+  states: HassEntityStates = STATES,
   entities: string[] = Object.keys(states)
 ): Promise<HaMap> => {
   const el = document.createElement("ha-map");
   el.entities = entities;
   el.clusterMarkers = false;
-  (el as any)._states = states;
   (el as any)._formatters = FORMATTERS;
   (el as any)._config = {
     config: { latitude: 52.3731339, longitude: 4.8903147 },
   };
-  document.body.appendChild(el);
+  mount(el, states);
   await vi.waitUntil(() => isLoaded(el));
   await el.updateComplete;
   return el;
@@ -256,7 +274,7 @@ describe("ha-map engine selection", () => {
   });
 
   it("groups same-named zones by reported IDs", async () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       ...ZONES,
       "person.paulus": createMockEntityState("person.paulus", "Work", {
         in_zones: ["zone.paulus"],
@@ -323,7 +341,7 @@ describe("ha-map engine selection", () => {
 
   it("updates grouping when a hidden active zone becomes passive and is restored", async () => {
     const hiddenZone = ZONES["zone.paulus"];
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       ...ZONES,
       "zone.enclosing": createMockEntityState("zone.enclosing", "0", {
         ...hiddenZone.attributes,
@@ -339,20 +357,20 @@ describe("ha-map engine selection", () => {
       zoneId: undefined,
     });
 
-    (el as any)._states = {
+    store.sync({
       ...states,
       [hiddenZone.entity_id]: createMockEntityState(
         hiddenZone.entity_id,
         hiddenZone.state,
         { ...hiddenZone.attributes, passive: true }
       ),
-    };
+    });
     await el.updateComplete;
     expect(entityHandles(el)[0].clusterData).toMatchObject({
       zoneId: "zone.enclosing",
     });
 
-    (el as any)._states = states;
+    store.sync(states);
     await el.updateComplete;
     expect(entityHandles(el)[0].clusterData).toMatchObject({
       zoneId: undefined,
@@ -363,12 +381,11 @@ describe("ha-map engine selection", () => {
     const el = document.createElement("ha-map");
     el.themeMode = "auto";
     (el as any)._ui = { themes: null };
-    (el as any)._states = STATES;
     (el as any)._formatters = FORMATTERS;
     (el as any)._config = {
       config: { latitude: 52.3731339, longitude: 4.8903147 },
     };
-    document.body.appendChild(el);
+    mount(el);
     await vi.waitUntil(() => isLoaded(el));
 
     expect(fakeEngine.instances).toHaveLength(1);
@@ -404,12 +421,11 @@ describe("ha-map engine selection", () => {
     const el = document.createElement("ha-map");
     el.entities = ["device_tracker.paulus", "device_tracker.anne_therese"];
     el.clusterMarkers = false;
-    (el as any)._states = STATES;
     (el as any)._formatters = FORMATTERS;
     (el as any)._config = {
       config: { latitude: 52.3731339, longitude: 4.8903147 },
     };
-    document.body.appendChild(el);
+    mount(el);
     await vi.waitUntil(() => fakeEngine.instances[0]?.options);
     const engine = fakeEngine.instances[0];
 
@@ -435,12 +451,11 @@ describe("ha-map engine selection", () => {
     const el = document.createElement("ha-map");
     el.entities = ["device_tracker.paulus"];
     el.clusterMarkers = false;
-    (el as any)._states = STATES;
     (el as any)._formatters = FORMATTERS;
     (el as any)._config = {
       config: { latitude: 52.3731339, longitude: 4.8903147 },
     };
-    document.body.appendChild(el);
+    const host = mount(el);
     await vi.waitUntil(() => fakeEngine.instances[0]?.options);
 
     el.remove();
@@ -448,7 +463,7 @@ describe("ha-map engine selection", () => {
     openGate();
     fakeEngine.initGate = undefined;
 
-    document.body.appendChild(el);
+    host.appendChild(el);
     await vi.waitUntil(() => isLoaded(el));
     // The abandoned engine was not installed; a fresh one was set up
     expect(fakeEngine.instances).toHaveLength(2);
@@ -536,19 +551,18 @@ describe("ha-map readiness", () => {
     });
     const el = document.createElement("ha-map");
     el.entities = ["device_tracker.paulus"];
-    (el as any)._states = STATES;
     (el as any)._formatters = FORMATTERS;
     (el as any)._config = {
       config: { latitude: 52.3731339, longitude: 4.8903147 },
     };
-    document.body.appendChild(el);
+    const host = mount(el);
     await vi.waitUntil(() => fakeEngine.instances[0]?.options);
     const superseded = fakeEngine.instances[0];
 
     el.remove();
     openGate();
     fakeEngine.initGate = undefined;
-    document.body.appendChild(el);
+    host.appendChild(el);
     await vi.waitUntil(() => isLoaded(el));
 
     superseded.options!.events.drawn!();

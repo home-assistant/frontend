@@ -1,5 +1,5 @@
 /** Return a color representing a state. */
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { UNAVAILABLE } from "../../data/entity/entity";
 import type { GroupEntity } from "../../data/group";
 import { computeGroupDomain } from "../../data/group";
@@ -44,7 +44,7 @@ const STATE_COLORED_DOMAIN = new Set([
   "weather",
 ]);
 
-export const stateColorCss = (stateObj: HassEntity, state?: string) => {
+export const stateColorCss = (stateObj: HassEntityState, state?: string) => {
   const compareState = state !== undefined ? state : stateObj?.state;
   if (compareState === UNAVAILABLE) {
     return `var(--state-unavailable-color)`;
@@ -60,7 +60,7 @@ export const stateColorCss = (stateObj: HassEntity, state?: string) => {
 
 export const domainStateColorProperties = (
   domain: string,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ): string[] => {
   const compareState = state !== undefined ? state : stateObj.state;
@@ -99,7 +99,7 @@ export const domainColorProperties = (
 };
 
 export const stateColorProperties = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ): string[] | undefined => {
   const compareState = state !== undefined ? state : stateObj?.state;
@@ -129,7 +129,7 @@ export const stateColorProperties = (
   return undefined;
 };
 
-export const stateColorBrightness = (stateObj: HassEntity): string => {
+export const stateColorBrightness = (stateObj: HassEntityState): string => {
   if (
     stateObj.attributes.brightness &&
     computeDomain(stateObj.entity_id) !== "plant"

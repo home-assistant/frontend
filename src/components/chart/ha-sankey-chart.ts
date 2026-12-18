@@ -381,7 +381,6 @@ export class HaSankeyChart extends LitElement {
       display: block;
       flex: 1;
       max-width: 100%;
-      background: var(--ha-card-background, var(--card-background-color));
     }
     ha-chart-base {
       width: 100%;

@@ -4,15 +4,12 @@ import { customElement, property } from "lit/decorators";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { LogbookEntry } from "../../data/logbook";
-import type { HomeAssistant } from "../../types";
 import "./hat-logbook-note";
 import "../../panels/logbook/ha-logbook-renderer";
 import type { TraceExtended } from "../../data/trace";
 
 @customElement("ha-trace-logbook")
 export class HaTraceLogbook extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @property({ attribute: false }) public trace!: TraceExtended;
@@ -26,7 +23,6 @@ export class HaTraceLogbook extends LitElement {
     return this.logbookEntries.length
       ? html`
           <ha-logbook-renderer
-            .hass=${this.hass}
             .entries=${this.logbookEntries}
             .narrow=${this.narrow}
             no-detail

@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { BatterySourceTypeEnergyPreference } from "../../../../src/data/energy";
 import {
   buildBatteryExcludeList,
+  getPowerSensor,
+  isEnergyChanged,
+  isPowerChanged,
   isPowerConfigValid,
 } from "../../../../src/panels/config/energy/dialogs/power-config";
 
@@ -55,6 +58,93 @@ describe("isPowerConfigValid", () => {
     expect(
       isPowerConfigValid("unexpected" as never, { stat_rate: "sensor.power" })
     ).toBe(false);
+  });
+});
+
+describe("isPowerChanged", () => {
+  it("treats the saved power sensor as unchanged", () => {
+    expect(
+      isPowerChanged(
+        "standard",
+        { stat_rate: "sensor.grid_power" },
+        {
+          stat_rate: "sensor.grid_power",
+        }
+      )
+    ).toBe(false);
+    expect(
+      isPowerChanged(
+        "standard",
+        { stat_rate: "sensor.grid_power" },
+        undefined,
+        "sensor.grid_power"
+      )
+    ).toBe(false);
+  });
+
+  it("detects a new source, another sensor or another sign", () => {
+    expect(isPowerChanged("standard", { stat_rate: "sensor.grid_power" })).toBe(
+      true
+    );
+    expect(
+      isPowerChanged(
+        "standard",
+        { stat_rate: "sensor.other_power" },
+        {
+          stat_rate: "sensor.grid_power",
+        }
+      )
+    ).toBe(true);
+    expect(
+      isPowerChanged(
+        "inverted",
+        { stat_rate_inverted: "sensor.grid_power" },
+        { stat_rate: "sensor.grid_power" }
+      )
+    ).toBe(true);
+  });
+});
+
+describe("isEnergyChanged", () => {
+  it("treats the saved energy statistics as unchanged", () => {
+    expect(
+      isEnergyChanged(
+        { stat_energy_from: "sensor.import_energy", stat_energy_to: null },
+        { stat_energy_from: "sensor.import_energy" }
+      )
+    ).toBe(false);
+  });
+
+  it("detects a cleared or replaced energy statistic", () => {
+    expect(
+      isEnergyChanged(
+        { stat_energy_from: null, stat_energy_to: "sensor.export_energy" },
+        {
+          stat_energy_from: "sensor.import_energy",
+          stat_energy_to: "sensor.export_energy",
+        }
+      )
+    ).toBe(true);
+    expect(
+      isEnergyChanged(
+        { stat_energy_from: "sensor.other_energy" },
+        { stat_energy_from: "sensor.import_energy" }
+      )
+    ).toBe(true);
+  });
+});
+
+describe("getPowerSensor", () => {
+  it("returns the sensor of the selected power type", () => {
+    const config = {
+      stat_rate: "sensor.standard",
+      stat_rate_inverted: "sensor.inverted",
+      stat_rate_to: "sensor.export_power",
+    };
+    expect(getPowerSensor("standard", config)).toBe("sensor.standard");
+    expect(getPowerSensor("inverted", config)).toBe("sensor.inverted");
+    expect(getPowerSensor("two_sensors", config)).toBe("sensor.export_power");
+    expect(getPowerSensor("none", config)).toBeUndefined();
   });
 });
 

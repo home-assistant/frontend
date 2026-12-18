@@ -5,7 +5,10 @@ import {
   mdiTransitConnectionVariant,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -13,7 +16,6 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import type { HASSDomCurrentTargetEvent } from "../common/dom/fire_event";
 import { caseInsensitiveStringCompare } from "../common/string/compare";
@@ -34,11 +36,7 @@ import {
 } from "../data/context";
 import type { ItemType, RelatedResult } from "../data/search";
 import { findRelated } from "../data/search";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../types";
+import type { HomeAssistantFormatters } from "../types";
 import { brandsUrl } from "../util/brands-url";
 import "./ha-icon";
 import "./ha-icon-next";
@@ -73,10 +71,11 @@ export class HaRelatedItems extends LitElement {
   @state() private _related?: RelatedResult;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HaRelatedItems, states) {
-      const related: HassEntities = {};
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaRelatedItems, states) {
+      const related: HassEntityStates = {};
       ENTITY_SECTIONS.forEach((section) => {
         this._related?.[section]?.forEach((entityId) => {
           if (states?.[entityId]) {
@@ -88,7 +87,7 @@ export class HaRelatedItems extends LitElement {
     },
     watch: ["_related"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: devicesContext, subscribe: true })
@@ -103,26 +102,26 @@ export class HaRelatedItems extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 
@@ -180,14 +179,14 @@ export class HaRelatedItems extends LitElement {
   private _relatedEntities = memoizeOne(
     (
       related: RelatedResult,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"],
       language: string
     ) => {
       const toEntities = (entityIds: string[] = []) =>
         entityIds
           .map((entityId) => states[entityId])
-          .filter((entity): entity is HassEntity => entity !== undefined)
+          .filter((entity): entity is HassEntityState => entity !== undefined)
           .sort((a, b) =>
             caseInsensitiveStringCompare(
               formatEntityName(a),
@@ -477,7 +476,7 @@ export class HaRelatedItems extends LitElement {
     `;
   }
 
-  private _renderEntityRow(entity: HassEntity) {
+  private _renderEntityRow(entity: HassEntityState) {
     return html`
       <ha-list-item-button
         .headline=${this._formatEntityName(entity)}

@@ -462,6 +462,14 @@ const SCHEMAS: {
           },
         },
       },
+      select_search: {
+        name: "Select (more than 12 options)",
+        selector: {
+          select: {
+            options: Array.from({ length: 20 }, (_, i) => `Option ${i + 1}`),
+          },
+        },
+      },
       select_disabled_list: {
         name: "Select disabled option",
         selector: {
@@ -632,6 +640,10 @@ const SCHEMAS: {
       },
       language: { name: "Language", selector: { language: {} } },
       navigation: { name: "Navigation", selector: { navigation: {} } },
+      ui_condition: {
+        name: "Dashboard conditions",
+        selector: { ui_condition: {} },
+      },
       numeric_threshold: {
         name: "Numeric threshold",
         selector: { numeric_threshold: {} },
@@ -669,6 +681,15 @@ const SCHEMAS: {
         selector: { ui_clock_date_format: {} },
       },
       ui_color: { name: "UI color", selector: { ui_color: {} } },
+      ui_entity_content: {
+        name: "Entity content",
+        selector: {
+          ui_entity_content: {
+            entity_id: "light.bedroom",
+            default_content: "state",
+          },
+        },
+      },
       ui_state_content: {
         name: "State content",
         selector: { ui_state_content: { entity_id: "light.bedroom" } },

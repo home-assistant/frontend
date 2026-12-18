@@ -648,33 +648,7 @@ describe("translateToCoreCondition", () => {
       });
     });
 
-    it("wraps a single-child not in an and as well", () => {
-      // Disabled child is skipped; without the `and`, core `not` of nothing is true.
-      expect(
-        translateToCoreCondition(
-          cond({
-            condition: "not",
-            conditions: [
-              { condition: "state", entity: "light.a", state: "on" },
-            ],
-          })
-        )
-      ).toEqual({
-        condition: "not",
-        conditions: [
-          {
-            condition: "and",
-            conditions: [
-              { condition: "state", entity_id: "light.a", state: "on" },
-            ],
-          },
-        ],
-      });
-    });
-
-    it("preserves ¬(AND) semantics for a multi-child not", () => {
-      // Lovelace `not` is ¬(AND children); core `not` is ¬(OR children).
-      // Wrapping in an `and` keeps the original meaning.
+    it("translates a multi-child not directly (core and lovelace agree)", () => {
       expect(
         translateToCoreCondition(
           cond({
@@ -688,13 +662,8 @@ describe("translateToCoreCondition", () => {
       ).toEqual({
         condition: "not",
         conditions: [
-          {
-            condition: "and",
-            conditions: [
-              { condition: "state", entity_id: "light.a", state: "on" },
-              { condition: "state", entity_id: "light.b", state: "on" },
-            ],
-          },
+          { condition: "state", entity_id: "light.a", state: "on" },
+          { condition: "state", entity_id: "light.b", state: "on" },
         ],
       });
     });
@@ -733,24 +702,16 @@ describe("translateToCoreCondition", () => {
       });
     });
 
-    it("translates an empty not to false (¬AND of nothing), not core's true", () => {
-      // checkConditionsMet: not([]) = !every([]) = !true = false.
-      // A naive { condition: "not", conditions: [] } would be true in core.
-      expect(
-        translateToCoreCondition(cond({ condition: "not", conditions: [] }))
-      ).toEqual({
-        condition: "not",
-        conditions: [{ condition: "and", conditions: [] }],
-      });
-    });
-
-    it("translates empty and/or directly (already agree with core)", () => {
+    it("translates empty and/or/not directly (already agree with core)", () => {
       expect(
         translateToCoreCondition(cond({ condition: "and", conditions: [] }))
       ).toEqual({ condition: "and", conditions: [] });
       expect(
         translateToCoreCondition(cond({ condition: "or", conditions: [] }))
       ).toEqual({ condition: "or", conditions: [] });
+      expect(
+        translateToCoreCondition(cond({ condition: "not", conditions: [] }))
+      ).toEqual({ condition: "not", conditions: [] });
     });
 
     it("preserves core row metadata on translated lovelace leaves", () => {
@@ -848,13 +809,8 @@ describe("translateToCoreCondition", () => {
         enabled: false,
         alias: "Night",
         conditions: [
-          {
-            condition: "and",
-            conditions: [
-              { condition: "state", entity_id: "light.a", state: "on" },
-              { condition: "state", entity_id: "light.b", state: "on" },
-            ],
-          },
+          { condition: "state", entity_id: "light.a", state: "on" },
+          { condition: "state", entity_id: "light.b", state: "on" },
         ],
       });
       expect(

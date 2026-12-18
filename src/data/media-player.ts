@@ -31,8 +31,8 @@ import {
   mdiWeb,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { stateActive } from "../common/entity/state_active";
 import { supportsFeature } from "../common/entity/supports-feature";
@@ -44,7 +44,7 @@ import { MediaPlayerEntityFeature } from "./feature/media-player_entity_feature"
 
 export { MediaPlayerEntityFeature };
 
-interface MediaPlayerEntityAttributes extends HassEntityAttributeBase {
+interface MediaPlayerEntityAttributes extends HassEntityStateAttributeBase {
   media_content_id?: string;
   media_content_type?: string;
   media_artist?: string;
@@ -75,7 +75,7 @@ interface MediaPlayerEntityAttributes extends HassEntityAttributeBase {
   group_members?: string[];
 }
 
-export interface MediaPlayerEntity extends HassEntityBase {
+export interface MediaPlayerEntity extends HassEntityStateBase {
   attributes: MediaPlayerEntityAttributes;
   state:
     | "playing"
@@ -163,6 +163,29 @@ export const MediaClassBrowserSettings: Record<
   url: { icon: mdiWeb },
   video: { icon: mdiVideo, layout: "grid", show_list_images: true },
 };
+
+/**
+ * The browser settings of a media class. Integrations can send classes the
+ * frontend doesn't know, like `audiobook`, which are shown as a directory.
+ */
+export const getMediaClassBrowserSetting = (
+  mediaClass?: string | null
+): MediaClassBrowserSetting =>
+  mediaClass &&
+  Object.prototype.hasOwnProperty.call(MediaClassBrowserSettings, mediaClass)
+    ? MediaClassBrowserSettings[mediaClass]
+    : MediaClassBrowserSettings.directory;
+
+/** The icon of a media item, a directory uses the class of its children. */
+export const getMediaItemIcon = (item: {
+  media_class: string;
+  children_media_class?: string | null;
+}): string =>
+  getMediaClassBrowserSetting(
+    item.media_class === "directory"
+      ? item.children_media_class || item.media_class
+      : item.media_class
+  ).icon;
 
 export interface MediaPickedEvent {
   item: MediaPlayerItem;
@@ -482,24 +505,23 @@ export const cleanupMediaTitle = (title?: string): string | undefined => {
 
 /**
  * Set volume of a media player entity.
- * @param hass Home Assistant object
+ * @param callService Home Assistant callService function
  * @param entity_id entity ID of media player
  * @param volume_level number between 0..1
  * @returns
  */
 export const setMediaPlayerVolume = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   volume_level: number
-) =>
-  hass.callService("media_player", "volume_set", { entity_id, volume_level });
+) => callService("media_player", "volume_set", { entity_id, volume_level });
 
 export const handleMediaControlClick = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   stateObj: MediaPlayerEntity,
   action: string
 ) =>
-  hass!.callService(
+  callService(
     "media_player",
     action,
     action === "shuffle_set"
@@ -523,7 +545,7 @@ export const handleMediaControlClick = (
   );
 
 export const mediaPlayerPlayMedia = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   entity_id: string,
   media_content_id: string,
   media_content_type: string,
@@ -540,7 +562,7 @@ export const mediaPlayerPlayMedia = (
   ) {
     extra.announce = true;
   }
-  return hass.callService("media_player", "play_media", {
+  return callService("media_player", "play_media", {
     entity_id,
     media_content_id,
     media_content_type,

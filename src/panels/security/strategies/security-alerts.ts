@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   computeAlertActiveStates,
   isAlertActive,
@@ -35,7 +35,7 @@ const isDangerBinarySensorDeviceClass = (
   );
 
 export const computeDefaultSecurityAlertSeverity = (
-  stateObj?: HassEntity
+  stateObj?: HassEntityState
 ): SecurityAlertSeverity => {
   if (!stateObj) {
     return "warning";
@@ -71,7 +71,7 @@ export const computeDefaultSecurityAlertVisibility = (
 
 export const resolveSecurityAlertSeverity = (
   alertEntity: SecurityAlertEntityConfig,
-  stateObj?: HassEntity
+  stateObj?: HassEntityState
 ): SecurityAlertSeverity =>
   alertEntity.severity ?? computeDefaultSecurityAlertSeverity(stateObj);
 
@@ -98,7 +98,7 @@ export const filterSecurityAlertEntities = (
   );
 
 export const computeSecurityAlertCardConfig = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   alertEntity: SecurityAlertEntityConfig
 ): AlertCardConfig => {
   const severity = resolveSecurityAlertSeverity(alertEntity, stateObj);

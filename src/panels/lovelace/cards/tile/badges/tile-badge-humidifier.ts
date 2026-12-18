@@ -1,3 +1,4 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map";
 import { stateColorCss } from "../../../../../common/entity/state_color";
@@ -5,9 +6,12 @@ import "../../../../../components/ha-attribute-icon";
 import "../../../../../components/tile/ha-tile-badge";
 import type { HumidifierEntity } from "../../../../../data/humidifier";
 import { HUMIDIFIER_ACTION_MODE } from "../../../../../data/humidifier";
-import type { RenderBadgeFunction } from "./tile-badge";
+import type { HomeAssistantFormatters } from "../../../../../types";
 
-export const renderHumidifierBadge: RenderBadgeFunction = (stateObj, hass) => {
+export const renderHumidifierBadge = (
+  stateObj: HassEntityState,
+  formatEntityAttributeValue: HomeAssistantFormatters["formatEntityAttributeValue"]
+) => {
   const action = (stateObj as HumidifierEntity).attributes.action;
 
   if (!action || action === "off") {
@@ -17,7 +21,7 @@ export const renderHumidifierBadge: RenderBadgeFunction = (stateObj, hass) => {
   return html`
     <ha-tile-badge
       role="img"
-      aria-label=${hass.formatEntityAttributeValue(stateObj, "action")}
+      aria-label=${formatEntityAttributeValue(stateObj, "action")}
       style=${styleMap({
         "--tile-badge-background-color": stateColorCss(
           stateObj,

@@ -79,6 +79,8 @@ export const selectCameraStreams = ({
   ];
 };
 
+export type CameraStreamDisconnectReason = "home_assistant" | "stream_failed";
+
 /** What the player tells the user about the connection of its stream. */
 export interface CameraStreamStatus {
   /** The stream that is shown, undefined until the camera's types are known */
@@ -91,6 +93,10 @@ export interface CameraStreamStatus {
   hasAudio: boolean;
   /** The app plays the shown stream in its own player, over the page */
   inApp?: boolean;
+  /** The camera is unavailable, no stream is started */
+  unavailable?: boolean;
+  /** Home Assistant is disconnected, or the only stream failed */
+  disconnected?: CameraStreamDisconnectReason;
 }
 
 export const computeCameraStreamStatus = (

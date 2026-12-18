@@ -1,11 +1,13 @@
 import { mdiInformationOutline } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
-import { consumeEntityState } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
+import {
+  consumeEntityState,
+  consumeEntityStates,
+} from "../../../../common/decorators/consume-context-entry";
 import { round } from "../../../../common/number/round";
 import "../../../../components/ha-card";
 import "../../../../components/ha-gauge";
@@ -13,6 +15,7 @@ import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import {
   configContext,
+  entitiesContext,
   internationalizationContext,
 } from "../../../../data/context";
 import type { EnergyData } from "../../../../data/energy";
@@ -23,13 +26,13 @@ import {
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../../../types";
 import { createEntityNotFoundWarning } from "../../components/hui-warning";
 import type { LovelaceCard } from "../../types";
 import { severityMap } from "../hui-gauge-card";
 import type { EnergyCarbonGaugeCardConfig } from "../types";
+import { renderEnergyGaugeLoading } from "./common/gauge-loading";
 
 const FORMAT_OPTIONS = {
   maximumFractionDigits: 0,
@@ -58,18 +61,50 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_data", "co2SignalEntity"] })
-  private _co2State?: HassEntity;
+  private _co2State?: HassEntityState;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_co2SignalEntityIds"] })
+  private _co2SignalStates?: Record<string, HassEntityState>;
+
+  /* Only needed until the data comes, so the registry isn't scanned and
+     the sensors aren't followed after that. */
+  protected get _co2SignalEntityIds(): string[] | undefined {
+    if (this._data || !this._entities) {
+      return undefined;
+    }
+    return Object.values(this._entities)
+      .filter((entity) => entity.platform === "co2signal")
+      .map((entity) => entity.entity_id);
+  }
+
+  /* Whether the energy data will find a CO2 Signal sensor: one with a
+     current state in %, as getEnergyData picks it. Until the registry and
+     the states are there to say, assume it will. */
+  private get _hasCo2Signal(): boolean {
+    return (
+      !this._co2SignalStates ||
+      Object.values(this._co2SignalStates).some(
+        (stateObj) => stateObj.attributes.unit_of_measurement === "%"
+      )
+    );
+  }
 
   constructor() {
     super();
@@ -98,7 +133,20 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
     }
 
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      // Without a CO2 Signal sensor the card shows nothing, so it doesn't
+      // stand in for anything while the data loads
+      if (!this._hasCo2Signal) {
+        return nothing;
+      }
+
+      return html`<ha-card>
+        ${renderEnergyGaugeLoading(
+          this._i18n.locale,
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.carbon_consumed_gauge.low_carbon_energy_consumed"
+          )
+        )}
+      </ha-card>`;
     }
 
     if (!this._data.co2SignalEntity) {
@@ -230,7 +278,7 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
       color: var(--secondary-text-color);
     }
 
-    ha-tooltip::part(base__popup) {
+    ha-tooltip::part(tooltip__popup) {
       margin-top: 4px;
     }
   `;

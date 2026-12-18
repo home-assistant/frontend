@@ -1,8 +1,8 @@
 import type {
-  HassEntities,
-  HassEntity,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStates,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
@@ -12,14 +12,14 @@ import type {
   ExtEntityRegistryEntry,
 } from "./entity/entity_registry";
 
-interface GroupEntityAttributes extends HassEntityAttributeBase {
+interface GroupEntityAttributes extends HassEntityStateAttributeBase {
   entity_id: string[];
   order: number;
   auto?: boolean;
   view?: boolean;
   control?: "hidden";
 }
-export interface GroupEntity extends HassEntityBase {
+export interface GroupEntity extends HassEntityStateBase {
   attributes: GroupEntityAttributes;
 }
 
@@ -35,7 +35,7 @@ export const computeGroupDomain = (
 
 /** Member entity IDs of a group, or undefined if it is not a group. */
 export const computeGroupMemberIds = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   entry?: Pick<ExtEntityRegistryEntry, "capabilities"> | null
 ): string[] | undefined => {
   const ids =
@@ -53,7 +53,7 @@ export type GroupMemberEntry = EntityRegistryDisplayEntry &
  * have translations, or an empty list if it is not a group.
  */
 export const computeGroupMemberEntries = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   entities: HomeAssistant["entities"]
 ): GroupMemberEntry[] => {
   const domain = computeStateDomain(stateObj);
@@ -73,10 +73,14 @@ export const computeGroupMemberEntries = (
  */
 export const filterGroupsWithListedMembers = (
   entityIds: string[],
-  states: HassEntities
+  states: HassEntityStates
 ): string[] => {
   const listed = new Set(entityIds);
   const hasListedDescendant = (groupId: string): boolean => {
+    const groupObj = states[groupId];
+    if (!groupObj || !computeGroupMemberIds(groupObj)) {
+      return false;
+    }
     const seen = new Set([groupId]);
     const queue = [groupId];
     while (queue.length) {

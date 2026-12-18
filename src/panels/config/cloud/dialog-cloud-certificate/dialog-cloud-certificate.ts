@@ -1,18 +1,34 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { formatDateTime } from "../../../../common/datetime/format_date_time";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-dialog-footer";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
 import type { CloudCertificateParams as CloudCertificateDialogParams } from "./show-dialog-cloud-certificate";
 
 @customElement("dialog-cloud-certificate")
 class DialogCloudCertificate extends LitElement {
-  public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
 
   @state() private _params?: CloudCertificateDialogParams;
 
@@ -42,33 +58,33 @@ class DialogCloudCertificate extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           "ui.panel.config.cloud.dialog_certificate.certificate_information"
         )}
         @closed=${this._dialogClosed}
       >
         <div>
           <p>
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_certificate.certificate_expiration_date"
             )}
             ${formatDateTime(
               new Date(certificateInfo.expire_date),
-              this.hass!.locale,
-              this.hass!.config
+              this._i18n.locale,
+              this._hassConfig
             )}<br />
-            (${this.hass!.localize(
+            (${this._i18n.localize(
               "ui.panel.config.cloud.dialog_certificate.will_be_auto_renewed"
             )})
           </p>
           <p class="break-word">
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_certificate.fingerprint"
             )}
             ${certificateInfo.fingerprint}
           </p>
           <p class="break-word">
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_certificate.alternative_names"
             )}
           </p>
@@ -81,7 +97,7 @@ class DialogCloudCertificate extends LitElement {
 
         <ha-dialog-footer slot="footer">
           <ha-button slot="primaryAction" @click=${this.closeDialog}>
-            ${this.hass!.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.dialog_certificate.close"
             )}
           </ha-button>

@@ -1,5 +1,9 @@
 import { showAlertDialog } from "../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+} from "../types";
 import { fileDownload } from "../util/file_download";
 import { getSignedPath } from "./auth";
 import {
@@ -13,15 +17,16 @@ import {
  */
 export const checkDebugLogDownloadAvailable = (
   element: HTMLElement,
-  hass: HomeAssistant
+  localize: HomeAssistantInternationalization["localize"],
+  config: HomeAssistantConfig["config"]
 ): boolean => {
-  const reason = getCoreLogFileDownloadUnavailableReason(hass);
+  const reason = getCoreLogFileDownloadUnavailableReason(config);
   if (!reason) {
     return true;
   }
   showAlertDialog(element, {
-    title: hass.localize("ui.panel.config.logs.log_file_disabled_title"),
-    text: hass.localize(
+    title: localize("ui.panel.config.logs.log_file_disabled_title"),
+    text: localize(
       `ui.panel.config.logs.log_file_disabled_debug_download.${reason}`
     ),
   });
@@ -29,11 +34,12 @@ export const checkDebugLogDownloadAvailable = (
 };
 
 export const downloadIntegrationDebugLog = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
+  config: HomeAssistantConfig["config"],
   domain: string
 ) => {
   const timeString = new Date().toISOString().replace(/:/g, "-");
   const logFileName = `home-assistant_${domain}_${timeString}.log`;
-  const signedUrl = await getSignedPath(hass, getErrorLogDownloadUrl(hass));
+  const signedUrl = await getSignedPath(callWS, getErrorLogDownloadUrl(config));
   fileDownload(signedUrl.path, logFileName);
 };

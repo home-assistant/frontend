@@ -1,14 +1,15 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
-import type { HomeAssistant } from "../../../types";
 import "../../config/logs/error-log-card";
 import type { LovelaceCard } from "../types";
 
 @customElement("hui-recovery-mode-card")
 export class HuiRecoveryModeCard extends LitElement implements LovelaceCard {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public getCardSize(): number {
     return 3;
@@ -21,14 +22,12 @@ export class HuiRecoveryModeCard extends LitElement implements LovelaceCard {
   protected render(): TemplateResult {
     return html`
       <ha-card
-        .header=${this.hass!.localize(
+        .header=${this._localize(
           "ui.panel.lovelace.cards.recovery-mode.header"
         )}
       >
         <div class="card-content">
-          ${this.hass!.localize(
-            "ui.panel.lovelace.cards.recovery-mode.description"
-          )}
+          ${this._localize("ui.panel.lovelace.cards.recovery-mode.description")}
         </div>
         <error-log-card provider="core"></error-log-card>
       </ha-card>

@@ -1,15 +1,11 @@
 import { css, html, LitElement, nothing } from "lit";
-import {
-  customElement,
-  property,
-  query,
-  queryAll,
-  state,
-} from "lit/decorators";
+import { customElement, query, queryAll, state } from "lit/decorators";
 import deepClone from "deep-clone-simple";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { deepActiveElement } from "../../common/dom/deep-active-element";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import "../../components/ha-button";
 import "../../components/ha-dialog";
@@ -19,7 +15,6 @@ import type { HaDialog } from "../../components/ha-dialog";
 import type { HaForm } from "../../components/ha-form/ha-form";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 import type { HassDialog, ShowDialogParams } from "../make-dialog-manager";
 import type { FormDialogData, FormDialogParams } from "./show-form-dialog";
 
@@ -37,7 +32,7 @@ export class DialogForm
   extends DirtyStateProviderMixin<FormDialogData[]>()(LitElement)
   implements HassDialog<FormDialogData>
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: FormDialogParams;
 
@@ -295,7 +290,7 @@ export class DialogForm
   private _submit(): void {
     if (this._form && !this._form.reportValidity()) {
       this._error = {
-        base: this.hass!.localize("ui.components.form.validation_failed"),
+        base: this._localize("ui.components.form.validation_failed"),
       };
       return;
     }
@@ -372,7 +367,7 @@ export class DialogForm
   }
 
   protected render() {
-    if (!this._params || !this.hass) {
+    if (!this._params) {
       return nothing;
     }
 
@@ -401,7 +396,6 @@ export class DialogForm
             <ha-form
               ?hidden=${!isActive}
               ?autofocus=${isActive}
-              .hass=${this.hass}
               .computeLabel=${level.params.computeLabel}
               .computeHelper=${level.params.computeHelper}
               .data=${level.data}
@@ -419,10 +413,10 @@ export class DialogForm
             appearance="plain"
             @click=${this._cancel}
           >
-            ${params.cancelText || this.hass.localize("ui.common.cancel")}
+            ${params.cancelText || this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button slot="primaryAction" @click=${this._submit}>
-            ${params.submitText || this.hass.localize("ui.common.save")}
+            ${params.submitText || this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

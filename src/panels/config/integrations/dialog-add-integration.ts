@@ -1,16 +1,9 @@
-import "@home-assistant/webawesome/dist/components/divider/divider";
-import "@home-assistant/webawesome/dist/components/tree-item/tree-item";
-import type WaTreeItem from "@home-assistant/webawesome/dist/components/tree-item/tree-item";
-import "@home-assistant/webawesome/dist/components/tree/tree";
-import type { WaSelectionChangeEvent } from "@home-assistant/webawesome/dist/events/selection-change";
-import { mdiRadar, mdiMenuDown, mdiViewGridOutline, mdiWeb } from "@mdi/js";
+import { mdiMenuDown, mdiWeb } from "@mdi/js";
 import Fuse from "fuse.js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, eventOptions, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
-import { ifDefined } from "lit/directives/if-defined";
-import { live } from "lit/directives/live";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
@@ -19,7 +12,7 @@ import type {
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../../common/dom/fire_event";
-import { fireEvent } from "../../../common/dom/fire_event";
+import { getShadowRootHost } from "../../../common/dom/get-shadow-root-host";
 import type { HaFilterChip } from "../../../components/chips/ha-filter-chip";
 import type { HaListItemButton } from "../../../components/item/ha-list-item-button";
 import {
@@ -28,19 +21,19 @@ import {
 } from "../../../common/integrations/protocolIntegrationPicked";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
+import { nextRender } from "../../../common/util/render-status";
 import type {
   LocalizeFunc,
   LocalizeKeys,
 } from "../../../common/translations/localize";
+import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
 import "../../../components/ha-adaptive-dialog";
-import "../../../components/ha-label";
 import "../../../components/ha-button";
 import "../../../components/ha-icon-button";
 import "../../../components/chips/ha-assist-chip";
 import "../../../components/chips/ha-filter-chip";
 import "../../../components/ha-icon";
-import "../../../components/ha-domain-icon";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
@@ -60,7 +53,14 @@ import {
   DISCOVERY_SOURCES,
   fetchConfigFlowInProgress,
 } from "../../../data/config_flow";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
+import type { IntegrationManifest } from "../../../data/integration";
 import {
   domainToName,
   fetchIntegrationManifest,
@@ -78,18 +78,35 @@ import {
   getIntegrationDescriptions,
 } from "../../../data/integrations";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
+import { DialogHistoryMixin } from "../../../dialogs/dialog-history-mixin";
 import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import type { IntegrationCategoryIcons } from "../../../data/icons";
 import { getIntegrationCategoryIcons } from "../../../data/icons";
+import {
+  integrationCategoryIcon,
+  integrationCategoryName,
+} from "../../../data/integration_category";
+import type { IntegrationCollection } from "../../../data/integration_collections";
+import {
+  INTEGRATION_COLLECTIONS,
+  integrationCollectionName,
+} from "../../../data/integration_collections";
 import { haStyleDialog } from "../../../resources/styles";
 import { loadVirtualizer } from "../../../resources/virtualizer";
-import type { HomeAssistant } from "../../../types";
+import { getWsErrorMessage } from "../../../util/ws-error";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import { standardToDomain } from "./ha-domain-integrations";
 import type {
   BrowseBy,
+  BrowseView,
   Connection,
   IntegrationCategory,
   IntegrationListItem,
@@ -103,16 +120,50 @@ import {
   SEARCH_SECTIONS,
   searchOptions,
 } from "./add-integration-list";
+import "./ha-integration-browse-pane";
+import type { HaIntegrationBrowsePane } from "./ha-integration-browse-pane";
 import "./ha-integration-list-item";
 import "./ha-integration-list-title";
+import type { HaDomainIntegrations } from "./ha-domain-integrations";
 import type { HaIntegrationListItem } from "./ha-integration-list-item";
 import type { AddIntegrationDialogParams } from "./show-add-integration-dialog";
 import { showYamlIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
 
+// A view the dialog went into, so Back returns from it
+interface AddIntegrationHistoryLevel {
+  drilled?: boolean;
+  subcategory?: string;
+  pickedBrand?: string;
+  discoveredDomain?: string;
+}
+
 @customElement("dialog-add-integration")
-class AddIntegrationDialog extends LitElement {
-  public hass!: HomeAssistant;
+class AddIntegrationDialog extends DialogHistoryMixin<
+  AddIntegrationDialogParams,
+  AddIntegrationHistoryLevel
+>(LitElement) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _hassConnection!: HomeAssistantConnection["connection"];
 
   @state() private _integrations?: Brands;
 
@@ -126,11 +177,11 @@ class AddIntegrationDialog extends LitElement {
 
   @state() private _subcategory?: string;
 
+  @state() private _expanded = new Set<string>();
+
   @state() private _categoryIcons?: IntegrationCategoryIcons;
 
   @state() private _showDiscoveredView = false;
-
-  @state() private _expanded = new Set<string>();
 
   // Phone: showing the picked item instead of the browse pane
   @state() private _drilled = false;
@@ -159,16 +210,20 @@ class AddIntegrationDialog extends LitElement {
 
   @state() private _brand?: string;
 
-  @state() private _prevPickedBrand?: string;
+  @state() private _collection?: IntegrationCollection;
 
   @state() private _flowsInProgress?: DataEntryFlowProgress[];
 
   @state() private _showDiscovered = false;
 
+  // The discovered devices of one integration
+  @state() private _discoveredDomain?: string;
+
   @state() private _openedDirectly = false;
 
   @state() private _navigateToResult = false;
 
+  // Waits for the loaded flows when they decide whether it shows at all
   @state() private _open = false;
 
   @state() private _narrow = false;
@@ -177,19 +232,39 @@ class AddIntegrationDialog extends LitElement {
 
   @query("ha-icon-button-prev") private _backButton?: HTMLElement;
 
-  @query(".groups .selected, .groups wa-tree-item[selected]")
-  private _selectedBrowseRow?: HTMLElement;
+  @query("ha-integration-browse-pane")
+  private _browsePane?: HaIntegrationBrowsePane;
 
   @query("ha-input-search") private _searchInput?: HaInputSearch;
+
+  @query("ha-domain-integrations")
+  private _domainIntegrations?: HaDomainIntegrations;
 
   // The focused row is gone after drilling
   private _focusAfterDrill?: "in" | "out";
 
-  private _loadId = 0;
-
   private _narrowQuery?: MediaQueryList;
 
-  public async showDialog(params?: AddIntegrationDialogParams): Promise<void> {
+  private _initialized = false;
+
+  // Follow-up dialogs often open after this one closes and removes itself
+  private _dialogParent: HTMLElement = this;
+
+  public connectedCallback() {
+    super.connectedCallback();
+    if (!this._initialized) {
+      this._initialized = true;
+      this._dialogParent = getShadowRootHost(this) ?? this;
+      this._init(this.params);
+    }
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._removeMediaListeners();
+  }
+
+  private async _init(params?: AddIntegrationDialogParams): Promise<void> {
     this._navigateToResult = params?.navigateToResult ?? false;
     this._browseBy = params?.category ? "category" : this._storedBrowseBy;
     if (params?.category) {
@@ -212,8 +287,11 @@ class AddIntegrationDialog extends LitElement {
 
       if (!flowsInProgress.length) {
         // This dialog never opens, the config flow dialog is shown instead
-        fireEvent(this, "dialog-closed", { dialog: this.localName });
-        await this._createFlow(params.domain);
+        try {
+          await this._createFlow(params.domain);
+        } finally {
+          this.remove();
+        }
         return;
       }
     }
@@ -222,6 +300,9 @@ class AddIntegrationDialog extends LitElement {
       // Wait for load to complete before showing discovered flows
       await loadPromise;
       this._showDiscovered = true;
+      if (!this.isConnected) {
+        return;
+      }
     }
 
     // Only open the dialog if no domain is provided or we need to select a flow
@@ -233,18 +314,76 @@ class AddIntegrationDialog extends LitElement {
     this._openedDirectly = !!(params?.brand || params?.domain);
     this._initialFilter = params?.initialFilter;
     this._integrationFilter = params?.integrationFilter;
-    this._removeMediaListeners();
     // Below this the tree leaves too little room for the list
     this._narrowQuery = matchMedia(
       "all and (max-width: 700px), all and (max-height: 500px)"
     );
     this._narrowQuery.addEventListener("change", this._narrowChanged);
     this._narrow = this._narrowQuery.matches;
-    this._drilled = this._narrow && !!params?.category;
+    this._pushHistoryLevel();
+    if (this._narrow && params?.category) {
+      // Back returns to the categories, like after picking it there
+      this._drilled = true;
+      this._pushDrilledLevels(false);
+    }
+  }
+
+  private _pushHistoryLevel(level: AddIntegrationHistoryLevel = {}) {
+    this.pushHistoryLevel({
+      drilled: this._drilled,
+      subcategory: this._subcategory,
+      pickedBrand: this._pickedBrand,
+      discoveredDomain: this._discoveredDomain,
+      ...level,
+    });
+  }
+
+  // Back from a subcategory goes to its category first, also when it was
+  // picked from outside the category, like a search result
+  private _pushDrilledLevels(wasDrilled: boolean) {
+    if (this._subcategory && !wasDrilled) {
+      this._pushHistoryLevel({ subcategory: undefined });
+    }
+    this._pushHistoryLevel();
+  }
+
+  protected restoreHistoryLevel(level: AddIntegrationHistoryLevel | undefined) {
+    if (!level) {
+      return false;
+    }
+    if (this._narrow && this._drilled && !level.drilled) {
+      this._focusAfterDrill = "out";
+    }
+    const discoveredDomain = this._discoveredDomain;
+    this._drilled = !!level.drilled;
+    // Wide, the subcategory is picked in the browse pane, not a level
+    if (this._narrow) {
+      this._subcategory = level.subcategory;
+      // The category may have changed on wide since
+      this._dropEmptySelection();
+    }
+    this._pickedBrand = level.pickedBrand;
+    this._discoveredDomain = level.discoveredDomain;
+    if (discoveredDomain && !level.discoveredDomain) {
+      this._focusFlowGroupAfterBack(discoveredDomain);
+    }
+    return true;
+  }
+
+  private _pickProtocol(domain: string, brand?: string) {
+    protocolIntegrationPicked(
+      this._dialogParent,
+      this._api.callWS,
+      this._i18n.localize,
+      this._i18n.loadBackendTranslation,
+      this._hassConfig,
+      domain,
+      brand ? { brand } : undefined
+    );
   }
 
   private _hasProtocol(domain: string) {
-    return this.hass.config.components.includes(domain);
+    return this._hassConfig.components.includes(domain);
   }
 
   private _removeMediaListeners() {
@@ -257,35 +396,6 @@ class AddIntegrationDialog extends LitElement {
     this._drilled = false;
   };
 
-  public closeDialog() {
-    this._open = false;
-  }
-
-  private _dialogClosed() {
-    this._open = false;
-    this._removeMediaListeners();
-    this._integrations = undefined;
-    this._helpers = undefined;
-    this._pickedBrand = undefined;
-    this._prevPickedBrand = undefined;
-    this._flowsInProgress = undefined;
-    this._showDiscovered = false;
-    this._openedDirectly = false;
-    this._navigateToResult = false;
-    this._filter = undefined;
-    this._category = undefined;
-    this._subcategory = undefined;
-    this._brand = undefined;
-    this._searchSection = undefined;
-    this._connection = undefined;
-    this._showDiscoveredView = false;
-    this._expanded = new Set();
-    this._drilled = false;
-    this._integrationFilter = undefined;
-    this._loadId++;
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
-  }
-
   // The list element is reused and would keep its scroll position
   private _scrollToTop = false;
 
@@ -295,38 +405,18 @@ class AddIntegrationDialog extends LitElement {
       this._scrollToTop = false;
       this._listElement?.scrollElement?.scrollTo({ top: 0 });
     }
-    if (
-      !this._narrow &&
-      (changedProps.has("_brand") ||
-        changedProps.has("_category") ||
-        changedProps.has("_subcategory"))
-    ) {
-      // Picked by searching, it can be far down the browse pane
-      requestAnimationFrame(() => {
-        const row = this._selectedBrowseRow;
-        const pane = row?.closest(".groups");
-        if (!row || !pane) {
-          return;
-        }
-        const rowRect = row.getBoundingClientRect();
-        const paneRect = pane.getBoundingClientRect();
-        if (rowRect.top < paneRect.top || rowRect.bottom > paneRect.bottom) {
-          row.scrollIntoView({ block: "center" });
-        }
-      });
-    }
     if (this._focusAfterDrill) {
       const drilledIn = this._focusAfterDrill === "in";
       this._focusAfterDrill = undefined;
       // The new rows and back button render after this element
-      requestAnimationFrame(() => {
+      requestAnimationFrame(async () => {
         if (!this._open || this._drilled !== drilledIn) {
           return;
         }
         if (drilledIn) {
           this._backButton?.focus();
-        } else {
-          (this._selectedBrowseRow || this._searchInput)?.focus();
+        } else if (!(await this._browsePane?.focusSelected())) {
+          this._searchInput?.focus();
         }
       });
     }
@@ -345,6 +435,7 @@ class AddIntegrationDialog extends LitElement {
       changedProps.has("_subcategory") ||
       changedProps.has("_browseBy") ||
       changedProps.has("_brand") ||
+      changedProps.has("_collection") ||
       changedProps.has("_showDiscoveredView") ||
       changedProps.has("_searchSection") ||
       changedProps.has("_connection")
@@ -488,7 +579,8 @@ class AddIntegrationDialog extends LitElement {
       subcategory?: string,
       byBrand = false,
       brand?: string,
-      connection?: Connection
+      connection?: Connection,
+      collection?: IntegrationCollection
     ): IntegrationListItem[] => {
       const { integrations, helpers } = this._getListItems(
         allIntegrations,
@@ -501,17 +593,45 @@ class AddIntegrationDialog extends LitElement {
         caseInsensitiveStringCompare(
           a.name || "",
           b.name || "",
-          this.hass.locale.language
+          this._i18n.locale.language
         );
       const ofCategory = (item: IntegrationListItem) =>
         inCategory(item.categories, category, subcategory);
+
+      if (collection) {
+        const { domains } = INTEGRATION_COLLECTIONS[collection];
+        return integrations
+          .flatMap((item) =>
+            domains.includes(item.domain)
+              ? [item]
+              : this._brandRows(item).filter(
+                  (row) =>
+                    !row.is_header &&
+                    !row.is_add &&
+                    domains.includes(row.domain)
+                )
+          )
+          .filter(
+            (row, index, rows) =>
+              rows.findIndex((other) => other.domain === row.domain) === index
+          )
+          .sort(byName);
+      }
 
       if (byBrand) {
         return [...integrations]
           .filter((item) => !brand || item.domain === brand)
           .sort(byName)
-          .flatMap((item) => this._brandRows(item))
-          .filter((row) => !brand || !row.is_header);
+          .flatMap((item) =>
+            this._brandRows(item)
+              .filter((row) => !row.is_header)
+              // The brand on the second line, so its entries read as a group
+              .map((row) =>
+                brand || !this._isBrand(item)
+                  ? row
+                  : { ...row, description: item.name }
+              )
+          );
       }
       // A brand shows its integrations here, not itself, like the website
       if (category) {
@@ -550,7 +670,7 @@ class AddIntegrationDialog extends LitElement {
     ) {
       return [header, { ...item, id: `${item.domain}/${item.domain}` }];
     }
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     const protocols: IntegrationListItem[] = (brand.iot_standards || [])
       .map((standard) => standardToDomain[standard] || standard)
       .filter((domain) =>
@@ -596,7 +716,7 @@ class AddIntegrationDialog extends LitElement {
       })
       .filter((row) => ofConnection(row, this._connection))
       .sort((a, b) =>
-        caseInsensitiveStringCompare(a.name, b.name, this.hass.locale.language)
+        caseInsensitiveStringCompare(a.name, b.name, this._i18n.locale.language)
       );
     if (!integrations.length && !protocols.length) {
       return [];
@@ -629,7 +749,7 @@ class AddIntegrationDialog extends LitElement {
           caseInsensitiveStringCompare(
             a.item.name,
             b.item.name,
-            this.hass.locale.language
+            this._i18n.locale.language
           )
         )
   );
@@ -662,11 +782,10 @@ class AddIntegrationDialog extends LitElement {
       counts: Map<string, number>,
       localize: LocalizeFunc
     ): IntegrationCategory[] => {
-      const key = "component.homeassistant.integration_category";
       const categories = new Map<string, IntegrationCategory>();
       for (const slug of counts.keys()) {
         const [category, subcategory] = slug.split(".");
-        const name = localize(`${key}.${category}.name`);
+        const name = integrationCategoryName(localize, category);
         // Unknown to this Home Assistant version
         if (!name) {
           continue;
@@ -675,8 +794,7 @@ class AddIntegrationDialog extends LitElement {
           categories.set(category, { slug: category, name, subcategories: [] });
         }
         const subcategoryName =
-          subcategory &&
-          localize(`${key}.${category}.subcategory.${subcategory}.name`);
+          subcategory && integrationCategoryName(localize, slug);
         if (subcategoryName) {
           categories
             .get(category)!
@@ -685,7 +803,11 @@ class AddIntegrationDialog extends LitElement {
       }
 
       const byName = (a: { name: string }, b: { name: string }) =>
-        caseInsensitiveStringCompare(a.name, b.name, this.hass.locale.language);
+        caseInsensitiveStringCompare(
+          a.name,
+          b.name,
+          this._i18n.locale.language
+        );
       const sorted = [...categories.values()].sort(byName);
       sorted.forEach((category) => category.subcategories.sort(byName));
       return sorted;
@@ -699,7 +821,7 @@ class AddIntegrationDialog extends LitElement {
     const { integrations, helpers } = this._getListItems(
       this._integrations,
       this._helpers,
-      this.hass.localize,
+      this._i18n.localize,
       this._connection
     );
     return this._getCategoryCounts(integrations, helpers);
@@ -709,12 +831,13 @@ class AddIntegrationDialog extends LitElement {
     return this._filterIntegrations(
       this._integrations!,
       this._helpers!,
-      this.hass.localize,
+      this._i18n.localize,
       this._category,
       this._subcategory,
       this._byBrand(),
       this._brand,
-      this._connection
+      this._connection,
+      this._collection
     );
   }
 
@@ -723,14 +846,14 @@ class AddIntegrationDialog extends LitElement {
       return this._getIntegrations();
     }
     const found = this._getFound();
-    return this._getSearchRows(found, this._searchSection, this.hass.localize);
+    return this._getSearchRows(found, this._searchSection, this._i18n.localize);
   }
 
   private _getFound() {
     return this._getSearchFound(
       this._integrations!,
       this._helpers!,
-      this.hass.localize,
+      this._i18n.localize,
       this._filter!,
       this._categoryIcons,
       !this._integrationFilter,
@@ -795,7 +918,7 @@ class AddIntegrationDialog extends LitElement {
                 interactive: true,
                 domain: "",
                 name: category.name,
-                icon: categoryIcons?.[category.slug]?.default,
+                icon: integrationCategoryIcon(categoryIcons, category.slug),
                 is_built_in: true,
                 result: "category" as const,
                 category: category.slug,
@@ -807,9 +930,10 @@ class AddIntegrationDialog extends LitElement {
                 name: subcategory.name,
                 description: category.name,
                 icon:
-                  categoryIcons?.[category.slug]?.subcategory?.[
-                    subcategory.slug
-                  ]?.default || categoryIcons?.[category.slug]?.default,
+                  integrationCategoryIcon(
+                    categoryIcons,
+                    `${category.slug}.${subcategory.slug}`
+                  ) || integrationCategoryIcon(categoryIcons, category.slug),
                 is_built_in: true,
                 result: "category" as const,
                 category: category.slug,
@@ -879,7 +1003,7 @@ class AddIntegrationDialog extends LitElement {
   }
 
   protected render() {
-    if (!this._open && !this._integrations && !this._helpers) {
+    if (!this._open) {
       return nothing;
     }
     const integrations = this._integrations ? this._getRows() : undefined;
@@ -889,63 +1013,88 @@ class AddIntegrationDialog extends LitElement {
         findIntegration(this._integrations, this._pickedBrand)
       : undefined;
 
+    const showingPickedBrand = Boolean(
+      this._pickedBrand && (!this._integrations || pickedIntegration)
+    );
+    const showingDiscoveredGroup =
+      !showingPickedBrand && !!this._discoveredDomain;
     const showingBrandView =
-      (this._pickedBrand && (!this._integrations || pickedIntegration)) ||
-      this._showDiscovered;
+      showingPickedBrand || showingDiscoveredGroup || this._showDiscovered;
 
-    const flowsInProgress = showingBrandView
-      ? this._getFlowsForCurrentView(pickedIntegration)
-      : [];
+    const brandDomain = showingPickedBrand
+      ? this._pickedBrand
+      : showingDiscoveredGroup
+        ? this._discoveredDomain
+        : undefined;
+    const brandIntegration = showingPickedBrand
+      ? pickedIntegration
+      : showingDiscoveredGroup
+        ? findIntegration(this._integrations, this._discoveredDomain!)
+        : undefined;
 
-    const headerTitle = showingBrandView
-      ? this._getBrandHeading(pickedIntegration, flowsInProgress)
-      : this._narrow && this._drilled
-        ? this._browsingTitle()
-        : this.hass.localize(
-            "ui.panel.config.integrations.add_device_or_integration"
-          );
+    const flowsInProgress = showingPickedBrand
+      ? this._getFlowsForBrand(pickedIntegration)
+      : showingDiscoveredGroup
+        ? this._getFlowsForDiscoveredGroup(this._discoveredDomain!)
+        : this._showDiscovered
+          ? this._flowsInProgress || []
+          : [];
 
-    const headerSubtitle =
-      !showingBrandView && this._narrow && this._drilled
+    const headerTitle = showingDiscoveredGroup
+      ? brandIntegration?.name ||
+        domainToName(this._i18n.localize, this._discoveredDomain!)
+      : showingBrandView
+        ? this._getBrandHeading(pickedIntegration, flowsInProgress)
+        : this._narrow && this._drilled
+          ? this._browsingTitle()
+          : this._i18n.localize(
+              "ui.panel.config.integrations.add_device_or_integration"
+            );
+
+    const headerSubtitle = showingDiscoveredGroup
+      ? this._i18n.localize("ui.panel.config.integrations.discovered")
+      : !showingBrandView && this._narrow && this._drilled
         ? this._subcategory
-          ? this.hass.localize(
-              `component.homeassistant.integration_category.${this._category}.name`
-            )
-          : this.hass.localize(
+          ? integrationCategoryName(this._i18n.localize, this._category!)
+          : this._i18n.localize(
               "ui.panel.config.integrations.add_device_or_integration"
             )
         : undefined;
 
     return html`<ha-adaptive-dialog
       flexcontent
-      .open=${this._open}
+      open
       header-title=${headerTitle}
       .headerSubtitle=${headerSubtitle}
       header-subtitle-position="above"
       width=${this._integrationFilter ? "medium" : "large"}
-      @closed=${this._dialogClosed}
     >
       ${
         showingBrandView
           ? html`
               ${
-                !this._openedDirectly
+                !this._openedDirectly || this._discoveredDomain
                   ? html`
                       <ha-icon-button-prev
                         slot="headerNavigationIcon"
-                        @click=${this._prevClicked}
+                        @click=${this.historyBack}
                       ></ha-icon-button-prev>
                     `
                   : nothing
               }
-              ${this._renderBrandView(pickedIntegration, flowsInProgress)}
+              ${this._renderBrandView(
+                brandDomain,
+                brandIntegration,
+                flowsInProgress,
+                !showingPickedBrand && !showingDiscoveredGroup
+              )}
             `
           : html`
               ${
                 this._narrow && this._drilled
                   ? html`<ha-icon-button-prev
                       slot="headerNavigationIcon"
-                      @click=${this._drillOut}
+                      @click=${this.historyBack}
                     ></ha-icon-button-prev>`
                   : nothing
               }
@@ -957,37 +1106,43 @@ class AddIntegrationDialog extends LitElement {
 
   private _browsingTitle(): string {
     if (this._showDiscoveredView) {
-      return this.hass.localize("ui.panel.config.integrations.discovered");
+      return this._i18n.localize("ui.panel.config.integrations.discovered");
+    }
+    if (this._collection) {
+      return integrationCollectionName(this._collection, this._i18n.localize);
     }
     if (this._brand) {
       return (
         this._integrations?.[this._brand]?.name ||
-        domainToName(this.hass.localize, this._brand)
+        domainToName(this._i18n.localize, this._brand)
       );
     }
     if (!this._category) {
-      return this.hass.localize(
+      return this._i18n.localize(
         this._byBrand()
           ? "ui.panel.config.integrations.all_brands"
           : "ui.panel.config.integrations.all_integrations"
       );
     }
-    const key =
-      `component.homeassistant.integration_category.${this._category}` as const;
     return (
       (this._subcategory &&
-        this.hass.localize(`${key}.subcategory.${this._subcategory}.name`)) ||
-      this.hass.localize(`${key}.name`)
+        integrationCategoryName(
+          this._i18n.localize,
+          `${this._category}.${this._subcategory}`
+        )) ||
+      integrationCategoryName(this._i18n.localize, this._category)
     );
   }
 
-  private _getFlowsForCurrentView(
+  private _getFlowsForDiscoveredGroup(domain: string) {
+    return (this._flowsInProgress || []).filter(
+      (flow) => flow.handler === domain
+    );
+  }
+
+  private _getFlowsForBrand(
     integration: Brand | Integration | undefined
   ): DataEntryFlowProgress[] {
-    if (this._showDiscovered) {
-      // Show all discovered flows
-      return this._flowsInProgress || [];
-    }
     if (!this._pickedBrand || !integration) {
       return [];
     }
@@ -1014,7 +1169,7 @@ class AddIntegrationDialog extends LitElement {
       !("integrations" in integration) &&
       !flowsInProgress.length
     ) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.integrations.what_device_type"
       );
     }
@@ -1025,35 +1180,69 @@ class AddIntegrationDialog extends LitElement {
       !("integrations" in integration) &&
       flowsInProgress.length
     ) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.integrations.confirm_add_discovered"
       );
     }
 
-    return this.hass.localize("ui.panel.config.integrations.what_to_add");
+    return this._i18n.localize("ui.panel.config.integrations.what_to_add");
   }
 
   private _renderBrandView(
+    domain: string | undefined,
     integration: Brand | Integration | undefined,
-    flowsInProgress: DataEntryFlowProgress[]
+    flowsInProgress: DataEntryFlowProgress[],
+    groupFlows: boolean
   ): TemplateResult {
     return html`<ha-domain-integrations
-      .hass=${this.hass}
-      .domain=${this._pickedBrand}
+      .domain=${domain}
       .integration=${integration}
       .flowsInProgress=${flowsInProgress}
-      .navigateToResult=${this._navigateToResult}
       .showManageLink=${this._showDiscovered || this._showDiscoveredView}
       .boxed=${!integration}
-      @close-dialog=${this.closeDialog}
+      .groupFlows=${groupFlows}
+      .brands=${this._integrations}
+      @close-dialog=${this._closeDialog}
+      @config-flow-picked=${this._handleConfigFlowPicked}
+      @protocol-picked=${this._handleProtocolPicked}
       @supported-by=${this._handleSupportedByEvent}
       @select-brand=${this._handleSelectBrandEvent}
+      @discovered-group-picked=${this._handleDiscoveredGroupPicked}
     ></ha-domain-integrations>`;
   }
 
+  private _closeDialog() {
+    this.closeDialog();
+  }
+
+  private async _handleProtocolPicked(
+    ev: HASSDomEvent<HASSDomEvents["protocol-picked"]>
+  ) {
+    await this.closeDialog();
+    this._pickProtocol(ev.detail.domain, ev.detail.brand);
+  }
+
+  private _handleConfigFlowPicked(
+    ev: HASSDomEvent<HASSDomEvents["config-flow-picked"]>
+  ) {
+    this._showConfigFlow(ev.detail.domain, ev.detail.flowId);
+  }
+
+  private async _handleDiscoveredGroupPicked(
+    ev: HASSDomEvent<HASSDomEvents["discovered-group-picked"]>
+  ) {
+    this._discoveredDomain = ev.detail.domain;
+    this._pushHistoryLevel();
+    // The picked row is gone, and the back button renders after this element
+    await nextRender();
+    if (this._discoveredDomain) {
+      this._backButton?.focus();
+    }
+  }
+
   private _handleSelectBrandEvent(ev: CustomEvent) {
-    this._prevPickedBrand = this._pickedBrand;
     this._pickedBrand = ev.detail.brand;
+    this._pushHistoryLevel();
   }
 
   private _handleSupportedByEvent(ev: CustomEvent) {
@@ -1066,21 +1255,21 @@ class AddIntegrationDialog extends LitElement {
       integration.supported_by
     );
     showConfirmationDialog(this, {
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.integrations.config_flow.supported_brand_flow",
         {
           supported_brand:
             integration.name ||
-            domainToName(this.hass.localize, integration.domain),
+            domainToName(this._i18n.localize, integration.domain),
           flow_domain_name:
             supportIntegration?.name ||
-            domainToName(this.hass.localize, integration.supported_by),
+            domainToName(this._i18n.localize, integration.supported_by),
         }
       ),
-      confirm: () => {
-        this.closeDialog();
+      confirm: async () => {
+        await this.closeDialog();
         if (PROTOCOL_INTEGRATIONS.includes(integration.supported_by)) {
-          protocolIntegrationPicked(this, this.hass, integration.supported_by);
+          this._pickProtocol(integration.supported_by);
           return;
         }
         if (supportIntegration) {
@@ -1089,12 +1278,12 @@ class AddIntegrationDialog extends LitElement {
             domain: integration.supported_by,
             name:
               supportIntegration.name ||
-              domainToName(this.hass.localize, integration.supported_by),
+              domainToName(this._i18n.localize, integration.supported_by),
             config_flow: supportIntegration.config_flow,
             iot_standards: supportIntegration.iot_standards,
           });
         } else {
-          showAlertDialog(this, {
+          showAlertDialog(this._dialogParent, {
             text: "Integration not found",
             warning: true,
           });
@@ -1112,13 +1301,15 @@ class AddIntegrationDialog extends LitElement {
     const rows = integrations;
     // A phone has it in the dialog's title
     const listTitle =
-      !this._narrow && !this._filter && (this._category || this._brand)
+      !this._narrow &&
+      !this._filter &&
+      (this._category || this._brand || this._collection)
         ? this._browsingTitle()
         : undefined;
     const sections = this._filter && browse;
     const subcategories =
       this._narrow && this._drilled && this._category && !this._subcategory
-        ? this._getCategories(this._getCounts(), this.hass.localize).find(
+        ? this._getCategories(this._getCounts(), this._i18n.localize).find(
             (category) => category.slug === this._category
           )?.subcategories || []
         : [];
@@ -1132,7 +1323,7 @@ class AddIntegrationDialog extends LitElement {
                   ?autofocus=${!this._narrow}
                   .value=${this._filter}
                   @input=${this._filterChanged}
-                  .placeholder=${this.hass.localize(
+                  .placeholder=${this._i18n.localize(
                     "ui.panel.config.integrations.search_all"
                   )}
                   @keydown=${this._maybeSubmit}
@@ -1161,20 +1352,25 @@ class AddIntegrationDialog extends LitElement {
               </div>`
       }
       <div class=${classMap({ content: true, single: this._narrow })}>
-        ${showBrowse ? this._renderCategoryTree() : nothing}
+        ${showBrowse ? this._renderBrowsePane() : nothing}
         ${
           showItems
             ? html`<div class="items">
                 ${
                   this._showDiscoveredView && !this._filter
                     ? html`<div class="discovered">
-                        ${this._renderBrandView(undefined, this._flowsInProgress || [])}
+                        ${this._renderBrandView(
+                          undefined,
+                          undefined,
+                          this._flowsInProgress || [],
+                          true
+                        )}
                       </div>`
                     : rows
                       ? html`${
                             this._filter && !rows.length
                               ? html`<div class="empty-search">
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     "ui.panel.config.integrations.search_no_results",
                                     { term: this._filter }
                                   )}
@@ -1205,17 +1401,11 @@ class AddIntegrationDialog extends LitElement {
                             })}
                           >
                             ${
-                              !this._stickyBrand
-                                ? nothing
-                                : this._filter
-                                  ? html`<ha-section-title class="sticky">
-                                      ${this._stickyBrand}
-                                    </ha-section-title>`
-                                  : html`<ha-integration-list-title
-                                      class="sticky raised"
-                                    >
-                                      ${this._stickyBrand}
-                                    </ha-integration-list-title>`
+                              this._stickyBrand
+                                ? html`<ha-section-title class="sticky">
+                                    ${this._stickyBrand}
+                                  </ha-section-title>`
+                                : nothing
                             }
                             <ha-list-virtualized
                               .rows=${this._filter ? rows : this._withEndSpace(rows)}
@@ -1244,7 +1434,7 @@ class AddIntegrationDialog extends LitElement {
         html`<ha-filter-chip
           .section=${section}
           .selected=${this._searchSection === section}
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             `ui.panel.config.integrations.search_section.${section}`
           )}
           @click=${this._searchSectionClicked}
@@ -1262,8 +1452,8 @@ class AddIntegrationDialog extends LitElement {
     return html`<ha-dropdown @wa-select=${selected}>
       <ha-assist-chip
         slot="trigger"
-        .label=${this.hass.localize(`${key}.label`, {
-          value: this.hass.localize(`${key}.${value}` as LocalizeKeys),
+        .label=${this._i18n.localize(`${key}.label`, {
+          value: this._i18n.localize(`${key}.${value}` as LocalizeKeys),
         })}
       >
         <ha-svg-icon slot="trailing-icon" .path=${mdiMenuDown}></ha-svg-icon>
@@ -1274,11 +1464,11 @@ class AddIntegrationDialog extends LitElement {
             .value=${option}
             class=${classMap({ selected: value === option })}
           >
-            ${this.hass.localize(`${key}.${option}` as LocalizeKeys)}
+            ${this._i18n.localize(`${key}.${option}` as LocalizeKeys)}
             ${
               option === "cloud"
                 ? html`<span class="option-description">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.integrations.config_entry.depends_on_cloud"
                       )}
                     </span>
@@ -1317,7 +1507,7 @@ class AddIntegrationDialog extends LitElement {
       !this._getBrands(
         this._integrations,
         this._helpers,
-        this.hass.localize,
+        this._i18n.localize,
         this._connection
       ).some(({ item }) => item.domain === this._brand)
     ) {
@@ -1346,17 +1536,11 @@ class AddIntegrationDialog extends LitElement {
     }
   }
 
-  private _browse(
-    view: {
-      brand?: string;
-      category?: string;
-      subcategory?: string;
-      discovered?: boolean;
-    } = {}
-  ) {
+  private _browse(view: BrowseView = {}) {
     this._filter = "";
     this._searchSection = undefined;
     this._showDiscoveredView = !!view.discovered;
+    this._collection = view.collection;
     this._brand = view.brand;
     this._category = view.category;
     this._subcategory = view.subcategory;
@@ -1379,7 +1563,6 @@ class AddIntegrationDialog extends LitElement {
     subcategories: IntegrationCategory["subcategories"]
   ) {
     const counts = this._getCounts();
-    const icons = this._categoryIcons?.[this._category!];
     const more =
       !this._subcategoriesExpanded &&
       subcategories.length > AddIntegrationDialog._SUBCATEGORIES_SHOWN;
@@ -1388,31 +1571,31 @@ class AddIntegrationDialog extends LitElement {
       : subcategories;
     return html`<div class="subcategories">
       <ha-section-title>
-        ${this.hass.localize("ui.panel.config.integrations.subcategories")}
+        ${this._i18n.localize("ui.panel.config.integrations.subcategories")}
       </ha-section-title>
       <ha-list-base>
-        ${shown.map(
-          (subcategory) =>
-            html`<ha-list-item-button
-              .category=${this._category}
-              .subcategory=${subcategory.slug}
-              @click=${this._categoryPicked}
-            >
-              ${
-                icons?.subcategory?.[subcategory.slug]?.default
-                  ? html`<ha-icon
-                      slot="start"
-                      .icon=${icons.subcategory[subcategory.slug].default}
-                    ></ha-icon>`
-                  : nothing
-              }
-              <span slot="headline">${subcategory.name}</span>
-              <span slot="end" class="count">
-                ${counts.get(`${this._category}.${subcategory.slug}`) || 0}
-              </span>
-              <ha-icon-next slot="end"></ha-icon-next>
-            </ha-list-item-button>`
-        )}
+        ${shown.map((subcategory) => {
+          const icon = integrationCategoryIcon(
+            this._categoryIcons,
+            `${this._category}.${subcategory.slug}`
+          );
+          return html`<ha-list-item-button
+            .category=${this._category}
+            .subcategory=${subcategory.slug}
+            @click=${this._categoryPicked}
+          >
+            ${
+              icon
+                ? html`<ha-icon slot="start" .icon=${icon}></ha-icon>`
+                : nothing
+            }
+            <span slot="headline">${subcategory.name}</span>
+            <span slot="end" class="count">
+              ${counts.get(`${this._category}.${subcategory.slug}`) || 0}
+            </span>
+            <ha-icon-next slot="end"></ha-icon-next>
+          </ha-list-item-button>`;
+        })}
       </ha-list-base>
       ${
         more
@@ -1421,7 +1604,7 @@ class AddIntegrationDialog extends LitElement {
                 appearance="filled"
                 @click=${this._expandSubcategories}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.automation.editor.show_more"
                 )}
               </ha-button>
@@ -1439,17 +1622,10 @@ class AddIntegrationDialog extends LitElement {
     if (!this._narrow) {
       return;
     }
+    const wasDrilled = this._drilled;
     this._drilled = true;
     this._focusAfterDrill = "in";
-  }
-
-  private _drillOut() {
-    if (this._subcategory) {
-      this._subcategory = undefined;
-      return;
-    }
-    this._drilled = false;
-    this._focusAfterDrill = "out";
+    this._pushDrilledLevels(wasDrilled);
   }
 
   private _withEndSpace = memoizeOne(
@@ -1459,165 +1635,58 @@ class AddIntegrationDialog extends LitElement {
     ]
   );
 
-  private _renderCategoryTree() {
+  private _getProtocols = memoizeOne((components: string[]) =>
+    PROTOCOL_INTEGRATIONS.filter((domain) => components.includes(domain))
+  );
+
+  private _renderBrowsePane() {
     const counts = this._getCounts();
-    const categories = this._getCategories(counts, this.hass.localize);
-    const discovered = this._flowsInProgress?.length || 0;
-    const protocols = PROTOCOL_INTEGRATIONS.filter((domain) =>
-      this._hasProtocol(domain)
-    );
-    const browsingAll =
-      !this._filter &&
-      !this._showDiscoveredView &&
-      !this._category &&
-      !this._brand;
-
-    const discoveredRow = discovered
-      ? html`<ha-list-item-button
-          class=${classMap({
-            selected: !this._filter && this._showDiscoveredView,
-          })}
-          @click=${this._discoveredPicked}
-        >
-          <ha-svg-icon slot="start" .path=${mdiRadar}></ha-svg-icon>
-          <span slot="headline">
-            ${this.hass.localize("ui.panel.config.integrations.discovered")}
-          </span>
-          <ha-label slot="end" dense>${discovered}</ha-label>
-          ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
-        </ha-list-item-button>`
-      : nothing;
-    const protocolRows = protocols.map(
-      (domain) => html`
-        <ha-list-item-button .protocol=${domain} @click=${this._protocolPicked}>
-          <ha-domain-icon
-            slot="start"
-            brand-fallback
-            .domain=${domain}
-          ></ha-domain-icon>
-          <span slot="headline">
-            ${this.hass.localize(
-              `ui.panel.config.integrations.add_${domain}_device` as LocalizeKeys
-            )}
-          </span>
-          <ha-icon-next slot="end"></ha-icon-next>
-        </ha-list-item-button>
-      `
-    );
-
-    return html`<div class="pane">
-      <div
-        class=${classMap({ groups: true, browse: true, narrow: this._narrow })}
-      >
-        ${
-          discovered || protocols.length
-            ? html`<ha-section-title>
-                  ${this.hass.localize("ui.panel.config.integrations.add_a_device")}
-                </ha-section-title>
-                <ha-list-base>${discoveredRow}${protocolRows}</ha-list-base>`
-            : nothing
-        }
-        <ha-section-title>
-          ${this.hass.localize("ui.panel.config.integrations.browse")}
-        </ha-section-title>
-        ${
-          this._browseBy === "brand"
-            ? this._renderBrandList()
-            : this._renderCategories(counts, categories, browsingAll)
-        }
-      </div>
-    </div>`;
+    return html`<ha-integration-browse-pane
+      .narrow=${this._narrow}
+      .browseBy=${this._browseBy}
+      .brands=${
+        this._integrations
+          ? this._getBrands(
+              this._integrations,
+              this._helpers!,
+              this._i18n.localize,
+              this._connection
+            )
+          : []
+      }
+      .categories=${this._getCategories(counts, this._i18n.localize)}
+      .counts=${counts}
+      .categoryIcons=${this._categoryIcons}
+      .discoveredCount=${this._flowsInProgress?.length || 0}
+      .protocols=${this._getProtocols(this._hassConfig.components)}
+      .collection=${this._collection}
+      .brand=${this._brand}
+      .category=${this._category}
+      .subcategory=${this._subcategory}
+      .discovered=${this._showDiscoveredView}
+      .expanded=${this._expanded}
+      @browse-view-picked=${this._browseViewPicked}
+      @protocol-picked=${this._handleProtocolPicked}
+      @category-expanded=${this._categoryExpanded}
+    ></ha-integration-browse-pane>`;
   }
 
-  private _renderCategories(
-    counts: Map<string, number>,
-    categories: IntegrationCategory[],
-    browsingAll: boolean
+  private _categoryExpanded(
+    ev: HASSDomEvent<HASSDomEvents["category-expanded"]>
   ) {
-    const label = this.hass.localize("ui.panel.config.integrations.browse");
-    const allLabel = this.hass.localize(
-      "ui.panel.config.integrations.all_integrations"
-    );
-    const isCurrent = (slug: string) =>
-      !this._filter &&
-      !this._showDiscoveredView &&
-      !this._brand &&
-      slug === this._category;
-    const icon = (iconName?: string, slot?: string) =>
-      iconName
-        ? html`<ha-icon slot=${ifDefined(slot)} .icon=${iconName}></ha-icon>`
-        : nothing;
-
-    if (this._narrow) {
-      return html`<ha-list-base aria-label=${label}>
-        <ha-list-item-button
-          class=${classMap({ selected: browsingAll })}
-          @click=${this._allPicked}
-        >
-          <ha-svg-icon slot="start" .path=${mdiViewGridOutline}></ha-svg-icon>
-          <span slot="headline">${allLabel}</span>
-          <ha-icon-next slot="end"></ha-icon-next>
-        </ha-list-item-button>
-        <wa-divider></wa-divider>
-        ${categories.map(
-          (category) =>
-            html`<ha-list-item-button
-              class=${classMap({ selected: isCurrent(category.slug) })}
-              .category=${category.slug}
-              @click=${this._categoryPicked}
-            >
-              ${icon(this._categoryIcons?.[category.slug]?.default, "start")}
-              <span slot="headline">${category.name}</span>
-              <span slot="end" class="count"
-                >${counts.get(category.slug) || 0}</span
-              >
-              <ha-icon-next slot="end"></ha-icon-next>
-            </ha-list-item-button>`
-        )}
-      </ha-list-base>`;
+    const expanded = new Set(this._expanded);
+    if (ev.detail.expanded) {
+      expanded.add(ev.detail.category);
+    } else {
+      expanded.delete(ev.detail.category);
     }
+    this._expanded = expanded;
+  }
 
-    return html`<wa-tree
-      aria-label=${label}
-      @wa-selection-change=${this._treeSelectionChanged}
-      @wa-expand=${this._treeExpandChanged}
-      @wa-collapse=${this._treeExpandChanged}
-    >
-      <wa-tree-item .selected=${live(browsingAll)}>
-        <ha-svg-icon .path=${mdiViewGridOutline}></ha-svg-icon>
-        <span class="name">${allLabel}</span>
-      </wa-tree-item>
-      <wa-divider></wa-divider>
-      ${categories.map((category) => {
-        const current = isCurrent(category.slug);
-        const icons = this._categoryIcons?.[category.slug];
-        return html`<wa-tree-item
-          .category=${category.slug}
-          .selected=${live(current && !this._subcategory)}
-          .expanded=${live(this._expanded.has(category.slug))}
-        >
-          ${icon(icons?.default)}
-          <span class="name">${category.name}</span>
-          <span class="count">${counts.get(category.slug) || 0}</span>
-          ${category.subcategories.map(
-            (subcategory) =>
-              html`<wa-tree-item
-                .category=${category.slug}
-                .subcategory=${subcategory.slug}
-                .selected=${live(current && subcategory.slug === this._subcategory)}
-              >
-                ${icon(icons?.subcategory?.[subcategory.slug]?.default)}
-                <span class="name">${subcategory.name}</span>
-                <span class="count"
-                  >${
-                    counts.get(`${category.slug}.${subcategory.slug}`) || 0
-                  }</span
-                >
-              </wa-tree-item>`
-          )}
-        </wa-tree-item>`;
-      })}
-    </wa-tree>`;
+  private _browseViewPicked(
+    ev: HASSDomEvent<HASSDomEvents["browse-view-picked"]>
+  ) {
+    this._browse(ev.detail);
   }
 
   private _browseBySelected(ev: HaDropdownSelectEvent) {
@@ -1627,103 +1696,7 @@ class AddIntegrationDialog extends LitElement {
     this._category = undefined;
     this._subcategory = undefined;
     this._brand = undefined;
-  }
-
-  private _renderBrandList() {
-    const brands = this._integrations
-      ? this._getBrands(
-          this._integrations,
-          this._helpers!,
-          this.hass.localize,
-          this._connection
-        )
-      : [];
-    const allBrands =
-      !this._filter && !this._showDiscoveredView && !this._brand;
-    return html`<ha-list-base
-      aria-label=${this.hass.localize("ui.panel.config.integrations.browse")}
-    >
-      <ha-list-item-button
-        class=${classMap({ selected: allBrands })}
-        @click=${this._brandPicked}
-      >
-        <ha-svg-icon slot="start" .path=${mdiViewGridOutline}></ha-svg-icon>
-        <span slot="headline">
-          ${this.hass.localize("ui.panel.config.integrations.all_brands")}
-        </span>
-        ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
-      </ha-list-item-button>
-      <wa-divider></wa-divider>
-      ${brands.map(
-        ({ item, count }) =>
-          html`<ha-list-item-button
-            class=${classMap({
-              selected:
-                !this._filter &&
-                !this._showDiscoveredView &&
-                item.domain === this._brand,
-            })}
-            .brand=${item.domain}
-            @click=${this._brandPicked}
-          >
-            <ha-domain-icon
-              slot="start"
-              brand-fallback
-              .domain=${item.domain}
-            ></ha-domain-icon>
-            <span slot="headline">${item.name}</span>
-            <span slot="end" class="count">${count}</span>
-            ${this._narrow ? html`<ha-icon-next slot="end"></ha-icon-next>` : nothing}
-          </ha-list-item-button>`
-      )}
-    </ha-list-base>`;
-  }
-
-  private _brandPicked(
-    ev: HASSDomCurrentTargetEvent<HaListItemButton & { brand?: string }>
-  ) {
-    this._browse({ brand: ev.currentTarget.brand });
-  }
-
-  private _discoveredPicked() {
-    this._browse({ discovered: true });
-  }
-
-  private _protocolPicked(
-    ev: HASSDomCurrentTargetEvent<HaListItemButton & { protocol: string }>
-  ) {
-    const domain = ev.currentTarget.protocol;
-    protocolIntegrationPicked(this, this.hass, domain);
-    this.closeDialog();
-  }
-
-  private _treeSelectionChanged(ev: WaSelectionChangeEvent) {
-    const item = ev.detail.selection[0] as
-      (WaTreeItem & { category?: string; subcategory?: string }) | undefined;
-    if (item) {
-      this._browse({ category: item.category, subcategory: item.subcategory });
-    }
-  }
-
-  private _treeExpandChanged(
-    ev: HASSDomTargetEvent<WaTreeItem & { category: string }>
-  ) {
-    const { category } = ev.target;
-    const open = ev.type === "wa-expand";
-    if (this._expanded.has(category) === open) {
-      return;
-    }
-    const expanded = new Set(this._expanded);
-    if (open) {
-      expanded.add(category);
-    } else {
-      expanded.delete(category);
-    }
-    this._expanded = expanded;
-  }
-
-  private _allPicked() {
-    this._browse();
+    this._collection = undefined;
   }
 
   private _categoryPicked(
@@ -1766,7 +1739,7 @@ class AddIntegrationDialog extends LitElement {
     );
   }
 
-  // The virtualizer positions rows, so CSS sticky can't hold the brand
+  // The virtualizer positions rows, so CSS sticky can't hold the section title
   @eventOptions({ passive: true })
   private _visibilityChanged(ev: HASSDomEvent<HaListVisibilityChangedDetail>) {
     const rows = this._getRows();
@@ -1789,11 +1762,7 @@ class AddIntegrationDialog extends LitElement {
       return html`<div style="height: var(--ha-space-2)"></div>`;
     }
     if (integration.is_header) {
-      return this._filter
-        ? html`<ha-section-title>${integration.name}</ha-section-title>`
-        : html`<ha-integration-list-title>
-            ${integration.name}
-          </ha-integration-list-title>`;
+      return html`<ha-section-title>${integration.name}</ha-section-title>`;
     }
     return html`
       <ha-integration-list-item
@@ -1810,20 +1779,18 @@ class AddIntegrationDialog extends LitElement {
   };
 
   private async _load(integrationFilter?: IntegrationFilter) {
-    const loadId = ++this._loadId;
-    getIntegrationCategoryIcons(this.hass.connection).then((icons) => {
+    getIntegrationCategoryIcons(this._hassConnection).then((icons) => {
       this._categoryIcons = icons;
     });
-    // `hass` changes don't rerender this dialog, so load names first
+    // Names first, so the list doesn't show untranslated names
     const [descriptions, flowsInProgress] = await Promise.all([
-      getIntegrationDescriptions(this.hass),
-      fetchConfigFlowInProgress(this.hass.connection),
-      this.hass.loadBackendTranslation("integration_category", "homeassistant"),
+      getIntegrationDescriptions(this._api.callWS),
+      fetchConfigFlowInProgress(this._hassConnection),
+      this._i18n.loadBackendTranslation(
+        "integration_category",
+        "homeassistant"
+      ),
     ]);
-
-    if (loadId !== this._loadId) {
-      return;
-    }
 
     // Filter discovered flows
     this._flowsInProgress = flowsInProgress.filter((flow) =>
@@ -1833,6 +1800,7 @@ class AddIntegrationDialog extends LitElement {
       !integrationFilter &&
       !this._narrow &&
       !this._category &&
+      !this._collection &&
       this._flowsInProgress.length > 0;
 
     // Load translations for discovered flow handlers
@@ -1840,11 +1808,11 @@ class AddIntegrationDialog extends LitElement {
       const discoveredHandlers = [
         ...new Set(this._flowsInProgress.map((flow) => flow.handler)),
       ];
-      await this.hass.loadBackendTranslation("title", discoveredHandlers, true);
-    }
-
-    if (loadId !== this._loadId) {
-      return;
+      await this._i18n.loadBackendTranslation(
+        "title",
+        discoveredHandlers,
+        true
+      );
     }
 
     for (const integration in descriptions.custom.integration) {
@@ -1887,7 +1855,7 @@ class AddIntegrationDialog extends LitElement {
         integrationFilter.domains
       );
     }
-    this.hass.loadBackendTranslation(
+    this._i18n.loadBackendTranslation(
       "title",
       descriptions.core.translated_name,
       true
@@ -1919,19 +1887,20 @@ class AddIntegrationDialog extends LitElement {
     }
 
     if (integration.is_add) {
-      protocolIntegrationPicked(this, this.hass, integration.domain);
-      this.closeDialog();
+      await this.closeDialog();
+      this._pickProtocol(integration.domain);
       return;
     }
 
     if (integration.is_helper) {
-      this.closeDialog();
+      await this.closeDialog();
       navigate(`/config/helpers/add?domain=${integration.domain}`);
       return;
     }
 
     if (integration.integrations) {
       this._pickedBrand = integration.domain;
+      this._pushHistoryLevel();
       return;
     }
 
@@ -1943,22 +1912,25 @@ class AddIntegrationDialog extends LitElement {
       this._hasProtocol(integration.domain)
     ) {
       this._pickedBrand = integration.domain;
+      this._pushHistoryLevel();
       return;
     }
 
     if (integration.iot_standards) {
       this._pickedBrand = integration.domain;
+      this._pushHistoryLevel();
       return;
     }
 
     if (integration.single_config_entry) {
-      const configEntries = await getConfigEntries(this.hass, {
+      const configEntries = await getConfigEntries(this._api, {
         domain: integration.domain,
       });
       if (configEntries.length > 0) {
-        this.closeDialog();
-
-        showSingleConfigEntryWarning(this, { domain: integration.domain });
+        await this.closeDialog();
+        showSingleConfigEntryWarning(this._dialogParent, {
+          domain: integration.domain,
+        });
         return;
       }
     }
@@ -1970,27 +1942,26 @@ class AddIntegrationDialog extends LitElement {
 
     if (
       integration.domain === "cloud" &&
-      isComponentLoaded(this.hass.config, "cloud")
+      isComponentLoaded(this._hassConfig, "cloud")
     ) {
-      this.closeDialog();
+      await this.closeDialog();
       navigate("/config/cloud");
       return;
     }
 
     if (
       ["google_assistant", "alexa"].includes(integration.domain) &&
-      isComponentLoaded(this.hass.config, "cloud")
+      isComponentLoaded(this._hassConfig, "cloud")
     ) {
-      this.closeDialog();
+      await this.closeDialog();
       navigate("/config/voice-assistants/assistants");
       return;
     }
 
-    const manifest = await fetchIntegrationManifest(
-      this.hass,
-      integration.domain
-    );
-    showYamlIntegrationDialog(this, { manifest });
+    const manifest = await this._fetchManifest(integration.domain);
+    if (manifest) {
+      showYamlIntegrationDialog(this._dialogParent, { manifest });
+    }
   }
 
   private async _createFlow(domain: string) {
@@ -2001,18 +1972,48 @@ class AddIntegrationDialog extends LitElement {
 
     if (flowsInProgress.length) {
       this._pickedBrand = domain;
+      this._pushHistoryLevel();
       return;
     }
 
-    const manifest = await fetchIntegrationManifest(this.hass, domain);
+    await this._showConfigFlow(domain);
+  }
 
-    this.closeDialog();
-
-    showConfigFlowDialog(this, {
-      startFlowHandler: domain,
+  private async _showConfigFlow(domain: string, flowId?: string) {
+    const manifest = await this._fetchManifest(domain);
+    if (!manifest) {
+      return;
+    }
+    // Its history entry must not go on top of this dialog's levels
+    await this.closeDialog();
+    showConfigFlowDialog(this._dialogParent, {
+      startFlowHandler: flowId ? undefined : domain,
+      continueFlowId: flowId,
       manifest,
       navigateToResult: this._navigateToResult,
     });
+  }
+
+  private async _fetchManifest(
+    domain: string
+  ): Promise<IntegrationManifest | undefined> {
+    try {
+      return await fetchIntegrationManifest(this._api, domain);
+    } catch (err: unknown) {
+      const retry = await showConfirmationDialog(this._dialogParent, {
+        title: this._i18n.localize(
+          "ui.panel.config.integrations.config_flow.manifest_error",
+          {
+            integration:
+              findIntegration(this._integrations, domain)?.name ||
+              domainToName(this._i18n.localize, domain),
+          }
+        ),
+        text: getWsErrorMessage(err),
+        confirmText: this._i18n.localize("ui.common.retry"),
+      });
+      return retry ? this._fetchManifest(domain) : undefined;
+    }
   }
 
   private _getFlowsInProgressForDomains(domains: string[]) {
@@ -2059,13 +2060,11 @@ class AddIntegrationDialog extends LitElement {
     }
   }
 
-  private _prevClicked() {
-    if (this._showDiscovered) {
-      this._showDiscovered = false;
-      return;
+  private async _focusFlowGroupAfterBack(domain: string) {
+    await nextRender();
+    if (this._open && !this._discoveredDomain) {
+      this._domainIntegrations?.focusFlowGroup(domain);
     }
-    this._pickedBrand = this._prevPickedBrand;
-    this._prevPickedBrand = undefined;
   }
 
   static styles = [
@@ -2075,38 +2074,24 @@ class AddIntegrationDialog extends LitElement {
         --dialog-content-padding: 0;
         /* Fixed height, so switching views doesn't resize it */
         --add-integration-sheet-height: calc(
-          100vh - max(var(--safe-area-inset-top), var(--ha-space-12))
+          var(--ha-dynamic-viewport-height) - max(
+              var(--safe-area-inset-top),
+              var(--ha-space-12)
+            )
         );
         --ha-bottom-sheet-height: var(--add-integration-sheet-height);
         --ha-bottom-sheet-max-height: var(--add-integration-sheet-height);
         --add-integration-height: min(
           920px,
           calc(
-            100vh - max(var(--safe-area-inset-bottom), var(--ha-space-4)) - max(
-                var(--safe-area-inset-top),
+            var(--ha-dynamic-viewport-height) - max(
+                var(--safe-area-inset-bottom),
                 var(--ha-space-4)
-              )
+              ) - max(var(--safe-area-inset-top), var(--ha-space-4))
           )
         );
         --ha-dialog-min-height: var(--add-integration-height);
         --ha-dialog-max-height: var(--add-integration-height);
-      }
-      /* A custom property doesn't fall back to an earlier one it can't use */
-      @supports (height: 100dvh) {
-        ha-adaptive-dialog {
-          --add-integration-sheet-height: calc(
-            100dvh - max(var(--safe-area-inset-top), var(--ha-space-12))
-          );
-          --add-integration-height: min(
-            920px,
-            calc(
-              100dvh - max(
-                  var(--safe-area-inset-bottom),
-                  var(--ha-space-4)
-                ) - max(var(--safe-area-inset-top), var(--ha-space-4))
-            )
-          );
-        }
       }
       .search-row {
         display: flex;
@@ -2162,27 +2147,15 @@ class AddIntegrationDialog extends LitElement {
         flex: 1;
         min-height: 0;
       }
-      .pane {
+      ha-integration-browse-pane {
         flex: 0 0 300px;
-        display: flex;
-        flex-direction: column;
-        gap: var(--ha-space-3);
         min-height: 0;
         margin-block-end: var(--ha-space-4);
         margin-inline-start: var(--ha-space-4);
       }
-      .single .pane {
+      .single ha-integration-browse-pane {
         flex: 1;
         margin-inline-end: var(--ha-space-4);
-      }
-      .groups {
-        overflow: auto;
-        border-radius: var(--ha-border-radius-xl);
-        border: 1px solid var(--ha-color-border-neutral-quiet);
-      }
-      .groups.browse {
-        flex: 1;
-        min-height: 0;
       }
       .items {
         flex: 1;
@@ -2268,94 +2241,8 @@ class AddIntegrationDialog extends LitElement {
       .discovered {
         overflow: auto;
       }
-      .groups ha-list-item-button {
-        --ha-row-item-padding-block: var(--ha-space-1);
-        --ha-row-item-padding-inline: var(--ha-space-3);
-        --ha-row-item-min-height: var(--ha-space-10);
-      }
-      .groups ha-icon-next {
-        color: var(--ha-color-on-neutral-quiet);
-      }
-      .groups ha-list-item-button::part(start) {
-        color: var(--ha-color-on-neutral-quiet);
-      }
-      .groups ha-section-title {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-      }
-      .groups .count {
-        color: var(--ha-color-text-secondary);
-        font-size: var(--ha-font-size-s);
-        /* Digits have no descenders, centering the line box sets them high */
-        text-box: trim-both cap alphabetic;
-      }
-      .groups ha-label {
-        border: none;
-        --ha-label-background-color: var(
-          --ha-color-fill-primary-normal-resting
-        );
-        --ha-label-text-color: var(--ha-color-on-primary-normal);
-      }
-      .groups wa-divider {
-        --spacing: var(--ha-space-2);
-      }
-      /* The inline icon's line box pushes it off center */
-      .groups ha-icon,
-      .groups ha-domain-icon {
-        display: flex;
-      }
-      wa-tree {
-        --wa-color-neutral-fill-quiet: var(
-          --ha-color-fill-primary-normal-active
-        );
-      }
-      wa-tree-item::part(item) {
-        height: var(--ha-space-10);
-        padding: var(--ha-space-1) var(--ha-space-3);
-        cursor: pointer;
-        border-inline-start: 0;
-      }
-      wa-tree-item::part(label) {
-        flex: 1;
-        min-width: 0;
-        gap: var(--ha-space-3);
-      }
-      wa-tree-item::part(item):hover {
-        background-color: var(--ha-color-fill-neutral-quiet-hover);
-      }
-      wa-tree-item[selected]::part(item):hover {
-        background-color: var(--ha-color-fill-primary-normal-hover);
-      }
-      wa-tree-item ha-icon,
-      wa-tree-item ha-svg-icon {
-        color: var(--ha-color-on-neutral-quiet);
-      }
-      wa-tree-item[selected] > ha-icon,
-      wa-tree-item[selected] > ha-svg-icon,
-      wa-tree-item[selected] > .name {
-        color: var(--ha-color-on-primary-normal);
-      }
-      wa-tree-item .name {
-        flex: 1;
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-      }
-      .groups:not(.narrow) .selected {
-        background-color: var(--ha-color-fill-primary-normal-active);
-        --icon-primary-color: var(--ha-color-on-primary-normal);
-      }
-      .groups:not(.narrow) .selected::part(headline),
-      .groups:not(.narrow) .selected::part(start) {
-        color: var(--ha-color-on-primary-normal);
-      }
-      .groups:not(.narrow) .selected ha-label {
-        --ha-label-background-color: var(--ha-color-fill-primary-loud-resting);
-        --ha-label-text-color: var(--ha-color-on-primary-loud);
-      }
       @media all and (max-width: 450px), all and (max-height: 500px) {
-        .pane {
+        ha-integration-browse-pane {
           flex: 1 1 auto;
           margin-inline-end: var(--ha-space-4);
         }

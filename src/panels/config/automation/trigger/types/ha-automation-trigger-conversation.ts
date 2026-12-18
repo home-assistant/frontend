@@ -2,15 +2,22 @@ import "@home-assistant/webawesome/dist/components/divider/divider";
 import { mdiClose, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, queryAll } from "lit/decorators";
+import {
+  customElement,
+  property,
+  query,
+  queryAll,
+  state,
+} from "lit/decorators";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { ensureArray } from "../../../../../common/array/ensure-array";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/input/ha-input";
 import type { HaInput } from "../../../../../components/input/ha-input";
 import type { ConversationTrigger } from "../../../../../data/automation";
 import { showConfirmationDialog } from "../../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../../types";
 import type { TriggerElement } from "../ha-automation-trigger-row";
 
 const PATTERN = "^[^.。,，?¿？؟!！;；:：]+$";
@@ -20,7 +27,7 @@ export class HaConversationTrigger
   extends LitElement
   implements TriggerElement
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: ConversationTrigger;
 
@@ -59,7 +66,7 @@ export class HaConversationTrigger
                     class="option"
                     .index=${index}
                     .value=${option}
-                    .validationMessage=${this.hass.localize(
+                    .validationMessage=${this._localize(
                       "ui.panel.config.automation.editor.triggers.type.conversation.no_punctuation"
                     )}
                     auto-validate
@@ -70,7 +77,7 @@ export class HaConversationTrigger
                       @click=${this._removeOption}
                       slot="end"
                       .path=${mdiClose}
-                      .label=${this.hass.localize(
+                      .label=${this._localize(
                         "ui.panel.config.automation.editor.triggers.type.conversation.delete"
                       )}
                     ></ha-icon-button>
@@ -82,10 +89,10 @@ export class HaConversationTrigger
       <ha-input
         class="flex-auto"
         id="option_input"
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.conversation.add_sentence"
         )}
-        .validationMessage=${this.hass.localize(
+        .validationMessage=${this._localize(
           "ui.panel.config.automation.editor.triggers.type.conversation.no_punctuation"
         )}
         auto-validate
@@ -97,7 +104,7 @@ export class HaConversationTrigger
           @click=${this._addOption}
           slot="end"
           .path=${mdiPlus}
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.config.automation.editor.triggers.type.conversation.add_sentence"
           )}
         ></ha-icon-button>
@@ -150,10 +157,10 @@ export class HaConversationTrigger
     const index = (ev.target as any).parentElement.index;
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.automation.editor.triggers.type.conversation.delete"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.automation.editor.triggers.type.conversation.confirm_delete"
         ),
         destructive: true,
