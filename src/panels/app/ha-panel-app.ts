@@ -40,15 +40,6 @@ type AppPanelUi = Pick<HomeAssistantUI, "dockedSidebar" | "kioskMode">;
 // Time to wait for app to start before we ask the user if we should try again
 const START_WAIT_TIME = 30000; // ms
 const RETRY_START_WAIT_TIME = 5000; // ms
-// Minimum time between two reloads of an iframe that shows the Supervisor's
-// "401: Unauthorized" page, so an app that keeps failing can't loop
-const UNAUTHORIZED_RELOAD_INTERVAL = 10000; // ms
-// Body the Supervisor (aiohttp) sends for a request without a valid session
-const UNAUTHORIZED_BODY = "401: Unauthorized";
-// sessionStorage key where Grafana keeps the page to return to after a 401.
-// Grafana stores it with the ingress path and adds that path again when it
-// restores it, so it would open a page that doesn't exist.
-const GRAFANA_REDIRECT_KEY = "redirectTo";
 
 @customElement("ha-panel-app")
 class HaPanelApp extends LitElement {
@@ -78,7 +69,6 @@ class HaPanelApp extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  @state()
   @consume({
     context: connectionContext,
     subscribe: true,
@@ -103,11 +93,7 @@ class HaPanelApp extends LitElement {
 
   private _session?: { slug: string; session: string };
 
-  private _sessionRefresh?: Promise<boolean>;
-
-  private _readyConnection?: Connection;
-
-  private _lastUnauthorizedReload = 0;
+  private _sessionRefresh?: Promise<void>;
 
   private _fetchDataTimeout?: number;
 
@@ -138,7 +124,9 @@ class HaPanelApp extends LitElement {
     window.addEventListener("resize", this._handleResize);
     document.addEventListener("visibilitychange", this._handleVisibility);
     document.addEventListener("resume", this._handleVisibility);
-    this._attachReadyListener();
+    // The renewal on visibilitychange fails when the OS dropped the socket
+    // while the device slept. Renew again as soon as the connection is back.
+    this._connection?.addEventListener("ready", this._refreshSession);
   }
 
   public disconnectedCallback() {
@@ -147,7 +135,7 @@ class HaPanelApp extends LitElement {
     window.removeEventListener("resize", this._handleResize);
     document.removeEventListener("visibilitychange", this._handleVisibility);
     document.removeEventListener("resume", this._handleVisibility);
-    this._detachReadyListener();
+    this._connection?.removeEventListener("ready", this._refreshSession);
 
     if (this._sessionKeepAlive) {
       clearInterval(this._sessionKeepAlive);
@@ -216,10 +204,6 @@ class HaPanelApp extends LitElement {
     const oldUi = changedProps.get("_ui") as AppPanelUi | undefined;
     if (oldUi && this._ui && oldUi.kioskMode !== this._ui.kioskMode) {
       this._kioskMode = this._ui.kioskMode;
-    }
-
-    if (changedProps.has("_connection")) {
-      this._attachReadyListener();
     }
 
     if (!changedProps.has("route") && !changedProps.has("panel")) {
@@ -406,10 +390,7 @@ class HaPanelApp extends LitElement {
       clearInterval(this._sessionKeepAlive);
     }
     this._session = { slug: addonSlug, session };
-    this._sessionKeepAlive = window.setInterval(
-      () => this._recoverSession(),
-      60000
-    );
+    this._sessionKeepAlive = window.setInterval(this._refreshSession, 60000);
 
     this._addon = addon;
   }
@@ -421,86 +402,14 @@ class HaPanelApp extends LitElement {
   // on "visibilitychange".
   private _handleVisibility = () => {
     if (!document.hidden) {
-      this._recoverSession();
+      this._refreshSession();
     }
   };
 
-  // The refresh on visibilitychange is a websocket call. Messages are only
-  // queued while the connection is suspended by the frontend itself. When the
-  // OS has dropped the socket while the device slept (Android, Firefox), the
-  // call fails with ERR_CONNECTION_LOST and nothing retries it until the next
-  // keep-alive tick. Refresh again as soon as the connection is back.
-  private _handleConnectionReady = () => {
-    this._recoverSession();
-  };
-
-  private _attachReadyListener(): void {
-    const connection = this._connection;
-    if (this._readyConnection === connection) {
-      return;
-    }
-    this._detachReadyListener();
-    connection?.addEventListener("ready", this._handleConnectionReady);
-    this._readyConnection = connection;
-  }
-
-  private _detachReadyListener(): void {
-    this._readyConnection?.removeEventListener(
-      "ready",
-      this._handleConnectionReady
-    );
-    this._readyConnection = undefined;
-  }
-
-  // Refresh the session, then reload the iframe if the app was already
-  // refused by the Supervisor while the session was expired. Apps such as
-  // Frigate don't retry after a 401 and would stay on the error page.
-  private async _recoverSession(): Promise<void> {
-    if (!(await this._refreshSession())) {
-      return;
-    }
-    if (this._iframeShowsUnauthorized()) {
-      this._reloadUnauthorizedIframe();
-    }
-  }
-
-  private _iframeShowsUnauthorized(): boolean {
-    try {
-      return (
-        this._iframeRef.value?.contentDocument?.body?.textContent?.trim() ===
-        UNAUTHORIZED_BODY
-      );
-    } catch (_err: any) {
-      // The app navigated the iframe to another origin
-      return false;
-    }
-  }
-
-  private _reloadUnauthorizedIframe(): void {
-    const now = Date.now();
-    if (now - this._lastUnauthorizedReload < UNAUTHORIZED_RELOAD_INTERVAL) {
-      return;
-    }
-    const iframeWindow = this._iframeRef.value?.contentWindow;
-    if (!iframeWindow || !this._addon?.ingress_url) {
-      return;
-    }
-    this._lastUnauthorizedReload = now;
-    try {
-      iframeWindow.sessionStorage.removeItem(GRAFANA_REDIRECT_KEY);
-    } catch (_err: any) {
-      // The iframe is on another origin or storage is blocked
-    }
-    // Go back to the app's entry page: the page that got the 401 may be one
-    // the app only reaches by redirect (Frigate redirects to its login page).
-    iframeWindow.location.replace(this._addon.ingress_url);
-  }
-
-  // Resolves to true when the session is valid afterwards.
-  private _refreshSession = (): Promise<boolean> => {
+  private _refreshSession = (): Promise<void> => {
     const current = this._session;
     if (!current) {
-      return Promise.resolve(false);
+      return Promise.resolve();
     }
     if (this._sessionRefresh) {
       return this._sessionRefresh;
@@ -513,15 +422,20 @@ class HaPanelApp extends LitElement {
       .then((session) => {
         // the panel may have switched to another app meanwhile
         if (this._session !== current) {
-          return false;
+          return;
         }
         this._session = { slug: current.slug, session };
-        return true;
+        // Apps such as Frigate don't retry after the Supervisor's 401
+        const iframe = this._iframeRef.value;
+        if (
+          iframe?.contentDocument?.body?.textContent === "401: Unauthorized" &&
+          this._addon?.ingress_url
+        ) {
+          iframe.contentWindow?.location.replace(this._addon.ingress_url);
+        }
       })
       .catch((_err: any) => {
-        // Connection to Home Assistant is gone, the "ready" listener or the
-        // next keep-alive tick will retry
-        return false;
+        // Connection to Home Assistant is gone, the next refresh will retry
       })
       .finally(() => {
         this._sessionRefresh = undefined;
@@ -545,13 +459,6 @@ class HaPanelApp extends LitElement {
     }
 
     this._iframeLoaded = true;
-
-    // The app navigated while the session was expired, for example after the
-    // device slept. Renew the session and load the app again.
-    if (this._addon && this._iframeShowsUnauthorized()) {
-      this._recoverSession();
-      return;
-    }
 
     if (!is502) {
       return;
