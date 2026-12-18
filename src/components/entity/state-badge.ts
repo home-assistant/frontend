@@ -23,8 +23,11 @@ import {
   connectionContext,
   uiContext,
 } from "../../data/context";
+import { UNAVAILABLE } from "../../data/entity/entity";
 import { darkBrandUrl, isBrandUrl } from "../../util/brands-url";
 import "../ha-state-icon";
+
+const SELF_SERVED_PICTURE_DOMAINS = ["camera", "image"];
 
 @customElement("state-badge")
 export class StateBadge extends LitElement {
@@ -167,16 +170,15 @@ export class StateBadge extends LitElement {
       const domain = computeDomain(stateObj.entity_id);
       const color = this._color;
       if (this.overrideImage === undefined) {
+        const picture =
+          stateObj.attributes.entity_picture_local ||
+          stateObj.attributes.entity_picture;
+        const pictureUnavailable =
+          stateObj.state === UNAVAILABLE &&
+          SELF_SERVED_PICTURE_DOMAINS.includes(domain);
         // hide icon if we have entity picture
-        if (
-          (stateObj.attributes.entity_picture_local ||
-            stateObj.attributes.entity_picture) &&
-          !this.overrideIcon
-        ) {
-          let imageUrl = this._resolveImageUrl(
-            stateObj.attributes.entity_picture_local ||
-              stateObj.attributes.entity_picture
-          );
+        if (picture && !pictureUnavailable && !this.overrideIcon) {
+          let imageUrl = this._resolveImageUrl(picture);
           if (domain === "camera") {
             imageUrl = cameraUrlWithWidthHeight(imageUrl, 80, 80);
           }
