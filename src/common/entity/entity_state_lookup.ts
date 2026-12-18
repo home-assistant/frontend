@@ -31,8 +31,3 @@ export const entityStateValues = (
   states: EntityStatesLookup
 ): Iterable<HassEntityState> =>
   isMap(states) ? states.values() : Object.values(states);
-
-export const entityStateEntries = (
-  states: EntityStatesLookup
-): Iterable<[string, HassEntityState]> =>
-  isMap(states) ? states.entries() : Object.entries(states);

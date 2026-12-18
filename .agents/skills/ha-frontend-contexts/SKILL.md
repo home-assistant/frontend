@@ -16,9 +16,9 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 ## Core Files
 
 - Context definitions: `src/data/context/index.ts`
-- `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
+- `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint; call `dispose()` rather than `hostDisconnected()` + `removeController()` when permanently tearing down a dynamic `ContextSubscriptionController`)
 - Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
-- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly. A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`)
+- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly, except for on-demand reads (see below). A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`)
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
 - Providers are wired by `contextMixin` on `HassBaseEl`; consumers do not wire providers manually.
 
@@ -91,7 +91,11 @@ Use `consumeStates` when the component needs every entity matching a predicate, 
 private _configurators: HassEntityStates = {};
 ```
 
-Components that evaluate conditions read states through `ConditionStateReadsController` (`src/common/condition/subscribe-state-reads.ts`). It updates the host only for the entities in its `ConditionStateReads`, plus every person and zone for a `location` condition, and passes `hub.states` to the condition checks. Shared helpers such as `checkConditionsMet`, `resolveEntityIDs` and `generateEntityFilter` take an `EntityStatesLookup`, so they accept the hub's live `Map` as well as a `hass.states` record. The map changes in place, so never memoize on its identity.
+Components that call `checkConditionsMet` themselves read states through `ConditionStateReadsController` (`src/common/condition/subscribe-state-reads.ts`). It updates the host only for the entities in its `ConditionStateReads`, plus every person and zone for a `location` condition, and passes `hub.states` to the condition checks. Shared helpers such as `checkConditionsMet`, `resolveEntityIDs` and `generateEntityFilter` take an `EntityStatesLookup`, so they accept the hub's live `Map` as well as a `hass.states` record. The map changes in place, so never memoize on its identity.
+
+Visibility conditions need no controller of their own: they go through `ConditionEvaluatorController`, which subscribes to the hub only for the entities a client condition reads.
+
+On-demand read exception: a leaf component that reads entity states on demand and never rerenders for them, such as the logbook components or `hui-map-card`, may consume the hub non-reactively with `@consume({ context: entityStatesHubContext, subscribe: true })` and no `@state()`. Say in a comment why it does not rerender, and let any rerender come from something narrower, such as `hui-map-card`'s `_trackedStates`. Components that render from entity states use the consume helpers above.
 
 For a single field from a grouped context, pass `transform` to `@consume`. Its input type comes from the context:
 

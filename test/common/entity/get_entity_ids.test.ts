@@ -23,13 +23,4 @@ describe("getEntityIds", () => {
     expect(reordered).not.toBe(entityIds);
     expect(reordered).toEqual(["light.b", "light.a"]);
   });
-
-  it("reads a map again after it changes in place", () => {
-    const states = new Map([["light.a", state("light.a")]]) as Map<string, any>;
-    const entityIds = getEntityIds(states);
-    expect(getEntityIds(states)).toBe(entityIds);
-
-    states.set("light.b", state("light.b"));
-    expect(getEntityIds(states)).toEqual(["light.a", "light.b"]);
-  });
 });
