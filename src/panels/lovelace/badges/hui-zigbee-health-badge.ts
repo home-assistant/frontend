@@ -1,13 +1,12 @@
 import type { ContextType } from "@lit/context";
 import { mdiZigbee } from "@mdi/js";
 import type { HassEntities } from "home-assistant-js-websocket";
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-badge";
 import "../../../components/ha-svg-icon";
@@ -40,15 +39,17 @@ const DEVICE_REFRESH_INTERVAL = 60000;
 
 const NETWORK_HEALTH_PATH = "/config/zha/network-health";
 
-const STATUS_COLOR: Record<HealthStatus, string> = {
+const STATUS_COLOR: Record<HealthStatus | "unavailable", string> = {
   attention: "var(--error-color)",
   worth_a_look: "var(--warning-color)",
   healthy: "var(--success-color)",
+  unavailable: "var(--error-color)",
 };
 
 /**
- * Sums up the ZHA network health page in one badge. The ZHA device list is
- * admin only, so the badge renders nothing when it cannot be loaded.
+ * Sums up the ZHA network health page in one badge. The maintenance view
+ * only adds it for admins, as the ZHA device list is admin only. When the
+ * list cannot be loaded, the badge shows ZHA as unavailable.
  */
 @customElement("hui-zigbee-health-badge")
 export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
@@ -67,15 +68,18 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
 
   @state() private _devices?: ZHADevice[];
 
+  @state() private _unavailable = false;
+
   /**
    * The battery sensors of the ZHA devices, the only states the badge reads.
    * Other state changes leave this record as it was, so they do not re-render
    * the badge.
    */
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HuiZigbeeHealthBadge, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiZigbeeHealthBadge, states: HassEntities) {
       const tracked: HassEntities = {};
       for (const entityId of deviceEntityIds(this._devices ?? [])) {
         const stateObj = states?.[entityId];
@@ -123,11 +127,13 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
       return;
     }
     try {
-      this._devices = await fetchDevices(this._api);
+      this._devices = await fetchDevices(this._api.callWS);
+      this._unavailable = false;
     } catch (_err: unknown) {
-      // Not an admin, or ZHA is not running. Drop the last snapshot rather
-      // than keep showing it: a stale "Healthy" would hide that ZHA is down.
+      // ZHA is loaded but its API is not, e.g. when the radio cannot start.
+      // Say so instead of hiding the badge or keeping a stale "Healthy".
       this._devices = undefined;
+      this._unavailable = true;
     }
   }
 
@@ -148,16 +154,23 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
   }
 
   protected render() {
-    if (!this._config || !this._i18n || !this._devices) {
+    if (
+      !this._config ||
+      !this._i18n ||
+      (!this._devices && !this._unavailable)
+    ) {
       return nothing;
     }
 
-    const found = findings(
-      managedDevices(this._devices),
-      this._readings,
-      this._links(this._devices)
-    );
-    const summary = healthSummary(found);
+    const summary = this._devices
+      ? healthSummary(
+          findings(
+            managedDevices(this._devices),
+            this._readings,
+            this._links(this._devices)
+          )
+        )
+      : { status: "unavailable" as const, count: 0 };
     const localize = this._i18n.localize;
     const name = localize(
       "ui.panel.lovelace.strategy.maintenance.zigbee_health.name"
@@ -179,12 +192,6 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
       </ha-badge>
     `;
   }
-
-  static styles = css`
-    ha-badge {
-      --badge-color: var(--success-color);
-    }
-  `;
 }
 
 declare global {

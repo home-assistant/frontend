@@ -10873,7 +10873,8 @@
               "name": "Zigbee",
               "healthy": "Healthy",
               "attention": "{count, plural,\n  one {# needs attention}\n  other {# need attention}\n}",
-              "worth_a_look": "{count} worth a look"
+              "worth_a_look": "{count} worth a look",
+              "unavailable": "Unavailable"
             }
           },
           "home_media_players": {
