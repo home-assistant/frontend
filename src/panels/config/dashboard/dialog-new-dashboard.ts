@@ -393,7 +393,12 @@ class DialogNewDashboard extends LitElement implements HassDialog {
         ha-dialog {
           --dialog-content-padding: 0;
           --dialog-z-index: 6;
-          --ha-dialog-min-height: 60svh;
+          --ha-dialog-min-height: 60vh;
+        }
+        @supports (height: 1svh) {
+          ha-dialog {
+            --ha-dialog-min-height: 60svh;
+          }
         }
         ha-dialog::part(body) {
           overflow: hidden;
