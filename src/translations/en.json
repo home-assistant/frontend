@@ -11590,6 +11590,7 @@
             "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
             "edit_yaml": "[%key:ui::panel::config::automation::editor::edit_yaml%]",
             "edit_ui": "[%key:ui::panel::config::automation::editor::edit_ui%]",
+            "yaml_not_perform_action": "This YAML isn't applied, as it isn't a valid perform action. It needs \"action: perform-action\" and the action to perform in \"perform_action\".",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",
