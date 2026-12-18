@@ -7,4 +7,9 @@ export {
   EntityStateSubscription,
   EntityStatesSubscription,
 } from "./data/entity-states/subscriptions";
-export type { EntityStates, HassEntityState, Unsubscribe } from "./types";
+export type {
+  EntityStates,
+  EntityStatesChange,
+  HassEntityState,
+  Unsubscribe,
+} from "./types";

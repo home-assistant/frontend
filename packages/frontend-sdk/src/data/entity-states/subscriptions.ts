@@ -63,18 +63,20 @@ export class EntityStateSubscription {
 
 /**
  * Like {@link EntityStateSubscription}, for several entities. `callback` gets
- * a record of the entities that exist, keyed by entity ID, or `undefined`
- * while the states have not loaded yet.
+ * a record of the entities that exist, keyed by entity ID, or `null` while
+ * the states have not loaded yet.
  */
 export class EntityStatesSubscription {
   private readonly _subscription: KeyedSubscription<
     readonly string[],
-    Record<string, HassEntityState>
+    Record<string, HassEntityState> | null
   >;
 
   public constructor(
     host: Element,
-    callback: (states: Record<string, HassEntityState> | undefined) => void
+    callback: (
+      states: Record<string, HassEntityState> | null | undefined
+    ) => void
   ) {
     this._subscription = new KeyedSubscription(
       host,

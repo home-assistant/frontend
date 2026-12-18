@@ -52,11 +52,17 @@ describe("@home-assistant/frontend-sdk contract", () => {
     subscribeEntityState(card, "light.kitchen", callback);
     subscribeAllEntityStates(card, allCallback);
     expect(callback).toHaveBeenCalledExactlyOnceWith(kitchen);
-    expect(allCallback).toHaveBeenCalledExactlyOnceWith(store.states);
+    expect(allCallback).toHaveBeenCalledExactlyOnceWith(
+      store.states,
+      expect.objectContaining({ replace: true })
+    );
 
     store.set(makeState("light.hallway", "on"));
     expect(callback).toHaveBeenCalledTimes(1);
     expect(allCallback).toHaveBeenCalledTimes(2);
+    expect([...allCallback.mock.lastCall![1].changed.keys()]).toEqual([
+      "light.hallway",
+    ]);
 
     const off = makeState("light.kitchen", "off");
     store.set(off);

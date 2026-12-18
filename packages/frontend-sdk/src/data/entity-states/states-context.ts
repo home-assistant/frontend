@@ -5,13 +5,13 @@ import { CONTEXT_KEYS } from "../context/keys";
 import { subscribeContext } from "../context/request";
 
 /**
- * `callback` gets `undefined` while the states have not loaded, or when no
+ * `callback` gets `null` while the states have not loaded, or when no
  * provider answers, because `host` is not inside Home Assistant's element
  * tree.
  */
 export const subscribeStatesContext = (
   host: Element,
-  callback: (states: HassEntityStates | undefined) => void
+  callback: (states: HassEntityStates | null) => void
 ): Unsubscribe => {
   let answered = false;
   const unsubscribe = subscribeContext<HassEntityStates | null | undefined>(
@@ -20,11 +20,11 @@ export const subscribeStatesContext = (
     (states) => {
       answered = true;
       // Home Assistant provides `null` until the states have loaded
-      callback(states ?? undefined);
+      callback(states ?? null);
     }
   );
   if (!answered) {
-    callback(undefined);
+    callback(null);
   }
   return unsubscribe;
 };
@@ -80,6 +80,5 @@ class RecordEntityStates implements EntityStates {
 }
 
 export const toEntityStates = (
-  states: HassEntityStates | undefined
-): EntityStates | undefined =>
-  states ? new RecordEntityStates(states) : undefined;
+  states: HassEntityStates | null
+): EntityStates | null => (states ? new RecordEntityStates(states) : null);

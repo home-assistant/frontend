@@ -21,8 +21,8 @@ const buildRecord = (
 };
 
 const isSameRecord = (
-  a: EntityStatesRecord | undefined,
-  b: EntityStatesRecord | undefined
+  a: EntityStatesRecord | null,
+  b: EntityStatesRecord | null
 ): boolean => {
   if (!a || !b) {
     return a === b;
@@ -42,14 +42,14 @@ export const sameEntityIds = (
 export const subscribeEntityStatesRecord = (
   host: Element,
   entityIds: readonly string[],
-  callback: (states: EntityStatesRecord | undefined) => void
+  callback: (states: EntityStatesRecord | null) => void
 ): Unsubscribe => {
   const ids = [...new Set(entityIds)];
   const onStates = isolateCallback(callback);
   let initialized = false;
-  let last: EntityStatesRecord | undefined;
-  const emit = (read: ReadEntityState | undefined) => {
-    const next = read ? buildRecord(ids, read) : undefined;
+  let last: EntityStatesRecord | null = null;
+  const emit = (read: ReadEntityState | null) => {
+    const next = read ? buildRecord(ids, read) : null;
     if (initialized && isSameRecord(last, next)) {
       return;
     }
@@ -60,6 +60,6 @@ export const subscribeEntityStatesRecord = (
   return getHub(host)
     ? subscribeHubEntities(host, ids, emit)
     : subscribeStatesContext(host, (states) =>
-        emit(states ? (entityId) => getOwn(states, entityId) : undefined)
+        emit(states ? (entityId) => getOwn(states, entityId) : null)
       );
 };

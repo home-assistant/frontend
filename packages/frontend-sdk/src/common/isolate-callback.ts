@@ -4,10 +4,12 @@
  * The error is thrown again on its own, so it still shows in the console.
  */
 export const isolateCallback =
-  <T>(callback: (value: T) => void): ((value: T) => void) =>
-  (value) => {
+  <A extends unknown[]>(
+    callback: (...args: A) => void
+  ): ((...args: A) => void) =>
+  (...args) => {
     try {
-      callback(value);
+      callback(...args);
     } catch (error) {
       setTimeout(() => {
         throw error;

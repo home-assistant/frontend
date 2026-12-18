@@ -1,6 +1,12 @@
 import { CONTEXT_KEYS } from "../context/keys";
 import { queryContext, subscribeContext } from "../context/request";
-import type { EntityStates, HassEntityState, Unsubscribe } from "../../types";
+import type {
+  EntityStates,
+  EntityStatesChange,
+  HassEntityState,
+  Unsubscribe,
+} from "../../types";
+import { REPLACED } from "./change";
 
 /**
  * The entity states hub the frontend provides as the `entityStatesHub`
@@ -20,8 +26,10 @@ export interface EntityStatesHub {
   /** All entity states. The frontend changes this map in place. */
   readonly states: EntityStates;
   get(entityId: string): HassEntityState | undefined;
-  /** Calls `callback` when any entity changes. */
-  subscribe(callback: () => void): Unsubscribe;
+  /** Calls `callback` with the states and what changed, when any entity changes. */
+  subscribe(
+    callback: (states: EntityStates, change: EntityStatesChange) => void
+  ): Unsubscribe;
   /** Calls `callback` only when one of these entities changes. */
   subscribeEntities(
     entityIds: Iterable<string>,
@@ -87,24 +95,24 @@ const subscribeHubContext = (
 export type ReadEntityState = (entityId: string) => HassEntityState | undefined;
 
 /**
- * `callback` gets a function that reads the states, or `undefined` while
- * there is no hub or its states have not loaded.
+ * `callback` gets a function that reads the states, or `null` while there is
+ * no hub or its states have not loaded.
  */
 export const subscribeHubEntities = (
   host: Element,
   entityIds: readonly string[],
-  callback: (read: ReadEntityState | undefined) => void
+  callback: (read: ReadEntityState | null) => void
 ): Unsubscribe =>
   subscribeHubContext(
     host,
     (hub) => {
       const read: ReadEntityState = (entityId) => hub.get(entityId);
-      const emit = () => callback(hub.ready ? read : undefined);
+      const emit = () => callback(hub.ready ? read : null);
       const unsubscribe = hub.subscribeEntities(entityIds, emit);
       emit();
       return unsubscribe;
     },
-    () => callback(undefined)
+    () => callback(null)
   );
 
 export const subscribeHubEntityState = (
@@ -113,7 +121,7 @@ export const subscribeHubEntityState = (
   callback: (state: HassEntityState | null | undefined) => void
 ): Unsubscribe =>
   subscribeHubEntities(host, [entityId], (read) =>
-    callback(read ? (read(entityId) ?? null) : undefined)
+    callback(read ? read(entityId) : null)
   );
 
 /**
@@ -122,15 +130,16 @@ export const subscribeHubEntityState = (
  */
 export const subscribeHubAllEntityStates = (
   host: Element,
-  callback: (states: EntityStates | undefined) => void
+  callback: (states: EntityStates | null, change: EntityStatesChange) => void
 ): Unsubscribe =>
   subscribeHubContext(
     host,
     (hub) => {
-      const emit = () => callback(hub.ready ? hub.states : undefined);
-      const unsubscribe = hub.subscribe(emit);
-      emit();
+      const emit = (change: EntityStatesChange) =>
+        callback(hub.ready ? hub.states : null, change);
+      const unsubscribe = hub.subscribe((_states, change) => emit(change));
+      emit(REPLACED);
       return unsubscribe;
     },
-    () => callback(undefined)
+    () => callback(null, REPLACED)
   );

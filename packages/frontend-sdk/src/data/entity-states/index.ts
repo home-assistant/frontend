@@ -8,15 +8,21 @@ import {
   subscribeHubEntityState,
 } from "./hub";
 import { subscribeStatesContext, toEntityStates } from "./states-context";
-import type { EntityStates, HassEntityState, Unsubscribe } from "../../types";
+import { diffEntityStates, REPLACED } from "./change";
+import type {
+  EntityStates,
+  EntityStatesChange,
+  HassEntityState,
+  Unsubscribe,
+} from "../../types";
 
 // Older Home Assistant versions have no entity states hub, only the `states`
 // context. The functions below pick the source once, when they subscribe.
 
 /**
  * Subscribes to the state of an entity. `callback` runs right away and then
- * only when this entity changes. It gets `null` while the entity does not
- * exist, and `undefined` while Home Assistant has not loaded the states yet or
+ * only when this entity changes. It gets `undefined` while the entity does
+ * not exist, and `null` while Home Assistant has not loaded the states yet or
  * `host` is not inside Home Assistant.
  *
  * `host` must be connected to the document, and the subscription should be
@@ -38,37 +44,43 @@ export const subscribeEntityState = (
         onState
       )
     : subscribeSelection<
-        HassEntityStates | undefined,
+        HassEntityStates | null,
         HassEntityState | null | undefined
       >(
         (onValue) => subscribeStatesContext(host, onValue),
-        (states) => (states ? (getOwn(states, entityId) ?? null) : undefined),
+        (states) => (states ? getOwn(states, entityId) : null),
         onState
       );
 };
 
 /**
  * Subscribes to all entity states. `callback` runs right away and then every
- * time any entity changes, with `undefined` while Home Assistant has not
- * loaded the states yet. Prefer {@link subscribeEntityState} when you only
- * need a few entities: it runs far less often.
+ * time any entity changes, with `null` while Home Assistant has not loaded
+ * the states yet. `change` lists the entities that changed, mapped to their
+ * previous state, or has `replace` set when all states are new. Prefer
+ * {@link subscribeEntityState} when you only need a few entities: it runs far
+ * less often.
  *
  * `host` must be connected to the document, and the subscription should be
  * stopped when it disconnects.
  */
 export const subscribeAllEntityStates = (
   host: Element,
-  callback: (states: EntityStates | undefined) => void
+  callback: (states: EntityStates | null, change: EntityStatesChange) => void
 ): Unsubscribe => {
   const onStates = isolateCallback(callback);
-  return getHub(host)
-    ? subscribeHubAllEntityStates(host, onStates)
-    : subscribeSelection<
-        HassEntityStates | undefined,
-        HassEntityStates | undefined
-      >(
-        (onValue) => subscribeStatesContext(host, onValue),
-        (states) => states,
-        (states) => onStates(toEntityStates(states))
-      );
+  if (getHub(host)) {
+    return subscribeHubAllEntityStates(host, onStates);
+  }
+  let previous: HassEntityStates | null = null;
+  return subscribeSelection<HassEntityStates | null, HassEntityStates | null>(
+    (onValue) => subscribeStatesContext(host, onValue),
+    (states) => states,
+    (states) => {
+      const change =
+        previous && states ? diffEntityStates(previous, states) : REPLACED;
+      previous = states;
+      onStates(toEntityStates(states), change);
+    }
+  );
 };

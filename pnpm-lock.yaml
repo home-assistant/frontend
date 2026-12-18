@@ -784,7 +784,7 @@ importers:
   packages/frontend-sdk:
     dependencies:
       home-assistant-js-websocket:
-        specifier: ^9.10.0
+        specifier: ^9.11.0
         version: 9.11.0
     devDependencies:
       '@rslib/core':

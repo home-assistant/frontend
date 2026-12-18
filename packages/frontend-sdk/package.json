@@ -44,7 +44,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "home-assistant-js-websocket": "^9.10.0"
+    "home-assistant-js-websocket": "^9.11.0"
   },
   "peerDependencies": {
     "lit": "^3.3.0"

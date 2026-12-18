@@ -2,11 +2,16 @@ import {
   subscribeAllEntityStates,
   subscribeEntityState,
 } from "../../data/entity-states";
+import { REPLACED } from "../../data/entity-states/change";
 import {
   sameEntityIds,
   subscribeEntityStatesRecord,
 } from "../../data/entity-states/entity-states-record";
-import type { EntityStates, HassEntityState } from "../../types";
+import type {
+  EntityStates,
+  EntityStatesChange,
+  HassEntityState,
+} from "../../types";
 import {
   type ConsumeDecorator,
   createConsumeDecorator,
@@ -24,7 +29,7 @@ const stringAtPath = (
 /**
  * Keeps the field set to the state of the entity whose ID is at
  * `entityIdPath` on the host, like `["_config", "entity"]`. The field is
- * `null` while the entity does not exist, and `undefined` while the states
+ * `undefined` while the entity does not exist, and `null` while the states
  * have not loaded yet. Add `@state()` to update the host when the entity
  * changes.
  *
@@ -44,12 +49,15 @@ export const consumeEntityState = (config: {
 /**
  * Like {@link consumeEntityState}, for one or more entity IDs at
  * `entityIdPath`. The field is a record of the entities that exist, keyed by
- * entity ID, or `undefined` while the states have not loaded yet.
+ * entity ID, or `null` while the states have not loaded yet.
  */
 export const consumeEntityStates = (config: {
   entityIdPath: readonly string[];
-}): ConsumeDecorator<Record<string, HassEntityState>> =>
-  createConsumeDecorator<readonly string[], Record<string, HassEntityState>>({
+}): ConsumeDecorator<Record<string, HassEntityState> | null> =>
+  createConsumeDecorator<
+    readonly string[],
+    Record<string, HassEntityState> | null
+  >({
     key: (host) => {
       const value = resolveAtPath(host, config.entityIdPath);
       if (value === undefined || value === null) {
@@ -64,26 +72,41 @@ export const consumeEntityStates = (config: {
   });
 
 /**
- * Keeps the field set to all entity states and updates the host every time
- * any entity changes, without `@state()`: the field can stay the same object
- * when entities change. Return `false` from `shouldUpdate` to skip an update,
- * for example to only read the states in an event handler.
+ * Keeps the field set to all entity states, or `null` while they have not
+ * loaded yet, and updates the host every time any entity changes, without
+ * `@state()`: the field can stay the same object when entities change.
+ *
+ * `shouldUpdate` gets the states and the change: the entities that changed,
+ * mapped to their previous state, or `replace` when all states are new.
+ * Return `false` to skip an update, for example when none of the entities
+ * your element shows changed.
  *
  * Prefer {@link consumeEntityState} or {@link consumeEntityStates} when you
  * only need a few entities: they update the host far less often.
  */
 export const consumeAllEntityStates = (
-  config: { shouldUpdate?: (states: EntityStates | undefined) => boolean } = {}
-): ConsumeDecorator<EntityStates> =>
-  createConsumeDecorator<true, EntityStates>({
+  config: {
+    shouldUpdate?: (
+      states: EntityStates | null,
+      change: EntityStatesChange
+    ) => boolean;
+  } = {}
+): ConsumeDecorator<EntityStates | null> => {
+  const changes = new WeakMap<object, EntityStatesChange>();
+  return createConsumeDecorator<true, EntityStates | null>({
     key: () => true,
     subscribe: (host, _key, callback) =>
-      subscribeAllEntityStates(host, callback),
+      subscribeAllEntityStates(host, (states, change) => {
+        changes.set(host, change);
+        callback(states);
+      }),
     afterAssign: (host, name, states, previousStates) => {
-      if (config.shouldUpdate?.(states) ?? true) {
+      const change = changes.get(host) ?? REPLACED;
+      if (config.shouldUpdate?.(states ?? null, change) ?? true) {
         // Lit compares against the field, which can be the same map, already
-        // `undefined` or a private field it cannot read
+        // `null` or a private field it cannot read
         host.requestUpdate(name, previousStates, { hasChanged: () => true });
       }
     },
   });
+};

@@ -41,7 +41,7 @@ customElements.define("sdk-test-plain-card", TestPlainCard);
 
 class TestCountCard extends LitElement {
   @consumeAllEntityStates()
-  public states?: EntityStates;
+  public states?: EntityStates | null;
 
   public statesChanged = false;
 
@@ -56,8 +56,11 @@ class TestCountCard extends LitElement {
 customElements.define("sdk-test-count-card", TestCountCard);
 
 class TestQuietCard extends LitElement {
-  @consumeAllEntityStates({ shouldUpdate: () => false })
-  public states?: EntityStates;
+  @consumeAllEntityStates({
+    shouldUpdate: (_states, change) =>
+      change.replace || change.changed.has("light.kitchen"),
+  })
+  public states?: EntityStates | null;
 
   protected render() {
     return html`${this.states?.size ?? 0}`;
@@ -70,7 +73,7 @@ class TestMembersCard extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["members"] })
-  public memberStates?: Record<string, HassEntityState>;
+  public memberStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     return html`${Object.keys(this.memberStates ?? {}).join(",")}`;
@@ -110,7 +113,7 @@ consumeEntityState({ entityIdPath: ["entityId"] })(undefined, {
 customElements.define("sdk-test-standard-card", TestStandardCard);
 
 // A standard decorator on `#states`, which Lit cannot read by name
-const privateStates = new WeakMap<object, EntityStates | undefined>();
+const privateStates = new WeakMap<object, EntityStates | null | undefined>();
 class TestPrivateCard extends LitElement {
   public constructor() {
     super();
@@ -130,13 +133,13 @@ consumeAllEntityStates()(undefined, {
     privateInitializers.push(initializer);
   },
   access: {
-    set: (card: TestPrivateCard, value: EntityStates | undefined) => {
+    set: (card: TestPrivateCard, value: EntityStates | null | undefined) => {
       privateStates.set(card, value);
     },
   },
 } as unknown as ClassFieldDecoratorContext<
   TestPrivateCard,
-  EntityStates | undefined
+  EntityStates | null | undefined
 >);
 customElements.define("sdk-test-private-card", TestPrivateCard);
 
@@ -292,12 +295,12 @@ describe("consumeEntityStates", () => {
     expect(card.memberStates).toBe(memberStates);
   });
 
-  it("is undefined without entity states, like in Home Assistant", async () => {
+  it("is null without entity states, like in Home Assistant", async () => {
     const card = document.createElement("sdk-test-members-card");
     card.members = ["light.missing"];
     document.body.append(card);
     await card.updateComplete;
-    expect(card.memberStates).toBeUndefined();
+    expect(card.memberStates).toBeNull();
 
     const { root } = mountStates({});
     root.append(card);
@@ -354,7 +357,7 @@ describe("consumeAllEntityStates", () => {
     expect(card.shadowRoot!.textContent).toBe("2");
   });
 
-  it("skips updates when shouldUpdate returns false", async () => {
+  it("lets shouldUpdate skip changes to other entities", async () => {
     const root = document.createElement("div");
     document.body.append(root);
     const hub = new FakeHub();
@@ -363,9 +366,13 @@ describe("consumeAllEntityStates", () => {
     root.append(card);
     await card.updateComplete;
 
-    hub.set(entity("light.kitchen", "on"));
+    hub.set(entity("sensor.power", "10"));
     await card.updateComplete;
     expect(card.states?.size).toBe(1);
     expect(card.shadowRoot!.textContent).toBe("0");
+
+    hub.set(entity("light.kitchen", "on"));
+    await card.updateComplete;
+    expect(card.shadowRoot!.textContent).toBe("2");
   });
 });

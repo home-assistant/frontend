@@ -1,4 +1,12 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  EntityStatesChange,
+  HassEntityState,
+} from "home-assistant-js-websocket";
+
+type Listener = (
+  states: ReadonlyMap<string, HassEntityState>,
+  change: EntityStatesChange
+) => void;
 
 export const entity = (entityId: string, state: string): HassEntityState => ({
   entity_id: entityId,
@@ -20,7 +28,7 @@ export class FakeHub {
 
   private _entityListeners = new Map<string, Set<() => void>>();
 
-  private _listeners = new Set<() => void>();
+  private _listeners = new Set<Listener>();
 
   public get(entityId: string): HassEntityState | undefined {
     return this.states.get(entityId);
@@ -41,7 +49,7 @@ export class FakeHub {
     };
   }
 
-  public subscribe(callback: () => void) {
+  public subscribe(callback: Listener) {
     this._listeners.add(callback);
     return () => {
       this._listeners.delete(callback);
@@ -54,22 +62,29 @@ export class FakeHub {
       this.states.set(state.entity_id, state);
     }
     this.ready = true;
-    const callbacks = new Set([
-      ...this._listeners,
-      ...[...this._entityListeners.values()].flatMap((set) => [...set]),
-    ]);
-    for (const callback of callbacks) {
+    const entityCallbacks = new Set(
+      [...this._entityListeners.values()].flatMap((set) => [...set])
+    );
+    for (const callback of entityCallbacks) {
       callback();
+    }
+    for (const listener of this._listeners) {
+      listener(this.states, { replace: true, changed: new Map() });
     }
   }
 
   public set(state: HassEntityState) {
+    const previous = this.states.get(state.entity_id);
     this.states.set(state.entity_id, state);
     for (const callback of this._entityListeners.get(state.entity_id) ?? []) {
       callback();
     }
-    for (const callback of this._listeners) {
-      callback();
+    const change = {
+      replace: false,
+      changed: new Map([[state.entity_id, previous]]),
+    };
+    for (const listener of this._listeners) {
+      listener(this.states, change);
     }
   }
 }

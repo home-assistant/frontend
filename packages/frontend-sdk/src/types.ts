@@ -1,6 +1,9 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  EntityStatesChange,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 
-export type { HassEntityState };
+export type { EntityStatesChange, HassEntityState };
 
 /** Stops a subscription. Calling it more than once does nothing. */
 export type Unsubscribe = () => void;
