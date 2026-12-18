@@ -114,7 +114,10 @@ export const coverCommandData = (
 };
 
 export function isFullyOpen(stateObj: CoverEntity) {
-  return stateObj.attributes.current_position === 100;
+  if (stateObj.attributes.current_position !== undefined) {
+    return stateObj.attributes.current_position === 100;
+  }
+  return stateObj.state === "open";
 }
 
 export function isFullyClosed(stateObj: CoverEntity) {
