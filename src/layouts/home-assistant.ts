@@ -1,4 +1,5 @@
-import type { Connection } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
+import { getEntityStatesStore } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -64,6 +65,10 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
   @state() private _route: Route;
 
   @state() private _databaseMigration?: boolean;
+
+  @state() private _statesReady = false;
+
+  private _unsubStatesReady?: UnsubscribeFunc;
 
   private _httpPendingDialogOpen = false;
 
@@ -136,8 +141,8 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
 
   protected update(changedProps: PropertyValues<this>) {
     const removingLaunchScreen =
-      !!this.hass?.states &&
-      !!this.hass.config &&
+      this._statesReady &&
+      !!this.hass?.config &&
       !!this.hass.services &&
       this._databaseMigration === false;
     if (removingLaunchScreen) {
@@ -235,8 +240,28 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     }
   }
 
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubStatesReady?.();
+    this._unsubStatesReady = undefined;
+  }
+
   protected hassConnected() {
     super.hassConnected();
+    const store = getEntityStatesStore(this.hass!.connection, {
+      batchUpdates: true,
+    });
+    if (store.ready) {
+      this._statesReady = true;
+    } else {
+      this._unsubStatesReady = store.subscribe(() => {
+        if (store.ready) {
+          this._statesReady = true;
+          this._unsubStatesReady?.();
+          this._unsubStatesReady = undefined;
+        }
+      });
+    }
     // @ts-ignore
     this._loadHassTranslations(this.hass!.language, "entity_component");
     // @ts-ignore
