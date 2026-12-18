@@ -1,3 +1,4 @@
+import type { EntityStatesHub as EntityStatesHubContract } from "@home-assistant/frontend-sdk";
 import type {
   EntityStatesChange,
   EntityStatesListener,
@@ -8,9 +9,11 @@ import type {
 
 /**
  * Read-only per-entity state index shared through `entityStatesHubContext`,
- * backed by `EntityStatesStore` from `home-assistant-js-websocket`.
+ * backed by `EntityStatesStore` from `home-assistant-js-websocket`. Custom
+ * elements read it through `@home-assistant/frontend-sdk`, so it implements
+ * the SDK's contract.
  */
-export class EntityStatesHub {
+export class EntityStatesHub implements EntityStatesHubContract {
   private readonly _store: EntityStatesStore;
 
   private _entityListeners = new Map<string, Set<() => void>>();
