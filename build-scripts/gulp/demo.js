@@ -38,7 +38,7 @@ gulp.task(
     },
     createWorkflowLockTask("build-demo"),
     "clean-demo",
-    // Cast needs to be backwards compatible and older HA has no translations
+    // The demo has no backend to fetch backend translations from
     "translations-enable-merge-backend",
     gulp.parallel(
       "gen-icons-json",
@@ -59,7 +59,7 @@ gulp.task(
       process.env.NODE_ENV = "production";
     },
     "clean-demo",
-    // Cast needs to be backwards compatible and older HA has no translations
+    // The demo has no backend to fetch backend translations from
     "translations-enable-merge-backend",
     gulp.parallel(
       "gen-icons-json",
