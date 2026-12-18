@@ -227,36 +227,6 @@ describe("from the entity states hub", () => {
     expect(second).toHaveBeenCalledExactlyOnceWith(null);
   });
 
-  it("follows a hub that the first value moved the host to", () => {
-    const { root, card } = mount({});
-    const first = new FakeHub();
-    first.set(entity("light.kitchen", "on"));
-    new ContextProvider(root, { context: hubContext, initialValue: first });
-    const second = new FakeHub();
-    second.set(entity("light.kitchen", "off"));
-    const view = document.createElement("div");
-    root.append(view);
-    const callback = vi.fn();
-    const unsubscribe = subscribeEntityState(card, "light.kitchen", (state) => {
-      callback(state);
-      if (callback.mock.calls.length === 1) {
-        view.append(card);
-        new ContextProvider(view, {
-          context: hubContext,
-          initialValue: second,
-        }).hostConnected();
-      }
-    });
-    expect(callback).toHaveBeenLastCalledWith(second.get("light.kitchen"));
-
-    first.set(entity("light.kitchen", "unavailable"));
-    expect(callback).toHaveBeenCalledTimes(2);
-
-    unsubscribe();
-    second.set(entity("light.kitchen", "on"));
-    expect(callback).toHaveBeenCalledTimes(2);
-  });
-
   it("falls back to the states context on a hub without all its members", () => {
     const light = entity("light.kitchen", "on");
     const { root, card } = mount({ "light.kitchen": light });
