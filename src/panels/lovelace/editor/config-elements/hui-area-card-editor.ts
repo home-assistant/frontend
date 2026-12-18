@@ -17,7 +17,6 @@ import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { SelectOption } from "../../../../data/selector";
 import { SENSOR_NUMERIC_DEVICE_CLASSES } from "../../../../data/sensor_entity_constants";
 import type { HomeAssistant } from "../../../../types";
-import type { AreaCardFeatureContext } from "../../cards/hui-area-card";
 import { DEVICE_CLASSES, SUM_DEVICE_CLASSES } from "../../cards/hui-area-card";
 import { migrateAreaCardConfig } from "../../cards/area/area-card-helpers";
 import type { AreaCardConfig } from "../../cards/types";
@@ -28,7 +27,6 @@ import type {
 } from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
-import { getSupportedFeaturesType } from "./hui-card-features-editor";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -256,19 +254,8 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       data.sensor_classes ?? DEVICE_CLASSES.sensor
     );
 
-    const featureContext: AreaCardFeatureContext = {
-      area_id: data.area,
-      exclude_entities: data.exclude_entities,
-    };
-    const hasCompatibleFeatures =
-      getSupportedFeaturesType(hass, featureContext).length > 0;
-
     const compact = data.display_type === "compact";
     const vertical = compact && data.content_layout === "vertical";
-
-    // Features sit below the content in a vertical layout, so their position
-    // is only a choice in the other layouts.
-    const canPositionFeatures = hasCompatibleFeatures && !vertical;
 
     const structureFields: HaFormSchema[] = [];
     if (compact) {
@@ -284,7 +271,9 @@ export class AreaCardEditor implements LovelaceConfigEditor<
         },
       });
     }
-    if (canPositionFeatures) {
+    // Features sit below the content in a vertical layout, so their position
+    // is only a choice in the other layouts.
+    if (!vertical) {
       structureFields.push({
         name: "features_position",
         required: true,
@@ -334,20 +323,16 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       },
     ];
 
-    // ha-form shows an expandable even when all its fields are hidden, so the
-    // group is left out or hidden with the field it holds.
-    if (structureFields.length) {
-      appearance.push({
-        name: "structure",
-        type: "expandable",
-        expanded: true,
-        flatten: true,
-        visible: compact
-          ? undefined
-          : { field: "features", operator: "exists" },
-        schema: structureFields,
-      });
-    }
+    // ha-form shows an expandable even when all its fields are hidden, so
+    // outside compact the group is hidden with the features position.
+    appearance.push({
+      name: "structure",
+      type: "expandable",
+      expanded: true,
+      flatten: true,
+      visible: compact ? undefined : { field: "features", operator: "exists" },
+      schema: structureFields,
+    });
 
     return {
       tabs: [

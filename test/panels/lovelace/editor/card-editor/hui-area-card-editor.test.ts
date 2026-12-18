@@ -231,14 +231,13 @@ describe("AreaCardEditor.getActions", () => {
 });
 
 describe("AreaCardEditor.getSchema", () => {
-  // Only what getSchema reads. The area controls feature is supported when
-  // the area exists, so an unknown area has no compatible features.
+  // Only what getSchema reads, for the alert and sensor class options.
   const hass = {
     states: {},
     entities: {},
     devices: {},
     floors: {},
-    areas: { living_room: { area_id: "living_room", name: "Living room" } },
+    areas: {},
     localize: () => "",
     locale: { language: "en" },
   } as unknown as HomeAssistant;
@@ -258,15 +257,6 @@ describe("AreaCardEditor.getSchema", () => {
 
   const fieldNames = (item: HaFormExpandableSchema | undefined) =>
     item?.schema.map((field) => field.name);
-
-  it("leaves out the structure group outside compact without compatible features", () => {
-    expect(
-      group(
-        appearance({ area: "unknown", display_type: "picture" }),
-        "structure"
-      )
-    ).toBeUndefined();
-  });
 
   it("shows the structure group outside compact only with features", () => {
     const structure = group(
