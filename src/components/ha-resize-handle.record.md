@@ -67,7 +67,7 @@ Storing or applying sizes; the parent component owns its layout, limits and pers
 - `behaviour.1` `[open]` Dragging past a small movement threshold reports pointer deltas (both screen-space and inline RTL-aware). Pressing Esc cancels the drag without firing a click underneath.
 - `behaviour.2` `[open]` Pressing without dragging opens the parameterised menu (including any extra items slotted into `menu-top` or `menu-bottom`). Pressing the handle while its menu is open closes it without reopening, while dragging from that press still resizes.
 - `behaviour.3` `[open]` Menu items marked to stay open keep the menu open for repeated presses; other items close it.
-- `behaviour.4` `[open]` When a double-click action is set, double-clicking triggers it and mouse single-clicks wait briefly so a double-click does not open the menu. Touch opens the menu at once. Clicking elsewhere cancels a pending menu.
+- `behaviour.4` `[open]` When a double-click action is set, double-clicking triggers it and mouse single-clicks wait briefly so a double-click does not open the menu. Touch opens the menu at once. Any new press, on the handle, a control in it or elsewhere, and Esc cancel a pending menu.
 - `behaviour.5` `[open]` Interactive controls slotted inside the handle (such as a layout toggle button) handle their own clicks and keys without dragging or opening the menu.
 
 **Content**

@@ -17,7 +17,6 @@ import type {
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../../../common/dom/fire_event";
-import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import type {
   LocalizeFunc,
   LocalizeKeys,
@@ -277,9 +276,6 @@ class HaPanelDevTemplate extends LitElement {
         class="divider-toggle"
         .title=${label}
         aria-label=${label}
-        @pointerdown=${stopPropagation}
-        @mousedown=${stopPropagation}
-        @touchstart=${stopPropagation}
         @click=${this._toggleOrientation}
       >
         <ha-svg-icon

@@ -299,20 +299,16 @@ export class HaResizeHandle extends LitElement {
     return false;
   }
 
-  private _clearPendingMenu() {
+  // Any new press drops a waiting menu, on the handle, a control in it or
+  // anywhere else
+  private _clearPendingMenu = () => {
     if (this._pendingMenu !== undefined) {
       clearTimeout(this._pendingMenu);
       this._pendingMenu = undefined;
     }
-    window.removeEventListener("pointerdown", this._cancelPendingOnOutside, {
+    window.removeEventListener("pointerdown", this._clearPendingMenu, {
       capture: true,
     });
-  }
-
-  private _cancelPendingOnOutside = (ev: PointerEvent) => {
-    if (!ev.composedPath().includes(this)) {
-      this._clearPendingMenu();
-    }
   };
 
   private _press(ev: PointerEvent) {
@@ -440,7 +436,7 @@ export class HaResizeHandle extends LitElement {
     }
     this._clearPendingMenu();
     if (pressed.mouse && this.doubleClickAction) {
-      window.addEventListener("pointerdown", this._cancelPendingOnOutside, {
+      window.addEventListener("pointerdown", this._clearPendingMenu, {
         capture: true,
       });
       this._pendingMenu = window.setTimeout(() => {
@@ -500,6 +496,7 @@ export class HaResizeHandle extends LitElement {
       ev.preventDefault();
       this._openMenu();
     } else if (ev.key === "Escape") {
+      this._clearPendingMenu();
       fireEvent(this, "resize-cancel");
     }
   }
