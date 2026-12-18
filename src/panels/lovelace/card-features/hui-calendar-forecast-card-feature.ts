@@ -18,6 +18,7 @@ import { consumeEntityState } from "../../../common/decorators/consume-context-e
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateColorCss } from "../../../common/entity/state_color";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import type { CalendarEventApiData } from "../../../data/calendar";
 import { subscribeCalendarEvents } from "../../../data/calendar";
 import {
@@ -43,6 +44,7 @@ import {
 
 const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
+const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 const FETCH_MARGIN = MS_PER_HOUR;
 
@@ -58,7 +60,7 @@ const NOW_POSITION: Record<CalendarForecastFocus, number> = {
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-const LABEL_STEPS = [1, 2, 3, 4, 6, 8, 12, 24];
+const HOUR_LABEL_STEPS = [1, 2, 3, 4, 6, 8, 12];
 const MAX_LABELS = 6;
 
 const LABEL_EDGE_MARGIN = 0.04;
@@ -99,14 +101,28 @@ export const supportsCalendarForecastCardFeature = (
 };
 
 const computeLabelStep = (hours: number): number =>
-  LABEL_STEPS.find((step) => hours / step <= MAX_LABELS) ??
-  LABEL_STEPS[LABEL_STEPS.length - 1];
+  HOUR_LABEL_STEPS.find((step) => hours / step <= MAX_LABELS) ??
+  24 * Math.ceil(hours / 24 / MAX_LABELS);
+
+const dayNumber = (time: TZDate): number =>
+  Math.round(
+    Date.UTC(time.getFullYear(), time.getMonth(), time.getDate()) / MS_PER_DAY
+  );
 
 const labelFormatter = memoizeOne(
   (language: string, amPm: boolean, timeZone: string) =>
     new Intl.DateTimeFormat(language, {
       hour: "numeric",
       hourCycle: amPm ? "h12" : "h23",
+      timeZone,
+    })
+);
+
+const dayLabelFormatter = memoizeOne(
+  (language: string, timeZone: string) =>
+    new Intl.DateTimeFormat(language, {
+      weekday: "short",
+      day: "numeric",
       timeZone,
     })
 );
@@ -315,6 +331,16 @@ class HuiCalendarForecastCardFeature
 
   @state() private _loaded = false;
 
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      !this._loaded &&
+      !this._error &&
+      !!this._config &&
+      !!this._stateObj &&
+      supportsCalendarForecastCardFeatureFromState(this._stateObj)
+  );
+
   private _fetchedRange?: FetchedRange;
 
   private _retryAfter = 0;
@@ -451,7 +477,8 @@ class HuiCalendarForecastCardFeature
       !this._hassConfig ||
       !this._locale ||
       !entityId ||
-      !this._stateObj
+      !this._stateObj ||
+      !SUPPORTED_DOMAINS.includes(computeDomain(entityId))
     ) {
       return;
     }
@@ -602,6 +629,7 @@ class HuiCalendarForecastCardFeature
         class="track"
         role="img"
         aria-label=${this._computeAriaLabel(start, end)}
+        data-skeleton=${this._loaded ? nothing : "block"}
         style=${styleMap({ "--event-color": eventColor })}
       >
         ${
@@ -668,14 +696,22 @@ class HuiCalendarForecastCardFeature
       );
     }
 
-    if (!items.length) {
-      return localize(
-        "ui.panel.lovelace.editor.features.types.calendar-forecast.no_events"
-      );
-    }
+    const events = items.length
+      ? localize(
+          "ui.panel.lovelace.editor.features.types.calendar-forecast.events",
+          { events: items.join(", ") }
+        )
+      : localize(
+          "ui.panel.lovelace.editor.features.types.calendar-forecast.no_events"
+        );
+
     return localize(
-      "ui.panel.lovelace.editor.features.types.calendar-forecast.events",
-      { events: items.join(", ") }
+      "ui.panel.lovelace.editor.features.types.calendar-forecast.summary",
+      {
+        window: formatter.formatRange(start, end),
+        now: formatter.format(this._now),
+        events,
+      }
     );
   }
 
@@ -713,22 +749,32 @@ class HuiCalendarForecastCardFeature
       locale.time_zone,
       this._hassConfig!.time_zone
     );
-    const formatter = labelFormatter(
-      locale.language,
-      useAmPm(locale),
-      timeZone
-    );
+    const byDay = step >= 24;
+    const formatter = byDay
+      ? dayLabelFormatter(locale.language, timeZone)
+      : labelFormatter(locale.language, useAmPm(locale), timeZone);
 
     const labels: TemplateResult[] = [];
     const time = new TZDate(start, timeZone);
-    time.setMinutes(0, 0, 0);
+    if (byDay) {
+      time.setHours(0, 0, 0, 0);
+    } else {
+      time.setMinutes(0, 0, 0);
+    }
     if (time.getTime() < start) {
-      time.setHours(time.getHours() + 1);
+      if (byDay) {
+        time.setDate(time.getDate() + 1);
+      } else {
+        time.setHours(time.getHours() + 1);
+      }
     }
     while (time.getTime() <= end) {
       const position = (time.getTime() - start) / duration;
+      const onStep = byDay
+        ? dayNumber(time) % (step / 24) === 0
+        : time.getHours() % step === 0;
       if (
-        time.getHours() % step === 0 &&
+        onStep &&
         position >= LABEL_EDGE_MARGIN &&
         position <= 1 - LABEL_EDGE_MARGIN
       ) {
@@ -741,7 +787,11 @@ class HuiCalendarForecastCardFeature
           </div>
         `);
       }
-      time.setHours(time.getHours() + 1);
+      if (byDay) {
+        time.setDate(time.getDate() + 1);
+      } else {
+        time.setHours(time.getHours() + 1);
+      }
     }
 
     return html`<div class="labels" aria-hidden="true">${labels}</div>`;

@@ -14045,6 +14045,7 @@
                 "show_labels": "Show labels",
                 "events": "Events: {events}",
                 "no_events": "No events",
+                "summary": "{window}, now {now}. {events}",
                 "failed_to_load": "Failed to load events",
                 "loading": "Loading events",
                 "all_day": "All day"
