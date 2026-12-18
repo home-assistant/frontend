@@ -107,22 +107,6 @@ export const shutdownHost = async (callWS: HomeAssistant["callWS"]) =>
     timeout: null,
   });
 
-export const updateOS = async (hass: HomeAssistant) =>
-  hass.callWS({
-    type: "supervisor/api",
-    endpoint: "/os/update",
-    method: "post",
-    timeout: null,
-  });
-
-export const configSyncOS = async (hass: HomeAssistant) =>
-  hass.callWS({
-    type: "supervisor/api",
-    endpoint: "/os/config/sync",
-    method: "post",
-    timeout: null,
-  });
-
 export const changeHostOptions = async (
   callWS: HomeAssistant["callWS"],
   options: any

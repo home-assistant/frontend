@@ -2,16 +2,13 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   getIdFromUrl,
   generateImageThumbnailUrl,
-  fetchImages,
   createImage,
-  updateImage,
   deleteImage,
   getImageData,
   URL_PREFIX,
   MEDIA_PREFIX,
 } from "../../src/data/image_upload";
 import type { LocalizeFunc } from "../../src/common/translations/localize";
-import type { HomeAssistant } from "../../src/types";
 
 describe("image_upload", () => {
   afterEach(() => {
@@ -56,17 +53,6 @@ describe("image_upload", () => {
     });
   });
 
-  describe("fetchImages", () => {
-    it("should fetch images", async () => {
-      const hass = {
-        callWS: vi.fn().mockResolvedValue([]),
-      } as unknown as HomeAssistant;
-      const images = await fetchImages(hass);
-      expect(hass.callWS).toHaveBeenCalledWith({ type: "image/list" });
-      expect(images).toEqual([]);
-    });
-  });
-
   describe("createImage", () => {
     it("should create an image", async () => {
       const file = new File([""], "image.png", { type: "image/png" });
@@ -101,21 +87,6 @@ describe("image_upload", () => {
       await expect(createImage(fetchWithAuth, localize, file)).rejects.toThrow(
         "Unknown error"
       );
-    });
-  });
-
-  describe("updateImage", () => {
-    it("should update an image", async () => {
-      const hass = {
-        callWS: vi.fn().mockResolvedValue({}),
-      } as unknown as HomeAssistant;
-      const updates = { name: "new name" };
-      await updateImage(hass, "12345", updates);
-      expect(hass.callWS).toHaveBeenCalledWith({
-        type: "image/update",
-        image_id: "12345",
-        ...updates,
-      });
     });
   });
 
