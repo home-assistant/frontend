@@ -35,7 +35,6 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { STRINGS_SEPARATOR_DOT } from "../../common/const";
-import { DragScrollController } from "../../common/controllers/drag-scroll-controller";
 import {
   ScrollFadeController,
   scrollFadeStyles,
@@ -310,9 +309,9 @@ export class HaDataTable extends LitElement {
 
   /**
    * When the columns are wider than the table, its edges fade where columns
-   * are out of view, a mouse drag on the heading row scrolls it, and with a
-   * mouse or trackpad a scroll button over each end of the heading row
-   * scrolls it, in place of the sideways scrollbar. Not in narrow mode.
+   * are out of view, and with a mouse or trackpad a scroll button over each
+   * end of the heading row scrolls it, in place of the sideways scrollbar.
+   * Not in narrow mode.
    */
   @property({ type: Boolean, attribute: "scroll-edges" })
   public scrollEdges = false;
@@ -343,19 +342,12 @@ export class HaDataTable extends LitElement {
   // Where the rows last scrolled the header row to, sideways
   private _headerSyncLeft?: number;
 
-  // The scroll button with keyboard focus, drawn away from the table too
-  @state() private _keyboardScrollButton?: "start" | "end";
-
   // Only read when a scroll button is pressed
   @consume({ context: reducedMotionContext, subscribe: true })
   private _reducedMotion = false;
 
   private _scrollFade = new ScrollFadeController(this);
 
-  private _headerDrag = new DragScrollController(this, {
-    selector: ".mdc-data-table__header-row",
-    enabled: false,
-  });
   @query(".resize-guide") private _guide?: HTMLElement;
 
   @queryAll(".mdc-data-table__header-cell")
@@ -556,10 +548,6 @@ export class HaDataTable extends LitElement {
 
     if (!this.hasUpdated) {
       loadVirtualizer();
-    }
-
-    if (properties.has("scrollEdges") || properties.has("narrow")) {
-      this._headerDrag.enabled = this.scrollEdges && !this.narrow;
     }
 
     if (
@@ -841,9 +829,7 @@ export class HaDataTable extends LitElement {
               : nothing
           }
           <div
-            class="mdc-data-table__header-row ${classMap({
-              dragging: this._headerDrag.scrolling,
-            })}"
+            class="mdc-data-table__header-row"
             role="row"
             aria-rowindex="1"
             @scroll=${this._scrollContent}
@@ -1140,7 +1126,6 @@ export class HaDataTable extends LitElement {
             ? html`<ha-icon-button
                   class="scroll-button scroll-start ${classMap({
                     shown: this._scrollFade.start,
-                    "keyboard-focus": this._keyboardScrollButton === "start",
                   })}"
                   .path=${this._rtl ? mdiChevronRight : mdiChevronLeft}
                   .label=${
@@ -1151,14 +1136,10 @@ export class HaDataTable extends LitElement {
                     ) || (this._rtl ? "Scroll right" : "Scroll left")
                   }
                   @click=${this._scrollToStart}
-                  @focusin=${this._scrollButtonFocused}
-                  @focusout=${this._scrollButtonBlurred}
-                  @keydown=${this._scrollButtonKeyDown}
                 ></ha-icon-button>
                 <ha-icon-button
                   class="scroll-button scroll-end ${classMap({
                     shown: this._scrollFade.end,
-                    "keyboard-focus": this._keyboardScrollButton === "end",
                   })}"
                   .path=${this._rtl ? mdiChevronLeft : mdiChevronRight}
                   .label=${
@@ -1169,9 +1150,6 @@ export class HaDataTable extends LitElement {
                     ) || (this._rtl ? "Scroll left" : "Scroll right")
                   }
                   @click=${this._scrollToEnd}
-                  @focusin=${this._scrollButtonFocused}
-                  @focusout=${this._scrollButtonBlurred}
-                  @keydown=${this._scrollButtonKeyDown}
                 ></ha-icon-button>`
             : nothing
         }
@@ -1737,17 +1715,10 @@ export class HaDataTable extends LitElement {
       MouseEvent
   ) {
     const columnId = ev.currentTarget.columnId;
-    // A press on a resize handle resizes, and a drag of the header row
-    // scrolls, rather than sorting. Only a drag that moved the row counts,
-    // so a click that wobbles still sorts. A click from the keyboard has no
-    // press (detail 0), so an earlier drag doesn't count
+    // A press on a resize handle resizes rather than sorting
     if (
       !this.columns[columnId].sortable ||
-      (ev.target instanceof HTMLElement &&
-        ev.target.closest(".resize-handle")) ||
-      (ev.detail !== 0 &&
-        this._headerDrag.scrolled &&
-        this._headerRow?.scrollLeft !== this._headerDrag.scrollLeft)
+      (ev.target instanceof HTMLElement && ev.target.closest(".resize-handle"))
     ) {
       return;
     }
@@ -2076,31 +2047,6 @@ export class HaDataTable extends LitElement {
 
   private _scrollToEnd() {
     this._scrollByView("end");
-  }
-
-  // A scroll button is drawn while it has keyboard focus, away from the
-  // table too. Only the native button inside it matches :focus-visible, so
-  // the styles can't tell
-  private _scrollButtonFocused(ev: FocusEvent) {
-    this._keyboardScrollButton = deepActiveElement()?.matches(":focus-visible")
-      ? this._scrollButtonSide(ev)
-      : undefined;
-  }
-
-  private _scrollButtonBlurred(ev: FocusEvent) {
-    if (this._keyboardScrollButton === this._scrollButtonSide(ev)) {
-      this._keyboardScrollButton = undefined;
-    }
-  }
-
-  // Focus from a click doesn't move when keys are pressed next, so the keys
-  // draw the button
-  private _scrollButtonKeyDown(ev: KeyboardEvent) {
-    this._keyboardScrollButton = this._scrollButtonSide(ev);
-  }
-
-  private _scrollButtonSide(ev: Event) {
-    return ev.currentTarget === this._scrollStartButton ? "start" : "end";
   }
 
   private _sameSizes(a: Record<string, number>, b: Record<string, number>) {
@@ -3249,11 +3195,6 @@ export class HaDataTable extends LitElement {
           display: none;
         }
 
-        .mdc-data-table__header-row.dragging,
-        .mdc-data-table__header-row.dragging * {
-          cursor: grabbing;
-        }
-
         /* With scroll-edges, the fades from scrollFadeStyles, plus a solid
            strip that keeps the rows' scrollbar whole, below the heading row */
         .mdc-data-table__table.scroll-fade-start,
@@ -3288,9 +3229,8 @@ export class HaDataTable extends LitElement {
 
         /* With scroll-edges, a button over each end of the header row
            scrolls it, while there's more to scroll that way. They're drawn
-           only while the pointer is over the table, or one has keyboard
-           focus. Touch screens swipe, so they only show with a mouse or
-           trackpad */
+           only while the pointer is over the table, or one has focus. Touch
+           screens swipe, so they only show with a mouse or trackpad */
         .scroll-button {
           display: none;
           position: absolute;
@@ -3328,7 +3268,7 @@ export class HaDataTable extends LitElement {
         }
 
         .mdc-data-table:hover .scroll-button.shown,
-        .scroll-button.shown.keyboard-focus {
+        .scroll-button.shown:focus-within {
           opacity: 1;
         }
 
