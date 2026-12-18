@@ -253,6 +253,10 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
       hasAnyAction(this._config)
     );
 
+    const altText =
+      this._config.alt_text ||
+      (stateObj ? this._formatters.formatEntityName(stateObj) : undefined);
+
     return html`
       <ha-card
         @action=${this._handleAction}
@@ -271,16 +275,15 @@ export class HuiPictureCard extends LitElement implements LovelaceCard {
       >
         ${
           image === undefined
-            ? html`<div class="unavailable">
+            ? html`<div
+                class="unavailable"
+                role="img"
+                aria-label=${ifDefined(altText)}
+              >
                 <ha-svg-icon .path=${mdiImageOffOutline}></ha-svg-icon>
               </div>`
             : html`<img
-                alt=${ifDefined(
-                  this._config.alt_text ||
-                    (stateObj
-                      ? this._formatters.formatEntityName(stateObj)
-                      : undefined)
-                )}
+                alt=${ifDefined(altText)}
                 src=${this._reconnectImg ? nothing : live(this._hassUrl(image))}
               />`
         }

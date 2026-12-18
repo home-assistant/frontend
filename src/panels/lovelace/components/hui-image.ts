@@ -392,6 +392,8 @@ export class HuiImage extends LitElement {
             : imageUnavailable
               ? html`<div
                   class="unavailable"
+                  role="img"
+                  aria-label=${this._localize("state.default.unavailable")}
                   style=${styleMap({ height: placeholderHeight })}
                 >
                   <ha-svg-icon .path=${mdiImageOffOutline}></ha-svg-icon>
