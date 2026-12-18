@@ -28,6 +28,7 @@ import {
   getConflictingDays,
   getFreeRange,
   getNewBlockRange,
+  isSameRange,
   isSameScheduleDay,
   localeWeekdays,
   MINUTES_PER_DAY,
@@ -120,17 +121,16 @@ export class HaScheduleTimeline extends LitElement {
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
-    if (changedProps.has("value")) {
-      const element = this.shadowRoot?.activeElement;
-      const day = element?.closest<HTMLElement>(".track")?.dataset.day;
-      this._focusedBlock =
-        element?.matches(".block") && day
-          ? { element, day: day as ScheduleWeekday }
-          : undefined;
+    if (!changedProps.has("value")) {
+      return;
     }
+    const element = this.shadowRoot?.activeElement;
+    this._focusedBlock = element?.matches(".block")
+      ? { element, day: this._blockRef(element as HTMLElement).day }
+      : undefined;
     // A drag in progress refers to block indexes of its day. Only cancel it
     // when that day really changed, not when the parent passes an equal week.
-    if (this._drag && changedProps.has("value")) {
+    if (this._drag) {
       const day = this._drag.day;
       const oldBlocks = changedProps.get("value")?.[day];
       const newBlocks = this.value?.[day];
@@ -538,11 +538,7 @@ export class HaScheduleTimeline extends LitElement {
     }
 
     // Ranges snap, so most pointer moves land on the same range.
-    if (
-      drag.moved &&
-      range.start === drag.range.start &&
-      range.end === drag.range.end
-    ) {
+    if (drag.moved && isSameRange(range, drag.range)) {
       return;
     }
     this._drag = { ...drag, range, moved: true };
@@ -576,10 +572,7 @@ export class HaScheduleTimeline extends LitElement {
       return;
     }
     // A block held against a neighbor or the end of the day did not change.
-    if (
-      drag.range.start === drag.initial.start &&
-      drag.range.end === drag.initial.end
-    ) {
+    if (isSameRange(drag.range, drag.initial)) {
       return;
     }
     const value = upsertScheduleBlock(
@@ -628,7 +621,7 @@ export class HaScheduleTimeline extends LitElement {
    */
   private _blockAt(blockEl: HTMLElement, clientX: number): ScheduleBlockRef {
     const track = blockEl.closest<HTMLElement>(".track")!;
-    const { day } = this._blockRef(blockEl);
+    const day = track.dataset.day as ScheduleWeekday;
     const rtl = getComputedStyle(track).direction === "rtl";
     const minute = this._minuteAt(clientX, track.getBoundingClientRect(), rtl);
     return { day, index: findNearestScheduleBlock(this.value![day], minute) };
@@ -685,7 +678,7 @@ export class HaScheduleTimeline extends LitElement {
         const newRange = ev.shiftKey
           ? resizeRange(range, "end", range.end + step, bounds)
           : moveRange(range, range.start + step, bounds);
-        if (newRange.start === range.start && newRange.end === range.end) {
+        if (isSameRange(newRange, range)) {
           return;
         }
         this._commit(

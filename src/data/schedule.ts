@@ -331,6 +331,9 @@ export const rangeToBlock = (
 });
 
 /** Whether two days have the same time blocks, ignoring additional data. */
+export const isSameRange = (a: MinuteRange, b: MinuteRange): boolean =>
+  a.start === b.start && a.end === b.end;
+
 export const isSameScheduleDay = (
   a: ScheduleBlock[],
   b: ScheduleBlock[]
@@ -365,7 +368,6 @@ export const removeScheduleBlock = (
   [ref.day]: week[ref.day].filter((_, index) => index !== ref.index),
 });
 
-/** Find the block on a day that starts at the given time. */
 /**
  * The index of the block nearest to a minute, or the block it is in. Tap
  * areas of short blocks overlap, so this picks the block that was meant.
@@ -387,6 +389,7 @@ export const findNearestScheduleBlock = (
   return nearest;
 };
 
+/** Find the block on a day that starts at the given time. */
 export const findScheduleBlock = (
   week: ScheduleWeek,
   day: ScheduleWeekday,
