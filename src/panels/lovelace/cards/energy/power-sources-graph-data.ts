@@ -1,6 +1,7 @@
 import { endOfToday, isSameDay } from "date-fns";
 import type { LineSeriesOption } from "echarts/charts";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
+import { getEntityState } from "../../../../common/entity/entity_state_lookup";
 import { hex2rgb } from "../../../../common/color/convert-color";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
@@ -19,13 +20,9 @@ type PowerSourceType = "solar" | "grid" | "battery";
 export interface PowerSourcesGraphDataParams {
   localize: LocalizeFunc;
   formatPower: (powerWatts: number) => string;
-  states: HassEntities;
+  states: EntityStatesLookup;
   energyData: EnergyData;
   computedStyles: CSSStyleDeclaration;
-  /** Previous chart start, used for the "showing today" current-state check. */
-  start: Date;
-  /** Previous chart end, used for the "showing today" current-state check. */
-  end: Date;
   /** Current time, injected (was `Date.now()`). */
   now: number;
   combineSources?: boolean;
@@ -111,7 +108,7 @@ const getSplitTypes = (
 
 export function getPowerLegendValues(
   energyData: EnergyData,
-  states: HassEntities,
+  states: EntityStatesLookup,
   formatPower: (powerWatts: number) => string,
   combineSources = true
 ): Record<string, string> {
@@ -121,7 +118,7 @@ export function getPowerLegendValues(
   for (const source of energyData.prefs.energy_sources) {
     if (source.type === "home") {
       if (source.stat_rate) {
-        const w = getPowerFromState(states[source.stat_rate]);
+        const w = getPowerFromState(getEntityState(states, source.stat_rate));
         if (w !== undefined) {
           homeWatts = (homeWatts ?? 0) + w;
         }
@@ -134,7 +131,7 @@ export function getPowerLegendValues(
         source.type === "battery") &&
       source.stat_rate
     ) {
-      const w = getPowerFromState(states[source.stat_rate]);
+      const w = getPowerFromState(getEntityState(states, source.stat_rate));
       if (w !== undefined) {
         const key = splitTypes.has(source.type)
           ? sourceSeriesId(source.type, source.stat_rate)
@@ -317,11 +314,12 @@ export function generatePowerSourcesGraphData(
     },
   };
 
+  const start = energyData.start;
+  const end = energyData.end || endOfToday();
   const now = params.now;
   // Whether we are showing "today" is independent of the stat id, so compute
   // it once instead of inside the per-id map below.
-  const showingToday =
-    isSameDay(now, params.start) && isSameDay(now, params.end);
+  const showingToday = isSameDay(now, start) && isSameDay(now, end);
   const seriesData: Record<
     string,
     {
@@ -336,7 +334,7 @@ export function generatePowerSourcesGraphData(
     const stats = [...(statsById[id] ?? [])];
     if (showingToday) {
       // Append current state if we are showing today
-      const currentStateWatts = getPowerFromState(states[id]);
+      const currentStateWatts = getPowerFromState(getEntityState(states, id));
       if (currentStateWatts !== undefined) {
         // getPowerFromState returns power in W; convert to kW for this graph
         stats.push({
@@ -432,9 +430,6 @@ export function generatePowerSourcesGraphData(
     });
   });
 
-  const start = energyData.start;
-  const end = energyData.end || endOfToday();
-
   const chartData = fillLineGaps(datasets);
 
   const homeStats = homeStatId
@@ -510,6 +505,25 @@ export function generatePowerSourcesGraphData(
     data: usageData,
     z: 5,
   });
+  if (usageData.length) {
+    // Axis line above all series, so a source at 0 doesn't draw over it
+    chartData.push({
+      type: "line",
+      id: "zero-line",
+      data: [
+        [start.getTime(), 0],
+        [end.getTime(), 0],
+      ],
+      silent: true,
+      animation: false,
+      tooltip: { show: false },
+      lineStyle: {
+        width: 1.5,
+        color: computedStyles.getPropertyValue("--secondary-text-color"),
+      },
+      z: 6,
+    });
+  }
   legendData!.push({
     id: "usage",
     name: localize("ui.panel.lovelace.cards.energy.power_graph.usage"),

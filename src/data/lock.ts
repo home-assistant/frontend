@@ -1,23 +1,23 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { showEnterCodeDialog } from "../dialogs/enter-code/show-enter-code-dialog";
 import type { HomeAssistant } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
-import type { ExtEntityRegistryEntry } from "./entity/entity_registry";
+import { getExtendedEntityRegistryEntry } from "./entity/entity_registry";
 
 export enum LockEntityFeature {
   OPEN = 1,
 }
 
-interface LockEntityAttributes extends HassEntityAttributeBase {
+interface LockEntityAttributes extends HassEntityStateAttributeBase {
   code_format?: string;
   changed_by?: string | null;
 }
 
-export interface LockEntity extends HassEntityBase {
+export interface LockEntity extends HassEntityStateBase {
   attributes: LockEntityAttributes;
 }
 
@@ -88,10 +88,10 @@ export const callProtectedLockService = async (
   service: ProtectedLockService
 ) => {
   let code: string | undefined;
-  const lockRegistryEntry = await callWS<ExtEntityRegistryEntry>({
-    type: "config/entity_registry/get",
-    entity_id: stateObj.entity_id,
-  }).catch(() => undefined);
+  const lockRegistryEntry = await getExtendedEntityRegistryEntry(
+    callWS,
+    stateObj.entity_id
+  ).catch(() => undefined);
   const defaultCode = lockRegistryEntry?.options?.lock?.default_code;
 
   if (stateObj!.attributes.code_format && !defaultCode) {

@@ -21,8 +21,9 @@ export const findOTBRInfoForDataset = (
   }
 
   const preferredAddress = dataset.preferred_extended_address;
-  if (preferredAddress && otbrInfo[preferredAddress]) {
-    return otbrInfo[preferredAddress];
+  const preferred = preferredAddress ? otbrInfo[preferredAddress] : undefined;
+  if (preferred?.extended_pan_id === dataset.extended_pan_id) {
+    return preferred;
   }
 
   return Object.values(otbrInfo).find(
@@ -30,37 +31,39 @@ export const findOTBRInfoForDataset = (
   );
 };
 
-export const getOTBRInfo = (hass: HomeAssistant): Promise<OTBRInfoDict> =>
-  hass.callWS({
+export const getOTBRInfo = (
+  callWS: HomeAssistant["callWS"]
+): Promise<OTBRInfoDict> =>
+  callWS({
     type: "otbr/info",
   });
 
 export const OTBRCreateNetwork = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   extended_address: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "otbr/create_network",
     extended_address,
   });
 
 export const OTBRSetNetwork = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   extended_address: string,
   dataset_id: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "otbr/set_network",
     extended_address,
     dataset_id,
   });
 
 export const OTBRSetChannel = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   extended_address: string,
   channel: number
 ): Promise<{ delay: number }> =>
-  hass.callWS({
+  callWS({
     type: "otbr/set_channel",
     extended_address,
     channel,

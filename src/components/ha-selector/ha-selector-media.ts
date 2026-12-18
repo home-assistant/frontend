@@ -1,15 +1,20 @@
-import { html, LitElement, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators";
-import type { MediaSelector, MediaSelectorValue } from "../../data/selector";
-import type { HomeAssistant } from "../../types";
-import "../ha-media-item-picker";
+import { mdiDragHorizontalVariant } from "@mdi/js";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { ensureArray } from "../../common/array/ensure-array";
-import { fireEvent } from "../../common/dom/fire_event";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import { fireEvent, type HASSDomEvent } from "../../common/dom/fire_event";
+import { renderMoveShortcutHint } from "../../common/keyboard/render-move-shortcut-hint";
+import type { LocalizeFunc } from "../../common/translations/localize";
+import { afterNextRender } from "../../common/util/render-status";
+import type { MediaSelector, MediaSelectorValue } from "../../data/selector";
+import "../ha-media-item-picker";
+import "../ha-sortable";
+import "../ha-svg-icon";
+import "../ha-tooltip";
 
 @customElement("ha-selector-media")
 export class HaMediaSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public selector!: MediaSelector;
 
   @property({ attribute: false }) public value?:
@@ -27,6 +32,12 @@ export class HaMediaSelector extends LitElement {
     filter_entity?: string | string[];
   };
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @queryAll(".handle") private _handles!: NodeListOf<HTMLElement>;
+
   private _renderPicker(
     helper?: string,
     value?: MediaSelectorValue,
@@ -34,7 +45,6 @@ export class HaMediaSelector extends LitElement {
     changeCallback?
   ): TemplateResult {
     return html`<ha-media-item-picker
-      .hass=${this.hass}
       .context=${this.context}
       .selector=${this.selector}
       .value=${value}
@@ -75,28 +85,104 @@ export class HaMediaSelector extends LitElement {
     fireEvent(this, "value-changed", { value: newValue });
   };
 
+  private _moveItem(oldIndex: number, newIndex: number) {
+    if (
+      this.disabled ||
+      !Array.isArray(this.value) ||
+      newIndex < 0 ||
+      newIndex >= this.value.length ||
+      oldIndex === newIndex
+    ) {
+      return;
+    }
+    const value = [...this.value];
+    const [item] = value.splice(oldIndex, 1);
+    value.splice(newIndex, 0, item);
+    fireEvent(this, "value-changed", { value });
+  }
+
+  private _itemMoved(event: HASSDomEvent<HASSDomEvents["item-moved"]>) {
+    event.stopPropagation();
+    this._moveItem(event.detail.oldIndex, event.detail.newIndex);
+  }
+
+  private _handleKeyDown(event: KeyboardEvent) {
+    if (
+      !event.altKey ||
+      (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const index = Number((event.currentTarget as HTMLElement).dataset.index);
+    const newIndex = index + (event.key === "ArrowUp" ? -1 : 1);
+    this._moveItem(index, newIndex);
+    afterNextRender(() => this._handles[newIndex]?.focus());
+  }
+
   protected render() {
     if (this.selector.media?.multiple) {
-      const value = ensureArray(this.value);
-      const result: TemplateResult[] = this.label
-        ? [html`<label>${this.label}</label>`]
-        : [];
-      if (value) {
-        result.push(
-          ...value.map((v, i) =>
-            this._renderPicker(undefined, v, i, this._multiValueChanged)
-          )
-        );
-      }
-      result.push(
-        this._renderPicker(
-          this.helper,
-          undefined,
-          value?.length || 0,
-          this._multiValueChanged
-        )
-      );
-      return result;
+      const values = ensureArray(this.value) ?? [];
+      const canReorder = !this.disabled && values.length > 1;
+      return html`
+        ${this.label ? html`<label>${this.label}</label>` : nothing}
+        <ha-sortable
+          .disabled=${!canReorder}
+          handle-selector=".handle"
+          @item-moved=${this._itemMoved}
+        >
+          <div>
+            ${values.map(
+              (value, index) => html`
+                <div class="media-row">
+                  ${
+                    canReorder
+                      ? html`
+                          <span
+                            id="move-media-${index}"
+                            class="handle"
+                            data-index=${index}
+                            tabindex="0"
+                            role="group"
+                            aria-label=${this._localize(
+                              "ui.components.selectors.media.reorder",
+                              {
+                                name:
+                                  value.metadata?.title ||
+                                  value.media_content_id ||
+                                  value.entity_id ||
+                                  "",
+                              }
+                            )}
+                            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                            @keydown=${this._handleKeyDown}
+                          >
+                            <ha-svg-icon
+                              .path=${mdiDragHorizontalVariant}
+                            ></ha-svg-icon>
+                          </span>
+                          <ha-tooltip
+                            for="move-media-${index}"
+                            trigger="focus"
+                            association="description"
+                          >
+                            ${renderMoveShortcutHint(
+                              this._localize("ui.common.move_up"),
+                              this._localize("ui.common.move_down")
+                            )}
+                          </ha-tooltip>
+                        `
+                      : nothing
+                  }
+                  ${this._renderPicker(undefined, value, index, this._multiValueChanged)}
+                </div>
+              `
+            )}
+          </div>
+        </ha-sortable>
+        ${this._renderPicker(this.helper, undefined, values.length, this._multiValueChanged)}
+      `;
     }
 
     return this._renderPicker(
@@ -104,6 +190,38 @@ export class HaMediaSelector extends LitElement {
       Array.isArray(this.value) ? this.value[0] : this.value
     );
   }
+
+  static styles = css`
+    .media-row {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-2);
+    }
+
+    .media-row > ha-media-item-picker {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .handle {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: var(--ha-space-10);
+      min-height: var(--ha-space-10);
+      border-radius: var(--ha-border-radius-sm);
+      color: var(--secondary-text-color);
+      cursor: grab;
+    }
+
+    .handle:focus-visible {
+      outline: 2px solid var(--primary-color);
+    }
+
+    .handle:active {
+      cursor: grabbing;
+    }
+  `;
 }
 
 declare global {

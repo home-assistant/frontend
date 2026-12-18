@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getEntityContext } from "../../../../src/common/entity/context/get_entity_context";
+import {
+  getEntityAreaId,
+  getEntityContext,
+} from "../../../../src/common/entity/context/get_entity_context";
 import type { HomeAssistant } from "../../../../src/types";
 import {
   mockArea,
@@ -260,5 +263,63 @@ describe("getEntityContext", () => {
       area: null,
       floor: null,
     });
+  });
+});
+
+describe("getEntityAreaId", () => {
+  const devices = {
+    device_1: mockDevice({ id: "device_1", area_id: "living_room" }),
+    device_2: mockDevice({
+      id: "device_2",
+      area_id: null,
+      parent_device_id: "device_1",
+    }),
+  } as unknown as HomeAssistant["devices"];
+
+  it("prefers the entity's own area over its device's area", () => {
+    const entities = {
+      "binary_sensor.motion": mockEntity({
+        entity_id: "binary_sensor.motion",
+        device_id: "device_1",
+        area_id: "bedroom",
+      }),
+    } as unknown as HomeAssistant["entities"];
+
+    expect(getEntityAreaId("binary_sensor.motion", entities, devices)).toBe(
+      "bedroom"
+    );
+  });
+
+  it("falls back to the device's area, then its parent device's", () => {
+    const entities = {
+      "binary_sensor.motion": mockEntity({
+        entity_id: "binary_sensor.motion",
+        device_id: "device_1",
+      }),
+      "binary_sensor.child": mockEntity({
+        entity_id: "binary_sensor.child",
+        device_id: "device_2",
+      }),
+    } as unknown as HomeAssistant["entities"];
+
+    expect(getEntityAreaId("binary_sensor.motion", entities, devices)).toBe(
+      "living_room"
+    );
+    expect(getEntityAreaId("binary_sensor.child", entities, devices)).toBe(
+      "living_room"
+    );
+  });
+
+  it("returns undefined for an unknown entity or one without an area", () => {
+    const entities = {
+      "binary_sensor.motion": mockEntity({ entity_id: "binary_sensor.motion" }),
+    } as unknown as HomeAssistant["entities"];
+
+    expect(getEntityAreaId("binary_sensor.missing", entities, devices)).toBe(
+      undefined
+    );
+    expect(getEntityAreaId("binary_sensor.motion", entities, devices)).toBe(
+      undefined
+    );
   });
 });

@@ -4,8 +4,8 @@ import "./chips/ha-assist-chip";
 import "./ha-svg-icon";
 
 /**
- * Chip that opens a filter pane, with a badge showing how many filters are
- * active.
+ * Chip for a filter pane, with a badge showing how many filters are active.
+ * It has no click handling of its own: the caller opens the filter pane.
  */
 @customElement("ha-filter-pane-chip")
 export class HaFilterPaneChip extends LitElement {

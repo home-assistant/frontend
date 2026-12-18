@@ -44,7 +44,7 @@ const createPicker = async (
   el.minimal = true;
   Object.assign(el, props);
   (el as any)._i18n = createI18n(localize);
-  // _hassConfig is wrapped by @transform, whose setter picks `.config` off
+  // _hassConfig has a consume transform, whose setter picks `.config` off
   // the assigned value, so assign the pre-transform shape.
   (el as any)._hassConfig = { config: mockConfig };
   document.body.appendChild(el);
@@ -150,6 +150,38 @@ const saveRange = (el: DateRangePicker) => {
 };
 
 describe("date-range-picker time zone", () => {
+  it("saves a single picked day instead of the previous range", async () => {
+    const el = await createRangePicker(TimeZone.server, {
+      startDate: new Date("2026-09-01T04:00:00.000Z"),
+      endDate: new Date("2026-10-01T03:59:00.000Z"),
+    });
+    (el as any)._handleRangeStart({ target: { tentative: "2026-09-15" } });
+    expect(saveRange(el)).toEqual({
+      start: "2026-09-15T04:00:00.000Z",
+      end: "2026-09-16T03:59:00.000Z",
+    });
+  });
+
+  it("does not save a half-picked range on a hover-capable device", async () => {
+    const el = await createRangePicker(TimeZone.server, {
+      startDate: new Date("2026-09-01T04:00:00.000Z"),
+      endDate: new Date("2026-10-01T03:59:00.000Z"),
+    });
+    vi.mocked(window.matchMedia).mockReturnValueOnce({
+      matches: true,
+    } as MediaQueryList);
+    (el as any)._handleRangeStart({ target: { tentative: "2026-09-15" } });
+    expect(window.matchMedia).toHaveBeenLastCalledWith("(hover: hover)");
+    expect(saveRange(el)).toEqual({ start: undefined, end: undefined });
+    (el as any)._handleChange({
+      target: { value: "2026-09-15/2026-09-18", focusedDate: "2026-09-18" },
+    });
+    expect(saveRange(el)).toEqual({
+      start: "2026-09-15T04:00:00.000Z",
+      end: "2026-09-19T03:59:00.000Z",
+    });
+  });
+
   it("saves picked days in the server time zone", async () => {
     const el = await createRangePicker(TimeZone.server);
     (el as any)._dateValue = "2026-09-18/2026-09-21";

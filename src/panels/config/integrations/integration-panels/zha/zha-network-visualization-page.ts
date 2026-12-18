@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import { mdiRefresh } from "@mdi/js";
 import type {
   CallbackDataParams,
@@ -6,14 +7,20 @@ import type {
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomTargetEvent } from "../../../../../common/dom/fire_event";
-import { getDeviceArea } from "../../../../../common/entity/context/get_device_context";
 import { navigate } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/chart/ha-network-graph";
 import type { NetworkData } from "../../../../../components/chart/ha-network-graph";
 import "../../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../../components/input/ha-input-search";
-import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
+import {
+  apiContext,
+  areasContext,
+  devicesContext,
+} from "../../../../../data/context";
 import type { ZHADevice } from "../../../../../data/zha";
 import {
   fetchDevices,
@@ -22,11 +29,12 @@ import {
 } from "../../../../../data/zha";
 import "../../../../../layouts/hass-subpage";
 import { MobileAwareMixin } from "../../../../../mixins/mobile-aware-mixin";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import {
   computeZHADeviceType,
   formatAsPaddedHex,
   formatGreenPowerSrcId,
+  getZHADeviceAreaName,
 } from "./functions";
 import {
   createZHANetworkChartData,
@@ -36,8 +44,6 @@ import {
 
 @customElement("zha-network-visualization-page")
 export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -58,23 +64,28 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
 
   @state() private _searchFilter = "";
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _haDevices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected firstUpdated(changedProperties: PropertyValues<this>): void {
     super.firstUpdated(changedProperties);
-
-    if (this.hass) {
-      this._fetchData();
-    }
+    this._fetchData();
   }
 
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/zha/dashboard"
-        .header=${this.hass.localize(
-          "ui.panel.config.zha.visualization.header"
-        )}
+        .header=${this._localize("ui.panel.config.zha.visualization.header")}
       >
         ${
           this.narrow
@@ -99,7 +110,7 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
             class="refresh-button"
             .path=${mdiRefresh}
             @click=${this._refreshTopology}
-            label=${this.hass.localize(
+            label=${this._localize(
               "ui.panel.config.zha.visualization.refresh_topology"
             )}
           ></ha-icon-button>
@@ -118,10 +129,12 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
   }
 
   private async _fetchData() {
-    this._devices = await fetchDevices(this.hass!);
+    this._devices = await fetchDevices(this._api.callWS);
     this._networkData = createZHANetworkChartData(
       this._devices,
-      this.hass,
+      this._localize,
+      this._areas ?? {},
+      this._haDevices ?? {},
       this,
       this._isMobileSize
     );
@@ -143,7 +156,7 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       attributes.push(device.model);
     }
     if (device.device_type) {
-      attributes.push(computeZHADeviceType(device, this.hass.localize));
+      attributes.push(computeZHADeviceType(device, this._localize));
     }
     if (device.device_type === ZHADeviceType.GreenPower) {
       const srcId = formatGreenPowerSrcId(device);
@@ -199,18 +212,18 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
     if (!device) {
       return html`${name}`;
     }
-    const haDevice = this.hass.devices[device.device_reg_id] as
-      DeviceRegistryEntry | undefined;
-    const area = haDevice
-      ? getDeviceArea(haDevice, this.hass.areas, this.hass.devices)
-      : undefined;
+    const areaName = getZHADeviceAreaName(
+      device,
+      this._areas ?? {},
+      this._haDevices ?? {}
+    );
     return html`<b>IEEE: </b>${device.ieee}<br /><b
-        >${this.hass.localize("ui.panel.config.zha.visualization.device_type")}: </b
-      >${computeZHADeviceType(device, this.hass.localize)}${
+        >${this._localize("ui.panel.config.zha.visualization.device_type")}: </b
+      >${computeZHADeviceType(device, this._localize)}${
         device.device_type === ZHADeviceType.GreenPower
           ? formatGreenPowerSrcId(device)
             ? html`<br /><b
-                  >${this.hass.localize(
+                  >${this._localize(
                     "ui.panel.config.zha.device_page.src_id"
                   )}: </b
                 >${formatGreenPowerSrcId(device)}`
@@ -221,26 +234,26 @@ export class ZHANetworkVisualizationPage extends MobileAwareMixin(LitElement) {
       }${
         device.manufacturer != null && device.model != null
           ? html`<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zha.visualization.device"
                 )}: </b
               >${device.manufacturer} ${device.model}`
           : html`<br /><b
-                >${this.hass.localize(
+                >${this._localize(
                   "ui.panel.config.zha.visualization.device_not_in_db"
                 )}</b
               >`
       }${
-        area
+        areaName
           ? html`<br /><b
-                >${this.hass.localize("ui.panel.config.zha.visualization.area")}: </b
-              >${area.name}`
+                >${this._localize("ui.panel.config.zha.visualization.area")}: </b
+              >${areaName}`
           : nothing
       }`;
   };
 
   private async _refreshTopology(): Promise<void> {
-    await refreshTopology(this.hass);
+    await refreshTopology(this._api.callWS);
     await this._fetchData();
   }
 

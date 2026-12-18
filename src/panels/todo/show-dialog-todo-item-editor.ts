@@ -4,6 +4,8 @@ import type { TodoItem } from "../../data/todo";
 export interface TodoItemEditDialogParams {
   entity: string;
   item?: TodoItem | Omit<TodoItem, "uid">;
+  // Name of the list that was asked for but couldn't add items
+  rejectedList?: string;
 }
 
 export const loadTodoItemEditDialog = () => import("./dialog-todo-item-editor");

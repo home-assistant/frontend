@@ -4,6 +4,13 @@ import type {
 } from "../../data/data_table_filters";
 import { dataTableQueryParamConfig } from "./data-table-query-params";
 import {
+  floorAreasFilterFromParams,
+  floorAreasFilterParams,
+  listFilterFromParams,
+  listFilterIds,
+  listFilterNone,
+} from "./filter-query-params";
+import {
   createQueryString,
   decodeQueryParams,
   hasQueryParams,
@@ -30,6 +37,13 @@ export const entitiesFilterQueryParamConfig = {
     // Read until 2027.5, replaced with `assistants` on the next write
     "voice_assistant",
   ],
+  boolean: [
+    { key: "no_area", trueValue: "1" },
+    { key: "no_device", trueValue: "1" },
+    { key: "no_label", trueValue: "1" },
+    { key: "no_device_class", trueValue: "1" },
+    { key: "no_assistants", trueValue: "1" },
+  ],
 } as const satisfies QueryParamConfig;
 
 export type EntitiesFilterQueryParams = QueryParamValues<
@@ -39,23 +53,21 @@ export type EntitiesFilterQueryParams = QueryParamValues<
 const list = (value: DataTableFiltersValue): string[] | undefined =>
   Array.isArray(value) ? value : undefined;
 
-const floorAreas = (
-  value: DataTableFiltersValue
-): Record<string, string[]> | undefined =>
-  value && !Array.isArray(value) ? value : undefined;
-
 export const entitiesFilterQueryParams = (
   filters: DataTableFiltersValues
 ): EntitiesFilterQueryParams => ({
   status: list(filters["ha-filter-states"]),
-  floor: floorAreas(filters["ha-filter-floor-areas"])?.floors,
-  area: floorAreas(filters["ha-filter-floor-areas"])?.areas,
-  device: list(filters["ha-filter-devices"]),
-  device_class: list(filters["ha-filter-device-classes"]),
+  ...floorAreasFilterParams(filters["ha-filter-floor-areas"]),
+  device: listFilterIds(filters["ha-filter-devices"]),
+  no_device: listFilterNone(filters["ha-filter-devices"]),
+  device_class: listFilterIds(filters["ha-filter-device-classes"]),
+  no_device_class: listFilterNone(filters["ha-filter-device-classes"]),
   domain: list(filters["ha-filter-integrations"]),
   entity_domain: list(filters["ha-filter-domains"]),
-  label: list(filters["ha-filter-labels"]),
-  assistants: list(filters["ha-filter-voice-assistants"]),
+  label: listFilterIds(filters["ha-filter-labels"]),
+  no_label: listFilterNone(filters["ha-filter-labels"]),
+  assistants: listFilterIds(filters["ha-filter-voice-assistants"]),
+  no_assistants: listFilterNone(filters["ha-filter-voice-assistants"]),
   config_entry: list(filters.config_entry),
   sub_entry: list(filters.sub_entry),
 });
@@ -67,7 +79,7 @@ export const entitiesFilterQueryString = (
   filters: DataTableFiltersValues
 ): string => {
   const params = entitiesFilterQueryParams(filters);
-  const sorted: EntitiesFilterQueryParams = {};
+  const sorted: EntitiesFilterQueryParams = { ...params };
 
   for (const key of entitiesFilterQueryParamConfig.list) {
     sorted[key] = params[key] && [...params[key]].sort();
@@ -102,8 +114,9 @@ export const entitiesLinkFromUrl = (
 
   const { search } = decodeQueryParams(searchParams, dataTableQueryParamConfig);
 
-  const values = (key: keyof EntitiesFilterQueryParams): string[] =>
-    params[key]?.filter(Boolean) ?? [];
+  const values = (
+    key: (typeof entitiesFilterQueryParamConfig.list)[number]
+  ): string[] => params[key]?.filter(Boolean) ?? [];
 
   const floors = values("floor");
   const areas = values("area");
@@ -113,16 +126,29 @@ export const entitiesLinkFromUrl = (
     search: search ?? "",
     filters: {
       "ha-filter-states": values("status"),
-      "ha-filter-floor-areas":
-        floors.length || areas.length ? { floors, areas } : undefined,
-      "ha-filter-devices": values("device"),
-      "ha-filter-device-classes": values("device_class"),
+      "ha-filter-floor-areas": floorAreasFilterFromParams(
+        floors,
+        areas,
+        params.no_area
+      ),
+      "ha-filter-devices": listFilterFromParams(
+        values("device"),
+        params.no_device
+      ),
+      "ha-filter-device-classes": listFilterFromParams(
+        values("device_class"),
+        params.no_device_class
+      ),
       "ha-filter-integrations": values("domain"),
       "ha-filter-domains": values("entity_domain"),
-      "ha-filter-labels": values("label"),
-      "ha-filter-voice-assistants": assistants.length
-        ? assistants
-        : values("voice_assistant"),
+      "ha-filter-labels": listFilterFromParams(
+        values("label"),
+        params.no_label
+      ),
+      "ha-filter-voice-assistants": listFilterFromParams(
+        assistants.length ? assistants : values("voice_assistant"),
+        params.no_assistants
+      ),
       config_entry: values("config_entry"),
       sub_entry: values("sub_entry"),
     },

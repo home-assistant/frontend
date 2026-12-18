@@ -1,6 +1,7 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -11,9 +12,10 @@ import "../../../../components/ha-card";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import { cloudLogin } from "../../../../data/cloud";
+import { apiContext } from "../../../../data/context";
 import { loginHaCloud } from "../../../../data/onboarding";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 import {
   showAlertDialog,
   showPromptDialog,
@@ -22,8 +24,6 @@ import { showCloudAlreadyConnectedDialog } from "../dialog-cloud-already-connect
 
 @customElement("cloud-login")
 export class CloudLogin extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean, attribute: "check-connection" })
   public checkConnection = false;
 
@@ -43,6 +43,9 @@ export class CloudLogin extends LitElement {
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
 
   @state() private _error?: string;
 
@@ -213,9 +216,8 @@ export class CloudLogin extends LitElement {
     }
 
     try {
-      if (this.hass) {
-        await cloudLogin({
-          hass: this.hass,
+      if (this._api?.callApi) {
+        await cloudLogin(this._api.callApi, {
           email,
           ...(code ? { code } : { password }),
           check_connection: checkConnection,

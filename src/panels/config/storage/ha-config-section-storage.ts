@@ -7,11 +7,14 @@ import {
   mdiPlayBox,
   mdiReload,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
 import { navigate } from "../../../common/navigate";
 import { blankBeforePercent } from "../../../common/translations/blank_before_percent";
 import "../../../components/ha-alert";
@@ -26,12 +29,19 @@ import "../../../components/ha-svg-icon";
 import "../../../components/item/ha-list-item-base";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
 import type { HassioHostInfo, HostDisksUsage } from "../../../data/hassio/host";
 import {
   fetchHassioHostInfo,
   fetchHostDisksUsage,
 } from "../../../data/hassio/host";
+import type { RecorderDatabaseUsage } from "../../../data/recorder";
+import { fetchRecorderDatabaseUsage } from "../../../data/recorder";
 import type {
   SupervisorMount,
   SupervisorMounts,
@@ -47,19 +57,33 @@ import {
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../layouts/panel-ready";
-import type { HomeAssistant, Route } from "../../../types";
+import type { Route } from "../../../types";
 import { bytesToString } from "../../../util/bytes-to-string";
 import { showMoveDatadiskDialog } from "./show-dialog-move-datadisk";
 import { showMountViewDialog } from "./show-dialog-view-mount";
 import "./storage-breakdown-chart";
+import "./storage-database-card";
 
 @customElement("ha-config-section-storage")
 class HaConfigSectionStorage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _error?: { code: string; message: string };
 
@@ -76,16 +100,41 @@ class HaConfigSectionStorage extends LitElement {
   // Guards against a slow response from a previous reload landing in a newer one.
   private _mountUsageGeneration = 0;
 
+  // Undefined until loaded, null when no recent report exists.
+  @state() private _databaseUsage?: RecorderDatabaseUsage | null;
+
+  @state() private _databaseLoading = false;
+
+  @state() private _databaseAnalyzing = false;
+
+  @state() private _databaseError?: string;
+
+  private _databaseRequested = false;
+
   protected async firstUpdated(
     changedProps: PropertyValues<this>
   ): Promise<void> {
     super.firstUpdated(changedProps);
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (this._hassConfig && isComponentLoaded(this._hassConfig, "hassio")) {
       await this._load();
     } else {
       this._mountsInfo = null;
     }
     await panelIsReady(this);
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    // Recorder can finish loading after the page mounted during startup
+    if (
+      changedProps.has("_hassConfig") &&
+      !this._databaseRequested &&
+      this._hassConfig &&
+      isComponentLoaded(this._hassConfig, "recorder")
+    ) {
+      this._databaseRequested = true;
+      this._loadDatabaseUsage();
+    }
   }
 
   protected render(): TemplateResult | typeof nothing {
@@ -100,12 +149,13 @@ class HaConfigSectionStorage extends LitElement {
       ].includes(mount.type)
     );
     const isHAOS = this._hostInfo?.features.includes("haos");
+    const hasRecorder =
+      !!this._hassConfig && isComponentLoaded(this._hassConfig, "recorder");
     return html`
       <hass-subpage
         back-path="/config/system"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.storage.caption")}
+        .header=${this._i18n.localize("ui.panel.config.storage.caption")}
       >
         <div class="content">
           ${
@@ -122,13 +172,12 @@ class HaConfigSectionStorage extends LitElement {
               ? html`
                   <ha-card
                     outlined
-                    .header=${this.hass.localize(
+                    .header=${this._i18n.localize(
                       "ui.panel.config.storage.disk_metrics"
                     )}
                   >
                     <div class="card-content">
                       <storage-breakdown-chart
-                        .hass=${this.hass}
                         .hostInfo=${this._hostInfo}
                         .storageInfo=${this._storageInfo}
                       ></storage-breakdown-chart>
@@ -141,7 +190,7 @@ class HaConfigSectionStorage extends LitElement {
                               appearance="plain"
                               @click=${this._moveDatadisk}
                             >
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.storage.datadisk.title"
                               )}
                             </ha-button>
@@ -152,101 +201,125 @@ class HaConfigSectionStorage extends LitElement {
                 `
               : ""
           }
-
-          <ha-card
-            outlined
-            .header=${this.hass.localize(
-              "ui.panel.config.storage.network_mounts.title"
-            )}
-          >
-            ${
-              this._mountsInfo === null
-                ? html`<ha-alert
-                    class="mounts-not-supported"
-                    alert-type="warning"
-                    .title=${this.hass.localize(
-                      "ui.panel.config.storage.network_mounts.not_supported.title"
-                    )}
-                  >
-                    ${
-                      isHAOS
-                        ? html`${this.hass.localize(
-                              "ui.panel.config.storage.network_mounts.not_supported.os",
-                              { version: "10.2" }
-                            )}
-                            <ha-button
-                              appearance="plain"
-                              slot="action"
-                              @click=${this._navigateToUpdates}
-                            >
-                              ${this.hass.localize(
-                                "ui.panel.config.storage.network_mounts.not_supported.navigate_to_updates"
-                              )}
-                            </ha-button>`
-                        : this.hass.localize(
-                            "ui.panel.config.storage.network_mounts.not_supported.supervised"
-                          )
-                    }
-                  </ha-alert>`
-                : validMounts?.length
-                  ? html`<ha-list-base
-                      aria-label=${this.hass.localize(
-                        "ui.panel.config.storage.network_mounts.title"
-                      )}
-                    >
-                      ${validMounts.map((mount) =>
-                        mount.state === SupervisorMountState.ACTIVE
-                          ? html`<ha-list-item-button
-                              .mount=${mount}
-                              @click=${this._changeMount}
-                            >
-                              ${this._renderMountContent(mount)}
-                              <ha-icon-next slot="end"></ha-icon-next>
-                            </ha-list-item-button>`
-                          : html`<ha-list-item-base>
-                              ${this._renderMountContent(mount)}
-                              <div slot="end" class="mount-actions">
-                                <ha-icon-button
-                                  .mount=${mount}
-                                  .label=${this.hass.localize(
-                                    "ui.panel.config.storage.network_mounts.reload"
-                                  )}
-                                  @click=${this._reloadMount}
-                                  .path=${mdiReload}
-                                ></ha-icon-button>
-                                <ha-icon-button
-                                  .mount=${mount}
-                                  .label=${this.hass.localize("ui.common.edit")}
-                                  @click=${this._changeMount}
-                                  .path=${mdiPencil}
-                                ></ha-icon-button>
-                              </div>
-                            </ha-list-item-base>`
-                      )}
-                    </ha-list-base>`
-                  : html`<div class="no-mounts">
-                      <ha-svg-icon .path=${mdiNas}></ha-svg-icon>
-                      <p>
-                        ${this.hass.localize(
-                          "ui.panel.config.storage.network_mounts.no_mounts"
-                        )}
-                      </p>
-                    </div>`
-            }
-            ${
-              this._mountsInfo !== null
-                ? html`<div class="card-actions">
-                    <ha-button appearance="plain" @click=${this._addMount}>
-                      ${this.hass.localize(
-                        "ui.panel.config.storage.network_mounts.add_title"
-                      )}
-                    </ha-button>
-                  </div>`
-                : nothing
-            }
-          </ha-card>
+          ${
+            this._hassConfig && isComponentLoaded(this._hassConfig, "hassio")
+              ? this._renderMounts(validMounts, isHAOS)
+              : nothing
+          }
+          ${
+            hasRecorder
+              ? html`<storage-database-card
+                  .narrow=${this.narrow}
+                  .usage=${this._databaseUsage}
+                  .loading=${this._databaseLoading}
+                  .analyzing=${this._databaseAnalyzing}
+                  .error=${this._databaseError}
+                  @database-analyze=${this._analyzeDatabase}
+                ></storage-database-card>`
+              : nothing
+          }
         </div>
       </hass-subpage>
+    `;
+  }
+
+  private _renderMounts(
+    validMounts: SupervisorMount[] | undefined,
+    isHAOS: boolean | undefined
+  ) {
+    return html`
+      <ha-card
+        outlined
+        .header=${this._i18n.localize(
+          "ui.panel.config.storage.network_mounts.title"
+        )}
+      >
+        ${
+          this._mountsInfo === null
+            ? html`<ha-alert
+                class="mounts-not-supported"
+                alert-type="warning"
+                .title=${this._i18n.localize(
+                  "ui.panel.config.storage.network_mounts.not_supported.title"
+                )}
+              >
+                ${
+                  isHAOS
+                    ? html`${this._i18n.localize(
+                          "ui.panel.config.storage.network_mounts.not_supported.os",
+                          { version: "10.2" }
+                        )}
+                        <ha-button
+                          appearance="plain"
+                          slot="action"
+                          @click=${this._navigateToUpdates}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.storage.network_mounts.not_supported.navigate_to_updates"
+                          )}
+                        </ha-button>`
+                    : this._i18n.localize(
+                        "ui.panel.config.storage.network_mounts.not_supported.supervised"
+                      )
+                }
+              </ha-alert>`
+            : validMounts?.length
+              ? html`<ha-list-base
+                  aria-label=${this._i18n.localize(
+                    "ui.panel.config.storage.network_mounts.title"
+                  )}
+                >
+                  ${validMounts.map((mount) =>
+                    mount.state === SupervisorMountState.ACTIVE
+                      ? html`<ha-list-item-button
+                          .mount=${mount}
+                          @click=${this._changeMount}
+                        >
+                          ${this._renderMountContent(mount)}
+                          <ha-icon-next slot="end"></ha-icon-next>
+                        </ha-list-item-button>`
+                      : html`<ha-list-item-base>
+                          ${this._renderMountContent(mount)}
+                          <div slot="end" class="mount-actions">
+                            <ha-icon-button
+                              .mount=${mount}
+                              .label=${this._i18n.localize(
+                                "ui.panel.config.storage.network_mounts.reload"
+                              )}
+                              @click=${this._reloadMount}
+                              .path=${mdiReload}
+                            ></ha-icon-button>
+                            <ha-icon-button
+                              .mount=${mount}
+                              .label=${this._i18n.localize("ui.common.edit")}
+                              @click=${this._changeMount}
+                              .path=${mdiPencil}
+                            ></ha-icon-button>
+                          </div>
+                        </ha-list-item-base>`
+                  )}
+                </ha-list-base>`
+              : html`<div class="no-mounts">
+                  <ha-svg-icon .path=${mdiNas}></ha-svg-icon>
+                  <p>
+                    ${this._i18n.localize(
+                      "ui.panel.config.storage.network_mounts.no_mounts"
+                    )}
+                  </p>
+                </div>`
+        }
+        ${
+          this._mountsInfo !== null
+            ? html`<div class="card-actions">
+                <ha-button appearance="plain" @click=${this._addMount}>
+                  ${this._i18n.localize(
+                    "ui.panel.config.storage.network_mounts.add_title"
+                  )}
+                </ha-button>
+              </div>`
+            : nothing
+        }
+      </ha-card>
     `;
   }
 
@@ -269,11 +342,11 @@ class HaConfigSectionStorage extends LitElement {
 
     return html`
       <ha-segmented-bar
-        .heading=${this.hass.localize("ui.panel.config.storage.lifetime")}
-        .description=${this.hass.localize(
+        .heading=${this._i18n.localize("ui.panel.config.storage.lifetime")}
+        .description=${this._i18n.localize(
           "ui.panel.config.storage.lifetime_description",
           {
-            lifetime: `${diskLifeTime}${blankBeforePercent(this.hass.locale)}%`,
+            lifetime: `${diskLifeTime}${blankBeforePercent(this._i18n.locale)}%`,
           }
         )}
         .segments=${segments}
@@ -283,10 +356,12 @@ class HaConfigSectionStorage extends LitElement {
         <ha-tooltip slot="extra">
           <ha-icon-button
             .path=${mdiInformationOutline}
+            .label=${this._i18n.localize("ui.common.more_info")}
+            hide-title
             class="help-button"
           ></ha-icon-button>
           <p class="metric-description" slot="content">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.storage.lifetime_used_description"
             )}
           </p>
@@ -345,7 +420,7 @@ class HaConfigSectionStorage extends LitElement {
         .value=${percent}
       ></ha-bar>
       <span>
-        ${this.hass.localize("ui.panel.config.storage.detailed_description", {
+        ${this._i18n.localize("ui.panel.config.storage.detailed_description", {
           used: bytesToString(usage.used_bytes),
           total: bytesToString(usage.total_bytes),
         })}
@@ -356,7 +431,7 @@ class HaConfigSectionStorage extends LitElement {
   private async _load() {
     this._loadStorageInfo();
     try {
-      this._hostInfo = await fetchHassioHostInfo(this.hass);
+      this._hostInfo = await fetchHassioHostInfo(this._api.callWS);
     } catch (err: any) {
       this._error = err.message || err;
     }
@@ -369,10 +444,56 @@ class HaConfigSectionStorage extends LitElement {
 
   private async _loadStorageInfo() {
     try {
-      this._storageInfo = await fetchHostDisksUsage(this.hass, "default", 3);
+      this._storageInfo = await fetchHostDisksUsage(
+        this._api.callWS,
+        "default",
+        3
+      );
     } catch (err: any) {
       this._error = err.message || err;
       this._storageInfo = null;
+    }
+  }
+
+  private async _loadDatabaseUsage(): Promise<void> {
+    this._databaseLoading = true;
+    this._databaseError = undefined;
+    try {
+      this._databaseUsage = await fetchRecorderDatabaseUsage(this._api.callWS);
+    } catch (err: any) {
+      this._databaseError = this._databaseErrorMessage(err);
+    } finally {
+      this._databaseLoading = false;
+    }
+  }
+
+  private async _analyzeDatabase(): Promise<void> {
+    this._databaseAnalyzing = true;
+    this._databaseError = undefined;
+    try {
+      this._databaseUsage = await fetchRecorderDatabaseUsage(
+        this._api.callWS,
+        true
+      );
+    } catch (err: any) {
+      this._databaseError = this._databaseErrorMessage(err);
+    } finally {
+      this._databaseAnalyzing = false;
+    }
+  }
+
+  private _databaseErrorMessage(err: any): string {
+    switch (err.code) {
+      case "recorder_not_ready":
+        return this._i18n.localize(
+          "ui.panel.config.storage.database.errors.recorder_not_ready"
+        );
+      case "migration_in_progress":
+        return this._i18n.localize(
+          "ui.panel.config.storage.database.errors.migration_in_progress"
+        );
+      default:
+        return err.message || err.code || String(err);
     }
   }
 
@@ -390,10 +511,10 @@ class HaConfigSectionStorage extends LitElement {
     ev.stopPropagation();
     const mount: SupervisorMount = (ev.currentTarget as any).mount;
     try {
-      await reloadSupervisorMount(this.hass, mount);
+      await reloadSupervisorMount(this._api.callWS, mount);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.storage.network_mounts.errors.reload",
           { mount: mount.name }
         ),
@@ -420,7 +541,7 @@ class HaConfigSectionStorage extends LitElement {
 
   private async _reloadMounts(): Promise<void> {
     try {
-      this._mountsInfo = await fetchSupervisorMounts(this.hass.callWS);
+      this._mountsInfo = await fetchSupervisorMounts(this._api.callWS);
     } catch (err: any) {
       this._error = err.message || err;
       this._mountsInfo = null;
@@ -437,7 +558,7 @@ class HaConfigSectionStorage extends LitElement {
     this._mountsInfo?.mounts
       .filter((mount) => mount.state === SupervisorMountState.ACTIVE)
       .forEach((mount) => {
-        fetchHostDisksUsage(this.hass, mount.name).then(
+        fetchHostDisksUsage(this._api.callWS, mount.name).then(
           (usage) => this._setMountUsage(generation, mount.name, usage),
           () => this._setMountUsage(generation, mount.name, null)
         );

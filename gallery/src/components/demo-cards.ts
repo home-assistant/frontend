@@ -1,6 +1,8 @@
+import type { PropertyValues } from "lit";
 import { html, css, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import "../../../src/components/ha-switch";
+import { handleAction } from "../../../src/panels/lovelace/common/handle-action";
 import type { HomeAssistant } from "../../../src/types";
 import "./demo-card";
 import type { DemoCardConfig } from "./demo-card";
@@ -13,6 +15,16 @@ class DemoCards extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() private _showConfig = false;
+
+  protected firstUpdated(changedProps: PropertyValues<this>) {
+    super.firstUpdated(changedProps);
+    // Handles card actions like the app's action mixin
+    this.addEventListener("hass-action", (ev) => {
+      ev.stopPropagation();
+      const node = (ev.composedPath()[0] as HTMLElement | undefined) ?? this;
+      handleAction(node, this.hass, ev.detail.config, ev.detail.action);
+    });
+  }
 
   render() {
     return html`

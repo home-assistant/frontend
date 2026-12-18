@@ -1,8 +1,11 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import type { HomeAssistant } from "../../types";
 import { ensureArray } from "../array/ensure-array";
 import { computeDomain } from "./compute_domain";
 import { getEntityContext } from "./context/get_entity_context";
+import type { EntityStatesLookup } from "./entity_state_lookup";
+import { entityStateIds, getEntityState } from "./entity_state_lookup";
+import { getEntityIds } from "./get_entity_ids";
 
 type EntityCategory = "none" | "config" | "diagnostic";
 
@@ -22,8 +25,8 @@ export type EntityFilterFunc = (entityId: string) => boolean;
 
 export type EntityFilterSources = Pick<
   HomeAssistant,
-  "states" | "entities" | "devices" | "areas" | "floors"
->;
+  "entities" | "devices" | "areas" | "floors"
+> & { states: EntityStatesLookup };
 
 const normalizeFilterArray = <T>(
   value: T | null | T[] | (T | null)[] | undefined
@@ -38,7 +41,7 @@ const normalizeFilterArray = <T>(
 };
 
 export const generateEntityFilter = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
@@ -66,7 +69,7 @@ export const generateEntityFilter = (
     : undefined;
 
   return (entityId: string) => {
-    const stateObj = states[entityId] as HassEntity | undefined;
+    const stateObj = getEntityState(states, entityId);
     if (!stateObj) {
       return false;
     }
@@ -163,9 +166,21 @@ export const findEntities = (
   return results;
 };
 
+export const excludeEntities = (
+  entityIds: string[],
+  excludedEntityIds?: string[]
+): string[] => {
+  if (!excludedEntityIds?.length) {
+    return entityIds;
+  }
+  const excluded = new Set(excludedEntityIds);
+  return entityIds.filter((entityId) => !excluded.has(entityId));
+};
+
 export const findFilteredEntities = (
   sources: EntityFilterSources,
-  filters: EntityFilter[]
+  filters: EntityFilter[],
+  excludedEntityIds?: string[]
 ): string[] => {
   const filterFuncs = filters.map((filter) =>
     generateEntityFilter(
@@ -177,5 +192,71 @@ export const findFilteredEntities = (
       filter
     )
   );
-  return findEntities(Object.keys(sources.states), filterFuncs);
+  return excludeEntities(
+    findEntities([...entityStateIds(sources.states)], filterFuncs),
+    excludedEntityIds
+  );
+};
+
+export type EntityFinder = (
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  floors: HomeAssistant["floors"]
+) => string[];
+
+/**
+ * Finds the same entities as `findFilteredEntities`, for repeated calls.
+ * Of a state, the filters only read its device class, so everything else is
+ * matched again only when the entity ids or the registries change.
+ */
+export const createEntityFinder = (filters: EntityFilter[]): EntityFinder => {
+  const registryFilters = filters.map(
+    ({ device_class: _deviceClass, ...filter }) => filter
+  );
+  const deviceClasses = filters.map((filter) =>
+    filter.device_class ? new Set(ensureArray(filter.device_class)) : undefined
+  );
+  let candidatesKey: unknown[] = [];
+  let candidates: string[][] = [];
+
+  return memoizeOne<EntityFinder>(
+    (states, entities, devices, areas, floors) => {
+      const entityIds = getEntityIds(states);
+      const key = [entityIds, entities, devices, areas, floors];
+      if (key.some((value, i) => value !== candidatesKey[i])) {
+        candidatesKey = key;
+        candidates = registryFilters.map((filter) =>
+          entityIds.filter(
+            generateEntityFilter(
+              states,
+              entities,
+              devices,
+              areas,
+              floors,
+              filter
+            )
+          )
+        );
+      }
+
+      const seen = new Set<string>();
+      const results: string[] = [];
+      candidates.forEach((candidateIds, i) => {
+        const classes = deviceClasses[i];
+        for (const entityId of candidateIds) {
+          if (
+            !seen.has(entityId) &&
+            (!classes ||
+              classes.has(states[entityId].attributes.device_class || "none"))
+          ) {
+            seen.add(entityId);
+            results.push(entityId);
+          }
+        }
+      });
+      return results;
+    }
+  );
 };

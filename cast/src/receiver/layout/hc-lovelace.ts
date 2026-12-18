@@ -53,9 +53,8 @@ class HcLovelace extends LitElement {
     const background = viewConfig.background || this.lovelaceConfig.background;
 
     return html`
-      <hui-view-container .hass=${this.hass} .theme=${viewConfig.theme}>
-        <hui-view-background .hass=${this.hass} .background=${background}>
-        </hui-view-background>
+      <hui-view-container .theme=${viewConfig.theme}>
+        <hui-view-background .background=${background}> </hui-view-background>
         <hui-view
           .hass=${this.hass}
           .lovelace=${lovelace}
@@ -73,7 +72,8 @@ class HcLovelace extends LitElement {
 
       if (index !== undefined) {
         const title = getPanelTitleFromUrlPath(
-          this.hass,
+          this.hass.localize,
+          this.hass.panels,
           this.urlPath || "lovelace"
         );
 

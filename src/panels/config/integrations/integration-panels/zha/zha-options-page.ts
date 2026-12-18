@@ -1,16 +1,21 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-select";
-import "../../../../../components/ha-switch";
-import type { HaSwitch } from "../../../../../components/ha-switch";
 import "../../../../../components/input/ha-input";
 import type { HaInput } from "../../../../../components/input/ha-input";
 import "../../../../../components/item/ha-list-item-base";
+import "../../../../../components/item/ha-list-item-switch";
+import type { HaListItemSwitch } from "../../../../../components/item/ha-list-item-switch";
 import "../../../../../components/list/ha-list-base";
+import { apiContext } from "../../../../../data/context";
 import type { ZHAConfiguration } from "../../../../../data/zha";
 import {
   fetchZHAConfiguration,
@@ -18,16 +23,14 @@ import {
 } from "../../../../../data/zha";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 
 const PREDEFINED_TIMEOUTS = [1800, 3600, 7200, 21600, 43200, 86400];
-type ZHASwitchChangeEvent = HASSDomCurrentTargetEvent<HaSwitch>;
+type ZHASwitchChangeEvent = HASSDomCurrentTargetEvent<HaListItemSwitch>;
 type ZHAInputChangeEvent = HASSDomCurrentTargetEvent<HaInput>;
 
 @customElement("zha-options-page")
 class ZHAOptionsPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -40,15 +43,18 @@ class ZHAOptionsPage extends LitElement {
 
   @state() private _customBattery = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this._fetchConfiguration();
-    }
+    this._fetchConfiguration();
   }
 
   private async _fetchConfiguration(): Promise<void> {
-    this._configuration = await fetchZHAConfiguration(this.hass!);
+    this._configuration = await fetchZHAConfiguration(this._api.callWS);
     const mainsValue = this._configuration.data.zha_options
       ?.consider_unavailable_mains as number | undefined;
     const batteryValue = this._configuration.data.zha_options
@@ -60,7 +66,7 @@ class ZHAOptionsPage extends LitElement {
   }
 
   private _getUnavailableTimeoutOptions(defaultSeconds: number) {
-    const defaultLabel = ` (${this.hass.localize("ui.panel.config.zha.configuration_page.timeout_default")})`;
+    const defaultLabel = ` (${this._localize("ui.panel.config.zha.configuration_page.timeout_default")})`;
     const options: { value: string; seconds: number; key: string }[] = [
       { value: "1800", seconds: 1800, key: "timeout_30_min" },
       { value: "3600", seconds: 3600, key: "timeout_1_hour" },
@@ -72,14 +78,14 @@ class ZHAOptionsPage extends LitElement {
     return [
       ...options.map((opt) => ({
         value: opt.value,
-        label: this.hass.localize(
+        label: this._localize(
           `ui.panel.config.zha.configuration_page.${opt.key}`,
           { default: opt.seconds === defaultSeconds ? defaultLabel : "" }
         ),
       })),
       {
         value: "custom",
-        label: this.hass.localize(
+        label: this._localize(
           "ui.panel.config.zha.configuration_page.timeout_custom"
         ),
       },
@@ -103,9 +109,8 @@ class ZHAOptionsPage extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.zha.configuration_page.options_title"
         )}
         back-path="/config/zha/dashboard"
@@ -116,34 +121,34 @@ class ZHAOptionsPage extends LitElement {
               this._configuration
                 ? html`
                     <ha-list-base>
-                      <ha-list-item-base>
+                      <ha-list-item-switch
+                        wrap-headline
+                        wrap-supporting-text
+                        .checked=${
+                          (this._configuration.data.zha_options
+                            ?.enable_identify_on_join as boolean) ?? true
+                        }
+                        @change=${this._enableIdentifyOnJoinChanged}
+                      >
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.enable_identify_on_join_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.enable_identify_on_join_description"
                           )}</span
                         >
-                        <ha-switch
-                          slot="end"
-                          .checked=${
-                            (this._configuration.data.zha_options
-                              ?.enable_identify_on_join as boolean) ?? true
-                          }
-                          @change=${this._enableIdentifyOnJoinChanged}
-                        ></ha-switch>
-                      </ha-list-item-base>
-                      <ha-list-item-base>
+                      </ha-list-item-switch>
+                      <ha-list-item-base wrap-headline wrap-supporting-text>
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.default_light_transition_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.default_light_transition_description"
                           )}</span
                         >
@@ -161,74 +166,74 @@ class ZHAOptionsPage extends LitElement {
                           <span slot="end">s</span>
                         </ha-input>
                       </ha-list-item-base>
-                      <ha-list-item-base>
+                      <ha-list-item-switch
+                        wrap-headline
+                        wrap-supporting-text
+                        .checked=${
+                          (this._configuration.data.zha_options
+                            ?.enhanced_light_transition as boolean) ?? false
+                        }
+                        @change=${this._enhancedLightTransitionChanged}
+                      >
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.enhanced_light_transition_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.enhanced_light_transition_description"
                           )}</span
                         >
-                        <ha-switch
-                          slot="end"
-                          .checked=${
-                            (this._configuration.data.zha_options
-                              ?.enhanced_light_transition as boolean) ?? false
-                          }
-                          @change=${this._enhancedLightTransitionChanged}
-                        ></ha-switch>
-                      </ha-list-item-base>
-                      <ha-list-item-base>
+                      </ha-list-item-switch>
+                      <ha-list-item-switch
+                        wrap-headline
+                        wrap-supporting-text
+                        .checked=${
+                          (this._configuration.data.zha_options
+                            ?.light_transitioning_flag as boolean) ?? true
+                        }
+                        @change=${this._lightTransitioningFlagChanged}
+                      >
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.light_transitioning_flag_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.light_transitioning_flag_description"
                           )}</span
                         >
-                        <ha-switch
-                          slot="end"
-                          .checked=${
-                            (this._configuration.data.zha_options
-                              ?.light_transitioning_flag as boolean) ?? true
-                          }
-                          @change=${this._lightTransitioningFlagChanged}
-                        ></ha-switch>
-                      </ha-list-item-base>
-                      <ha-list-item-base>
+                      </ha-list-item-switch>
+                      <ha-list-item-switch
+                        wrap-headline
+                        wrap-supporting-text
+                        .checked=${
+                          (this._configuration.data.zha_options
+                            ?.group_members_assume_state as boolean) ?? true
+                        }
+                        @change=${this._groupMembersAssumeStateChanged}
+                      >
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.group_members_assume_state_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.group_members_assume_state_description"
                           )}</span
                         >
-                        <ha-switch
-                          slot="end"
-                          .checked=${
-                            (this._configuration.data.zha_options
-                              ?.group_members_assume_state as boolean) ?? true
-                          }
-                          @change=${this._groupMembersAssumeStateChanged}
-                        ></ha-switch>
-                      </ha-list-item-base>
-                      <ha-list-item-base>
+                      </ha-list-item-switch>
+                      <ha-list-item-base wrap-headline wrap-supporting-text>
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.consider_unavailable_mains_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.consider_unavailable_mains_description"
                           )}</span
                         >
@@ -265,14 +270,14 @@ class ZHAOptionsPage extends LitElement {
                             `
                           : nothing
                       }
-                      <ha-list-item-base>
+                      <ha-list-item-base wrap-headline wrap-supporting-text>
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.consider_unavailable_battery_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.consider_unavailable_battery_description"
                           )}</span
                         >
@@ -309,26 +314,26 @@ class ZHAOptionsPage extends LitElement {
                             `
                           : nothing
                       }
-                      <ha-list-item-base>
+                      <ha-list-item-switch
+                        wrap-headline
+                        wrap-supporting-text
+                        .checked=${
+                          (this._configuration.data.zha_options
+                            ?.enable_mains_startup_polling as boolean) ?? true
+                        }
+                        @change=${this._enableMainsStartupPollingChanged}
+                      >
                         <span slot="headline"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.enable_mains_startup_polling_label"
                           )}</span
                         >
                         <span slot="supporting-text"
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.zha.configuration_page.enable_mains_startup_polling_description"
                           )}</span
                         >
-                        <ha-switch
-                          slot="end"
-                          .checked=${
-                            (this._configuration.data.zha_options
-                              ?.enable_mains_startup_polling as boolean) ?? true
-                          }
-                          @change=${this._enableMainsStartupPollingChanged}
-                        ></ha-switch>
-                      </ha-list-item-base>
+                      </ha-list-item-switch>
                     </ha-list-base>
                     <div class="card-actions">
                       <ha-progress-button
@@ -336,7 +341,7 @@ class ZHAOptionsPage extends LitElement {
                         variant="brand"
                         @click=${this._updateConfiguration}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.zha.configuration_page.update_button"
                         )}
                       </ha-progress-button>
@@ -441,7 +446,7 @@ class ZHAOptionsPage extends LitElement {
     };
     button.progress = true;
     try {
-      await updateZHAConfiguration(this.hass!, this._configuration!.data);
+      await updateZHAConfiguration(this._api.callWS, this._configuration!.data);
       button.actionSuccess();
     } catch (_err: any) {
       button.actionError();

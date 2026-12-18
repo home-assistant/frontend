@@ -23,9 +23,11 @@
 
 ## Screenshots
 <!--
-  If your PR includes visual changes, please add screenshots or a short video
-  showing the before and after. This helps reviewers understand the impact of
-  your changes.
+  If your PR changes anything users can see, add screenshots or a short video.
+  Show the before and after when it changes something that exists, or just the
+  after for something new. This includes layout, styles, text, error messages
+  and interactions such as focus, tooltips or animations. This helps reviewers
+  understand the impact of your changes.
   Note: Remove this section if this PR has no visual changes.
 -->
 

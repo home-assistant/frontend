@@ -20,7 +20,6 @@ import {
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { getShadowRootHost } from "../../common/dom/get-shadow-root-host";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
@@ -43,7 +42,8 @@ import type {
 import {
   browseMediaPlayer,
   BROWSER_PLAYER,
-  MediaClassBrowserSettings,
+  getMediaClassBrowserSetting,
+  getMediaItemIcon,
   searchMediaPlayer,
 } from "../../data/media-player";
 import {
@@ -58,10 +58,7 @@ import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { panelIsReady } from "../../layouts/panel-ready";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 import { getWsErrorMessage } from "../../util/ws-error";
 import "../entity/ha-entity-picker";
@@ -77,7 +74,6 @@ import "../ha-svg-icon";
 import "../ha-tooltip";
 import "../input/ha-input-search";
 import type { HaInputSearch } from "../input/ha-input-search";
-import { HaListItemButton } from "../item/ha-list-item-button";
 import "../list/ha-list-virtualized";
 import type {
   HaListVirtualized,
@@ -88,6 +84,7 @@ import type { ManualMediaPickedEvent } from "./ha-browse-media-manual";
 import "./ha-browse-media-tts";
 import type { TtsMediaPickedEvent } from "./ha-browse-media-tts";
 import "./ha-media-browser-thumbnail";
+import "./ha-media-player-browse-list-item";
 
 declare global {
   interface HASSDomEvents {
@@ -120,105 +117,6 @@ type MediaBrowseListRow =
       count: number;
     });
 
-@customElement("ha-media-player-browse-list-item")
-export class HaMediaPlayerBrowseListItem extends HaListItemButton {
-  @property() public thumbnail?: string;
-
-  // The "not shown" row is plain text, not a button
-  protected override _renderBase(inner: TemplateResult): TemplateResult {
-    if (!this.interactive) {
-      return html`<div part="base" class="base" id="item">${inner}</div>`;
-    }
-    return super._renderBase(inner);
-  }
-
-  // Always reserve the graphic, so titles line up across rows
-  protected override _renderStart(): TemplateResult {
-    return html`<div part="start" class="start">
-      <div class="graphic">
-        ${
-          this.thumbnail
-            ? html`<ha-media-browser-thumbnail
-                .url=${this.thumbnail}
-              ></ha-media-browser-thumbnail>`
-            : nothing
-        }
-        <slot name="start"></slot>
-      </div>
-    </div>`;
-  }
-
-  static styles: CSSResultGroup = [
-    HaListItemButton.styles,
-    css`
-      :host {
-        direction: var(--direction);
-        --ha-row-item-padding-block: 0;
-        --ha-row-item-min-height: 48px;
-      }
-
-      :host(.show-images) {
-        --ha-row-item-padding-block: var(--ha-space-1);
-        --ha-row-item-min-height: 64px;
-      }
-
-      :host(.not-shown) {
-        font-style: italic;
-        color: var(--secondary-text-color);
-        cursor: default;
-      }
-
-      ::slotted(ha-svg-icon) {
-        color: var(--secondary-text-color);
-      }
-
-      .graphic {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 40px;
-        height: 40px;
-        border-radius: var(--ha-border-radius-sm);
-        overflow: hidden;
-      }
-
-      :host(.show-images) .graphic {
-        width: 56px;
-        height: 56px;
-      }
-
-      ha-media-browser-thumbnail {
-        position: absolute;
-        inset: 0;
-      }
-
-      ::slotted(.play) {
-        position: absolute;
-        inset: 0;
-        margin: auto;
-        width: 40px;
-        height: 40px;
-        opacity: 0;
-        transition: all 0.5s;
-        background-color: rgba(var(--rgb-card-background-color), 0.5);
-        border-radius: var(--ha-border-radius-circle);
-        --ha-icon-button-size: 40px;
-      }
-
-      :host(:hover) ::slotted(.play) {
-        opacity: 1;
-        color: var(--primary-text-color);
-      }
-
-      ::slotted(.play.show) {
-        opacity: 1;
-        background-color: transparent;
-      }
-    `,
-  ];
-}
-
 /** Folders with at least this many items get a filter field when their source cannot search. */
 const FILTER_MIN_CHILDREN = 10;
 
@@ -247,6 +145,14 @@ export class HaMediaPlayerBrowse extends LitElement {
   public preferredLayout: MediaPlayerLayoutType = "auto";
 
   @property({ type: Boolean }) public dialog = false;
+
+  /**
+   * Whether the surface holding the browser is done animating in. Defaults to
+   * true so direct embedders render immediately; dialogs set it once their
+   * show animation finishes so the virtualizer never measures through the
+   * opening animation's scale.
+   */
+  @property({ type: Boolean }) public shown = true;
 
   @property({ attribute: false }) public navigateIds: MediaPlayerItemId[] = [];
 
@@ -287,9 +193,10 @@ export class HaMediaPlayerBrowse extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
@@ -337,20 +244,31 @@ export class HaMediaPlayerBrowse extends LitElement {
   }
 
   public async refresh() {
-    const currentId = this.navigateIds[this.navigateIds.length - 1];
+    const { entityId, navigateIds } = this;
+    const currentId = navigateIds[navigateIds.length - 1];
+    const isCurrent = () =>
+      this.isConnected &&
+      this.navigateIds === navigateIds &&
+      this.entityId === entityId;
     try {
-      this._currentItem = await this._fetchData(
-        this.entityId,
+      const item = await this._fetchData(
+        entityId,
         currentId.media_content_id,
         currentId.media_content_type
       );
+      if (!isCurrent()) {
+        return;
+      }
+      this._currentItem = item;
       // Update the parent with latest item.
       fireEvent(this, "media-browsed", {
-        ids: this.navigateIds,
-        current: this._currentItem,
+        ids: navigateIds,
+        current: item,
       });
     } catch (err) {
-      this._setError(err);
+      if (isCurrent()) {
+        this._setError(err);
+      }
     }
   }
 
@@ -521,14 +439,18 @@ export class HaMediaPlayerBrowse extends LitElement {
 
     this._observeListScroll();
 
-    if (changedProps.has("_scrolled") || changedProps.has("_currentItem")) {
+    if (
+      changedProps.has("_scrolled") ||
+      changedProps.has("_currentItem") ||
+      changedProps.has("shown")
+    ) {
       // Re-measure across frames rather than once: the search input sizes
       // asynchronously, so a single measurement can be too small and the
       // content would clip under the header.
       this._animateHeaderHeight();
     }
 
-    if (changedProps.has("_currentItem")) {
+    if (changedProps.has("_currentItem") || changedProps.has("shown")) {
       // This fixes a race condition for resizing of the cards using the grid layout
       if (this._observed) {
         return;
@@ -600,10 +522,9 @@ export class HaMediaPlayerBrowse extends LitElement {
       });
     }
 
-    // Search and filter are available on non-root pages, aside from the
+    // Search and filter are available on all pages, aside from the
     // manual-entry and TTS pseudo-sources.
     const allowsSearchOrFilter =
-      this.navigateIds.length > 1 &&
       !isManualMediaSourceContentId(currentItem.media_content_id) &&
       !isTTSMediaSource(currentItem.media_content_id);
     const showSearch = allowsSearchOrFilter && currentItem.can_search;
@@ -631,9 +552,9 @@ export class HaMediaPlayerBrowse extends LitElement {
           )
         : [];
 
-    const childrenMediaClass = currentItem.children_media_class
-      ? MediaClassBrowserSettings[currentItem.children_media_class]
-      : MediaClassBrowserSettings.directory;
+    const childrenMediaClass = getMediaClassBrowserSetting(
+      currentItem.children_media_class
+    );
 
     const canPickCurrent =
       currentItem?.can_play ||
@@ -770,7 +691,7 @@ export class HaMediaPlayerBrowse extends LitElement {
             @touchmove=${this._scroll}
           >
             ${
-              this._searching
+              this._searching || !this.shown
                 ? html`
                     <div class="container">
                       <ha-spinner></ha-spinner>
@@ -1138,14 +1059,7 @@ export class HaMediaPlayerBrowse extends LitElement {
                     <div class="icon-holder image">
                       <ha-svg-icon
                         class=${child.iconPath ? "icon" : "folder"}
-                        .path=${
-                          child.iconPath ||
-                          MediaClassBrowserSettings[
-                            child.media_class === "directory"
-                              ? child.children_media_class || child.media_class
-                              : child.media_class
-                          ].icon
-                        }
+                        .path=${child.iconPath || getMediaItemIcon(child)}
                       ></ha-svg-icon>
                     </div>
                   `
@@ -1181,8 +1095,9 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   private _renderListItem = (row: HaListVirtualizedItem): TemplateResult => {
     const listRow = row as MediaBrowseListRow;
-    const mediaClass =
-      MediaClassBrowserSettings[this._currentItem!.media_class];
+    const mediaClass = getMediaClassBrowserSetting(
+      this._currentItem!.media_class
+    );
     const showImages = mediaClass.show_list_images === true;
 
     if (listRow.type === "not-shown") {
@@ -1226,13 +1141,7 @@ export class HaMediaPlayerBrowse extends LitElement {
               ? nothing
               : html`<ha-svg-icon
                   slot="start"
-                  .path=${
-                    MediaClassBrowserSettings[
-                      child.media_class === "directory"
-                        ? child.children_media_class || child.media_class
-                        : child.media_class
-                    ].icon
-                  }
+                  .path=${getMediaItemIcon(child)}
                 ></ha-svg-icon>`
         }
         <span slot="headline" class="title">${child.title}</span>
@@ -1945,6 +1854,5 @@ export class HaMediaPlayerBrowse extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     "ha-media-player-browse": HaMediaPlayerBrowse;
-    "ha-media-player-browse-list-item": HaMediaPlayerBrowseListItem;
   }
 }

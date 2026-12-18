@@ -45,13 +45,13 @@ export const showConnectGitHubFlow = async (
 
   // The dialog leaves continued flows running, but nobody else uses this one.
   if (!flowFinished) {
-    deleteConfigFlow(api, flowId).catch(() => undefined);
+    deleteConfigFlow(api.callApi, flowId).catch(() => undefined);
     return false;
   }
 
   // A finished flow can also be an abort, so ask the backend.
   try {
-    return (await fetchMarketplaceInfo(api)).github_connected;
+    return (await fetchMarketplaceInfo(api.callWS)).github_connected;
   } catch {
     return false;
   }

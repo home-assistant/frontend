@@ -33,23 +33,23 @@ export interface NetworkUrls {
   cloud: string | null;
 }
 
-export const getNetworkConfig = (hass: HomeAssistant) =>
-  hass.callWS<NetworkConfig>({
+export const getNetworkConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<NetworkConfig>({
     type: "network",
   });
 
 export const setNetworkConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configured_adapters: string[]
 ) =>
-  hass.callWS<{ configured_adapters: string[] }>({
+  callWS<{ configured_adapters: string[] }>({
     type: "network/configure",
     config: {
       configured_adapters: configured_adapters,
     },
   });
 
-export const getNetworkUrls = (hass: HomeAssistant) =>
-  hass.callWS<NetworkUrls>({
+export const getNetworkUrls = (callWS: HomeAssistant["callWS"]) =>
+  callWS<NetworkUrls>({
     type: "network/url",
   });

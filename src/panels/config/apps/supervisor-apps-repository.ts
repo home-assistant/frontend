@@ -7,15 +7,17 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
 import "../../../components/ha-card";
+import { internationalizationContext } from "../../../data/context";
 import type { HassioAddonRepository } from "../../../data/hassio/addon";
 import type { StoreAddon } from "../../../data/supervisor/store";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantInternationalization } from "../../../types";
 import "./components/supervisor-apps-card-content";
 import type { AppTag } from "./components/supervisor-apps-card-content";
 import { filterAndSort } from "./components/supervisor-apps-filter";
@@ -23,7 +25,9 @@ import { supervisorAppsStyle } from "./resources/supervisor-apps-style";
 
 @customElement("supervisor-apps-repository")
 export class SupervisorAppsRepositoryEl extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @property({ attribute: false }) public repo!: HassioAddonRepository;
 
@@ -31,24 +35,30 @@ export class SupervisorAppsRepositoryEl extends LitElement {
 
   @property() public filter!: string;
 
-  private _getAddons = memoizeOne((addons: StoreAddon[], filter?: string) => {
-    if (filter) {
-      return filterAndSort(addons, filter);
+  private _getAddons = memoizeOne(
+    (addons: StoreAddon[], language: string, filter?: string) => {
+      if (filter) {
+        return filterAndSort(addons, filter);
+      }
+      return addons.sort((a, b) =>
+        caseInsensitiveStringCompare(a.name, b.name, language)
+      );
     }
-    return addons.sort((a, b) =>
-      caseInsensitiveStringCompare(a.name, b.name, this.hass.locale.language)
-    );
-  });
+  );
 
   protected render(): TemplateResult {
     const repo = this.repo;
-    const addons = this._getAddons(this.addons, this.filter);
+    const addons = this._getAddons(
+      this.addons,
+      this._i18n.locale.language,
+      this.filter
+    );
 
     if (this.filter && addons.length < 1) {
       return html`
         <div class="content">
           <p class="description">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.apps.store.no_results_found",
               {
                 repository: repo.name,
@@ -78,7 +88,6 @@ export class SupervisorAppsRepositoryEl extends LitElement {
                   })}
                 >
                   <supervisor-apps-card-content
-                    .hass=${this.hass}
                     .title=${addon.name}
                     .stage=${addon.stage}
                     .description=${addon.description}
@@ -93,17 +102,17 @@ export class SupervisorAppsRepositoryEl extends LitElement {
                     .iconTitle=${
                       addon.installed
                         ? addon.update_available
-                          ? this.hass.localize(
+                          ? this._i18n.localize(
                               "ui.panel.config.apps.state.update_available"
                             )
-                          : this.hass.localize(
+                          : this._i18n.localize(
                               "ui.panel.config.apps.state.installed"
                             )
                         : addon.available
-                          ? this.hass.localize(
+                          ? this._i18n.localize(
                               "ui.panel.config.apps.state.not_installed"
                             )
-                          : this.hass.localize(
+                          : this._i18n.localize(
                               "ui.panel.config.apps.state.not_available"
                             )
                     }
@@ -147,7 +156,7 @@ export class SupervisorAppsRepositoryEl extends LitElement {
 
     if (addon.installed && addon.update_available) {
       labels.push({
-        label: this.hass.localize(
+        label: this._i18n.localize(
           `ui.panel.config.apps.state.update_available`
         ),
         variant: "brand",
@@ -156,7 +165,7 @@ export class SupervisorAppsRepositoryEl extends LitElement {
     }
     if (addon.stage !== "stable") {
       labels.push({
-        label: this.hass.localize(
+        label: this._i18n.localize(
           `ui.panel.config.apps.dashboard.capability.stages.${addon.stage}`
         ),
         variant: addon.stage === "experimental" ? "warning" : "danger",

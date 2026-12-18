@@ -36,6 +36,8 @@ export class LazyContextProvider<
 
   private _subscribing = false;
 
+  private _attempt = 0;
+
   private _connection?: Connection;
 
   private _unsubscribe?: UnsubscribeFunc;
@@ -47,6 +49,10 @@ export class LazyContextProvider<
 
   /** Timer handle for the idle teardown grace period. */
   private _teardownTimer?: ReturnType<typeof setTimeout>;
+
+  private _wrappedCallbacks = new WeakSet<
+    (value: T, unsubscribe?: () => void) => void
+  >();
 
   private _pendingCallbacks: {
     callback: (value: T, unsubscribe?: () => void) => void;
@@ -157,7 +163,12 @@ export class LazyContextProvider<
 
     // Data is loaded — wrap subscribing callbacks to track count,
     // then let the inner ContextProvider handle the request.
-    if (contextEvent.subscribe) {
+    // Lit re-dispatches our own wrapped callbacks when a nested provider
+    // appears. Wrapping them again would make Lit's re-parenting loop forever.
+    if (
+      contextEvent.subscribe &&
+      !this._wrappedCallbacks.has(contextEvent.callback)
+    ) {
       // A new subscriber arrived — cancel any pending teardown.
       this._clearTeardownTimer();
 
@@ -184,7 +195,7 @@ export class LazyContextProvider<
     let cachedDisposer: (() => void) | undefined;
     let cachedWrappedDisposer: (() => void) | undefined;
 
-    return (value: T, disposer?: () => void) => {
+    const wrapped = (value: T, disposer?: () => void) => {
       if (!tracked && disposer) {
         // First call with a disposer — this consumer is now subscribed.
         tracked = true;
@@ -210,6 +221,8 @@ export class LazyContextProvider<
 
       originalCallback(value, cachedWrappedDisposer);
     };
+    this._wrappedCallbacks.add(wrapped);
+    return wrapped;
   }
 
   /**
@@ -243,9 +256,9 @@ export class LazyContextProvider<
     }
     this._loaded = false;
     this._subscribing = false;
-    // Clear the inner provider's value so stale data isn't served.
-    // The inner provider also holds subscriptions in its map; clearing
-    // them is not needed since all consumers have already unsubscribed.
+    // Clear the inner provider's value so stale data isn't served or kept in
+    // memory. All consumers have already unsubscribed, so nobody is notified.
+    this._provider.setValue(undefined as ContextType<C>);
   }
 
   private _startSubscription(): void {
@@ -253,23 +266,38 @@ export class LazyContextProvider<
       return;
     }
     this._subscribing = true;
+    const attempt = ++this._attempt;
 
-    const result = this._subscribeFn(this._connection, (value: T) => {
-      this._loaded = true;
-      this._subscribing = false;
+    const onError = (err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error(err);
+      if (attempt === this._attempt) {
+        this._subscribing = false;
+      }
+    };
 
-      // Set the value on the real provider — this updates all existing subscribers
-      this._provider.setValue(value as ContextType<C>);
+    let result: UnsubscribeFunc | Promise<UnsubscribeFunc>;
+    try {
+      result = this._subscribeFn(this._connection, (value: T) => {
+        this._loaded = true;
+        this._subscribing = false;
 
-      // Flush any pending callbacks that were buffered before data loaded
-      this._flushPendingCallbacks();
-    });
+        // Set the value on the real provider — this updates all existing subscribers
+        this._provider.setValue(value as ContextType<C>);
+
+        // Flush any pending callbacks that were buffered before data loaded
+        this._flushPendingCallbacks();
+      });
+    } catch (err) {
+      onError(err);
+      return;
+    }
 
     // Handle async unsubscribe (Promise<UnsubscribeFunc>)
     if (result instanceof Promise) {
       result.then((unsub) => {
         this._unsubscribe = unsub;
-      });
+      }, onError);
     } else {
       this._unsubscribe = result;
     }
@@ -283,8 +311,12 @@ export class LazyContextProvider<
     const pending = [...this._pendingCallbacks];
     this._pendingCallbacks = [];
 
-    // Re-add each pending callback to the provider now that it has data
+    // Re-add each pending callback to the provider now that it has data,
+    // skipping consumers that disconnected while waiting.
     for (const { callback, consumerHost, subscribe } of pending) {
+      if (!consumerHost.isConnected) {
+        continue;
+      }
       (
         this._provider as unknown as {
           addCallback: (
@@ -294,6 +326,10 @@ export class LazyContextProvider<
           ) => void;
         }
       ).addCallback(callback, consumerHost, subscribe);
+    }
+
+    if (this._subscriberCount === 0) {
+      this._scheduleTeardown();
     }
   }
 }

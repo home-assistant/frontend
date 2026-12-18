@@ -259,7 +259,7 @@ export class DialogDataTableSettings extends LitElement {
     } else {
       const newOrder = this._columnOrder.filter((col) => col !== column);
 
-      // Array.findLastIndex when supported or core-js polyfill
+      // The tsconfig lib is ES2021, which has no Array.findLastIndex types
       const findLastIndex = (
         arr: any[],
         fn: (item: any, index: number, arr: any[]) => boolean

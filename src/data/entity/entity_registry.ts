@@ -1,11 +1,15 @@
-import type { Connection } from "home-assistant-js-websocket";
+import type { Connection, HassEntityStates } from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
 import memoizeOne from "memoize-one";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import { debounce } from "../../common/util/debounce";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+} from "../../types";
 import type { LightColor } from "../light";
 import type { NextNamePart, RegistryEntry } from "../registry";
 import type { Segment } from "../vacuum";
@@ -255,50 +259,51 @@ export const findBatteryChargingEntity = <T extends { entity_id: string }>(
   });
 
 export const computeEntityRegistryName = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
   entry: EntityRegistryEntry
 ): string | null => {
-  const state = hass.states[entry.entity_id];
+  const state = states[entry.entity_id];
   if (state) {
-    return hass.formatEntityName(state);
+    return formatEntityName(state);
   }
   return entry.name || entry.original_name || entry.entity_id;
 };
 
 export const getExtendedEntityRegistryEntry = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ): Promise<ExtEntityRegistryEntry> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/get",
     entity_id: entityId,
   });
 
 export const getExtendedEntityRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityIds: string[]
 ): Promise<Record<string, ExtEntityRegistryEntry | null>> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/get_entries",
     entity_ids: entityIds,
   });
 
 export const updateEntityRegistryEntry = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistantApi["callWS"],
   entityId: string,
   updates: Partial<EntityRegistryEntryUpdateParams>
 ): Promise<UpdateEntityRegistryEntryResult> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/update",
     entity_id: entityId,
     ...updates,
   });
 
 export const removeEntityRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/remove",
     entity_id: entityId,
   });
@@ -382,13 +387,20 @@ export const getEntityPlatformLookup = (
   return entityLookup;
 };
 
+export interface AutomaticEntityIdOverrides {
+  name?: string | null;
+  area_id?: string | null;
+}
+
 export const getAutomaticEntityIds = (
-  hass: HomeAssistant,
-  entity_ids: string[]
+  callWS: HomeAssistantApi["callWS"],
+  entity_ids: string[],
+  overrides?: Record<string, AutomaticEntityIdOverrides>
 ) =>
-  hass.callWS<Record<string, string | null>>({
+  callWS<Record<string, string | null>>({
     type: "config/entity_registry/get_automatic_entity_ids",
     entity_ids,
+    ...(overrides && { overrides }),
   });
 
 /**
@@ -396,22 +408,22 @@ export const getAutomaticEntityIds = (
  * the area. Returns the entity ID of each entity after the change.
  */
 export const updateEntitiesArea = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   entityIds: string[],
   areaId: string
 ): Promise<Record<string, string>> => {
   await Promise.all(
     entityIds.map((entityId) =>
-      updateEntityRegistryEntry(hass, entityId, { area_id: areaId })
+      updateEntityRegistryEntry(callWS, entityId, { area_id: areaId })
     )
   );
-  const newEntityIds = await getAutomaticEntityIds(hass, entityIds);
+  const newEntityIds = await getAutomaticEntityIds(callWS, entityIds);
   const result: Record<string, string> = {};
   for (const entityId of entityIds) {
     const newEntityId = newEntityIds[entityId];
     if (newEntityId) {
       // eslint-disable-next-line no-await-in-loop
-      await updateEntityRegistryEntry(hass, entityId, {
+      await updateEntityRegistryEntry(callWS, entityId, {
         new_entity_id: newEntityId,
       });
     }

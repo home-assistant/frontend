@@ -1,17 +1,18 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, queryAll } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import type { ConfigPath } from "../../../common/util/config-path";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LovelaceViewSidebarConfig } from "../../../data/lovelace/config/view";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import type { HomeAssistant } from "../../../types";
 import "../sections/hui-section";
+import type { HuiSection } from "../sections/hui-section";
 import {
   renderSectionContainer,
   sectionContainerStyles,
 } from "../sections/section-container";
-import type { LovelacePath } from "../editor/lovelace-path";
 import type { Lovelace } from "../types";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 
@@ -21,25 +22,44 @@ export const DEFAULT_VIEW_SIDEBAR_LAYOUT = "start";
 export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebarConfig>(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._sections?.forEach((section) => {
+      section.hass = hass;
+    });
+    this._updateVisibility();
+  }
+
+  @queryAll("hui-section") private _sections?: NodeListOf<HuiSection>;
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
+  @property({ attribute: false }) public editMode = false;
+
+  @property({ attribute: false }) public isStrategy = false;
+
   @property({ attribute: false }) public config?: LovelaceViewSidebarConfig;
 
-  @property({ attribute: false }) public path!: LovelacePath;
+  @property({ attribute: false }) public path!: ConfigPath;
 
   private _visible = true;
 
   protected updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
-    if (changedProperties.has("hass") || changedProperties.has("config")) {
+    if (changedProperties.has("config")) {
       this._updateVisibility();
     }
   }
 
   protected _updateVisibility(conditionsMet?: boolean) {
-    if (!this.hass || !this.config) return;
+    if (!this._hass || !this.config) return;
 
     const visible = conditionsMet ?? this._conditionsVisible();
 
@@ -62,7 +82,8 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
     if (!this.lovelace) return nothing;
 
     // Use preview mode instead of setting lovelace to avoid the sections to be
-    // editable as it is not yet supported
+    // editable as it is not yet supported. A strategy view's sections get it,
+    // for the edit controls its strategy declares.
     return html`
       <div class="container">
         ${repeat(
@@ -73,12 +94,14 @@ export class HuiViewSidebar extends ConditionalListenerMixin<LovelaceViewSidebar
             const sectionElement = html`
               <hui-section
                 .config=${section}
-                .hass=${this.hass}
-                .preview=${this.lovelace.editMode}
+                .hass=${this._hass}
+                .lovelace=${this.isStrategy ? this.lovelace : undefined}
+                .insideStrategy=${this.isStrategy}
+                .preview=${this.editMode}
                 .path=${sectionPath}
               ></hui-section>
             `;
-            return renderSectionContainer(this.hass, section, sectionElement);
+            return renderSectionContainer(section, sectionElement);
           }
         )}
       </div>

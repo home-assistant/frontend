@@ -1,8 +1,9 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/entity/ha-entities-picker";
-import type { HomeAssistant } from "../../../../../types";
 import type { LovelaceStrategyEditor } from "../../types";
 import type { HomeDashboardStrategyConfig } from "../home-dashboard-strategy";
 
@@ -11,7 +12,7 @@ export class HuiHomeDashboardStrategyEditor
   extends LitElement
   implements LovelaceStrategyEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   private _config?: HomeDashboardStrategyConfig;
@@ -21,17 +22,17 @@ export class HuiHomeDashboardStrategyEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     return html`
       <ha-entities-picker
         .value=${this._config.favorite_entities || []}
-        label=${this.hass.localize(
+        label=${this._localize(
           "ui.panel.lovelace.editor.strategy.home.favorite_entities"
         )}
-        placeholder=${this.hass.localize(
+        placeholder=${this._localize(
           "ui.panel.lovelace.editor.strategy.home.add_favorite_entity"
         )}
         reorder
@@ -43,7 +44,7 @@ export class HuiHomeDashboardStrategyEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

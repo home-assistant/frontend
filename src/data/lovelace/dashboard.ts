@@ -40,34 +40,34 @@ export interface LovelaceDashboardSuggestions {
 }
 
 export const fetchDashboards = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<LovelaceDashboard[]> =>
-  hass.callWS({
+  callWS({
     type: "lovelace/dashboards/list",
   });
 
 export const createDashboard = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   values: LovelaceDashboardCreateParams
 ) =>
-  hass.callWS<LovelaceDashboard>({
+  callWS<LovelaceDashboard>({
     type: "lovelace/dashboards/create",
     ...values,
   });
 
 export const updateDashboard = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   id: string,
   updates: Partial<LovelaceDashboardMutableParams>
 ) =>
-  hass.callWS<LovelaceDashboard>({
+  callWS<LovelaceDashboard>({
     type: "lovelace/dashboards/update",
     dashboard_id: id,
     ...updates,
   });
 
-export const deleteDashboard = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteDashboard = (callWS: HomeAssistant["callWS"], id: string) =>
+  callWS({
     type: "lovelace/dashboards/delete",
     dashboard_id: id,
   });

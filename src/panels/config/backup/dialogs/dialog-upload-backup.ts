@@ -1,8 +1,11 @@
 import { mdiFolderUpload } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import {
   fireEvent,
   type HASSDomEvent,
@@ -21,10 +24,11 @@ import {
   uploadBackup,
   type BackupUploadFileFormData,
 } from "../../../../data/backup";
+import { apiContext, configContext } from "../../../../data/context";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import { showAlertDialog } from "../../../lovelace/custom-card-helpers";
 import type { UploadBackupDialogParams } from "./show-dialog-upload-backup";
 
@@ -33,7 +37,13 @@ export class DialogUploadBackup
   extends DirtyStateProviderMixin<BackupUploadFileFormData>()(LitElement)
   implements HassDialog<UploadBackupDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _params?: UploadBackupDialogParams;
 
@@ -76,7 +86,7 @@ export class DialogUploadBackup
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.backup.dialogs.upload.title"
         )}
         .preventScrimClose=${this.isDirtyState || this._uploading}
@@ -91,10 +101,10 @@ export class DialogUploadBackup
           .uploading=${this._uploading}
           .icon=${mdiFolderUpload}
           .accept=${SUPPORTED_UPLOAD_FORMAT}
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.config.backup.dialogs.upload.input_label"
           )}
-          .supports=${this.hass.localize(
+          .supports=${this._localize(
             "ui.panel.config.backup.dialogs.upload.supports_tar"
           )}
           @file-picked=${this._filePicked}
@@ -107,16 +117,14 @@ export class DialogUploadBackup
             @click=${this.closeDialog}
             .disabled=${this._uploading}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._upload}
             .disabled=${!this.isDirtyState || this._uploading}
           >
-            ${this.hass.localize(
-              "ui.panel.config.backup.dialogs.upload.action"
-            )}
+            ${this._localize("ui.panel.config.backup.dialogs.upload.action")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -144,24 +152,24 @@ export class DialogUploadBackup
     const { file } = this._formData!;
     if (!file || !isSupportedBackupFile(file)) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.backup.dialogs.upload.unsupported.title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.backup.dialogs.upload.unsupported.text"
         ),
-        confirmText: this.hass.localize("ui.common.ok"),
+        confirmText: this._localize("ui.common.ok"),
       });
       return;
     }
 
-    const agentIds = isComponentLoaded(this.hass.config, "hassio")
+    const agentIds = isComponentLoaded(this._hassConfig.config, "hassio")
       ? [HASSIO_LOCAL_AGENT]
       : [CORE_LOCAL_AGENT];
 
     this._uploading = true;
     try {
-      await uploadBackup(this.hass, file, agentIds);
+      await uploadBackup(this._api.fetchWithAuth, file, agentIds);
       this._params!.submit?.();
       this._markDirtyStateClean();
       this.closeDialog();

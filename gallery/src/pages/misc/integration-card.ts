@@ -287,7 +287,6 @@ export class DemoIntegrationCard extends LitElement {
         </div>
 
         <ha-ignored-config-entry-card
-          .hass=${this.hass}
           .entry=${createConfigEntry("Ignored Entry")}
           .manifest=${createManifest(this.isCustomIntegration, this.isCloud)}
         ></ha-ignored-config-entry-card>
@@ -295,7 +294,6 @@ export class DemoIntegrationCard extends LitElement {
         ${configFlows.map(
           (flow) => html`
             <ha-config-flow-card
-              .hass=${this.hass}
               .flow=${flow}
               .manifest=${createManifest(
                 this.isCustomIntegration,
