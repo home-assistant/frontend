@@ -23,7 +23,9 @@ function editorSaveFabVisibleFrom(el: HTMLElement): boolean {
   ) {
     return isDirtyStateElement(el) && Boolean(el.isDirtyState);
   }
-  const holder = closestWithProperty(el, "dirty", false);
+  // The manual editors show toasts themselves, so check the element first:
+  // closestWithProperty() only looks at its ancestors.
+  const holder = "dirty" in el ? el : closestWithProperty(el, "dirty", false);
   return isDirtyStateElement(holder) && Boolean(holder.dirty);
 }
 

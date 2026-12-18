@@ -340,13 +340,15 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
       ) as Action[];
     }
 
-    this.showPastedToastWithUndo();
-
     fireEvent(this, "value-changed", {
       value: {
         ...workingCopy,
       },
     });
+
+    // After value-changed, so the editor is dirty and the toast is raised
+    // above the save button that appears with it.
+    this.showPastedToastWithUndo();
   }
 
   protected showPastedToastWithUndo() {
