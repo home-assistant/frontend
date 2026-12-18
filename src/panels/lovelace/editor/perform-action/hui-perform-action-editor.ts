@@ -137,12 +137,13 @@ export class HuiPerformActionEditor extends LitElement {
     `;
   }
 
-  private _add() {
+  private async _add() {
     const paste = getPastePerformAction(
       getStorage("sessionStorage").getValue<AutomationClipboard>(
         "automationClipboard"
       )
     );
+    await this._i18n.loadFragmentTranslation("config");
     showAddAutomationElementDialog(this, {
       type: "action",
       servicesOnly: true,
