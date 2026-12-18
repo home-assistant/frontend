@@ -458,15 +458,6 @@ const createRspackConfig = ({
     resolve: {
       extensions: [".ts", ".js", ".json"],
       alias: {
-        // @formatjs/bigdecimal uses BigInt, which browsers below the [legacy]
-        // floor lack when they continue past the unsupported browser page.
-        // Without it the NumberFormat and PluralRules polyfills break.
-        ...(!latestBuild && {
-          "@formatjs/bigdecimal$": path.join(
-            paths.root_dir,
-            "src/resources/polyfills/bigdecimal.ts"
-          ),
-        }),
         ...componentsSourceAliases,
         // elkjs isn't installed (see pnpm-workspace.yaml), so Mermaid's ELK
         // layout chunk gets an empty module
