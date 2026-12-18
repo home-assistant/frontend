@@ -66,9 +66,12 @@ export class KeyedSubscription<K, T> {
       }
       return;
     }
-    const unsubscribe = this._options.subscribe(this._host, key, (value) =>
-      this._set(value)
-    );
+    const unsubscribe = this._options.subscribe(this._host, key, (value) => {
+      // Values of a subscription that a newer key or a disconnect replaced
+      if (generation === this._generation) {
+        this._set(value);
+      }
+    });
     // The first value can disconnect the host or change the key before
     // subscribe returns
     if (generation === this._generation) {
