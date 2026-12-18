@@ -21,9 +21,6 @@ export const integrationGroupActions = <T extends DataTableRowData>(
   const groupDomains = new Map<string, Set<string>>();
   for (const row of rows) {
     const group = row[column];
-    if (typeof group !== "string") {
-      continue;
-    }
     let domains = groupDomains.get(group);
     if (!domains) {
       domains = new Set();

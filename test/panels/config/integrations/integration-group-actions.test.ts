@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { integrationGroupActions } from "../../../../src/panels/config/integrations/integration-group-actions";
 
 interface Row {
-  integration: unknown;
+  integration: string;
   domains: string[];
 }
 
@@ -22,9 +22,6 @@ const rows: Row[] = [
   // Rows of no integration
   { integration: "No integration", domains: [] },
   { integration: "No integration", domains: [] },
-  // Rows without a group name are ignored
-  { integration: undefined, domains: ["ignored"] },
-  { integration: 5, domains: ["ignored"] },
 ];
 
 describe("integrationGroupActions", () => {
@@ -64,7 +61,5 @@ describe("integrationGroupActions", () => {
     expect(render("Hue, Sonos")).toBe(nothing);
     expect(render("Shared title")).toBe(nothing);
     expect(render("Unknown")).toBe(nothing);
-    expect(render("undefined")).toBe(nothing);
-    expect(render("5")).toBe(nothing);
   });
 });

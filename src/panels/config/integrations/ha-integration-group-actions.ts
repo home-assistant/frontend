@@ -13,7 +13,6 @@ import "../../../components/ha-svg-icon";
 export class HaIntegrationGroupActions extends LitElement {
   @property() public domain?: string;
 
-  // The group's name, the integration's title
   @property() public name?: string;
 
   @state()
