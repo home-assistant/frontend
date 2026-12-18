@@ -328,12 +328,6 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
-    if (changedProps.has("_connection")) {
-      return true;
-    }
-    if (!this._ui || !this._config || !this._i18n) {
-      return false;
-    }
     if (
       changedProps.has("expanded") ||
       changedProps.has("narrow") ||
@@ -345,9 +339,13 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
       changedProps.has("_hiddenPanels") ||
       changedProps.has("_panelOrder") ||
       changedProps.has("_contentScrolled") ||
-      changedProps.has("_contentScrollable")
+      changedProps.has("_contentScrollable") ||
+      changedProps.has("_connection")
     ) {
       return true;
+    }
+    if (!this._ui || !this._config || !this._i18n) {
+      return false;
     }
     const oldUi = changedProps.get("_ui") as typeof this._ui;
     const oldConfig = changedProps.get("_config") as typeof this._config;
@@ -395,6 +393,7 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
         typeof this._connection | undefined;
       const connection = this._connection;
       if (
+        this.isConnected &&
         connection &&
         (connection.connection !== oldConnection?.connection ||
           (oldConnection?.connected === false && connection.connected))
