@@ -71,7 +71,6 @@ import {
   fetchHassioLogs,
   fetchHassioLogsFollow,
   fetchHassioLogsFollowSkip,
-  fetchHassioLogsLegacy,
   getHassioLogDownloadUrl,
 } from "../../../data/hassio/supervisor";
 import { domainToName } from "../../../data/integration";
@@ -156,8 +155,6 @@ class ErrorLogCard extends LitElement {
   // Responses of an earlier load are ignored once the log source changes
   private _loadId = 0;
 
-  @state() private _streamSupported = true;
-
   @state() private _loadingState: "loading" | "empty" | "loaded" = "loading";
 
   @state() private _loadingPrevState?: "loading" | "end" | "loaded";
@@ -194,13 +191,11 @@ class ErrorLogCard extends LitElement {
 
     const streaming = integrationLog
       ? this._integrationLive
-      : this._streamSupported &&
-        this.provider &&
+      : this.provider &&
         isComponentLoaded(this._config.config, "hassio") &&
         this._loadingState !== "loading";
 
-    const hasBoots =
-      !integrationLog && this._streamSupported && Array.isArray(this._boots);
+    const hasBoots = !integrationLog && Array.isArray(this._boots);
 
     const localize = this._localize;
     const logFileDownloadUnavailableReason =
@@ -564,7 +559,7 @@ class ErrorLogCard extends LitElement {
       return;
     }
 
-    if (this._streamSupported && this.provider) {
+    if (isComponentLoaded(this._config.config, "hassio") && this.provider) {
       showDownloadLogsDialog(this, {
         header: this.header,
         provider: this.provider,
@@ -619,9 +614,7 @@ class ErrorLogCard extends LitElement {
     }
 
     const streamLogs =
-      this._streamSupported &&
-      isComponentLoaded(this._config.config, "hassio") &&
-      this.provider;
+      isComponentLoaded(this._config.config, "hassio") && this.provider;
 
     try {
       if (this._logStreamAborter) {
@@ -743,15 +736,8 @@ class ErrorLogCard extends LitElement {
           }
         }
       } else {
-        // fallback to old method
-        this._streamSupported = false;
-        let logs = "";
-
-        if (isComponentLoaded(this._config.config, "hassio") && this.provider) {
-          logs = await fetchHassioLogsLegacy(this._api, this.provider);
-        } else {
-          logs = await fetchErrorLog(this._api);
-        }
+        // Without Supervisor there's no log stream, so fetch the log once
+        const logs = await fetchErrorLog(this._api);
 
         if (loadId !== this._loadId) {
           return;
@@ -1020,10 +1006,7 @@ class ErrorLogCard extends LitElement {
   };
 
   private async _loadBoots() {
-    if (
-      this._streamSupported &&
-      isComponentLoaded(this._config.config, "hassio")
-    ) {
+    if (isComponentLoaded(this._config.config, "hassio")) {
       try {
         const { data } = await fetchHassioBoots(this._api);
         const boots = Object.keys(data.boots)
