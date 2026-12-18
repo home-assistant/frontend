@@ -28,8 +28,7 @@ panels that keep working across Home Assistant releases:
 - **Standard:** every component reads Home Assistant's data the same way,
   through an API the frontend team maintains together with the frontend.
 - **Stable:** when the frontend changes how it works inside, the SDK keeps
-  working. It supports the Home Assistant versions of the last six months,
-  currently 2026.6 and later.
+  working. It supports the Home Assistant versions of the last six months.
 - **Fast:** your component updates only when the data it uses changes, not on
   every change anywhere in Home Assistant.
 
