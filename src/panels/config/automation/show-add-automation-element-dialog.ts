@@ -58,7 +58,7 @@ export const getAddAutomationElementTargetFromQuery = (
 
 const loadDialog = () => import("./add-automation-element-dialog");
 
-/** Show the add automation element dialog. */
+/** Show the add automation element dialog. Outside the config panel, load the `config` fragment first. */
 export const showAddAutomationElementDialog = (
   element: HTMLElement,
   dialogParams: AddAutomationElementDialogParams

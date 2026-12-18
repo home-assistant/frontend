@@ -19,19 +19,14 @@ import type { LocalizeKeys } from "../../../common/translations/localize";
 import { constructUrlCurrentPath } from "../../../common/url/construct-url";
 import { debounce } from "../../../common/util/debounce";
 import { deepEqual } from "../../../common/util/deep-equal";
-import { nextRender } from "../../../common/util/render-status";
 import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../components/ha-adaptive-dialog";
-import "../../../components/animation/ha-fade-in";
-import "../../../components/ha-alert";
 import "../../../components/ha-bottom-sheet";
-import "../../../components/ha-button";
 import "../../../components/ha-button-toggle-group";
 import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-header";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-icon-button-prev";
 import "../../../components/ha-paste-bar";
-import "../../../components/ha-spinner";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
 import {
@@ -240,12 +235,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
   @state() private _loadItemsError = false;
 
-  @state() private _translationsLoaded = false;
-
-  @state() private _translationsError = false;
-
-  private _dialogShown = false;
-
   @storage({ key: RECENT_TARGETS_STORAGE_KEY, state: true, subscribe: false })
   private _recentTargets?: string[];
 
@@ -264,9 +253,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
   @query("ha-automation-add-groups")
   private _groupsElement?: HaAutomationAddGroups;
-
-  @query("ha-input-search")
-  private _searchElement?: HaInputSearch;
 
   private _initialized = false;
 
@@ -305,7 +291,15 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _initialize(type: AddElementType) {
     const { replacingItemKey: replacing, target } = this.params!;
     const paramTarget =
-      !replacing && target && this._isExistingTarget(target)
+      !replacing &&
+      target &&
+      isExistingTarget(
+        target,
+        this._states,
+        this._registries.devices,
+        this._registries.areas,
+        this._registries.floors
+      )
         ? target
         : undefined;
     const queryTarget =
@@ -349,9 +343,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       }
     }
 
-    this._dialogShown = false;
-    this._loadTranslations();
-
     const { connection } = this._connection;
     const { config } = this._hassConfig;
     if (type === "action") {
@@ -367,18 +358,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
     const startTarget = queryTarget ?? paramTarget;
     if (startTarget) {
-      this._selectTarget(startTarget);
+      this._selectedTarget = startTarget;
+      this._tab = "targets";
+      this._fetchTargetElements();
     }
-  }
-
-  private _isExistingTarget(target: SingleHassServiceTarget) {
-    return isExistingTarget(
-      target,
-      this._states,
-      this._registries.devices,
-      this._registries.areas,
-      this._registries.floors
-    );
   }
 
   protected restoreHistoryLevel(level: AddElementHistoryData | undefined) {
@@ -480,12 +463,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       return nothing;
     }
 
-    const title = this._translationsLoaded
-      ? this._getDialogTitle(this.params.type)
-      : this._i18n.localize("ui.common.loading");
-    const content = this._translationsLoaded
-      ? this._renderContent(this.params)
-      : this._renderLoading();
+    const title = this._getDialogTitle(this.params.type);
 
     if (this._bottomSheetMode) {
       return html`
@@ -495,7 +473,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
           @after-show=${this._handleAfterShow}
           flexcontent
         >
-          ${content}
+          ${this._renderContent(this.params)}
         </ha-bottom-sheet>
       `;
     }
@@ -508,34 +486,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
         @after-show=${this._handleAfterShow}
         flexcontent
       >
-        ${content}
+        ${this._renderContent(this.params)}
       </ha-dialog>
-    `;
-  }
-
-  private _renderLoading() {
-    const { localize } = this._i18n;
-    return html`
-      <ha-dialog-header slot="header">
-        <ha-icon-button
-          .path=${mdiClose}
-          .label=${localize("ui.common.close")}
-          @click=${this._close}
-          slot="navigationIcon"
-        ></ha-icon-button>
-      </ha-dialog-header>
-      ${
-        this._translationsError
-          ? html`<ha-alert class="loading-error" alert-type="error">
-              ${localize("ui.common.unknown_error")}
-              <ha-button slot="action" @click=${this._loadTranslations}>
-                ${localize("ui.common.retry")}
-              </ha-button>
-            </ha-alert>`
-          : html`<ha-fade-in class="loading" .delay=${500}>
-              <ha-spinner></ha-spinner>
-            </ha-fade-in>`
-      }
     `;
   }
 
@@ -1122,42 +1074,14 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
     this.closeDialog();
   }
 
-  private _loadTranslations = async () => {
-    this._translationsError = false;
-    try {
-      // Dashboards don't load the config fragment
-      await this._i18n.loadFragmentTranslation("config");
-    } catch {
-      this._translationsError = true;
-      return;
-    }
-    this._translationsLoaded = true;
-    if (this._dialogShown) {
-      // The lists only have a layout after the next frame
-      await nextRender();
-      this._showSelection();
-    }
-  };
-
   // The content renders before the dialog is shown, so the group and item
   // being replaced can only be scrolled to now.
   private _handleAfterShow() {
-    this._dialogShown = true;
-    if (this._translationsLoaded) {
-      this._showSelection();
-    }
-  }
-
-  // The dialog's autofocus may have run on the loading view, so focus too
-  private _showSelection() {
     if (this._selectedGroup) {
       this._groupsElement?.scrollToSelected();
     }
     if (this.params?.replacingItemKey) {
       this._itemsListElement?.scrollToCurrent();
-    }
-    if (!this._narrow) {
-      this._searchElement?.focus();
     }
   }
 
@@ -1199,23 +1123,10 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _handleTargetSelected(
     ev: ValueChangedEvent<SingleHassServiceTarget>
   ) {
-    this._selectTarget(ev.detail.value);
-  }
-
-  private _selectTarget(target: SingleHassServiceTarget) {
-    this._tab = "targets";
-    // The tree confirms the selected target once it has loaded, picking it
-    // again only retries a failed load
-    if (!this._selectedGroup && deepEqual(target, this._selectedTarget)) {
-      if (this._loadItemsError) {
-        this._fetchTargetElements();
-      }
-      return;
-    }
-    this.pushHistoryLevel({ target });
     this._selectedGroup = undefined;
     this._selectedCollectionIndex = undefined;
-    this._selectedTarget = target;
+    this._selectedTarget = ev.detail.value;
+    this.pushHistoryLevel({ target: this._selectedTarget });
     this._scrollToTop(this._narrow);
     this._fetchTargetElements();
   }
@@ -1249,11 +1160,14 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       return;
     }
 
+    // ha-automation-add-from-target confirms the new value with a
+    // value-changed event, which loads the target's elements
     const targetType = getTargetComboBoxItemType(item);
     this._filter = "";
-    this._selectTarget({
+    this._selectedTarget = {
       [`${targetType}_id`]: item.id.split(TARGET_SEPARATOR, 2)[1],
-    });
+    };
+    this._tab = "targets";
   }
 
   private _recentSelected(
@@ -1494,17 +1408,6 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
 
         ha-automation-add-search {
           flex: 1;
-        }
-
-        .loading-error {
-          margin: var(--ha-space-4);
-        }
-
-        .loading {
-          flex: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
         }
       `,
     ];
