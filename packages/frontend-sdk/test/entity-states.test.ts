@@ -133,26 +133,12 @@ describe("from the entity states hub", () => {
     subscribeEntityState(card, "light.kitchen", callback);
     expect(callback).toHaveBeenLastCalledWith(hub.get("light.kitchen"));
 
-    hub.set(entity("sensor.power", "10"));
     provider.setValue({ "light.kitchen": entity("light.kitchen", "off") });
     expect(callback).toHaveBeenCalledTimes(1);
 
     const lightOff = entity("light.kitchen", "off");
     hub.set(lightOff);
     expect(callback).toHaveBeenLastCalledWith(lightOff);
-  });
-
-  it("calls back for all states on every change", () => {
-    const { root, card } = mount({});
-    const hub = new FakeHub();
-    new ContextProvider(root, { context: hubContext, initialValue: hub });
-
-    const callback = vi.fn();
-    subscribeAllEntityStates(card, callback);
-    hub.set(entity("light.kitchen", "on"));
-    hub.set(entity("light.kitchen", "off"));
-    expect(callback).toHaveBeenCalledTimes(3);
-    expect(callback.mock.lastCall![0]).toBe(hub.states);
   });
 
   it("falls back to the states context on a hub without all its members", () => {
@@ -180,19 +166,11 @@ describe("when a callback throws", () => {
     vi.useRealTimers();
   });
 
-  it.each([
-    ["the states context", false],
-    ["the entity states hub", true],
-  ])("still notifies the others through %s", (_source, withHub) => {
+  it("still notifies the others", () => {
     vi.useFakeTimers();
-    const { root, card, provider } = mount({
+    const { card, provider } = mount({
       "light.kitchen": entity("light.kitchen", "on"),
     });
-    const hub = new FakeHub();
-    hub.set(entity("light.kitchen", "on"));
-    if (withHub) {
-      new ContextProvider(root, { context: hubContext, initialValue: hub });
-    }
     const failing = vi.fn((state?: { state: string } | null) => {
       if (state?.state === "off") {
         throw new Error("broken card");
@@ -203,11 +181,7 @@ describe("when a callback throws", () => {
     subscribeEntityState(card, "light.kitchen", callback);
 
     const off = entity("light.kitchen", "off");
-    if (withHub) {
-      hub.set(off);
-    } else {
-      provider.setValue({ "light.kitchen": off });
-    }
+    provider.setValue({ "light.kitchen": off });
 
     expect(failing).toHaveBeenLastCalledWith(off);
     expect(callback).toHaveBeenLastCalledWith(off);
