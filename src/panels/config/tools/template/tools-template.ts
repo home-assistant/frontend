@@ -552,6 +552,7 @@ class HaPanelDevTemplate extends LitElement {
           padding: var(--ha-space-4);
           --ha-split-panel-min: 20%;
           --ha-split-panel-max: 80%;
+          --ha-split-panel-divider-hit-area: var(--ha-space-4);
         }
 
         /* On wide viewports we slot our own handle (the orientation toggle)
