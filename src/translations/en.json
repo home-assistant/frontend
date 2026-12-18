@@ -11902,7 +11902,7 @@
                     "camera": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::camera%]"
                   },
                   "options_description": {
-                    "compact": "Shows the icon and name, like a tile",
+                    "compact": "Shows the icon and name without a picture, like a tile",
                     "icon": "Shows a large area icon above the name",
                     "picture": "Shows the area picture, or its icon when it has none",
                     "camera": "Shows a camera feed of the area, or its picture or icon when it has none"
