@@ -1,14 +1,15 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type {
   CalendarForecastCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -25,9 +26,11 @@ export class HuiCalendarForecastCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeLocalize()
+  private _localize?: LocalizeFunc;
 
   @state() private _config?: CalendarForecastCardFeatureConfig;
 
@@ -36,7 +39,7 @@ export class HuiCalendarForecastCardFeatureEditor
   }
 
   private _schema = memoizeOne(
-    (isCalendar: boolean, localize: HomeAssistant["localize"]) =>
+    (isCalendar: boolean, localize: LocalizeFunc) =>
       [
         {
           name: "hours_to_show",
@@ -76,7 +79,7 @@ export class HuiCalendarForecastCardFeatureEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._localize || !this._config) {
       return nothing;
     }
 
@@ -91,11 +94,10 @@ export class HuiCalendarForecastCardFeatureEditor
       focus: this._config.focus ?? DEFAULT_CALENDAR_FORECAST_FOCUS,
     };
 
-    const schema = this._schema(isCalendar, this.hass.localize);
+    const schema = this._schema(isCalendar, this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}
@@ -113,19 +115,19 @@ export class HuiCalendarForecastCardFeatureEditor
   ) => {
     switch (schema.name) {
       case "hours_to_show":
-        return this.hass!.localize(
+        return this._localize!(
           "ui.panel.lovelace.editor.card.generic.hours_to_show"
         );
       case "focus":
-        return this.hass!.localize(
+        return this._localize!(
           "ui.panel.lovelace.editor.features.types.calendar-forecast.focus"
         );
       case "show_all_day_events":
-        return this.hass!.localize(
+        return this._localize!(
           "ui.panel.lovelace.editor.features.types.calendar-forecast.show_all_day_events"
         );
       case "show_labels":
-        return this.hass!.localize(
+        return this._localize!(
           "ui.panel.lovelace.editor.features.types.calendar-forecast.show_labels"
         );
       default:
