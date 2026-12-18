@@ -54,7 +54,9 @@ export const subscribeEntityStatesRecord = (
       return;
     }
     initialized = true;
-    last = next;
+    // A copy, so a card that changes its record does not change what the
+    // next update is compared with
+    last = next && { ...next };
     onStates(next);
   };
   return getHub(host)

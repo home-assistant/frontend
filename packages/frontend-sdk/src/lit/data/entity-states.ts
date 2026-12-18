@@ -35,7 +35,8 @@ const stringAtPath = (
  *
  * The path is read again before every update of the host, so the first
  * property of the path must update the host when it changes, like a
- * `@state()` `_config` that `setConfig` replaces.
+ * `@state()` `_config` that `setConfig` replaces. When the ID changes, the
+ * field has the new state in `render`, but not yet in `willUpdate`.
  *
  * @example
  * @state()
@@ -101,8 +102,13 @@ export const consumeAllEntityStates = (
     key: () => true,
     subscribe: (host, _key, callback) =>
       subscribeAllEntityStates(host, (states, change) => {
+        // Only for `afterAssign`: a change can hold on to old states
         changes.set(host, change);
-        callback(states);
+        try {
+          callback(states);
+        } finally {
+          changes.delete(host);
+        }
       }),
     afterAssign: (host, name, states, previousStates) => {
       const change = changes.get(host) ?? REPLACED;

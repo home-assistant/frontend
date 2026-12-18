@@ -41,7 +41,7 @@
   "scripts": {
     "build": "rslib build",
     "dev": "rslib build --watch",
-    "prepublishOnly": "pnpm run build"
+    "prepack": "pnpm run build"
   },
   "dependencies": {
     "home-assistant-js-websocket": "^9.11.0"
