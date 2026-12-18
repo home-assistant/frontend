@@ -341,12 +341,11 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     }
 
     /** All errors, for the editors that have no rows to show them on. */
-    protected renderConfigErrorsAlert(slot?: string) {
+    protected renderConfigErrorsAlert() {
       return renderErrorsAlert(
         this.hass.localize,
         this.configErrors,
-        BLUEPRINT_PATH,
-        slot
+        BLUEPRINT_PATH
       );
     }
 

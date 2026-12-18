@@ -288,7 +288,10 @@ export abstract class HaBlueprintGenericEditor extends LitElement {
     const expanded =
       !section.collapsed ||
       anyRequired ||
-      inputs.some(([key]) => this._errorInputs.has(key));
+      // All inputs: the one that had the error may be hidden by now
+      Object.keys(section.input ?? {}).some((key) =>
+        this._errorInputs.has(key)
+      );
 
     return html`<ha-expansion-panel
       outlined

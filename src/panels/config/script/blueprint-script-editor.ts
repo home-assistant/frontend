@@ -30,7 +30,6 @@ export class HaBlueprintScriptEditor extends HaBlueprintGenericEditor {
 
   protected render() {
     return html`
-      <slot name="alerts"></slot>
       ${this.renderErrors()}
       ${
         this.config.description
