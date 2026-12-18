@@ -42,6 +42,7 @@ import {
   configContext,
   internationalizationContext,
   statesContext,
+  uiContext,
 } from "../../../data/context";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
@@ -74,7 +75,10 @@ import {
   childPanelReadyContext,
   type RegisterChildPanelReady,
 } from "../../../layouts/panel-ready";
-import { KeyboardShortcutMixin } from "../../../mixins/keyboard-shortcut-mixin";
+import {
+  KeyboardShortcutMixin,
+  renderAddShortcutTooltip,
+} from "../../../mixins/keyboard-shortcut-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import { configSections } from "../config-sections";
@@ -93,6 +97,8 @@ import {
   ignoreConfigFlow,
 } from "../../../data/config_flow";
 import { hasRejectedItems } from "../../../common/util/promise-all-settled-results";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 export interface ConfigEntryExtended extends Omit<ConfigEntry, "entry_id"> {
   entry_id?: string;
@@ -159,6 +165,12 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(LitElement) {
     string,
     ImprovDiscoveredDevice
   >();
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   private _entityRegistryEntries: EntityRegistryEntry[] = [];
@@ -844,10 +856,11 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(LitElement) {
                     : ""
           }
         </div>
-        <ha-button slot="fab" size="l" @click=${this._createFlow}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._createFlow}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.integrations.add_integration")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage>
     `;
   }

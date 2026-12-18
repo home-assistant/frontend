@@ -9,10 +9,14 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
+import type { ContextType } from "@lit/context";
 import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import {
+  consumeLocalize,
+  preserveUnchangedEntityStatesRecord,
+} from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -44,6 +48,7 @@ import {
   formattersContext,
   internationalizationContext,
   statesContext,
+  uiContext,
 } from "../../../data/context";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { getExtendedEntityRegistryEntries } from "../../../data/entity/entity_registry";
@@ -77,6 +82,7 @@ import { getAvailableAssistants } from "./expose/available-assistants";
 import { voiceAssistantTabs } from "./ha-config-voice-assistants";
 import { showExposeEntityDialog } from "./show-dialog-expose-entity";
 import { showVoiceSettingsDialog } from "./show-dialog-voice-settings";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
 
 @customElement("ha-config-voice-assistants-expose")
 export class VoiceAssistantsExpose extends LitElement {
@@ -104,6 +110,12 @@ export class VoiceAssistantsExpose extends LitElement {
   @state()
   @consume({ context: areasContext, subscribe: true })
   private _areas!: HomeAssistant["areas"];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   @consume({
@@ -664,10 +676,11 @@ export class VoiceAssistantsExpose extends LitElement {
               `
             : ""
         }
-        <ha-button slot="fab" size="l" @click=${this._addEntry}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._addEntry}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.voice_assistants.expose.add")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
     `;
   }
