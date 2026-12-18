@@ -7,7 +7,7 @@ import {
   mdiArrowExpandUp,
   mdiRestore,
 } from "@mdi/js";
-import type { CSSResultGroup, PropertyValues } from "lit";
+import type { CSSResultGroup } from "lit";
 import { css, html } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -15,11 +15,7 @@ import { consume } from "../common/decorators/consume";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { internationalizationContext } from "../data/context";
-import {
-  animateResize,
-  type HaResizeHandle,
-  type HaResizeMenuItem,
-} from "./ha-resize-handle";
+import type { HaResizeHandle, HaResizeMenuItem } from "./ha-resize-handle";
 
 const SPLIT_KEY_STEP = 1;
 const SPLIT_KEY_BIG_STEP = 10;
@@ -42,23 +38,6 @@ export class HaSplitPanel extends SplitPanel {
   private _dragStartPosition = 50;
 
   private _positionBeforeDrag = 50;
-
-  private _cancelAnim?: () => void;
-
-  private _animationTarget?: number;
-
-  public override disconnectedCallback() {
-    super.disconnectedCallback();
-    this._cancelAnimation();
-  }
-
-  // Turned off mid-animation, the position is the page's to set
-  public override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-    if (changedProperties.has("disabled") && this.disabled) {
-      this._cancelAnimation();
-    }
-  }
 
   private _menuItems = memoizeOne(
     (
@@ -206,43 +185,12 @@ export class HaSplitPanel extends SplitPanel {
     return clampPosition((fromPrimary / size) * 100);
   }
 
-  private _cancelAnimation() {
-    this._cancelAnim?.();
-    this._cancelAnim = undefined;
-    this._animationTarget = undefined;
-  }
-
-  private _animateTo(target: number) {
-    const clamped = clampPosition(target);
-    this._cancelAnimation();
-
-    const apply = (value: number) => {
-      this.position = value;
-      this.updateComplete.then(() => this._resizeHandle?.repositionMenu());
-    };
-
-    const cancel = animateResize({
-      from: this._drawnPosition(),
-      to: clamped,
-      onFrame: apply,
-      onDone: (value) => {
-        this._cancelAnim = undefined;
-        this._animationTarget = undefined;
-        apply(value);
-      },
-    });
-
-    if (cancel) {
-      this._cancelAnim = cancel;
-      this._animationTarget = clamped;
-    }
-  }
-
+  // Steps start from where the divider is drawn, as a position past a limit
+  // isn't, so clamped panels move on the first press
   private _stepBy(amount: number) {
     const dir = this.primary === "end" ? -1 : 1;
-    const base = this._animationTarget ?? this._drawnPosition();
 
-    this._animateTo(base + amount * dir);
+    this.position = clampPosition(this._drawnPosition() + amount * dir);
   }
 
   private _applySnap(pixels: number, size: number): number {
@@ -280,7 +228,6 @@ export class HaSplitPanel extends SplitPanel {
   }
 
   private _handleResizeStart() {
-    this._cancelAnimation();
     this._positionBeforeDrag = this.position;
     this._dragStartPosition = this._drawnPosition();
   }
@@ -317,7 +264,7 @@ export class HaSplitPanel extends SplitPanel {
   private _handleResizeJump(ev: HASSDomEvent<HASSDomEvents["resize-jump"]>) {
     const toStart = ev.detail.edge === "start";
 
-    this._animateTo((this.primary === "end") === toStart ? 100 : 0);
+    this.position = (this.primary === "end") === toStart ? 100 : 0;
   }
 
   private _handleResizeAction(
@@ -326,7 +273,7 @@ export class HaSplitPanel extends SplitPanel {
     const { action } = ev.detail;
 
     if (action === "reset" && this.defaultPosition !== undefined) {
-      this._animateTo(this.defaultPosition);
+      this.position = clampPosition(this.defaultPosition);
     } else if (action === "move-left" || action === "move-up") {
       this._stepBy(-SPLIT_MENU_STEP);
     } else if (action === "move-right" || action === "move-down") {
@@ -340,7 +287,7 @@ export class HaSplitPanel extends SplitPanel {
       css`
         :host {
           --divider-width: var(--ha-split-panel-divider-width, 2px);
-          --divider-hit-area: var(--ha-split-panel-divider-hit-area, 24px);
+          --divider-hit-area: var(--ha-split-panel-divider-hit-area, 12px);
           --min: var(--ha-split-panel-min, 0);
           --max: var(--ha-split-panel-max, 100%);
         }

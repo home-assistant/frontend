@@ -1201,6 +1201,7 @@ class HaPanelDevState extends LitElement {
           --ha-split-panel-min: 25%;
           /* The sidebar stays wide enough for its header's buttons */
           --ha-split-panel-max: min(85%, 100% - 320px);
+          --ha-split-panel-divider-hit-area: var(--ha-space-4);
         }
 
         ha-split-panel.closed {
