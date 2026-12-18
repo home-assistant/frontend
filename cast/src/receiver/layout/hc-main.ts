@@ -296,6 +296,9 @@ export class HcMain extends HassElement {
         this._unsubLovelace();
         this._unsubLovelace = undefined;
       }
+      // The receiver can be cast from an older Core than this frontend ships
+      // with, so it keeps a fallback for Core before 0.107, which has only the
+      // single legacy dashboard config with its resources inside it.
       const llColl = atLeastVersion(this.hass.connection.haVersion, 0, 107)
         ? getLovelaceCollection(this.hass.connection, msg.urlPath)
         : getLegacyLovelaceCollection(this.hass.connection);
