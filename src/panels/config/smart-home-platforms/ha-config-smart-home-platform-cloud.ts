@@ -1,17 +1,27 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import type { CloudStatus } from "../../../data/cloud";
-import { entitiesContext } from "../../../data/context";
+import {
+  apiContext,
+  configContext,
+  entitiesContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import { listExposedEntities } from "../../../data/expose";
 import "../../../components/animation/ha-fade-in";
 import "../../../components/ha-spinner";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../types";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import "../voice-assistants/cloud-alexa-pref";
 import "../voice-assistants/cloud-discover";
 import "../voice-assistants/cloud-google-pref";
@@ -19,8 +29,6 @@ import "../voice-assistants/cloud-google-pref";
 /** Amazon Alexa or Google Assistant, still on today's expose system. */
 @customElement("ha-config-smart-home-platform-cloud")
 class HaConfigSmartHomePlatformCloud extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
   @property({ type: Boolean }) public narrow = false;
@@ -30,6 +38,21 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
   @state()
   @consume({ context: entitiesContext, subscribe: true })
   _entities!: HomeAssistant["entities"];
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _exposedEntities?: Record<string, ExposeEntitySettings>;
 
@@ -42,12 +65,12 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
 
   private async _fetchExposedEntities() {
     this._exposedEntities = (
-      await listExposedEntities(this.hass.callWS)
+      await listExposedEntities(this._api.callWS)
     ).exposed_entities;
   }
 
   protected render(): TemplateResult {
-    const title = this.hass.localize(
+    const title = this._i18n.localize(
       `ui.panel.config.smart_home_platforms.${this.platform}`
     );
     return html`
@@ -63,7 +86,7 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
 
   private _renderContent() {
     // Only the cloud integration fetches a status, so without it none is pending
-    if (!this.cloudStatus && isComponentLoaded(this.hass.config, "cloud")) {
+    if (!this.cloudStatus && isComponentLoaded(this._config, "cloud")) {
       return html`<ha-fade-in class="loading" .delay=${500}>
         <ha-spinner></ha-spinner>
       </ha-fade-in>`;
@@ -71,19 +94,19 @@ class HaConfigSmartHomePlatformCloud extends LitElement {
     if (!this.cloudStatus?.logged_in) {
       return html`<cloud-discover></cloud-discover>
         <p class="footnote">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.smart_home_platforms.manual_setup",
             {
               documentation: html`<a
-                href=${documentationUrl(
-                  this.hass,
+                href=${documentationUrlForVersion(
+                  this._config.version,
                   this.platform === "alexa"
                     ? "/integrations/alexa.smart_home/"
                     : "/integrations/google_assistant/"
                 )}
                 target="_blank"
                 rel="noreferrer"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.panel.config.smart_home_platforms.documentation"
                 )}</a
               >`,
