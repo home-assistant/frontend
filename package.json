@@ -207,7 +207,7 @@
     "minify-literals": "2.2.0",
     "pinst": "3.0.0",
     "prettier": "3.10.3",
-    "rspack-manifest-plugin": "5.2.3",
+    "rspack-manifest-plugin": "5.3.0",
     "serve": "14.2.8",
     "sinon": "22.1.0",
     "tar": "8.1.8",
