@@ -36,7 +36,7 @@ export interface IntegrationDescriptions {
     translated_name: string[];
   };
   custom: {
-    integration: Brands;
+    integration: Integrations;
     helper: Integrations;
   };
 }

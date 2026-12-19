@@ -1112,12 +1112,9 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(LitElement) {
     }
 
     const descriptions = await getIntegrationDescriptions(this._api.callWS);
-    const integrations = {
-      ...descriptions.core.integration,
-      ...descriptions.custom.integration,
-    };
-
-    const integration = findIntegration(integrations, domain);
+    const integration =
+      descriptions.custom.integration[domain] ??
+      findIntegration(descriptions.core.integration, domain);
 
     if (integration?.config_flow) {
       if (integration.single_config_entry) {
@@ -1156,10 +1153,12 @@ class HaConfigIntegrationsDashboard extends KeyboardShortcutMixin(LitElement) {
         domain,
         false
       );
-      const supportedIntegration = findIntegration(
-        integrations,
-        integration.supported_by
-      );
+      const supportedIntegration =
+        descriptions.custom.integration[integration.supported_by] ??
+        findIntegration(
+          descriptions.core.integration,
+          integration.supported_by
+        );
 
       if (!supportedIntegration) {
         return;
