@@ -1,7 +1,16 @@
-import { mdiAccessPoint, mdiBluetooth, mdiSwapHorizontal } from "@mdi/js";
+import {
+  mdiAccessPoint,
+  mdiBluetooth,
+  mdiRadioTower,
+  mdiRemoteTv,
+  mdiSwapHorizontal,
+} from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
+import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { computeDomain } from "../common/entity/compute_domain";
 import type { LocalizeKeys } from "../common/translations/localize";
 import { mdiSendspin } from "../resources/sendspin-logo-svg";
+import type { CallWS } from "../types";
 import type { ConfigEntry } from "./config_entries";
 import type { DataEntryFlowProgress } from "./data_entry_flow";
 import type {
@@ -10,12 +19,17 @@ import type {
   ESPHomeSerialProxy,
 } from "./esphome";
 import type { ESPHomeFrontendUserData } from "./frontend";
+import { fetchInfraredConsumers } from "./infrared";
+import { fetchRadioFrequencyConsumers } from "./radio_frequency";
 import type { SerialPortUsage } from "./usb";
 
 export const MUSIC_ASSISTANT_DOCS_URL = "https://music-assistant.io/";
 
 export type ESPHomeCapabilityId =
-  "bluetooth" | "audio" | "connectivity" | "serial";
+  "bluetooth" | "audio" | "connectivity" | "serial" | ESPHomeRemoteId;
+
+/** Remote-controlled devices this device can send commands to. */
+export type ESPHomeRemoteId = "infrared" | "radio";
 
 export type ESPHomeCapabilityStatus = "not-started" | "detected" | "completed";
 
@@ -24,6 +38,8 @@ export interface ESPHomeSetupStatus {
   audio?: "not-started" | "completed";
   connectivity?: "not-started" | "detected" | "completed";
   serial?: "not-started" | "completed";
+  infrared?: "not-started" | "completed";
+  radio?: "not-started" | "completed";
 }
 
 export interface ESPHomeDeviceEntityRef {
@@ -35,6 +51,7 @@ export interface ESPHomeDeviceEntityRef {
 
 export interface ESPHomeEntityStateRef {
   state: string;
+  attributes?: { device_class?: string };
 }
 
 export interface ESPHomeAudioControls {
@@ -49,6 +66,8 @@ export const CAPABILITY_ORDER: ESPHomeCapabilityId[] = [
   "audio",
   "connectivity",
   "serial",
+  "infrared",
+  "radio",
 ];
 
 const SENDSPIN_RED = "#e25c4c";
@@ -59,6 +78,8 @@ export const ESPHOME_CAPABILITY_ACCENTS: Record<ESPHomeCapabilityId, string> = {
   audio: SENDSPIN_RED,
   connectivity: "var(--cyan-color)",
   serial: "var(--deep-purple-color)",
+  infrared: "var(--red-color)",
+  radio: "var(--teal-color)",
 };
 
 export const ESPHOME_CAPABILITY_ICONS: Record<ESPHomeCapabilityId, string> = {
@@ -66,6 +87,8 @@ export const ESPHOME_CAPABILITY_ICONS: Record<ESPHomeCapabilityId, string> = {
   audio: mdiSendspin,
   connectivity: mdiAccessPoint,
   serial: mdiSwapHorizontal,
+  infrared: mdiRemoteTv,
+  radio: mdiRadioTower,
 };
 
 export const ESPHOME_CAPABILITY_TITLE_KEYS: Record<
@@ -77,6 +100,8 @@ export const ESPHOME_CAPABILITY_TITLE_KEYS: Record<
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_title",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_title",
+  infrared: "ui.panel.config.devices.esphome.setup_capability_infrared_title",
+  radio: "ui.panel.config.devices.esphome.setup_capability_radio_title",
 };
 
 /** Switches the device's wizard lists for parts of this checklist. */
@@ -179,6 +204,79 @@ export const hasESPHomeBluetoothSwitch = (
   entities: Iterable<ESPHomeDeviceEntityRef>
 ): boolean => isEnabledEntity(wizardBluetoothEntityId, entities);
 
+/** A config entry that uses infrared or radio frequency entities. */
+export interface ESPHomeRemoteConsumer {
+  config_entry_id: string;
+  entity_ids: readonly string[];
+}
+
+export type ESPHomeRemoteConsumers = Partial<
+  Record<ESPHomeRemoteId, readonly ESPHomeRemoteConsumer[]>
+>;
+
+/** Config entries of the remote-controlled devices, for each kind the device can send. */
+export type ESPHomeRemoteEntries = Partial<
+  Record<ESPHomeRemoteId, readonly string[]>
+>;
+
+const REMOTE_ENTITIES: Record<
+  ESPHomeRemoteId,
+  { domain: string; sender: string }
+> = {
+  infrared: { domain: "infrared", sender: "emitter" },
+  radio: { domain: "radio_frequency", sender: "transmitter" },
+};
+
+/** Which config entries use the infrared and radio frequency entities. */
+export const fetchESPHomeRemoteConsumers = async (
+  hass: { callWS: CallWS },
+  config: HassConfig
+): Promise<ESPHomeRemoteConsumers> => {
+  const [infrared, radio] = await Promise.all([
+    isComponentLoaded(config, "infrared")
+      ? fetchInfraredConsumers(hass).then(({ consumers }) => consumers)
+      : [],
+    isComponentLoaded(config, "radio_frequency")
+      ? fetchRadioFrequencyConsumers(hass).then(({ consumers }) => consumers)
+      : [],
+  ]);
+  return { infrared, radio };
+};
+
+/**
+ * For each kind of remote the device can send, the config entries that use
+ * its entities. A receiver alone can't control anything, so it adds no row.
+ */
+export const getESPHomeRemoteEntries = (
+  deviceId: string,
+  entities: Iterable<ESPHomeDeviceEntityRef>,
+  states: Readonly<Record<string, ESPHomeEntityStateRef>> = {},
+  consumers: ESPHomeRemoteConsumers = {}
+): ESPHomeRemoteEntries => {
+  const deviceEntities = [...entities].filter(
+    (entity) => entity.device_id === deviceId && !entity.disabled_by
+  );
+  const result: ESPHomeRemoteEntries = {};
+  for (const remote of Object.keys(REMOTE_ENTITIES) as ESPHomeRemoteId[]) {
+    const { domain, sender } = REMOTE_ENTITIES[remote];
+    const entityIds = deviceEntities
+      .map((entity) => entity.entity_id)
+      .filter((entityId) => computeDomain(entityId) === domain);
+    if (
+      entityIds.some(
+        (entityId) => states[entityId]?.attributes?.device_class === sender
+      )
+    ) {
+      result[remote] = (consumers[remote] ?? [])
+        .filter((consumer) =>
+          consumer.entity_ids.some((entityId) => entityIds.includes(entityId))
+        )
+        .map((consumer) => consumer.config_entry_id);
+    }
+  }
+  return result;
+};
+
 /**
  * Whether the device page should show the setup wizard: the device supports
  * at least one of its parts. Bluetooth only counts with its switch, since
@@ -187,14 +285,19 @@ export const hasESPHomeBluetoothSwitch = (
  */
 export const hasESPHomeSetupCapabilities = (
   capabilities: ESPHomeDeviceCapabilities | undefined | null,
-  options: { mediaPlayerSupported?: boolean; bluetoothSwitch?: boolean } = {}
+  options: {
+    mediaPlayerSupported?: boolean;
+    bluetoothSwitch?: boolean;
+    remoteEntries?: ESPHomeRemoteEntries;
+  } = {}
 ): boolean =>
   Boolean(
     capabilities &&
     ((capabilities.bluetooth_proxy.supported && options.bluetoothSwitch) ||
       options.mediaPlayerSupported ||
       capabilities.zwave_proxy.supported ||
-      capabilities.serial_proxies.length > 0)
+      capabilities.serial_proxies.length > 0 ||
+      Object.keys(options.remoteEntries ?? {}).length > 0)
   );
 
 /**
@@ -230,6 +333,7 @@ export const deriveESPHomeSetupStatus = (
     sendspinEnabled?: boolean;
     serialConfigured?: boolean;
     zwaveFlowInProgress?: boolean;
+    remoteEntries?: ESPHomeRemoteEntries;
   }
 ): ESPHomeSetupStatus => {
   const status: ESPHomeSetupStatus = {};
@@ -268,6 +372,12 @@ export const deriveESPHomeSetupStatus = (
     options.serialConfigured !== undefined
   ) {
     status.serial = options.serialConfigured ? "completed" : "not-started";
+  }
+
+  for (const [remote, entryIds] of Object.entries(
+    options.remoteEntries ?? {}
+  ) as [ESPHomeRemoteId, readonly string[]][]) {
+    status[remote] = entryIds.length ? "completed" : "not-started";
   }
 
   return status;
@@ -317,7 +427,9 @@ export const hasStartedNonBluetoothESPHomeSetup = (
   // A non-zero home id means Core already started Z-Wave discovery.
   status.connectivity === "detected" ||
   status.connectivity === "completed" ||
-  status.serial === "completed";
+  status.serial === "completed" ||
+  status.infrared === "completed" ||
+  status.radio === "completed";
 
 export type ESPHomeSetupBannerState = "setup" | "continue";
 

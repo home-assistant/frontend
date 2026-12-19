@@ -12,6 +12,7 @@ import {
   deviceHasMediaPlayerEntity,
   findESPHomeZWaveFlow,
   getESPHomeAudioControls,
+  getESPHomeRemoteEntries,
   getESPHomeSetupBannerState,
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
@@ -589,6 +590,91 @@ describe("remaining capabilities and continue-setup", () => {
 
     expect(countRemainingESPHomeCapabilities(status)).toBe(1);
     expect(getESPHomeSetupBannerState(status)).toBe("continue");
+  });
+});
+
+describe("getESPHomeRemoteEntries", () => {
+  const entities = [
+    { entity_id: "infrared.irf_2_ir_transmitter", device_id: "irf" },
+    { entity_id: "infrared.irf_2_ir_receiver", device_id: "irf" },
+    { entity_id: "radio_frequency.irf_2_rf_transmitter", device_id: "irf" },
+    { entity_id: "infrared.other_ir_transmitter", device_id: "other" },
+  ];
+  const states = {
+    "infrared.irf_2_ir_transmitter": {
+      state: "unknown",
+      attributes: { device_class: "emitter" },
+    },
+    "infrared.irf_2_ir_receiver": {
+      state: "unknown",
+      attributes: { device_class: "receiver" },
+    },
+    "radio_frequency.irf_2_rf_transmitter": {
+      state: "unavailable",
+      attributes: { device_class: "transmitter" },
+    },
+    "infrared.other_ir_transmitter": {
+      state: "unknown",
+      attributes: { device_class: "emitter" },
+    },
+  };
+
+  it("lists the entries using any of the device's entities, per kind", () => {
+    expect(
+      getESPHomeRemoteEntries("irf", entities, states, {
+        infrared: [
+          {
+            config_entry_id: "tv",
+            entity_ids: [
+              "infrared.irf_2_ir_transmitter",
+              "infrared.irf_2_ir_receiver",
+            ],
+          },
+          {
+            config_entry_id: "aircon",
+            entity_ids: ["infrared.irf_2_ir_receiver"],
+          },
+          {
+            config_entry_id: "elsewhere",
+            entity_ids: ["infrared.other_ir_transmitter"],
+          },
+        ],
+      })
+    ).toEqual({ infrared: ["tv", "aircon"], radio: [] });
+  });
+
+  it.each([
+    [
+      "receivers only",
+      [{ entity_id: "infrared.irf_2_ir_receiver", device_id: "irf" }],
+    ],
+    [
+      "a disabled transmitter",
+      [
+        {
+          entity_id: "infrared.irf_2_ir_transmitter",
+          device_id: "irf",
+          disabled_by: "user",
+        },
+      ],
+    ],
+    ["another device's transmitter", entities.slice(3)],
+  ])("adds no row for %s", (_name, deviceEntities) => {
+    expect(getESPHomeRemoteEntries("irf", deviceEntities, states)).toEqual({});
+  });
+
+  it("finishes a row once an entry uses it", () => {
+    const remoteEntries = { infrared: ["tv"], radio: [] };
+    const status = deriveESPHomeSetupStatus(capabilities(), {
+      mediaPlayerSupported: false,
+      musicAssistantConfigured: false,
+      remoteEntries,
+    });
+    expect(status).toEqual({ infrared: "completed", radio: "not-started" });
+    expect(hasESPHomeSetupCapabilities(capabilities(), { remoteEntries })).toBe(
+      true
+    );
+    expect(hasStartedNonBluetoothESPHomeSetup(status)).toBe(true);
   });
 });
 
