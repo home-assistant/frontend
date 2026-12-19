@@ -1082,7 +1082,7 @@ export const filterTargetForSelector = (
   return result;
 };
 
-interface FieldWithDefault {
+export interface FieldWithDefault {
   selector?: object;
   required?: boolean;
   default?: unknown;
