@@ -2,9 +2,11 @@ import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiCommentEditOutline,
   mdiDelete,
+  mdiPlayCircleOutline,
   mdiPlaylistEdit,
   mdiPlusCircleMultipleOutline,
   mdiRename,
+  mdiStopCircleOutline,
 } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
@@ -80,6 +82,7 @@ export default class HaAutomationSidebarOption extends LitElement {
     );
 
     const alias = this.config.config.option?.alias;
+    const optionDisabled = this.config.config.option?.enabled === false;
     const subtitleText = alias
       ? this._localize("ui.panel.config.automation.editor.sidebar_subtitle", {
           name: title,
@@ -94,7 +97,15 @@ export default class HaAutomationSidebarOption extends LitElement {
       @wa-select=${this._handleDropdownSelect}
     >
       <span slot="title">${alias || title}</span>
-      <span slot="subtitle">${subtitleText}</span>
+      <span slot="subtitle"
+        >${subtitleText}${
+          optionDisabled
+            ? ` (${this._localize(
+                "ui.panel.config.automation.editor.actions.disabled"
+              )})`
+            : nothing
+        }</span
+      >
       ${
         this.config.defaultOption
           ? html`<span slot="overflow-menu"></span>`
@@ -175,6 +186,26 @@ export default class HaAutomationSidebarOption extends LitElement {
                 </div>
               </ha-dropdown-item>
               <wa-divider slot="menu-items"></wa-divider>
+              <ha-dropdown-item
+                slot="menu-items"
+                value="disable"
+                .disabled=${this.disabled}
+              >
+                <ha-svg-icon
+                  slot="icon"
+                  .path=${
+                    optionDisabled ? mdiPlayCircleOutline : mdiStopCircleOutline
+                  }
+                ></ha-svg-icon>
+                <div class="overflow-label">
+                  ${this._localize(
+                    `ui.panel.config.automation.editor.actions.${optionDisabled ? "enable" : "disable"}`
+                  )}
+                  <span
+                    class="shortcut-placeholder ${isMac ? "mac" : ""}"
+                  ></span>
+                </div>
+              </ha-dropdown-item>
               <ha-dropdown-item
                 slot="menu-items"
                 value="delete"
@@ -283,6 +314,9 @@ export default class HaAutomationSidebarOption extends LitElement {
         break;
       case "toggle_yaml_mode":
         this.toggleYamlMode();
+        break;
+      case "disable":
+        this.config.disable();
         break;
       case "delete":
         this.config.delete();

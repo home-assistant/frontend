@@ -180,6 +180,32 @@ describe("TraceTree", () => {
     });
   });
 
+  it("disables only the branch of a disabled choose option", () => {
+    const tree = new TraceTree(
+      createTrace([
+        {
+          choose: [
+            { enabled: false, conditions: [], sequence: [{ delay: 1 }] },
+            { conditions: [], sequence: [{ delay: 2 }] },
+          ],
+          default: [{ delay: 3 }],
+        },
+      ])
+    );
+    const [choose] = tree.sequence;
+    expect(choose.disabled).toBe(false);
+    expect(
+      choose.branches.map((branch) => [
+        branch.disabled,
+        branch.children[0].disabled,
+      ])
+    ).toEqual([
+      [true, true],
+      [false, false],
+      [false, false],
+    ]);
+  });
+
   it("masks not-triggered runs but keeps them selectable with navigation", () => {
     const trace = createAutomationTrace(
       {
