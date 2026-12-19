@@ -139,6 +139,7 @@ import type {
 } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { turnOnOffEntity } from "../../lovelace/common/entity/turn-on-off-entity";
+import { areaGroupActions } from "../areas/area-group-actions";
 import { showAreaRegistryDetailDialog } from "../areas/show-dialog-area-registry-detail";
 import { showAssignCategoryDialog } from "../category/show-dialog-assign-category";
 import { categoryGroupActions } from "../category/category-group-actions";
@@ -614,12 +615,14 @@ class HaAutomationPicker extends LitElement {
         )}
         .columns=${this._columns(this.narrow, this._i18n.localize, automations)}
         .initialGroupColumn=${this._tableSettings.grouping}
-        .renderGroupActions=${this._groupActions(
-          "automation",
-          this._categories,
-          this._tableSettings.grouping,
-          this._categoryDeleted
-        )}
+        .renderGroupActions=${
+          this._groupActions(
+            "automation",
+            this._categories,
+            this._tableSettings.grouping,
+            this._categoryDeleted
+          ) ?? this._areaGroupActions(this._tableSettings.grouping, this._areas)
+        }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -1029,6 +1032,8 @@ class HaAutomationPicker extends LitElement {
   };
 
   private _groupActions = memoizeOne(categoryGroupActions);
+
+  private _areaGroupActions = memoizeOne(areaGroupActions);
 
   private _categoryDeleted = (categoryId: string) => {
     const value = listFilterValue(this._filters["ha-filter-categories"]?.value);
