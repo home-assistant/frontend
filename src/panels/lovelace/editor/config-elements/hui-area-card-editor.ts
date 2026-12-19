@@ -59,23 +59,31 @@ export interface AreaCardFormData extends AreaCardConfig {
   content_layout: "horizontal" | "vertical";
 }
 
+// The registries are null until they arrive from the backend.
+type LoadingRegistries = {
+  [K in keyof HomeAssistantRegistries]: HomeAssistantRegistries[K] | null;
+};
+
 const areaDeviceClasses = (
-  registries: HomeAssistantRegistries,
+  registries: LoadingRegistries,
   states: HassEntityStates,
   domain: "sensor" | "binary_sensor",
   area: string | undefined,
   excludeEntities: string[] | undefined
 ): string[] => {
-  if (!area) {
+  const { entities, devices, areas, floors } = registries;
+  // The editor can open before the registries arrive. The options then only
+  // hold the classes already picked, until a schema dependency changes.
+  if (!area || !entities || !devices || !areas || !floors) {
     return [];
   }
 
   const filter = generateEntityFilter(
     states,
-    registries.entities,
-    registries.devices,
-    registries.areas,
-    registries.floors,
+    entities,
+    devices,
+    areas,
+    floors,
     {
       domain,
       area,
@@ -85,7 +93,7 @@ const areaDeviceClasses = (
     }
   );
 
-  const classes = Object.keys(registries.entities)
+  const classes = Object.keys(entities)
     .filter((id) => filter(id) && !excludeEntities?.includes(id))
     .map((id) => states[id]?.attributes.device_class)
     .filter((c): c is string => Boolean(c));

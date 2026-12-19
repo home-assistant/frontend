@@ -304,4 +304,34 @@ describe("AreaCardEditor.getSchema", () => {
       value: "camera",
     });
   });
+
+  // The registries are null at startup, and the editor can open before they
+  // arrive. Reading them then used to throw, and the editor fell back to YAML.
+  it("builds the schema before the registries arrive", () => {
+    const loadingHass = {
+      ...hass,
+      entities: null,
+      devices: null,
+      areas: null,
+      floors: null,
+    } as unknown as HomeAssistant;
+    const schema = editor.getSchema(
+      formData({ alert_classes: ["door"], sensor_classes: ["power"] }),
+      loadingHass
+    );
+    if (!("tabs" in schema)) {
+      throw new Error("Expected tabs");
+    }
+    const essentials = schema.tabs.find((tab) => tab.name === "essentials");
+    const optionValues = (name: string) => {
+      const field = essentials?.schema.find((item) => item.name === name);
+      return field && "selector" in field && "select" in field.selector
+        ? field.selector.select?.options.map((option) =>
+            typeof option === "string" ? option : option.value
+          )
+        : undefined;
+    };
+    expect(optionValues("alert_classes")).toEqual(["door"]);
+    expect(optionValues("sensor_classes")).toEqual(["power"]);
+  });
 });
