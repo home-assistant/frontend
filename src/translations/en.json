@@ -9737,7 +9737,8 @@
                 "5": "Security bootstrapping was canceled by the included node.",
                 "6": "The PIN was incorrect, so the included node could not decode the key exchange commands.",
                 "7": "There was a mismatch in security keys between the controller and the node.",
-                "8": "Unknown error occurred."
+                "8": "The device was added with the older S0 security instead of S2, even though your network supports S2.",
+                "9": "Unknown error occurred."
               }
             },
             "grant_security_classes": {
