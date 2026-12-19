@@ -8,7 +8,10 @@ import { live } from "lit/directives/live";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { debounce } from "../../common/util/debounce";
-import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../common/dom/fire_event";
 import type { LocalizeKeys } from "../../common/translations/localize";
 import "../../components/ha-alert";
 import "../../components/ha-button";
@@ -38,6 +41,7 @@ import { UNAVAILABLE } from "../../data/entity/entity";
 import {
   fetchESPHomeDeviceCapabilities,
   fetchESPHomeDeviceWizard,
+  setESPHomeWizardInput,
   type ESPHomeDeviceCapabilities,
   type ESPHomeDeviceWizard,
   type ESPHomeSerialPortType,
@@ -51,14 +55,18 @@ import {
   getESPHomeAudioControls,
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
+  getESPHomeWizardInput,
+  getESPHomeWizardInputPages,
   getESPHomeWizardSwitches,
   isESPHomeSerialConfigured,
+  isESPHomeWizardInputsConfigured,
   isMusicAssistantConfigured,
   MUSIC_ASSISTANT_DOCS_URL,
   type ESPHomeAudioControls,
   type ESPHomeCapabilityId,
   type ESPHomeCapabilityStatus,
   type ESPHomeSetupStatus,
+  withESPHomeWizardInput,
 } from "../../data/esphome_setup";
 import {
   listSerialIntegrations,
@@ -74,6 +82,7 @@ import {
   showConfigFlowDialog,
 } from "../config-flow/show-dialog-config-flow";
 import { DialogMixin } from "../dialog-mixin";
+import "./ha-esphome-wizard-inputs";
 import type { ESPHomeDeviceSetupDialogParams } from "./show-dialog-esphome-device-setup";
 
 type SetupView =
@@ -95,6 +104,7 @@ const CAPABILITY_SHORT_KEYS: Record<ESPHomeCapabilityId, LocalizeKeys> = {
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_short",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_short",
+  inputs: "ui.panel.config.devices.esphome.setup_capability_inputs_short",
 };
 
 const CAPABILITY_DESCRIPTION_KEYS: Record<ESPHomeCapabilityId, LocalizeKeys> = {
@@ -104,6 +114,7 @@ const CAPABILITY_DESCRIPTION_KEYS: Record<ESPHomeCapabilityId, LocalizeKeys> = {
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_description",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_description",
+  inputs: "ui.panel.config.devices.esphome.setup_capability_inputs_description",
 };
 
 @customElement("dialog-esphome-device-setup")
@@ -386,6 +397,14 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
                       : nothing
                   }
                   ${id === "serial" ? this._renderSerialPortList() : nothing}
+                  ${
+                    id === "inputs"
+                      ? html`<ha-esphome-wizard-inputs
+                          .pages=${getESPHomeWizardInputPages(this._wizard)}
+                          @esphome-wizard-input-changed=${this._wizardInputChanged}
+                        ></ha-esphome-wizard-inputs>`
+                      : nothing
+                  }
                 </div>
               `
             : nothing
@@ -820,6 +839,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
               this._capabilities.serial_proxies,
               this._serialPorts
             ),
+      inputsConfigured: isESPHomeWizardInputsConfigured(this._wizard),
       zwaveFlowInProgress:
         findESPHomeZWaveFlow(this._zwaveFlows, this._macAddress) !== undefined,
     });
@@ -949,6 +969,38 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       .capability as ESPHomeCapabilityId;
     this._expanded = this._expanded === capability ? undefined : capability;
   }
+
+  private _wizardInputChanged = async (
+    ev: HASSDomEvent<HASSDomEvents["esphome-wizard-input-changed"]>
+  ) => {
+    const wizard = this._wizard;
+    if (!wizard || !this._api || !this.params) {
+      return;
+    }
+    const { key, entityIds } = ev.detail;
+    const previous = getESPHomeWizardInput(wizard, key)?.entity_ids ?? [];
+    // Show the pick right away and put it back if saving fails.
+    this._wizard = withESPHomeWizardInput(wizard, key, entityIds);
+    this._error = undefined;
+    try {
+      await setESPHomeWizardInput(
+        this._api,
+        this.params.deviceId,
+        key,
+        entityIds
+      );
+    } catch (err: unknown) {
+      // Leave it alone when a newer pick for the same input replaced this one.
+      if (getESPHomeWizardInput(this._wizard, key)?.entity_ids === entityIds) {
+        this._wizard = withESPHomeWizardInput(this._wizard!, key, previous);
+      }
+      this._error =
+        getWsErrorMessage(err) ??
+        this._i18n!.localize(
+          "ui.panel.config.devices.esphome.setup_error_input"
+        );
+    }
+  };
 
   private _showChecklist = () => {
     this._audioFlowId += 1;

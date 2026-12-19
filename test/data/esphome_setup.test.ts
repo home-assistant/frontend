@@ -15,6 +15,7 @@ import {
   getESPHomeSetupBannerState,
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
+  getESPHomeWizardInputSelector,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
@@ -22,7 +23,9 @@ import {
   isESPHomeSerialConfigured,
   isMusicAssistantConfigured,
   isESPHomeSetupDeferred,
+  isESPHomeWizardInputsConfigured,
   withDeferredESPHomeDevice,
+  withESPHomeWizardInput,
 } from "../../src/data/esphome_setup";
 import type { DataEntryFlowProgress } from "../../src/data/data_entry_flow";
 import type { SerialPortUsage } from "../../src/data/usb";
@@ -56,6 +59,7 @@ const deriveOptions = (
     sendspinSupported: boolean;
     sendspinEnabled: boolean;
     serialConfigured: boolean;
+    inputsConfigured: boolean;
     zwaveFlowInProgress: boolean;
   }> = {}
 ) => ({
@@ -749,5 +753,103 @@ describe("Later persistence helpers", () => {
       "dev-1",
       "dev-2",
     ]);
+  });
+});
+
+describe("ESPHome wizard inputs", () => {
+  const input = (key: number, entityIds: string[] = []) => ({
+    key,
+    description: "Door sensor",
+    entity_ids: entityIds,
+  });
+  const wizard = (...inputs: ReturnType<typeof input>[]) => ({
+    pages: [{ title: "Door", description: "", entities: [], inputs }],
+  });
+
+  it("drops filter fields the device left empty", () => {
+    // The selector would match no entity for an empty domain list
+    expect(
+      getESPHomeWizardInputSelector({
+        multiple: false,
+        entity_filters: [
+          { integration: "", domain: ["binary_sensor"], device_class: [] },
+          { integration: "met", supported_features: [3] },
+        ],
+      })
+    ).toEqual({
+      entity: {
+        multiple: false,
+        filter: [
+          { domain: ["binary_sensor"] },
+          { integration: "met", supported_features: [3] },
+        ],
+      },
+    });
+  });
+
+  it.each([undefined, []])(
+    "allows every entity with filters %j",
+    (entityFilters) => {
+      // An empty filter list would match no entity in the selector
+      expect(
+        getESPHomeWizardInputSelector({
+          multiple: true,
+          entity_filters: entityFilters,
+        })
+      ).toEqual({ entity: { multiple: true } });
+    }
+  );
+
+  it("is configured once every input has an entity", () => {
+    expect(isESPHomeWizardInputsConfigured(undefined)).toBeUndefined();
+    expect(isESPHomeWizardInputsConfigured(wizard())).toBeUndefined();
+    expect(isESPHomeWizardInputsConfigured(wizard(input(1)))).toBe(false);
+    expect(
+      isESPHomeWizardInputsConfigured(
+        wizard(input(1, ["binary_sensor.door"]), input(2))
+      )
+    ).toBe(false);
+    expect(
+      isESPHomeWizardInputsConfigured(
+        wizard(input(1, ["binary_sensor.door"]), input(2, ["sensor.a"]))
+      )
+    ).toBe(true);
+  });
+
+  it("replaces only the picked input", () => {
+    const updated = withESPHomeWizardInput(
+      wizard(input(1), input(2, ["sensor.a"])),
+      1,
+      ["binary_sensor.door"]
+    );
+    expect(updated.pages[0].inputs?.map((i) => i.entity_ids)).toEqual([
+      ["binary_sensor.door"],
+      ["sensor.a"],
+    ]);
+  });
+
+  it("shows the setup for a device that only has inputs", () => {
+    expect(hasESPHomeSetupCapabilities(capabilities())).toBe(false);
+    expect(hasESPHomeSetupCapabilities(capabilities(), { inputs: true })).toBe(
+      true
+    );
+  });
+
+  it("adds an inputs row to the status", () => {
+    expect(
+      deriveESPHomeSetupStatus(
+        capabilities(),
+        deriveOptions({ inputsConfigured: false })
+      )
+    ).toEqual({ inputs: "not-started" });
+    expect(
+      deriveESPHomeSetupStatus(
+        capabilities(),
+        deriveOptions({ inputsConfigured: true })
+      )
+    ).toEqual({ inputs: "completed" });
+    expect(deriveESPHomeSetupStatus(capabilities(), deriveOptions())).toEqual(
+      {}
+    );
   });
 });

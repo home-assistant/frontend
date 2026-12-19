@@ -37,10 +37,33 @@ export interface ESPHomeWizardEntity {
   role: string;
 }
 
+/** Mirrors the entity filter selector. An entity must match all the fields set. */
+export interface ESPHomeWizardEntityFilter {
+  integration?: string;
+  domain?: string[];
+  device_class?: string[];
+  /** Feature bit masks, of which the entity must support one. */
+  supported_features?: number[];
+}
+
+/** A Home Assistant entity the device asks the user to pick. */
+export interface ESPHomeWizardInput {
+  /** Identifies the input within the device's wizard. */
+  key: number;
+  description: string;
+  multiple?: boolean;
+  /** An entity can be picked when it matches any of them. Empty allows every entity. */
+  entity_filters?: ESPHomeWizardEntityFilter[];
+  /** What the user picked. Empty when nothing is picked yet. */
+  entity_ids: string[];
+}
+
 export interface ESPHomeWizardPage {
   title: string;
   description: string;
   entities: ESPHomeWizardEntity[];
+  /** Missing when Home Assistant does not support wizard inputs. */
+  inputs?: ESPHomeWizardInput[];
 }
 
 export interface ESPHomeDeviceWizard {
@@ -72,4 +95,18 @@ export const fetchESPHomeDeviceWizard = (
   hass.callWS({
     type: "esphome/get_device_wizard",
     device_id: deviceId,
+  });
+
+/** Stores the entities picked for a wizard input and sends them to the device. */
+export const setESPHomeWizardInput = (
+  hass: { callWS: CallWS },
+  deviceId: string,
+  key: number,
+  entityIds: string[]
+): Promise<void> =>
+  hass.callWS({
+    type: "esphome/set_device_wizard_input",
+    device_id: deviceId,
+    key,
+    entity_ids: entityIds,
   });

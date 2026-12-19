@@ -32,11 +32,13 @@ import {
   getESPHomeAudioControls,
   getESPHomeSwitch,
   getESPHomeSetupCapabilityIds,
+  getESPHomeWizardInputPages,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
   isESPHomeSerialConfigured,
   isESPHomeSetupDeferred,
+  isESPHomeWizardInputsConfigured,
   isMusicAssistantConfigured,
   withDeferredESPHomeDevice,
 } from "../../../../../../data/esphome_setup";
@@ -283,6 +285,7 @@ export class ESPHomeSetupController implements ReactiveController {
           this._getEntities()
         ),
         mediaPlayerSupported: audio.supported,
+        inputs: getESPHomeWizardInputPages(this._wizard).length > 0,
       })
     ) {
       return undefined;
@@ -294,6 +297,7 @@ export class ESPHomeSetupController implements ReactiveController {
       sendspinEnabled: audio.sendspinOn,
       musicAssistantConfigured: this._musicAssistantConfigured,
       serialConfigured: this._serialConfigured,
+      inputsConfigured: isESPHomeWizardInputsConfigured(this._wizard),
     });
     // Unknown usage is not a completed setup. List the row so the banner stays,
     // without storing a configured or unconfigured scan.

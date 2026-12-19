@@ -1,4 +1,9 @@
-import { mdiAccessPoint, mdiBluetooth, mdiSwapHorizontal } from "@mdi/js";
+import {
+  mdiAccessPoint,
+  mdiBluetooth,
+  mdiLinkVariant,
+  mdiSwapHorizontal,
+} from "@mdi/js";
 import { computeDomain } from "../common/entity/compute_domain";
 import type { LocalizeKeys } from "../common/translations/localize";
 import { mdiSendspin } from "../resources/sendspin-logo-svg";
@@ -8,14 +13,18 @@ import type {
   ESPHomeDeviceCapabilities,
   ESPHomeDeviceWizard,
   ESPHomeSerialProxy,
+  ESPHomeWizardEntityFilter,
+  ESPHomeWizardInput,
+  ESPHomeWizardPage,
 } from "./esphome";
 import type { ESPHomeFrontendUserData } from "./frontend";
+import type { EntitySelector } from "./selector";
 import type { SerialPortUsage } from "./usb";
 
 export const MUSIC_ASSISTANT_DOCS_URL = "https://music-assistant.io/";
 
 export type ESPHomeCapabilityId =
-  "bluetooth" | "audio" | "connectivity" | "serial";
+  "bluetooth" | "audio" | "connectivity" | "serial" | "inputs";
 
 export type ESPHomeCapabilityStatus = "not-started" | "detected" | "completed";
 
@@ -24,6 +33,7 @@ export interface ESPHomeSetupStatus {
   audio?: "not-started" | "completed";
   connectivity?: "not-started" | "detected" | "completed";
   serial?: "not-started" | "completed";
+  inputs?: "not-started" | "completed";
 }
 
 export interface ESPHomeDeviceEntityRef {
@@ -49,6 +59,7 @@ export const CAPABILITY_ORDER: ESPHomeCapabilityId[] = [
   "audio",
   "connectivity",
   "serial",
+  "inputs",
 ];
 
 const SENDSPIN_RED = "#e25c4c";
@@ -59,6 +70,7 @@ export const ESPHOME_CAPABILITY_ACCENTS: Record<ESPHomeCapabilityId, string> = {
   audio: SENDSPIN_RED,
   connectivity: "var(--cyan-color)",
   serial: "var(--deep-purple-color)",
+  inputs: "var(--amber-color)",
 };
 
 export const ESPHOME_CAPABILITY_ICONS: Record<ESPHomeCapabilityId, string> = {
@@ -66,6 +78,7 @@ export const ESPHOME_CAPABILITY_ICONS: Record<ESPHomeCapabilityId, string> = {
   audio: mdiSendspin,
   connectivity: mdiAccessPoint,
   serial: mdiSwapHorizontal,
+  inputs: mdiLinkVariant,
 };
 
 export const ESPHOME_CAPABILITY_TITLE_KEYS: Record<
@@ -77,6 +90,7 @@ export const ESPHOME_CAPABILITY_TITLE_KEYS: Record<
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_title",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_title",
+  inputs: "ui.panel.config.devices.esphome.setup_capability_inputs_title",
 };
 
 /** Switches the device's wizard lists for parts of this checklist. */
@@ -109,6 +123,72 @@ export const getESPHomeWizardSwitches = (
     }
   }
   return switches;
+};
+
+/** The wizard pages that ask the user to pick entities. */
+export const getESPHomeWizardInputPages = (
+  wizard: ESPHomeDeviceWizard | undefined
+): ESPHomeWizardPage[] =>
+  wizard?.pages.filter((page) => page.inputs?.length) ?? [];
+
+const getESPHomeWizardInputs = (
+  wizard: ESPHomeDeviceWizard | undefined
+): ESPHomeWizardInput[] =>
+  wizard?.pages.flatMap((page) => page.inputs ?? []) ?? [];
+
+export const getESPHomeWizardInput = (
+  wizard: ESPHomeDeviceWizard | undefined,
+  key: number
+): ESPHomeWizardInput | undefined =>
+  getESPHomeWizardInputs(wizard).find((input) => input.key === key);
+
+/** Whether every input of the wizard has an entity picked. Undefined without inputs. */
+export const isESPHomeWizardInputsConfigured = (
+  wizard: ESPHomeDeviceWizard | undefined
+): boolean | undefined => {
+  const inputs = getESPHomeWizardInputs(wizard);
+  return inputs.length
+    ? inputs.every((input) => input.entity_ids.length > 0)
+    : undefined;
+};
+
+/** The wizard with the entities picked for an input replaced. */
+export const withESPHomeWizardInput = (
+  wizard: ESPHomeDeviceWizard,
+  key: number,
+  entityIds: string[]
+): ESPHomeDeviceWizard => ({
+  ...wizard,
+  pages: wizard.pages.map((page) => ({
+    ...page,
+    inputs: page.inputs?.map((input) =>
+      input.key === key ? { ...input, entity_ids: entityIds } : input
+    ),
+  })),
+});
+
+/** The entity selector that picks the entities an input accepts. */
+export const getESPHomeWizardInputSelector = (input: {
+  multiple?: boolean;
+  entity_filters?: ESPHomeWizardEntityFilter[];
+}): EntitySelector => {
+  // Core sends unset fields as "" or [], which the selector would read as a filter nothing matches
+  const filter = (input.entity_filters ?? []).map((entityFilter) => ({
+    ...(entityFilter.integration && { integration: entityFilter.integration }),
+    ...(entityFilter.domain?.length && { domain: entityFilter.domain }),
+    ...(entityFilter.device_class?.length && {
+      device_class: entityFilter.device_class,
+    }),
+    ...(entityFilter.supported_features?.length && {
+      supported_features: entityFilter.supported_features,
+    }),
+  }));
+  return {
+    entity: {
+      multiple: Boolean(input.multiple),
+      ...(filter.length && { filter }),
+    },
+  };
 };
 
 // The device page passes full registry entries, including disabled ones
@@ -187,12 +267,17 @@ export const hasESPHomeBluetoothSwitch = (
  */
 export const hasESPHomeSetupCapabilities = (
   capabilities: ESPHomeDeviceCapabilities | undefined | null,
-  options: { mediaPlayerSupported?: boolean; bluetoothSwitch?: boolean } = {}
+  options: {
+    mediaPlayerSupported?: boolean;
+    bluetoothSwitch?: boolean;
+    inputs?: boolean;
+  } = {}
 ): boolean =>
   Boolean(
     capabilities &&
     ((capabilities.bluetooth_proxy.supported && options.bluetoothSwitch) ||
       options.mediaPlayerSupported ||
+      options.inputs ||
       capabilities.zwave_proxy.supported ||
       capabilities.serial_proxies.length > 0)
   );
@@ -229,6 +314,8 @@ export const deriveESPHomeSetupStatus = (
     /** Undefined when the Sendspin switch cannot be read, e.g. while offline. */
     sendspinEnabled?: boolean;
     serialConfigured?: boolean;
+    /** Undefined when the wizard asks for no entities. */
+    inputsConfigured?: boolean;
     zwaveFlowInProgress?: boolean;
   }
 ): ESPHomeSetupStatus => {
@@ -268,6 +355,10 @@ export const deriveESPHomeSetupStatus = (
     options.serialConfigured !== undefined
   ) {
     status.serial = options.serialConfigured ? "completed" : "not-started";
+  }
+
+  if (options.inputsConfigured !== undefined) {
+    status.inputs = options.inputsConfigured ? "completed" : "not-started";
   }
 
   return status;
@@ -317,7 +408,8 @@ export const hasStartedNonBluetoothESPHomeSetup = (
   // A non-zero home id means Core already started Z-Wave discovery.
   status.connectivity === "detected" ||
   status.connectivity === "completed" ||
-  status.serial === "completed";
+  status.serial === "completed" ||
+  status.inputs === "completed";
 
 export type ESPHomeSetupBannerState = "setup" | "continue";
 
