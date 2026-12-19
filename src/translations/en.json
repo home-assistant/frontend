@@ -11893,8 +11893,8 @@
               },
               "data_description": {
                 "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]",
-                "tap_action": "When you tap or click the card anywhere except on a feature or the image. Tapping the image does this too, unless the image has a tap behavior of its own.",
-                "image_tap_action": "When you tap or click the image above the name. By default, this shows the details of the camera with the camera feed display type, and does what tapping the card does with the other display types."
+                "tap_action": "When you tap or click the card anywhere except on a feature. This includes the image, unless it has an action of its own other than Nothing.",
+                "image_tap_action": "When you tap or click the image above the name. With the camera feed display type, this shows the details of the camera by default. Otherwise, the default and Nothing both do what tapping the card does."
               },
               "selector": {
                 "display_type": {
