@@ -1,4 +1,4 @@
-import type { ZHADevice } from "../../../../../data/zha";
+import type { Neighbor, ZHADevice } from "../../../../../data/zha";
 import { ZHADeviceType } from "../../../../../data/zha";
 
 /** Link quality below which a device sits at the edge of its radio range. */
@@ -28,7 +28,7 @@ export type BandCounts = Record<BarBand | "unknown", number>;
 export type AttentionKey = "offline" | "setup_unfinished";
 
 /** Findings that are worth knowing but do not stop anything. */
-export type WorthALookKey = "weak_signal" | "low_battery";
+export type WorthALookKey = "weak_signal" | "low_battery" | "stale_children";
 
 /** What the page reports on a device. */
 export type FindingKey = AttentionKey | WorthALookKey;
@@ -43,7 +43,11 @@ export const NEEDS_ATTENTION: AttentionKey[] = ["offline", "setup_unfinished"];
  * Findings that are worth knowing but do not stop anything. Each has its own
  * subpage, reached from a single row on the page.
  */
-export const WORTH_A_LOOK: WorthALookKey[] = ["weak_signal", "low_battery"];
+export const WORTH_A_LOOK: WorthALookKey[] = [
+  "weak_signal",
+  "low_battery",
+  "stale_children",
+];
 
 export type Findings = Record<FindingKey, ZHADevice[]>;
 
@@ -229,10 +233,62 @@ export const parentByIeee = (devices: ZHADevice[]): Record<string, string> => {
   return parents;
 };
 
+/**
+ * How many entries in a router's child table name a device the network no
+ * longer has. Some routers never age such entries out; the slots they hold
+ * are missing for devices that want to join the router. An unavailable
+ * router's table is not current, so it lists none.
+ */
+export const staleChildren = (
+  router: ZHADevice,
+  knownIeees: Set<string>
+): Neighbor[] =>
+  router.available
+    ? router.neighbors.filter(
+        (neighbor) =>
+          neighbor.relationship === "Child" && !knownIeees.has(neighbor.ieee)
+      )
+    : [];
+
+export const staleChildCount = (
+  router: ZHADevice,
+  knownIeees: Set<string>
+): number => staleChildren(router, knownIeees).length;
+
+/**
+ * The devices a router serves as their parent, battery devices first: they
+ * sleep and collect their messages from the router, so they are the first to
+ * suffer when it misbehaves. An unavailable router's table is not current,
+ * so it serves none.
+ */
+export const servedDevices = (
+  router: ZHADevice,
+  devices: ZHADevice[]
+): ZHADevice[] => {
+  if (!router.available) {
+    return [];
+  }
+  const children = new Set(
+    router.neighbors
+      .filter((neighbor) => neighbor.relationship === "Child")
+      .map((neighbor) => neighbor.ieee)
+  );
+  const served = devices.filter((device) => children.has(device.ieee));
+  return [
+    ...served.filter((device) => powerSource(device) === "battery"),
+    ...served.filter((device) => powerSource(device) !== "battery"),
+  ];
+};
+
 export const findings = (
   devices: ZHADevice[],
   readings: DeviceReadings,
-  links: LinkQualities = {}
+  links: LinkQualities = {},
+  /**
+   * Every device the network has, the coordinator and disabled devices
+   * included: a child that is merely disabled has not left.
+   */
+  knownIeees: Set<string> = new Set(devices.map((device) => device.ieee))
 ): Findings => {
   // A disabled device was switched off on purpose and is not reported on.
   const active = devices.filter((device) => !readings.isDisabled(device));
@@ -255,6 +311,16 @@ export const findings = (
         return level !== null && level <= LOW_BATTERY;
       })
       .sort((a, b) => readings.batteryLevel(a)! - readings.batteryLevel(b)!),
+    stale_children: online
+      .filter(
+        (device) =>
+          device.device_type === ZHADeviceType.Router &&
+          staleChildCount(device, knownIeees) > 0
+      )
+      .sort(
+        (a, b) =>
+          staleChildCount(b, knownIeees) - staleChildCount(a, knownIeees)
+      ),
   };
 };
 
