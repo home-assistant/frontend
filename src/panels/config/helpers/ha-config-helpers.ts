@@ -163,6 +163,7 @@ import {
   getEditableTableColumn,
   getEntityIdTableColumn,
   getLabelsTableColumn,
+  getStateTableColumn,
 } from "../common/data-table-columns";
 import { configSections } from "../config-sections";
 import { renderConfigEntryError } from "../integrations/render-config-entry-error";
@@ -493,6 +494,7 @@ export class HaConfigHelpers extends LitElement {
               `
             : nothing,
       },
+      state: getStateTableColumn(localize),
       entity_id: getEntityIdTableColumn(localize),
       category: getCategoryTableColumn(localize),
       area: getAreaTableColumn(localize),
