@@ -103,6 +103,9 @@ Built on `LitElement`. Browses the media of a media player or of the local media
 
 ## 3. Implementation
 
+Both browser and Companion-native local targets browse and search Media Sources,
+not server-side media-player entities.
+
 `[review]`
 
 A `LitElement` with `lit-virtualizer` for the grid and `ha-list-virtualized` for the list.

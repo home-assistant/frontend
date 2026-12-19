@@ -1,6 +1,7 @@
 import type { NavigateOptions } from "../common/navigate";
 import type { AutomationConfig } from "../data/automation";
 import type { MatterShareDeviceParams } from "../data/matter";
+import type { NativeAudioCapabilities } from "./native_audio";
 
 const CALLBACK_EXTERNAL_BUS = "externalBus";
 
@@ -452,6 +453,7 @@ type EMIncomingMessage =
 type EMIncomingMessageHandler = (msg: EMIncomingMessageCommands) => boolean;
 
 export interface ExternalConfig {
+  nativeAudio?: NativeAudioCapabilities;
   hasSettingsScreen?: boolean;
   hasSidebar?: boolean;
   canWriteTag?: boolean;
