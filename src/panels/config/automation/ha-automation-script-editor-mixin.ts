@@ -39,6 +39,7 @@ import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mi
 import type { Constructor, HomeAssistant, Route } from "../../../types";
 import { showToast } from "../../../util/toast";
 import {
+  BLUEPRINT_PATH,
   errorMessage,
   errorsEqual,
   mapErrorsToConfig,
@@ -52,9 +53,6 @@ import { showEditorToast } from "./editor-toast";
 const CONFIG_ERRORS_TOAST_ID = "config-errors";
 
 const REVALIDATE_DELAY = 500;
-
-// Core reports errors in the config a blueprint generates at `use_blueprint`
-const BLUEPRINT_PATH = ["use_blueprint"];
 
 interface ErrorsEditorElement extends HTMLElement {
   revealErrors(): Promise<void>;
@@ -363,12 +361,11 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     }
 
     /** All errors, for the editors that have no rows to show them on. */
-    protected renderConfigErrorsAlert(slot?: string) {
+    protected renderConfigErrorsAlert() {
       return renderErrorsAlert(
         this.i18n.localize,
         this.configErrors,
-        BLUEPRINT_PATH,
-        slot
+        BLUEPRINT_PATH
       );
     }
 
