@@ -11583,6 +11583,7 @@
             "url_path": "URL path",
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
+            "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",
