@@ -16,7 +16,7 @@ import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { SelectOption } from "../../../../data/selector";
 import { SENSOR_NUMERIC_DEVICE_CLASSES } from "../../../../data/sensor_entity_constants";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistant, HomeAssistantRegistries } from "../../../../types";
 import { DEVICE_CLASSES, SUM_DEVICE_CLASSES } from "../../cards/hui-area-card";
 import { migrateAreaCardConfig } from "../../cards/area/area-card-helpers";
 import type { AreaCardConfig } from "../../cards/types";
@@ -60,7 +60,7 @@ export interface AreaCardFormData extends AreaCardConfig {
 }
 
 const areaDeviceClasses = (
-  hass: HomeAssistant,
+  registries: HomeAssistantRegistries,
   states: HassEntityStates,
   domain: "sensor" | "binary_sensor",
   area: string | undefined,
@@ -72,10 +72,10 @@ const areaDeviceClasses = (
 
   const filter = generateEntityFilter(
     states,
-    hass.entities,
-    hass.devices,
-    hass.areas,
-    hass.floors,
+    registries.entities,
+    registries.devices,
+    registries.areas,
+    registries.floors,
     {
       domain,
       area,
@@ -85,7 +85,7 @@ const areaDeviceClasses = (
     }
   );
 
-  const classes = Object.keys(hass.entities)
+  const classes = Object.keys(registries.entities)
     .filter((id) => filter(id) && !excludeEntities?.includes(id))
     .map((id) => states[id]?.attributes.device_class)
     .filter((c): c is string => Boolean(c));
