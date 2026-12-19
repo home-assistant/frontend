@@ -163,9 +163,11 @@ export class MoreInfoContent extends LitElement {
         return undefined;
       }
 
-      return computeGroupMemberIds(stateObj, entry)?.filter(
-        (entityId) => !entities[entityId]?.hidden
-      );
+      const memberIds =
+        computeGroupMemberIds(stateObj, entry) ??
+        (entry?.capabilities?.source_entities as string[] | undefined);
+
+      return memberIds?.filter((entityId) => !entities[entityId]?.hidden);
     }
   );
 
