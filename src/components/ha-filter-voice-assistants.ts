@@ -1,5 +1,5 @@
 import { mdiFilterVariantRemove } from "@mdi/js";
-import type { CSSResultGroup, PropertyValues } from "lit";
+import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
@@ -30,7 +30,8 @@ import type { HaListItemOption } from "./item/ha-list-item-option";
 import "./list/ha-list-selectable";
 import type { HaListSelectable } from "./list/ha-list-selectable";
 import "./voice-assistant-brand-icon";
-import { voiceAssistants } from "../data/expose";
+import type { SharingPlatformId } from "../data/expose";
+import { sharingPlatforms, voiceAssistants } from "../data/expose";
 
 @customElement("ha-filter-voice-assistants")
 export class HaFilterVoiceAssistants extends LitElement {
@@ -46,7 +47,12 @@ export class HaFilterVoiceAssistants extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public expanded = false;
 
-  @state() private _voiceAssistantOptions: string[] = [];
+  /** The title, for a list that is not only voice assistants */
+  @property({ attribute: false }) public label?: string;
+
+  /** What to filter by, the voice assistants of the expose system by default */
+  @property({ attribute: false }) public assistants: SharingPlatformId[] =
+    Object.keys(voiceAssistants) as SharingPlatformId[];
 
   private _content = createRef<HTMLElement>();
 
@@ -60,7 +66,10 @@ export class HaFilterVoiceAssistants extends LitElement {
         @expanded-changed=${this._expandedChanged}
       >
         <div slot="header" class="header">
-          ${this._localize("ui.panel.config.dashboard.voice_assistants.main")}
+          ${
+            this.label ??
+            this._localize("ui.panel.config.dashboard.voice_assistants.main")
+          }
           ${
             this._count
               ? html`<div class="badge">${this._count}</div>
@@ -80,9 +89,12 @@ export class HaFilterVoiceAssistants extends LitElement {
           ? html`<div class="content" ${ref(this._content)}>
               <ha-list-selectable
                 multi
-                aria-label=${this._localize(
-                  "ui.panel.config.dashboard.voice_assistants.main"
-                )}
+                aria-label=${
+                  this.label ??
+                  this._localize(
+                    "ui.panel.config.dashboard.voice_assistants.main"
+                  )
+                }
                 @ha-list-item-selected=${this._handleItemToggled}
                 @ha-list-item-deselected=${this._handleItemToggled}
               >
@@ -99,7 +111,7 @@ export class HaFilterVoiceAssistants extends LitElement {
                   >
                 </ha-list-item-option>
                 ${repeat(
-                  this._voiceAssistantOptions,
+                  this.assistants,
                   (voiceAssistantId) => voiceAssistantId,
                   (voiceAssistantId) =>
                     html`<ha-list-item-option
@@ -114,7 +126,7 @@ export class HaFilterVoiceAssistants extends LitElement {
                       >
                       </voice-assistant-brand-icon>
                       <span slot="headline"
-                        >${voiceAssistants[voiceAssistantId].name}</span
+                        >${sharingPlatforms[voiceAssistantId].name}</span
                       >
                     </ha-list-item-option>`
                 )}
@@ -123,11 +135,6 @@ export class HaFilterVoiceAssistants extends LitElement {
           : nothing
       }
     `;
-  }
-
-  protected firstUpdated(changedProps: PropertyValues<this>) {
-    super.firstUpdated(changedProps);
-    this._voiceAssistantOptions = Object.keys(voiceAssistants);
   }
 
   private get _listValue(): ListFilterValue | undefined {

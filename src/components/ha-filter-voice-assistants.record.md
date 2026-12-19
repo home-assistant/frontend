@@ -26,7 +26,7 @@ editors: []
 
 `[review]`
 
-A filter for the filter pane, built on `LitElement`. Lists the known voice assistants as checkbox options.
+A filter for the filter pane, built on `LitElement`. Lists the known voice assistants, or the platforms a page passes in `assistants`, as checkbox options.
 
 ### Out of scope
 
@@ -37,17 +37,18 @@ A filter for the filter pane, built on `LitElement`. Lists the known voice assis
 `[review]`
 
 1. **header**: an `ha-expansion-panel` header with the caption, a count badge and a clear button.
-2. **option**: a checkbox option with the voice assistant's brand icon and name.
+2. **option**: a checkbox option with the platform's brand icon and name.
 
 ### Statements
 
 **Function** `[review]`
 
-- `function.1` Lists every voice assistant that Home Assistant can expose entities to.
+- `function.1` Lists every voice assistant that Home Assistant can expose entities to, or the platforms given in `assistants`.
 
-**Variants**
+**Variants** `[review]`
 
-`[open]`
+- `variant.1` Voice assistants: the default list, captioned "Voice assistants".
+- `variant.2` Sharing platforms: the Entities page passes the voice assistants and Apple Home in `assistants`, and the caption "Shared with" in `label`.
 
 **States** `[review]`
 
@@ -61,11 +62,11 @@ A filter for the filter pane, built on `LitElement`. Lists the known voice assis
 
 **Content** `[review]`
 
-- `content.1` The voice assistant names are product names and aren't localised.
+- `content.1` The voice assistant and platform names are product names and aren't localised.
 
 **Accessibility** `[review]`
 
-- `accessibility.1` The list takes the caption as its accessible name.
+- `accessibility.1` The list takes the caption, `label` when given, as its accessible name.
 
 **Integration** `[review]`
 
