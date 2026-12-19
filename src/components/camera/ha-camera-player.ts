@@ -61,6 +61,12 @@ const TAP_SLOP = 10;
 
 const TAP_MAX_DURATION = 300;
 
+// Time from lifting to touching again and distance in pixels up to which two
+// taps are a double tap
+const DOUBLE_TAP_INTERVAL = 300;
+
+const DOUBLE_TAP_SLOP = 40;
+
 // Zoom per pixel scrolled, a mouse wheel notch scrolls about 100 pixels
 const WHEEL_ZOOM_SPEED = 0.0025;
 
@@ -166,6 +172,8 @@ export class HaCameraPlayer extends LitElement {
 
   // More than one finger touched since all were lifted, so it is no tap
   private _multiPointer = false;
+
+  private _lastTap?: { time: number; x: number; y: number };
 
   // The viewport and picture the zoom was last made for
   private _zoomViewport: ZoomPanViewport = fitPicture({ width: 0, height: 0 });
@@ -968,7 +976,12 @@ export class HaCameraPlayer extends LitElement {
   }
 
   private _doubleClick(ev: MouseEvent) {
-    if (!this._viewport || !this._canZoom()) {
+    // A touch double tap is found on pointerup, not all touch screens fire dblclick
+    if (
+      !this._viewport ||
+      !this._canZoom() ||
+      (ev.type === "dblclick" && this._lastInput !== "mouse")
+    ) {
       return;
     }
     if (isZoomed(this._zoom)) {
@@ -1062,13 +1075,28 @@ export class HaCameraPlayer extends LitElement {
     const multiPointer = this._multiPointer;
     this._pointerCancel(ev);
     if (!pointer || multiPointer) {
+      this._lastTap = undefined;
       return;
     }
     const isTap =
       Math.hypot(ev.clientX - pointer.startX, ev.clientY - pointer.startY) <
         TAP_SLOP && ev.timeStamp - pointer.startTime < TAP_MAX_DURATION;
     if (!isTap) {
+      this._lastTap = undefined;
       return;
+    }
+    if (pointer.type !== "mouse") {
+      const lastTap = this._lastTap;
+      this._lastTap = { time: ev.timeStamp, x: ev.clientX, y: ev.clientY };
+      if (
+        lastTap &&
+        pointer.startTime - lastTap.time < DOUBLE_TAP_INTERVAL &&
+        Math.hypot(ev.clientX - lastTap.x, ev.clientY - lastTap.y) <
+          DOUBLE_TAP_SLOP
+      ) {
+        this._lastTap = undefined;
+        this._doubleClick(ev);
+      }
     }
     // A tap toggles the controls, a mouse already shows them by moving
     if (pointer.type !== "mouse" && this._controlsVisible) {
