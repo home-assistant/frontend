@@ -70,7 +70,7 @@ Built on `LitElement`. Renders `ha-camera-stream` and adds its own controls, zoo
 
 - `behaviour.1` The controls hide after a short time without input. Moving the mouse or focusing a control shows them. They stay while the mouse is over a control or a control has keyboard focus.
 - `behaviour.2` On touch screens a tap toggles the controls.
-- `behaviour.3` Zoom: the modifier key (ctrl or cmd) with the scroll wheel, a pinch, or a double click or tap. Another one resets it. Dragging pans while zoomed in.
+- `behaviour.3` Zoom: the modifier key (ctrl or cmd) with the scroll wheel, a pinch, or a double click. Another double click resets it. Dragging pans while zoomed in.
 - `behaviour.4` The scroll wheel alone keeps scrolling the page and shows the zoom hint.
 - `behaviour.5` Until the stream knows its picture size, the player uses the size stored for this camera last time, then the poster's size, then a default ratio.
 - `behaviour.6` When the browser blocks playing with sound, it plays muted. When playing is blocked completely, the play button shows.

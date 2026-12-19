@@ -1107,6 +1107,10 @@ export class HaCameraPlayer extends LitElement {
   }
 
   private _pointerCancel(ev: PointerEvent) {
+    // A scroll the browser took over ends a double tap, losing capture after pointerup doesn't
+    if (ev.type === "pointercancel") {
+      this._lastTap = undefined;
+    }
     this._pointers.delete(ev.pointerId);
     if (!this._pointers.size) {
       this._gesture = false;
