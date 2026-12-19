@@ -17,54 +17,20 @@ import type { EnergyViewPath } from "./energy-cards";
 import {
   hasDeviceConsumption,
   hasEnergySource,
-  hasGasDevices,
-  hasGasSource,
-  hasHeatDevices,
-  hasHeatSource,
   hasNowViewContent,
   hasPowerSources,
-  hasWaterDevices,
-  hasWaterSource,
+  hasResourceContent,
   isEnergyViewEmpty,
 } from "./energy-cards";
-import { getResourceDevices } from "../../../data/energy-resources";
+import {
+  ENERGY_RESOURCES,
+  isMeteredResource,
+} from "../../../data/energy-resources";
 
 const OVERVIEW_VIEW = {
   path: "overview",
   strategy: {
     type: "energy-overview",
-    collection_key: DEFAULT_ENERGY_COLLECTION_KEY,
-  },
-} as LovelaceStrategyViewConfig;
-
-const ENERGY_VIEW = {
-  path: "electricity",
-  strategy: {
-    type: "energy",
-    collection_key: DEFAULT_ENERGY_COLLECTION_KEY,
-  },
-} as LovelaceStrategyViewConfig;
-
-const WATER_VIEW = {
-  path: "water",
-  strategy: {
-    type: "water",
-    collection_key: DEFAULT_ENERGY_COLLECTION_KEY,
-  },
-} as LovelaceStrategyViewConfig;
-
-const GAS_VIEW = {
-  path: "gas",
-  strategy: {
-    type: "gas",
-    collection_key: DEFAULT_ENERGY_COLLECTION_KEY,
-  },
-} as LovelaceStrategyViewConfig;
-
-const HEAT_VIEW = {
-  path: "heat",
-  strategy: {
-    type: "heat",
     collection_key: DEFAULT_ENERGY_COLLECTION_KEY,
   },
 } as LovelaceStrategyViewConfig;
@@ -99,49 +65,33 @@ export class EnergyDashboardStrategy extends ReactiveElement {
   ): Promise<LovelaceConfig> {
     const prefs = await fetchEnergyPrefs(hass, _config.default_collection);
 
-    if (
-      !prefs ||
-      (getResourceDevices(prefs, "electricity").length === 0 &&
-        prefs.sources.length === 0 &&
-        !hasWaterDevices(prefs) &&
-        !hasGasDevices(prefs) &&
-        !hasHeatDevices(prefs))
-    ) {
+    if (!prefs || (prefs.devices.length === 0 && prefs.sources.length === 0)) {
       await import("../cards/energy-setup-wizard-card");
       return {
         views: [WIZARD_VIEW],
       };
     }
 
-    const hasEnergy = hasEnergySource(prefs);
-    const hasPowerSource = hasPowerSources(prefs);
-    const hasWater = hasWaterSource(prefs) || hasWaterDevices(prefs);
-    const hasGas = hasGasSource(prefs) || hasGasDevices(prefs);
-    const hasHeat = hasHeatSource(prefs) || hasHeatDevices(prefs);
-    const hasDevices = hasDeviceConsumption(prefs);
-
     const hidden = _config.hidden_cards;
 
-    const candidateViews: LovelaceStrategyViewConfig[] = [];
-    if (hasEnergy || hasDevices) {
-      candidateViews.push(ENERGY_VIEW);
-    }
-    if (hasGas) {
-      candidateViews.push(GAS_VIEW);
-    }
-    if (hasWater) {
-      candidateViews.push(WATER_VIEW);
-    }
-    if (hasHeat) {
-      candidateViews.push(HEAT_VIEW);
-    }
+    const resourceViews = ENERGY_RESOURCES.filter((resource) =>
+      isMeteredResource(resource.key)
+        ? hasResourceContent(prefs, resource.key)
+        : hasEnergySource(prefs) || hasDeviceConsumption(prefs)
+    ).map((resource): LovelaceStrategyViewConfig => ({
+      path: resource.key,
+      strategy: {
+        type: resource.viewStrategy ?? "energy-resource",
+        resource: resource.key,
+        collection_key: DEFAULT_ENERGY_COLLECTION_KEY,
+      },
+    }));
+
+    const candidateViews: LovelaceStrategyViewConfig[] = [...resourceViews];
     if (hasNowViewContent(prefs)) {
       candidateViews.push(POWER_VIEW);
     }
-    if (
-      hasPowerSource ||
-      [hasEnergy, hasGas, hasWater, hasHeat].filter(Boolean).length > 1
-    ) {
+    if (hasPowerSources(prefs) || resourceViews.length > 1) {
       candidateViews.unshift(OVERVIEW_VIEW);
     }
 

@@ -2,6 +2,7 @@ import type { EntityNameItem } from "../../../common/entity/compute_entity_name_
 import type { EntityContent } from "../../../common/entity/entity_content";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
+import type { MeteredResourceType } from "../../../data/energy";
 import type { LegacyStateFilter } from "../common/evaluate-filter";
 import type { Condition } from "../common/validate-condition";
 import type { EntityFilterEntityConfig } from "../entity-rows/types";
@@ -91,6 +92,11 @@ export interface PowerTotalBadgeConfig extends EnergyTotalBadgeConfig {
   type: "power-total";
 }
 
+export interface EnergyRateTotalBadgeConfig extends EnergyTotalBadgeConfig {
+  type: "energy-rate-total";
+  resource: MeteredResourceType;
+}
+
 export interface WaterTotalBadgeConfig extends EnergyTotalBadgeConfig {
   type: "water-total";
 }
@@ -98,3 +104,6 @@ export interface WaterTotalBadgeConfig extends EnergyTotalBadgeConfig {
 export interface GasTotalBadgeConfig extends EnergyTotalBadgeConfig {
   type: "gas-total";
 }
+
+export type RateTotalBadgeConfig =
+  EnergyRateTotalBadgeConfig | WaterTotalBadgeConfig | GasTotalBadgeConfig;

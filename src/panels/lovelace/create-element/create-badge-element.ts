@@ -14,8 +14,10 @@ const LAZY_LOAD_TYPES = {
   shortcut: () => import("../badges/hui-shortcut-badge"),
   "state-label": () => import("../badges/hui-state-label-badge"),
   "power-total": () => import("../badges/energy/hui-power-total-badge"),
-  "gas-total": () => import("../badges/energy/hui-gas-total-badge"),
-  "water-total": () => import("../badges/energy/hui-water-total-badge"),
+  "energy-rate-total": () =>
+    import("../badges/energy/hui-energy-rate-total-badge"),
+  "gas-total": () => import("../badges/energy/hui-energy-rate-total-badge"),
+  "water-total": () => import("../badges/energy/hui-energy-rate-total-badge"),
 };
 
 // This will not return an error card but will throw the error
