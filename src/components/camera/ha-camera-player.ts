@@ -94,9 +94,9 @@ interface WebKitVideoElement extends HTMLVideoElement {
 /**
  * Plays a live camera stream with its own controls, which look the same in
  * every browser: the connection of the stream, sound, picture in picture and
- * full screen. It zooms with ctrl or cmd and the scroll wheel, a pinch or a
- * double click, and pans by dragging while zoomed in. The scroll wheel alone
- * keeps scrolling the page around it.
+ * full screen. It zooms with ctrl or cmd and the scroll wheel, a pinch, a
+ * double click or a double tap, and pans by dragging while zoomed in. The
+ * scroll wheel alone keeps scrolling the page around it.
  */
 @customElement("ha-camera-player")
 export class HaCameraPlayer extends LitElement {
