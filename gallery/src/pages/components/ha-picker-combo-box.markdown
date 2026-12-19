@@ -73,8 +73,9 @@ out again when navigation starts over.
 
 The placeholder only names the search field while it is empty. Set
 `accessibleLabel` to name the search field and listbox in both render paths.
-`ha-generic-picker` passes its aria-label, label or placeholder, and the
-placeholder is read after it as a hint, like "Device, edit, Search".
+`ha-generic-picker` sets this value from its `ariaLabel`, `label`, or
+`placeholder`. The placeholder is read after the name as a hint, like
+"Device, edit, Search".
 
 Custom row renderers can supply the extra text that distinguishes otherwise
 identical rows through `getOptionAnnouncementDetail`. Include the identifying
@@ -93,7 +94,6 @@ means supplying one.
 
 ### Properties/Attributes
 
-The `accessibleLabel` property also passes through from `ha-generic-picker`.
 The properties below belong to `ha-picker-combo-box`.
 
 | Name                        | Type               | Default   | Description                                                                                                                             |
