@@ -21,6 +21,12 @@ import type {
   FavoriteOption,
   FavoritesDomain,
 } from "../../data/entity/entity_registry";
+import type { FanEntity } from "../../data/fan";
+import {
+  fanAcceptsFavorites,
+  fanSupportsFavorites,
+  normalizeFanFavorites,
+} from "../../data/fan";
 import {
   hasCustomFavoriteOptionValues,
   isFavoritesDomain,
@@ -58,8 +64,8 @@ export interface FavoritesDialogContext {
 
 interface FavoritesDialogLabels {
   editMode: string;
-  reset: string;
-  resetText: string;
+  reset?: string;
+  resetText?: string;
   copy: string;
 }
 
@@ -69,7 +75,8 @@ export interface FavoritesDialogHandler {
   hasCustomFavorites: (entry: ExtEntityRegistryEntry) => boolean;
   // Omitted means there is always something to copy (domains with defaults).
   canCopy?: (entry: ExtEntityRegistryEntry) => boolean;
-  getResetOptions: (
+  // Omitted when the domain has no reset, so the menu hides it.
+  getResetOptions?: (
     stateObj: HassEntityState
   ) => Partial<Record<FavoriteOption, undefined>>;
   getLabels: (localize: LocalizeFunc) => FavoritesDialogLabels;
@@ -83,16 +90,26 @@ interface NumericFavoritesSpec<TEntity extends HassEntityState> {
   getFavorites: (entry: ExtEntityRegistryEntry, stateObj: TEntity) => number[];
 }
 
+// Domains whose favorites can be reset to their defaults.
+type ResettableFavoritesDomain = Exclude<FavoritesDomain, "fan">;
+
 const getFavoritesDialogLabels = (
   localize: LocalizeFunc,
   domain: FavoritesDomain
 ): FavoritesDialogLabels => ({
   editMode: localize(`ui.dialogs.more_info_control.${domain}.edit_mode`),
+  copy: localize(`ui.dialogs.more_info_control.${domain}.copy_favorites`),
+});
+
+const getResettableFavoritesDialogLabels = (
+  localize: LocalizeFunc,
+  domain: ResettableFavoritesDomain
+): FavoritesDialogLabels => ({
+  ...getFavoritesDialogLabels(localize, domain),
   reset: localize(`ui.dialogs.more_info_control.${domain}.reset_favorites`),
   resetText: localize(
     `ui.dialogs.more_info_control.${domain}.reset_favorites_text`
   ),
-  copy: localize(`ui.dialogs.more_info_control.${domain}.copy_favorites`),
 });
 
 const copyFavoriteOptionsToEntities = async (
@@ -162,7 +179,7 @@ const createNumericFavoritesDialogHandler = <TEntity extends HassEntityState>({
   supports,
   specs,
 }: {
-  domain: FavoritesDomain;
+  domain: ResettableFavoritesDomain;
   supports: (stateObj: TEntity) => boolean;
   specs: NumericFavoritesSpec<TEntity>[];
 }): FavoritesDialogHandler => ({
@@ -183,7 +200,7 @@ const createNumericFavoritesDialogHandler = <TEntity extends HassEntityState>({
       },
       {}
     ),
-  getLabels: (localize) => getFavoritesDialogLabels(localize, domain),
+  getLabels: (localize) => getResettableFavoritesDialogLabels(localize, domain),
   copy: async (ctx) => {
     const { entry, states, stateObj } = ctx;
     const sourceStateObj = stateObj as TEntity;
@@ -255,7 +272,8 @@ const lightFavoritesHandler: FavoritesDialogHandler = {
   getResetOptions: () => ({
     favorite_colors: undefined,
   }),
-  getLabels: (localize) => getFavoritesDialogLabels(localize, "light"),
+  getLabels: (localize) =>
+    getResettableFavoritesDialogLabels(localize, "light"),
   copy: async (ctx) => {
     const { entry, states, stateObj } = ctx;
     const lightStateObj = stateObj as LightEntity;
@@ -340,6 +358,37 @@ const timerFavoritesHandler: FavoritesDialogHandler = {
     normalizeTimerPresets(entry.options?.timer?.presets).length > 0,
 };
 
+// Fans have no default favorites, so a reset would delete them all. It is
+// left out rather than worded as a deletion.
+const fanFavoritesHandler: FavoritesDialogHandler = {
+  domain: "fan",
+  supports: (stateObj) => fanSupportsFavorites(stateObj as FanEntity),
+  hasCustomFavorites: (entry) =>
+    normalizeFanFavorites(entry.options?.fan?.favorites).length > 0,
+  canCopy: (entry) =>
+    normalizeFanFavorites(entry.options?.fan?.favorites).length > 0,
+  getLabels: (localize) => getFavoritesDialogLabels(localize, "fan"),
+  copy: async (ctx) => {
+    const { entry, states, stateObj } = ctx;
+    const fanStateObj = stateObj as FanEntity;
+    const favorites = normalizeFanFavorites(entry.options?.fan?.favorites);
+
+    const compatibleFans = Object.values(states).filter(
+      (candidate) =>
+        candidate.entity_id !== fanStateObj.entity_id &&
+        computeStateDomain(candidate) === "fan" &&
+        fanAcceptsFavorites(fanStateObj, candidate as FanEntity)
+    );
+
+    await copyFavoriteOptionsToEntities(
+      ctx,
+      "fan",
+      compatibleFans.map((fan) => fan.entity_id),
+      { favorites }
+    );
+  },
+};
+
 const FAVORITES_DIALOG_HANDLERS: Record<
   FavoritesDomain,
   FavoritesDialogHandler
@@ -348,6 +397,7 @@ const FAVORITES_DIALOG_HANDLERS: Record<
   light: lightFavoritesHandler,
   valve: valveFavoritesHandler,
   timer: timerFavoritesHandler,
+  fan: fanFavoritesHandler,
 };
 
 export const getFavoritesDialogHandler = (

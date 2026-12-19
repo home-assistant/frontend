@@ -10,6 +10,7 @@ import type {
   HomeAssistantApi,
   HomeAssistantFormatters,
 } from "../../types";
+import type { FanDirection } from "../fan";
 import type { LightColor } from "../light";
 import type { NextNamePart, RegistryEntry } from "../registry";
 import type { Segment } from "../vacuum";
@@ -106,21 +107,32 @@ export interface TimerEntityOptions {
   presets?: number[];
 }
 
+export interface FanFavorite {
+  percentage: number;
+  direction?: FanDirection;
+  oscillating?: boolean;
+}
+
+export interface FanEntityOptions {
+  favorites?: FanFavorite[];
+}
+
 export type FavoriteOption =
   | "favorite_colors"
   | "favorite_positions"
   | "favorite_tilt_positions"
   | "presets";
 
-export type FavoritesDomain = "light" | "cover" | "valve" | "timer";
+export type FavoritesDomain = "light" | "cover" | "valve" | "timer" | "fan";
 
-export type FavoriteOptionValue = LightColor[] | number[];
+export type FavoriteOptionValue = LightColor[] | number[] | FanFavorite[];
 
 export const DOMAINS_WITH_FAVORITES: FavoritesDomain[] = [
   "light",
   "cover",
   "valve",
   "timer",
+  "fan",
 ];
 
 export const isFavoritesDomain = (domain: string): domain is FavoritesDomain =>
@@ -188,6 +200,7 @@ export interface EntityRegistryOptions {
   cover?: CoverEntityOptions;
   valve?: ValveEntityOptions;
   timer?: TimerEntityOptions;
+  fan?: FanEntityOptions;
   vacuum?: VacuumEntityOptions;
   device_tracker?: DeviceTrackerEntityOptions;
   switch_as_x?: SwitchAsXEntityOptions;
@@ -216,6 +229,7 @@ export interface EntityRegistryEntryUpdateParams {
     | CoverEntityOptions
     | ValveEntityOptions
     | TimerEntityOptions
+    | FanEntityOptions
     | VacuumEntityOptions
     | DeviceTrackerEntityOptions;
   aliases?: (string | null)[];
