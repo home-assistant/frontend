@@ -1,4 +1,4 @@
-import { mdiDelete, mdiFire, mdiPlus } from "@mdi/js";
+import { mdiDelete, mdiPlus } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import memoizeOne from "memoize-one";
@@ -8,7 +8,10 @@ import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
@@ -18,12 +21,17 @@ import type {
   EnergyPreferences,
   EnergyPreferencesValidation,
   EnergyValidationIssue,
-  GasSourceTypeEnergyPreference,
+  MeteredResourceType,
+  MeterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  getEnergyGasUnitClass,
+  getResourceUnitClass,
   saveEnergyPreferences,
 } from "../../../../data/energy";
+import {
+  ENERGY_RESOURCE_MAP,
+  getResourceSources,
+} from "../../../../data/energy-resources";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import {
@@ -48,12 +56,10 @@ import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
-const isGasSource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is GasSourceTypeEnergyPreference => source.type === "gas";
+@customElement("ha-energy-resource-settings")
+export class EnergyResourceSettings extends LitElement {
+  @property({ attribute: false }) public resource!: MeteredResourceType;
 
-@customElement("ha-energy-gas-settings")
-export class EnergyGasSettings extends LitElement {
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -107,42 +113,46 @@ export class EnergyGasSettings extends LitElement {
       return html`<ha-energy-editor-page
         .narrow=${this.narrow}
         .backPath=${this.listPath}
-        .config=${this._editorPage(this.editKey)}
+        .config=${this._editorPage(this.editKey, this.resource)}
       ></ha-energy-editor-page>`;
     }
 
-    const gasSources: GasSourceTypeEnergyPreference[] = [];
-    const gasValidation: EnergyValidationIssue[][] = [];
+    const definition = ENERGY_RESOURCE_MAP[this.resource];
+    const sources: MeterSourceTypeEnergyPreference[] = [];
+    const validation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
-      if (!isGasSource(source)) {
+    this.preferences.sources.forEach((source, idx) => {
+      if (source.resource !== this.resource) {
         return;
       }
-      gasSources.push(source);
+      sources.push(source as MeterSourceTypeEnergyPreference);
 
       if (this.validationResult) {
-        gasValidation.push(this.validationResult.energy_sources[idx]);
+        validation.push(this.validationResult.sources[idx]);
       }
     });
 
     return html`
       <ha-card>
         <h1 class="card-header">
-          <ha-svg-icon .path=${mdiFire}></ha-svg-icon>
-          ${this._localize("ui.panel.config.energy.gas.title")}
+          <ha-svg-icon .path=${definition.icon}></ha-svg-icon>
+          ${this._t("title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this._localize("ui.panel.config.energy.gas.sub")}
+            ${this._t("sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrlForVersion(this._haVersion ?? "", "/docs/energy/gas/")}
-              >${this._localize("ui.panel.config.energy.gas.learn_more")}</a
+              href=${documentationUrlForVersion(
+                this._haVersion ?? "",
+                definition.docsPath
+              )}
+              >${this._t("learn_more")}</a
             >
           </p>
-          ${gasValidation.map(
+          ${validation.map(
             (result) => html`
               <ha-energy-validation-result
                 .issues=${result}
@@ -150,10 +160,10 @@ export class EnergyGasSettings extends LitElement {
             `
           )}
           ${
-            gasSources.length > 0
+            sources.length > 0
               ? html`
                   <div class="items">
-                    ${gasSources.map((source) => {
+                    ${sources.map((source) => {
                       const entityState = this._states[source.stat_energy_from];
                       return html`
                         <ha-card outlined>
@@ -170,7 +180,7 @@ export class EnergyGasSettings extends LitElement {
                                   ></ha-icon>`
                                 : html`<ha-svg-icon
                                     slot="leading-icon"
-                                    .path=${mdiFire}
+                                    .path=${definition.icon}
                                   ></ha-svg-icon>`
                             }
                             <div slot="header" class="row-header">
@@ -180,8 +190,8 @@ export class EnergyGasSettings extends LitElement {
                             </div>
                             <ha-icon-button
                               slot="icons"
-                              .label=${this._localize(
-                                "ui.panel.config.energy.gas.delete_gas_source"
+                              .label=${this._t(
+                                `delete_${this.resource}_source`
                               )}
                               .path=${mdiDelete}
                               .source=${source}
@@ -203,14 +213,20 @@ export class EnergyGasSettings extends LitElement {
             size="s"
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this._localize("ui.panel.config.energy.gas.add_gas_source")}
+            ${this._t(`add_${this.resource}_source`)}
           </ha-button>
         </div>
       </ha-card>
     `;
   }
 
-  private _sourceName(source: GasSourceTypeEnergyPreference) {
+  private _t(key: string): string {
+    return this._localize(
+      `ui.panel.config.energy.${this.resource}.${key}` as LocalizeKeys
+    );
+  }
+
+  private _sourceName(source: MeterSourceTypeEnergyPreference) {
     return (
       source.name ||
       getStatisticLabel(
@@ -230,41 +246,42 @@ export class EnergyGasSettings extends LitElement {
     this._openEditor(ev.currentTarget.source);
   }
 
-  private _openEditor(source?: GasSourceTypeEnergyPreference) {
+  private _openEditor(source?: MeterSourceTypeEnergyPreference) {
     showEnergySettingsDialog(this, {
       editor: this._editorConfig(this.preferences, source),
     });
   }
 
-  private _editorHref(source?: GasSourceTypeEnergyPreference) {
+  private _editorHref(source?: MeterSourceTypeEnergyPreference) {
     return this.listPath
-      ? `${this.listPath}/gas/${source ? encodeURIComponent(source.stat_energy_from) : "new"}`
+      ? `${this.listPath}/${this.resource}/${source ? encodeURIComponent(source.stat_energy_from) : "new"}`
       : undefined;
   }
 
   private _editorConfig(
     preferences: EnergyPreferences,
-    source?: GasSourceTypeEnergyPreference
+    source?: MeterSourceTypeEnergyPreference
   ): EnergyEditorConfig {
     return {
-      kind: "gas",
+      kind: "resource",
       params: {
+        resource: this.resource,
         source: source ? { ...source } : undefined,
         statsMetadata: this.statsMetadata,
-        allowedGasUnitClass: getEnergyGasUnitClass(
+        allowedUnitClass: getResourceUnitClass(
+          this.resource,
           preferences,
-          source?.stat_energy_from,
           this.statsMetadata,
-          "source"
+          { statId: source?.stat_energy_from, from: "source" }
         ),
-        gas_sources: preferences.energy_sources.filter(isGasSource),
+        sources: getResourceSources(preferences, this.resource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };
   }
 
-  private _sourceIndex(source: GasSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+  private _sourceIndex(source: MeterSourceTypeEnergyPreference) {
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -272,19 +289,22 @@ export class EnergyGasSettings extends LitElement {
     // Saving replaces the preferences, after which only the statistic matches
     return sources.findIndex(
       (src) =>
-        isGasSource(src) && src.stat_energy_from === source.stat_energy_from
+        src.resource === this.resource &&
+        src.stat_energy_from === source.stat_energy_from
     );
   }
 
   // Kept per item: a save replaces the preferences right before the page leaves
   private _editorPage = memoizeOne(
-    (key: string): EnergyEditorPageConfig | undefined => {
+    (
+      key: string,
+      resource: MeteredResourceType
+    ): EnergyEditorPageConfig | undefined => {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
-        (src): src is GasSourceTypeEnergyPreference =>
-          isGasSource(src) && src.stat_energy_from === key
+      const source = getResourceSources(this.preferences, resource).find(
+        (src) => src.stat_energy_from === key
       );
       return (
         source &&
@@ -295,29 +315,29 @@ export class EnergyGasSettings extends LitElement {
 
   private _pageConfig(
     editor: EnergyEditorConfig,
-    source?: GasSourceTypeEnergyPreference
+    source?: MeterSourceTypeEnergyPreference
   ): EnergyEditorPageConfig {
     if (!source) {
       return {
         editor,
-        title: this._localize("ui.panel.config.energy.gas.add_gas_source"),
+        title: this._t(`add_${this.resource}_source`),
       };
     }
     return {
       editor,
       title: this._sourceName(source),
       delete: {
-        label: this._localize("ui.panel.config.energy.gas.delete_gas_source"),
+        label: this._t(`delete_${this.resource}_source`),
         action: () => this._deleteSource(source),
       },
     };
   }
 
   private async _saveSource(
-    source: GasSourceTypeEnergyPreference,
-    original?: GasSourceTypeEnergyPreference
+    source: MeterSourceTypeEnergyPreference,
+    original?: MeterSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       delete source.unit_of_measurement;
@@ -327,7 +347,7 @@ export class EnergyGasSettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -337,7 +357,7 @@ export class EnergyGasSettings extends LitElement {
   }
 
   private async _deleteSource(
-    source: GasSourceTypeEnergyPreference
+    source: MeterSourceTypeEnergyPreference
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
@@ -354,9 +374,7 @@ export class EnergyGasSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {
@@ -387,6 +405,6 @@ export class EnergyGasSettings extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-energy-gas-settings": EnergyGasSettings;
+    "ha-energy-resource-settings": EnergyResourceSettings;
   }
 }

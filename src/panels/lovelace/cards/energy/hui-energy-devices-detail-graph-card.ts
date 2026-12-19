@@ -19,10 +19,7 @@ import {
   uiContext,
 } from "../../../../data/context";
 import type { EntityStatesHub } from "../../../../state/entity-states-hub";
-import type {
-  DeviceConsumptionResource,
-  EnergyData,
-} from "../../../../data/energy";
+import type { EnergyResourceType, EnergyData } from "../../../../data/energy";
 import {
   computeEnergyStatisticArea,
   validateEnergyCollectionKey,
@@ -65,7 +62,7 @@ export class HuiEnergyDevicesDetailGraphCard
     return document.createElement("hui-energy-devices-card-editor");
   }
 
-  protected readonly resource: DeviceConsumptionResource = "electricity";
+  protected readonly resource: EnergyResourceType = "electricity";
 
   @state() private _config?: EnergyCardDevicesDetailGraphConfig;
 

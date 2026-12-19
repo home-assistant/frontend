@@ -13,7 +13,7 @@ import {
 } from "../../src/data/translation";
 import {
   calculateGridNetCost,
-  calculateSourceTypeCost,
+  calculateResourceCost,
   backfillPowerStatsFromHourly,
   computeConsumptionSingle,
   computeEnergyLabel,
@@ -36,6 +36,7 @@ import {
   energySourcesByType,
 } from "../../src/data/energy";
 import type {
+  DeviceConsumptionEnergyPreference,
   EnergyData,
   EnergyPreferences,
   GridSourceTypeEnergyPreference,
@@ -1678,10 +1679,14 @@ describe("getEnergyDataCollection overlapping refreshes", () => {
 
   it("re-publishes combineSources without refetching and remembers only explicit choices", async () => {
     vi.useFakeTimers();
-    const solar = { type: "solar", stat_energy_from: "sensor.solar" };
+    const solar = {
+      resource: "electricity",
+      type: "production",
+      stat_energy_from: "sensor.solar",
+    };
     const prefs = {
       ...EMPTY_PREFERENCES,
-      energy_sources: [solar, { ...solar, stat_energy_from: "sensor.solar_2" }],
+      sources: [solar, { ...solar, stat_energy_from: "sensor.solar_2" }],
     } as EnergyPreferences;
     const { collection, pending } = createCollection(undefined, prefs);
     const received: EnergyData[] = [];
@@ -2218,9 +2223,10 @@ describe("getEnergyDataCollection statistics range", () => {
       key,
       prefs: {
         ...EMPTY_PREFERENCES,
-        energy_sources: [
+        sources: [
           {
-            type: "solar",
+            resource: "electricity",
+            type: "production",
             stat_energy_from: "sensor.solar_energy",
             config_entry_solar_forecast: null,
           },
@@ -2322,12 +2328,14 @@ describe("getEnergyDataCollection gas energy unit", () => {
       key,
       prefs: {
         ...EMPTY_PREFERENCES,
-        device_consumption: deviceStatIds.map((id) => ({
+        devices: deviceStatIds.map((id) => ({
+          resource: "electricity" as const,
           stat_consumption: id,
         })),
-        energy_sources: [
+        sources: [
           ...statisticIds.map((id) => ({
-            type: "gas" as const,
+            resource: "gas" as const,
+            type: "meter" as const,
             stat_energy_from: id,
             stat_cost: null,
             entity_energy_price: null,
@@ -2355,7 +2363,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
     const { data, energyRequests } = await loadGasData("energy_gas_thm", {
       "integration:gas": "thm",
     });
-    assert.equal(data?.gasUnit, "thm");
+    assert.equal(data?.units.gas, "thm");
     const thermRequest = energyRequests.find(
       (msg) => (msg.units as { energy?: string }).energy === "thm"
     );
@@ -2367,7 +2375,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
       "integration:gas_a": "GJ",
       "integration:gas_b": "GJ",
     });
-    assert.equal(data?.gasUnit, "GJ");
+    assert.equal(data?.units.gas, "GJ");
     const request = energyRequests.find(
       (msg) => (msg.units as { energy?: string }).energy === "GJ"
     );
@@ -2382,14 +2390,14 @@ describe("getEnergyDataCollection gas energy unit", () => {
       "integration:gas_a": "GJ",
       "integration:gas_b": "MWh",
     });
-    assert.equal(data?.gasUnit, "kWh");
+    assert.equal(data?.units.gas, "kWh");
   });
 
   it("keeps other energy gas in kWh", async () => {
     const { data, energyRequests } = await loadGasData("energy_gas_kwh", {
       "integration:gas": "kWh",
     });
-    assert.equal(data?.gasUnit, "kWh");
+    assert.equal(data?.units.gas, "kWh");
     assert.isUndefined(
       energyRequests.find(
         (msg) => (msg.units as { energy?: string }).energy === "thm"
@@ -2402,7 +2410,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
       "integration:gas_a": "thm",
       "integration:gas_b": "kWh",
     });
-    assert.equal(data?.gasUnit, "kWh");
+    assert.equal(data?.units.gas, "kWh");
     assert.isUndefined(
       energyRequests.find(
         (msg) => (msg.units as { energy?: string }).energy === "thm"
@@ -2417,7 +2425,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
       undefined,
       ["integration:gas"]
     );
-    assert.equal(data?.gasUnit, "kWh");
+    assert.equal(data?.units.gas, "kWh");
     assert.isUndefined(
       energyRequests.find(
         (msg) => (msg.units as { energy?: string }).energy === "thm"
@@ -2426,9 +2434,14 @@ describe("getEnergyDataCollection gas energy unit", () => {
   });
 
   const sharedSources: Record<string, EnergySource> = {
-    heat: { type: "heat", stat_energy_from: "integration:gas" },
+    heat: {
+      resource: "heat",
+      type: "meter",
+      stat_energy_from: "integration:gas",
+    },
     grid: {
-      type: "grid",
+      resource: "electricity",
+      type: "meter",
       stat_energy_from: "integration:gas",
       stat_energy_to: null,
       stat_cost: null,
@@ -2439,12 +2452,14 @@ describe("getEnergyDataCollection gas energy unit", () => {
       number_energy_price_export: null,
     },
     solar: {
-      type: "solar",
+      resource: "electricity",
+      type: "production",
       stat_energy_from: "integration:gas",
       config_entry_solar_forecast: null,
     },
     battery: {
-      type: "battery",
+      resource: "electricity",
+      type: "storage",
       stat_energy_from: "integration:gas",
       stat_energy_to: "integration:other",
     },
@@ -2459,7 +2474,7 @@ describe("getEnergyDataCollection gas energy unit", () => {
         [],
         [source]
       );
-      assert.equal(data?.gasUnit, "kWh");
+      assert.equal(data?.units.gas, "kWh");
       assert.isUndefined(
         energyRequests.find(
           (msg) => (msg.units as { energy?: string }).energy === "thm"
@@ -2676,12 +2691,17 @@ describe("computeEnergyLabel", () => {
 });
 
 describe("computeEnergyDeviceLabels", () => {
-  const DEVICES = [
+  const DEVICES: DeviceConsumptionEnergyPreference[] = [
     {
+      resource: "electricity",
       stat_consumption: "sensor.washer_energy",
       stat_rate: "sensor.washer_power",
     },
-    { stat_consumption: "sensor.heater_energy", name: "Heater" },
+    {
+      resource: "electricity",
+      stat_consumption: "sensor.heater_energy",
+      name: "Heater",
+    },
   ];
 
   const hass = createMockHass({
@@ -2793,9 +2813,18 @@ describe("computeEnergyDeviceLabels", () => {
           panelHass.states,
           panelHass.formatEntityName,
           [
-            { stat_consumption: "sensor.panel_kitchen_energy" },
-            { stat_consumption: "sensor.panel_laundry_energy" },
-            { stat_consumption: "sensor.boiler_energy" },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.panel_kitchen_energy",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.panel_laundry_energy",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.boiler_energy",
+            },
           ]
         ),
         {
@@ -2813,10 +2842,14 @@ describe("computeEnergyDeviceLabels", () => {
           panelHass.formatEntityName,
           [
             {
+              resource: "electricity",
               stat_consumption: "sensor.panel_kitchen_energy",
               name: "Kitchen",
             },
-            { stat_consumption: "sensor.panel_laundry_energy" },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.panel_laundry_energy",
+            },
           ]
         ),
         {
@@ -2832,8 +2865,15 @@ describe("computeEnergyDeviceLabels", () => {
           panelHass.states,
           panelHass.formatEntityName,
           [
-            { stat_consumption: "sensor.panel_kitchen_energy", name: "Panel" },
-            { stat_consumption: "sensor.panel_laundry_energy" },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.panel_kitchen_energy",
+              name: "Panel",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.panel_laundry_energy",
+            },
           ]
         ),
         {
@@ -2850,10 +2890,12 @@ describe("computeEnergyDeviceLabels", () => {
           panelHass.formatEntityName,
           [
             {
+              resource: "electricity",
               stat_consumption: "sensor.panel_kitchen_energy",
               stat_rate: "sensor.panel_kitchen_power",
             },
             {
+              resource: "electricity",
               stat_consumption: "sensor.panel_laundry_energy",
               stat_rate: "sensor.panel_laundry_power",
             },
@@ -2921,8 +2963,14 @@ describe("computeEnergyDeviceLabels", () => {
           lightHass.states,
           lightHass.formatEntityName,
           [
-            { stat_consumption: "sensor.hall_light_energy" },
-            { stat_consumption: "sensor.stairs_light_energy" },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.hall_light_energy",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.stairs_light_energy",
+            },
           ]
         ),
         {
@@ -2938,9 +2986,18 @@ describe("computeEnergyDeviceLabels", () => {
           lightHass.states,
           lightHass.formatEntityName,
           [
-            { stat_consumption: "sensor.hall_light_energy" },
-            { stat_consumption: "sensor.stairs_light_energy" },
-            { stat_consumption: "sensor.hall_light_total" },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.hall_light_energy",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.stairs_light_energy",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.hall_light_total",
+            },
           ]
         ),
         {
@@ -2957,9 +3014,16 @@ describe("computeEnergyDeviceLabels", () => {
           lightHass.states,
           lightHass.formatEntityName,
           [
-            { stat_consumption: "sensor.hall_light_energy" },
-            { stat_consumption: "sensor.stairs_light_energy" },
             {
+              resource: "electricity",
+              stat_consumption: "sensor.hall_light_energy",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "sensor.stairs_light_energy",
+            },
+            {
+              resource: "electricity",
               stat_consumption: "sensor.hall_light_total",
               name: "Ceiling light",
             },
@@ -3008,10 +3072,10 @@ describe("computeConsumptionData with a home meter", () => {
 describe("getReferencedStatisticIds fixed costs", () => {
   const fixedCost = (
     id: string,
-    type: FixedCostEnergyPreference["type"]
+    resource: FixedCostEnergyPreference["resource"]
   ): FixedCostEnergyPreference => ({
     id,
-    type,
+    resource,
     name: id,
     number_amount: 1,
     entity_amount: null,
@@ -3020,10 +3084,10 @@ describe("getReferencedStatisticIds fixed costs", () => {
   const prefs: EnergyPreferences = {
     ...EMPTY_PREFERENCES,
     fixed_costs: [
-      fixedCost("grid", "grid"),
+      fixedCost("grid", "electricity"),
       fixedCost("gas", "gas"),
       fixedCost("water", "water"),
-      fixedCost("not_set_up", "grid"),
+      fixedCost("not_set_up", "electricity"),
     ],
   };
   const info = {
@@ -3038,14 +3102,7 @@ describe("getReferencedStatisticIds fixed costs", () => {
 
   it("fetches each fixed cost with the statistics of its type", () => {
     assert.deepEqual(
-      getReferencedStatisticIds(prefs, info, [
-        "grid",
-        "solar",
-        "home",
-        "battery",
-        "gas",
-        "device",
-      ]),
+      getReferencedStatisticIds(prefs, info, ["electricity", "gas"]),
       ["sensor.grid_fixed_cost", "sensor.gas_fixed_cost"]
     );
     assert.deepEqual(getReferencedStatisticIds(prefs, info, ["water"]), [
@@ -3058,14 +3115,16 @@ describe("heat statistics", () => {
   it("does not request unused heat power statistics alongside displayed rates", () => {
     const prefs: EnergyPreferences = {
       ...EMPTY_PREFERENCES,
-      energy_sources: [
+      sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "sensor.heat",
           stat_rate: "sensor.heat_power",
         },
         {
-          type: "gas",
+          resource: "gas",
+          type: "meter",
           stat_energy_from: "sensor.gas",
           stat_rate: "sensor.gas_flow",
           stat_cost: null,
@@ -3073,7 +3132,8 @@ describe("heat statistics", () => {
           number_energy_price: null,
         },
         {
-          type: "water",
+          resource: "water",
+          type: "meter",
           stat_energy_from: "sensor.water",
           stat_rate: "sensor.water_flow",
           stat_cost: null,
@@ -3081,7 +3141,8 @@ describe("heat statistics", () => {
           number_energy_price: null,
         },
         {
-          type: "solar",
+          resource: "electricity",
+          type: "production",
           stat_energy_from: "sensor.solar",
           stat_rate: "sensor.solar_power",
           config_entry_solar_forecast: null,
@@ -3097,7 +3158,7 @@ describe("heat statistics", () => {
     assert.deepEqual(
       getReferencedStatisticIdsPower({
         ...prefs,
-        energy_sources: [prefs.energy_sources[0]],
+        sources: [prefs.sources[0]],
       }),
       []
     );
@@ -3106,19 +3167,22 @@ describe("heat statistics", () => {
   it("requests consumption and configured or generated costs for heat", () => {
     const prefs: EnergyPreferences = {
       ...EMPTY_PREFERENCES,
-      energy_sources: [
+      sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "sensor.heat",
           number_energy_price: 0.5,
         },
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "district:heat",
           stat_cost: "district:cost",
         },
         {
-          type: "solar",
+          resource: "electricity",
+          type: "production",
           stat_energy_from: "sensor.solar",
           config_entry_solar_forecast: null,
         },
@@ -3190,9 +3254,10 @@ describe("heat statistics", () => {
       key: "energy_heat_units",
       prefs: {
         ...EMPTY_PREFERENCES,
-        energy_sources: [
+        sources: [
           {
-            type: "heat",
+            resource: "heat",
+            type: "meter",
             stat_energy_from: "sensor.heat",
             number_energy_price: 0.5,
           },
@@ -3206,6 +3271,7 @@ describe("heat statistics", () => {
     collection.setCompare(CompareMode.PREVIOUS);
     await collection.refresh();
     assert.includeMembers(metadataIds, ["sensor.heat", "sensor.heat_cost"]);
+    assert.equal(collection.state?.units.heat, "kWh");
     assert.lengthOf(requests, 2);
     for (const request of requests) {
       assert.deepInclude(request.units, { energy: "kWh" });
@@ -3221,7 +3287,8 @@ describe("calculateGridNetCost", () => {
   const grid = (
     overrides: Partial<GridSourceTypeEnergyPreference>
   ): GridSourceTypeEnergyPreference => ({
-    type: "grid",
+    resource: "electricity",
+    type: "meter",
     stat_energy_from: "sensor.import",
     stat_energy_to: "sensor.export",
     stat_cost: null,
@@ -3289,11 +3356,12 @@ describe("calculateGridNetCost", () => {
   });
 });
 
-describe("calculateSourceTypeCost", () => {
+describe("calculateResourceCost", () => {
   const series = (...changes: (number | null)[]) =>
     changes.map((change, i) => ({ start: i, end: i + 1, change }));
   const gas = (stat_energy_from: string, stat_cost: string | null = null) => ({
-    type: "gas" as const,
+    resource: "gas" as const,
+    type: "meter" as const,
     stat_energy_from,
     stat_cost,
     entity_energy_price: null,
@@ -3301,7 +3369,7 @@ describe("calculateSourceTypeCost", () => {
   });
   const fixedCost: FixedCostEnergyPreference = {
     id: "standing",
-    type: "gas",
+    resource: "gas",
     name: "Standing charge",
     number_amount: 1,
     entity_amount: null,
@@ -3320,11 +3388,11 @@ describe("calculateSourceTypeCost", () => {
 
   it("sums source costs and fixed costs of the type", () => {
     assert.equal(
-      calculateSourceTypeCost(
+      calculateResourceCost(
         "gas",
         {
           ...EMPTY_PREFERENCES,
-          energy_sources: [
+          sources: [
             gas("sensor.gas_1"),
             gas("sensor.gas_2", "sensor.my_gas_cost"),
           ],
@@ -3339,7 +3407,7 @@ describe("calculateSourceTypeCost", () => {
 
   it("ignores fixed costs without a source of the type", () => {
     assert.isUndefined(
-      calculateSourceTypeCost(
+      calculateResourceCost(
         "gas",
         { ...EMPTY_PREFERENCES, fixed_costs: [fixedCost] },
         info,
@@ -3350,9 +3418,9 @@ describe("calculateSourceTypeCost", () => {
 
   it("counts zero while the cost statistic has no data yet", () => {
     assert.equal(
-      calculateSourceTypeCost(
+      calculateResourceCost(
         "gas",
-        { ...EMPTY_PREFERENCES, energy_sources: [gas("sensor.gas_1")] },
+        { ...EMPTY_PREFERENCES, sources: [gas("sensor.gas_1")] },
         info,
         { "sensor.gas_1": series(2) }
       ),
@@ -3362,9 +3430,9 @@ describe("calculateSourceTypeCost", () => {
 
   it("returns undefined without a cost statistic", () => {
     assert.isUndefined(
-      calculateSourceTypeCost(
+      calculateResourceCost(
         "gas",
-        { ...EMPTY_PREFERENCES, energy_sources: [gas("sensor.gas_2")] },
+        { ...EMPTY_PREFERENCES, sources: [gas("sensor.gas_2")] },
         info,
         { "sensor.gas_2": series(2) }
       )

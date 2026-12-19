@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { EnergyPreferences } from "../../src/data/energy";
 import {
   EMPTY_PREFERENCES,
-  emptyGasEnergyPreference,
+  emptyMeterEnergyPreference,
   emptyGridSourceEnergyPreference,
   emptyHomeEnergyPreference,
 } from "../../src/data/energy";
@@ -86,7 +86,9 @@ describe("computeEnergySuggestions", () => {
       ],
       {
         ...EMPTY_PREFERENCES,
-        device_consumption: [{ stat_consumption: "sensor.plug_a_energy" }],
+        devices: [
+          { resource: "electricity", stat_consumption: "sensor.plug_a_energy" },
+        ],
       },
       ["sensor.plug_b_energy"]
     );
@@ -143,7 +145,7 @@ describe("computeEnergySuggestions", () => {
   it("offers no whole-home meter when one is configured", () => {
     const input = buildInput([{ entityId: "sensor.meter_energy" }], {
       ...EMPTY_PREFERENCES,
-      energy_sources: [
+      sources: [
         { ...emptyHomeEnergyPreference(), stat_energy_to: "sensor.home" },
       ],
     });
@@ -159,7 +161,7 @@ describe("computeEnergySuggestions", () => {
       ],
       {
         ...EMPTY_PREFERENCES,
-        energy_sources: [
+        sources: [
           {
             ...emptyGridSourceEnergyPreference(),
             stat_energy_from: "sensor.grid_import",
@@ -179,7 +181,7 @@ describe("computeEnergySuggestions", () => {
       ],
       {
         ...EMPTY_PREFERENCES,
-        energy_sources: [
+        sources: [
           {
             ...emptyGridSourceEnergyPreference(),
             stat_energy_from: "sensor.grid_peak",
@@ -193,27 +195,34 @@ describe("computeEnergySuggestions", () => {
   it.each([
     {
       ...EMPTY_PREFERENCES,
-      energy_sources: [
+      sources: [
         {
-          ...emptyGasEnergyPreference(),
+          ...emptyMeterEnergyPreference("gas"),
           stat_energy_from: "sensor.gas_energy",
         },
       ],
     },
     {
       ...EMPTY_PREFERENCES,
-      device_consumption_gas: [{ stat_consumption: "sensor.gas_energy" }],
+      devices: [{ resource: "gas", stat_consumption: "sensor.gas_energy" }],
     },
-  ])("doesn't mix gas units with the configured gas meter", (preferences) => {
-    const input = buildInput(
-      [
-        { entityId: "sensor.gas_energy" },
-        { entityId: "sensor.gas_new", deviceClass: "gas", unitClass: "volume" },
-      ],
-      preferences
-    );
-    expect(tabs(input)).toEqual({});
-  });
+  ] as EnergyPreferences[])(
+    "doesn't mix gas units with the configured gas meter",
+    (preferences) => {
+      const input = buildInput(
+        [
+          { entityId: "sensor.gas_energy" },
+          {
+            entityId: "sensor.gas_new",
+            deviceClass: "gas",
+            unitClass: "volume",
+          },
+        ],
+        preferences
+      );
+      expect(tabs(input)).toEqual({});
+    }
+  );
 });
 
 describe("updateDismissedSuggestions", () => {

@@ -6,7 +6,7 @@ import {
   deleteConfigFlow,
   handleConfigFlowStep,
 } from "../../../../data/config_flow";
-import type { PowerConfig } from "../../../../data/energy";
+import type { RateConfig } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import { findRelated } from "../../../../data/search";
@@ -111,7 +111,7 @@ export function pendingPowerIntegrals(
   states: HomeAssistant["states"],
   source: Partial<Record<PowerIntegral["energy"], string | null>>,
   powerType: PowerType,
-  powerConfig: PowerConfig,
+  powerConfig: RateConfig,
   totalUnits: string[],
   changed: boolean
 ): PowerIntegral[] {
