@@ -10,6 +10,7 @@ import type {
   ParallelAction,
   RepeatAction,
   SequenceAction,
+  WaitAction,
   WaitForTriggerAction,
 } from "./script";
 import type {
@@ -21,6 +22,7 @@ import type {
   TraceExtended,
   WaitActionTraceStep,
 } from "./trace";
+import { waitTakenSlot } from "./trace";
 
 export type TraceNodeType = "trigger" | "condition" | "action" | "chooseOption";
 
@@ -326,8 +328,9 @@ export class TraceTree {
         });
         break;
       }
+      case "wait_template":
       case "wait_for_trigger": {
-        const wait = config as WaitForTriggerAction;
+        const wait = config as WaitAction | WaitForTriggerAction;
         if (
           !ensureArray(wait.on_complete ?? []).length &&
           !ensureArray(wait.on_timeout ?? []).length
@@ -340,12 +343,8 @@ export class TraceTree {
           (choice) => {
             const prefix = `${path}/${choice}/`;
             const hasTrace =
-              !!records?.some((record) =>
-                choice === "on_complete"
-                  ? !!record.result?.wait?.trigger
-                  : !record.result?.wait?.trigger &&
-                    (!!record.result?.timeout ||
-                      record.result?.wait?.remaining === 0)
+              !!records?.some(
+                (record) => waitTakenSlot(wait, record.result) === choice
               ) || this._hasTracedSteps(prefix);
             return this._branch(
               `${path}/${choice}`,
@@ -616,12 +615,14 @@ export class TraceTree {
       // branch is, which the caller checks like other blocks.
       if (
         result?.wait &&
-        !(
-          "wait_for_trigger" in action &&
-          ensureArray(
-            (result.wait.trigger ? action.on_complete : action.on_timeout) ?? []
-          ).length
-        )
+        !ensureArray(
+          action[
+            waitTakenSlot(
+              action as WaitAction | WaitForTriggerAction,
+              result
+            ) ?? "on_timeout"
+          ] ?? []
+        ).length
       ) {
         return true;
       }
