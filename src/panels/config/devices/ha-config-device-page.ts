@@ -1452,11 +1452,19 @@ export class HaConfigDevicePage extends LitElement {
 
   private _addToDashboard() {
     const deviceId = this.deviceId;
-    addEntitiesToLovelaceView(this, this.hass, {
-      sectionStrategy: { type: "device", device_id: deviceId },
-      showCardDialog: (params) =>
-        showAddDeviceCardDialog(this, { ...params, deviceId }),
-    });
+    addEntitiesToLovelaceView(
+      this,
+      this.hass.callWS,
+      this.hass.connection,
+      this.hass.localize,
+      this.hass.loadFragmentTranslation,
+      this.hass.panels,
+      {
+        sectionStrategy: { type: "device", device_id: deviceId },
+        showCardDialog: (params) =>
+          showAddDeviceCardDialog(this, { ...params, deviceId }),
+      }
+    );
   }
 
   private _renderIntegrationInfo(

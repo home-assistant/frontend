@@ -1,4 +1,6 @@
+import type { Connection } from "home-assistant-js-websocket";
 import { navigate } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { LovelacePanelConfig } from "../../../data/lovelace";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
@@ -40,7 +42,11 @@ export interface AddEntitiesToViewOptions {
 
 export const addEntitiesToLovelaceView = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  connection: Connection,
+  localize: LocalizeFunc,
+  loadFragmentTranslation: HomeAssistant["loadFragmentTranslation"],
+  panels: HomeAssistant["panels"],
   options: AddEntitiesToViewOptions
 ) => {
   const { sectionStrategy } = options;
@@ -53,16 +59,16 @@ export const addEntitiesToLovelaceView = async (
         sectionConfig: options.sectionConfig,
         entities: options.entities,
       }));
-  await hass.loadFragmentTranslation("lovelace");
-  const dashboards = await fetchDashboards(hass.callWS);
+
+  await loadFragmentTranslation("lovelace");
+  const dashboards = await fetchDashboards(callWS);
 
   const storageDashs = dashboards.filter(
     (dashboard) => dashboard.mode === "storage"
   );
 
-  const mainLovelaceMode = (
-    hass!.panels.lovelace?.config as LovelacePanelConfig
-  )?.mode;
+  const mainLovelaceMode = (panels.lovelace?.config as LovelacePanelConfig)
+    ?.mode;
 
   if (mainLovelaceMode !== "storage" && !storageDashs.length) {
     // no storage dashboards, just show the YAML config
@@ -80,9 +86,10 @@ export const addEntitiesToLovelaceView = async (
 
   let lovelaceConfig: LovelaceRawConfig | undefined;
   let urlPath: string | null = null;
+
   if (mainLovelaceMode === "storage") {
     try {
-      lovelaceConfig = await fetchConfig(hass.connection, null, false);
+      lovelaceConfig = await fetchConfig(connection, null, false);
     } catch (_err: any) {
       // default dashboard is in generated mode
     }
@@ -95,17 +102,20 @@ export const addEntitiesToLovelaceView = async (
       try {
         // eslint-disable-next-line no-await-in-loop
         const dashConfig = await fetchConfig(
-          hass.connection,
+          connection,
           storageDash.url_path,
           false
         );
+
         if (!hasViewList(dashConfig)) {
           continue;
         }
+
         if (!hasViewList(lovelaceConfig)) {
           lovelaceConfig = dashConfig;
           urlPath = storageDash.url_path;
         }
+
         if (hasViews(dashConfig)) {
           lovelaceConfig = dashConfig;
           urlPath = storageDash.url_path;
@@ -144,18 +154,20 @@ export const addEntitiesToLovelaceView = async (
   ) => {
     const save = async (newConfig: LovelaceConfig): Promise<void> => {
       try {
-        await saveConfig(hass.callWS, viewUrlPath, newConfig);
+        await saveConfig(callWS, viewUrlPath, newConfig);
       } catch (_err: any) {
-        alert(hass.localize("ui.panel.lovelace.add_entities.saving_failed"));
+        alert(localize("ui.panel.lovelace.add_entities.saving_failed"));
         return;
       }
+
       const dashboardPath = viewUrlPath ?? LOVELACE_PANEL;
       const viewPath = newConfig.views[viewIndex].path || viewIndex;
       const dashboardTitle = getPanelTitleFromUrlPath(
-        hass.localize,
-        hass.panels,
+        localize,
+        panels,
         dashboardPath
       );
+
       showToast(element, {
         message: dashboardTitle
           ? {
@@ -171,6 +183,7 @@ export const addEntitiesToLovelaceView = async (
     };
 
     const view = config.views[viewIndex];
+
     if (
       sectionStrategy &&
       !isStrategyView(view) &&
@@ -201,7 +214,7 @@ export const addEntitiesToLovelaceView = async (
     lovelaceConfig,
     urlPath,
     allowDashboardChange: true,
-    actionLabel: hass.localize("ui.common.next"),
+    actionLabel: localize("ui.common.next"),
     dashboards,
     viewSelectedCallback: showAddDialog,
   });
