@@ -1,7 +1,9 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
@@ -14,15 +16,21 @@ import {
   migrateAutomationTrigger,
   pickRowConfig,
 } from "../../../../data/automation";
+import { triggerDescriptionsContext } from "../../../../data/context";
 import type { TriggerDescription } from "../../../../data/trigger";
 import { isTriggerList } from "../../../../data/trigger";
 import { haStyle } from "../../../../resources/styles";
+import { triggerYamlSchema } from "../automation-yaml-schema";
 import "../ha-automation-editor-warning";
 import "./types/ha-automation-trigger-platform";
 
 @customElement("ha-automation-trigger-editor")
 export default class HaAutomationTriggerEditor extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: triggerDescriptionsContext, subscribe: true })
+  private _triggerDescriptions?: ContextType<typeof triggerDescriptionsContext>;
 
   @property({ attribute: false }) public trigger!: Trigger;
 
@@ -71,6 +79,10 @@ export default class HaAutomationTriggerEditor extends LitElement {
                 }
                 <ha-yaml-editor
                   .defaultValue=${this.trigger}
+                  .yamlFieldSchema=${triggerYamlSchema(
+                    this._localize,
+                    this._triggerDescriptions
+                  )}
                   .readOnly=${this.disabled}
                   @value-changed=${this._onYamlChange}
                 ></ha-yaml-editor>

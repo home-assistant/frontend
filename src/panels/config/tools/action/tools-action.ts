@@ -56,6 +56,7 @@ import {
 } from "../../../../data/service";
 import type { ServiceField } from "../../../../data/service";
 import { haStyle } from "../../../../resources/styles";
+import { performActionYamlSchema } from "../../automation/automation-yaml-schema";
 import type { HomeAssistant, ToggleButton } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { resolveMediaSource } from "../../../../data/media_source";
@@ -229,6 +230,10 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                   <ha-yaml-editor
                     id="yaml-editor"
                     .defaultValue=${this._serviceData}
+                    .yamlFieldSchema=${performActionYamlSchema(
+                      this._i18n.localize,
+                      this._services
+                    )}
                     @value-changed=${this._yamlChanged}
                   ></ha-yaml-editor>
                 </div>`

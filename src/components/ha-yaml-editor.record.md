@@ -52,6 +52,7 @@ Built on `ha-code-editor` in YAML mode. Converts between a value and YAML.
 - `variant.1` Auto update: the YAML follows the value.
 - `variant.2` Read only, in dialog and without full screen are passed to the code editor.
 - `variant.3` Copy to clipboard: adds a copy button that shows a toast.
+- `variant.4` Field schema: passed to the code editor, which then completes, describes and lints the fields of the document. Entity, icon and Jinja completions stay on.
 
 **States** `[review]`
 

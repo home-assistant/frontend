@@ -19,12 +19,14 @@ import {
   mdiTransitConnection,
   mdiUndo,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { UndoRedoController } from "../../../common/controllers/undo-redo-controller";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isNavigationClick } from "../../../common/dom/is-navigation-click";
 import { goBack, navigate } from "../../../common/navigate";
@@ -56,6 +58,11 @@ import {
   triggerAutomationActions,
 } from "../../../data/automation";
 import { substituteBlueprint } from "../../../data/blueprint";
+import {
+  conditionDescriptionsContext,
+  servicesContext,
+  triggerDescriptionsContext,
+} from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import {
   type EntityRegistryEntry,
@@ -72,6 +79,7 @@ import { PreventUnsavedMixin } from "../../../mixins/prevent-unsaved-mixin";
 import { haStyle } from "../../../resources/styles";
 import type { ValueChangedEvent } from "../../../types";
 import { isMac } from "../../../util/is_mac";
+import { automationYamlSchema } from "./automation-yaml-schema";
 import { showEditorToast } from "./editor-toast";
 import { showAssignCategoryDialog } from "../category/show-dialog-assign-category";
 import { showAutomationModeDialog } from "./automation-mode-dialog/show-dialog-automation-mode";
@@ -130,6 +138,20 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
   private _manualEditor?: HaManualAutomationEditor;
 
   @query("ha-yaml-editor") private _yamlEditor?: HaYamlEditor;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services?: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: triggerDescriptionsContext, subscribe: true })
+  private _triggerDescriptions?: ContextType<typeof triggerDescriptionsContext>;
+
+  @state()
+  @consume({ context: conditionDescriptionsContext, subscribe: true })
+  private _conditionDescriptions?: ContextType<
+    typeof conditionDescriptionsContext
+  >;
 
   private _configSubscriptions: Record<
     string,
@@ -645,6 +667,12 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
                     }
                     <ha-yaml-editor
                       .defaultValue=${this._preprocessYaml()}
+                      .yamlFieldSchema=${automationYamlSchema(
+                        this.i18n.localize,
+                        this._services,
+                        this._triggerDescriptions,
+                        this._conditionDescriptions
+                      )}
                       .readOnly=${this.readOnly}
                       @value-changed=${this._yamlChanged}
                       @editor-save=${this._handleSaveAutomation}

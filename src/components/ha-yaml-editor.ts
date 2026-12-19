@@ -9,6 +9,7 @@ import { fireEvent } from "../common/dom/fire_event";
 import { localizeYamlErrorReason } from "../common/translations/localize-yaml-error";
 import { copyToClipboard } from "../common/util/copy-clipboard";
 import { haStyle } from "../resources/styles";
+import type { YamlFieldSchema } from "../resources/yaml_field_schema";
 import { showToast } from "../util/toast";
 import "./ha-button";
 import "./ha-code-editor";
@@ -37,6 +38,13 @@ export class HaYamlEditor extends LitElement {
   @property() public value?: any;
 
   @property({ attribute: false }) public yamlSchema: Schema = YAML11_SCHEMA;
+
+  /**
+   * Describes the fields of the document, for completions, hover tooltips
+   * and linting in the code editor.
+   */
+  @property({ attribute: false })
+  public yamlFieldSchema?: YamlFieldSchema;
 
   @property({ attribute: false }) public defaultValue?: any;
 
@@ -157,6 +165,7 @@ export class HaYamlEditor extends LitElement {
         lint
         autocomplete-entities
         autocomplete-icons
+        .yamlFieldSchema=${this.yamlFieldSchema}
         .error=${this.isValid === false}
         @value-changed=${this._onChange}
         @editor-save=${this._onEditorSave}

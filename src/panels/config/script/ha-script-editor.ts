@@ -21,7 +21,7 @@ import {
 import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { UndoRedoController } from "../../../common/controllers/undo-redo-controller";
 import { consume } from "../../../common/decorators/consume";
@@ -37,7 +37,12 @@ import "../../../components/ha-svg-icon";
 import "../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import { substituteBlueprint } from "../../../data/blueprint";
-import { servicesContext, statesContext } from "../../../data/context";
+import {
+  conditionDescriptionsContext,
+  servicesContext,
+  statesContext,
+  triggerDescriptionsContext,
+} from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import {
   type EntityRegistryEntry,
@@ -64,6 +69,7 @@ import { KeyboardShortcutMixin } from "../../../mixins/keyboard-shortcut-mixin";
 import { PreventUnsavedMixin } from "../../../mixins/prevent-unsaved-mixin";
 import { haStyle } from "../../../resources/styles";
 import { isMac } from "../../../util/is_mac";
+import { scriptYamlSchema } from "../automation/automation-yaml-schema";
 import { showEditorToast } from "../automation/editor-toast";
 import { showAutomationModeDialog } from "../automation/automation-mode-dialog/show-dialog-automation-mode";
 import { showAutomationSaveDialog } from "../automation/automation-save-dialog/show-dialog-automation-save";
@@ -89,8 +95,19 @@ export class HaScriptEditor extends AutomationScriptEditorMixin<ScriptConfig>(
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
 
+  @state()
   @consume({ context: servicesContext, subscribe: true })
   private _services?: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: triggerDescriptionsContext, subscribe: true })
+  private _triggerDescriptions?: ContextType<typeof triggerDescriptionsContext>;
+
+  @state()
+  @consume({ context: conditionDescriptionsContext, subscribe: true })
+  private _conditionDescriptions?: ContextType<
+    typeof conditionDescriptionsContext
+  >;
 
   @query("manual-script-editor")
   private _manualEditor?: HaManualScriptEditor;
@@ -519,6 +536,12 @@ export class HaScriptEditor extends AutomationScriptEditorMixin<ScriptConfig>(
                     ${this.renderConfigErrorsAlert()}
                     <ha-yaml-editor
                       .defaultValue=${this._preprocessYaml()}
+                      .yamlFieldSchema=${scriptYamlSchema(
+                        this.i18n.localize,
+                        this._services,
+                        this._triggerDescriptions,
+                        this._conditionDescriptions
+                      )}
                       .readOnly=${this.readOnly}
                       disable-fullscreen
                       require-mapping
