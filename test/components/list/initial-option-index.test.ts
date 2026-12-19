@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialOptionIndex } from "../../../src/components/list/picker-option-navigation";
+import { initialOptionIndex } from "../../../src/components/list/initial-option-index";
 
 describe("initialOptionIndex", () => {
   interface Row {

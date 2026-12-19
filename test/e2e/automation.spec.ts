@@ -50,9 +50,25 @@ test.describe("Automation editor", () => {
       .click();
 
     const entities = editor.locator("ha-entities-picker").first();
-    await entities.getByRole("button", { name: "Select an entity *" }).click();
+    const entityField = entities.getByRole("button", {
+      name: "Select an entity *",
+    });
+    // Wait for the previous dialog to release focus before testing focus().
+    await entityField.click({ trial: true });
+    await entities
+      .locator("ha-entity-picker")
+      .first()
+      .evaluate((picker) => picker.focus());
+    await expect(entityField).toBeFocused();
+    await entityField.click();
     const search = entities.locator("ha-input-search input");
     await expect(search).toBeFocused();
+    const combo = entities.locator("ha-picker-combo-box");
+    await expect(combo).toHaveJSProperty("accessibleLabel", "Select an entity");
+    await expect(combo).not.toHaveAttribute("aria-label");
+    await expect(
+      entities.getByRole("listbox", { name: "Select an entity" })
+    ).toBeAttached();
     await search.fill("qzxqzxqzxqzx");
     // An arrow key before the debounced result count must preserve the message.
     await search.press("ArrowDown");

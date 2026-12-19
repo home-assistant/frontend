@@ -72,7 +72,7 @@ Moving focus out of the search field clears the message, so the same row is read
 out again when navigation starts over.
 
 The placeholder only names the search field while it is empty. Set
-`ariaLabel` to name the search field and listbox in both render paths.
+`accessibleLabel` to name the search field and listbox in both render paths.
 `ha-generic-picker` passes its aria-label, label or placeholder, and the
 placeholder is read after it as a hint, like "Device, edit, Search".
 
@@ -93,7 +93,7 @@ means supplying one.
 
 ### Properties/Attributes
 
-The `ariaLabel` property also passes through from `ha-generic-picker`.
+The `accessibleLabel` property also passes through from `ha-generic-picker`.
 The properties below belong to `ha-picker-combo-box`.
 
 | Name                        | Type               | Default   | Description                                                                                                                             |
@@ -102,7 +102,7 @@ The properties below belong to `ha-picker-combo-box`.
 | getAdditionalItems          | Function           | -         | Extra items appended to search results, for example "add new".                                                                          |
 | value                       | String             | -         | Id of the current item. Marks its row `selected`, and the virtualized list opens with that row in view.                                 |
 | label                       | String             | -         | Placeholder for the search field. Falls back to a localized "Search".                                                                   |
-| ariaLabel                   | String             | -         | Accessible name for the search field and listbox in both render paths.                                                                  |
+| accessibleLabel             | String             | -         | Accessible name for the search field and listbox in both render paths.                                                                  |
 | mode                        | "popover"/"dialog" | "popover" | Adjusts padding for the surface the list sits in.                                                                                       |
 | shown                       | Boolean            | true      | Whether the surface finished animating. `ha-generic-picker` sets it so the virtualizer does not measure rows mid-animation.             |
 | sections                    | Array              | -         | Filter chips. Section headers are plain strings returned by `getItems`, and the sticky title shows the one above the first visible row. |

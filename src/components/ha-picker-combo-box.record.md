@@ -81,7 +81,7 @@ Built on `LitElement` with `ScrollableFadeMixin`. The search field and list insi
 - `accessibility.4` Section chips have a localised label that says they filter by that section.
 - `accessibility.5` Focus is delegated to the search field.
 - `accessibility.6` When a key moves the active row, the status region reads the row's text, whether it is the selected item, and its place among the rows that can be picked.
-- `accessibility.7` The search field takes `ariaLabel` as its name, falling back to the label or localized search text.
+- `accessibility.7` The search field takes `accessibleLabel` as its name, falling back to the label or localized search text.
 - `accessibility.8` With no active row, Arrow Down starts on the selected enabled option or the first enabled option. Arrow Up starts on the selected enabled option or the last enabled option.
 - `accessibility.9` The listbox takes the same accessible name as the search field in both the plain and virtualized lists.
 - `accessibility.10` Custom rows can provide additional identifying text for the active-row announcement.

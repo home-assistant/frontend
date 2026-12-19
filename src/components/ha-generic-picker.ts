@@ -212,38 +212,11 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
 
   public override async focus(options?: FocusOptions) {
     await this.updateComplete;
-    const fieldSlot = this._fieldSlot;
-    if (fieldSlot?.assignedElements().length) {
-      // Focus the first control in the assigned field, which may be wrapped.
-      for (const field of fieldSlot.assignedElements({ flatten: true })) {
-        for (const element of [field, ...field.querySelectorAll("*")]) {
-          if (
-            !(element instanceof HTMLElement) ||
-            (element.tabIndex < 0 &&
-              !(
-                element.localName.includes("-") &&
-                (element.shadowRoot?.delegatesFocus ||
-                  element.focus !== HTMLElement.prototype.focus)
-              ))
-          ) {
-            continue;
-          }
-          if (element instanceof LitElement) {
-            // eslint-disable-next-line no-await-in-loop
-            await element.updateComplete;
-          }
-          // Wait for a custom control to focus before trying the next one.
-          // eslint-disable-next-line no-await-in-loop
-          await element.focus(options);
-          if (element.matches(":focus-within")) {
-            return;
-          }
-        }
-      }
-      return;
-    }
-    // Let the browser delegate focus to the add button.
-    if (this.addButtonLabel && !this.value) {
+    // ha-picker-field doesn't delegate focus, so native delegation can't reach its trigger.
+    if (
+      (this.addButtonLabel && !this.value) ||
+      this._fieldSlot?.assignedElements().length
+    ) {
       super.focus(options);
       return;
     }
@@ -386,7 +359,7 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
         .shown=${this._opened}
         .allowCustomValue=${this.allowCustomValue}
         .label=${this.searchLabel}
-        .ariaLabel=${this.ariaLabel || this.label || this.placeholder || null}
+        .accessibleLabel=${this.ariaLabel || this.label || this.placeholder || null}
         .value=${this._selectedValue ?? this.value}
         @value-changed=${this._valueChanged}
         .rowRenderer=${this.rowRenderer}

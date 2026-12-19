@@ -15,7 +15,7 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { tinykeys } from "tinykeys";
 import { findSectionTitle } from "./list/find-section-title";
-import { initialOptionIndex } from "./list/picker-option-navigation";
+import { initialOptionIndex } from "./list/initial-option-index";
 import {
   activeOptionStatus,
   searchResultsStatus,
@@ -151,8 +151,8 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
   @property() public label?: string;
 
   /** Accessible name for the search field and option list. */
-  @property({ attribute: "aria-label" })
-  public ariaLabel: string | null = null;
+  @property({ attribute: "accessible-label" })
+  public accessibleLabel: string | null = null;
 
   @property({ attribute: false })
   public getOptionAnnouncementDetail?: (
@@ -414,7 +414,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
   private get _listLabel() {
     return (
-      this.ariaLabel ||
+      this.accessibleLabel ||
       this.label ||
       this.i18n?.localize?.("ui.common.search") ||
       "Search"
@@ -839,9 +839,9 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     }
   }
 
-  // Focus stays in the search field, so screen readers don't follow the active
-  // row. Read it out in the status region instead, which replaces the number
-  // of results.
+  // The native input is inside wa-input's shadow root. Virtualized options
+  // are in the list's shadow root, outside the input's ARIA reference scope.
+  // Announce the active row here for both list modes.
   private _announceActiveItem() {
     const status = activeOptionStatus(
       this._items,

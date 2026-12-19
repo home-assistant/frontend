@@ -102,7 +102,7 @@ Built on `LitElement` with `PickerMixin`. A field that opens a searchable list i
 - `accessibility.14` The clear button is announced as "Clear", in the language of the user.
 - `accessibility.15` The search field in the list is named after the picker: its aria-label, label or placeholder.
 - `accessibility.16` The option list uses the same accessible name as the search field.
-- `accessibility.17` Calling `focus()` focuses the add button when shown, or the first focusable control in a slotted field.
+- `accessibility.17` Calling `focus()` focuses the default field, or the add button when shown. A slotted field is not focused.
 
 **Integration** `[review]`
 
