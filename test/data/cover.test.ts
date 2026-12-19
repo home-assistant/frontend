@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CoverEntity } from "../../src/data/cover";
-import { CoverEntityFeature, coverCurrentValue } from "../../src/data/cover";
+import {
+  CoverEntityFeature,
+  canClose,
+  canOpen,
+  coverCurrentValue,
+} from "../../src/data/cover";
 
 const TILT_FEATURES =
   CoverEntityFeature.OPEN_TILT +
@@ -62,5 +67,40 @@ describe("coverCurrentValue", () => {
         "tilt"
       )
     ).toBeUndefined();
+  });
+});
+
+const OPEN_CLOSE_FEATURES = CoverEntityFeature.OPEN + CoverEntityFeature.CLOSE;
+
+describe("canOpen and canClose", () => {
+  it("uses the state of a cover without a position", () => {
+    expect(canOpen(cover("open", OPEN_CLOSE_FEATURES))).toBe(false);
+    expect(canClose(cover("open", OPEN_CLOSE_FEATURES))).toBe(true);
+    expect(canOpen(cover("closed", OPEN_CLOSE_FEATURES))).toBe(true);
+    expect(canClose(cover("closed", OPEN_CLOSE_FEATURES))).toBe(false);
+  });
+
+  it("allows both when the state of a cover without a position is unknown", () => {
+    expect(canOpen(cover("unknown", OPEN_CLOSE_FEATURES))).toBe(true);
+    expect(canClose(cover("unknown", OPEN_CLOSE_FEATURES))).toBe(true);
+  });
+
+  it("prefers the reported position", () => {
+    const features = OPEN_CLOSE_FEATURES + CoverEntityFeature.SET_POSITION;
+    expect(canOpen(cover("open", features, { current_position: 40 }))).toBe(
+      true
+    );
+    expect(canOpen(cover("open", features, { current_position: 100 }))).toBe(
+      false
+    );
+    expect(canClose(cover("closed", features, { current_position: 0 }))).toBe(
+      false
+    );
+  });
+
+  it("allows both for a cover with an assumed state", () => {
+    const assumed = { assumed_state: true };
+    expect(canOpen(cover("open", OPEN_CLOSE_FEATURES, assumed))).toBe(true);
+    expect(canClose(cover("closed", OPEN_CLOSE_FEATURES, assumed))).toBe(true);
   });
 });
