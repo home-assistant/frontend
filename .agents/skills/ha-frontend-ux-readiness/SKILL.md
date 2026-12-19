@@ -22,7 +22,7 @@ If the PR already carries the **Needs UX** label, reviewers have already decided
 3. Decide whether the evidence gathered during frontend review settles the direction.
    - Frontend maintainer guidance, explicit UI/UX approval, current guidance, an established pattern, or a task that settles the material visual and interaction choices can settle the direction.
    - Insufficient or conflicting evidence leaves the direction unresolved.
-   - Component records are evidence. A record statement that covers the change settles the direction. `[open]`, a missing record, or a conflict with a statement or ruled out item leaves it unresolved.
+   - Component records are evidence. A record statement that covers the change settles the direction. `[open]`, a missing record, or a conflict with a statement or ruled out item leaves it unresolved. Use `node script/lookup/records.mts check-diff` (or `find <tag>`) to inspect touched records, their status, `[open]` sections, and ruled out items quickly.
 4. Select exactly one route below and state which evidence supports it.
 
 ## Before Building

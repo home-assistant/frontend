@@ -34,7 +34,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - Scope styles to components, use theme custom properties, and keep layouts mobile-first and RTL-safe.
 - All user-facing text must be localized through the translation system.
 - Do not write tests just because you changed some code. Write a test when there is real logic that could break without anyone noticing, and explain what the test protects.
-- Before changing or adding a component in `src/components/`, read its `.record.md` file. When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
+- Before changing or adding a component in `src/components/`, read its `.record.md` file (use `node script/lookup/records.mts find <tag>` or `check-diff`). When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
 
 ## Project Skills
 
