@@ -28,6 +28,7 @@ import { getSensorDeviceClassConvertibleUnits } from "../../../../data/sensor";
 import {
   apiContext,
   entitiesContext,
+  floorsContext,
   formattersContext,
   statesContext,
 } from "../../../../data/context";
@@ -78,6 +79,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   // Kept current without rendering on every state change
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({ context: floorsContext, subscribe: true })
+  private _floors!: ContextType<typeof floorsContext>;
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entities!: ContextType<typeof entitiesContext>;
@@ -176,6 +181,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     const device = this._device;
     if (!device) {
       return "";
+    }
+    const floor = device.floor_id && this._floors[device.floor_id];
+    if (floor) {
+      return floor.name;
     }
     const statisticId = device.stat_consumption ?? device.stat_rate;
     if (!statisticId) {

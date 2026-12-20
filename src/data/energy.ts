@@ -723,11 +723,12 @@ export const resolveFloorMeters = (
         ? { ...device, name: device.name || floor.name }
         : { ...device, floor_id: undefined };
     }
-    const id = device[statisticKey];
-    if (!id || device.included_in_stat) {
+    if (device.included_in_stat) {
       return device;
     }
 
+    // Energy-only circuits can still connect live appliances to a floor meter.
+    const id = device[statisticKey] ?? device.stat_consumption;
     const areaId = getEntityAreaId(id, registries.entities, registries.devices);
     const floorId = areaId && registries.areas[areaId]?.floor_id;
     const parent = floorId && meters.get(floorId);

@@ -1064,6 +1064,31 @@ describe("floor meters", () => {
     }
   );
 
+  it("counts a live appliance only once through an energy-only circuit", () => {
+    const circuit = { stat_consumption: "sensor.a" };
+    const child = {
+      stat_consumption: "sensor.appliance",
+      stat_rate: "sensor.appliance_power",
+      included_in_stat: circuit.stat_consumption,
+    };
+    const resolved = resolveFloorMeters(
+      [child, circuit, meter],
+      registries,
+      "stat_rate"
+    );
+    const result = buildSankeyDeviceNodes(
+      cumulativeOpts({
+        devices: resolved,
+        values: { [meter.stat_rate]: 10, [child.stat_rate]: 4 },
+        initialUntracked: 12,
+        getId: (device) => device.stat_rate,
+      })
+    );
+
+    expect(result.parentLinks[child.stat_rate]).toBe(meter.stat_rate);
+    expect(result.untrackedConsumption).toBe(2);
+  });
+
   it("keeps explicit parents and custom labels, even when the meters are on each other's floors", () => {
     const nested = { ...appliance, included_in_stat: "sensor.circuit" };
     const other = { stat_consumption: "sensor.a_power", floor_id: "lower" };
