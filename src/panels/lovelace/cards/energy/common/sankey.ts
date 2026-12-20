@@ -21,7 +21,7 @@ export const DEFAULT_MAX_SANKEY_DEVICES = 20;
 
 // While the graph is assembled, device nodes carry an ad-hoc `parent` field
 // that is not part of the chart's Node interface. The chart ignores it.
-export type SankeyDeviceNode = Node & { parent?: string };
+export type SankeyDeviceNode = Node & { parent?: string; floorId?: string };
 
 interface SmallConsumer {
   id: string;
@@ -340,6 +340,7 @@ export const buildSankeyDeviceNodes = (
       color: getGraphColorByIndex(idx, computedStyle),
       index: 4,
       parent: effectiveParent,
+      floorId: device.floor_id,
       entityId: getEntityId(id),
     };
     if (node.parent) {
@@ -386,6 +387,7 @@ export const buildSankeyDeviceNodes = (
         color: getGraphColorByIndex(consumer.idx, computedStyle),
         index: 4,
         parent: consumer.effectiveParent,
+        floorId: devices[consumer.idx].floor_id,
         entityId: getEntityId(consumer.id),
       };
       if (node.parent) {
@@ -454,7 +456,7 @@ export const buildSankeyDeviceNodes = (
 /** Bucket device nodes by their entity's area and floor. */
 export const groupSankeyDevicesByFloorAndArea = (
   registries: HomeAssistantRegistries,
-  deviceNodes: Node[]
+  deviceNodes: SankeyDeviceNode[]
 ): {
   areas: Record<string, { value: number; devices: Node[] }>;
   floors: Record<string, { value: number; areas: string[] }>;
@@ -472,7 +474,10 @@ export const groupSankeyDevicesByFloorAndArea = (
     },
   };
   deviceNodes.forEach((deviceNode) => {
-    const entity = registries.entities[deviceNode.id];
+    // A floor meter is already the floor total, even if installed elsewhere.
+    const entity = deviceNode.floorId
+      ? undefined
+      : registries.entities[deviceNode.id];
     const { area, floor } = entity
       ? getEntityEntryContext(
           entity,

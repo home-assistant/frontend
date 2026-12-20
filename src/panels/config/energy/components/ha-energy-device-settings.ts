@@ -189,10 +189,10 @@ export class EnergyDeviceSettings extends LitElement {
     index: number
   ) {
     const entityState = this._states[device.stat_consumption];
-    const areaName = computeEnergyStatisticArea(
-      this._registries,
-      device.stat_consumption
-    );
+    const deviceName = this._deviceName(device);
+    const areaName =
+      (device.floor_id && this._registries.floors[device.floor_id]?.name) ||
+      computeEnergyStatisticArea(this._registries, device.stat_consumption);
     return html`
       <ha-card outlined>
         <ha-automation-row
@@ -212,9 +212,9 @@ export class EnergyDeviceSettings extends LitElement {
                 ></ha-svg-icon>`
           }
           <div slot="header" class="row-header">
-            <span class="label">${this._deviceName(device)}</span>
+            <span class="label">${deviceName}</span>
             ${
-              areaName
+              areaName && areaName !== deviceName
                 ? html`<span class="label secondary">${areaName}</span>`
                 : nothing
             }

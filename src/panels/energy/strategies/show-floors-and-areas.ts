@@ -15,7 +15,7 @@ export function shouldShowFloorsAndAreas(
     if (!device.included_in_stat) continue;
 
     const parent = deviceMap.get(device.included_in_stat);
-    if (!parent) continue;
+    if (!parent || (parent.floor_id && hass.floors[parent.floor_id])) continue;
 
     const childEntityId = getEntityId(device);
     const parentEntityId = getEntityId(parent);

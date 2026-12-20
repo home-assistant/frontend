@@ -32,6 +32,7 @@ import {
   energySourcesByType,
   getSummedData,
   getWaterGasHeatDevices,
+  resolveFloorMeters,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -123,6 +124,7 @@ export class HuiEnergyDevicesGraphCard
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
 
+  @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
@@ -172,6 +174,13 @@ export class HuiEnergyDevicesGraphCard
 
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
+
+    if (
+      changedProps.has("_registries") &&
+      this._data?.prefs.device_consumption.some((device) => device.floor_id)
+    ) {
+      this._getStatistics(this._data);
+    }
 
     if (changedProps.has("_config") && this._config) {
       const allowedModes = this._getAllowedModes();
@@ -432,7 +441,10 @@ export class HuiEnergyDevicesGraphCard
 
     const devices =
       this.resource === "electricity"
-        ? energyData.prefs.device_consumption
+        ? resolveFloorMeters(
+            energyData.prefs.device_consumption,
+            this._registries
+          )
         : getWaterGasHeatDevices(energyData.prefs, this.resource);
 
     this._compoundStats = devices

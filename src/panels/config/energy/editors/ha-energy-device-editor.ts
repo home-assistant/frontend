@@ -11,6 +11,7 @@ import type {
 } from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-statistic-picker";
 import "../../../../components/ha-alert";
+import "../../../../components/ha-floor-picker";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import type { DeviceConsumptionEnergyPreference } from "../../../../data/energy";
@@ -105,6 +106,8 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
 
   @state() private _saving = false;
 
+  private _excludeFloors?: string[];
+
   private _excludeList?: string[];
 
   private _excludeListPower?: string[];
@@ -124,6 +127,12 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     this._error = undefined;
     this._saving = false;
     this._computePossibleParents();
+    this._excludeFloors = params.device_consumptions.flatMap((entry) =>
+      entry.floor_id &&
+      entry.stat_consumption !== params.device?.stat_consumption
+        ? [entry.floor_id]
+        : []
+    );
     this._excludeList = params.device_consumptions
       .map((entry) => entry.stat_consumption)
       .filter((id) => id !== this._device?.stat_consumption);
@@ -290,6 +299,22 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
 
       <wa-divider></wa-divider>
 
+      ${
+        this.params.resource
+          ? nothing
+          : html`
+              <ha-floor-picker
+                no-add
+                .label=${this._t("metered_floor")}
+                .helper=${this._t("metered_floor_helper")}
+                .value=${this._device?.floor_id}
+                .excludeFloors=${this._excludeFloors}
+                .disabled=${!this._device || this._saving || !!this._device.included_in_stat}
+                @value-changed=${this._floorChanged}
+              ></ha-floor-picker>
+            `
+      }
+
       <ha-energy-upstream-device-picker
         .label=${this._t("included_in_device")}
         .helper=${this._t("included_in_device_helper")}
@@ -298,7 +323,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
         .devices=${this.params.device_consumptions}
         .statsMetadata=${this.params.statsMetadata}
         .emptyLabel=${this._t("no_upstream_devices")}
-        .disabled=${!this._device || this._saving}
+        .disabled=${!this._device || this._saving || !!this._device.floor_id}
         @value-changed=${this._parentChanged}
       ></ha-energy-upstream-device-picker>
     `;
@@ -365,6 +390,18 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     }
     this._device = newDevice;
     this._updateDirtyState(this._device);
+  }
+
+  private _floorChanged(ev: ValueChangedEvent<string>) {
+    const device: DeviceConsumptionDraft = {
+      ...this._device,
+      floor_id: ev.detail.value,
+    };
+    if (!device.floor_id) {
+      delete device.floor_id;
+    }
+    this._device = device;
+    this._updateDirtyState(device);
   }
 
   private _parentChanged(ev: ValueChangedEvent<string>) {

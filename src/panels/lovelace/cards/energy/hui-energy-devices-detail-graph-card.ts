@@ -127,6 +127,7 @@ export class HuiEnergyDevicesDetailGraphCard
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
 
+  @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
@@ -159,6 +160,7 @@ export class HuiEnergyDevicesDetailGraphCard
     if (
       changedProps.has("_config") ||
       changedProps.has("_i18n") ||
+      changedProps.has("_registries") ||
       energyData !== this._processedData
     ) {
       this._processedData = energyData;
@@ -339,6 +341,7 @@ export class HuiEnergyDevicesDetailGraphCard
       compareStart,
       compareEnd,
     } = generateEnergyDevicesDetailGraphData({
+      registries: this._registries,
       resource: this.resource,
       localize: this._i18n.localize,
       locale: this._i18n.locale,

@@ -16,7 +16,10 @@ import type {
   Link,
   Node,
 } from "../../../../../../src/components/chart/ha-sankey-chart";
-import type { DeviceConsumptionEnergyPreference } from "../../../../../../src/data/energy";
+import {
+  resolveFloorMeters,
+  type DeviceConsumptionEnergyPreference,
+} from "../../../../../../src/data/energy";
 import type { HomeAssistantRegistries } from "../../../../../../src/types";
 import { createMockComputedStyle } from "../../../../../fixtures/computed-style";
 import { mockLocalize } from "../../../../../fixtures/hass";
@@ -975,6 +978,118 @@ describe("groupSankeyDevicesByFloorAndArea", () => {
     expect(floors.ground.areas).toContain("kitchen");
     // sensor.b has no registry entry -> no_area
     expect(areas.no_area.devices.map((n) => n.id)).toEqual(["sensor.b"]);
+  });
+});
+
+describe("floor meters", () => {
+  const registries = {
+    ...kitchenRegistries,
+    entities: {
+      ...kitchenRegistries.entities,
+      "sensor.a_power": { entity_id: "sensor.a_power", area_id: "kitchen" },
+      "sensor.panel": { entity_id: "sensor.panel", area_id: "basement" },
+      "sensor.panel_power": {
+        entity_id: "sensor.panel_power",
+        area_id: "basement",
+      },
+    },
+    areas: {
+      ...kitchenRegistries.areas,
+      basement: { area_id: "basement", name: "Basement", floor_id: "lower" },
+    },
+    floors: {
+      ...kitchenRegistries.floors,
+      lower: { floor_id: "lower", name: "Lower", level: -1 },
+    },
+  } as unknown as HomeAssistantRegistries;
+  const meter = {
+    stat_consumption: "sensor.panel",
+    stat_rate: "sensor.panel_power",
+    floor_id: "ground",
+  };
+  const appliance = {
+    stat_consumption: "sensor.a",
+    stat_rate: "sensor.a_power",
+  };
+
+  it.each(["stat_consumption", "stat_rate"] as const)(
+    "shows the measured floor once and counts only the meter toward home for %s",
+    (key) => {
+      const preferences = [appliance, meter];
+      const resolved = resolveFloorMeters(preferences, registries, key);
+      const total = meter[key];
+      const child = appliance[key];
+      const result = buildSankeyDeviceNodes(
+        cumulativeOpts({
+          devices: resolved,
+          values: { [total]: 10, [child]: 4 },
+          initialUntracked: 12,
+          getId: (device) => device[key],
+        })
+      );
+      expect(result.parentLinks).toEqual({
+        [child]: total,
+        [`untracked_${total}`]: total,
+      });
+      expect(result.deviceNodes).toContainEqual(
+        expect.objectContaining({ id: `untracked_${total}`, value: 6 })
+      );
+      expect(result.untrackedConsumption).toBe(2);
+      expect(result.links).toContainEqual({ source: total, target: child });
+      const layout = buildSankeyLayout({
+        ...result,
+        registries,
+        computedStyle,
+        localize: mockLocalize,
+        rootNodeId: "home",
+        groupByFloor: true,
+        groupByArea: true,
+        untrackedFloor: 0,
+      });
+      expect(layout.links).toContainEqual({
+        source: "home",
+        target: total,
+        value: 10,
+      });
+      expect(layout.nodes.filter((node) => node.label === "Ground")).toEqual([
+        expect.objectContaining({ id: total, entityId: total, value: 10 }),
+      ]);
+      expect(
+        layout.nodes.some(
+          (node) => node.id.startsWith("area_") || node.id.startsWith("floor_")
+        )
+      ).toBe(false);
+      expect(appliance).not.toHaveProperty("included_in_stat");
+      expect(meter).not.toHaveProperty("name");
+    }
+  );
+
+  it("keeps explicit parents and custom labels, even when the meters are on each other's floors", () => {
+    const nested = { ...appliance, included_in_stat: "sensor.circuit" };
+    const other = { stat_consumption: "sensor.a_power", floor_id: "lower" };
+    const named = { ...meter, name: "Main circuit" };
+    const configured = [nested, other, named];
+    expect(resolveFloorMeters(configured, registries)).toEqual([
+      nested,
+      { ...other, name: "Lower" },
+      named,
+    ]);
+  });
+
+  it("falls back to ordinary grouping for a deleted floor", () => {
+    const resolved = resolveFloorMeters([meter, appliance], emptyRegistries);
+    expect(resolved[0].floor_id).toBeUndefined();
+    expect(resolved[1]).toEqual(appliance);
+  });
+
+  it("does not nest live loads under an energy-only meter", () => {
+    const energyOnly = {
+      stat_consumption: meter.stat_consumption,
+      floor_id: "ground",
+    };
+    expect(
+      resolveFloorMeters([energyOnly, appliance], registries, "stat_rate")[1]
+    ).toEqual(appliance);
   });
 });
 

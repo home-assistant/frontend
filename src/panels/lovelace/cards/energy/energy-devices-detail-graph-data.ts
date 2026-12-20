@@ -18,13 +18,17 @@ import {
   getSuggestedPeriod,
   getSummedData,
   getWaterGasHeatDevices,
+  resolveFloorMeters,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
   calculateStatisticSumGrowth,
   isExternalStatistic,
 } from "../../../../data/recorder";
-import type { HomeAssistantFormatters } from "../../../../types";
+import type {
+  HomeAssistantFormatters,
+  HomeAssistantRegistries,
+} from "../../../../types";
 import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import {
   computeStatMidpoint,
@@ -49,6 +53,7 @@ export interface EnergyDevicesDetailGraphDataParams {
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
+  registries?: HomeAssistantRegistries;
   config: EnergyCardDevicesDetailGraphConfig;
   computedStyles: CSSStyleDeclaration;
   now: Date;
@@ -403,7 +408,12 @@ export function generateEnergyDevicesDetailGraphData(
 
   const isElectricity = resource === "electricity";
   const devices = isElectricity
-    ? energyData.prefs.device_consumption
+    ? params.registries
+      ? resolveFloorMeters(
+          energyData.prefs.device_consumption,
+          params.registries
+        )
+      : energyData.prefs.device_consumption
     : getWaterGasHeatDevices(energyData.prefs, resource);
   const unit =
     resource === "water"

@@ -5271,6 +5271,8 @@
               "device_consumption_energy": "Device energy consumption",
               "device_consumption_power": "Device power consumption",
               "selected_stat_intro": "Select the sensor that measures the device's electricity usage in either of {unit}.",
+              "metered_floor": "Metered floor",
+              "metered_floor_helper": "Use this meter as the total for a floor. Devices on that floor without an upstream device count toward this total. The meter stays in its assigned area.",
               "included_in_device": "Upstream device",
               "included_in_device_helper": "If this device is already counted by another device (such as a smart switch measured by a smart breaker), selecting the upstream device prevents duplicate energy tracking.",
               "no_upstream_devices": "No eligible upstream devices",

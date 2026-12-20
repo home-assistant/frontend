@@ -34,6 +34,7 @@ import {
   getBatteryName,
   getBatteryPrimaryStat,
   getPowerFromState,
+  resolveFloorMeters,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -417,10 +418,15 @@ class HuiPowerSankeyCard
       links.push(...typeLinks);
     }
 
+    const devices = resolveFloorMeters(
+      prefs.device_consumption,
+      this._registries,
+      "stat_rate"
+    );
     const deviceLabels = computeEnergyDeviceLabels(
       this._states,
       this._formatEntityName,
-      prefs.device_consumption,
+      devices,
       this._data.statsMetadata,
       "stat_rate"
     );
@@ -431,7 +437,7 @@ class HuiPowerSankeyCard
       links: deviceLinks,
       untrackedConsumption,
     } = buildSankeyDeviceNodes({
-      devices: prefs.device_consumption,
+      devices,
       computedStyle,
       localize: this._i18n.localize,
       rootNodeId: "home",

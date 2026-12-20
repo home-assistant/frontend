@@ -137,6 +137,7 @@ export interface DeviceConsumptionEnergyPreference {
   stat_rate?: string;
   name?: string;
   included_in_stat?: string;
+  floor_id?: string;
 }
 
 export interface PowerConfig {
@@ -690,6 +691,50 @@ export const getBatteryName = (
     primary,
     statsMetadata?.[primary]
   );
+};
+
+/** Resolve floor totals for display without persisting inferred parent links. */
+export const resolveFloorMeters = (
+  devices: DeviceConsumptionEnergyPreference[],
+  registries: HomeAssistantRegistries,
+  statisticKey: "stat_consumption" | "stat_rate" = "stat_consumption"
+): DeviceConsumptionEnergyPreference[] => {
+  if (!devices.some((device) => device.floor_id)) {
+    return devices;
+  }
+
+  const meters = new Map<string, string>();
+  for (const device of devices) {
+    // An energy-only meter cannot supply a total for the live power flow.
+    if (
+      device.floor_id &&
+      registries.floors[device.floor_id] &&
+      device[statisticKey]
+    ) {
+      meters.set(device.floor_id, device.stat_consumption);
+    }
+  }
+
+  return devices.map((device) => {
+    if (device.floor_id) {
+      const floor = registries.floors[device.floor_id];
+      // A removed floor should no longer override the meter's physical area.
+      return floor
+        ? { ...device, name: device.name || floor.name }
+        : { ...device, floor_id: undefined };
+    }
+    const id = device[statisticKey];
+    if (!id || device.included_in_stat) {
+      return device;
+    }
+
+    const areaId = getEntityAreaId(id, registries.entities, registries.devices);
+    const floorId = areaId && registries.areas[areaId]?.floor_id;
+    const parent = floorId && meters.get(floorId);
+    return parent && parent !== device.stat_consumption
+      ? { ...device, included_in_stat: parent }
+      : device;
+  });
 };
 
 export const computeEnergyStatisticArea = (
