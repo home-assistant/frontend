@@ -67,7 +67,7 @@ Built on `LitElement`.
 - `state.1` Pressed: while dragging, the bar follows without transition.
 - `state.2` Focus visible: a ring around the slider.
 - `state.3` No value: the value is announced as unknown. In cursor mode the cursor is hidden.
-- `state.4` Mismatch: the disabled cursor style uses `:host(:disabled)`, which never matches this element. The style has no effect.
+- `state.4` Disabled: the mouse pointer shows not allowed, like the other controls.
 - `state.5` Focus visible: the ring is in the colour of the slider.
 - `state.6` Disabled: dragging and tapping are ignored.
 
@@ -142,3 +142,4 @@ Built on `LitElement`.
 | before record | Only a horizontal slider is mirrored in right-to-left languages | A vertical slider always fills bottom to top, so flipping it would turn the value upside down                      | code comment      |
 | before record | Round value exists                                              | For fractional steps like fan speeds, so the value does not show as a fractional percentage                        | code comment      |
 | before record | Migrated from the contributors site                             | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-15    | Style that never applied fixed                                  | `:host(:disabled)` changed to `:host([disabled])`, which matches                                                   | matthiasdebaat    |

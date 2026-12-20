@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,19 +7,19 @@ import type { LineSeriesOption } from "echarts/charts";
 import type { YAXisOption } from "echarts/types/dist/shared";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
+import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import { computeRTL } from "../../common/util/compute_rtl";
 import {
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
 } from "../../data/context";
 import type { LineChartEntity } from "../../data/history";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../types";
@@ -132,9 +132,10 @@ export class StateHistoryChartLine extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -144,8 +145,8 @@ export class StateHistoryChartLine extends LitElement {
   @consume({ context: entitiesContext, subscribe: true })
   private _entities!: HomeAssistant["entities"];
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   private _optionsEntityStates: Record<string, string | undefined> = {};
 
@@ -216,7 +217,7 @@ export class StateHistoryChartLine extends LitElement {
 
     return html`${title}${datapoints.map((param) => {
       const entityId = this._entityIds[param.seriesIndex];
-      const stateObj = this._states?.[entityId];
+      const stateObj = this._hub?.get(entityId);
       const entry = this._entities?.[entityId];
       const stateValue = String(param.value[1]);
       const value = stateObj
@@ -278,7 +279,7 @@ export class StateHistoryChartLine extends LitElement {
   ) {
     const id = ev.detail.id;
     let entityId = id;
-    if (!this._states?.[entityId]) {
+    if (!this._hub?.get(entityId)) {
       for (const suffix of ENTITY_DATASET_SUFFIXES) {
         if (id.endsWith(suffix)) {
           entityId = id.slice(0, -suffix.length);
@@ -286,7 +287,7 @@ export class StateHistoryChartLine extends LitElement {
         }
       }
     }
-    if (this._states?.[entityId]) {
+    if (this._hub?.get(entityId)) {
       fireEvent(this, "hass-more-info", { entityId });
     }
   }
@@ -324,7 +325,7 @@ export class StateHistoryChartLine extends LitElement {
       this._optionsEntityStates = Object.fromEntries(
         this._entityIds.map((entityId) => [
           entityId,
-          this._states?.[entityId]?.state,
+          this._hub?.get(entityId)?.state,
         ])
       );
       const rtl = computeRTL(
@@ -400,7 +401,7 @@ export class StateHistoryChartLine extends LitElement {
             .map((d, i) => ({ dataset: d, entityId: this._entityIds[i] }))
             .filter((item) => !(item.dataset as LineSeriesOption).areaStyle)
             .map((item) => {
-              const stateObj = this._states?.[item.entityId];
+              const stateObj = this._hub?.get(item.entityId);
               let value: string | undefined;
 
               if (stateObj) {
@@ -469,7 +470,7 @@ export class StateHistoryChartLine extends LitElement {
   private _hasEntityStatesChanged(): boolean {
     return this._entityIds.some(
       (entityId) =>
-        this._states?.[entityId]?.state !== this._optionsEntityStates[entityId]
+        this._hub?.get(entityId)?.state !== this._optionsEntityStates[entityId]
     );
   }
 
@@ -482,7 +483,10 @@ export class StateHistoryChartLine extends LitElement {
 
     const data = generateStateHistoryChartLineData({
       localize: this._i18n.localize,
-      states: this._states ?? {},
+      states: pickEntityStates(
+        this._hub,
+        this.data.map((entity) => entity.entity_id)
+      ),
       data: this.data,
       endTime: this.endTime,
       names: this.names,

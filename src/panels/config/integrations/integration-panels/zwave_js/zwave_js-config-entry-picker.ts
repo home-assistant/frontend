@@ -1,6 +1,10 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-next";
 import "../../../../../components/item/ha-list-item-button";
@@ -8,15 +12,18 @@ import "../../../../../components/list/ha-list-nav";
 import "../../../../../layouts/hass-loading-screen";
 import "../../../../../layouts/hass-subpage";
 import type { ConfigEntry } from "../../../../../data/config_entries";
+import { apiContext } from "../../../../../data/context";
 import { getConfigEntries } from "../../../../../data/config_entries";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { navigate } from "../../../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
 
 @customElement("zwave_js-config-entry-picker")
 class ZWaveJSConfigEntryPicker extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -37,14 +44,13 @@ class ZWaveJSConfigEntryPicker extends LitElement {
         <hass-subpage
           header="Z-Wave"
           .narrow=${this.narrow}
-          .hass=${this.hass}
           back-path="/config/integrations/integration/zwave_js"
         >
           <div class="content">
             <ha-card>
               <div class="card-content">
                 <p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.picker.no_entries"
                   )}
                 </p>
@@ -59,17 +65,14 @@ class ZWaveJSConfigEntryPicker extends LitElement {
       <hass-subpage
         header="Z-Wave"
         .narrow=${this.narrow}
-        .hass=${this.hass}
         back-path="/config/integrations/integration/zwave_js"
       >
         <div class="content">
           <ha-card
-            .header=${this.hass.localize(
-              "ui.panel.config.zwave_js.picker.title"
-            )}
+            .header=${this._localize("ui.panel.config.zwave_js.picker.title")}
           >
             <ha-list-nav
-              .ariaLabel=${this.hass.localize(
+              .ariaLabel=${this._localize(
                 "ui.panel.config.zwave_js.picker.title"
               )}
             >
@@ -91,7 +94,7 @@ class ZWaveJSConfigEntryPicker extends LitElement {
   }
 
   private async _fetchConfigEntries() {
-    const entries = await getConfigEntries(this.hass, {
+    const entries = await getConfigEntries(this._api, {
       domain: "zwave_js",
     });
     this._configEntries = entries

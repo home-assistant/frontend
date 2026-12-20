@@ -26,7 +26,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { QueryParamsController } from "../../../../common/controllers/query-params-controller";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -79,6 +78,7 @@ import {
   registriesContext,
   statesContext,
 } from "../../../../data/context";
+import { areaGroupActions } from "../../areas/area-group-actions";
 import { getAreaTableColumn } from "../../common/data-table-columns";
 import { KeyboardShortcutMixin } from "../../../../mixins/keyboard-shortcut-mixin";
 import { haStyle } from "../../../../resources/styles";
@@ -161,12 +161,10 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -645,6 +643,10 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
           .sortColumn=${this._sortColumn}
           .sortDirection=${this._sortDirection}
           .groupColumn=${this._groupColumn}
+          .renderGroupActions=${this._groupActions(
+            this._groupColumn,
+            this._registries.areas
+          )}
           .groupOrder=${this.groupOrder}
           .columnOrder=${this.columnOrder}
           .hiddenColumns=${this.hiddenColumns}
@@ -776,6 +778,8 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
     }
   };
 
+  private _groupActions = memoizeOne(areaGroupActions);
+
   private _setGroupColumn(columnId?: string) {
     this._groupColumn = columnId;
     this._writeUrl();
@@ -858,10 +862,10 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
     try {
       const [statisticIds, issues] = await Promise.all([
         getStatisticIds(this._api),
-        validateStatistics(this._api),
+        validateStatistics(this._api.callWS),
       ]);
 
-      updateStatisticsIssues(this._api);
+      updateStatisticsIssues(this._api.callWS);
 
       const statsIds = new Set();
 
@@ -911,7 +915,7 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
       confirmText: this._i18n.localize("ui.common.delete"),
       destructive: true,
       confirm: async () => {
-        await clearStatistics(this._api, deletableIds);
+        await clearStatistics(this._api.callWS, deletableIds);
         this._validateStatistics();
         this._dataTable.clearSelection();
       },

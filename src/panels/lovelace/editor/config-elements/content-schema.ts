@@ -1,4 +1,3 @@
-import { mdiTextShort } from "@mdi/js";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 
 export interface TileContentFormConfig {
@@ -56,62 +55,6 @@ export const displayedElementsSchema = {
     },
   },
 } as const satisfies HaFormSchema;
-
-export const badgeContentSchema = (showTimeFormat: boolean, dateOnly = false) =>
-  ({
-    name: "content",
-    type: "expandable",
-    flatten: true,
-    iconPath: mdiTextShort,
-    schema: [
-      {
-        name: "name",
-        selector: {
-          entity_name: {},
-        },
-        context: { entity: "entity" },
-      },
-      {
-        name: "",
-        type: "grid",
-        schema: [
-          colorSchema,
-          {
-            name: "icon",
-            selector: {
-              icon: {},
-            },
-            context: { icon_entity: "entity" },
-          },
-          {
-            name: "show_entity_picture",
-            selector: {
-              boolean: {},
-            },
-          },
-        ],
-      },
-      displayedElementsSchema,
-      {
-        name: "state_content",
-        selector: {
-          ui_state_content: {
-            allow_name: true,
-          },
-        },
-        context: {
-          filter_entity: "entity",
-        },
-      },
-      {
-        name: "time_format",
-        visible: showTimeFormat,
-        selector: {
-          ui_time_format: { date_only: dateOnly },
-        },
-      },
-    ],
-  }) as const satisfies HaFormSchema;
 
 export const tileContentFormData = <T extends TileContentFormConfig>(
   config: T

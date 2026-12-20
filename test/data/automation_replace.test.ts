@@ -68,6 +68,30 @@ const services = {
   homeassistant: {
     turn_on: { target: {}, fields: {} },
   },
+  media: {
+    wait: {
+      fields: { duration: { selector: { duration: {} } } },
+    },
+    play: {
+      fields: {
+        until_end: {
+          required: true,
+          default: true,
+          selector: { boolean: {} },
+        },
+        duration: {
+          default: { seconds: 10 },
+          selector: { duration: {} },
+          visible: { field: "until_end", value: false },
+        },
+        loop: {
+          required: true,
+          selector: { boolean: {} },
+          visible: { field: "until_end", value: false },
+        },
+      },
+    },
+  },
   switch: {
     turn_on: { target: { entity: [{ domain: "switch" }] }, fields: {} },
   },
@@ -246,6 +270,24 @@ describe("portAction", () => {
     ).not.toHaveProperty("response_variable");
   });
 
+  it("leaves out the defaults and values of hidden fields", () => {
+    const result = portAction(
+      { action: "media.wait", data: { duration: { seconds: 30 } } },
+      { action: "media.play", metadata: {} },
+      states,
+      entities,
+      devices,
+      areas,
+      services
+    );
+
+    expect(result).toEqual({
+      action: "media.play",
+      metadata: {},
+      data: { until_end: true },
+    });
+  });
+
   it("doesn't carry continue_on_error onto a condition", () => {
     const result = portAction(
       { action: "light.turn_on", continue_on_error: true, enabled: false },
@@ -285,6 +327,28 @@ const triggerDescriptions = {
       ignore_unavailable: { required: true, selector: { boolean: {} } },
     },
   },
+  "media.waited": {
+    fields: { duration: { selector: { duration: {} } } },
+  },
+  "media.played": {
+    fields: {
+      until_end: {
+        required: true,
+        default: true,
+        selector: { boolean: {} },
+      },
+      duration: {
+        default: { seconds: 10 },
+        selector: { duration: {} },
+        visible: { field: "until_end", value: false },
+      },
+      loop: {
+        required: true,
+        selector: { boolean: {} },
+        visible: { field: "until_end", value: false },
+      },
+    },
+  },
 } as TriggerDescriptions;
 
 describe("portTrigger", () => {
@@ -314,6 +378,23 @@ describe("portTrigger", () => {
         for: { minutes: 1 },
         ignore_unavailable: false,
       },
+    });
+  });
+
+  it("leaves out the defaults and values of hidden fields", () => {
+    const result = portTrigger(
+      { trigger: "media.waited", options: { duration: { seconds: 30 } } },
+      { trigger: "media.played" },
+      states,
+      entities,
+      devices,
+      areas,
+      triggerDescriptions
+    );
+
+    expect(result).toEqual({
+      trigger: "media.played",
+      options: { until_end: true },
     });
   });
 

@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { deepEqual } from "../../../../common/util/deep-equal";
-import { transform } from "../../../../common/decorators/transform";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type {
@@ -252,12 +251,10 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -274,12 +271,10 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
   // Keeps the previous array while the result is unchanged, so other state
   // changes don't render
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<
-    ContextType<typeof statesContext>,
-    PowerIntegral<BatteryEnergyKey>[]
-  >({
-    transformer: function (this: HaEnergyBatterySourceEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaEnergyBatterySourceEditor, states) {
       let pending: PowerIntegral<BatteryEnergyKey>[] = [];
       if (states && this._source && this._energy_units) {
         if (this._mode === "total") {

@@ -1,13 +1,14 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ALERT_DOMAINS } from "../../../../common/entity/alert_active";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { AlertCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
@@ -54,7 +55,7 @@ export class HuiAlertCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: AlertCardConfig;
 
@@ -68,15 +69,14 @@ export class HuiAlertCardEditor
   );
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${tileContentFormData(this._config)}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}

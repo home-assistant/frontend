@@ -7,25 +7,25 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { throttle } from "../../common/util/throttle";
 import "../../components/ha-spinner";
+import { SkeletonLoadingController } from "../../components/skeleton/skeleton-loading-controller";
 import {
   apiContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   formattersContext,
   registriesContext,
-  statesContext,
 } from "../../data/context";
 import type { LogbookEntry, LogbookStreamMessage } from "../../data/logbook";
 import { subscribeLogbook } from "../../data/logbook";
 import type { TraceContexts } from "../../data/trace";
 import { loadTraceContexts } from "../../data/trace";
 import { fetchUsers } from "../../data/user";
-import type { HomeAssistantConnection } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import "./ha-logbook-renderer";
 import type { LogbookNameDetail } from "./logbook-entry-model";
 import { computeLogbookCauseKey, computeRowCause } from "./logbook-entry-model";
@@ -96,6 +96,14 @@ export class HaLogbook extends LitElement {
   @property({ type: Number, attribute: "max-entries" })
   public maxEntries?: number;
 
+  /**
+   * While loading, draw a date line and this many entry rows for a skeleton
+   * overlay to read, instead of a spinner. Only for a logbook inside an
+   * overlay, such as a card's.
+   */
+  @property({ type: Number, attribute: "placeholder-rows" })
+  public placeholderRows = 0;
+
   @state() private _logbookEntries?: LogbookEntry[];
 
   @state() private _traceContexts: TraceContexts = {};
@@ -115,14 +123,15 @@ export class HaLogbook extends LitElement {
   private _hassConfig?: ContextType<typeof configContext>;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: (value) => value?.connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
   })
   private _connection!: Connection;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: ContextType<typeof statesContext>;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @consume({ context: registriesContext, subscribe: true })
   private _registries?: ContextType<typeof registriesContext>;
@@ -132,6 +141,15 @@ export class HaLogbook extends LitElement {
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
+
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      this._hassConfig?.config !== undefined &&
+      isComponentLoaded(this._hassConfig.config, "logbook") &&
+      !this._error &&
+      this._logbookEntries === undefined
+  );
 
   private _unsubLogbook?: Promise<UnsubscribeFunc>;
 
@@ -171,8 +189,27 @@ export class HaLogbook extends LitElement {
     const entries = this._shownEntries();
 
     if (entries === undefined) {
+      if (this.placeholderRows > 0) {
+        // Shaped like the list that replaces it: a date, then entries
+        return html`
+          <div class="placeholder">
+            <div class="placeholder-date" data-skeleton="text"></div>
+            ${Array.from(
+              { length: this.placeholderRows },
+              () => html`
+                <div class="placeholder-entry">
+                  <span class="placeholder-dot" data-skeleton="round"></span>
+                  <span class="placeholder-message" data-skeleton="text"></span>
+                  <span class="placeholder-time" data-skeleton="text"></span>
+                </div>
+              `
+            )}
+          </div>
+        `;
+      }
+
       return html`
-        <div class="progress-wrapper">
+        <div class="progress-wrapper" data-skeleton="block">
           <ha-spinner></ha-spinner>
         </div>
       `;
@@ -210,7 +247,7 @@ export class HaLogbook extends LitElement {
       this._userIdToName,
       this._systemUserIds,
       this._personUserIds,
-      this._states,
+      this._hub,
       this._registries,
       this._localize
     );
@@ -221,39 +258,37 @@ export class HaLogbook extends LitElement {
       maxEntries ? entries.slice(0, maxEntries) : entries
   );
 
-  private _filterEntriesByCause = memoizeOne(
-    (
-      entries: LogbookEntry[] | undefined,
-      causeFilter: string[] | undefined,
-      userIdToName: Record<string, string>,
-      systemUserIds: Set<string>,
-      personUserIds: Set<string>,
-      states: ContextType<typeof statesContext> | undefined,
-      registries: ContextType<typeof registriesContext> | undefined,
-      localize: LocalizeFunc
-    ): LogbookEntry[] | undefined => {
-      if (!entries || !causeFilter?.length || !states || !registries) {
-        return entries;
-      }
-      const causes = new Set(causeFilter);
-      return entries.filter((entry) =>
-        causes.has(
-          computeLogbookCauseKey(
-            entry,
-            computeRowCause(
-              states,
-              registries,
-              localize,
-              entry,
-              userIdToName,
-              systemUserIds
-            ),
-            personUserIds
-          )
-        )
-      );
+  private _filterEntriesByCause(
+    entries: LogbookEntry[] | undefined,
+    causeFilter: string[] | undefined,
+    userIdToName: Record<string, string>,
+    systemUserIds: Set<string>,
+    personUserIds: Set<string>,
+    hub: EntityStatesHub | undefined,
+    registries: ContextType<typeof registriesContext> | undefined,
+    localize: LocalizeFunc
+  ): LogbookEntry[] | undefined {
+    if (!entries || !causeFilter?.length || !hub || !registries) {
+      return entries;
     }
-  );
+    const causes = new Set(causeFilter);
+    return entries.filter((entry) =>
+      causes.has(
+        computeLogbookCauseKey(
+          entry,
+          computeRowCause(
+            hub.states,
+            registries,
+            localize,
+            entry,
+            userIdToName,
+            systemUserIds
+          ),
+          personUserIds
+        )
+      )
+    );
+  }
 
   public async refresh(force = false) {
     if (!force && (this._unsubLogbook || this._logbookEntries === undefined)) {
@@ -581,7 +616,7 @@ export class HaLogbook extends LitElement {
       this._hassConfig?.user?.is_admin && fetchUsers(this._api.callWS);
 
     // Process persons
-    for (const entity of Object.values(this._states ?? {})) {
+    for (const entity of this._hub?.states.values() ?? []) {
       if (
         entity.attributes.user_id &&
         computeStateDomain(entity) === "person"
@@ -632,6 +667,46 @@ export class HaLogbook extends LitElement {
           justify-content: center;
           height: 100%;
           align-items: center;
+          /* Inset like the entries, for the skeleton a card draws over it */
+          margin: 0 var(--ha-space-4);
+        }
+
+        /* Sized like the renderer's date heading and list entries */
+        .placeholder {
+          padding: var(--ha-space-2)
+            var(--logbook-horizontal-padding, var(--ha-space-4)) 0;
+        }
+
+        .placeholder-date {
+          width: 40%;
+          height: calc(var(--ha-font-size-m) * var(--ha-line-height-normal));
+          margin-bottom: var(--ha-space-2);
+        }
+
+        .placeholder-entry {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-3);
+          height: 40px;
+        }
+
+        .placeholder-dot {
+          flex: none;
+          width: 10px;
+          height: 10px;
+        }
+
+        .placeholder-message {
+          flex: 1;
+          max-width: 50%;
+          height: var(--ha-font-size-m);
+        }
+
+        .placeholder-time {
+          flex: none;
+          width: 72px;
+          height: var(--ha-font-size-s);
+          margin-inline-start: auto;
         }
       `,
     ];

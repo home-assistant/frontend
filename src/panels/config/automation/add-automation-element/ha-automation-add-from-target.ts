@@ -18,7 +18,6 @@ import { ifDefined } from "lit/directives/if-defined";
 import { live } from "lit/directives/live";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
@@ -72,12 +71,7 @@ import {
   type SingleHassServiceTarget,
   type TargetType,
 } from "../../../../data/target";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantRegistries,
-  HomeAssistantUI,
-} from "../../../../types";
+import type { HomeAssistant, HomeAssistantRegistries } from "../../../../types";
 import { brandsUrl } from "../../../../util/brands-url";
 import { getTargetIcon } from "../target/get_target_icon";
 import { getTargetText } from "../target/get_target_text";
@@ -155,9 +149,10 @@ export default class HaAutomationAddFromTarget extends LitElement {
   private _manifests?: DomainManifestLookup;
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: function (value) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (value) {
       return value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined;
@@ -166,16 +161,18 @@ export default class HaAutomationAddFromTarget extends LitElement {
   private _configEntryLookup?: Record<string, ConfigEntry>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl?: string;
   // #endregion context

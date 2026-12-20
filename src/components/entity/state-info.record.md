@@ -59,7 +59,8 @@ Built on `LitElement`. Shows an entity's badge and name, with a secondary line b
 
 **Behaviour**
 
-`[open]`
+- `behaviour.1` `[open]` In More Info for an update entity, the badge shows the icon chosen in entity settings in preference to the entity picture.
+- `behaviour.2` `[open]` Clearing the chosen icon shows the entity picture again when one is available.
 
 **Content** `[review]`
 

@@ -4,13 +4,14 @@ import { customElement, queryAll, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DOMAINS_TOGGLE } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import "../../../components/ha-card";
 import { uiContext } from "../../../data/context";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
 import type { Themes } from "../../../data/ws-themes";
-import type { HomeAssistant, HomeAssistantUI } from "../../../types";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
+import type { HomeAssistant } from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
 import { findEntities } from "../common/find-entities";
 import { applyDefaultColor } from "../common/entity-color-config";
@@ -85,9 +86,10 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
   @state() private _config?: EntitiesCardConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -102,6 +104,19 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
   private _headerElement?: LovelaceHeaderFooter;
 
   private _footerElement?: LovelaceHeaderFooter;
+
+  private _customElements = new WeakSet<HTMLElement>();
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      this._childElements().forEach((element) => {
+        if (this._customElements.has(element)) {
+          element.hass = hass;
+        }
+      });
+    },
+  });
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -120,14 +135,32 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
 
   set hass(hass: HomeAssistant) {
     this._hass = hass;
-    this._rowElements.forEach((element: unknown) => {
-      (element as LovelaceRow).hass = hass;
+    const customHass = this._legacyHassStates.apply(hass);
+    this._childElements().forEach((element) => {
+      element.hass = this._customElements.has(element) ? customHass : hass;
     });
-    if (this._headerElement) {
-      this._headerElement.hass = hass;
+  }
+
+  private _childElements(): (LovelaceRow | LovelaceHeaderFooter)[] {
+    const elements = [...this._rowElements] as unknown as LovelaceRow[];
+    return [
+      ...elements,
+      ...(this._headerElement ? [this._headerElement] : []),
+      ...(this._footerElement ? [this._footerElement] : []),
+    ];
+  }
+
+  private _setChildHass(
+    element: LovelaceRow | LovelaceHeaderFooter,
+    custom: boolean
+  ) {
+    if (custom) {
+      this._customElements.add(element);
     }
-    if (this._footerElement) {
-      this._footerElement.hass = hass;
+    if (this._hass) {
+      element.hass = custom
+        ? this._legacyHassStates.apply(this._hass)
+        : this._hass;
     }
   }
 
@@ -170,14 +203,18 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
     this._config = { color: "state", ...migratedConfig };
     this._configEntities = entities;
     this._showHeaderToggle = computeShowHeaderToggle(migratedConfig, entities);
+    this._legacyHassStates.setActive(
+      hasCustomType([...entities, this._config.header, this._config.footer])
+    );
     if (this._config.header) {
       this._headerElement = createHeaderFooterElement(
         this._config.header
       ) as LovelaceHeaderFooter;
       this._headerElement.type = "header";
-      if (this._hass) {
-        this._headerElement.hass = this._hass;
-      }
+      this._setChildHass(
+        this._headerElement,
+        hasCustomType([this._config.header])
+      );
     } else {
       this._headerElement = undefined;
     }
@@ -187,9 +224,10 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
         this._config.footer
       ) as LovelaceHeaderFooter;
       this._footerElement.type = "footer";
-      if (this._hass) {
-        this._footerElement.hass = this._hass;
-      }
+      this._setChildHass(
+        this._footerElement,
+        hasCustomType([this._config.footer])
+      );
     } else {
       this._footerElement = undefined;
     }
@@ -364,9 +402,7 @@ class HuiEntitiesCard extends LitElement implements LovelaceCard {
             ? { ...entityConf, type: "call-service" }
             : applyDefaultColor(entityConf as EntitiesCardEntityConfig, color)
         );
-        if (this._hass) {
-          element.hass = this._hass;
-        }
+        this._setChildHass(element, hasCustomType([entityConf]));
         return element;
       })
   );

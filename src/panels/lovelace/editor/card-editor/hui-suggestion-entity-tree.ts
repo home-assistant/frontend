@@ -15,7 +15,6 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { tinykeys } from "tinykeys";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { mainWindow } from "../../../../common/dom/get_main_window";
 import { computeEntityPickerDisplay } from "../../../../common/entity/compute_entity_name_display";
@@ -112,9 +111,10 @@ export class HuiSuggestionEntityTree extends LitElement {
   @state() private _expanded: Record<string, boolean> = {};
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: (value) =>
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: (value) =>
       value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined,

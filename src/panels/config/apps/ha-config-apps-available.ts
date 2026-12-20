@@ -3,8 +3,11 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { extractSearchParam } from "../../../common/url/search-params";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -15,6 +18,7 @@ import type {
   HassioAddonRepository,
   HassioAddonsInfo,
 } from "../../../data/hassio/addon";
+import { apiContext } from "../../../data/context";
 import { fetchHassioAddonsInfo } from "../../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
 import type {
@@ -32,7 +36,7 @@ import {
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistantApi, Route } from "../../../types";
 import { checkForAppUpdates } from "./common/check-for-updates";
 
 import "./supervisor-apps-repository";
@@ -55,7 +59,10 @@ const sortRepos = (a: HassioAddonRepository, b: HassioAddonRepository) => {
 
 @customElement("ha-config-apps-available")
 export class HaConfigAppsAvailable extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -104,19 +111,13 @@ export class HaConfigAppsAvailable extends LitElement {
   protected render() {
     if (this._error) {
       return html`
-        <hass-error-screen
-          .hass=${this.hass}
-          .error=${this._error}
-        ></hass-error-screen>
+        <hass-error-screen .error=${this._error}></hass-error-screen>
       `;
     }
 
     if (!this._store || !this._addon) {
       return html`
-        <hass-loading-screen
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-        ></hass-loading-screen>
+        <hass-loading-screen .narrow=${this.narrow}></hass-loading-screen>
       `;
     }
 
@@ -132,15 +133,14 @@ export class HaConfigAppsAvailable extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/apps"
-        .header=${this.hass.localize("ui.panel.config.apps.store.title")}
+        .header=${this._localize("ui.panel.config.apps.store.title")}
       >
         <ha-dropdown slot="toolbar-icon" @wa-select=${this._handleAction}>
           <ha-icon-button
-            .label=${this.hass.localize("ui.common.menu")}
+            .label=${this._localize("ui.common.menu")}
             .path=${mdiDotsVertical}
             slot="trigger"
           ></ha-icon-button>
@@ -148,13 +148,13 @@ export class HaConfigAppsAvailable extends LitElement {
             value="check_updates"
             .disabled=${this._checkingUpdates}
           >
-            ${this.hass.localize("ui.panel.config.apps.store.check_updates")}
+            ${this._localize("ui.panel.config.apps.store.check_updates")}
           </ha-dropdown-item>
           <ha-dropdown-item value="repositories">
-            ${this.hass.localize("ui.panel.config.apps.store.repositories")}
+            ${this._localize("ui.panel.config.apps.store.repositories")}
           </ha-dropdown-item>
           <ha-dropdown-item value="registries">
-            ${this.hass.localize("ui.panel.config.apps.store.registries")}
+            ${this._localize("ui.panel.config.apps.store.registries")}
           </ha-dropdown-item>
         </ha-dropdown>
         ${
@@ -190,7 +190,6 @@ export class HaConfigAppsAvailable extends LitElement {
         return filteredAddons.length !== 0
           ? html`
               <supervisor-apps-repository
-                .hass=${this.hass}
                 .repo=${repo}
                 .addons=${filteredAddons}
                 .filter=${filter!}
@@ -223,7 +222,9 @@ export class HaConfigAppsAvailable extends LitElement {
   private async _refreshData() {
     this._checkingUpdates = true;
     try {
-      this._loadData(await checkForAppUpdates(this, this.hass));
+      this._loadData(
+        await checkForAppUpdates(this, this._api.callWS, this._localize)
+      );
     } finally {
       this._checkingUpdates = false;
     }
@@ -253,22 +254,20 @@ export class HaConfigAppsAvailable extends LitElement {
 
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.config.apps.my.add_repository_title"
-        ),
-        text: this.hass.localize(
+        title: this._localize("ui.panel.config.apps.my.add_repository_title"),
+        text: this._localize(
           "ui.panel.config.apps.my.add_repository_store_description",
           { repository: repositoryUrl }
         ),
-        confirmText: this.hass.localize("ui.common.add"),
-        dismissText: this.hass.localize("ui.common.cancel"),
+        confirmText: this._localize("ui.common.add"),
+        dismissText: this._localize("ui.common.cancel"),
       }))
     ) {
       return;
     }
 
     try {
-      await addStoreRepository(this.hass, repositoryUrl);
+      await addStoreRepository(this._api.callWS, repositoryUrl);
       await this._loadData();
     } catch (err: any) {
       showAlertDialog(this, {
@@ -280,17 +279,17 @@ export class HaConfigAppsAvailable extends LitElement {
   private async _loadData(addon?: HassioAddonsInfo): Promise<void> {
     try {
       const [addonInfo, store] = await Promise.all([
-        addon ?? fetchHassioAddonsInfo(this.hass),
-        fetchSupervisorStore(this.hass.callWS),
+        addon ?? fetchHassioAddonsInfo(this._api.callWS),
+        fetchSupervisorStore(this._api.callWS),
       ]);
 
       this._addon = addonInfo;
       this._store = store;
     } catch (err: any) {
       this._error =
-        err.message || this.hass.localize("ui.panel.config.apps.error_loading");
+        err.message || this._localize("ui.panel.config.apps.error_loading");
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.apps.error_loading"),
+        title: this._localize("ui.panel.config.apps.error_loading"),
         text: this._error,
       });
     }
@@ -302,9 +301,9 @@ export class HaConfigAppsAvailable extends LitElement {
     const { collection } = ev.detail;
     try {
       if (collection === "addon") {
-        this._addon = await fetchHassioAddonsInfo(this.hass);
+        this._addon = await fetchHassioAddonsInfo(this._api.callWS);
       } else if (collection === "store") {
-        this._store = await fetchSupervisorStore(this.hass.callWS);
+        this._store = await fetchSupervisorStore(this._api.callWS);
       }
     } catch (_err: any) {
       // Silently fail on refresh errors

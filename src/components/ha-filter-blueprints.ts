@@ -10,7 +10,6 @@ import {
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { arrayWith, arrayWithout } from "../common/array/array-with";
@@ -63,9 +62,10 @@ export class HaFilterBlueprints extends LitElement {
   // blueprint, so plain state updates keep the previous set and don't rerender.
   // Without "No blueprint" nothing needs the set, so state updates skip it.
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, Set<string>>({
-    transformer: function (this: HaFilterBlueprints, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaFilterBlueprints, states) {
       this._states = states;
       if (!states || !listFilterValue(this.value)?.none) {
         return undefined;
@@ -81,9 +81,10 @@ export class HaFilterBlueprints extends LitElement {
   // Home Assistant may have restarted with edited items while the connection
   // was down, which nothing else here tells
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<ContextType<typeof connectionContext>, boolean>({
-    transformer: ({ connected }) => connected,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connected }) => connected,
   })
   private _connected?: boolean;
 

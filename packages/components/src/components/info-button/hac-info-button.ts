@@ -2,6 +2,7 @@ import type { Placement } from "@floating-ui/dom";
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { property, query } from "lit/decorators.js";
 import { infoOutlinePath } from "../../icons/info-outline";
+import { renderIcon } from "../../icons/render-icon";
 import type { HacPopover } from "../popover/hac-popover";
 // lit-analyzer's no-missing-import needs a value import. It doesn't register
 // the element: global.ts and scoped.ts do.
@@ -127,16 +128,7 @@ export class HacInfoButton extends LitElement {
         aria-label=${this.accessibleLabel || this.defaultLabel()}
         ?disabled=${this.disabled}
       >
-        <slot name="icon">
-          <svg
-            class="icon"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d=${infoOutlinePath}></path>
-          </svg>
-        </slot>
+        <slot name="icon">${renderIcon(infoOutlinePath)}</slot>
       </button>
       <hac-popover
         part="popover"

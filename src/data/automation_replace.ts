@@ -3,10 +3,9 @@ import type {
   HassService,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
-import { computeDomain } from "../common/entity/compute_domain";
-import { computeObjectId } from "../common/entity/compute_object_id";
 import { hasTemplate } from "../common/string/has-template";
 import { deepEqual } from "../common/util/deep-equal";
+import type { HaFormVisible } from "../components/ha-form/types";
 import type { HomeAssistant } from "../types";
 import { getAutomationActionType } from "./action";
 import type {
@@ -19,12 +18,19 @@ import {
   ACTION_ROW_CONFIG_KEYS,
   CONDITION_ROW_CONFIG_KEYS,
   TRIGGER_ROW_CONFIG_KEYS,
+  fillPlatformItemDefaults,
   pickRowConfig,
 } from "./automation";
 import type { ConditionDescriptions } from "./condition";
+import { applyFieldVisibility } from "./field_visibility";
 import type { Action, ServiceAction } from "./script";
 import {
-  fillFieldDefaults,
+  applyServiceFieldVisibility,
+  fillServiceFieldDefaults,
+  getService,
+  getServiceFlatFields,
+} from "./service";
+import {
   filterTargetForSelector,
   type Selector,
   type TargetSelector,
@@ -37,6 +43,7 @@ interface Field {
   selector?: Selector;
   required?: boolean;
   default?: unknown;
+  visible?: HaFormVisible;
 }
 
 type Fields = Record<string, Field>;
@@ -126,9 +133,6 @@ const getTargetFilter = (
     ? (description.target ?? {})
     : undefined;
 
-const isAutomationBehavior = (field: Field) =>
-  !!field.selector && "automation_behavior" in field.selector;
-
 // Ids with a dot are platforms even before descriptions load.
 export const isPlatformTrigger = (
   trigger: Trigger,
@@ -189,14 +193,20 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
       areas
     );
   const fields = description.fields ?? {};
+  const ported = portFields(old?.options, fields, old?.description?.fields);
   // Fill the defaults the editors would fill for a new item, so they don't
   // change the replaced item again, which would add a second undo step.
-  const options = fillFieldDefaults(
-    portFields(old?.options, fields, old?.description?.fields),
-    Object.entries(fields),
-    true,
-    (field) => isAutomationBehavior(field) && !!description.target && !target
+  const filled = fillPlatformItemDefaults(
+    description,
+    target,
+    ported,
+    true
   ).values;
+  const { data: options } = applyFieldVisibility(
+    Object.entries(fields),
+    undefined,
+    filled
+  );
   return setTarget({ ...item, options }, target);
 };
 
@@ -275,34 +285,8 @@ export const portCondition = (
   );
 };
 
-interface ServiceFieldWithSection extends Field {
-  fields?: Fields;
-}
-
-const getService = (
-  services: HomeAssistant["services"],
-  action: string | undefined
-): HassService | undefined => {
-  if (!action?.includes(".")) {
-    return undefined;
-  }
-  return services[computeDomain(action)]?.[computeObjectId(action)];
-};
-
-// Sections only group fields in the UI, their values are not nested.
-const getServiceFields = (service: HassService | undefined) => {
-  const fields: Fields = {};
-  Object.entries(
-    (service?.fields ?? {}) as Record<string, ServiceFieldWithSection>
-  ).forEach(([key, field]) => {
-    if (field.fields) {
-      Object.assign(fields, field.fields);
-    } else {
-      fields[key] = field;
-    }
-  });
-  return fields;
-};
+const getServiceFields = (service: HassService): Fields =>
+  Object.fromEntries(getServiceFlatFields(service.fields));
 
 // The target of older service actions can also be stored in `data` or at the
 // top level.
@@ -358,15 +342,17 @@ export const portAction = (
   const oldService = isServiceAction(oldAction) ? oldAction : undefined;
   const oldDescription = getService(services, oldService?.action);
   const fields = getServiceFields(service);
-  const data = fillFieldDefaults(
-    portFields(
-      oldService?.data,
-      fields,
-      oldDescription ? getServiceFields(oldDescription) : undefined
-    ),
-    Object.entries(fields),
-    true
-  ).values;
+  const ported = portFields(
+    oldService?.data,
+    fields,
+    oldDescription ? getServiceFields(oldDescription) : undefined
+  );
+  const filled = fillServiceFieldDefaults(service.fields, ported, true).values;
+  const { data } = applyServiceFieldVisibility(
+    service.fields,
+    undefined,
+    filled
+  );
 
   const result: ServiceAction = {
     ...action,

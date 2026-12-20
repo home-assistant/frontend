@@ -3,7 +3,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import {
   configContext,
   formattersContext,
@@ -12,7 +11,6 @@ import {
 import type { UpdateEntity } from "../../../data/update";
 import { computeUpdateStateDisplay } from "../../../data/update";
 import type {
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../types";
@@ -34,19 +32,18 @@ class HuiUpdateEntityRow extends LitElement implements LovelaceRow {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"]
-  >({
-    transformer: ({ formatEntityState }) => formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityState }) => formatEntityState,
   })
   private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 

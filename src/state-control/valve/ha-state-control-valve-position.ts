@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
-import { transform } from "../../common/decorators/transform";
 import { stateColorCss } from "../../common/entity/state_color";
 import "../../components/ha-control-slider";
 import {
@@ -16,11 +15,7 @@ import type { CoverEntity } from "../../data/cover";
 import { UNAVAILABLE } from "../../data/entity/entity";
 import { DOMAIN_ATTRIBUTES_UNITS } from "../../data/entity/entity_attributes";
 import type { FrontendLocaleData } from "../../data/translation";
-import type {
-  HomeAssistantApi,
-  HomeAssistantFormatters,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantApi, HomeAssistantFormatters } from "../../types";
 
 @customElement("ha-state-control-valve-position")
 export class HaStateControlValvePosition extends LitElement {
@@ -33,9 +28,10 @@ export class HaStateControlValvePosition extends LitElement {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale!: FrontendLocaleData;
 

@@ -1,17 +1,13 @@
 import { mdiFire } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
-import {
-  internationalizationContext,
-  statesContext,
-} from "../../../../data/context";
+import { internationalizationContext } from "../../../../data/context";
 import type { EnergyData } from "../../../../data/energy";
 import { computeTotalFlowRate } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -22,24 +18,15 @@ import type { GasTotalBadgeConfig } from "../types";
 @customElement("hui-gas-total-badge")
 export class HuiGasTotalBadge extends LitElement implements LovelaceBadge {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiGasTotalBadge, states) {
-      const tracked: HassEntityStates = {};
-      this._data?.prefs.energy_sources.forEach((source) => {
-        if (
-          source.type === "gas" &&
-          source.stat_rate &&
-          states?.[source.stat_rate]
-        ) {
-          tracked[source.stat_rate] = states[source.stat_rate];
-        }
-      });
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data"],
-  })
-  private _states: HassEntityStates = {};
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _states?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): string[] | undefined {
+    return this._data?.prefs.energy_sources.flatMap((source) =>
+      source.type === "gas" && source.stat_rate ? [source.stat_rate] : []
+    );
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -71,7 +58,7 @@ export class HuiGasTotalBadge extends LitElement implements LovelaceBadge {
     const { value, unit } = computeTotalFlowRate(
       "gas",
       this._data.prefs,
-      this._states
+      this._states ?? {}
     );
     const displayValue = formatNumberWithUnit(value, unit, this._i18n.locale, {
       maximumFractionDigits: 1,

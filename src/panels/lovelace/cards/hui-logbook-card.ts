@@ -2,6 +2,7 @@ import type { ContextType } from "@lit/context";
 import { startOfYesterday } from "date-fns";
 import type {
   Connection,
+  HassEntityStates,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
@@ -13,7 +14,6 @@ import { ensureArray } from "../../../common/array/ensure-array";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { getEntityEntryContext } from "../../../common/entity/context/get_entity_context";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -26,8 +26,8 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../data/context";
 import {
@@ -36,13 +36,8 @@ import {
 } from "../../../data/device/device_registry";
 import { resolveEntityIDs } from "../../../data/selector";
 import type { Themes } from "../../../data/ws-themes";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantRegistries,
-  HomeAssistantUI,
-} from "../../../types";
+import type { EntityStatesHub } from "../../../state/entity-states-hub";
+import type { HomeAssistant, HomeAssistantRegistries } from "../../../types";
 import "../../logbook/ha-logbook";
 import type { HaLogbook } from "../../logbook/ha-logbook";
 import type { LogbookNameDetail } from "../../logbook/logbook-entry-model";
@@ -58,6 +53,8 @@ import type {
 import type { LogbookCardConfig } from "./types";
 
 export const DEFAULT_HOURS_TO_SHOW = 24;
+
+const EMPTY_STATES: HassEntityStates = {};
 
 @customElement("hui-logbook-card")
 export class HuiLogbookCard extends LitElement implements LovelaceCard {
@@ -104,28 +101,31 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: ContextType<typeof statesContext>;
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ config }) => isComponentLoaded(config, "logbook"),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "logbook"),
   })
   private _logbookLoaded!: boolean;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
@@ -307,7 +307,7 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
       areas: HomeAssistant["areas"]
     ): string[] =>
       resolveEntityIDs(
-        this._states,
+        this._hub?.states ?? EMPTY_STATES,
         targetPickerValue,
         entities,
         devices,
@@ -482,6 +482,7 @@ export class HuiLogbookCard extends LitElement implements LovelaceCard {
                   .entityIds=${this._getEntityIds()}
                   .stateFilter=${this._stateFilter}
                   .nameDetail=${this._getNameDetail()}
+                  .placeholderRows=${3}
                   narrow
                   no-icon
                   virtualize

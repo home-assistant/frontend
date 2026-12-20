@@ -10,13 +10,17 @@ import {
   enums,
 } from "superstruct";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { weekdaysFromFirst } from "../../../../../common/datetime/sort_weekdays";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { WEEKDAYS_SHORT } from "../../../../../common/datetime/weekday";
 import type { TimeCondition } from "../../../common/validate-condition";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { HaFormSchema } from "../../../../../components/ha-form/types";
 import "../../../../../components/ha-form/ha-form";
+import { internationalizationContext } from "../../../../../data/context";
+import type { FrontendLocaleData } from "../../../../../data/translation";
 import { editorTranslations } from "../../editor-translations";
 
 const timeConditionStruct = object({
@@ -26,22 +30,6 @@ const timeConditionStruct = object({
   weekdays: optional(array(enums(WEEKDAYS_SHORT))),
 });
 
-const SCHEMA = [
-  { name: "after", selector: { time: { no_second: true } } },
-  { name: "before", selector: { time: { no_second: true } } },
-  {
-    name: "weekdays",
-    selector: {
-      select: {
-        mode: "list",
-        multiple: true,
-        translation_key: "weekdays",
-        options: WEEKDAYS_SHORT,
-      },
-    },
-  },
-] as const satisfies HaFormSchema[];
-
 @customElement("ha-card-condition-time")
 export class HaCardConditionTime extends LitElement {
   @property({ attribute: false }) public condition!: TimeCondition;
@@ -49,6 +37,14 @@ export class HaCardConditionTime extends LitElement {
   @property({ type: Boolean }) public disabled = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
+  })
+  private _locale!: FrontendLocaleData;
 
   public static get defaultConfig(): TimeCondition {
     return { condition: "time", after: "08:00", before: "17:00" };
@@ -65,6 +61,25 @@ export class HaCardConditionTime extends LitElement {
     )
   );
 
+  private _schema = memoizeOne(
+    (locale: FrontendLocaleData) =>
+      [
+        { name: "after", selector: { time: { no_second: true } } },
+        { name: "before", selector: { time: { no_second: true } } },
+        {
+          name: "weekdays",
+          selector: {
+            select: {
+              mode: "list",
+              multiple: true,
+              translation_key: "weekdays",
+              options: weekdaysFromFirst(locale),
+            },
+          },
+        },
+      ] as const satisfies HaFormSchema[]
+  );
+
   protected render() {
     const translations = this._translations(this._localize);
 
@@ -74,7 +89,7 @@ export class HaCardConditionTime extends LitElement {
         .computeLabel=${translations.computeLabel}
         .computeHelper=${translations.computeHelper}
         .localizeValue=${translations.localizeValue}
-        .schema=${SCHEMA}
+        .schema=${this._schema(this._locale)}
         .disabled=${this.disabled}
         @value-changed=${this._valueChanged}
       ></ha-form>

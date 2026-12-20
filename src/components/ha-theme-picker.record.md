@@ -58,7 +58,7 @@ Built on `ha-generic-picker`. Picks one of the installed themes.
 **Content** `[review]`
 
 - `content.1` Theme names are sorted for the user's language.
-- `content.2` Mismatch: the label falls back to the English word "Theme" when no localisation context is available.
+- `content.2` The label falls back to the English word "Theme" when no localisation context is available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -88,5 +88,6 @@ A `LitElement` that renders `ha-generic-picker`. No custom properties of its own
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as MatterData from "../../../../../../src/data/matter";
 import type { MatterCommissioningParameters } from "../../../../../../src/data/matter";
 import type { MatterOpenCommissioningWindowDialogParams } from "../../../../../../src/panels/config/integrations/integration-panels/matter/show-dialog-matter-open-commissioning-window";
-import type { HomeAssistant } from "../../../../../../src/types";
 
 const openMatterCommissioningWindow = vi.fn();
 const shareMatterDeviceExternal = vi.fn();
@@ -34,7 +33,6 @@ const window_: MatterCommissioningParameters = {
 /** The element is reused, so a late window has to land in the open it belongs to. */
 describe("dialog-matter-open-commissioning-window", () => {
   let dialog: HTMLElement & {
-    hass: HomeAssistant;
     showDialog: (
       params: MatterOpenCommissioningWindowDialogParams
     ) => Promise<void>;
@@ -55,11 +53,13 @@ describe("dialog-matter-open-commissioning-window", () => {
     dialog = document.createElement(
       "dialog-matter-open-commissioning-window"
     ) as typeof dialog;
-    // Never appended, so `render()` does not run and the stub needs no `auth`.
-    dialog.hass = {
-      devices: { dev_a: { name: "Kitchen light" } },
-      localize: (key: string) => key,
-    } as unknown as HomeAssistant;
+    // Never appended, so no context arrives and `render()` does not run.
+    Object.assign(internals(), {
+      _api: { callWS: vi.fn() },
+      _devices: { dev_a: { name: "Kitchen light" } },
+      _hassConfig: { auth: { external: {} } },
+      _localize: (key: string) => key,
+    });
   });
 
   const pendingWindow = () => {

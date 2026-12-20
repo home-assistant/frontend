@@ -41,11 +41,11 @@ import {
   computeFavoriteCardConfig,
   computeFavoriteCardsSize,
 } from "../helpers/favorite-cards";
+import { findLightEntities } from "../../../light/strategies/light-view-strategy";
 import { findMaintenanceEntities } from "../../../maintenance/strategies/maintenance-view-strategy";
 import {
   computeDefaultSecurityAlertVisibility,
   filterSecurityAlertEntities,
-  resolveSecurityAlertSeverity,
 } from "../../../security/strategies/security-alerts";
 import { findSecurityEntities } from "../../../security/strategies/security-view-strategy";
 import {
@@ -62,6 +62,9 @@ export interface HomeOverviewViewStrategyConfig {
   type: "home-overview";
   alert_entities?: SecurityAlertEntityConfig[];
   maintenance_hidden_entities?: string[];
+  climate_hidden_entities?: string[];
+  light_hidden_entities?: string[];
+  security_hidden_entities?: string[];
   favorite_entities?: string[];
   home_panel?: boolean;
   hide_welcome_message?: boolean;
@@ -74,18 +77,22 @@ const energyPreferencesPromises = new WeakMap<
   Promise<EnergyPreferences | undefined>
 >();
 
-export const preloadHomeEnergyPreferences = (hass: HomeAssistant) => {
-  if (!isComponentLoaded(hass.config, "energy")) {
+export const preloadHomeEnergyPreferences = (
+  config: HomeAssistant["config"],
+  connection: HomeAssistant["connection"],
+  callWS: HomeAssistant["callWS"]
+) => {
+  if (!isComponentLoaded(config, "energy")) {
     return Promise.resolve(undefined);
   }
 
-  const existing = energyPreferencesPromises.get(hass.connection);
+  const existing = energyPreferencesPromises.get(connection);
   if (existing) {
     return existing;
   }
 
-  const request = getEnergyPreferences(hass.callWS).catch(() => undefined);
-  energyPreferencesPromises.set(hass.connection, request);
+  const request = getEnergyPreferences(callWS).catch(() => undefined);
+  energyPreferencesPromises.set(connection, request);
   return request;
 };
 
@@ -127,28 +134,6 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     "floors",
     "panels",
   ];
-
-  static shouldRegenerate(
-    config: HomeOverviewViewStrategyConfig,
-    oldHass: HomeAssistant,
-    newHass: HomeAssistant
-  ) {
-    return (
-      this.registryDependencies.some((key) => oldHass[key] !== newHass[key]) ||
-      (config.alert_entities?.some(
-        (alertEntity) =>
-          resolveSecurityAlertSeverity(
-            alertEntity,
-            oldHass.states[alertEntity.entity]
-          ) !==
-          resolveSecurityAlertSeverity(
-            alertEntity,
-            newHass.states[alertEntity.entity]
-          )
-      ) ??
-        false)
-    );
-  }
 
   static async generate(
     config: HomeOverviewViewStrategyConfig,
@@ -353,27 +338,24 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         )
     );
 
-    const lightsFilters = HOME_SUMMARIES_FILTERS.light.map((filter) =>
-      generateEntityFilter(
-        hass.states,
-        hass.entities,
-        hass.devices,
-        hass.areas,
-        hass.floors,
-        filter
-      )
+    const energyPrefs = await preloadHomeEnergyPreferences(
+      hass.config,
+      hass.connection,
+      hass.callWS
     );
-
-    const energyPrefs = await preloadHomeEnergyPreferences(hass);
     energyPreferencesPromises.delete(hass.connection);
 
     const hasLights =
-      hass.panels.light && findEntities(allEntities, lightsFilters).length > 0;
+      hass.panels.light &&
+      findLightEntities(hass, config.light_hidden_entities).length > 0;
     const hasMediaPlayers =
       findEntities(allEntities, mediaPlayerFilter).length > 0;
-    const hasClimate = hass.panels.climate && hasClimateEntities(hass);
+    const hasClimate =
+      hass.panels.climate &&
+      hasClimateEntities(hass, config.climate_hidden_entities);
     const hasSecurity =
-      hass.panels.security && findSecurityEntities(hass).length > 0;
+      hass.panels.security &&
+      findSecurityEntities(hass, config.security_hidden_entities).length > 0;
     const hasMaintenance =
       hass.panels.maintenance &&
       findMaintenanceEntities(
@@ -383,8 +365,11 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       ).length > 0;
 
     const alertEntities = config.alert_entities ?? [];
+    const potentialAlertEntities = alertEntities.filter(
+      (alertEntity) => alertEntity.severity !== "warning"
+    );
     const alertSeverityEntities = filterSecurityAlertEntities(
-      alertEntities,
+      potentialAlertEntities,
       hass,
       "alert"
     );
@@ -425,6 +410,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
           ? ({
               type: "home-summary",
               summary: "light",
+              hidden_entities: config.light_hidden_entities?.length
+                ? config.light_hidden_entities
+                : undefined,
               tap_action: {
                 action: "navigate",
                 navigation_path: "/light?historyBack=1",
@@ -436,6 +424,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
           ? ({
               type: "home-summary",
               summary: "climate",
+              hidden_entities: config.climate_hidden_entities?.length
+                ? config.climate_hidden_entities
+                : undefined,
               tap_action: {
                 action: "navigate",
                 navigation_path: "/climate?historyBack=1",
@@ -449,6 +440,9 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
         const card: HomeSummaryCard = {
           type: "home-summary",
           summary: "security",
+          hidden_entities: config.security_hidden_entities?.length
+            ? config.security_hidden_entities
+            : undefined,
           tap_action: {
             action: "navigate",
             navigation_path: "/security?historyBack=1",
@@ -579,23 +573,19 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       heading_style: "title",
     };
 
-    const alertsCard: HomeSummaryCard | undefined = alertSeverityEntities.length
-      ? ({
-          type: "home-summary",
-          summary: "alerts",
-          alert_entities: alertSeverityEntities,
-          tap_action: {
-            action: "navigate",
-            navigation_path: "/security?historyBack=1",
-          },
-          visibility: [
-            {
-              condition: "or",
-              conditions: alertActiveConditions,
+    const alertsCard: HomeSummaryCard | undefined =
+      potentialAlertEntities.length
+        ? ({
+            type: "home-summary",
+            summary: "alerts",
+            alert_entities: potentialAlertEntities,
+            hide_empty: true,
+            tap_action: {
+              action: "navigate",
+              navigation_path: "/security?historyBack=1",
             },
-          ],
-        } satisfies HomeSummaryCard)
-      : undefined;
+          } satisfies HomeSummaryCard)
+        : undefined;
 
     const mobileAlertsSection: LovelaceSectionConfig | undefined = alertsCard
       ? {
@@ -692,27 +682,29 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       floorsSections.length === 0 &&
       !favoritesSection &&
       !hasVisibleSummaryCards &&
-      alertSeverityEntities.length
+      alertsCard
         ? {
             type: "grid",
             column_span: maxColumns,
-            cards: [
-              {
-                type: "conditional",
-                conditions: [
+            cards: alertActiveConditions.length
+              ? [
                   {
-                    condition: "not",
+                    type: "conditional",
                     conditions: [
                       {
-                        condition: "or",
-                        conditions: alertActiveConditions,
+                        condition: "not",
+                        conditions: [
+                          {
+                            condition: "or",
+                            conditions: alertActiveConditions,
+                          },
+                        ],
                       },
                     ],
-                  },
-                ],
-                card: emptyStateCard,
-              } satisfies ConditionalCardConfig,
-            ],
+                    card: emptyStateCard,
+                  } satisfies ConditionalCardConfig,
+                ]
+              : [emptyStateCard],
           }
         : undefined;
 

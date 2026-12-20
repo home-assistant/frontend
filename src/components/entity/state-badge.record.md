@@ -74,6 +74,7 @@ Built on `LitElement`. A round badge with an entity's state icon or picture.
 - `state.4` Focus: a fill behind the icon, or a border around a picture.
 - `state.5` The colour and brightness of the icon change with a transition.
 - `state.6` An icon set on the badge wins over the entity picture.
+- `state.7` An unavailable camera or image entity shows its icon, not its picture. The picture comes from the entity itself, so it can't load while the entity is unavailable.
 
 **Behaviour** `[review]`
 
