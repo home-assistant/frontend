@@ -121,7 +121,7 @@ const brandEntries: ConfigEntryExtended[] = (
     ["tuya", "Tuya", "setup_error"],
     ["unifi", "UniFi Network", "not_loaded"],
     ["met", "Meteorologisk institutt (Met.no)", "setup_error"],
-    ["google_assistant", "Google Assistant", "not_loaded"],
+    ["google_assistant", "Google Home", "not_loaded"],
     ["homekit_controller", "HomeKit Device", "setup_retry"],
   ] as [string, string, ConfigEntryExtended["state"]][]
 ).map(([domain, name, entryState]) =>
@@ -287,7 +287,6 @@ export class DemoIntegrationCard extends LitElement {
         </div>
 
         <ha-ignored-config-entry-card
-          .hass=${this.hass}
           .entry=${createConfigEntry("Ignored Entry")}
           .manifest=${createManifest(this.isCustomIntegration, this.isCloud)}
         ></ha-ignored-config-entry-card>
@@ -295,7 +294,6 @@ export class DemoIntegrationCard extends LitElement {
         ${configFlows.map(
           (flow) => html`
             <ha-config-flow-card
-              .hass=${this.hass}
               .flow=${flow}
               .manifest=${createManifest(
                 this.isCustomIntegration,

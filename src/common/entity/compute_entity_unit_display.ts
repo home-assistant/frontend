@@ -1,6 +1,6 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantFormatters } from "../../types";
 import { unitFromParts } from "./value_parts";
 
 interface EntityUnitStubConfig {
@@ -12,34 +12,38 @@ interface EntityUnitStubConfig {
 /**
  * Computes the display unit for an entity.
  *
- * @param hass - Home Assistant instance
+ * @param formatters - Entity formatters
  * @param stateObj - Entity state object
  * @param config - Element configuration
  * @returns Computed entity unit
  */
 export const computeEntityUnitDisplay = (
-  hass: HomeAssistant,
-  stateObj: HassEntity | undefined,
+  formatters: HomeAssistantFormatters,
+  stateObj: HassEntityState | undefined,
   config: EntityUnitStubConfig
 ): string => {
   if (
     !stateObj ||
     stateObj.state === UNAVAILABLE ||
-    stateObj.state === UNKNOWN ||
-    (!config.attribute && stateObj.attributes.device_class === "duration")
+    stateObj.state === UNKNOWN
   ) {
     return "";
   }
 
+  const isDuration =
+    !config.attribute && stateObj.attributes.device_class === "duration";
+
   // check for an explicitly defined unit in config
-  if (config.unit) {
+  if (config.unit && !isDuration) {
     return config.unit;
   }
 
   // otherwise derive from the entity's state or attribute
   const parts = config.attribute
-    ? hass.formatEntityAttributeValueToParts(stateObj, config.attribute)
-    : hass.formatEntityStateToParts(stateObj);
+    ? formatters.formatEntityAttributeValueToParts(stateObj, config.attribute)
+    : formatters.formatEntityStateToParts(stateObj);
+  const unit = unitFromParts(parts);
 
-  return unitFromParts(parts);
+  // A duration formatted like "1h 30m" has no unit part to replace
+  return config.unit && unit ? config.unit : unit;
 };

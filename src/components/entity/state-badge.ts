@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiAlert } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -9,6 +9,7 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { computeCssColor } from "../../common/color/compute-color";
 import { computeDomain } from "../../common/entity/compute_domain";
+import { computeEntityPicture } from "../../common/entity/compute_entity_picture";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { stateActive } from "../../common/entity/state_active";
 import {
@@ -21,13 +22,14 @@ import { CLIMATE_HVAC_ACTION_TO_MODE } from "../../data/climate";
 import {
   brandsAccessTokenContext,
   connectionContext,
+  uiContext,
 } from "../../data/context";
-import { isBrandUrl } from "../../util/brands-url";
+import { darkBrandUrl, isBrandUrl } from "../../util/brands-url";
 import "../ha-state-icon";
 
 @customElement("state-badge")
 export class StateBadge extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public overrideIcon?: string;
 
@@ -55,6 +57,14 @@ export class StateBadge extends LitElement {
   @consume({ context: brandsAccessTokenContext, subscribe: true })
   // @ts-ignore read in willUpdate through changedProps only
   private _brandsAccessToken?: string;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
 
   @state() private _iconStyle: Record<string, string | undefined> = {};
 
@@ -141,7 +151,9 @@ export class StateBadge extends LitElement {
       !changedProps.has("stateColor") &&
       !changedProps.has("color") &&
       !changedProps.has("_connection") &&
-      !changedProps.has("_brandsAccessToken")
+      !changedProps.has("_brandsAccessToken") &&
+      // Brand images have a dark variant, so the picture changes with the theme
+      !changedProps.has("_darkMode")
     ) {
       return;
     }
@@ -156,16 +168,10 @@ export class StateBadge extends LitElement {
       const domain = computeDomain(stateObj.entity_id);
       const color = this._color;
       if (this.overrideImage === undefined) {
+        const picture = computeEntityPicture(stateObj);
         // hide icon if we have entity picture
-        if (
-          (stateObj.attributes.entity_picture_local ||
-            stateObj.attributes.entity_picture) &&
-          !this.overrideIcon
-        ) {
-          let imageUrl = this._resolveImageUrl(
-            stateObj.attributes.entity_picture_local ||
-              stateObj.attributes.entity_picture
-          );
+        if (picture && !this.overrideIcon) {
+          let imageUrl = this._resolveImageUrl(picture);
           if (domain === "camera") {
             imageUrl = cameraUrlWithWidthHeight(imageUrl, 80, 80);
           }
@@ -217,15 +223,17 @@ export class StateBadge extends LitElement {
   // Sign the image URL via the connection context so brand images
   // (/api/brands/...) get their access token. Without a way to sign, a brands
   // request would be rejected (and logged/blocked by core), so skip it until
-  // we can sign.
+  // we can sign. In dark mode, brand images (e.g. the integration icon of an
+  // update entity) use their dark-optimized variant.
   private _resolveImageUrl(url: string | undefined): string {
     if (!url) {
       return "";
     }
+    const themedUrl = this._darkMode ? darkBrandUrl(url) : url;
     if (this._connection) {
-      return this._connection.hassUrl(url);
+      return this._connection.hassUrl(themedUrl);
     }
-    return isBrandUrl(url) ? "" : url;
+    return isBrandUrl(themedUrl) ? "" : themedUrl;
   }
 
   protected getClass() {

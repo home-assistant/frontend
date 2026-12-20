@@ -1,9 +1,9 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchEntitySourcesWithCache } from "../../../src/data/entity/entity_sources";
 import type { HomeAssistant } from "../../../src/types";
 
-const states = { "light.kitchen": {} } as unknown as HassEntities;
+const states = { "light.kitchen": {} } as unknown as HassEntityStates;
 
 const mockCallWS = () =>
   vi.fn().mockResolvedValue({
@@ -47,7 +47,7 @@ describe("fetchEntitySourcesWithCache", () => {
     await fetchEntitySourcesWithCache(callWS, {
       ...states,
       "light.hall": {},
-    } as unknown as HassEntities);
+    } as unknown as HassEntityStates);
 
     expect(callWS).toHaveBeenCalledTimes(2);
   });

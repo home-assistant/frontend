@@ -3,13 +3,17 @@
  * devices-detail graph data transform. Do NOT update these snapshots to make
  * an optimization pass — see test/benchmarks/README.md.
  */
+import type { CallbackDataParams } from "echarts/types/dist/shared";
 import { assert, describe, expect, it } from "vitest";
 import type {
   DeviceConsumptionEnergyPreference,
   EnergyPreferences,
 } from "../../../../../src/data/energy";
 import type { EnergyDevicesDetailGraphCardConfig } from "../../../../../src/panels/lovelace/cards/types";
-import { generateEnergyDevicesDetailGraphData } from "../../../../../src/panels/lovelace/cards/energy/energy-devices-detail-graph-data";
+import {
+  generateEnergyDevicesDetailGraphData,
+  limitTooltipParams,
+} from "../../../../../src/panels/lovelace/cards/energy/energy-devices-detail-graph-data";
 import { createMockComputedStyle } from "../../../../fixtures/computed-style";
 import { digestResult } from "../../../../fixtures/digest";
 import { createMockHass } from "../../../../fixtures/hass";
@@ -369,5 +373,239 @@ describe("generateEnergyDevicesDetailGraphData", () => {
         (d) => typeof d.id === "string" && d.id.includes("untracked-negative")
       )
     );
+  });
+
+  it("shows only the gas devices, measured against the gas sources", () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = new Date("2025-09-01T00:00:00Z");
+    const day1 = start.getTime();
+    const day2 = day1 + dayMs;
+    const bucket = (ts: number, change: number) => ({
+      start: ts,
+      end: ts + dayMs,
+      change,
+    });
+    const prefs = {
+      ...generateEnergyPreferences({ grid: true, gas: true }),
+      device_consumption: buildPrefs(false).device_consumption,
+      device_consumption_gas: [
+        { stat_consumption: "sensor.stove", name: "Stove" },
+      ],
+    };
+    const energyData = {
+      ...generateEnergyData(1, { days: 1, prefs }),
+      start,
+      end: new Date(day2 + dayMs),
+      stats: {
+        // Electricity devices must not show up in the gas graph
+        "sensor.grid_consumption": [bucket(day1, 30), bucket(day2, 30)],
+        "sensor.gas_consumption": [bucket(day1, 10), bucket(day2, 12)],
+        "sensor.stove": [bucket(day1, 4), bucket(day2, 5)],
+      },
+    };
+    const result = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      resource: "gas",
+      energyData,
+    });
+    assert.equal(result.unit, energyData.gasUnit);
+    // Untracked is the gas sources minus the stove: (10 - 4) + (12 - 5)
+    assert.deepEqual(
+      result.legendData?.map((l) => [l.name, l.value]),
+      [
+        ["Stove", "9 m³"],
+        [
+          "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption",
+          "13 m³",
+        ],
+      ]
+    );
+  });
+
+  it("shows only the water devices, measured against the water sources", () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = new Date("2025-09-01T00:00:00Z");
+    const day1 = start.getTime();
+    const day2 = day1 + dayMs;
+    const bucket = (ts: number, change: number) => ({
+      start: ts,
+      end: ts + dayMs,
+      change,
+    });
+    const basePrefs = generateEnergyPreferences({ gas: true, water: true });
+    const prefs = {
+      ...basePrefs,
+      device_consumption: buildPrefs(false).device_consumption,
+      device_consumption_gas: [
+        { stat_consumption: "sensor.stove", name: "Stove" },
+      ],
+      device_consumption_water: [
+        { stat_consumption: "sensor.shower", name: "Shower" },
+      ],
+    };
+    const waterSource = prefs.energy_sources.find((s) => s.type === "water");
+    assert.exists(waterSource);
+    const waterStatId = (waterSource as { stat_energy_from: string })
+      .stat_energy_from;
+    const energyData = {
+      ...generateEnergyData(1, { days: 1, prefs }),
+      start,
+      end: new Date(day2 + dayMs),
+      waterUnit: "L",
+      gasUnit: "m³",
+      stats: {
+        "sensor.gas_consumption": [bucket(day1, 100), bucket(day2, 100)],
+        "sensor.stove": [bucket(day1, 40), bucket(day2, 50)],
+        [waterStatId]: [bucket(day1, 10), bucket(day2, 12)],
+        "sensor.shower": [bucket(day1, 4), bucket(day2, 5)],
+      },
+    };
+    const result = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      resource: "water",
+      energyData,
+    });
+    assert.equal(result.unit, "L");
+    // Untracked is the water sources minus the shower: (10 - 4) + (12 - 5)
+    assert.deepEqual(
+      result.legendData?.map((l) => [l.name, l.value]),
+      [
+        ["Shower", "9\u00a0L"],
+        [
+          "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption",
+          "13\u00a0L",
+        ],
+      ]
+    );
+  });
+
+  it("shows only the heat devices in kWh, measured against the heat sources", () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = new Date("2025-09-01T00:00:00Z");
+    const day1 = start.getTime();
+    const day2 = day1 + dayMs;
+    const bucket = (ts: number, change: number) => ({
+      start: ts,
+      end: ts + dayMs,
+      change,
+    });
+    const prefs = {
+      ...generateEnergyPreferences({ gas: true, heat: true }),
+      device_consumption: buildPrefs(false).device_consumption,
+      device_consumption_gas: [
+        { stat_consumption: "sensor.stove", name: "Stove" },
+      ],
+      device_consumption_heat: [
+        { stat_consumption: "sensor.radiator", name: "Radiator" },
+      ],
+    };
+    const energyData = {
+      ...generateEnergyData(1, { days: 1, prefs }),
+      start,
+      end: new Date(day2 + dayMs),
+      gasUnit: "m³",
+      stats: {
+        "sensor.gas_consumption": [bucket(day1, 100), bucket(day2, 100)],
+        "sensor.stove": [bucket(day1, 40), bucket(day2, 50)],
+        "sensor.heat_consumption": [bucket(day1, 10), bucket(day2, 12)],
+        "sensor.radiator": [bucket(day1, 4), bucket(day2, 5)],
+      },
+    };
+    const result = generateEnergyDevicesDetailGraphData({
+      ...baseParams,
+      resource: "heat",
+      energyData,
+    });
+    assert.equal(result.unit, "kWh");
+    // Untracked is the heat sources minus the radiator: (10 - 4) + (12 - 5)
+    assert.deepEqual(
+      result.legendData?.map((l) => [l.name, l.value]),
+      [
+        ["Radiator", "9\u00a0kWh"],
+        [
+          "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption",
+          "13\u00a0kWh",
+        ],
+      ]
+    );
+  });
+});
+
+describe("limitTooltipParams", () => {
+  const param = (seriesId: string, value: number) =>
+    ({
+      seriesId,
+      seriesName: seriesId,
+      color: "#000",
+      value: [1000, value, 900],
+    }) as CallbackDataParams;
+  const otherName = (count: number) => `${count} others`;
+  const devices = (count: number, prefix = "") =>
+    Array.from({ length: count }, (_, i) =>
+      param(`${prefix}sensor.device_${i}-${i}`, i + 1)
+    );
+  const summary = (params: CallbackDataParams[]) =>
+    params.map((p) => [p.seriesName, (p.value as number[])[1]]);
+
+  it("sorts devices largest first without folding up to one extra row", () => {
+    const result = limitTooltipParams(devices(4), 3, otherName);
+    expect(result.map((p) => p.seriesId)).toEqual([
+      "sensor.device_3-3",
+      "sensor.device_2-2",
+      "sensor.device_1-1",
+      "sensor.device_0-0",
+    ]);
+  });
+
+  it("folds the smallest devices and keeps untracked and zero rows", () => {
+    const params = [
+      param("untracked-1", 0.5),
+      param("untracked-negative-1", -0.2),
+      param("sensor.off-99", 0),
+      ...devices(6),
+    ];
+    const result = limitTooltipParams(params, 3, otherName);
+    expect(summary(result)).toEqual([
+      ["sensor.device_5-5", 6],
+      ["sensor.device_4-4", 5],
+      ["sensor.device_3-3", 4],
+      ["3 others", 6],
+      ["untracked-1", 0.5],
+      ["untracked-negative-1", -0.2],
+      ["sensor.off-99", 0],
+    ]);
+    expect(result[3]).toMatchObject({
+      seriesId: "other-devices",
+      color: "transparent",
+      value: [1000, 6, 900],
+    });
+  });
+
+  it("does not fold devices the formatter hides as 0", () => {
+    const params = [
+      ...Array.from({ length: 10 }, (_, i) =>
+        param(`sensor.a_${i}-${i}`, 0.00049)
+      ),
+      param("sensor.b_0-0", 0.0004),
+      param("sensor.b_1-1", 0.0004),
+      ...devices(2),
+    ];
+    const result = limitTooltipParams(params, 2, otherName);
+    expect(result.map((p) => p.seriesId)).not.toContain("other-devices");
+  });
+
+  it("limits the compare period on its own", () => {
+    const result = limitTooltipParams(
+      [...devices(2), ...devices(5, "compare-")],
+      2,
+      otherName
+    );
+    expect(result.map((p) => p.seriesId)).toEqual([
+      "sensor.device_1-1",
+      "sensor.device_0-0",
+      "compare-sensor.device_4-4",
+      "compare-sensor.device_3-3",
+      "compare-other-devices",
+    ]);
   });
 });

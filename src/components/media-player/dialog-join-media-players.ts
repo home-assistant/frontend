@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiClose } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -11,7 +11,6 @@ import {
   consumeLocalize,
   preserveUnchangedEntityStatesRecord,
 } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -36,10 +35,11 @@ import type { JoinMediaPlayersDialogParams } from "./show-join-media-players-dia
 @customElement("dialog-join-media-players")
 class DialogJoinMediaPlayers extends LitElement {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: DialogJoinMediaPlayers, states) {
-      const mediaPlayers: HassEntities = {};
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogJoinMediaPlayers, states) {
+      const mediaPlayers: HassEntityStates = {};
       Object.entries(states ?? {}).forEach(([entityId, stateObj]) => {
         if (computeDomain(entityId) === "media_player") {
           mediaPlayers[entityId] = stateObj;
@@ -48,7 +48,7 @@ class DialogJoinMediaPlayers extends LitElement {
       return preserveUnchangedEntityStatesRecord(this._states, mediaPlayers);
     },
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
@@ -121,7 +121,12 @@ class DialogJoinMediaPlayers extends LitElement {
 
     const entityId = this._entityId;
     return html`
-      <ha-dialog .open=${this._open} flexcontent @closed=${this._dialogClosed}>
+      <ha-dialog
+        .open=${this._open}
+        .accessibleLabel=${this._localize("ui.card.media_player.media_players")}
+        flexcontent
+        @closed=${this._dialogClosed}
+      >
         <ha-dialog-header show-border slot="header">
           <ha-icon-button
             .label=${this._localize("ui.common.close")}
@@ -196,7 +201,7 @@ class DialogJoinMediaPlayers extends LitElement {
     (
       entityId: string,
       entities: ContextType<typeof entitiesContext>,
-      states: HassEntities
+      states: HassEntityStates
     ): string[] => {
       const currentPlatform = entities?.[entityId]?.platform;
 

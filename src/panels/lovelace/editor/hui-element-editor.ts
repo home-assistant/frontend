@@ -2,15 +2,22 @@ import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { property, query, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { handleStructError } from "../../../common/structs/handle-errors";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { deepEqual } from "../../../common/util/deep-equal";
+import "../../../components/animation/ha-fade-in";
 import "../../../components/ha-alert";
-import "../../../components/ha-spinner";
+import "../../../components/skeleton/ha-skeleton";
+import "../../../components/skeleton/ha-skeleton-text";
+import { skeletonOr } from "../../../components/skeleton/skeleton-arrival";
 import "../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import type { LovelaceConfig } from "../../../data/lovelace/config/types";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import type {
   LovelaceConfigForm,
@@ -59,9 +66,21 @@ export abstract class HuiElementEditor<
   @property({ type: Boolean, attribute: "in-dialog" })
   public inDialog = false;
 
+  @state() @consumeLocalize() protected _localize!: LocalizeFunc;
+
   @state() private _config?: T;
 
   @state() protected _configElement?: LovelaceGenericElementEditor;
+
+  // Editors of custom elements expect a new `hass` on every state change.
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => {
+      if (this._configElement) {
+        this._configElement.hass = hass;
+      }
+    },
+  });
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 
@@ -230,6 +249,31 @@ export abstract class HuiElementEditor<
     };
   }
 
+  private _renderLoading() {
+    return html`
+      <ha-fade-in .duration=${300} easing="ease-in">
+        <div
+          class="loading"
+          role="progressbar"
+          aria-label=${this._localize("ui.common.loading")}
+        >
+          <div class="loading-field">
+            <ha-skeleton-text></ha-skeleton-text>
+            <ha-skeleton class="input"></ha-skeleton>
+          </div>
+          <div class="loading-field">
+            <ha-skeleton-text></ha-skeleton-text>
+            <div class="boxes">
+              <ha-skeleton class="box"></ha-skeleton>
+              <ha-skeleton class="box"></ha-skeleton>
+              <ha-skeleton class="box"></ha-skeleton>
+            </div>
+          </div>
+        </div>
+      </ha-fade-in>
+    `;
+  }
+
   protected render(): TemplateResult {
     return html`
       <div class="wrapper">
@@ -240,17 +284,13 @@ export abstract class HuiElementEditor<
                   class="gui-editor"
                   @edit-sub-element=${this._editSubElement}
                 >
-                  ${
-                    this._loading
-                      ? html`
-                          <ha-spinner class="center margin-bot"></ha-spinner>
-                        `
-                      : cache(
-                          this._subElementEditorConfig
-                            ? this._renderSubElement()
-                            : this.renderConfigElement()
-                        )
-                  }
+                  ${skeletonOr(this._loading, this._renderLoading(), () =>
+                    cache(
+                      this._subElementEditorConfig
+                        ? this._renderSubElement()
+                        : this.renderConfigElement()
+                    )
+                  )}
                 </div>
               `
             : html`
@@ -270,15 +310,15 @@ export abstract class HuiElementEditor<
             ? html`
                 <ha-alert
                   alert-type="info"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.errors.config.visual_editor_not_supported"
                   )}
                 >
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.errors.config.visual_editor_not_supported_reason_type"
                   )}
                   <br />
-                  ${this.hass.localize("ui.errors.config.edit_in_yaml_supported")}
+                  ${this._localize("ui.errors.config.edit_in_yaml_supported")}
                 </ha-alert>
               `
             : nothing
@@ -288,7 +328,7 @@ export abstract class HuiElementEditor<
             ? html`
                 <ha-alert
                   alert-type="error"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.errors.config.configuration_error"
                   )}
                 >
@@ -304,14 +344,14 @@ export abstract class HuiElementEditor<
             ? html`
                 <ha-alert
                   alert-type="warning"
-                  .title=${this.hass.localize(
+                  .title=${this._localize(
                     "ui.errors.config.visual_editor_not_supported"
                   )}
                 >
                   <ul>
                     ${this._warnings!.map((warning) => html`<li>${warning}</li>`)}
                   </ul>
-                  ${this.hass.localize("ui.errors.config.edit_in_yaml_supported")}
+                  ${this._localize("ui.errors.config.edit_in_yaml_supported")}
                 </ha-alert>
               `
             : nothing
@@ -324,7 +364,7 @@ export abstract class HuiElementEditor<
     super.updated(changedProperties);
 
     if (this._configElement && changedProperties.has("hass")) {
-      this._configElement.hass = this.hass;
+      this._configElement.hass = this._legacyHassStates.apply(this.hass);
     }
     if (
       this._configElement &&
@@ -363,12 +403,17 @@ export abstract class HuiElementEditor<
   }
 
   protected async unloadConfigElement(): Promise<void> {
+    this._legacyHassStates.setActive(false);
     this._configElement = undefined;
     this._guiSupported = undefined;
   }
 
   protected async loadConfigElement(): Promise<void> {
-    if (this._configElement) return;
+    if (this._configElement) {
+      return;
+    }
+
+    this._loading = true;
 
     let configElement = await this.getConfigElement();
 
@@ -392,7 +437,10 @@ export abstract class HuiElementEditor<
     }
 
     if (configElement) {
-      configElement.hass = this.hass;
+      this._legacyHassStates.setActive(
+        hasCustomType([this.value as { type?: string } | undefined])
+      );
+      configElement.hass = this._legacyHassStates.apply(this.hass);
       if ("lovelace" in configElement) {
         configElement.lovelace = this.lovelace;
       }
@@ -424,7 +472,7 @@ export abstract class HuiElementEditor<
         try {
           this._configElement.setConfig(this.value);
         } catch (err: any) {
-          const msgs = handleStructError(this.hass.localize, err);
+          const msgs = handleStructError(this._localize, err);
           throw new GUISupportError(
             "Config is not supported",
             msgs.warnings,
@@ -447,7 +495,9 @@ export abstract class HuiElementEditor<
       }
       this.GUImode = false;
     } finally {
-      this._loading = false;
+      if (loadNum === this._loadCount) {
+        this._loading = false;
+      }
     }
   }
 
@@ -469,9 +519,33 @@ export abstract class HuiElementEditor<
     ha-code-editor {
       --code-mirror-max-height: calc(100vh - 245px);
     }
-    ha-spinner {
-      display: block;
-      margin: auto;
+    .loading {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ha-space-6);
+    }
+    .loading-field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ha-space-2);
+    }
+    .loading ha-skeleton-text {
+      --ha-skeleton-text-width: 120px;
+    }
+    .loading .input {
+      height: 56px;
+    }
+    .loading .boxes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--ha-space-3);
+    }
+    .loading .box {
+      height: 96px;
+      --ha-skeleton-border-radius: var(
+        --ha-card-border-radius,
+        var(--ha-border-radius-lg)
+      );
     }
   ` as CSSResultGroup;
 }

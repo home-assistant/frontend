@@ -9,12 +9,12 @@ import {
   mdiRadar,
   mdiVolumeHigh,
 } from "@mdi/js";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
-import { atLeastVersion } from "../../../common/config/version";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
@@ -24,6 +24,7 @@ import type {
 } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import { stringCompare } from "../../../common/string/compare";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { currentPath } from "../../../common/url/current-path";
 import { deepEqual } from "../../../common/util/deep-equal";
 import {
@@ -39,6 +40,7 @@ import "../../../components/ha-app-icon";
 import "../../../components/ha-button";
 import "../../../components/ha-combo-box-item";
 import "../../../components/ha-filter-integrations";
+import type { IntegrationFilterCount } from "../../../components/ha-filter-integrations";
 import "../../../components/ha-filter-pane";
 import "../../../components/ha-filter-pane-chip";
 import "../../../components/ha-generic-picker";
@@ -46,23 +48,38 @@ import type { HaGenericPicker } from "../../../components/ha-generic-picker";
 import type { PickerComboBoxItem } from "../../../components/ha-picker-combo-box";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
-import { manifestsContext } from "../../../data/context";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  manifestsContext,
+} from "../../../data/context";
 import type { DataTableFiltersValue } from "../../../data/data_table_filters";
 import type { LogProvider } from "../../../data/error_log";
 import {
   fetchHassioAddonsInfo,
   type HassioAddonInfo,
 } from "../../../data/hassio/addon";
+import type { LoggedError, SystemLogLevel } from "../../../data/system_log";
+import type { FrontendLocaleData } from "../../../data/translation";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { mdiHomeAssistant } from "../../../resources/home-assistant-logo-svg";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route, ValueChangedEvent } from "../../../types";
+import type {
+  HomeAssistantInternationalization,
+  Route,
+  ValueChangedEvent,
+} from "../../../types";
 import "./error-log-card";
+import "./ha-filter-log-levels";
 import "./system-log-card";
 import type { SystemLogCard } from "./system-log-card";
+import { filterSystemLogItems, LOG_LEVELS } from "./util";
 
 const NO_INTEGRATIONS: string[] = [];
+
+const NO_LEVELS: SystemLogLevel[] = [];
 
 const logProviders: LogProvider[] = [
   {
@@ -98,8 +115,6 @@ interface LogProviderPickerItem extends PickerComboBoxItem {
 
 @customElement("ha-config-logs")
 export class HaConfigLogs extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
@@ -122,7 +137,13 @@ export class HaConfigLogs extends LitElement {
 
   @state() private _showFilters = false;
 
-  @state() private _integrationsExpanded = true;
+  @state() private _levels: SystemLogLevel[] = [];
+
+  // Only one filter is expanded at a time, so that it can use the height
+  // that is left in the pane.
+  @state() private _expandedFilter?: string = "ha-filter-integrations";
+
+  @state() private _logItems?: LoggedError[];
 
   // What the user picked, shown again when the page is opened without params,
   // like from the sidebar. What a link shows isn't stored.
@@ -142,12 +163,35 @@ export class HaConfigLogs extends LitElement {
   })
   private _storedIntegrations: string[] = [];
 
+  @storage({
+    storage: "sessionStorage",
+    key: "logs-levels",
+    state: false,
+    subscribe: false,
+  })
+  private _storedLevels: SystemLogLevel[] = [];
+
   @storage({ key: "logs-raw", state: false, subscribe: false })
   private _storedRaw = false;
 
   @state()
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: ContextType<typeof manifestsContext>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   // The add-on providers are only known after loading them, until then the
   // provider a link asks for is kept in the URL
@@ -195,8 +239,10 @@ export class HaConfigLogs extends LitElement {
   protected render(): TemplateResult {
     const core = this._selectedLogProvider === DEFAULT_LOG_PROVIDER;
     const integrations = core ? this._integrations : NO_INTEGRATIONS;
+    const levels = core && !this._detail ? this._levels : NO_LEVELS;
+    const filterCount = integrations.length + levels.length;
     const filtersShown = core && this._showFilters;
-    const filtersLabel = this.hass.localize(
+    const filtersLabel = this._i18n.localize(
       "ui.components.subpage-data-table.filters"
     );
 
@@ -204,13 +250,12 @@ export class HaConfigLogs extends LitElement {
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.logs.caption")}
+        .header=${this._i18n.localize("ui.panel.config.logs.caption")}
         back-path="/config/system"
       >
         ${
-          isComponentLoaded(this.hass.config, "hassio") && this._logProviders
+          isComponentLoaded(this._hassConfig, "hassio") && this._logProviders
             ? html`
                 <ha-generic-picker
                   id="provider-picker"
@@ -245,17 +290,62 @@ export class HaConfigLogs extends LitElement {
             filtersShown
               ? html`<ha-filter-pane
                   .narrow=${this.narrow}
-                  .count=${this._integrations.length}
+                  .count=${filterCount}
                   @close-filter-pane=${this._closeFilters}
-                  @clear-filter=${this._clearIntegrations}
+                  @clear-filter=${this._clearFilters}
                 >
                   <ha-filter-integrations
                     .narrow=${this.narrow}
                     .value=${this._integrations}
-                    .expanded=${this._integrationsExpanded}
+                    .expanded=${
+                      this._expandedFilter === "ha-filter-integrations"
+                    }
+                    .counts=${
+                      this._detail
+                        ? undefined
+                        : this._getIntegrationCounts(
+                            this._getIntegrationCountItems(
+                              this._logItems,
+                              this._filter,
+                              undefined,
+                              levels,
+                              this._i18n.localize,
+                              this._i18n.locale,
+                              this._hassConfig
+                            ),
+                            this._manifests,
+                            this._i18n.localize
+                          )
+                    }
                     @data-table-filter-changed=${this._integrationsChanged}
-                    @expanded-changed=${this._integrationsExpandedChanged}
+                    @expanded-changed=${this._filterExpanded}
                   ></ha-filter-integrations>
+                  ${
+                    this._detail
+                      ? nothing
+                      : html`<ha-filter-log-levels
+                          .value=${this._levels}
+                          .expanded=${
+                            this._expandedFilter === "ha-filter-log-levels"
+                          }
+                          .counts=${this._getLevelCounts(
+                            this._getLevelCountItems(
+                              this._logItems,
+                              this._filter,
+                              this._getIntegrationLoggers(
+                                integrations,
+                                this._manifests
+                              ),
+                              undefined,
+                              this._i18n.localize,
+                              this._i18n.locale,
+                              this._hassConfig
+                            )
+                          )}
+                          @data-table-filter-changed=${this._levelsChanged}
+                          @expanded-changed=${this._filterExpanded}
+                        ></ha-filter-log-levels>`
+                  }
                 </ha-filter-pane>`
               : nothing
           }
@@ -266,8 +356,8 @@ export class HaConfigLogs extends LitElement {
                   ? html`<ha-filter-pane-chip
                       .label=${filtersLabel}
                       .path=${mdiFilterVariant}
-                      .count=${this._integrations.length}
-                      .active=${this._integrations.length > 0}
+                      .count=${filterCount}
+                      .active=${filterCount > 0}
                       @click=${this._toggleFilters}
                     ></ha-filter-pane-chip>`
                   : nothing
@@ -277,7 +367,7 @@ export class HaConfigLogs extends LitElement {
                 @input=${this._filterChanged}
                 @blur=${this._flushUrl}
                 .value=${this._filter}
-                .placeholder=${this.hass.localize("ui.panel.config.logs.search")}
+                .placeholder=${this._i18n.localize("ui.panel.config.logs.search")}
               ></ha-input-search>
             </div>
             <div class="content">
@@ -285,7 +375,6 @@ export class HaConfigLogs extends LitElement {
                 core && !this._detail
                   ? html`
                       <system-log-card
-                        .hass=${this.hass}
                         .header=${
                           this._logProviders.find(
                             (p) => p.key === this._selectedLogProvider
@@ -297,7 +386,9 @@ export class HaConfigLogs extends LitElement {
                           integrations,
                           this._manifests
                         )}
+                        .levels=${levels}
                         @switch-log-view=${this._showDetail}
+                        @system-log-items-changed=${this._logItemsChanged}
                       ></system-log-card>
                     `
                   : html`<error-log-card
@@ -342,8 +433,10 @@ export class HaConfigLogs extends LitElement {
     this._selectedLogProvider = provider;
     this._filter = "";
     this._integrations = [];
+    this._levels = [];
     this._storedSearch = "";
     this._storedIntegrations = [];
+    this._storedLevels = [];
     // Keep the search typed so far on the entry Back returns to
     this._queryParams.flush();
     // Picking another provider is a navigation of its own, so Back returns
@@ -353,6 +446,7 @@ export class HaConfigLogs extends LitElement {
         provider,
         search: "",
         integrations: [],
+        levels: [],
         raw: this._detail,
       }),
       logsQueryParamConfig
@@ -390,19 +484,55 @@ export class HaConfigLogs extends LitElement {
     this._writeUrl();
   }
 
-  private _clearIntegrations() {
+  private _clearFilters() {
+    const core = this._currentProvider() === DEFAULT_LOG_PROVIDER;
+
     this._integrations = [];
 
-    if (this._currentProvider() === DEFAULT_LOG_PROVIDER) {
+    if (core) {
       this._storedIntegrations = [];
+    }
+
+    // Levels don't apply to the raw log, so they're kept for the errors view
+    if (!this._detail) {
+      this._levels = [];
+
+      if (core) {
+        this._storedLevels = [];
+      }
     }
     this._writeUrl();
   }
 
-  private _integrationsExpandedChanged(
-    ev: HASSDomEvent<{ expanded: boolean }>
+  private _filterExpanded(
+    ev: HASSDomEvent<HASSDomEvents["expanded-changed"]> &
+      HASSDomTargetEvent<HTMLElement>
   ) {
-    this._integrationsExpanded = ev.detail.expanded;
+    if (ev.detail.expanded) {
+      this._expandedFilter = ev.target.localName;
+    } else if (this._expandedFilter === ev.target.localName) {
+      this._expandedFilter = undefined;
+    }
+  }
+
+  private _levelsChanged(ev: HASSDomEvent<{ value: DataTableFiltersValue }>) {
+    ev.stopPropagation();
+
+    const value = ev.detail.value;
+
+    const levels = Array.isArray(value)
+      ? LOG_LEVELS.map((item) => item.level).filter((level) =>
+          value.includes(level)
+        )
+      : [];
+
+    this._levels = levels;
+
+    if (this._currentProvider() === DEFAULT_LOG_PROVIDER) {
+      this._storedLevels = levels;
+    }
+
+    this._writeUrl();
   }
 
   // Until the apps are loaded, the provider is the one the URL asks for
@@ -422,6 +552,7 @@ export class HaConfigLogs extends LitElement {
       provider: this._currentProvider(),
       search: this._filter,
       integrations: this._integrations,
+      levels: this._levels,
       raw: this._detail,
     };
   }
@@ -451,7 +582,7 @@ export class HaConfigLogs extends LitElement {
   }
 
   private async _init() {
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (isComponentLoaded(this._hassConfig, "hassio")) {
       await this._getInstalledAddons();
     }
     // Keep a search typed while the apps were loading
@@ -478,6 +609,7 @@ export class HaConfigLogs extends LitElement {
               ...DEFAULT_LOGS_STATE,
               search: this._storedSearch,
               integrations: this._storedIntegrations,
+              levels: this._storedLevels,
               raw: this._storedRaw,
             }
           : DEFAULT_LOGS_STATE
@@ -489,17 +621,21 @@ export class HaConfigLogs extends LitElement {
       if (this._providersLoaded) {
         const found =
           link.provider === DEFAULT_LOG_PROVIDER ||
-          (isComponentLoaded(this.hass.config, "hassio") &&
+          (isComponentLoaded(this._hassConfig, "hassio") &&
             this._logProviders.some((p) => p.key === link.provider));
         missingProvider = found ? undefined : link.provider;
         this._selectedLogProvider = found
           ? link.provider
           : DEFAULT_LOG_PROVIDER;
       }
-      const loaded = this._getLoadedIntegrations(this.hass.config.components);
+      const loaded = this._getLoadedIntegrations(this._hassConfig.components);
       this._filter = link.search;
       if (link.provider === DEFAULT_LOG_PROVIDER) {
         this._detail = link.raw;
+      }
+
+      if (!deepEqual(link.levels, this._levels)) {
+        this._levels = link.levels;
       }
       const integrations = link.integrations.filter((domain) =>
         loaded.includes(domain)
@@ -515,9 +651,9 @@ export class HaConfigLogs extends LitElement {
     if (missingProvider) {
       showAlertDialog(this, {
         title:
-          this.hass.localize("ui.panel.config.logs.provider_not_found") ||
+          this._i18n.localize("ui.panel.config.logs.provider_not_found") ||
           "Log provider not found",
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.logs.provider_not_available",
           { provider: missingProvider }
         ),
@@ -527,7 +663,7 @@ export class HaConfigLogs extends LitElement {
 
   private async _getInstalledAddons() {
     try {
-      const addonsInfo = await fetchHassioAddonsInfo(this.hass);
+      const addonsInfo = await fetchHassioAddonsInfo(this._api.callWS);
       const sortedAddons = addonsInfo.addons
         .filter((addon) => addon.version)
         .map((addon) => ({
@@ -536,7 +672,7 @@ export class HaConfigLogs extends LitElement {
           addon,
         }))
         .sort((a, b) =>
-          stringCompare(a.name, b.name, this.hass.locale.language)
+          stringCompare(a.name, b.name, this._i18n.locale.language)
         );
 
       this._logProviders = [...this._logProviders, ...sortedAddons];
@@ -565,15 +701,134 @@ export class HaConfigLogs extends LitElement {
         : undefined
   );
 
+  // Each filter counts the entries the other filters and the search leave
+  private _filterLogItems = (
+    items: LoggedError[] | undefined,
+    search: string,
+    loggers: string[] | undefined,
+    levels: SystemLogLevel[] | undefined,
+    localize: LocalizeFunc,
+    locale: FrontendLocaleData,
+    config: HassConfig
+  ) =>
+    items &&
+    filterSystemLogItems(
+      items,
+      { search, loggers, levels },
+      localize,
+      locale,
+      config
+    );
+
+  private _getLevelCountItems = memoizeOne(this._filterLogItems);
+
+  private _getIntegrationCountItems = memoizeOne(this._filterLogItems);
+
+  private _getLevelCounts = memoizeOne(
+    (
+      items: LoggedError[] | undefined
+    ): Partial<Record<SystemLogLevel, number>> | undefined => {
+      if (!items) {
+        return undefined;
+      }
+
+      const counts: Partial<Record<SystemLogLevel, number>> = {};
+
+      for (const item of items) {
+        counts[item.level] = (counts[item.level] ?? 0) + 1;
+      }
+
+      return counts;
+    }
+  );
+
+  // Matches entries to integrations by logger name, the same way
+  // `_getIntegrationLoggers` filters them
+  private _getIntegrationCounts = memoizeOne(
+    (
+      items: LoggedError[] | undefined,
+      manifests: ContextType<typeof manifestsContext> | undefined,
+      localize: LocalizeFunc
+    ): Record<string, IntegrationFilterCount[]> | undefined => {
+      if (!items?.length || !manifests) {
+        return undefined;
+      }
+
+      const loggerDomains = new Map<string, string[]>();
+
+      for (const { domain, loggers } of Object.values(manifests)) {
+        for (const logger of [
+          `homeassistant.components.${domain}`,
+          `custom_components.${domain}`,
+          ...(loggers ?? []),
+        ]) {
+          loggerDomains.set(logger, [
+            ...(loggerDomains.get(logger) ?? []),
+            domain,
+          ]);
+        }
+      }
+
+      const levelCounts: Record<
+        string,
+        Partial<Record<SystemLogLevel, number>>
+      > = {};
+
+      for (const item of items) {
+        const parts = item.name.split(".");
+
+        const domains = new Set(
+          parts.flatMap(
+            (_part, index) =>
+              loggerDomains.get(parts.slice(0, index + 1).join(".")) ?? []
+          )
+        );
+
+        for (const domain of domains) {
+          const counts = (levelCounts[domain] ??= {});
+
+          counts[item.level] = (counts[item.level] ?? 0) + 1;
+        }
+      }
+
+      return Object.fromEntries(
+        Object.entries(levelCounts).map(([domain, counts]) => [
+          domain,
+          LOG_LEVELS.flatMap(({ level, path, color }) => {
+            const count = counts[level];
+
+            return count
+              ? [
+                  {
+                    key: level,
+                    path,
+                    color,
+                    count,
+                    label: localize(
+                      `ui.panel.config.logs.level_count.${level}`,
+                      { count }
+                    ),
+                  },
+                ]
+              : [];
+          }),
+        ])
+      );
+    }
+  );
+
+  private _logItemsChanged(
+    ev: HASSDomEvent<HASSDomEvents["system-log-items-changed"]>
+  ) {
+    this._logItems = ev.detail.items;
+  }
+
   private _getLogProviderItems = (): LogProviderPickerItem[] =>
     this._logProviders.map((provider) => ({
       id: provider.key,
       primary: provider.name,
       addon: provider.addon,
-      hasAppIcon: provider.addon
-        ? atLeastVersion(this.hass.config.version, 0, 105) &&
-          provider.addon.icon
-        : undefined,
+      hasAppIcon: provider.addon ? provider.addon.icon : undefined,
       icon_path: provider.addon
         ? mdiPuzzle
         : this._getProviderIconPath(provider.key),
@@ -617,10 +872,7 @@ export class HaConfigLogs extends LitElement {
         id: provider.key,
         primary: provider.name,
         addon: provider.addon,
-        hasAppIcon: provider.addon
-          ? atLeastVersion(this.hass.config.version, 0, 105) &&
-            provider.addon.icon
-          : undefined,
+        hasAppIcon: provider.addon ? provider.addon.icon : undefined,
         icon_path: provider.addon
           ? mdiPuzzle
           : this._getProviderIconPath(provider.key),

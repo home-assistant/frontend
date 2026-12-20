@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { subscribeOneCollection } from "../common/util/subscribe-one";
 import { caseInsensitiveStringCompare } from "../common/string/compare";
@@ -35,7 +34,6 @@ import type {
   HomeAssistantConnection,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
-  HomeAssistantUI,
   Panels,
   ValueChangedEvent,
 } from "../types";
@@ -92,9 +90,10 @@ export class HaNavigationPicker extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Panels | undefined>({
-    transformer: (ui) => ui?.panels ?? undefined,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.panels ?? undefined,
   })
   private _panels?: Panels;
 
@@ -178,7 +177,8 @@ export class HaNavigationPicker extends LitElement {
         allow-custom-value
         .placeholder=${this.label}
         .helper=${this.helper}
-        .disabled=${this._loading || this.disabled}
+        .disabled=${this.disabled}
+        .loading=${this._loading}
         .required=${this.required}
         .getItems=${this._getItems}
         .valueRenderer=${this._valueRenderer}

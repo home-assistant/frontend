@@ -1,11 +1,13 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import {
   DOMAIN_ATTRIBUTES_FORMATERS,
   DOMAIN_ATTRIBUTES_UNITS,
   TEMPERATURE_ATTRIBUTES,
 } from "../../data/entity/entity_attributes";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
+import { computeGroupMemberEntries } from "../../data/group";
 import type { FrontendLocaleData } from "../../data/translation";
+import { TimeZone } from "../../data/translation";
 import type { WeatherEntity } from "../../data/weather";
 import { getWeatherUnit } from "../../data/weather";
 import type { HomeAssistant, ValuePart } from "../../types";
@@ -23,7 +25,7 @@ import { computeStateDomain } from "./compute_state_domain";
 
 export const computeAttributeValueDisplay = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   locale: FrontendLocaleData,
   config: HassConfig,
   entities: HomeAssistant["entities"],
@@ -45,7 +47,7 @@ export const computeAttributeValueDisplay = (
 
 export const computeAttributeValueToParts = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   locale: FrontendLocaleData,
   config: HassConfig,
   entities: HomeAssistant["entities"],
@@ -115,6 +117,24 @@ export const computeAttributeValueToParts = (
         }
       }
 
+      // Date only, which is timezone agnostic, so parse and format it as
+      // local time to keep the same calendar day
+      if (isDate(attributeValue)) {
+        const date = new Date(`${attributeValue}T00:00`);
+        if (checkValidDate(date)) {
+          return [
+            {
+              type: "value",
+              value: formatDate(
+                date,
+                { ...locale, time_zone: TimeZone.local },
+                config
+              ),
+            },
+          ];
+        }
+      }
+
       // Value was not a timestamp, so only do date formatting
       const date = new Date(attributeValue);
       if (checkValidDate(date)) {
@@ -163,6 +183,13 @@ export const computeAttributeValueToParts = (
       localize(
         `component.${registryEntry.platform}.entity.${domain}.${translationKey}.state_attributes.${attribute}.state.${attributeValue}`
       )) ||
+    computeMemberAttributeValueDisplay(
+      localize,
+      stateObj,
+      entities,
+      attribute,
+      attributeValue
+    ) ||
     (deviceClass &&
       localize(
         `component.${domain}.entity_component.${deviceClass}.state_attributes.${attribute}.state.${attributeValue}`
@@ -174,9 +201,30 @@ export const computeAttributeValueToParts = (
   return [{ type: "value", value: formattedValue }];
 };
 
+// A group has no translations for the values of its members, for example the
+// effects of a light group, so use the translation of a member.
+const computeMemberAttributeValueDisplay = (
+  localize: LocalizeFunc,
+  stateObj: HassEntityState,
+  entities: HomeAssistant["entities"],
+  attribute: string,
+  attributeValue: string
+): string | undefined => {
+  const domain = computeStateDomain(stateObj);
+  for (const member of computeGroupMemberEntries(stateObj, entities)) {
+    const translation = localize(
+      `component.${member.platform}.entity.${domain}.${member.translation_key}.state_attributes.${attribute}.state.${attributeValue}`
+    );
+    if (translation) {
+      return translation;
+    }
+  }
+  return undefined;
+};
+
 export const computeAttributeNameDisplay = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   entities: HomeAssistant["entities"],
   attribute: string
 ): string => {

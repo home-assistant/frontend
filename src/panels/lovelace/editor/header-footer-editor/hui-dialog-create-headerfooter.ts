@@ -1,7 +1,9 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
@@ -18,7 +20,9 @@ export class HuiCreateDialogHeaderFooter
   extends LitElement
   implements HassDialog<CreateHeaderFooterDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: CreateHeaderFooterDialogParams;
 
@@ -49,10 +53,10 @@ export class HuiCreateDialogHeaderFooter
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass!.localize(
+        header-title=${this._localize(
           `ui.panel.lovelace.editor.header-footer.choose_header_footer`,
           {
-            type: this.hass!.localize(
+            type: this._localize(
               `ui.panel.lovelace.editor.header-footer.${this._params.type}`
             ),
           }
@@ -75,7 +79,7 @@ export class HuiCreateDialogHeaderFooter
               >
                 <ha-svg-icon .path=${headerFooter.icon}></ha-svg-icon>
                 <div .id=${"card-name-" + index} role="none presentation">
-                  ${this.hass!.localize(
+                  ${this._localize(
                     `ui.panel.lovelace.editor.header-footer.types.${headerFooter.type}.name`
                   )}
                 </div>
@@ -89,7 +93,7 @@ export class HuiCreateDialogHeaderFooter
             appearance="plain"
             @click=${this._cancel}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

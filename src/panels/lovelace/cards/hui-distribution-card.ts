@@ -1,5 +1,5 @@
 import { mdiChartBox, mdiChevronDown, mdiChevronUp } from "@mdi/js";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import {
   css,
   html,
@@ -18,7 +18,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { getGraphColorByIndex } from "../../../common/color/colors";
 import { computeCssColor } from "../../../common/color/compute-color";
@@ -37,12 +36,7 @@ import {
   uiContext,
 } from "../../../data/context";
 import type { Themes } from "../../../data/ws-themes";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import { processConfigEntities } from "../common/process-config-entities";
 import { findEntities } from "../common/find-entities";
@@ -85,7 +79,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
     const maxEntities = 3;
 
     // Strategy 1: Try to find power sensors (W, kW) - most common use case
-    const powerFilter = (stateObj: HassEntity): boolean => {
+    const powerFilter = (stateObj: HassEntityState): boolean => {
       const stateValue = Number(stateObj.state);
       const deviceClass = stateObj.attributes.device_class;
       return deviceClass === "power" && !isNaN(stateValue);
@@ -150,7 +144,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState>;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -159,16 +153,18 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   // @ts-ignore re-render trigger only, its value is never read
   private _themes!: Themes;
@@ -181,6 +177,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
 
   public setConfig(config: DistributionCardConfig): void {
     this._config = config;
+    this._expandLegend = config.expand_legend ?? false;
 
     // Handle empty entities gracefully
     if (!config.entities || config.entities.length === 0) {
@@ -216,7 +213,7 @@ export class HuiDistributionCard extends LitElement implements LovelaceCard {
   private _validateDeviceClasses = memoizeOne(
     (
       entityIds: string[],
-      stateObjs: Record<string, HassEntity>,
+      stateObjs: Record<string, HassEntityState>,
       localize: LocalizeFunc
     ): string | null => {
       const domains = new Set<string>();

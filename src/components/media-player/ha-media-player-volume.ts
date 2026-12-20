@@ -56,7 +56,12 @@ export class HaMediaPlayerVolume extends LitElement {
   private _volumeController = new VolumeSliderController({
     getSlider: () => this._volumeSlider,
     step: VOLUME_STEP,
-    onSetVolume: (value) => this._setVolume(value),
+    onSetVolume: (value) => {
+      // The final value is set right away, so drop the pending update from
+      // the input events before it, or the same value is sent twice
+      this._debouncedVolumeSet.cancel();
+      this._setVolume(value);
+    },
     onSetVolumeDebounced: (value) => this._debouncedVolumeSet(value),
   });
 
@@ -174,7 +179,7 @@ export class HaMediaPlayerVolume extends LitElement {
 
   private _handleClick(e: MouseEvent): void {
     handleMediaControlClick(
-      this._api,
+      this._api.callService,
       this.stateObj!,
       (e.currentTarget as HTMLElement).getAttribute("action")!
     );

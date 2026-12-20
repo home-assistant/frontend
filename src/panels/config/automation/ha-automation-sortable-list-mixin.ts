@@ -6,7 +6,8 @@ import { storage } from "../../../common/decorators/storage";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { nextRender } from "../../../common/util/render-status";
 import type { AutomationClipboard } from "../../../data/automation";
-import type { Constructor, HomeAssistant } from "../../../types";
+import type { Constructor } from "../../../types";
+import { AutomationPathController } from "./automation-path";
 
 const rowKeys = new WeakMap<object, string>();
 
@@ -66,14 +67,19 @@ export const AutomationSortableListMixin = <T extends object>(
   superClass: Constructor<LitElement>
 ) => {
   class AutomationSortableListClass extends superClass {
-    @property({ attribute: false }) public hass!: HomeAssistant;
-
     @property({ type: Boolean }) public disabled = false;
 
     @property({ type: Boolean }) public narrow = false;
 
     @property({ type: Boolean, attribute: "sidebar" }) public optionsInSidebar =
       false;
+
+    /** Key of this list in the config of the row or editor rendering it. */
+    @property({ attribute: "path-key" }) public pathKey?: string;
+
+    protected readonly pathController = new AutomationPathController(this, {
+      segment: () => (this.pathKey === undefined ? [] : [this.pathKey]),
+    });
 
     @state() protected rowSortSelected?: number;
 
@@ -224,7 +230,7 @@ export const AutomationSortableListMixin = <T extends object>(
 
     protected pasteItem(ev: CustomEvent) {
       ev.stopPropagation();
-      if (!ev.detail.item) return;
+      if (!ev.detail?.item) return;
 
       const index = (ev.target as any).index;
       const clonedItem = deepClone(ev.detail.item);

@@ -8,10 +8,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<HumidifierModesCardFeat
     featureType: "humidifier-modes",
     i18nFeatureId: "humidifier-modes",
     modeField: "modes",
+    stateAttribute: "mode",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.available_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj ? hass.formatEntityAttributeValue(stateObj, "mode", mode) : mode,
   };
 
 @customElement("hui-humidifier-modes-card-feature-editor")

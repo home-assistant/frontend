@@ -4,6 +4,13 @@ import type {
 } from "../../data/data_table_filters";
 import { dataTableQueryParamConfig } from "./data-table-query-params";
 import {
+  floorAreasFilterFromParams,
+  floorAreasFilterParams,
+  listFilterFromParams,
+  listFilterIds,
+  listFilterNone,
+} from "./filter-query-params";
+import {
   createQueryString,
   decodeQueryParams,
   hasQueryParams,
@@ -24,6 +31,10 @@ export const devicesFilterQueryParamConfig = {
     "config_entry",
     "sub_entry",
   ],
+  boolean: [
+    { key: "no_area", trueValue: "1" },
+    { key: "no_label", trueValue: "1" },
+  ],
 } as const satisfies QueryParamConfig;
 
 export type DevicesFilterQueryParams = QueryParamValues<
@@ -33,19 +44,14 @@ export type DevicesFilterQueryParams = QueryParamValues<
 const list = (filter: DataTableFilter | undefined): string[] | undefined =>
   Array.isArray(filter?.value) ? filter.value : undefined;
 
-const floorAreas = (
-  filter: DataTableFilter | undefined
-): Record<string, string[]> | undefined =>
-  filter?.value && !Array.isArray(filter.value) ? filter.value : undefined;
-
 export const devicesFilterQueryParams = (
   filters: DataTableFilters
 ): DevicesFilterQueryParams => ({
   status: list(filters["ha-filter-states"]),
-  floor: floorAreas(filters["ha-filter-floor-areas"])?.floors,
-  area: floorAreas(filters["ha-filter-floor-areas"])?.areas,
+  ...floorAreasFilterParams(filters["ha-filter-floor-areas"]?.value),
   domain: list(filters["ha-filter-integrations"]),
-  label: list(filters["ha-filter-labels"]),
+  label: listFilterIds(filters["ha-filter-labels"]?.value),
+  no_label: listFilterNone(filters["ha-filter-labels"]?.value),
   config_entry: list(filters.config_entry),
   sub_entry: list(filters.sub_entry),
 });
@@ -55,7 +61,7 @@ export const devicesFilterQueryParams = (
 // filter list sends back what it was given in its own order.
 export const devicesFilterQueryString = (filters: DataTableFilters): string => {
   const params = devicesFilterQueryParams(filters);
-  const sorted: DevicesFilterQueryParams = {};
+  const sorted: DevicesFilterQueryParams = { ...params };
 
   for (const key of devicesFilterQueryParamConfig.list) {
     sorted[key] = params[key] && [...params[key]].sort();
@@ -87,8 +93,9 @@ export const devicesLinkFromUrl = (
 
   const { search } = decodeQueryParams(searchParams, dataTableQueryParamConfig);
 
-  const values = (key: keyof DevicesFilterQueryParams): string[] =>
-    params[key]?.filter(Boolean) ?? [];
+  const values = (
+    key: (typeof devicesFilterQueryParamConfig.list)[number]
+  ): string[] => params[key]?.filter(Boolean) ?? [];
 
   const filter = (value: DataTableFilter["value"]): DataTableFilter => ({
     value,
@@ -103,10 +110,12 @@ export const devicesLinkFromUrl = (
     filters: {
       "ha-filter-states": filter(values("status")),
       "ha-filter-floor-areas": filter(
-        floors.length || areas.length ? { floors, areas } : undefined
+        floorAreasFilterFromParams(floors, areas, params.no_area)
       ),
       "ha-filter-integrations": filter(values("domain")),
-      "ha-filter-labels": filter(values("label")),
+      "ha-filter-labels": filter(
+        listFilterFromParams(values("label"), params.no_label)
+      ),
       config_entry: filter(values("config_entry")),
       sub_entry: filter(values("sub_entry")),
     },

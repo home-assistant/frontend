@@ -1,4 +1,5 @@
 import {
+  mdiChartLine,
   mdiClose,
   mdiDevices,
   mdiHome,
@@ -9,7 +10,7 @@ import {
   mdiTextureBox,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   css,
   html,
@@ -24,7 +25,6 @@ import { ifDefined } from "lit/directives/if-defined";
 import { live } from "lit/directives/live";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { stopPropagation } from "../../common/dom/stop_propagation";
@@ -57,6 +57,11 @@ import type { HaEntityPickerEntityFilterFunc } from "../../data/entity/entity";
 import type { FloorRegistryEntry } from "../../data/floor_registry";
 import { domainToName } from "../../data/integration";
 import type { LabelRegistryEntry } from "../../data/label/label_registry";
+import {
+  getStatisticMetadata,
+  isExternalStatistic,
+  type StatisticsMetaData,
+} from "../../data/recorder";
 import {
   deviceMeetsFilter,
   extractFromTarget,
@@ -99,7 +104,7 @@ export class HaTargetPickerItemRow extends LitElement {
 
   @property({ attribute: "item-id" }) public itemId!: string;
 
-  @property({ type: Boolean }) public expand = false;
+  @property({ type: Boolean, reflect: true }) public expand = false;
 
   @property({ type: Boolean, attribute: "sub-entry", reflect: true })
   public subEntry = false;
@@ -177,6 +182,9 @@ export class HaTargetPickerItemRow extends LitElement {
 
   @state() private _entries?: ExtractFromTargetResult;
 
+  /** Metadata of an external statistic picked as entity, which has no state. */
+  @state() private _statistic?: StatisticsMetaData;
+
   private _fetchedEntries?: ExtractFromTargetResult;
 
   private _lastFetch = 0;
@@ -198,12 +206,10 @@ export class HaTargetPickerItemRow extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 
@@ -447,6 +453,7 @@ export class HaTargetPickerItemRow extends LitElement {
           ? html`
               <ha-icon-button
                 .path=${mdiClose}
+                .label=${this._i18n.localize("ui.common.remove")}
                 slot="end"
                 @click=${this._removeItem}
               ></ha-icon-button>
@@ -463,6 +470,7 @@ export class HaTargetPickerItemRow extends LitElement {
               .indeterminate=${live(rowState.indeterminate)}
               .disabled=${rowState.disabled}
               .title=${name}
+              .accessibleLabel=${name}
               @change=${this._selectionChanged}
               @click=${stopPropagation}
             ></ha-checkbox>`
@@ -566,7 +574,7 @@ export class HaTargetPickerItemRow extends LitElement {
     }: {
       iconPath?: string | null;
       fallbackIconPath?: string;
-      stateObject?: HassEntity;
+      stateObject?: HassEntityState;
     },
     item: TargetItem,
     slot?: string
@@ -606,7 +614,8 @@ export class HaTargetPickerItemRow extends LitElement {
       return html`<ha-state-icon
         slot=${ifDefined(slot)}
         .stateObj=${
-          stateObject || ({ entity_id: item.id, attributes: {} } as HassEntity)
+          stateObject ||
+          ({ entity_id: item.id, attributes: {} } as HassEntityState)
         }
       ></ha-state-icon>`;
     }
@@ -773,6 +782,19 @@ export class HaTargetPickerItemRow extends LitElement {
     this._fetchedEntries = undefined;
     if (this.type === "entity") {
       this._entries = undefined;
+      this._statistic = undefined;
+      if (isExternalStatistic(this.itemId)) {
+        try {
+          const [metadata] = await getStatisticMetadata(this._api.callWS, [
+            this.itemId,
+          ]);
+          if (requestId === this._lastFetch) {
+            this._statistic = metadata;
+          }
+        } catch {
+          // Without metadata the statistic is shown as not found
+        }
+      }
       return;
     }
     try {
@@ -858,7 +880,16 @@ export class HaTargetPickerItemRow extends LitElement {
       };
     }
     if (type === "entity") {
-      const stateObject: HassEntity | undefined = this._states?.[item];
+      const stateObject: HassEntityState | undefined = this._states?.[item];
+      // External statistics have no state, only the metadata the recorder keeps.
+      if (!stateObject && this._statistic?.statistic_id === item) {
+        return {
+          name: this._statistic.name || item,
+          context: domainToName(this._i18n.localize, this._statistic.source),
+          fallbackIconPath: mdiChartLine,
+          notFound: false,
+        };
+      }
       const { primary, secondary } = stateObject
         ? computeEntityPickerDisplay(
             {

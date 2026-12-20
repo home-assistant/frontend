@@ -22,6 +22,7 @@ describe("entities query params", () => {
         "ha-filter-states": [],
         "ha-filter-floor-areas": undefined,
         "ha-filter-devices": ["abc"],
+        "ha-filter-device-classes": [],
         "ha-filter-integrations": [],
         "ha-filter-domains": [],
         "ha-filter-labels": ["a", "b"],
@@ -58,11 +59,29 @@ describe("entities query params", () => {
     ).toBe("historyBack=1&assistants=conversation");
   });
 
+  it("round trips the filters without a value", () => {
+    const filters = {
+      "ha-filter-devices": { ids: [], none: true },
+      "ha-filter-device-classes": { ids: ["problem"], none: true },
+      "ha-filter-voice-assistants": { ids: [], none: true },
+    };
+
+    expect(
+      entitiesLinkFromUrl(
+        createQueryString(
+          entitiesFilterQueryParams(filters),
+          entitiesFilterQueryParamConfig
+        )
+      )?.filters
+    ).toMatchObject(filters);
+  });
+
   it("round trips the filters", () => {
     const filters = {
       "ha-filter-states": ["enabled", "hidden"],
       "ha-filter-floor-areas": { floors: ["ground"], areas: ["kitchen"] },
       "ha-filter-devices": ["abc"],
+      "ha-filter-device-classes": ["problem", "temperature"],
       "ha-filter-integrations": ["hue"],
       "ha-filter-domains": ["light"],
       "ha-filter-labels": ["a"],

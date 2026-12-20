@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -10,10 +10,39 @@ import type { HomeAssistant } from "../../types";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../ha-button-toggle-group";
 import "./ha-selector";
+import type { HaSelector } from "./ha-selector";
+
+/**
+ * A copy of the value with each choice's value under its key. A plain value,
+ * like a duration without active_choice, belongs to the active choice.
+ */
+export const computeChooseValues = (
+  value: any,
+  activeChoice: string
+): Record<string, any> => {
+  if (value === null || value === undefined) {
+    return {};
+  }
+  return typeof value === "object" && "active_choice" in value
+    ? { ...value }
+    : { [activeChoice]: value };
+};
 
 @customElement("ha-selector-choose")
 export class HaChooseSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (this._selectorElement) {
+      this._selectorElement.hass = hass;
+    }
+  }
 
   @property({ attribute: false }) public selector!: ChooseSelector;
 
@@ -36,6 +65,8 @@ export class HaChooseSelector extends LitElement {
   protected _localize?: LocalizeFunc;
 
   @state() public _activeChoice?: string;
+
+  @query("ha-selector") private _selectorElement?: HaSelector;
 
   protected willUpdate(changedProperties: PropertyValues<this>): void {
     if (
@@ -80,7 +111,7 @@ export class HaChooseSelector extends LitElement {
         ></ha-button-toggle-group>
       </div>
       <ha-selector
-        .hass=${this.hass}
+        .hass=${this._hass}
         .selector=${selector}
         .value=${value}
         .disabled=${this.disabled}
@@ -109,12 +140,7 @@ export class HaChooseSelector extends LitElement {
 
   private _choiceChanged(ev) {
     ev.stopPropagation();
-    const value =
-      typeof this.value === "object"
-        ? this.value
-        : {
-            [this._activeChoice!]: this.value,
-          };
+    const value = computeChooseValues(this.value, this._activeChoice!);
     const choice = ev.detail?.value || ev.target.value;
     this._activeChoice = choice;
     if (choice && "constant" in this.selector.choose.choices[choice].selector) {
@@ -131,7 +157,7 @@ export class HaChooseSelector extends LitElement {
 
   private _handleValueChanged(ev: CustomEvent) {
     ev.stopPropagation();
-    const value = typeof this.value === "object" ? this.value : {};
+    const value = computeChooseValues(this.value, this._activeChoice!);
     fireEvent(this, "value-changed", {
       value: {
         ...value,

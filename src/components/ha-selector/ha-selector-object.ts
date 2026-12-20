@@ -5,13 +5,12 @@ import {
   mdiPencil,
 } from "@mdi/js";
 import deepClone from "deep-clone-simple";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import {
   formattersContext,
@@ -71,15 +70,13 @@ export class HaObjectSelector extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -162,7 +159,7 @@ export class HaObjectSelector extends LitElement {
       description = this._formatField(item, descriptionField);
     }
 
-    const reorderable = this.selector.object!.multiple || false;
+    const reorderable = this._reorderable;
     const multiple = this.selector.object!.multiple || false;
     return html`
       <ha-list-item-base class="item">
@@ -212,6 +209,7 @@ export class HaObjectSelector extends LitElement {
           ${this.label ? html`<label>${this.label}</label>` : nothing}
           <div class="items-container">
             <ha-sortable
+              .disabled=${!this._reorderable}
               handle-selector=".handle"
               draggable-selector=".item"
               @item-moved=${this._itemMoved}
@@ -264,7 +262,7 @@ export class HaObjectSelector extends LitElement {
     (
       i18n: HomeAssistantInternationalization,
       registries: HomeAssistantRegistries,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"]
     ): FormatSelectorValueOptions => ({
       locale: i18n.locale,
@@ -291,11 +289,18 @@ export class HaObjectSelector extends LitElement {
     }));
   });
 
+  private get _reorderable(): boolean {
+    return (
+      (this.selector.object?.multiple ?? false) &&
+      this.selector.object?.reorder !== false
+    );
+  }
+
   private _itemMoved(ev) {
     ev.stopPropagation();
     const newIndex = ev.detail.newIndex;
     const oldIndex = ev.detail.oldIndex;
-    if (!this.selector.object!.multiple) {
+    if (!this._reorderable) {
       return;
     }
     const newValue = ensureArray(this.value ?? []).concat();

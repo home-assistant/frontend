@@ -1,4 +1,7 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -8,9 +11,8 @@ import { ensureArray } from "../../../common/array/ensure-array";
 import { consume } from "../../../common/decorators/consume";
 import {
   consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
+  consumeStates,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import {
   computeGroupEntitiesState,
@@ -27,14 +29,11 @@ import "../../../components/ha-svg-icon";
 import {
   AREA_CONTROLS_BUTTONS,
   getAreaControlEntities,
+  getAreaEntityIds,
   MAX_DEFAULT_AREA_CONTROLS,
 } from "../../../data/area/area_controls";
 import type { AreaRegistryEntry } from "../../../data/area/area_registry";
-import {
-  apiContext,
-  registriesContext,
-  statesContext,
-} from "../../../data/context";
+import { apiContext, registriesContext } from "../../../data/context";
 import { forwardHaptic } from "../../../data/haptics";
 import { computeCssVariable } from "../../../resources/css-variables";
 import type {
@@ -63,7 +62,6 @@ interface ControlButtonElement extends HTMLElement {
 }
 
 const DEFAULT_AREA_CONTROLS: AreaControl[] = [...AREA_CONTROL_DOMAINS];
-const EMPTY_STATES: HassEntities = {};
 
 export const supportsAreaControlsCardFeature = (
   hass: HomeAssistant,
@@ -89,18 +87,22 @@ class HuiAreaControlsCardFeature
   @consume({ context: registriesContext, subscribe: true })
   private _registries?: HomeAssistantRegistries;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntities;
-
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, Record<string, HassEntity>>({
-    transformer: function (this: HuiAreaControlsCardFeature, states) {
-      return this._selectControlStates(states);
-    },
+  @consumeStates({
+    filter: (entityId, stateObj, host: HuiAreaControlsCardFeature) =>
+      host._isControlEntity(entityId, stateObj),
+    when: (host: HuiAreaControlsCardFeature) =>
+      Boolean(
+        host._config &&
+        host.context?.area_id &&
+        host._registries?.entities &&
+        host._registries.devices &&
+        host._registries.areas &&
+        host._registries.floors
+      ),
     watch: ["_config", "context", "_registries"],
   })
-  private _controlStates?: Record<string, HassEntity>;
+  private _controlStates: HassEntityStates = {};
 
   @state()
   @consumeLocalize()
@@ -117,35 +119,40 @@ class HuiAreaControlsCardFeature
       AreaRegistryEntry | undefined;
   }
 
-  /** The states of every entity a control can show or toggle. */
-  private _selectControlStates(
-    states: HassEntities | undefined
-  ): Record<string, HassEntity> | undefined {
-    if (!states || !this._registries || !this.context?.area_id) {
-      return undefined;
+  /** Whether a control can show or toggle the entity. */
+  private _isControlEntity(
+    entityId: string,
+    stateObj: HassEntityState
+  ): boolean {
+    const controls = this._controls;
+    if (
+      controls.some((control) => {
+        const normalized = this._normalizeControl(control);
+        return normalized.type === "entity" && normalized.value === entityId;
+      })
+    ) {
+      return true;
     }
-    const controlEntities = this._controlEntities(
-      this._domainControls(this._controls),
-      this.context.area_id,
-      this.context.exclude_entities,
-      this._registries,
-      states
+    const registries = this._registries!;
+    const areaEntityIds = this._areaEntityIds(
+      registries.entities,
+      registries.devices,
+      this.context!.area_id!,
+      this.context!.exclude_entities
     );
-    const entityIds = new Set(Object.values(controlEntities).flat());
-    for (const control of this._controls) {
-      const normalized = this._normalizeControl(control);
-      if (normalized.type === "entity") {
-        entityIds.add(normalized.value);
-      }
+    if (!this._areaEntityIdSet(areaEntityIds).has(entityId)) {
+      return false;
     }
-    const next: Record<string, HassEntity> = {};
-    for (const entityId of entityIds) {
-      const stateObj = states[entityId];
-      if (stateObj) {
-        next[entityId] = stateObj;
-      }
-    }
-    return preserveUnchangedEntityStatesRecord(this._controlStates, next);
+    const controlEntities = getAreaControlEntities(
+      [entityId],
+      { [entityId]: stateObj },
+      registries.entities,
+      registries.devices,
+      registries.areas,
+      registries.floors,
+      this._domainControls(controls)
+    );
+    return Object.values(controlEntities).some((ids) => ids.length > 0);
   }
 
   private get _controls(): AreaControl[] {
@@ -189,7 +196,7 @@ class HuiAreaControlsCardFeature
   private _handleButtonTap(ev: MouseEvent) {
     ev.stopPropagation();
 
-    if (!this._config || !this._controlStates) {
+    if (!this._config) {
       return;
     }
 
@@ -215,12 +222,12 @@ class HuiAreaControlsCardFeature
       this.context.area_id,
       this.context.exclude_entities,
       this._registries,
-      this._states ?? EMPTY_STATES
+      this._controlStates
     );
 
     const entities = controlEntities[normalized.value]
-      .map((entityId) => this._controlStates![entityId])
-      .filter((v): v is HassEntity => Boolean(v));
+      .map((entityId) => this._controlStates[entityId])
+      .filter((v): v is HassEntityState => Boolean(v));
 
     forwardHaptic(this, "light");
     toggleGroupEntities(this._api, entities);
@@ -236,26 +243,36 @@ class HuiAreaControlsCardFeature
       .map((n) => n.value)
   );
 
-  // States are part of the key: the filter reads device classes from them,
-  // so an entity can only match once its state exists.
+  private _areaEntityIds = memoizeOne(getAreaEntityIds);
+
+  private _areaEntityIdSet = memoizeOne((ids: string[]) => new Set(ids));
+
+  // The filter reads device classes from the control states, so an entity
+  // can only match once its state exists.
   private _controlEntities = memoizeOne(
     (
       controls: AreaControlDomain[],
       areaId: string,
       excludeEntities: string[] | undefined,
       registries: HomeAssistantRegistries,
-      states: HassEntities
-    ) =>
-      getAreaControlEntities(
+      states: HassEntityStates
+    ) => {
+      const areaEntities = this._areaEntityIds(
+        registries.entities,
+        registries.devices,
+        areaId,
+        excludeEntities
+      );
+      return getAreaControlEntities(
+        areaEntities,
         states,
         registries.entities,
         registries.devices,
         registries.areas,
         registries.floors,
-        controls,
-        areaId,
-        excludeEntities
-      )
+        controls
+      );
+    }
   );
 
   protected render() {
@@ -263,7 +280,6 @@ class HuiAreaControlsCardFeature
       !this._config ||
       !this.context?.area_id ||
       !this._registries ||
-      !this._controlStates ||
       !this._area
     ) {
       return nothing;
@@ -283,7 +299,7 @@ class HuiAreaControlsCardFeature
       this.context.area_id,
       this.context.exclude_entities,
       this._registries,
-      this._states ?? EMPTY_STATES
+      controlStates
     );
 
     // Filter controls while preserving original order
@@ -314,7 +330,7 @@ class HuiAreaControlsCardFeature
           let domain: string;
           let deviceClass: string | undefined;
           let entityState: string;
-          let entity: HassEntity | undefined;
+          let entity: HassEntityState | undefined;
 
           if (normalized.type === "domain") {
             const button = AREA_CONTROLS_BUTTONS[normalized.value];
@@ -322,7 +338,7 @@ class HuiAreaControlsCardFeature
 
             const entities = controlEntityIds
               .map((entityId) => controlStates[entityId])
-              .filter((v): v is HassEntity => Boolean(v));
+              .filter((v): v is HassEntityState => Boolean(v));
 
             const groupState = computeGroupEntitiesState(entities);
 

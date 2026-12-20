@@ -1,9 +1,15 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type {
+  Connection,
+  HassConfig,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { formatDateTime } from "../../../common/datetime/format_date_time";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
 import { sanitizeNavigationPath } from "../../../common/url/sanitize-navigation-path";
@@ -15,6 +21,12 @@ import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-metric";
 import "../../../components/ha-spinner";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { HassioStats } from "../../../data/hassio/common";
 import { fetchHassioStats } from "../../../data/hassio/common";
 import type { HassioResolution } from "../../../data/hassio/resolution";
@@ -27,8 +39,7 @@ import type {
 import { subscribeSystemHealthInfo } from "../../../data/system_health";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 
 const sortKeys = (a: string, b: string) => {
@@ -54,7 +65,24 @@ export const UNHEALTHY_REASON_URL = {
 
 @customElement("dialog-system-information")
 class DialogSystemInformation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection?: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _systemInfo?: SystemHealthInfo;
 
@@ -70,26 +98,51 @@ class DialogSystemInformation extends LitElement {
 
   private _hassIOSubscription?: UnsubscribeFunc;
 
+  private _subscribed = false;
+
   public showDialog(): void {
     this._open = true;
-    this.hass!.loadBackendTranslation("system_health");
-    this._subscribe();
   }
 
   public closeDialog() {
     this._open = false;
   }
 
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._unsubscribe();
+  }
+
   private _dialogClosed(): void {
     this._open = false;
-    this._unsubscribe();
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
-  private _subscribe(): void {
-    if (isComponentLoaded(this.hass.config, "system_health")) {
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (!this._open) {
+      if (changedProps.has("_open")) {
+        this._unsubscribe();
+        this._clearData();
+      }
+      return;
+    }
+    if (changedProps.has("_open")) {
+      this._i18n.loadBackendTranslation("system_health");
+    }
+    const ready = !!this._connection?.connected && !!this._hassConfig;
+    if (ready && !this._subscribed) {
+      this._subscribe(this._connection!.connection, this._hassConfig!);
+    } else if (!ready && this._subscribed) {
+      this._unsubscribe();
+    }
+  }
+
+  private _subscribe(connection: Connection, config: HassConfig): void {
+    this._subscribed = true;
+    if (isComponentLoaded(config, "system_health")) {
       this._systemHealthSubscription = subscribeSystemHealthInfo(
-        this.hass,
+        connection,
         (info) => {
           if (!info) {
             this._systemHealthSubscription = undefined;
@@ -100,31 +153,28 @@ class DialogSystemInformation extends LitElement {
       );
     }
 
-    if (isComponentLoaded(this.hass.config, "hassio")) {
-      this._hassIOSubscription = subscribePollingCollection(
-        this.hass,
-        async () => {
-          this._supervisorStats = await fetchHassioStats(
-            this.hass.callWS,
-            "supervisor"
-          );
-          this._coreStats = await fetchHassioStats(this.hass.callWS, "core");
-        },
-        10000
-      );
+    if (isComponentLoaded(config, "hassio")) {
+      const callWS = this._api.callWS;
+      this._hassIOSubscription = subscribePollingCollection(async () => {
+        this._supervisorStats = await fetchHassioStats(callWS, "supervisor");
+        this._coreStats = await fetchHassioStats(callWS, "core");
+      }, 10000);
 
-      fetchHassioResolution(this.hass).then((data) => {
+      fetchHassioResolution(callWS).then((data) => {
         this._resolutionInfo = data;
       });
     }
   }
 
   private _unsubscribe() {
+    this._subscribed = false;
     this._systemHealthSubscription?.then((unsubFunc) => unsubFunc());
     this._systemHealthSubscription = undefined;
     this._hassIOSubscription?.();
     this._hassIOSubscription = undefined;
+  }
 
+  private _clearData() {
     this._systemInfo = undefined;
     this._resolutionInfo = undefined;
     this._coreStats = undefined;
@@ -141,7 +191,7 @@ class DialogSystemInformation extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           "ui.panel.config.repairs.system_information"
         )}
         @closed=${this._dialogClosed}
@@ -152,7 +202,7 @@ class DialogSystemInformation extends LitElement {
               ? html`${
                   this._resolutionInfo.unhealthy.length
                     ? html`<ha-alert alert-type="error">
-                        ${this.hass.localize("ui.dialogs.unhealthy.title")}
+                        ${this._i18n.localize("ui.dialogs.unhealthy.title")}
                         <ha-button
                           appearance="plain"
                           size="s"
@@ -160,7 +210,7 @@ class DialogSystemInformation extends LitElement {
                           slot="action"
                           @click=${this._unhealthyDialog}
                         >
-                          ${this.hass.localize("ui.panel.config.common.learn_more")}
+                          ${this._i18n.localize("ui.panel.config.common.learn_more")}
                         </ha-button></ha-alert
                       >`
                     : ""
@@ -168,7 +218,7 @@ class DialogSystemInformation extends LitElement {
                 ${
                   this._resolutionInfo.unsupported.length
                     ? html`<ha-alert alert-type="warning">
-                        ${this.hass.localize("ui.dialogs.unsupported.title")}
+                        ${this._i18n.localize("ui.dialogs.unsupported.title")}
                         <ha-button
                           appearance="plain"
                           size="s"
@@ -176,7 +226,7 @@ class DialogSystemInformation extends LitElement {
                           slot="action"
                           @click=${this._unsupportedDialog}
                         >
-                          ${this.hass.localize("ui.panel.config.common.learn_more")}
+                          ${this._i18n.localize("ui.panel.config.common.learn_more")}
                         </ha-button>
                       </ha-alert>`
                     : ""
@@ -195,18 +245,18 @@ class DialogSystemInformation extends LitElement {
                       this._coreStats
                         ? html`
                             <h3>
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.system_health.core_stats"
                               )}
                             </h3>
                             <ha-metric
-                              .heading=${this.hass.localize(
+                              .heading=${this._i18n.localize(
                                 "ui.panel.config.system_health.cpu_usage"
                               )}
                               .value=${this._coreStats.cpu_percent ?? 0}
                             ></ha-metric>
                             <ha-metric
-                              .heading=${this.hass.localize(
+                              .heading=${this._i18n.localize(
                                 "ui.panel.config.system_health.ram_usage"
                               )}
                               .value=${this._coreStats.memory_percent}
@@ -218,18 +268,18 @@ class DialogSystemInformation extends LitElement {
                       this._supervisorStats
                         ? html`
                             <h3>
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 "ui.panel.config.system_health.supervisor_stats"
                               )}
                             </h3>
                             <ha-metric
-                              .heading=${this.hass.localize(
+                              .heading=${this._i18n.localize(
                                 "ui.panel.config.system_health.cpu_usage"
                               )}
                               .value=${this._supervisorStats.cpu_percent ?? 0}
                             ></ha-metric>
                             <ha-metric
-                              .heading=${this.hass.localize(
+                              .heading=${this._i18n.localize(
                                 "ui.panel.config.system_health.ram_usage"
                               )}
                               .value=${this._supervisorStats.memory_percent}
@@ -243,7 +293,7 @@ class DialogSystemInformation extends LitElement {
         </div>
         <ha-dialog-footer slot="footer">
           <ha-button slot="primaryAction" @click=${this._copyInfo}>
-            ${this.hass.localize("ui.panel.config.repairs.copy")}
+            ${this._i18n.localize("ui.panel.config.repairs.copy")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -252,16 +302,16 @@ class DialogSystemInformation extends LitElement {
 
   private async _unsupportedDialog(): Promise<void> {
     await showAlertDialog(this, {
-      title: this.hass.localize("ui.dialogs.unsupported.title"),
-      text: html`${this.hass.localize("ui.dialogs.unsupported.description")}
+      title: this._i18n.localize("ui.dialogs.unsupported.title"),
+      text: html`${this._i18n.localize("ui.dialogs.unsupported.description")}
         <br /><br />
         <ul>
           ${this._resolutionInfo!.unsupported.map(
             (reason) => html`
               <li>
                 <a
-                  href=${documentationUrl(
-                    this.hass,
+                  href=${documentationUrlForVersion(
+                    this._hassConfig!.version,
                     UNSUPPORTED_REASON_URL[reason] ||
                       `/more-info/unsupported/${reason}`
                   )}
@@ -269,7 +319,7 @@ class DialogSystemInformation extends LitElement {
                   rel="noreferrer"
                 >
                   ${
-                    this.hass.localize(
+                    this._i18n.localize(
                       `ui.dialogs.unsupported.reasons.${reason}`
                     ) || reason
                   }
@@ -283,16 +333,16 @@ class DialogSystemInformation extends LitElement {
 
   private async _unhealthyDialog(): Promise<void> {
     await showAlertDialog(this, {
-      title: this.hass.localize("ui.dialogs.unhealthy.title"),
-      text: html`${this.hass.localize("ui.dialogs.unhealthy.description")}
+      title: this._i18n.localize("ui.dialogs.unhealthy.title"),
+      text: html`${this._i18n.localize("ui.dialogs.unhealthy.description")}
         <br /><br />
         <ul>
           ${this._resolutionInfo!.unhealthy.map(
             (reason) => html`
               <li>
                 <a
-                  href=${documentationUrl(
-                    this.hass,
+                  href=${documentationUrlForVersion(
+                    this._hassConfig!.version,
                     UNHEALTHY_REASON_URL[reason] ||
                       `/more-info/unhealthy/${reason}`
                   )}
@@ -300,7 +350,7 @@ class DialogSystemInformation extends LitElement {
                   rel="noreferrer"
                 >
                   ${
-                    this.hass.localize(
+                    this._i18n.localize(
                       `ui.dialogs.unhealthy.reasons.${reason}`
                     ) || reason
                   }
@@ -349,7 +399,7 @@ class DialogSystemInformation extends LitElement {
                           target="_blank"
                           rel="noreferrer noopener"
                         >
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.info.system_health.more_info"
                           )}
                         </a>
@@ -359,8 +409,8 @@ class DialogSystemInformation extends LitElement {
             } else if (info.type === "date") {
               value = formatDateTime(
                 new Date(info.value),
-                this.hass.locale,
-                this.hass.config
+                this._i18n.locale,
+                this._hassConfig!
               );
             }
           } else {
@@ -371,7 +421,7 @@ class DialogSystemInformation extends LitElement {
             <tr>
               <td>
                 ${
-                  this.hass.localize(
+                  this._i18n.localize(
                     `component.${domain}.system_health.info.${key}`
                   ) || key
                 }
@@ -387,7 +437,7 @@ class DialogSystemInformation extends LitElement {
             sanitizeNavigationPath(domainInfo.manage_url);
           sections.push(html`
             <div class="card-header">
-              <h3>${domainToName(this.hass.localize, domain)}</h3>
+              <h3>${domainToName(this._i18n.localize, domain)}</h3>
               ${
                 !manageUrl
                   ? ""
@@ -398,7 +448,7 @@ class DialogSystemInformation extends LitElement {
                         class="manage"
                         href=${manageUrl}
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.info.system_health.manage"
                         )}
                       </ha-button>
@@ -428,7 +478,7 @@ class DialogSystemInformation extends LitElement {
         `${
           domain !== "homeassistant"
             ? `<details><summary>${domainToName(
-                this.hass.localize,
+                this._i18n.localize,
                 domain
               )}</summary>\n`
             : ""
@@ -449,8 +499,8 @@ class DialogSystemInformation extends LitElement {
           } else if (info.type === "date") {
             value = formatDateTime(
               new Date(info.value),
-              this.hass.locale,
-              this.hass.config
+              this._i18n.locale,
+              this._hassConfig!
             );
           }
         } else {
@@ -479,7 +529,7 @@ class DialogSystemInformation extends LitElement {
     );
 
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._i18n.localize("ui.common.copied_clipboard"),
     });
   }
 

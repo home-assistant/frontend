@@ -2,6 +2,8 @@ name: "Pull Request Labeler"
 
 on: pull_request_target # zizmor: ignore[dangerous-triggers] -- safe: checks out base repo scripts only and reads PR files through the API, never PR head code
 
+permissions: {}
+
 # Runs one at a time per pull request, so an older run can't undo a newer one
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -13,6 +15,7 @@ jobs:
       contents: read
       pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Apply labels
         id: labeler

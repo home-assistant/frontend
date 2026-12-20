@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import {
   DOMAINS_HIDE_DEFAULT_MORE_INFO,
@@ -35,6 +35,7 @@ const LAZY_LOADED_MORE_INFO_CONTROL = {
   switch: () => import("./controls/more-info-switch"),
   time: () => import("./controls/more-info-time"),
   timer: () => import("./controls/more-info-timer"),
+  timer_list: () => import("./controls/more-info-timer_list"),
   update: () => import("./controls/more-info-update"),
   vacuum: () => import("./controls/more-info-vacuum"),
   valve: () => import("./controls/more-info-valve"),
@@ -42,7 +43,7 @@ const LAZY_LOADED_MORE_INFO_CONTROL = {
   weather: () => import("./controls/more-info-weather"),
 };
 
-export const stateMoreInfoType = (stateObj: HassEntity): string => {
+export const stateMoreInfoType = (stateObj: HassEntityState): string => {
   const domain = computeStateDomain(stateObj);
   return domainMoreInfoType(domain);
 };

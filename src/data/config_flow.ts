@@ -1,6 +1,6 @@
 import type { Connection } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../common/translations/localize";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HomeAssistantApi } from "../types";
 import type {
   DataEntryFlowProgress,
   DataEntryFlowStep,
@@ -30,11 +30,11 @@ const HEADERS = {
 };
 
 export const createConfigFlow = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   handler: string,
   entry_id?: string
 ) =>
-  hass.callApi<DataEntryFlowStep>(
+  callApi<DataEntryFlowStep>(
     "POST",
     "config/config_entries/flow",
     {
@@ -44,8 +44,11 @@ export const createConfigFlow = (
     HEADERS
   );
 
-export const fetchConfigFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi<DataEntryFlowStep>(
+export const fetchConfigFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) =>
+  callApi<DataEntryFlowStep>(
     "GET",
     `config/config_entries/flow/${flowId}`,
     undefined,
@@ -53,35 +56,37 @@ export const fetchConfigFlow = (hass: HomeAssistant, flowId: string) =>
   );
 
 export const handleConfigFlowStep = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   flowId: string,
   data: Record<string, any>
 ) =>
-  hass.callApi<DataEntryFlowStep>(
+  callApi<DataEntryFlowStep>(
     "POST",
     `config/config_entries/flow/${flowId}`,
     data,
     HEADERS
   );
 
+export const canIgnoreConfigFlow = (flow: DataEntryFlowProgress) =>
+  DISCOVERY_SOURCES.includes(flow.context.source) && !!flow.context.unique_id;
+
 export const ignoreConfigFlow = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   flowId: string,
   title: string
-) =>
-  hass.callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
+) => callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
 
 export const deleteConfigFlow = (
-  hass: Pick<HomeAssistant, "callApi">,
+  callApi: HomeAssistant["callApi"],
   flowId: string
-) => hass.callApi("DELETE", `config/config_entries/flow/${flowId}`);
+) => callApi("DELETE", `config/config_entries/flow/${flowId}`);
 
 // The backend indexes a single key, and only these two exist.
 export const getConfigFlowHandlers = (
-  hass: HomeAssistant,
+  callApi: HomeAssistantApi["callApi"],
   type?: "helper" | "integration"
 ) =>
-  hass.callApi<string[]>(
+  callApi<string[]>(
     "GET",
     `config/config_entries/flow_handlers${type ? `?type=${type}` : ""}`
   );
@@ -105,10 +110,10 @@ export type ConfigFlowInProgressMessage =
     };
 
 export const subscribeConfigFlowInProgress = (
-  hass: { connection: Connection },
+  connection: Connection,
   onChange: (update: ConfigFlowInProgressMessage[]) => void
 ) =>
-  hass.connection.subscribeMessage<ConfigFlowInProgressMessage[]>(
+  connection.subscribeMessage<ConfigFlowInProgressMessage[]>(
     (message) => onChange(message),
     { type: "config_entries/flow/subscribe" }
   );

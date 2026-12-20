@@ -209,6 +209,186 @@ describe("action-handler container (resolve) bindings", () => {
   });
 });
 
+describe("action-handler touch movement", () => {
+  let el: HTMLElement;
+  let actions: string[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    el = document.createElement("div");
+    document.body.appendChild(el);
+    actions = actionsOn(el);
+    actionHandlerBind(el, { hasHold: true });
+  });
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    el.remove();
+  });
+
+  it("still taps when the finger moves a few pixels", () => {
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    el.dispatchEvent(touch("touchmove", { x: 14, y: 17 }));
+    const end = touch("touchend", { x: 14, y: 17 });
+    el.dispatchEvent(end);
+    expect(actions).toEqual(["tap"]);
+    // No emulated click follows, so the tap fires once.
+    expect(end.defaultPrevented).toBe(true);
+  });
+
+  it("still holds when the finger moves a few pixels", () => {
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    el.dispatchEvent(touch("touchmove", { x: 12, y: 18 }));
+    vi.advanceTimersByTime(500);
+    el.dispatchEvent(touch("touchend", { x: 12, y: 18 }));
+    expect(actions).toEqual(["hold"]);
+  });
+
+  it("drops the press once the finger moves past the slop", () => {
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    el.dispatchEvent(touch("touchmove", { x: 14, y: 17 }));
+    el.dispatchEvent(touch("touchmove", { x: 10, y: 40 }));
+    el.dispatchEvent(touch("touchend", { x: 10, y: 40 }));
+    vi.advanceTimersByTime(500);
+    expect(actions).toEqual([]);
+  });
+
+  it("drops the press when the page scrolls", () => {
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    document.dispatchEvent(new Event("scroll"));
+    el.dispatchEvent(touch("touchend", { x: 10, y: 10 }));
+    expect(actions).toEqual([]);
+  });
+
+  it("drops the press when the browser takes over the touch", () => {
+    // A nested scroller: its scroll event never reaches the document, but the
+    // composed pointercancel does.
+    const host = document.createElement("div");
+    const inner = document.createElement("div");
+    host.attachShadow({ mode: "open" }).appendChild(inner);
+    el.appendChild(host);
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    el.dispatchEvent(touch("touchmove", { x: 14, y: 14 }));
+    inner.dispatchEvent(
+      new Event("pointercancel", { bubbles: true, composed: true })
+    );
+    el.dispatchEvent(touch("touchend", { x: 14, y: 14 }));
+    vi.advanceTimersByTime(500);
+    expect(actions).toEqual([]);
+  });
+});
+
+describe("action-handler touch focus", () => {
+  let el: HTMLElement;
+  let previous: HTMLElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    previous = document.createElement("button");
+    el = document.createElement("div");
+    el.tabIndex = 0;
+    document.body.append(previous, el);
+    previous.focus();
+  });
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    previous.remove();
+    el.remove();
+  });
+
+  it("drops the focus of an earlier tap before the action fires", () => {
+    let focusedOnAction: Element | null = null;
+    el.addEventListener("action", () => {
+      focusedOnAction = document.activeElement;
+    });
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchend"));
+    expect(focusedOnAction).toBe(document.body);
+  });
+
+  it("drops a focus inside a shadow root", () => {
+    // Like the input of a tapped ha-switch.
+    const host = document.createElement("div");
+    const inner = document.createElement("button");
+    host.attachShadow({ mode: "open" }).appendChild(inner);
+    document.body.appendChild(host);
+    inner.focus();
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchend"));
+    expect(host.shadowRoot!.activeElement).toBeNull();
+    host.remove();
+  });
+
+  it("keeps the focus when the touch turns into a scroll", () => {
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
+    el.dispatchEvent(touch("touchmove", { x: 10, y: 40 }));
+    el.dispatchEvent(touch("touchend", { x: 10, y: 40 }));
+    expect(document.activeElement).toBe(previous);
+  });
+
+  it("keeps the focus when the tapped opener is already focused", () => {
+    const child = document.createElement("span");
+    el.appendChild(child);
+    let focusedOnAction: Element | null = null;
+    el.addEventListener("action", () => {
+      focusedOnAction = document.activeElement;
+    });
+    actionHandlerBind(el);
+    el.focus();
+    child.dispatchEvent(touch("touchstart"));
+    child.dispatchEvent(touch("touchend"));
+    expect(focusedOnAction).toBe(el);
+  });
+
+  it("keeps focus on a shadow descendant of the tapped opener", () => {
+    const inner = document.createElement("button");
+    el.attachShadow({ mode: "open" }).appendChild(inner);
+    inner.focus();
+    actionHandlerBind(el);
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchend"));
+    expect(el.shadowRoot!.activeElement).toBe(inner);
+  });
+
+  it("keeps focus only for the resolved target on container bindings", () => {
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const second = document.createElement("button");
+    container.append(first, second);
+    document.body.appendChild(container);
+
+    let current: HTMLElement = first;
+    actionHandlerBind(container, {
+      resolve: () => ({ target: current, options: {} }),
+    });
+
+    first.focus();
+    container.dispatchEvent(touch("touchstart"));
+    container.dispatchEvent(touch("touchend"));
+    expect(document.activeElement).toBe(first);
+
+    current = second;
+    container.dispatchEvent(touch("touchstart"));
+    container.dispatchEvent(touch("touchend"));
+    expect(document.activeElement).toBe(document.body);
+
+    container.remove();
+  });
+
+  it("leaves the focus of a mouse click to the browser", () => {
+    actionHandlerBind(el);
+    el.dispatchEvent(mouse("mousedown"));
+    el.dispatchEvent(mouse("click"));
+    expect(document.activeElement).toBe(previous);
+  });
+});
+
 describe("action-handler keyboard-only bindings", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {

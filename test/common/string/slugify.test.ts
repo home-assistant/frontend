@@ -34,4 +34,18 @@ describe("slugify", () => {
     assert.strictEqual(slugify("abc def", "-"), "abc-def");
     assert.strictEqual(slugify("abc-def", "-"), "abc-def");
   });
+
+  it("transliterates Cyrillic characters", () => {
+    assert.strictEqual(slugify("Хлеб"), "khleb");
+    assert.strictEqual(slugify("кухня"), "kukhnia");
+    assert.strictEqual(slugify("Жёлтая чашка"), "zheltaia_chashka");
+    assert.strictEqual(slugify("щи"), "shchi");
+  });
+
+  it("transliterates Ukrainian characters", () => {
+    assert.strictEqual(slugify("Їдальня"), "idalnia");
+    assert.strictEqual(slugify("Світло"), "svitlo");
+    assert.strictEqual(slugify("своє"), "svoie");
+    assert.strictEqual(slugify("Ґаджет"), "gadzhet");
+  });
 });

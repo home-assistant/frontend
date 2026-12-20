@@ -3,6 +3,7 @@ import { customElement } from "lit/decorators";
 import {
   DEFAULT_ENERGY_COLLECTION_KEY,
   getEnergyDataCollection,
+  hasCombinableEnergySources,
 } from "../../../data/energy";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
@@ -61,6 +62,11 @@ export class WaterViewStrategy extends ReactiveElement {
       return view;
     }
 
+    if (hasCombinableEnergySources(prefs, ["water"])) {
+      view.footer!.card!.show_combine_sources = true;
+      energyCollection.setDefaultCombineSources(false);
+    }
+
     const section = view.sections![0] as LovelaceSectionConfig;
 
     section.cards!.push({
@@ -90,6 +96,34 @@ export class WaterViewStrategy extends ReactiveElement {
         type: "energy-sources-table",
         collection_key: collectionKey,
         types: ["water"],
+        grid_options: {
+          columns: 12,
+        },
+      });
+    }
+
+    if (
+      isEnergyCardVisible("water", "water-devices-detail-graph", prefs, hidden)
+    ) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_detail_graph_title"
+        ),
+        type: "water-devices-detail-graph",
+        collection_key: collectionKey,
+        grid_options: {
+          columns: 36,
+        },
+      });
+    }
+
+    if (isEnergyCardVisible("water", "water-devices-graph", prefs, hidden)) {
+      section.cards!.push({
+        title: hass.localize(
+          "ui.panel.energy.cards.energy_devices_graph_title"
+        ),
+        type: "water-devices-graph",
+        collection_key: collectionKey,
         grid_options: {
           columns: 12,
         },

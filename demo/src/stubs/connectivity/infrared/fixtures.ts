@@ -59,6 +59,10 @@ const REGISTRY_ENTRIES = [
 export const infraredFixtures: ConnectivityFixtures = {
   components: ["infrared"],
   manifests: [
+    manifest("infrared", "Infrared", {
+      config_flow: false,
+      integration_type: "entity",
+    }),
     manifest("broadlink", "Broadlink", {
       integration_type: "hub",
       iot_class: "local_polling",
@@ -99,9 +103,8 @@ export const infraredFixtures: ConnectivityFixtures = {
     }),
   backendTranslations: {
     entity_component: {
-      // The emitter is the default device class, stored under the "_" key.
-      "component.infrared.entity_component._.name": "Emitter",
-      "component.infrared.entity_component.receiver.name": "Receiver",
+      "component.infrared.entity_component.emitter.name": "Infrared emitter",
+      "component.infrared.entity_component.receiver.name": "Infrared receiver",
     },
   },
 };

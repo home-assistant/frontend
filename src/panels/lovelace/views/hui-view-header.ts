@@ -1,8 +1,11 @@
 import { mdiPencil, mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import type { ConfigPath } from "../../../common/util/config-path";
 import { DragScrollController } from "../../../common/controllers/drag-scroll-controller";
 import {
   ScrollFadeController,
@@ -18,7 +21,6 @@ import type { HuiBadge } from "../badges/hui-badge";
 import "../badges/hui-view-badges";
 import type { HuiCard } from "../cards/hui-card";
 import { showEditCardDialog } from "../editor/card-editor/show-edit-card-dialog";
-import type { LovelacePath } from "../editor/lovelace-path";
 import { setAtPath } from "../editor/lovelace-path";
 import { showEditViewHeaderDialog } from "../editor/view-header/show-edit-view-header-dialog";
 import type { Lovelace } from "../types";
@@ -29,9 +31,25 @@ export const DEFAULT_VIEW_HEADER_BADGES_WRAP = "wrap";
 
 @customElement("hui-view-header")
 export class HuiViewHeader extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this.card) {
+      this.card.hass = hass;
+    }
+  }
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public lovelace!: Lovelace;
+
+  @property({ attribute: false }) public editMode = false;
 
   @property({ attribute: false }) public card?: HuiCard;
 
@@ -39,12 +57,12 @@ export class HuiViewHeader extends LitElement {
 
   @property({ attribute: false }) public config?: LovelaceViewHeaderConfig;
 
-  @property({ attribute: false }) public path!: LovelacePath;
+  @property({ attribute: false }) public path!: ConfigPath;
 
   private _checkHidden() {
     const allHidden =
       !this.card &&
-      !this.lovelace.editMode &&
+      !this.editMode &&
       this.badges.every((badges) => badges.hidden);
     this.toggleAttribute("hidden", allHidden);
   }
@@ -78,16 +96,17 @@ export class HuiViewHeader extends LitElement {
 
   willUpdate(changedProperties: PropertyValues<this>): void {
     if (
+      !this.hasUpdated ||
       changedProperties.has("badges") ||
-      changedProperties.has("lovelace") ||
+      changedProperties.has("editMode") ||
       changedProperties.has("card")
     ) {
       this._checkHidden();
     }
 
-    if (changedProperties.has("config") || changedProperties.has("lovelace")) {
+    if (changedProperties.has("config") || changedProperties.has("editMode")) {
       this._dragScrollController.enabled =
-        !this.lovelace.editMode && this.config?.badges_wrap === "scroll";
+        !this.editMode && this.config?.badges_wrap === "scroll";
     }
 
     if (changedProperties.has("config")) {
@@ -101,19 +120,16 @@ export class HuiViewHeader extends LitElement {
     }
 
     if (this.card) {
-      if (changedProperties.has("hass")) {
-        this.card.hass = this.hass;
-      }
-      if (changedProperties.has("lovelace")) {
-        this.card.preview = this.lovelace.editMode;
+      if (changedProperties.has("editMode")) {
+        this.card.preview = this.editMode;
       }
     }
   }
 
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
-    element.hass = this.hass;
-    element.preview = this.lovelace.editMode;
+    element.hass = this._hass;
+    element.preview = this.editMode;
     element.config = cardConfig;
     element.load();
     return element;
@@ -123,7 +139,7 @@ export class HuiViewHeader extends LitElement {
     const cardConfig: LovelaceCardConfig = {
       type: "markdown",
       text_only: true,
-      content: this.hass.localize(
+      content: this._localize(
         "ui.panel.lovelace.editor.edit_view_header.default_title",
         { user: "{{ user }}" }
       ),
@@ -141,7 +157,7 @@ export class HuiViewHeader extends LitElement {
     });
   }
 
-  private get _cardPath(): LovelacePath {
+  private get _cardPath(): ConfigPath {
     return [...this.path, "header", "card"];
   }
 
@@ -163,7 +179,7 @@ export class HuiViewHeader extends LitElement {
   render() {
     if (!this.lovelace) return nothing;
 
-    const editMode = Boolean(this.lovelace?.editMode);
+    const editMode = this.editMode;
 
     const card = this.card;
 
@@ -184,7 +200,7 @@ export class HuiViewHeader extends LitElement {
               <div class="actions-container">
                 <div class="actions">
                   <ha-icon-button
-                    .label=${this.hass.localize("ui.common.edit")}
+                    .label=${this._localize("ui.common.edit")}
                     @click=${this._configure}
                     .path=${mdiPencil}
                   ></ha-icon-button>
@@ -224,7 +240,7 @@ export class HuiViewHeader extends LitElement {
                               <button class="add" @click=${this._addCard}>
                                 <ha-ripple></ha-ripple>
                                 <ha-svg-icon .path=${mdiPlus}></ha-svg-icon>
-                                ${this.hass.localize(
+                                ${this._localize(
                                   "ui.panel.lovelace.editor.edit_view_header.add_title"
                                 )}
                               </button>
@@ -254,6 +270,7 @@ export class HuiViewHeader extends LitElement {
                     <hui-view-badges
                       .badges=${this.badges}
                       .lovelace=${this.lovelace!}
+                      .editMode=${this.editMode}
                       .path=${[...this.path, "badges"]}
                       .showAddLabel=${this.badges.length === 0}
                     ></hui-view-badges>

@@ -1,7 +1,7 @@
 import type {
   HassConfig,
-  HassEntity,
-  HassEntityBase,
+  HassEntityState,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { describe, it, expect } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   computeAttributeNameDisplay,
 } from "../../../src/common/entity/compute_attribute_display";
 import type { FrontendLocaleData } from "../../../src/data/translation";
+import { TimeZone } from "../../../src/data/translation";
 import type { HomeAssistant } from "../../../src/types";
 
 export const localizeMock = (key: string) => {
@@ -31,7 +32,7 @@ export const stateObjMock = {
   attributes: {
     device_class: "temperature",
   },
-} as HassEntityBase;
+} as HassEntityStateBase;
 
 export const localeMock = {
   language: "en",
@@ -87,7 +88,7 @@ describe("computeAttributeValueDisplay", () => {
         device_class: "media_player",
         volume_level: 0.42,
       },
-    } as unknown as HassEntityBase;
+    } as unknown as HassEntityStateBase;
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObj,
@@ -99,12 +100,61 @@ describe("computeAttributeValueDisplay", () => {
     expect(result).toBe("42%");
   });
 
+  it("should not round the lowest light brightness down to 0%", () => {
+    const stateObj = {
+      entity_id: "light.test",
+      attributes: {
+        brightness: 1,
+      },
+    } as unknown as HassEntityStateBase;
+    const result = computeAttributeValueDisplay(
+      localizeMock,
+      stateObj,
+      localeMock,
+      configMock,
+      entitiesMock,
+      "brightness"
+    );
+    expect(result).toBe("1%");
+  });
+
+  it("should format a media duration with fractions of a second", () => {
+    const stateObj = {
+      entity_id: "media_player.test",
+      attributes: {
+        media_duration: 213.787,
+      },
+    } as unknown as HassEntityStateBase;
+    const result = computeAttributeValueDisplay(
+      localizeMock,
+      stateObj,
+      localeMock,
+      configMock,
+      entitiesMock,
+      "media_duration"
+    );
+    expect(result).toBe("03:33");
+  });
+
   it("should return formatted date for date string", () => {
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObjMock,
       localeMock,
       configMock,
+      entitiesMock,
+      "attribute",
+      "2023-10-10"
+    );
+    expect(result).toBe("October 10, 2023");
+  });
+
+  it("should not shift date string to another day in a server time zone", () => {
+    const result = computeAttributeValueDisplay(
+      localizeMock,
+      stateObjMock,
+      { ...localeMock, time_zone: TimeZone.server },
+      { ...configMock, time_zone: "America/New_York" },
       entitiesMock,
       "attribute",
       "2023-10-10"
@@ -157,7 +207,7 @@ describe("computeAttributeValueDisplay", () => {
       attributes: {
         temperature: 42,
       },
-    } as unknown as HassEntityBase;
+    } as unknown as HassEntityStateBase;
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObj,
@@ -175,7 +225,7 @@ describe("computeAttributeValueDisplay", () => {
       attributes: {
         temperature: 42,
       },
-    } as unknown as HassEntityBase;
+    } as unknown as HassEntityStateBase;
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObj,
@@ -207,7 +257,7 @@ describe("computeAttributeValueDisplay", () => {
         device_class: "media_player",
         volume_level: 0.42,
       },
-    } as unknown as HassEntityBase;
+    } as unknown as HassEntityStateBase;
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObj,
@@ -226,7 +276,7 @@ describe("computeAttributeValueDisplay", () => {
       attributes: {
         volume_level: 0.42,
       },
-    } as unknown as HassEntityBase;
+    } as unknown as HassEntityStateBase;
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObj,
@@ -239,13 +289,97 @@ describe("computeAttributeValueDisplay", () => {
     expect(result).toBe("Media Player Attribute Name");
   });
 
+  it("should return the translation of a group member", () => {
+    const localize = (key: string) =>
+      ({
+        "component.member_platform.entity.light.member_key.state_attributes.effect.state.candle":
+          "Candle",
+        "component.switch_platform.entity.switch.switch_key.state_attributes.effect.state.candle":
+          "Switch candle",
+      })[key] || "";
+    const entities = {
+      "light.group": { platform: "group" },
+      "light.plain": { platform: "plain_platform" },
+      "switch.member": {
+        platform: "switch_platform",
+        translation_key: "switch_key",
+      },
+      "light.member": {
+        platform: "member_platform",
+        translation_key: "member_key",
+      },
+    } as unknown as HomeAssistant["entities"];
+    const stateObj = {
+      entity_id: "light.group",
+      attributes: {
+        entity_id: ["light.plain", "switch.member", "light.member"],
+      },
+    } as unknown as HassEntityStateBase;
+
+    expect(
+      computeAttributeValueDisplay(
+        localize,
+        stateObj,
+        localeMock,
+        configMock,
+        entities,
+        "effect",
+        "candle"
+      )
+    ).toBe("Candle");
+    expect(
+      computeAttributeValueDisplay(
+        localize,
+        stateObj,
+        localeMock,
+        configMock,
+        entities,
+        "effect",
+        "fire"
+      )
+    ).toBe("fire");
+  });
+
+  it("should return the translation of a member in group_entities", () => {
+    const localize = (key: string) =>
+      ({
+        "component.member_platform.entity.light.member_key.state_attributes.effect.state.candle":
+          "Candle",
+      })[key] || "";
+    const entities = {
+      "light.integration_group": { platform: "integration_platform" },
+      "light.member": {
+        platform: "member_platform",
+        translation_key: "member_key",
+      },
+    } as unknown as HomeAssistant["entities"];
+    const stateObj = {
+      entity_id: "light.integration_group",
+      attributes: {
+        group_entities: ["light.member"],
+      },
+    } as unknown as HassEntityStateBase;
+
+    expect(
+      computeAttributeValueDisplay(
+        localize,
+        stateObj,
+        localeMock,
+        configMock,
+        entities,
+        "effect",
+        "candle"
+      )
+    ).toBe("Candle");
+  });
+
   it("should return attribute value", () => {
     const stateObj = {
       entity_id: "media_player.test",
       attributes: {
         volume_level: 0.42,
       },
-    } as unknown as HassEntityBase;
+    } as unknown as HassEntityStateBase;
     const result = computeAttributeValueDisplay(
       localizeMock,
       stateObj,
@@ -276,7 +410,7 @@ describe("computeAttributeNameDisplay", () => {
       attributes: {
         device_class: "light",
       },
-    } as HassEntity;
+    } as HassEntityState;
 
     const entities = {
       "light.test": {
@@ -310,7 +444,7 @@ describe("computeAttributeNameDisplay", () => {
       attributes: {
         device_class: "light",
       },
-    } as HassEntity;
+    } as HassEntityState;
 
     const entities = {} as unknown as HomeAssistant["entities"];
 
@@ -337,7 +471,7 @@ describe("computeAttributeNameDisplay", () => {
     const stateObj = {
       entity_id: "light.test",
       attributes: {},
-    } as HassEntity;
+    } as HassEntityState;
 
     const entities = {} as unknown as HomeAssistant["entities"];
 
@@ -356,7 +490,7 @@ describe("computeAttributeNameDisplay", () => {
     const stateObj = {
       entity_id: "light.test",
       attributes: {},
-    } as HassEntity;
+    } as HassEntityState;
 
     const entities = {} as unknown as HomeAssistant["entities"];
 
@@ -379,7 +513,7 @@ describe("computeAttributeNameDisplay", () => {
     const stateObj = {
       entity_id: "sensor.test",
       attributes: {},
-    } as HassEntity;
+    } as HassEntityState;
 
     expect(
       computeAttributeNameDisplay(
