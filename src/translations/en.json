@@ -12126,6 +12126,15 @@
               "sections": {
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "Display"
+                },
+                "colors": {
+                  "name": "Colors"
+                },
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 }
               },
               "data": {
@@ -12137,6 +12146,7 @@
                 "min": "[%key:ui::panel::lovelace::editor::card::generic::minimum%]",
                 "max": "[%key:ui::panel::lovelace::editor::card::generic::maximum%]",
                 "needle": "[%key:ui::panel::lovelace::editor::card::gauge::needle_gauge%]",
+                "display_type": "[%key:ui::panel::lovelace::editor::card::area::display_type%]",
                 "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
@@ -12147,12 +12157,32 @@
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               },
+              "data_description": {
+                "tap_action": "When you tap or click the card.",
+                "hold_action": "When you press and hold the card, or click and hold with a mouse.",
+                "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap."
+              },
               "selector": {
+                "display_type": {
+                  "options": {
+                    "bar": "Bar",
+                    "needle": "Needle"
+                  },
+                  "options_description": {
+                    "bar": "Fills the arc up to the value",
+                    "needle": "Shows a needle pointing at the value"
+                  }
+                },
                 "color_mode": {
                   "options": {
                     "color": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::color%]",
                     "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
                     "segments": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::segments%]"
+                  },
+                  "options_description": {
+                    "color": "Uses one color for the whole gauge",
+                    "severity": "Green, yellow, and red from the values you set",
+                    "segments": "Your own colors, each from a value you set"
                   }
                 },
                 "color": {
