@@ -12,12 +12,31 @@ const ltr = new RegExp(`^[^${rtlRange}]*[${ltrRange}]`);
 /* eslint-enable no-misleading-character-class */
 
 /**
- * Detect the direction of text: left-to-right, right-to-left, or neutral
+ * An initial RTL word takes precedence. Otherwise count directional words,
+ * favoring LTR on ties.
  *
  * @param {string} value
  * @returns {'rtl'|'ltr'|'neutral'}
  */
 export function estimateDirection(value: string) {
   const source = String(value || "");
-  return rtl.test(source) ? "rtl" : ltr.test(source) ? "ltr" : "neutral";
+  let rtlCount = 0;
+  let ltrCount = 0;
+
+  for (const word of source.split(/\s+/)) {
+    if (rtl.test(word)) {
+      if (ltrCount === 0) {
+        return "rtl";
+      }
+      rtlCount++;
+    } else if (ltr.test(word)) {
+      ltrCount++;
+    }
+  }
+
+  if (!rtlCount && !ltrCount) {
+    return "neutral";
+  }
+
+  return rtlCount > ltrCount ? "rtl" : "ltr";
 }
