@@ -6,12 +6,12 @@ const HEADERS = {
 };
 
 export const createSubConfigFlow = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   configEntryId: string,
   subFlowType: string,
   subentry_id?: string
 ) =>
-  hass.callApi<DataEntryFlowStep>(
+  callApi<DataEntryFlowStep>(
     "POST",
     "config/config_entries/subentries/flow",
     {
@@ -21,8 +21,11 @@ export const createSubConfigFlow = (
     HEADERS
   );
 
-export const fetchSubConfigFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi<DataEntryFlowStep>(
+export const fetchSubConfigFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) =>
+  callApi<DataEntryFlowStep>(
     "GET",
     `config/config_entries/subentries/flow/${flowId}`,
     undefined,
@@ -30,16 +33,18 @@ export const fetchSubConfigFlow = (hass: HomeAssistant, flowId: string) =>
   );
 
 export const handleSubConfigFlowStep = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   flowId: string,
   data: Record<string, any>
 ) =>
-  hass.callApi<DataEntryFlowStep>(
+  callApi<DataEntryFlowStep>(
     "POST",
     `config/config_entries/subentries/flow/${flowId}`,
     data,
     HEADERS
   );
 
-export const deleteSubConfigFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi("DELETE", `config/config_entries/subentries/flow/${flowId}`);
+export const deleteSubConfigFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) => callApi("DELETE", `config/config_entries/subentries/flow/${flowId}`);

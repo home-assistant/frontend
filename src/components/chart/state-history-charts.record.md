@@ -56,6 +56,8 @@ Built on `LitElement`. Turns a history result into a timeline for entities witho
 **States** `[review]`
 
 - `state.1` History integration not loaded, loading, or no history: a localised message replaces the charts.
+- `state.2` `[review]` Loading with a height given, outside a virtualised list: the loading block takes that height, so the skeleton drawn over it is as big as the charts.
+- `state.3` `[review]` Line chart placeholders while loading are as tall as `ha-chart-base` draws a chart by default, half their width and at least 200px, capped by `--chart-max-height` as a max height, so a percentage that can't resolve leaves the height alone.
 
 **Behaviour** `[review]`
 

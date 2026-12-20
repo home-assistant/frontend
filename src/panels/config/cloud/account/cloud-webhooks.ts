@@ -2,7 +2,10 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-spinner";
@@ -10,18 +13,17 @@ import "../../../../components/ha-switch";
 import "../../../../components/item/ha-row-item";
 import type { CloudStatusLoggedIn, CloudWebhook } from "../../../../data/cloud";
 import { createCloudhook, deleteCloudhook } from "../../../../data/cloud";
+import { apiContext, configContext } from "../../../../data/context";
 import type { Webhook, WebhookError } from "../../../../data/webhook";
 import { fetchWebhooks, isActiveCloudWebhook } from "../../../../data/webhook";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import { showManageCloudhookDialog } from "../dialog-manage-cloudhook/show-dialog-manage-cloudhook";
 import { cloudSubpageStyle } from "./cloud-subpage-style";
 
 @customElement("cloud-webhooks")
 export class CloudWebhooks extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatusLoggedIn;
@@ -34,6 +36,14 @@ export class CloudWebhooks extends LitElement {
 
   @state() private _progress: string[] = [];
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
   public connectedCallback() {
     super.connectedCallback();
     this._fetchData();
@@ -42,9 +52,8 @@ export class CloudWebhooks extends LitElement {
   protected render() {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass!.localize(
+        .header=${this._localize(
           "ui.panel.config.cloud.account.webhooks.title"
         )}
         back-path="/config/cloud/account"
@@ -52,25 +61,22 @@ export class CloudWebhooks extends LitElement {
         <div class="content">
           <ha-card
             outlined
-            header=${this.hass!.localize(
+            header=${this._localize(
               "ui.panel.config.cloud.account.webhooks.title"
             )}
           >
             <div class="card-content">
               <p>
-                ${this.hass!.localize(
-                  "ui.panel.config.cloud.account.webhooks.info"
-                )}
+                ${this._localize("ui.panel.config.cloud.account.webhooks.info")}
               </p>
               ${
                 !this.cloudStatus ||
                 !this._customHooks ||
                 !this._mobileHooks ||
-                !this._cloudHooks ||
-                !this.hass
+                !this._cloudHooks
                   ? html`
                       <div class="body-text">
-                        ${this.hass!.localize(
+                        ${this._localize(
                           "ui.panel.config.cloud.account.webhooks.loading"
                         )}
                       </div>
@@ -78,19 +84,19 @@ export class CloudWebhooks extends LitElement {
                   : this._customHooks.length === 0 && !this._mobileHooks.length
                     ? html`
                         <div class="body-text">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.cloud.account.webhooks.no_hooks_yet"
                           )}
                           <a href="/config/integrations"
-                            >${this.hass.localize(
+                            >${this._localize(
                               "ui.panel.config.cloud.account.webhooks.no_hooks_yet_link_integration"
                             )}
                           </a>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.cloud.account.webhooks.no_hooks_yet2"
                           )}
                           <a href="/config/automation/edit/new"
-                            >${this.hass.localize(
+                            >${this._localize(
                               "ui.panel.config.cloud.account.webhooks.no_hooks_yet_link_automation"
                             )}</a
                           >.
@@ -108,7 +114,7 @@ export class CloudWebhooks extends LitElement {
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass!.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.webhooks.link_learn_more"
                 )}
               </ha-button>
@@ -120,13 +126,13 @@ export class CloudWebhooks extends LitElement {
               ? html`
                   <ha-card
                     outlined
-                    header=${this.hass!.localize(
+                    header=${this._localize(
                       "ui.panel.config.cloud.account.webhooks.companion_title"
                     )}
                   >
                     <div class="card-content">
                       <p>
-                        ${this.hass!.localize(
+                        ${this._localize(
                           "ui.panel.config.cloud.account.webhooks.companion_info"
                         )}
                       </p>
@@ -141,45 +147,45 @@ export class CloudWebhooks extends LitElement {
 
           <ha-card
             outlined
-            header=${this.hass!.localize(
+            header=${this._localize(
               "ui.panel.config.cloud.account.webhooks.about_title"
             )}
           >
             <div class="card-content">
               <p>
-                ${this.hass!.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.webhooks.about_info"
                 )}
               </p>
               <ul class="examples">
                 <li>
-                  ${this.hass!.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.webhooks.example_camera"
                   )}
                 </li>
                 <li>
-                  ${this.hass!.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.webhooks.example_location"
                   )}
                 </li>
                 <li>
-                  ${this.hass!.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.webhooks.example_ifttt"
                   )}
                 </li>
                 <li>
-                  ${this.hass!.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.webhooks.example_nfc"
                   )}
                 </li>
                 <li>
-                  ${this.hass!.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.webhooks.example_sms"
                   )}
                 </li>
               </ul>
               <p class="note">
-                ${this.hass!.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.webhooks.about_note"
                 )}
               </p>
@@ -225,7 +231,7 @@ export class CloudWebhooks extends LitElement {
                     data-webhook-id=${entry.webhook_id}
                     @click=${this._handleManageButton}
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.webhooks.manage"
                     )}
                   </ha-button>
@@ -273,7 +279,7 @@ export class CloudWebhooks extends LitElement {
     let updatedWebhook;
 
     try {
-      updatedWebhook = await createCloudhook(this.hass!, webhookId);
+      updatedWebhook = await createCloudhook(this._api.callWS, webhookId);
     } catch (err: any) {
       alert((err as WebhookError).message);
       return;
@@ -299,10 +305,10 @@ export class CloudWebhooks extends LitElement {
   private async _disableWebhook(webhookId: string) {
     this._progress = [...this._progress, webhookId];
     try {
-      await deleteCloudhook(this.hass!, webhookId!);
+      await deleteCloudhook(this._api.callWS, webhookId);
     } catch (err: any) {
       alert(
-        `${this.hass!.localize(
+        `${this._localize(
           "ui.panel.config.cloud.account.webhooks.disable_hook_error_msg"
         )} ${(err as WebhookError).message}`
       );
@@ -321,12 +327,12 @@ export class CloudWebhooks extends LitElement {
   }
 
   private async _fetchData() {
-    if (!isComponentLoaded(this.hass!.config, "webhook")) {
+    if (!isComponentLoaded(this._hassConfig.config, "webhook")) {
       this._customHooks = [];
       this._mobileHooks = [];
       return;
     }
-    const hooks = await fetchWebhooks(this.hass!);
+    const hooks = await fetchWebhooks(this._api.callWS);
     const relevant = hooks.filter(isActiveCloudWebhook);
 
     // Mobile app webhooks are created automatically and shown in their own card.

@@ -94,7 +94,7 @@ class StorageClass {
         this.storage.setItem(storageKey, JSON.stringify(value));
       }
     } catch (_err: any) {
-      // Safari in private mode doesn't allow localstorage
+      // Storage can be full or blocked
     } finally {
       if (this._listeners[storageKey]) {
         this._listeners[storageKey].forEach((listener) =>

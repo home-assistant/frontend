@@ -25,7 +25,6 @@ import { ifDefined } from "lit/directives/if-defined";
 import { live } from "lit/directives/live";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomTargetEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import { stopPropagation } from "../../common/dom/stop_propagation";
@@ -105,7 +104,7 @@ export class HaTargetPickerItemRow extends LitElement {
 
   @property({ attribute: "item-id" }) public itemId!: string;
 
-  @property({ type: Boolean }) public expand = false;
+  @property({ type: Boolean, reflect: true }) public expand = false;
 
   @property({ type: Boolean, attribute: "sub-entry", reflect: true })
   public subEntry = false;
@@ -207,12 +206,10 @@ export class HaTargetPickerItemRow extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState!: HomeAssistantFormatters["formatEntityState"];
 

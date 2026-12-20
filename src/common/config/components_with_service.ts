@@ -2,8 +2,6 @@ import type { HomeAssistant } from "../../types";
 
 /** Return an array of domains with the service. */
 export const componentsWithService = (
-  hass: HomeAssistant,
+  services: HomeAssistant["services"],
   service: string
-): string[] =>
-  hass &&
-  Object.keys(hass.services).filter((key) => service in hass.services[key]);
+): string[] => Object.keys(services).filter((key) => service in services[key]);

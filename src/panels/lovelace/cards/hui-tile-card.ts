@@ -16,14 +16,18 @@ import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityState,
   consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
+  consumeStates,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import {
+  entityContentToEntityName,
+  isEmptyEntityContent,
+} from "../../../common/entity/entity_content";
 import { stateActive } from "../../../common/entity/state_active";
 import { stateColorCss } from "../../../common/entity/state_color";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/ha-card";
 import "../../../components/ha-state-icon";
 import "../../../components/tile/ha-tile-badge";
@@ -35,14 +39,11 @@ import {
   configContext,
   connectionContext,
   formattersContext,
-  statesContext,
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { timerJustFinished } from "../../../data/timer";
-import "../../../state-display/state-display";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
 } from "../../../types";
@@ -58,6 +59,7 @@ import { hasAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
+  LovelaceCardEditor,
   LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
@@ -68,9 +70,24 @@ import {
   getTileImageUrl,
   hasTileCardAction,
   hasTileIconAction,
+  migrateTileCardConfig,
 } from "./tile/tile-card-helpers";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { TileCardConfig } from "./types";
+import { LovelaceConfigError } from "../common/lovelace-config-error";
+
+const needsZoneStates = (
+  entityId: string | undefined,
+  stateObj: HassEntityState | undefined
+) => {
+  const domain = entityId ? computeDomain(entityId) : undefined;
+  return (
+    (domain === "person" || domain === "device_tracker") &&
+    stateObj !== undefined &&
+    stateObj.state !== "home" &&
+    stateObj.state !== "not_home"
+  );
+};
 
 @customElement("hui-tile-card")
 export class HuiTileCard extends LitElement implements LovelaceCard {
@@ -78,6 +95,15 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     const editor =
       await import("../editor/config-elements/hui-tile-card-editor");
     return new editor.TileCardEditor();
+  }
+
+  // Custom cards call this to load the form components their editor uses
+  public static async getConfigElement(): Promise<LovelaceCardEditor> {
+    await Promise.all([
+      import("../editor/hui-config-editor"),
+      import("../editor/config-elements/hui-card-features-editor"),
+    ]);
+    return document.createElement("hui-config-editor");
   }
 
   public static getStubConfig(
@@ -107,7 +133,19 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._cardFeatures?.forEach((features) => {
+      features.hass = hass!;
+    });
+  }
 
   @property({ attribute: false }) public layout?: string;
 
@@ -122,23 +160,23 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates | undefined>({
-    transformer: function (this: HuiTileCard, states) {
-      return this._selectZoneStates(states);
-    },
-    watch: ["_config"],
+  @consumeStates({
+    filter: (entityId) => entityId.startsWith("zone."),
+    when: (host: HuiTileCard) =>
+      needsZoneStates(host._config?.entity, host._stateObj),
+    watch: ["_config", "_stateObj"],
   })
-  private _zoneStates?: HassEntityStates;
+  private _zoneStates: HassEntityStates = {};
 
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -147,9 +185,10 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl!: HomeAssistantConnection["hassUrl"];
 
@@ -160,36 +199,6 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   @queryAll("hui-card-features")
   private _cardFeatures?: NodeListOf<HuiCardFeatures>;
-
-  private _selectZoneStates(
-    states: HassEntityStates | undefined
-  ): HassEntityStates | undefined {
-    const tileEntityId = this._config?.entity;
-    const domain = tileEntityId ? computeDomain(tileEntityId) : undefined;
-    if (!states || (domain !== "person" && domain !== "device_tracker")) {
-      return undefined;
-    }
-    const trackerState = states[tileEntityId!]?.state;
-    if (trackerState === "home" || trackerState === "not_home") {
-      return undefined;
-    }
-    const zones: HassEntityStates = {};
-    for (const entityId of Object.keys(states)) {
-      if (entityId.startsWith("zone.")) {
-        zones[entityId] = states[entityId];
-      }
-    }
-    return preserveUnchangedEntityStatesRecord(this._zoneStates, zones);
-  }
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.has("hass")) {
-      this._cardFeatures?.forEach((features) => {
-        features.hass = this.hass!;
-      });
-    }
-    return changedProps.size > 1 || !changedProps.has("hass");
-  }
 
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
@@ -219,12 +228,15 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   public setConfig(config: TileCardConfig): void {
     if (!config.entity) {
-      throw new Error("Specify an entity");
+      throw new LovelaceConfigError(
+        "Specify an entity",
+        "ui.errors.config.entity_required"
+      );
     }
 
     this._config = {
       ...getTileActionDefaults(config.entity),
-      ...config,
+      ...migrateTileCardConfig(config),
     };
     this._featureContext = {
       entity_id: config.entity,
@@ -367,22 +379,14 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
       `;
     }
 
-    const name = this._formatters.formatEntityName(stateObj, this._config.name);
+    const { primary, secondary } = this._config;
+
+    const entityName = entityContentToEntityName(primary);
+    const name = this._formatters.formatEntityName(stateObj, entityName);
 
     const active = stateActive(stateObj);
     const color = this._computeStateColor(stateObj, this._config.color);
     const domain = computeDomain(stateObj.entity_id);
-
-    const stateDisplay = this._config.hide_state
-      ? nothing
-      : html`
-          <state-display
-            .stateObj=${stateObj}
-            .content=${this._config.state_content}
-            .timeFormat=${this._config.time_format}
-          >
-          </state-display>
-        `;
 
     const style = {
       "--tile-color": color,
@@ -406,7 +410,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
         style=${styleMap(style)}
         class=${classMap({ active })}
         role=${ifDefined(hasFeatures ? "group" : undefined)}
-        aria-labelledby=${ifDefined(hasFeatures ? "name" : undefined)}
+        aria-label=${ifDefined(hasFeatures ? name : undefined)}
       >
         <ha-tile-container
           .featurePosition=${featurePosition}
@@ -455,11 +459,26 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
             )}
           </ha-tile-icon>
           <ha-tile-info slot="info">
-            <span slot="primary" class="primary" id="name">${name}</span>
+            <ha-entity-content
+              slot="primary"
+              class="primary"
+              default-content="name"
+              .stateObj=${stateObj}
+              .content=${primary}
+              .timeFormat=${this._config.time_format}
+            ></ha-entity-content>
             ${
-              stateDisplay
-                ? html`<span slot="secondary">${stateDisplay}</span>`
-                : nothing
+              isEmptyEntityContent(secondary)
+                ? nothing
+                : html`
+                    <ha-entity-content
+                      slot="secondary"
+                      default-content="state"
+                      .stateObj=${stateObj}
+                      .content=${secondary}
+                      .timeFormat=${this._config.time_format}
+                    ></ha-entity-content>
+                  `
             }
           </ha-tile-info>
           ${
@@ -467,7 +486,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
               ? html`
                   <hui-card-features
                     slot="features-inline"
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .context=${this._featureContext}
                     .color=${this._config.color}
                     .features=${features.inline}
@@ -481,7 +500,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
                   <hui-card-features
                     slot="features"
                     .columns=${features.columns}
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .context=${this._featureContext}
                     .color=${this._config.color}
                     .features=${features.below}

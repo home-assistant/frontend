@@ -7,7 +7,6 @@ import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import {
   fireEvent,
   type HASSDomCurrentTargetEvent,
@@ -25,6 +24,7 @@ import {
   servicesContext,
   statesContext,
 } from "../data/context";
+import { getHiddenFieldKeys } from "../data/field_visibility";
 import {
   fetchIntegrationManifest,
   type IntegrationManifest,
@@ -34,18 +34,20 @@ import {
   expandDeviceTarget,
   expandFloorTarget,
   expandLabelTarget,
-  fillFieldDefaults,
   filterTargetForSelector,
   resolveEntityIDs,
   type Selector,
   type TargetSelector,
 } from "../data/selector";
+import {
+  applyServiceFieldVisibility,
+  fillServiceFieldDefaults,
+  getService,
+  getServiceFlatFields,
+  type ServiceField,
+} from "../data/service";
 import type { HassServiceTargetWithExclude } from "../data/target";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantRegistries,
-  ValueChangedEvent,
-} from "../types";
+import type { HomeAssistantRegistries, ValueChangedEvent } from "../types";
 import { documentationUrlForVersion } from "../util/documentation-url";
 import { getSelectorFallbackValue } from "./ha-form/get-selector-fallback-value";
 import "./ha-checkbox";
@@ -96,18 +98,12 @@ const isFullWidthSelector = (selector?: Selector): boolean =>
 const isBooleanSelector = (selector?: Selector): boolean =>
   !!selector && "boolean" in selector;
 
-interface Field extends Omit<HassService["fields"][string], "selector"> {
+interface Field extends ServiceField {
   key: string;
-  selector?: Selector;
 }
 
 interface ExtHassService extends Omit<HassService, "fields"> {
-  fields: (Omit<HassService["fields"][string], "selector"> & {
-    key: string;
-    selector?: Selector;
-    fields?: Record<string, Omit<HassService["fields"][string], "selector">>;
-    collapsed?: boolean;
-  })[];
+  fields: Field[];
   flatFields: Field[];
   hasSelector: string[];
 }
@@ -165,9 +161,10 @@ export class HaServiceControl extends LitElement {
   private _registries?: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
@@ -247,14 +244,17 @@ export class HaServiceControl extends LitElement {
 
     if (oldValue?.action !== this.value?.action) {
       let updatedDefaultValue = false;
-      if (this._value && serviceData) {
+      const service = this._services
+        ? getService(this._services, this._value?.action)
+        : undefined;
+      if (this._value && service) {
         const loadDefaults = this.value && !("data" in this.value);
         if (!this._value.data) {
           this._value.data = {};
         }
-        const filled = fillFieldDefaults(
+        const filled = fillServiceFieldDefaults(
+          service.fields,
           this._value.data,
-          serviceData.flatFields.map((field) => [field.key, field]),
           !!loadDefaults
         );
         if (filled.changed) {
@@ -304,23 +304,12 @@ export class HaServiceControl extends LitElement {
         selector: value.selector as Selector | undefined,
       }));
 
-      const flatFields: Field[] = [];
-      const hasSelector: string[] = [];
-      fields.forEach((field) => {
-        if ((field as any).fields) {
-          Object.entries((field as any).fields).forEach(([key, subField]) => {
-            flatFields.push({ ...(subField as Field), key });
-            if ((subField as any).selector) {
-              hasSelector.push(key);
-            }
-          });
-        } else {
-          flatFields.push(field);
-          if (field.selector) {
-            hasSelector.push(field.key);
-          }
-        }
-      });
+      const flatFields: Field[] = getServiceFlatFields(
+        serviceDomains[domain][serviceName].fields
+      ).map(([key, field]) => ({ ...field, key }));
+      const hasSelector = flatFields
+        .filter((field) => field.selector)
+        .map((field) => field.key);
 
       return {
         ...serviceDomains[domain][serviceName],
@@ -330,6 +319,38 @@ export class HaServiceControl extends LitElement {
       };
     }
   );
+
+  private _hiddenFields = memoizeOne(
+    (
+      serviceData: ExtHassService | undefined,
+      data: Record<string, any> | undefined
+    ): Set<string> =>
+      serviceData
+        ? getHiddenFieldKeys(
+            serviceData.flatFields.map((field) => [field.key, field]),
+            data
+          )
+        : new Set()
+  );
+
+  private _applyFieldVisibility(data: Record<string, any>) {
+    const service = this._services
+      ? getService(this._services, this._value?.action)
+      : undefined;
+    if (!service) {
+      return data;
+    }
+    const result = applyServiceFieldVisibility(
+      service.fields,
+      this._value?.data,
+      data
+    );
+    result.hidden.forEach((key) => {
+      delete this._stickySelector[key];
+      this._checkedKeys.delete(key);
+    });
+    return result.data;
+  }
 
   private _getTargetedEntities = memoizeOne((target, value, registries) => {
     const states = this._states;
@@ -538,6 +559,8 @@ export class HaServiceControl extends LitElement {
     // Actions that can never have targets get null, like template targets
     const targetEntities = this._targetEntitiesForService(serviceData);
 
+    const hiddenFields = this._hiddenFields(serviceData, this._value?.data);
+
     const domain = this._value?.action
       ? computeDomain(this._value.action)
       : undefined;
@@ -653,18 +676,20 @@ export class HaServiceControl extends LitElement {
           ></ha-yaml-editor>`
         : serviceData?.fields.map((dataField) => {
             if (!dataField.fields) {
-              return this._renderField(
-                dataField,
-                hasOptional,
-                domain,
-                serviceName,
-                targetEntities
-              );
+              return hiddenFields.has(dataField.key)
+                ? nothing
+                : this._renderField(
+                    dataField,
+                    hasOptional,
+                    domain,
+                    serviceName,
+                    targetEntities
+                  );
             }
 
-            const fields = Object.entries(dataField.fields).map(
-              ([key, field]) => ({ key, ...field })
-            );
+            const fields = Object.entries(dataField.fields)
+              .map(([key, field]) => ({ key, ...field }))
+              .filter((field) => !hiddenFields.has(field.key));
 
             return fields.length &&
               this._hasFilteredFields(fields, targetEntities)
@@ -693,9 +718,9 @@ export class HaServiceControl extends LitElement {
                     .service=${this._value!.action}
                     .section=${dataField.key}
                   ></ha-service-section-icon>
-                  ${Object.entries(dataField.fields).map(([key, field]) =>
+                  ${fields.map((field) =>
                     this._renderField(
-                      { key, ...field },
+                      field,
                       hasOptional,
                       domain,
                       serviceName,
@@ -861,6 +886,7 @@ export class HaServiceControl extends LitElement {
     dataYaml: boolean
   ): string[] {
     const targetShown = Boolean(serviceData && "target" in serviceData);
+    const hiddenFields = this._hiddenFields(serviceData, this._value?.data);
     const shownFields = new Set(
       dataYaml
         ? []
@@ -868,6 +894,7 @@ export class HaServiceControl extends LitElement {
             .filter(
               (field) =>
                 field.selector &&
+                !hiddenFields.has(field.key) &&
                 (!field.filter ||
                   this._filterField(field.filter, targetEntities))
             )
@@ -966,7 +993,7 @@ export class HaServiceControl extends LitElement {
       fireEvent(this, "value-changed", {
         value: {
           ...this._value,
-          data,
+          data: this._applyFieldVisibility(data),
         },
       });
     }
@@ -1098,7 +1125,7 @@ export class HaServiceControl extends LitElement {
     fireEvent(this, "value-changed", {
       value: {
         ...this._value,
-        data,
+        data: this._applyFieldVisibility(data),
       },
     });
   }

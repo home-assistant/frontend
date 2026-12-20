@@ -15,12 +15,10 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-form/ha-form";
 import { configContext } from "../../../../data/context";
-import type { HomeAssistantConfig } from "../../../../types";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { TodoListCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
@@ -58,9 +56,10 @@ export class HuiTodoListEditor
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) =>
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) =>
       !!value?.config && isComponentLoaded(value.config, "todo"),
   })
   private _todoLoaded = false;

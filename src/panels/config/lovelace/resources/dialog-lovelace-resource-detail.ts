@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
@@ -10,7 +11,7 @@ import "../../../../components/ha-button";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
 import type { LovelaceResourcesMutableParams } from "../../../../data/lovelace/resource";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
-import type { HomeAssistant } from "../../../../types";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { LovelaceResourceDetailsDialogParams } from "./show-dialog-lovelace-resource-detail";
 
 const detectResourceType = (url?: string) => {
@@ -34,7 +35,7 @@ const detectResourceType = (url?: string) => {
 export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
   Partial<LovelaceResourcesMutableParams>
 >()(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: LovelaceResourceDetailsDialogParams;
 
@@ -80,9 +81,7 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
 
     const dialogTitle =
       this._params.resource?.url ||
-      this.hass!.localize(
-        "ui.panel.config.lovelace.resources.detail.new_resource"
-      );
+      this._localize("ui.panel.config.lovelace.resources.detail.new_resource");
 
     return html`
       <ha-dialog
@@ -93,20 +92,19 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
       >
         <ha-alert
           alert-type="warning"
-          .title=${this.hass!.localize(
+          .title=${this._localize(
             "ui.panel.config.lovelace.resources.detail.warning_header"
           )}
         >
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.config.lovelace.resources.detail.warning_text"
           )}
         </ha-alert>
 
         <ha-form
           autofocus
-          .schema=${this._schema(this._data)}
+          .schema=${this._schema(this._data, this._localize)}
           .data=${this._data}
-          .hass=${this.hass}
           .error=${this._error}
           .computeLabel=${this._computeLabel}
           @value-changed=${this._valueChanged}
@@ -118,7 +116,7 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
             slot="secondaryAction"
             @click=${this.closeDialog}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -132,10 +130,10 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
           >
             ${
               this._params.resource
-                ? this.hass!.localize(
+                ? this._localize(
                     "ui.panel.config.lovelace.resources.detail.update"
                   )
-                : this.hass!.localize(
+                : this._localize(
                     "ui.panel.config.lovelace.resources.detail.create"
                   )
             }
@@ -146,7 +144,7 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
   }
 
   private _schema = memoizeOne(
-    (data) =>
+    (data, localize: LocalizeFunc) =>
       [
         {
           name: "url",
@@ -163,13 +161,13 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
               options: [
                 {
                   value: "module",
-                  label: this.hass!.localize(
+                  label: localize(
                     "ui.panel.config.lovelace.resources.types.module"
                   ),
                 },
                 {
                   value: "css",
-                  label: this.hass!.localize(
+                  label: localize(
                     "ui.panel.config.lovelace.resources.types.css"
                   ),
                 },
@@ -177,7 +175,7 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
                   ? ([
                       {
                         value: "js",
-                        label: this.hass!.localize(
+                        label: localize(
                           "ui.panel.config.lovelace.resources.types.js"
                         ),
                       },
@@ -187,7 +185,7 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
                   ? ([
                       {
                         value: "html",
-                        label: this.hass!.localize(
+                        label: localize(
                           "ui.panel.config.lovelace.resources.types.html"
                         ),
                       },
@@ -203,7 +201,7 @@ export class DialogLovelaceResourceDetail extends DirtyStateProviderMixin<
   private _computeLabel = (
     entry: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.lovelace.resources.detail.${
         entry.name === "res_type" ? "type" : entry.name
       }`

@@ -1,16 +1,19 @@
 import type { TemplateResult } from "lit";
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { setViewTransitionDisabled } from "../../../../common/util/view-transition";
 import "../../../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../../../components/item/ha-list-item-switch";
-import type { HomeAssistant } from "../../../../types";
 
 @customElement("ha-debug-disable-view-transition-row")
 class HaDebugDisableViewTransitionRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @storage({ key: "disableViewTransition", state: true, subscribe: false })
   private _disabled = false;
@@ -24,12 +27,12 @@ class HaDebugDisableViewTransitionRow extends LitElement {
         @change=${this._checkedChanged}
       >
         <span slot="headline"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.tools.tabs.debug.disable_view_transition.title"
           )}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.config.tools.tabs.debug.disable_view_transition.description"
           )}</span
         >

@@ -9,11 +9,15 @@ import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { preventDefaultStopPropagation } from "../../../common/dom/prevent_default_stop_propagation";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { truncateWithEllipsis } from "../../../common/string/truncate-with-ellipsis";
-import type { LocalizeKeys } from "../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../common/translations/localize";
 import "../../../components/automation/ha-automation-row";
 import type { HaAutomationRow } from "../../../components/automation/ha-automation-row";
 import "../../../components/ha-card";
@@ -25,7 +29,6 @@ import type { ScriptFieldSidebarConfig } from "../../../data/automation";
 import type { Field } from "../../../data/script";
 import { SELECTOR_SELECTOR_BUILDING_BLOCKS } from "../../../data/selector/selector_selector";
 import { showPromptDialog } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
 import { showEditorToast } from "../automation/editor-toast";
 import { scrollRowIntoView } from "../automation/scroll-row-into-view";
 import { indentStyle, overflowStyles, rowStyles } from "../automation/styles";
@@ -35,8 +38,6 @@ import { renderCtrlOrCmd } from "../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-script-field-row")
 export default class HaScriptFieldRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property() public key!: string;
 
   @property({ attribute: false }) public excludeKeys: string[] = [];
@@ -48,6 +49,8 @@ export default class HaScriptFieldRow extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @property({ type: Boolean }) public highlight?: boolean;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _yamlMode = false;
 
@@ -96,7 +99,7 @@ export default class HaScriptFieldRow extends LitElement {
           >
             <ha-icon-button
               slot="trigger"
-              .label=${this.hass.localize("ui.common.menu")}
+              .label=${this._localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
 
@@ -105,20 +108,20 @@ export default class HaScriptFieldRow extends LitElement {
                 slot="icon"
                 .path=${mdiCommentEditOutline}
               ></ha-svg-icon>
-              ${this.hass.localize(
+              ${this._localize(
                 `ui.panel.config.automation.editor.note.${this.field.description ? "edit" : "add"}`
               )}
             </ha-dropdown-item>
             <ha-dropdown-item value="toggle_yaml_mode">
               <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
               <div class="overflow-label">
-                ${this.hass.localize(
+                ${this._localize(
                   `ui.panel.config.automation.editor.edit_${!this._yamlMode ? "yaml" : "ui"}`
                 )}
                 ${
                   !this.narrow && this._selected
                     ? html`<span class="shortcut">
-                        <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                        <span>${renderCtrlOrCmd(this._localize)}</span>
                         <span>+</span>
                         <span>Shift</span>
                         <span>+</span>
@@ -135,16 +138,16 @@ export default class HaScriptFieldRow extends LitElement {
             >
               <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
               <div class="overflow-label">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.automation.editor.actions.delete"
                 )}
                 ${
                   !this.narrow
                     ? html`<span class="shortcut">
-                        <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                        <span>${renderCtrlOrCmd(this._localize)}</span>
                         <span>+</span>
                         <span
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.panel.config.automation.editor.del"
                           )}</span
                         >
@@ -164,7 +167,7 @@ export default class HaScriptFieldRow extends LitElement {
                       id="note-icon"
                       tabindex="0"
                       .path=${mdiCommentTextOutline}
-                      .label=${this.hass.localize(
+                      .label=${this._localize(
                         "ui.panel.config.automation.editor.note.label"
                       )}
                       class="note-indicator"
@@ -202,10 +205,10 @@ export default class HaScriptFieldRow extends LitElement {
                     .highlight=${this.highlight}
                   >
                     <h3 slot="header">
-                      ${this.hass.localize(
+                      ${this._localize(
                         `ui.components.selectors.selector.types.${Object.keys(this.field.selector)[0]}` as LocalizeKeys
                       )}
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.script.editor.field.selector"
                       )}
                     </h3>
@@ -218,7 +221,7 @@ export default class HaScriptFieldRow extends LitElement {
                     >
                       <ha-icon-button
                         slot="trigger"
-                        .label=${this.hass.localize("ui.common.menu")}
+                        .label=${this._localize("ui.common.menu")}
                         .path=${mdiDotsVertical}
                       ></ha-icon-button>
                       <ha-dropdown-item value="toggle_yaml_mode" selector-row>
@@ -227,14 +230,14 @@ export default class HaScriptFieldRow extends LitElement {
                           .path=${mdiPlaylistEdit}
                         ></ha-svg-icon>
                         <div class="overflow-label">
-                          ${this.hass.localize(
+                          ${this._localize(
                             `ui.panel.config.automation.editor.edit_${!this._yamlMode ? "yaml" : "ui"}`
                           )}
                           ${
                             !this.narrow && this._selectorRowSelected
                               ? html`<span class="shortcut">
                                   <span
-                                    >${renderCtrlOrCmd(this.hass.localize)}</span
+                                    >${renderCtrlOrCmd(this._localize)}</span
                                   >
                                   <span>+</span>
                                   <span>Shift</span>
@@ -255,20 +258,18 @@ export default class HaScriptFieldRow extends LitElement {
                           .path=${mdiDelete}
                         ></ha-svg-icon>
                         <div class="overflow-label">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.automation.editor.actions.delete"
                           )}
                           ${
                             !this.narrow
                               ? html`<span class="shortcut">
                                   <span
-                                    >${renderCtrlOrCmd(
-                                      this.hass.localize
-                                    )}</span
+                                    >${renderCtrlOrCmd(this._localize)}</span
                                   >
                                   <span>+</span>
                                   <span
-                                    >${this.hass.localize(
+                                    >${this._localize(
                                       "ui.panel.config.automation.editor.del"
                                     )}</span
                                   >
@@ -383,15 +384,15 @@ export default class HaScriptFieldRow extends LitElement {
 
   private _editNote = async (): Promise<void> => {
     const note = await showPromptDialog(this, {
-      title: this.hass.localize(
+      title: this._localize(
         `ui.panel.config.automation.editor.note.${this.field.description ? "edit" : "add"}`
       ),
-      inputLabel: this.hass.localize(
+      inputLabel: this._localize(
         "ui.panel.config.automation.editor.note.label"
       ),
       inputType: "string",
       defaultValue: this.field.description,
-      confirmText: this.hass.localize("ui.common.submit"),
+      confirmText: this._localize("ui.common.submit"),
       multiline: true,
     });
     if (note !== null) {
@@ -477,10 +478,10 @@ export default class HaScriptFieldRow extends LitElement {
     }
 
     showEditorToast(this, {
-      message: this.hass.localize("ui.common.successfully_deleted"),
+      message: this._localize("ui.common.successfully_deleted"),
       duration: 4000,
       action: {
-        text: this.hass.localize("ui.common.undo"),
+        text: this._localize("ui.common.undo"),
         action: () => {
           fireEvent(window, "undo-change");
         },

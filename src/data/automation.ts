@@ -19,7 +19,12 @@ import type {
   DeviceCondition,
   DeviceTrigger,
 } from "./device/device_automation";
+import {
+  fillVisibleFieldDefaults,
+  type FieldWithVisibility,
+} from "./field_visibility";
 import type { Action, Field, MODES, Option } from "./script";
+import type { TargetSelector } from "./selector";
 import type { HassServiceTargetWithExclude } from "./target";
 import { migrateAutomationAction } from "./script";
 import type { TriggerDescription } from "./trigger";
@@ -127,7 +132,8 @@ export interface GeoLocationTrigger extends BaseTrigger {
   trigger: "geo_location";
   source: string;
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface MqttTrigger extends BaseTrigger {
@@ -186,7 +192,8 @@ export interface ZoneTrigger extends BaseTrigger {
   trigger: "zone";
   entity_id: string | string[];
   zone: string;
-  event: "enter" | "leave";
+  // Home Assistant defaults to "enter"
+  event?: "enter" | "leave";
 }
 
 export interface TagTrigger extends BaseTrigger {
@@ -396,37 +403,41 @@ export const expandConditionWithShorthand = (
 };
 
 export const triggerAutomationActions = (
-  hass: Pick<HomeAssistant, "callService">,
+  callService: HomeAssistant["callService"],
   entityId: string
 ) => {
-  hass.callService("automation", "trigger", {
+  callService("automation", "trigger", {
     entity_id: entityId,
     skip_condition: true,
   });
 };
 
-export const deleteAutomation = (hass: HomeAssistant, id: string) =>
-  hass.callApi("DELETE", `config/automation/config/${id}`);
+export const deleteAutomation = (
+  callApi: HomeAssistant["callApi"],
+  id: string
+) => callApi("DELETE", `config/automation/config/${id}`);
 
 let initialAutomationEditorData: Partial<AutomationConfig> | undefined;
 
-export const fetchAutomationFileConfig = (hass: HomeAssistant, id: string) =>
-  hass.callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
+export const fetchAutomationFileConfig = (
+  callApi: HomeAssistant["callApi"],
+  id: string
+) => callApi<AutomationConfig>("GET", `config/automation/config/${id}`);
 
 export const getAutomationStateConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
 ) =>
-  hass.callWS<{ config: AutomationConfig }>({
+  callWS<{ config: AutomationConfig }>({
     type: "automation/config",
     entity_id,
   });
 
 export const saveAutomationConfig = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   id: string,
   config: AutomationConfig
-) => hass.callApi<undefined>("POST", `config/automation/config/${id}`, config);
+) => callApi<undefined>("POST", `config/automation/config/${id}`, config);
 
 /**
  * Accumulates whether a deprecated config option was migrated while
@@ -512,6 +523,27 @@ export const ACTION_ROW_CONFIG_KEYS = [
   "enabled",
   "continue_on_error",
 ] as const;
+
+// The behavior field only gets its default once the item has a target.
+export const fillPlatformItemDefaults = (
+  description: {
+    target?: TargetSelector["target"];
+    fields: Record<string, FieldWithVisibility>;
+  },
+  target: HassServiceTargetWithExclude | undefined,
+  options: Record<string, unknown>,
+  loadDefaults: boolean
+): { values: Record<string, unknown>; changed: boolean } =>
+  fillVisibleFieldDefaults(
+    Object.entries(description.fields ?? {}),
+    options,
+    loadDefaults,
+    (field) =>
+      !!field.selector &&
+      "automation_behavior" in field.selector &&
+      !!description.target &&
+      !target
+  );
 
 export const pickRowConfig = <T extends object>(
   row: T,

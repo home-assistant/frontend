@@ -12,7 +12,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -21,6 +20,7 @@ import type { HaControlButton } from "../../../components/ha-control-button";
 import "../../../components/ha-control-button-group";
 import "../../../components/ha-control-select-menu";
 import "../../../components/ha-svg-icon";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
   apiContext,
   connectionContext,
@@ -31,18 +31,16 @@ import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
 import { normalizeTimerPresets, timerPresetLabel } from "../../../data/timer";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConnection,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type {
   LovelaceCardFeatureContext,
   TimerPresetsCardFeatureConfig,
 } from "./types";
+
+/* How long to wait for the entity's settings before showing without them */
+const ENTRY_TIMEOUT = 5000;
 
 const supportsTimerPresetsCardFeatureFromState = (
   stateObj: HassEntityState
@@ -82,16 +80,18 @@ class HuiTimerPresetsCardFeature
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
@@ -102,6 +102,14 @@ class HuiTimerPresetsCardFeature
   @state() private _presets: number[] = [];
 
   private _unsubEntityRegistry?: UnsubscribeFunc;
+
+  private _entryTimeout?: number;
+
+  // The presets are read from the entity's settings
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => this._unsubEntityRegistry !== undefined && this._entry === undefined
+  );
 
   public connectedCallback() {
     super.connectedCallback();
@@ -114,6 +122,8 @@ class HuiTimerPresetsCardFeature
   }
 
   private _unsubscribeEntityRegistry() {
+    window.clearTimeout(this._entryTimeout);
+
     if (this._unsubEntityRegistry) {
       this._unsubEntityRegistry();
       this._unsubEntityRegistry = undefined;
@@ -133,6 +143,23 @@ class HuiTimerPresetsCardFeature
       } catch (_e) {
         this._entry = null;
       }
+
+      // The registry gives no word when it fails to load, so stop waiting
+      // after a while. The entry still applies if it comes later.
+      window.clearTimeout(this._entryTimeout);
+      this._entryTimeout = window.setTimeout(() => {
+        if (this._entry === undefined) {
+          this._entry = null;
+        }
+      }, ENTRY_TIMEOUT);
+    }
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    if (changedProps.has("_entry")) {
+      this._presets = normalizeTimerPresets(
+        this._entry?.options?.timer?.presets
+      );
     }
   }
 
@@ -140,12 +167,7 @@ class HuiTimerPresetsCardFeature
     if (changedProps.has("context") || changedProps.has("_connection")) {
       this._unsubscribeEntityRegistry();
       this._subscribeEntityEntry();
-    }
-
-    if (changedProps.has("_entry")) {
-      this._presets = normalizeTimerPresets(
-        this._entry?.options?.timer?.presets
-      );
+      this.requestUpdate();
     }
   }
 
@@ -179,6 +201,11 @@ class HuiTimerPresetsCardFeature
     }
 
     const presets = this._presets;
+
+    // Keep the row while the presets load, so the card keeps its height
+    if (this._entry === undefined && this._unsubEntityRegistry) {
+      return html`<ha-control-button-group></ha-control-button-group>`;
+    }
 
     if (!presets.length) {
       return nothing;

@@ -1,6 +1,7 @@
 import type { BarSeriesOption } from "echarts/charts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
+import { getEntityState } from "../../../../common/entity/entity_state_lookup";
 import { getGraphColorByIndex } from "../../../../common/color/colors";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
@@ -44,7 +45,7 @@ export interface EnergyDevicesDetailGraphDataParams {
   resource?: DeviceConsumptionResource;
   localize: LocalizeFunc;
   locale: FrontendLocaleData;
-  states: HassEntityStates;
+  states: EntityStatesLookup;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
@@ -556,7 +557,8 @@ export function generateEnergyDevicesDetailGraphData(
         color: d.color as string,
         borderColor: d.itemStyle?.borderColor as string,
       },
-      noLabelClick: isExternalStatistic(statId) || !states[statId],
+      noLabelClick:
+        isExternalStatistic(statId) || !getEntityState(states, statId),
     };
   });
 

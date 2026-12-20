@@ -4,8 +4,10 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import type { ConfigPath } from "../../../common/util/config-path";
 import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import { deepEqual } from "../../../common/util/deep-equal";
 import "../../../components/ha-svg-icon";
@@ -19,6 +21,8 @@ import type {
 } from "../../../data/lovelace/config/view";
 import { normalizeViewConfig } from "../../../data/lovelace/config/normalize";
 import { isStrategyView } from "../../../data/lovelace/config/view";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import {
   childPanelReadyContext,
@@ -61,10 +65,8 @@ import {
 import { createErrorSectionConfig } from "../sections/hui-error-section";
 import "../sections/hui-section";
 import type { HuiSection } from "../sections/hui-section";
-import {
-  checkStrategyShouldRegenerate,
-  generateLovelaceViewStrategy,
-} from "../strategies/get-strategy";
+import { generateLovelaceViewStrategy } from "../strategies/get-strategy";
+import { StrategyDependenciesController } from "../strategies/strategy-dependencies-controller";
 import { strategyEditMode, type Lovelace } from "../types";
 import { PANEL_VIEW_LAYOUT, SIDEBAR_VIEW_LAYOUT } from "./const";
 import { getViewType } from "./get-view-type";
@@ -103,7 +105,39 @@ declare global {
 
 @customElement("hui-view")
 export class HUIView extends ReactiveElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (this._layoutElement) {
+      this._badges.forEach((badge) => {
+        badge.hass = hass;
+      });
+
+      this._cards.forEach((element) => {
+        element.hass = hass;
+      });
+
+      this._sections.forEach((element) => {
+        try {
+          element.hass = hass;
+        } catch (e: any) {
+          this._rebuildSection(element, createErrorSectionConfig(e.message));
+        }
+      });
+
+      this._layoutElement.hass = this._legacyHassStates.apply(hass);
+    }
+    if (oldHass && hass) {
+      this._strategyDependencies.hassUpdated(oldHass, hass);
+    }
+  }
 
   @property({ attribute: false }) public lovelace!: Lovelace;
 
@@ -123,6 +157,13 @@ export class HUIView extends ReactiveElement {
 
   private _layoutElement?: LovelaceViewElement;
 
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      this._layoutElement!.hass = hass;
+    },
+  });
+
   private _config?: LovelaceViewConfig;
 
   private _resolveInitialRender?: () => void;
@@ -133,6 +174,8 @@ export class HUIView extends ReactiveElement {
 
   @consume({ context: childPanelReadyContext })
   private _registerChildPanelReady?: RegisterChildPanelReady;
+
+  @consumeLocalize() private _localize!: LocalizeFunc;
 
   private _path = memoizeOne((index: number): ConfigPath => ["views", index]);
 
@@ -197,7 +240,7 @@ export class HUIView extends ReactiveElement {
       "ll-delete-card",
       (ev: HASSDomEvent<HASSDomEvents["ll-delete-card"]>) => {
         if (!this.lovelace) return;
-        performDeleteCard(this.hass.localize, this.lovelace, {
+        performDeleteCard(this._localize, this.lovelace, {
           ...ev.detail,
           path: normalizeCardPath(ev.detail.path),
         });
@@ -236,7 +279,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-copy-card"]>) => {
         const params = this._getCardClipboardParams(ev.detail.path);
         if (params) {
-          performCopy(this.hass.localize, this.lovelace, params);
+          performCopy(this._localize, this.lovelace, params);
         }
       }
     );
@@ -245,7 +288,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-cut-card"]>) => {
         const params = this._getCardClipboardParams(ev.detail.path);
         if (params) {
-          performCut(this.hass.localize, this.lovelace, params);
+          performCut(this._localize, this.lovelace, params);
         }
       }
     );
@@ -264,7 +307,7 @@ export class HUIView extends ReactiveElement {
         const viewType = getViewType(
           getAtPath<LovelaceViewConfig>(this.lovelace.config, getViewPath(path))
         );
-        performPaste(this.hass.localize, this.lovelace, {
+        performPaste(this._localize, this.lovelace, {
           type: "card",
           path,
           config:
@@ -314,7 +357,7 @@ export class HUIView extends ReactiveElement {
       "ll-delete-badge",
       (ev: HASSDomEvent<HASSDomEvents["ll-delete-badge"]>) => {
         if (!this.lovelace) return;
-        performDeleteBadge(this.hass.localize, this.lovelace, ev.detail);
+        performDeleteBadge(this._localize, this.lovelace, ev.detail);
       }
     );
     this.addEventListener(
@@ -322,7 +365,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-copy-badge"]>) => {
         const params = this._getBadgeClipboardParams(ev.detail.path);
         if (params) {
-          performCopy(this.hass.localize, this.lovelace, params);
+          performCopy(this._localize, this.lovelace, params);
         }
       }
     );
@@ -331,7 +374,7 @@ export class HUIView extends ReactiveElement {
       (ev: HASSDomEvent<HASSDomEvents["ll-cut-badge"]>) => {
         const params = this._getBadgeClipboardParams(ev.detail.path);
         if (params) {
-          performCut(this.hass.localize, this.lovelace, params);
+          performCut(this._localize, this.lovelace, params);
         }
       }
     );
@@ -439,6 +482,12 @@ export class HUIView extends ReactiveElement {
     this._registerChildPanelReady?.(this._initialRenderComplete);
   }
 
+  private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
+    onRegenerate: () => this._debounceRefreshConfig(),
+    regenerateOnLocalize: true,
+  });
+
   public willUpdate(changedProperties: PropertyValues<this>): void {
     super.willUpdate(changedProperties);
 
@@ -447,7 +496,7 @@ export class HUIView extends ReactiveElement {
        - initialization: create layout element, populate
        - config changed to view with same layout element
        - config changed to view with different layout element
-       - forwarded properties hass/narrow/lovelace/cards/badges change
+       - forwarded properties narrow/lovelace/cards/badges change
           - cards/badges change if one is rebuild when it was loaded later
           - lovelace changes if edit mode is enabled or config has changed
     */
@@ -464,30 +513,13 @@ export class HUIView extends ReactiveElement {
           (this._isStrategy &&
             strategyEditMode(this.lovelace) !== strategyEditMode(oldLovelace))))
     ) {
-      this._initializeConfig();
-      return;
-    }
-
-    if (!changedProperties.has("hass")) {
-      return;
-    }
-
-    const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
-    const viewConfig = this.lovelace.config.views[this.index];
-    if (oldHass && this.hass && this.lovelace && isStrategyView(viewConfig)) {
-      if (
-        this.hass.config.state === "RUNNING" &&
-        (oldHass.config.state !== "RUNNING" ||
-          oldHass.localize !== this.hass.localize ||
-          checkStrategyShouldRegenerate(
-            "view",
-            viewConfig.strategy,
-            oldHass,
-            this.hass
-          ))
-      ) {
-        this._debounceRefreshConfig();
+      const viewConfig = this.lovelace.config.views[this.index];
+      if (isStrategyView(viewConfig)) {
+        this._strategyDependencies.setStrategy("view", viewConfig.strategy);
+      } else {
+        this._strategyDependencies.clear();
       }
+      this._initializeConfig();
     }
   }
 
@@ -502,25 +534,6 @@ export class HUIView extends ReactiveElement {
     // If no layout element, we're still creating one
     if (this._layoutElement) {
       // Config has not changed. Just props
-      if (changedProperties.has("hass")) {
-        this._badges.forEach((badge) => {
-          badge.hass = this.hass;
-        });
-
-        this._cards.forEach((element) => {
-          element.hass = this.hass;
-        });
-
-        this._sections.forEach((element) => {
-          try {
-            element.hass = this.hass;
-          } catch (e: any) {
-            this._rebuildSection(element, createErrorSectionConfig(e.message));
-          }
-        });
-
-        this._layoutElement.hass = this.hass;
-      }
       if (changedProperties.has("narrow")) {
         this._layoutElement.narrow = this.narrow;
       }
@@ -593,7 +606,7 @@ export class HUIView extends ReactiveElement {
     this._createCards(viewConfig);
     this._createSections(viewConfig);
     this._layoutElement!.isStrategy = isStrategy;
-    this._layoutElement!.hass = this.hass;
+    this._layoutElement!.hass = this._legacyHassStates.apply(this.hass);
     this._layoutElement!.narrow = this.narrow;
     this._layoutElement!.lovelace = this.lovelace;
     this._layoutElement!.index = this.index;
@@ -636,6 +649,7 @@ export class HUIView extends ReactiveElement {
   private _createLayoutElement(config: LovelaceViewConfig): void {
     this._layoutElement = createViewElement(config) as LovelaceViewElement;
     this._layoutElementType = config.type;
+    this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
     this._layoutElement.addEventListener(
       "ll-rebuild",
       (ev: Event) => {

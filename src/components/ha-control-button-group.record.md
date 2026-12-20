@@ -45,7 +45,7 @@ Built on `LitElement`.
 **Variants** `[review]`
 
 - `variant.1` Horizontal (default) or vertical.
-- `variant.2` Mismatch: in the vertical layout only `ha-control-button` children lose the horizontal end margin. Other children keep it.
+- `variant.2` In the vertical layout, every child except the last loses the end margin and gets space below, as in the horizontal layout.
 
 **States**
 
@@ -88,5 +88,6 @@ Built on `LitElement`.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                      | Reason                                              | By          |
+| ---------- | ------------------------------------------------------------- | --------------------------------------------------- | ----------- |
+| 2026-12-16 | Vertical layout spaces all children, not only control buttons | The same as the horizontal layout. Agreed on Slack. | bramkragten |

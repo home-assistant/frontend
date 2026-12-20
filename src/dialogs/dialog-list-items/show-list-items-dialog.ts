@@ -1,18 +1,22 @@
 import { fireEvent } from "../../common/dom/fire_event";
 
-interface ListItem {
+export interface ListItem {
   icon?: string;
   iconPath?: string;
   label: string;
   description?: string;
-  action: () => any;
+  /** Shows a chevron, for an item that opens something next. */
+  next?: boolean;
+  /** Runs after the dialog has closed. */
+  action: () => unknown;
 }
 
 export interface ListItemsDialogParams {
   title?: string;
   items: ListItem[];
-  mode?: "dialog" | "bottom-sheet";
 }
+
+export const loadListItemsDialog = () => import("./dialog-list-items");
 
 export const showListItemsDialog = (
   element: HTMLElement,
@@ -20,6 +24,6 @@ export const showListItemsDialog = (
 ) =>
   fireEvent(element, "show-dialog", {
     dialogTag: "dialog-list-items",
-    dialogImport: () => import("./dialog-list-items"),
+    dialogImport: loadListItemsDialog,
     dialogParams: params,
   });
