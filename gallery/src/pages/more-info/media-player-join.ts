@@ -41,16 +41,16 @@ class DemoMoreInfoMediaPlayerJoin extends LitElement {
     hass.mockService("media_player", "unjoin", (_data, target) =>
       this._leaveGroup(target!.entity_id as string)
     );
-    hass.mockService("media_player", "volume_set", (data, target) =>
+    hass.mockService("media_player", "volume_set", (data) =>
       this._setAttribute(
-        target!.entity_id as string,
+        data!.entity_id as string,
         "volume_level",
         data!.volume_level
       )
     );
-    hass.mockService("media_player", "volume_mute", (data, target) =>
+    hass.mockService("media_player", "volume_mute", (data) =>
       this._setAttribute(
-        target!.entity_id as string,
+        data!.entity_id as string,
         "is_volume_muted",
         data!.is_volume_muted
       )

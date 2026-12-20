@@ -94,13 +94,21 @@ describe("ha-media-player-volume", () => {
 
   // A cancelled touch is often the browser taking over a scroll
   it("doesn't change the volume when a touch is cancelled", async () => {
-    const { slider, container, callService } = await mount();
+    vi.useFakeTimers();
+    try {
+      const { slider, container, callService } = await mount();
 
-    container!.dispatchEvent(touchEvent("touchstart", 0));
-    container!.dispatchEvent(touchEvent("touchcancel", 0));
+      container!.dispatchEvent(touchEvent("touchstart", 0));
+      slider!.value = 70;
+      slider!.dispatchEvent(new Event("input"));
+      container!.dispatchEvent(touchEvent("touchcancel", 0));
+      vi.advanceTimersByTime(200);
 
-    expect(callService).not.toHaveBeenCalled();
-    expect(slider!.value).toBe(50);
+      expect(callService).not.toHaveBeenCalled();
+      expect(slider!.value).toBe(50);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // The input events before a change would otherwise send the same value again

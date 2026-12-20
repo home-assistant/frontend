@@ -218,6 +218,8 @@ export class HaMediaPlayerVolume extends LitElement {
     if (ev.type === "touchend") {
       this._volumeController.handleTouchEnd(ev as TouchEvent);
     } else if (ev.type === "touchcancel") {
+      // Drop an update the slider queued before the touch was cancelled
+      this._debouncedVolumeSet.cancel();
       this._volumeController.handleTouchCancel();
     }
     setTimeout(() => {
