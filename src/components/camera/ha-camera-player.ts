@@ -977,11 +977,13 @@ export class HaCameraPlayer extends LitElement {
 
   private _doubleClick(ev: MouseEvent) {
     // A touch double tap is found on pointerup, not all touch screens fire dblclick
-    if (
-      !this._viewport ||
-      !this._canZoom() ||
-      (ev.type === "dblclick" && this._lastInput !== "mouse")
-    ) {
+    if (this._lastInput === "mouse") {
+      this._toggleZoom(ev);
+    }
+  }
+
+  private _toggleZoom(ev: MouseEvent) {
+    if (!this._viewport || !this._canZoom()) {
       return;
     }
     if (isZoomed(this._zoom)) {
@@ -1095,7 +1097,7 @@ export class HaCameraPlayer extends LitElement {
           DOUBLE_TAP_SLOP
       ) {
         this._lastTap = undefined;
-        this._doubleClick(ev);
+        this._toggleZoom(ev);
       }
     }
     // A tap toggles the controls, a mouse already shows them by moving
