@@ -47,8 +47,18 @@ export const getTargetText = (
       stateObj,
       registries
     );
+    const name = entityName || deviceName || targetId;
 
-    return entityName || deviceName || targetId;
+    const entry = registries.entities[targetId];
+    const areaId =
+      entry?.area_id ??
+      (entry?.device_id
+        ? registries.devices[entry.device_id]?.area_id
+        : undefined);
+    const area = areaId ? registries.areas[areaId] : undefined;
+    const areaName = area && computeAreaName(area);
+
+    return areaName ? `${name} · ${areaName}` : name;
   }
   if (targetType === "entity") {
     return localize(
