@@ -234,6 +234,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                       mode: "box",
                       translation_key: "color_mode",
                       options: ["color", "severity", "segments"],
+                      box_max_columns: 2,
                     },
                   },
                 },
