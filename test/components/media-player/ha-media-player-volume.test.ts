@@ -103,6 +103,27 @@ describe("ha-media-player-volume", () => {
     expect(slider!.value).toBe(50);
   });
 
+  // The input events before a change would otherwise send the same value again
+  it("sends the final volume of a drag only once", async () => {
+    vi.useFakeTimers();
+    try {
+      const { slider, callService } = await mount();
+
+      slider!.value = 70;
+      slider!.dispatchEvent(new Event("input"));
+      slider!.dispatchEvent(new Event("change"));
+      vi.advanceTimersByTime(200);
+
+      expect(callService).toHaveBeenCalledExactlyOnceWith(
+        "media_player",
+        "volume_set",
+        { entity_id: ENTITY_ID, volume_level: 0.7 }
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows no slider when the volume is unknown", async () => {
     const { slider } = await mount({ volume_level: undefined });
 
