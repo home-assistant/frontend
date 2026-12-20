@@ -19,7 +19,10 @@ const ltr = new RegExp(`^[^${rtlRange}]*[${ltrRange}]`);
  * @returns {'rtl'|'ltr'|'neutral'}
  */
 export function estimateDirection(value: string) {
-  const source = String(value || "");
+  const source = String(value || "").replace(
+    /[\u0660-\u0669\u06F0-\u06F9]/g,
+    ""
+  );
   let rtlCount = 0;
   let ltrCount = 0;
 
