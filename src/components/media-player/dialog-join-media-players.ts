@@ -4,6 +4,7 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { deepEqual } from "../../common/util/deep-equal";
 import { consume } from "../../common/decorators/consume";
@@ -96,10 +97,10 @@ class DialogJoinMediaPlayers extends LitElement {
     if (!opened && deepEqual(groupMembers, this._groupMembers)) {
       return;
     }
+    // Follow confirmed members even while a call runs: its state update can
+    // arrive before the call returns, and the selection would go stale.
     this._groupMembers = groupMembers;
-    if (opened || !this._submitting) {
-      this._selectedEntities = groupMembers;
-    }
+    this._selectedEntities = groupMembers;
   }
 
   public closeDialog() {
@@ -152,7 +153,9 @@ class DialogJoinMediaPlayers extends LitElement {
             : nothing
         }
         <div class="content">
-          ${this._rows(entityId).map(
+          ${repeat(
+            this._rows(entityId),
+            (id) => id,
             (id) =>
               html`<ha-media-player-toggle
                 .entityId=${id}

@@ -41,18 +41,40 @@ class DemoMoreInfoMediaPlayerJoin extends LitElement {
     hass.mockService("media_player", "unjoin", (_data, target) =>
       this._leaveGroup(target!.entity_id as string)
     );
+    hass.mockService("media_player", "volume_set", (data, target) =>
+      this._setAttribute(
+        target!.entity_id as string,
+        "volume_level",
+        data!.volume_level
+      )
+    );
+    hass.mockService("media_player", "volume_mute", (data, target) =>
+      this._setAttribute(
+        target!.entity_id as string,
+        "is_volume_muted",
+        data!.is_volume_muted
+      )
+    );
     await this.updateComplete;
     this._openDialog();
   }
 
-  private _withMembers(entityId: string, groupMembers: string[]) {
+  private _withAttribute(entityId: string, attribute: string, value: unknown) {
     const stateObj = this.hass!.states[entityId];
     return {
       [entityId]: {
         ...stateObj,
-        attributes: { ...stateObj.attributes, group_members: groupMembers },
+        attributes: { ...stateObj.attributes, [attribute]: value },
       },
     };
+  }
+
+  private _withMembers(entityId: string, groupMembers: string[]) {
+    return this._withAttribute(entityId, "group_members", groupMembers);
+  }
+
+  private _setAttribute(entityId: string, attribute: string, value: unknown) {
+    this.hass!.updateStates(this._withAttribute(entityId, attribute, value));
   }
 
   private _setGroup(leader: string, members: string[]) {

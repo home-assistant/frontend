@@ -243,6 +243,27 @@ describe("dialog-join-media-players", () => {
     expect(row(BEDROOM).showVolume).toBe(true);
   });
 
+  // The integration often updates the state before the call returns
+  it("follows a group change that arrives before the call returns", async () => {
+    let finish!: () => void;
+    const callService = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const { flip, settle, row, setMembers } = await mount(callService as never);
+
+    await flip(ENTITY_ID, false);
+    await setMembers([ENTITY_ID]);
+    finish();
+    await settle();
+
+    expect(row(ENTITY_ID).checked).toBe(true);
+    expect(row(ENTITY_ID).disabled).toBe(true);
+    expect(row(KITCHEN).checked).toBe(false);
+  });
+
   it("restores the real members and shows the error on failure", async () => {
     const callService = vi.fn().mockRejectedValue(new Error("Offline"));
     const { dialog, flip, settle, row } = await mount(callService);
