@@ -1,10 +1,14 @@
-import type { HassServiceTarget } from "home-assistant-js-websocket";
+import type {
+  HassServices,
+  HassServiceTarget,
+} from "home-assistant-js-websocket";
 import { is } from "superstruct";
 import { hasTemplate } from "../../../../common/string/has-template";
 import { getAutomationActionType } from "../../../../data/action";
 import type { AutomationClipboard } from "../../../../data/automation";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
 import type { ServiceAction } from "../../../../data/script";
+import { getService, getServiceFlatFields } from "../../../../data/service";
 import type { SingleHassServiceTarget } from "../../../../data/target";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
 import { actionConfigStructService } from "../structs/action-struct";
@@ -100,6 +104,37 @@ export const getServiceActionTarget = (
     }
   }
   return target;
+};
+
+/**
+ * Switches `config` to the service of `action`. Keeps the target when the new
+ * service takes one, the data it has fields for and the other options of
+ * `config`. A target picked with the new service replaces the old one.
+ */
+export const replacePerformAction = (
+  config: PerformActionConfig,
+  action: ServiceAction,
+  services: HassServices
+): CallServiceActionConfig => {
+  const service = getService(services, action.action);
+  const current = performActionToServiceAction(config);
+  const fields = new Set(
+    getServiceFlatFields(service?.fields ?? {}).map(([key]) => key)
+  );
+  const data = Object.fromEntries(
+    Object.entries(current.data ?? {}).filter(([key]) => fields.has(key))
+  );
+  const target =
+    action.target ??
+    (service?.target ? getServiceActionTarget(current) : undefined);
+  return serviceActionToPerformAction(
+    {
+      action: action.action,
+      ...(Object.keys(data).length ? { data } : {}),
+      ...(target ? { target } : {}),
+    },
+    config
+  );
 };
 
 /** Only without templates, which dashboards don't render. */

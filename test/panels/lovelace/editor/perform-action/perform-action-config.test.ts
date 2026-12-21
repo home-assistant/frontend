@@ -1,9 +1,11 @@
+import type { HassServices } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
 import {
   getPastePerformAction,
   getServiceActionTarget,
   isPerformActionConfig,
   performActionToServiceAction,
+  replacePerformAction,
   serviceActionToPerformAction,
 } from "../../../../../src/panels/lovelace/editor/perform-action/perform-action-config";
 
@@ -208,5 +210,53 @@ describe("perform action config", () => {
         service_data: ["brightness"],
       })
     ).toBe(false);
+  });
+
+  it("keeps the target and the data the new service supports on replace", () => {
+    const services = {
+      light: {
+        toggle: {
+          target: {},
+          fields: {
+            advanced_fields: { fields: { transition: { selector: {} } } },
+          },
+        },
+      },
+      script: { morning: { fields: {} } },
+    } as unknown as HassServices;
+    const config = {
+      action: "call-service" as const,
+      service: "light.turn_on",
+      perform_action: "",
+      service_data: {
+        entity_id: "light.kitchen",
+        brightness: 1,
+        transition: 2,
+      },
+      confirmation: { text: "Sure?" },
+    };
+    expect(
+      replacePerformAction(config, { action: "light.toggle" }, services)
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "light.toggle",
+      data: { transition: 2 },
+      target: { entity_id: "light.kitchen" },
+      confirmation: { text: "Sure?" },
+    });
+    expect(
+      replacePerformAction(
+        config,
+        { action: "light.toggle", target: { area_id: "hall" } },
+        services
+      ).target
+    ).toEqual({ area_id: "hall" });
+    expect(
+      replacePerformAction(config, { action: "script.morning" }, services)
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "script.morning",
+      confirmation: { text: "Sure?" },
+    });
   });
 });
