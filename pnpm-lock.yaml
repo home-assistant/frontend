@@ -270,7 +270,7 @@ importers:
         version: 13.0.6
       '@home-assistant/webawesome':
         specifier: 3.15.0-ha.1
-        version: 3.15.0-ha.1(@floating-ui/utils@0.2.12)(@types/node@24.19.5)
+        version: 3.15.0-ha.1(@floating-ui/utils@0.2.13)(@types/node@24.19.5)
       '@lezer/common':
         specifier: 1.5.7
         version: 1.5.7
@@ -741,8 +741,8 @@ importers:
   packages/components:
     dependencies:
       '@floating-ui/dom':
-        specifier: ^1.8.0
-        version: 1.8.0
+        specifier: ^1.8.1
+        version: 1.8.1
     devDependencies:
       '@custom-elements-manifest/analyzer':
         specifier: 0.11.0
@@ -2133,14 +2133,14 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@floating-ui/core@1.8.0':
-    resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
+  '@floating-ui/core@1.8.1':
+    resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
 
-  '@floating-ui/dom@1.8.0':
-    resolution: {integrity: sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg==}
+  '@floating-ui/dom@1.8.1':
+    resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
 
-  '@floating-ui/utils@0.2.12':
-    resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+  '@floating-ui/utils@0.2.13':
+    resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
   '@formatjs/bigdecimal@0.2.12':
     resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
@@ -10656,16 +10656,16 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@floating-ui/core@1.8.0':
+  '@floating-ui/core@1.8.1':
     dependencies:
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/dom@1.8.0':
+  '@floating-ui/dom@1.8.1':
     dependencies:
-      '@floating-ui/core': 1.8.0
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/core': 1.8.1
+      '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/utils@0.2.12': {}
+  '@floating-ui/utils@0.2.13': {}
 
   '@formatjs/bigdecimal@0.2.12': {}
 
@@ -10782,10 +10782,10 @@ snapshots:
     dependencies:
       is-negated-glob: 1.0.0
 
-  '@home-assistant/webawesome@3.15.0-ha.1(@floating-ui/utils@0.2.12)(@types/node@24.19.5)':
+  '@home-assistant/webawesome@3.15.0-ha.1(@floating-ui/utils@0.2.13)(@types/node@24.19.5)':
     dependencies:
       '@ctrl/tinycolor': 4.1.0
-      '@floating-ui/dom': 1.8.0
+      '@floating-ui/dom': 1.8.1
       '@konnorr/qr-creator': 1.1.0
       '@lit-labs/ssr': 4.1.0(@types/node@24.19.5)
       '@lit-labs/ssr-client': 1.1.8
@@ -10793,7 +10793,7 @@ snapshots:
       '@lit/react': 1.0.8
       '@shoelace-style/animations': 1.2.0
       '@shoelace-style/localize': 3.2.3
-      composed-offset-position: 0.0.6(@floating-ui/utils@0.2.12)
+      composed-offset-position: 0.0.6(@floating-ui/utils@0.2.13)
       lit: 3.3.3
       marked: 11.2.0
       microlighter: 2.2.0
@@ -13681,9 +13681,9 @@ snapshots:
 
   common-tags@1.8.2: {}
 
-  composed-offset-position@0.0.6(@floating-ui/utils@0.2.12):
+  composed-offset-position@0.0.6(@floating-ui/utils@0.2.13):
     dependencies:
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/utils': 0.2.13
 
   compressible@2.0.18:
     dependencies:
