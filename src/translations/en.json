@@ -14158,8 +14158,11 @@
                 "controls": "Controls",
                 "controls_list": {
                   "hue": "Hue",
+                  "hue_description": "Pick a color",
                   "saturation": "Saturation",
-                  "hue_saturation": "Hue and saturation"
+                  "saturation_description": "Adjust how intense the color is",
+                  "hue_saturation": "Hue and saturation",
+                  "hue_saturation_description": "Pick a color and adjust its intensity"
                 },
                 "data": {
                   "controls": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls%]"
@@ -14170,6 +14173,11 @@
                       "hue": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::hue%]",
                       "saturation": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::saturation%]",
                       "hue_saturation": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::hue_saturation%]"
+                    },
+                    "options_description": {
+                      "hue": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::hue_description%]",
+                      "saturation": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::saturation_description%]",
+                      "hue_saturation": "[%key:ui::panel::lovelace::editor::features::types::light-color::controls_list::hue_saturation_description%]"
                     }
                   }
                 }

@@ -21,9 +21,16 @@ const SCHEMA = [
     selector: {
       select: {
         multiple: false,
-        mode: "list",
+        mode: "box",
         translation_key: "controls",
-        options: LIGHT_COLOR_CONTROLS,
+        options: LIGHT_COLOR_CONTROLS.map((control) => ({
+          value: control,
+          image: {
+            src: `/static/images/form/feature_light_color_${control}.svg`,
+            src_dark: `/static/images/form/feature_light_color_${control}_dark.svg`,
+            flip_rtl: true,
+          },
+        })),
       },
     },
   },
