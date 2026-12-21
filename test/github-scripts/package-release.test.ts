@@ -16,6 +16,7 @@ import {
   planRelease,
   releaseChangelog,
   versionAlias,
+  versionsPublishedSince,
 } from "../../.github/scripts/package-release.mts";
 
 const CHANGELOG = `# Changelog
@@ -173,6 +174,22 @@ describe("planRelease", () => {
     });
   });
 
+  it("keeps the beta it published when it runs again", () => {
+    expect(
+      planRelease({
+        version: "0.3.0",
+        publishedVersions: ["0.2.0", "0.3.0-beta.0"],
+        publishedSinceRelease: ["0.3.0-beta.0"],
+        prerelease: false,
+        changes,
+      })
+    ).toMatchObject({
+      version: "0.3.0-beta.0",
+      distTag: "beta",
+      publish: false,
+    });
+  });
+
   it("publishes a patch version as stable without a beta", () => {
     expect(
       planRelease({
@@ -237,6 +254,24 @@ describe("planRelease", () => {
       })
     ).toBeUndefined();
   });
+});
+
+it("finds the versions published since a frontend release", () => {
+  const dist = { tarball: "" };
+
+  expect(
+    versionsPublishedSince(
+      {
+        versions: { "0.2.0": { dist }, "0.3.0-beta.0": { dist } },
+        time: {
+          created: "2026-01-01T00:00:00.000Z",
+          "0.2.0": "2026-11-25T18:00:00.000Z",
+          "0.3.0-beta.0": "2026-12-02T18:05:00.000Z",
+        },
+      },
+      "2026-12-02T18:00:00Z"
+    )
+  ).toEqual(["0.3.0-beta.0"]);
 });
 
 it("names a version as a Netlify deploy alias", () => {

@@ -7,17 +7,22 @@
 //
 //   node .github/scripts/publish-packages.mts [--dry-run]
 //
-// It reads FRONTEND_TAG, PRERELEASE ("true" for a frontend beta),
-// GITHUB_REPOSITORY, GITHUB_SHA and GH_TOKEN, and publishes with npm trusted
-// publishing. A dry run plans, builds and packs like a release, and runs
-// `npm publish --dry-run`, but publishes and creates nothing.
+// It reads FRONTEND_TAG, FRONTEND_PUBLISHED_AT (when the frontend release was
+// published), PRERELEASE ("true" for a frontend beta), GITHUB_REPOSITORY,
+// GITHUB_SHA and GH_TOKEN, and publishes with npm trusted publishing. A dry
+// run plans, builds and packs like a release, and runs `npm publish
+// --dry-run`, but publishes and creates nothing.
 //
 // Writes the "published" output: a JSON object from package name to the
-// version, npm tag and Netlify alias it released, for deploys like Storybook,
-// and a table of what happened to each package to the job summary.
+// version, npm tag and Netlify alias this frontend release released, for
+// deploys like Storybook, and a table of what happened to each package to the
+// job summary. A package that fails doesn't stop the others: the run fails
+// once the rest are done.
 //
 // Safe to run again: a version npm already has is not published again, and
-// only its missing GitHub release is created, at the commit of this run.
+// only its missing GitHub release is created, at the commit of this run. The
+// output still holds what this frontend release published in an earlier run,
+// so a deploy that failed then runs again.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -41,6 +46,8 @@ import {
   releaseTag,
   setPackageVersion,
   versionAlias,
+  versionsPublishedSince,
+  type WorkspacePackage,
 } from "./package-release.mts";
 
 interface Released {
@@ -68,7 +75,7 @@ const log = (message: string) => {
   console.log(message);
 };
 
-const annotate = (level: "notice" | "warning", message: string) => {
+const annotate = (level: "notice" | "warning" | "error", message: string) => {
   log(`::${level}::${message}`);
 };
 
@@ -198,6 +205,10 @@ const writeSummary = async (rows: string[][]) => {
 
 const main = async () => {
   const frontendTag = requireEnv("FRONTEND_TAG");
+  // A dry run has no release, so nothing on npm was published by it
+  const releasedAt = dryRun
+    ? new Date().toISOString()
+    : requireEnv("FRONTEND_PUBLISHED_AT");
   const prerelease = process.env.PRERELEASE === "true";
   const repo = process.env.GITHUB_REPOSITORY || "home-assistant/frontend";
   const sha =
@@ -206,12 +217,9 @@ const main = async () => {
 
   const released: Record<string, Released> = {};
   const rows: string[][] = [];
+  let failed = false;
 
-  for (const pkg of await listPackages(process.cwd())) {
-    if (pkg.private) {
-      continue;
-    }
-
+  const release = async (pkg: WorkspacePackage) => {
     const skip = (reason: string, level?: "notice" | "warning") => {
       rows.push([pkg.name, pkg.version, "", reason]);
 
@@ -229,10 +237,9 @@ const main = async () => {
         `Not released: ${pkg.version} was not set by script/version_bump.js, which gives a version like 1.2.3 its own changelog section`,
         "notice"
       );
-      continue;
+      return;
     }
 
-    // eslint-disable-next-line no-await-in-loop
     const packument = await fetchPackument(pkg.name);
 
     // npm trusted publishing is set up per package, which has to exist first
@@ -241,21 +248,22 @@ const main = async () => {
 
     if (!packument && !dryRun) {
       skip(`Not released. ${notOnNpm}`, "warning");
-      continue;
+      return;
     }
 
     // A dry run still builds and packs a package that isn't on npm yet
     const publishedVersions = Object.keys(packument?.versions ?? {});
+    const publishedSinceRelease = versionsPublishedSince(packument, releasedAt);
     const latest = latestBeta(pkg.version, publishedVersions);
     const latestChangelog =
       packument && prerelease && latest
-        ? // eslint-disable-next-line no-await-in-loop
-          await fetchPublishedChangelog(packument, latest)
+        ? await fetchPublishedChangelog(packument, latest)
         : undefined;
 
     const plan = planRelease({
       version: pkg.version,
       publishedVersions,
+      publishedSinceRelease,
       prerelease,
       changes,
       latestBetaChanges: latestChangelog
@@ -265,14 +273,25 @@ const main = async () => {
 
     if (!plan) {
       skip("Already released as stable");
-      continue;
+      return;
     }
 
+    const output: Released = {
+      version: plan.version,
+      distTag: plan.distTag,
+      alias:
+        plan.distTag === "latest" ? versionAlias(plan.version) : plan.distTag,
+    };
     const tag = releaseTag(pkg.name, plan.version);
 
     if (!plan.publish && releaseExists(repo, tag)) {
       rows.push([pkg.name, plan.version, plan.distTag, "Already released"]);
-      continue;
+
+      // Published by this frontend release in an earlier run
+      if (publishedSinceRelease.includes(plan.version)) {
+        released[pkg.name] = output;
+      }
+      return;
     }
 
     if (plan.heldBack) {
@@ -284,12 +303,10 @@ const main = async () => {
       : `${dryRun ? "Would get its" : "Created its"} missing GitHub release`;
 
     if (plan.publish) {
-      // eslint-disable-next-line no-await-in-loop
       await publish(pkg.dir, plan.version, plan.distTag);
     }
 
     if (!dryRun) {
-      // eslint-disable-next-line no-await-in-loop
       await createRelease({
         repo,
         sha,
@@ -299,12 +316,7 @@ const main = async () => {
         prerelease: plan.distTag !== "latest",
       });
 
-      released[pkg.name] = {
-        version: plan.version,
-        distTag: plan.distTag,
-        alias:
-          plan.distTag === "latest" ? versionAlias(plan.version) : plan.distTag,
-      };
+      released[pkg.name] = output;
     }
 
     rows.push([
@@ -316,6 +328,22 @@ const main = async () => {
         .map((part) => part?.replace(/\.$/, ""))
         .join(". ") + ".",
     ]);
+  };
+
+  for (const pkg of await listPackages(process.cwd())) {
+    if (pkg.private) {
+      continue;
+    }
+
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await release(pkg);
+    } catch (err) {
+      failed = true;
+      const message = err instanceof Error ? err.message : String(err);
+      annotate("error", `${pkg.name}: ${message}`);
+      rows.push([pkg.name, pkg.version, "", `Failed: ${message}`]);
+    }
   }
 
   await writeSummary(rows);
@@ -326,6 +354,10 @@ const main = async () => {
     await appendFile(process.env.GITHUB_OUTPUT, output);
   } else {
     process.stdout.write(output);
+  }
+
+  if (failed) {
+    throw new Error("Not every package was released, see the errors above");
   }
 };
 

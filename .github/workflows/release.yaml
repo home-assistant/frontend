@@ -201,15 +201,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FRONTEND_TAG: ${{ github.event.release.tag_name }}
+          FRONTEND_PUBLISHED_AT: ${{ github.event.release.published_at }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: node .github/scripts/publish-packages.mts
 
   # The main Storybook site shows the stable version on npm, with an alias per
-  # stable version (v1-2-3). A beta goes to the beta alias.
+  # stable version (v1-2-3). A beta goes to the beta alias. Also runs when
+  # another package failed to publish.
   components-storybook:
     name: Components Storybook
     needs: publish-packages
-    if: fromJSON(needs.publish-packages.outputs.published)['@home-assistant/components']
+    if: ${{ !cancelled() && fromJSON(needs.publish-packages.outputs.published || '{}')['@home-assistant/components'] }}
     permissions:
       contents: read
     # actionlint doesn't accept $/ for reusable workflows yet

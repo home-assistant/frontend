@@ -38,8 +38,10 @@ on:
 
 permissions: {}
 
+# A label change only checks the changelog again, in a group of its own so it
+# doesn't cancel the dry run of the last push
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && '-labels' || '' }}
   cancel-in-progress: true
 
 env:

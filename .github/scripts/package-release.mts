@@ -236,6 +236,9 @@ interface PlanReleaseOptions {
   version: string;
   // Every version on npm
   publishedVersions: Iterable<string>;
+  // The versions on npm that were published since the frontend release was
+  // published, by this release itself, like when it runs again
+  publishedSinceRelease?: Iterable<string>;
   // The frontend release is a pre-release (beta)
   prerelease: boolean;
   // The changelog section of the version, in the package and in the newest
@@ -250,13 +253,15 @@ interface PlanReleaseOptions {
 // to release.
 //
 // A new minor or major version is only published as stable once it has a
-// beta. The pre-release checkbox of a frontend release is set by hand and has
-// been missed on a beta before, and a stable version on npm can't be taken
-// back, while a beta too many is harmless: the stable version then follows
-// with the next stable frontend release.
+// beta from an earlier frontend release. The pre-release checkbox of a
+// frontend release is set by hand and has been missed on a beta before, and a
+// stable version on npm can't be taken back, while a beta too many is
+// harmless: the stable version then follows with the next stable frontend
+// release.
 export const planRelease = ({
   version,
   publishedVersions,
+  publishedSinceRelease = [],
   prerelease,
   changes,
   latestBetaChanges,
@@ -266,15 +271,26 @@ export const planRelease = ({
   const latest = latestBeta(version, published);
 
   if (!prerelease) {
-    if (published.has(version) || latest || parseStableVersion(version)[2]) {
+    if (published.has(version) || parseStableVersion(version)[2]) {
       return { version, distTag: "latest", publish: !published.has(version) };
+    }
+
+    if (latest && !new Set(publishedSinceRelease).has(latest)) {
+      return { version, distTag: "latest", publish: true };
+    }
+
+    const heldBack = `${version} has no beta from an earlier frontend release yet, so this stable frontend release publishes one. The stable version follows with the next stable frontend release.`;
+
+    // This release published the beta already, and runs again
+    if (latest) {
+      return { version: latest, distTag: BETA, publish: false, heldBack };
     }
 
     return {
       version: nextBeta(version, published),
       distTag: BETA,
       publish: true,
-      heldBack: `${version} has no beta yet, so this stable frontend release publishes one. The stable version follows with the next stable frontend release.`,
+      heldBack,
     };
   }
 
@@ -375,7 +391,20 @@ export const setPackageVersion = async (dir: string, version: string) => {
 
 export interface Packument {
   versions: Record<string, { dist: { tarball: string } }>;
+  // When each version was published, as an ISO date
+  time?: Record<string, string>;
 }
+
+// The versions on npm that were published at or after a date
+export const versionsPublishedSince = (
+  packument: Packument | undefined,
+  since: string
+) =>
+  Object.keys(packument?.versions ?? {}).filter((version) => {
+    const time = packument?.time?.[version];
+
+    return time !== undefined && Date.parse(time) >= Date.parse(since);
+  });
 
 // The registry document of a package, or undefined when npm doesn't know it
 export const fetchPackument = async (
