@@ -16,9 +16,10 @@ import {
   mdiTimerOutline,
   mdiTrafficLight,
 } from "@mdi/js";
+import { ensureArray } from "../common/array/ensure-array";
 import type { AutomationElementGroupCollection } from "./automation";
 import { CONDITION_BUILDING_BLOCKS } from "./condition";
-import type { Action } from "./script";
+import type { Action, WaitAction } from "./script";
 import { getActionType } from "./script";
 
 export const ACTION_ICONS = {
@@ -146,6 +147,7 @@ export const COLLAPSIBLE_ACTION_ELEMENTS = [
   "ha-automation-action-parallel",
   "ha-automation-action-repeat",
   "ha-automation-action-sequence",
+  "ha-automation-action-wait_template",
   "ha-automation-action-wait_for_trigger",
 ];
 
@@ -162,5 +164,19 @@ export const ACTION_BUILDING_BLOCKS = [
 export const ACTION_COMBINED_BLOCKS = [
   "repeat_count", // virtual repeat variant
   "repeat_for_each", // virtual repeat variant
+  "wait_template",
   "wait_for_trigger",
 ];
+
+/**
+ * Whether a template wait shows its action slots: once a timeout that
+ * continues lets them run, or while they hold actions. Without them it has
+ * nothing to show under its row.
+ */
+export const waitTemplateShowsSlots = (action: WaitAction): boolean =>
+  (action.timeout !== undefined &&
+    action.timeout !== null &&
+    action.timeout !== "" &&
+    action.continue_on_timeout !== false) ||
+  ensureArray(action.on_complete ?? []).length > 0 ||
+  ensureArray(action.on_timeout ?? []).length > 0;
