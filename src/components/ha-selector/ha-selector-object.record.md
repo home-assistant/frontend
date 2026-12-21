@@ -39,7 +39,7 @@ Built on `LitElement`. Shows a list of items edited in a form dialog when the se
 `[review]`
 
 1. **label**: optional, above the items.
-2. **item**: a row with an optional drag handle, a label, an optional description, and edit and delete buttons.
+2. **item**: a row with an optional drag handle, an optional colour swatch, a label, an optional description, and edit and delete buttons.
 3. **add button**: opens the form dialog.
 4. **YAML editor**: when the selector has no fields, with optional helper text.
 
@@ -71,11 +71,17 @@ Built on `LitElement`. Shows a list of items edited in a form dialog when the se
 - `content.2` Field values are formatted and can be translated through the selector's translation key.
 - `content.3` Delete shows a bin icon for a list and a close icon for a single item.
 - `content.4` The helper text only shows with the YAML editor.
+- `content.5` When the selector's colour field names a `ui_color` field, the item shows a colour swatch of that field's value. The item label does not change and still names the colour.
+- `content.6` No swatch shows when the item has no value for the colour field, or when the value is "none" or "state". No space is kept for it.
+- `content.7` A value with a display colour in the field's extra options shows that display colour, like the colour picker.
+- `content.8` `[open]` The drag handle and the colour swatch both sit in the start slot, handle first. Precedent: the home shortcuts editor shows a drag handle, a coloured icon, the label and the actions in that order.
+- `content.9` `[open]` The colour swatch is a rounded square, the same as in the label picker. The colour picker in the form dialog shows a circle for the same colour.
 
 **Accessibility** `[review]`
 
 - `accessibility.1` Edit and delete buttons have localised labels.
 - `accessibility.2` Reordering uses the drag handle. The code has no keyboard alternative.
+- `accessibility.3` The colour swatch is hidden from assistive technology, because the item label already names the colour.
 
 **Integration** `[review]`
 
@@ -93,7 +99,7 @@ Built on `LitElement`. Shows a list of items edited in a form dialog when the se
 
 `[review]`
 
-A `LitElement` that renders a sortable list with `ha-sortable`, or `ha-yaml-editor`. It opens items in the form dialog. No custom properties of its own.
+A `LitElement` that renders a sortable list with `ha-sortable`, or `ha-yaml-editor`. It opens items in the form dialog. The colour swatch comes from `renderColorBadge` in `src/common/color/render-color-badge.ts`, and its colour from `computeObjectSelectorItemColor` in `src/data/selector/compute_object_selector_item_color.ts`. No custom properties of its own.
 
 ## 4. Usage
 
@@ -101,6 +107,7 @@ A `LitElement` that renders a sortable list with `ha-sortable`, or `ha-yaml-edit
 
 ## 5. Decision log
 
-| Date          | Decision                                                            | Reason                 | By           |
-| ------------- | ------------------------------------------------------------------- | ---------------------- | ------------ |
-| before record | Field labels fall back to the older translation key without `.name` | Backward compatibility | code comment |
+| Date          | Decision                                                                                                                                                 | Reason                                                                                  | By                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| before record | Field labels fall back to the older translation key without `.name`                                                                                      | Backward compatibility                                                                  | code comment                                                              |
+| 2026-12-20    | Opt-in colour field shows a colour swatch in the item, used by the gauge and bar gauge segment editors. Proposal, `content.8` and `content.9` still open | Segments showed only the colour name, so the colour order could not be seen at a glance | [proposal, #57133](https://github.com/home-assistant/frontend/pull/57133) |
