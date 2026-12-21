@@ -262,7 +262,7 @@ export class HaEnergyResourceSourceEditor extends EnergyEditorMixin(
         ])
       );
     } catch (err: unknown) {
-      this._error = err instanceof Error ? err.message : String(err);
+      this._error = (err as { message?: string })?.message ?? String(err);
     }
   }
 
@@ -574,7 +574,7 @@ export class HaEnergyResourceSourceEditor extends EnergyEditorMixin(
       );
     } catch (err: unknown) {
       if (isCurrent()) {
-        this._error = err instanceof Error ? err.message : String(err);
+        this._error = (err as { message?: string })?.message ?? String(err);
       }
     }
   }
@@ -689,7 +689,7 @@ export class HaEnergyResourceSourceEditor extends EnergyEditorMixin(
       return true;
     } catch (err: unknown) {
       if (isCurrent()) {
-        this._error = err instanceof Error ? err.message : String(err);
+        this._error = (err as { message?: string })?.message ?? String(err);
       }
       return false;
     } finally {
