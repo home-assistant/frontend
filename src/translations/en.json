@@ -7028,6 +7028,9 @@
                   "wait_template": "Wait template",
                   "timeout": "Timeout (optional)",
                   "continue_timeout": "Continue on timeout",
+                  "on_complete": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_complete%]",
+                  "on_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_timeout%]",
+                  "branches_need_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::branches_need_timeout%]",
                   "description": {
                     "picker": "Waits for a template to be evaluated to true to perform a sequence of actions.",
                     "full": "Wait for a template to evaluate to true"
@@ -9737,7 +9740,8 @@
                 "5": "Security bootstrapping was canceled by the included node.",
                 "6": "The PIN was incorrect, so the included node could not decode the key exchange commands.",
                 "7": "There was a mismatch in security keys between the controller and the node.",
-                "8": "Unknown error occurred."
+                "8": "The device was added with the older S0 security instead of S2, even though your network supports S2.",
+                "9": "Unknown error occurred."
               }
             },
             "grant_security_classes": {

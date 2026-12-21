@@ -1,6 +1,5 @@
 import { mdiAlertCircle } from "@mdi/js";
 import { html, nothing } from "lit";
-import { ifDefined } from "lit/directives/if-defined";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigPath } from "../../../common/util/config-path";
 import "../../../components/ha-alert";
@@ -34,15 +33,10 @@ export const renderRowErrorIcon = (
 export const renderErrorsAlert = (
   localize: LocalizeFunc,
   errors: ConfigValidationError[],
-  path: ConfigPath = [],
-  slot?: string
+  path: ConfigPath = []
 ) =>
   errors.length
-    ? html`<ha-alert
-        alert-type="error"
-        class="errors-alert"
-        slot=${ifDefined(slot)}
-      >
+    ? html`<ha-alert alert-type="error" class="errors-alert">
         ${errors.map((error) => html`<div>${errorText(localize, error, path)}</div>`)}
       </ha-alert>`
     : nothing;
