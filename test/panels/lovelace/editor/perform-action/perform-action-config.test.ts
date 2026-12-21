@@ -255,19 +255,25 @@ describe("perform action config", () => {
       replacePerformAction(
         {
           action: "perform-action",
-          perform_action: "light.turn_on",
-          data: {},
-          target: { area_id: "kitchen" },
+          perform_action: "light.toggle",
+          data: { entity_id: "light.kitchen", unknown: 1 },
         },
-        { action: "light.turn_on", target: { area_id: "hall" } },
+        { action: "light.toggle", target: { area_id: "hall" } },
         services
       )
     ).toEqual({
       action: "perform-action",
-      perform_action: "light.turn_on",
-      data: {},
+      perform_action: "light.toggle",
+      data: { unknown: 1 },
       target: { area_id: "hall" },
     });
+    expect(
+      replacePerformAction(
+        { action: "perform-action", perform_action: "light.toggle", data: {} },
+        { action: "light.toggle", target: { area_id: "hall" } },
+        services
+      ).data
+    ).toEqual({});
     expect(
       replacePerformAction(config, { action: "script.morning" }, services)
     ).toEqual({

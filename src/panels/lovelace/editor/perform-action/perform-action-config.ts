@@ -1,4 +1,5 @@
 import type {
+  HassService,
   HassServices,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
@@ -106,20 +107,25 @@ export const getServiceActionTarget = (
   return target;
 };
 
-const getSupportedData = (
+const getKeptData = (
   current: ServiceAction,
   service: string | undefined,
-  services: HassServices
+  description: HassService | undefined
 ): ServiceAction["data"] => {
-  // The same service with another target keeps its data as it is, even when
-  // emptied, so the service defaults don't come back
+  // The same service keeps its data, even when emptied, so the service
+  // defaults don't come back. Only the target IDs that older configs have in
+  // `data` move to the target.
   if (service === current.action) {
-    return current.data;
+    return description?.target && current.data
+      ? Object.fromEntries(
+          Object.entries(current.data).filter(
+            ([key]) => !(TARGET_KEYS as readonly string[]).includes(key)
+          )
+        )
+      : current.data;
   }
   const fields = new Set(
-    getServiceFlatFields(getService(services, service)?.fields ?? {}).map(
-      ([key]) => key
-    )
+    getServiceFlatFields(description?.fields ?? {}).map(([key]) => key)
   );
   const data = Object.fromEntries(
     Object.entries(current.data ?? {}).filter(([key]) => fields.has(key))
@@ -138,12 +144,11 @@ export const replacePerformAction = (
   services: HassServices
 ): CallServiceActionConfig => {
   const current = performActionToServiceAction(config);
-  const data = getSupportedData(current, action.action, services);
+  const description = getService(services, action.action);
+  const data = getKeptData(current, action.action, description);
   const target =
     action.target ??
-    (getService(services, action.action)?.target
-      ? getServiceActionTarget(current)
-      : undefined);
+    (description?.target ? getServiceActionTarget(current) : undefined);
   return serviceActionToPerformAction(
     {
       action: action.action,
