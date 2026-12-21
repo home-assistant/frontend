@@ -1,5 +1,7 @@
-import type { HassServices } from "home-assistant-js-websocket";
 import { describe, expect, it } from "vitest";
+import type { ServiceAction } from "../../../../../src/data/script";
+import type { PerformActionConfig } from "../../../../../src/panels/lovelace/editor/perform-action/perform-action-config";
+import type { HomeAssistant } from "../../../../../src/types";
 import {
   getPastePerformAction,
   getServiceActionTarget,
@@ -213,17 +215,51 @@ describe("perform action config", () => {
   });
 
   it("keeps the target and the data the new service supports on replace", () => {
+    const entityTarget = (domain: string) => ({
+      entity: [{ domain: [domain] }],
+    });
     const services = {
       light: {
-        toggle: {
-          target: {},
+        turn_on: {
+          target: entityTarget("light"),
           fields: {
-            advanced_fields: { fields: { transition: { selector: {} } } },
+            brightness: { selector: { number: {} } },
+            transition: { selector: { number: {} } },
+          },
+        },
+        toggle: {
+          target: entityTarget("light"),
+          fields: {
+            advanced_fields: {
+              fields: { transition: { selector: { number: {} } } },
+            },
           },
         },
       },
+      switch: { turn_on: { target: entityTarget("switch"), fields: {} } },
+      input_text: {
+        set_value: {
+          target: entityTarget("input_text"),
+          fields: { value: { selector: { text: {} } } },
+        },
+      },
+      input_number: {
+        set_value: {
+          target: entityTarget("input_number"),
+          fields: { value: { selector: { number: {} } } },
+        },
+      },
       script: { morning: { fields: {} } },
-    } as unknown as HassServices;
+    } as unknown as HomeAssistant["services"];
+    const states = {
+      "light.kitchen": {
+        entity_id: "light.kitchen",
+        state: "on",
+        attributes: {},
+      },
+    } as unknown as HomeAssistant["states"];
+    const replace = (config: PerformActionConfig, action: ServiceAction) =>
+      replacePerformAction(config, action, states, {}, {}, {}, services);
     const config = {
       action: "call-service" as const,
       service: "light.turn_on",
@@ -235,9 +271,8 @@ describe("perform action config", () => {
       },
       confirmation: { text: "Sure?" },
     };
-    expect(
-      replacePerformAction(config, { action: "light.toggle" }, services)
-    ).toEqual({
+
+    expect(replace(config, { action: "light.toggle" })).toEqual({
       action: "perform-action",
       perform_action: "light.toggle",
       data: { transition: 2 },
@@ -245,21 +280,30 @@ describe("perform action config", () => {
       confirmation: { text: "Sure?" },
     });
     expect(
-      replacePerformAction(
-        config,
-        { action: "light.toggle", target: { area_id: "hall" } },
-        services
-      ).target
+      replace(config, { action: "light.toggle", target: { area_id: "hall" } })
+        .target
     ).toEqual({ area_id: "hall" });
     expect(
-      replacePerformAction(
+      replace(config, { action: "switch.turn_on" }).target
+    ).toBeUndefined();
+    expect(
+      replace(
+        {
+          action: "perform-action",
+          perform_action: "input_text.set_value",
+          data: { value: "hello" },
+        },
+        { action: "input_number.set_value" }
+      ).data
+    ).toEqual({});
+    expect(
+      replace(
         {
           action: "perform-action",
           perform_action: "light.toggle",
           data: { entity_id: "light.kitchen", unknown: 1 },
         },
-        { action: "light.toggle", target: { area_id: "hall" } },
-        services
+        { action: "light.toggle", target: { area_id: "hall" } }
       )
     ).toEqual({
       action: "perform-action",
@@ -268,18 +312,13 @@ describe("perform action config", () => {
       target: { area_id: "hall" },
     });
     expect(
-      replacePerformAction(
+      replace(
         { action: "perform-action", perform_action: "light.toggle", data: {} },
-        { action: "light.toggle", target: { area_id: "hall" } },
-        services
+        { action: "light.toggle", target: { area_id: "hall" } }
       ).data
     ).toEqual({});
     expect(
-      replacePerformAction(config, { action: "script.morning" }, services)
-    ).toEqual({
-      action: "perform-action",
-      perform_action: "script.morning",
-      confirmation: { text: "Sure?" },
-    });
+      replace(config, { action: "script.morning" }).target
+    ).toBeUndefined();
   });
 });

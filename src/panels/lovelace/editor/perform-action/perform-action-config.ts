@@ -1,16 +1,13 @@
-import type {
-  HassService,
-  HassServices,
-  HassServiceTarget,
-} from "home-assistant-js-websocket";
+import type { HassServiceTarget } from "home-assistant-js-websocket";
 import { is } from "superstruct";
 import { hasTemplate } from "../../../../common/string/has-template";
 import { getAutomationActionType } from "../../../../data/action";
 import type { AutomationClipboard } from "../../../../data/automation";
+import { portAction } from "../../../../data/automation_replace";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
 import type { ServiceAction } from "../../../../data/script";
-import { getService, getServiceFlatFields } from "../../../../data/service";
 import type { SingleHassServiceTarget } from "../../../../data/target";
+import type { HomeAssistant } from "../../../../types";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
 import { actionConfigStructService } from "../structs/action-struct";
 
@@ -107,56 +104,47 @@ export const getServiceActionTarget = (
   return target;
 };
 
-const getKeptData = (
-  current: ServiceAction,
-  service: string | undefined,
-  description: HassService | undefined
-): ServiceAction["data"] => {
-  // The same service keeps its data, even when emptied, so the service
-  // defaults don't come back
-  if (service === current.action) {
-    if (!description?.target || !current.data) {
-      return current.data;
-    }
-    // The target IDs that older configs have in the data move to the target
-    return Object.fromEntries(
-      Object.entries(current.data).filter(
-        ([key]) => !(TARGET_KEYS as readonly string[]).includes(key)
-      )
-    );
-  }
-  const fields = new Set(
-    getServiceFlatFields(description?.fields ?? {}).map(([key]) => key)
-  );
-  const data = Object.fromEntries(
-    Object.entries(current.data ?? {}).filter(([key]) => fields.has(key))
-  );
-  return Object.keys(data).length ? data : undefined;
-};
-
 /**
- * Switches `config` to the service of `action`. Keeps the target when the new
- * service takes one, the data it has fields for and the other options of
- * `config`. A target picked with the new service replaces the old one, and
- * picking the same service with another target keeps its data.
+ * Switches `config` to the service of `action` like Replace in the automation
+ * editor, and keeps the other options of `config`. Picking the same service
+ * with another target keeps its data.
  */
 export const replacePerformAction = (
   config: PerformActionConfig,
   action: ServiceAction,
-  services: HassServices
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  services: HomeAssistant["services"]
 ): CallServiceActionConfig => {
   const current = performActionToServiceAction(config);
-  const description = getService(services, action.action);
-  const data = getKeptData(current, action.action, description);
-  const target =
-    action.target ??
-    (description?.target ? getServiceActionTarget(current) : undefined);
+  if (action.action !== current.action) {
+    return serviceActionToPerformAction(
+      portAction(
+        current,
+        action,
+        states,
+        entities,
+        devices,
+        areas,
+        services
+      ) as ServiceAction,
+      config
+    );
+  }
+  // The same service keeps its data, even when emptied, so the service
+  // defaults don't come back. Only the target IDs that older configs have in
+  // the data make way for the picked target.
+  const data =
+    current.data &&
+    Object.fromEntries(
+      Object.entries(current.data).filter(
+        ([key]) => !(TARGET_KEYS as readonly string[]).includes(key)
+      )
+    );
   return serviceActionToPerformAction(
-    {
-      action: action.action,
-      ...(data ? { data } : {}),
-      ...(target ? { target } : {}),
-    },
+    { action: action.action, target: action.target, ...(data ? { data } : {}) },
     config
   );
 };

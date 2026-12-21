@@ -22,9 +22,13 @@ import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
 import type { AutomationClipboard } from "../../../../data/automation";
 import {
+  areasContext,
+  devicesContext,
+  entitiesContext,
   internationalizationContext,
   manifestsContext,
   servicesContext,
+  statesContext,
 } from "../../../../data/context";
 import type { DomainManifestLookup } from "../../../../data/integration";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
@@ -86,6 +90,19 @@ export class HuiPerformActionEditor extends LitElement {
   @state()
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: DomainManifestLookup;
+
+  // Only read on Replace, so they don't rerender the row
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
 
   @query("ha-automation-row") private _row?: HaAutomationRow;
 
@@ -225,6 +242,10 @@ export class HuiPerformActionEditor extends LitElement {
           replacePerformAction(
             config,
             createAction(key, target) as ServiceAction,
+            this._states,
+            this._entities,
+            this._devices,
+            this._areas,
             this._services
           )
         );
