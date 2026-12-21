@@ -13,6 +13,10 @@ import {
   uiContext,
 } from "../../../data/context";
 import type { LovelaceStrategyConfig } from "../../../data/lovelace/config/strategy";
+import {
+  LegacyHassStatesController,
+  withHassStates,
+} from "../../../state/legacy-hass-states";
 import type {
   HomeAssistant,
   HomeAssistantConfig,
@@ -55,6 +59,8 @@ interface ActiveSubscription {
 
 export interface StrategyDependenciesControllerOptions {
   onRegenerate: () => void;
+  /** The host's `hass`, for legacy strategies that compare `hass.states`. */
+  getHass: () => HomeAssistant | undefined;
   /** Trigger `onRegenerate` when Home Assistant transitions to `"RUNNING"`. Defaults to `true`. */
   regenerateOnRunning?: boolean;
   /** Trigger `onRegenerate` when `localize` changes while `"RUNNING"`. Defaults to `false`. */
@@ -67,7 +73,8 @@ export interface StrategyDependenciesControllerOptions {
  * react to `hass.states` updates.
  *
  * Legacy custom strategies that still implement `shouldRegenerate(config, oldHass, newHass)`
- * are supported via {@link hassUpdated}.
+ * are supported via {@link hassUpdated}, and get a new `hass` on every state
+ * change.
  */
 export class StrategyDependenciesController {
   private readonly _host: ReactiveControllerHost & HTMLElement;
@@ -100,6 +107,11 @@ export class StrategyDependenciesController {
 
   private _pendingLegacyNewHass?: HomeAssistant;
 
+  // The last `hass` given to the legacy strategy, with fixed `states`.
+  private _legacyHass?: HomeAssistant;
+
+  private readonly _legacyHassStates: LegacyHassStatesController;
+
   constructor(
     host: ReactiveControllerHost & HTMLElement,
     options: StrategyDependenciesControllerOptions
@@ -108,6 +120,16 @@ export class StrategyDependenciesController {
     this._onRegenerate = options.onRegenerate;
     this._regenerateOnRunning = options.regenerateOnRunning ?? true;
     this._regenerateOnLocalize = options.regenerateOnLocalize ?? false;
+    this._legacyHassStates = new LegacyHassStatesController(host, {
+      getHass: options.getHass,
+      onHass: (hass) => {
+        const oldHass = this._legacyHass;
+        this._legacyHass = hass;
+        if (oldHass) {
+          this._checkLegacy(oldHass, hass);
+        }
+      },
+    });
   }
 
   public setStrategy(
@@ -132,9 +154,7 @@ export class StrategyDependenciesController {
     this._configType = configType;
     this._strategyConfig = strategyConfig;
     this._strategyType = strategyType;
-    this._legacyStrategy = undefined;
-    this._pendingLegacyOldHass = undefined;
-    this._pendingLegacyNewHass = undefined;
+    this._setLegacyStrategy(undefined);
     this._clearDependencySubscriptions();
 
     this._ensureBaseSubscriptions();
@@ -162,9 +182,7 @@ export class StrategyDependenciesController {
     this._configType = undefined;
     this._strategyConfig = undefined;
     this._strategyType = undefined;
-    this._legacyStrategy = undefined;
-    this._pendingLegacyOldHass = undefined;
-    this._pendingLegacyNewHass = undefined;
+    this._setLegacyStrategy(undefined);
     this._coreState = undefined;
     this._removeSubscription(this._configSub);
     this._removeSubscription(this._localizeSub);
@@ -179,6 +197,26 @@ export class StrategyDependenciesController {
    * strategies using `registryDependencies`.
    */
   public hassUpdated(oldHass: HomeAssistant, newHass: HomeAssistant): void {
+    if (!this._legacyStrategy) {
+      return;
+    }
+    // Keep the states last handed over, so a state change missed while
+    // disconnected still shows up as one.
+    this._legacyHass = this._legacyHass
+      ? withHassStates(newHass, this._legacyHass.states)
+      : this._legacyHassStates.apply(newHass);
+    this._checkLegacy(oldHass, newHass);
+  }
+
+  private _setLegacyStrategy(strategy: LovelaceStrategy | undefined): void {
+    this._legacyStrategy = strategy;
+    this._pendingLegacyOldHass = undefined;
+    this._pendingLegacyNewHass = undefined;
+    this._legacyHass = undefined;
+    this._legacyHassStates.setActive(Boolean(strategy));
+  }
+
+  private _checkLegacy(oldHass: HomeAssistant, newHass: HomeAssistant): void {
     const strategy = this._legacyStrategy;
     if (!strategy?.shouldRegenerate || !this._strategyConfig) {
       return;
@@ -201,11 +239,11 @@ export class StrategyDependenciesController {
       this._strategyType?.startsWith("custom:") &&
       strategy.shouldRegenerate
     ) {
-      this._legacyStrategy = strategy;
+      this._setLegacyStrategy(strategy);
       this._clearDependencySubscriptions();
       return;
     }
-    this._legacyStrategy = undefined;
+    this._setLegacyStrategy(undefined);
     this._syncDependencies(
       strategy.registryDependencies ?? DEFAULT_REGISTRY_DEPENDENCIES
     );
@@ -296,7 +334,7 @@ export class StrategyDependenciesController {
     const newHass = this._pendingLegacyNewHass;
     this._pendingLegacyOldHass = undefined;
     this._pendingLegacyNewHass = undefined;
-    this.hassUpdated(oldHass, newHass);
+    this._checkLegacy(oldHass, newHass);
   }
 
   private _clearDependencySubscriptions(): void {

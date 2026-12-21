@@ -133,7 +133,19 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._cardFeatures?.forEach((features) => {
+      features.hass = hass!;
+    });
+  }
 
   @property({ attribute: false }) public layout?: string;
 
@@ -187,15 +199,6 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   @queryAll("hui-card-features")
   private _cardFeatures?: NodeListOf<HuiCardFeatures>;
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (changedProps.has("hass")) {
-      this._cardFeatures?.forEach((features) => {
-        features.hass = this.hass!;
-      });
-    }
-    return changedProps.size > 1 || !changedProps.has("hass");
-  }
 
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
@@ -483,7 +486,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
               ? html`
                   <hui-card-features
                     slot="features-inline"
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .context=${this._featureContext}
                     .color=${this._config.color}
                     .features=${features.inline}
@@ -497,7 +500,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
                   <hui-card-features
                     slot="features"
                     .columns=${features.columns}
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .context=${this._featureContext}
                     .color=${this._config.color}
                     .features=${features.below}

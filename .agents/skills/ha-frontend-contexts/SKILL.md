@@ -16,9 +16,9 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 ## Core Files
 
 - Context definitions: `src/data/context/index.ts`
-- `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint)
+- `consume` decorator, `ContextSubscriptionController`, and `consumeContext` / `ContextController` for reactive controllers: `src/common/decorators/consume.ts` (use instead of `@lit/context`'s `consume` and `ContextConsumer`, enforced by ESLint; call `dispose()` rather than `hostDisconnected()` + `removeController()` when permanently tearing down a dynamic `ContextSubscriptionController`)
 - Entity-scoped consume helpers: `src/common/decorators/consume-context-entry.ts`
-- Entity states hub: `src/state/entity-states-hub.ts` (provided via internal `entityStatesHubContext`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly. A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`)
+- Entity states hub: `src/state/entity-states-hub.ts` (provided via `entityStatesHubContext`, which custom cards read through `@home-assistant/frontend-sdk`; leaf components should read entity states through `consumeEntityState`, `consumeEntityStates` and `consumeStates`, not consume `entityStatesHubContext` directly, except for on-demand reads (see below). A component whose watched IDs depend on other states, such as `ha-map` following the zones its people are in, may take the hub with `ContextSubscriptionController` and call `hub.subscribeEntities`)
 - Canonical migration example: `src/panels/lovelace/cards/hui-button-card.ts`
 - Providers are wired by `contextMixin` on `HassBaseEl`; consumers do not wire providers manually.
 
@@ -40,11 +40,13 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 | `reducedMotionContext`                                               | `prefers-reduced-motion` media query                                                                      |
 | `brandsAccessTokenContext`                                           | the `hass` rerender that brand images wait for to get their token                                         |
 
-Lazy contexts subscribe on first consumer and tear down after the last consumer: `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
+Lazy contexts subscribe on first consumer and tear down after the last consumer: `statesContext`, `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
+
+`hass` does not change when entity states change. `hass.states` is a getter that builds the record when read, so it suits one-shot reads (strategies, `getStubConfig`, actions) but never triggers a render. Copy `hass` with `withHassStates` (`src/state/legacy-hass-states.ts`) or property descriptors, never with a spread, which builds the record. Custom cards, badges, rows, features, panels, editors and legacy strategies still get a new `hass` on every state change: their host activates a `LegacyHassStatesController` while it holds a custom element, and passes it every `hass` through `apply()`.
 
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 
-Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` (except the internal `entityStatesHubContext`) and their values are a public API. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
+Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` and their values are a public API. Custom cards read the entity states hub (`entityStatesHubContext`) only through `@home-assistant/frontend-sdk` (`packages/frontend-sdk`), which falls back to `statesContext` on older frontends. `EntityStatesHub` implements the SDK's `EntityStatesHub` type, so changing the hub's public members fails the type check, and `test/data/context/sdk-contract.test.ts` checks that the SDK still reads both contexts. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
 
 ## Consumption Patterns
 
@@ -57,6 +59,8 @@ Import `consume` from `src/common/decorators/consume`, not from `@lit/context`. 
 In reactive controllers, extend `ContextController` and decorate fields with `consumeContext({ context, subscribe, transform })` from the same file. `transform` stores one part of the context value, and `contextUpdated()` runs only when that part changes. `@state()` does not work on controller fields; call `host.requestUpdate()` when the host needs to rerender. Example: `src/data/service-info-controller.ts`.
 
 For lazily created subscriptions, use `ContextSubscriptionController` from the same file instead of `@lit/context`'s `ContextConsumer`, which also forces a host update. Its callback must store the value in a reactive field or call `host.requestUpdate()` itself when the host needs to rerender.
+
+For websocket subscriptions in components that don't take `hass`, use `ConnectionSubscriptionController` from `src/data/connection-subscription-controller.ts`. It takes the connection from `connectionContext` and subscribes while the host is connected.
 
 Use entity-scoped helpers when the component watches an entity ID held on the host:
 
@@ -89,7 +93,11 @@ Use `consumeStates` when the component needs every entity matching a predicate, 
 private _configurators: HassEntityStates = {};
 ```
 
-Components that evaluate conditions read states through `ConditionStateReadsController` (`src/common/condition/subscribe-state-reads.ts`). It updates the host only for the entities in its `ConditionStateReads`, plus every person and zone for a `location` condition, and passes `hub.states` to the condition checks. Shared helpers such as `checkConditionsMet`, `resolveEntityIDs` and `generateEntityFilter` take an `EntityStatesLookup`, so they accept the hub's live `Map` as well as a `hass.states` record. The map changes in place, so never memoize on its identity.
+Components that call `checkConditionsMet` themselves read states through `ConditionStateReadsController` (`src/common/condition/subscribe-state-reads.ts`). It updates the host only for the entities in its `ConditionStateReads`, plus every person and zone for a `location` condition, and passes `hub.states` to the condition checks. Shared helpers such as `checkConditionsMet`, `resolveEntityIDs` and `generateEntityFilter` take an `EntityStatesLookup`, so they accept the hub's live `Map` as well as a `hass.states` record. The map changes in place, so never memoize on its identity.
+
+Visibility conditions need no controller of their own: they go through `ConditionEvaluatorController`, which subscribes to the hub only for the entities a client condition reads.
+
+On-demand read exception: a leaf component that reads entity states on demand and never rerenders for them, such as the logbook components or `hui-map-card`, may consume the hub non-reactively with `@consume({ context: entityStatesHubContext, subscribe: true })` and no `@state()`. Say in a comment why it does not rerender, and let any rerender come from something narrower, such as `hui-map-card`'s `_trackedStates`. Components that render from entity states use the consume helpers above.
 
 For a single field from a grouped context, pass `transform` to `@consume`. Its input type comes from the context:
 

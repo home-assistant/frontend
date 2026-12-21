@@ -70,50 +70,6 @@ export enum CalendarEntityFeature {
 /** Type for date values that can come from REST API or subscription */
 type CalendarDateValue = string | { dateTime: string } | { date: string };
 
-export const fetchCalendarEvents = async (
-  hass: HomeAssistant,
-  start: Date,
-  end: Date,
-  calendars: Calendar[]
-): Promise<{ events: CalendarEvent[]; errors: string[] }> => {
-  const params = encodeURI(
-    `?start=${start.toISOString()}&end=${end.toISOString()}`
-  );
-
-  const calEvents: CalendarEvent[] = [];
-  const errors: string[] = [];
-  const promises: Promise<CalendarEventApiData[]>[] = [];
-
-  calendars.forEach((cal) => {
-    promises.push(
-      hass.callApi<CalendarEventApiData[]>(
-        "GET",
-        `calendars/${cal.entity_id}${params}`
-      )
-    );
-  });
-
-  for (const [idx, promise] of promises.entries()) {
-    let result: CalendarEventApiData[];
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      result = await promise;
-    } catch (_err) {
-      errors.push(calendars[idx].entity_id);
-      continue;
-    }
-    const cal = calendars[idx];
-    result.forEach((ev) => {
-      const normalized = normalizeSubscriptionEventData(ev, cal);
-      if (normalized) {
-        calEvents.push(normalized);
-      }
-    });
-  }
-
-  return { events: calEvents, errors };
-};
-
 export const getCalendarColors = (
   color: string | null | undefined,
   index: number,

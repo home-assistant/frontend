@@ -42,11 +42,14 @@ class HcDemo extends HassElement {
         this._updateHass(hassUpdate),
     };
 
-    const hass = provideHass(this, initial, true);
+    // `false` for contexts: HassElement already provides them via
+    // `contextMixin`, so let provideHass skip them to avoid duplicate providers.
+    const hass = provideHass(this, initial, true, false);
 
     mockHistory(hass);
 
     hass.addEntities(castDemoEntities());
+    this._connectContextProviders(hass.connection);
     this._lovelaceConfig = castDemoLovelace();
   }
 }

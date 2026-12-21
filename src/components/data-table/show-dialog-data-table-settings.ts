@@ -7,6 +7,11 @@ export interface DataTableSettingsDialogParams {
     columnOrder: string[] | undefined,
     hiddenColumns: string[] | undefined
   ) => void;
+  /**
+   * Called by Restore defaults as well, for settings the dialog doesn't
+   * show, such as column widths.
+   */
+  onRestore?: () => void;
   hiddenColumns?: string[];
   columnOrder?: string[];
 }

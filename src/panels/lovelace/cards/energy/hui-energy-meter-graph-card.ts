@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { state } from "lit/decorators";
@@ -14,11 +14,12 @@ import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-
 import "../../../../components/ha-card";
 import {
   configContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   EnergyData,
   WaterSourceTypeEnergyPreference,
@@ -108,8 +109,9 @@ export abstract class EnergyMeterGraphCard
   })
   private _hassConfig!: HassConfig;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -445,7 +447,7 @@ export abstract class EnergyMeterGraphCard
         name:
           source.name ||
           getStatisticLabel(
-            this._states,
+            this._hub.states,
             this._formatters.formatEntityName,
             source.stat_energy_from,
             statisticsMetaData[source.stat_energy_from]

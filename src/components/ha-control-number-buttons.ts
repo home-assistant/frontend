@@ -243,7 +243,9 @@ export class HaControlNumberButton extends LitElement {
       box-sizing: border-box;
       line-height: 0;
       overflow: hidden;
-      /* For safari border-radius overflow */
+      /* Stacking context so Safari before 16.4 clips composited children to
+         the border radius (WebKit 68196). Remove when the [legacy] Safari
+         floor is 16.4. */
       z-index: 0;
       font-size: inherit;
       color: inherit;

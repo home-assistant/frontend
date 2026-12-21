@@ -634,7 +634,9 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
         }
 
         ha-bottom-sheet {
-          --ha-bottom-sheet-height: 90vh;
+          --ha-bottom-sheet-height: calc(
+            var(--ha-dynamic-viewport-height) - var(--ha-space-12)
+          );
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
           --ha-bottom-sheet-max-width: 600px;
           --ha-bottom-sheet-padding: 0;
@@ -642,14 +644,6 @@ export class HaGenericPicker extends PickerMixin(LitElement) {
           --ha-bottom-sheet-border-radius: var(--ha-border-radius-2xl);
           --ha-bottom-sheet-content-padding: 0 var(--safe-area-inset-right)
             var(--safe-area-inset-bottom) var(--safe-area-inset-left);
-        }
-
-        /* A custom property takes any value, so it can't fall back to the
-           declaration before it. */
-        @supports (height: 1dvh) {
-          ha-bottom-sheet {
-            --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
-          }
         }
 
         ha-picker-field.opened {

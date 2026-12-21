@@ -46,7 +46,8 @@ type TokenTileLayerOptions = TileLayerOptions & { token?: string };
 
 let webGL2Supported: boolean | undefined;
 
-// Rules out iOS below 15, older Android tablets and blocklisted drivers.
+// Rules out older Android tablets, blocklisted drivers, and browsers without
+// WebGL2 (Chrome before 56, Safari before 15).
 export const supportsWebGL2 = (): boolean => {
   if (webGL2Supported === undefined) {
     try {
@@ -63,7 +64,7 @@ export const supportsWebGL2 = (): boolean => {
 
 // The one gate for MapLibre. Its worker is bundled per build target
 // like the rest of it, so wherever the page runs, the worker runs too: the
-// legacy floor (Chrome 67 / Safari 15) guarantees the BigInt literals MapLibre
+// legacy floor (Chrome 67 / Safari 15.4) guarantees the BigInt literals MapLibre
 // uses, which Babel cannot transpile.
 export const supportsVectorMaps = (): boolean => supportsWebGL2();
 

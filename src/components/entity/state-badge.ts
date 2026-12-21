@@ -9,6 +9,7 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { computeCssColor } from "../../common/color/compute-color";
 import { computeDomain } from "../../common/entity/compute_domain";
+import { computeEntityPicture } from "../../common/entity/compute_entity_picture";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { stateActive } from "../../common/entity/state_active";
 import {
@@ -167,16 +168,10 @@ export class StateBadge extends LitElement {
       const domain = computeDomain(stateObj.entity_id);
       const color = this._color;
       if (this.overrideImage === undefined) {
+        const picture = computeEntityPicture(stateObj);
         // hide icon if we have entity picture
-        if (
-          (stateObj.attributes.entity_picture_local ||
-            stateObj.attributes.entity_picture) &&
-          !this.overrideIcon
-        ) {
-          let imageUrl = this._resolveImageUrl(
-            stateObj.attributes.entity_picture_local ||
-              stateObj.attributes.entity_picture
-          );
+        if (picture && !this.overrideIcon) {
+          let imageUrl = this._resolveImageUrl(picture);
           if (domain === "camera") {
             imageUrl = cameraUrlWithWidthHeight(imageUrl, 80, 80);
           }

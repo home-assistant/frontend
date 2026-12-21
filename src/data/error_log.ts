@@ -1,6 +1,5 @@
 import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
-import { atLeastVersion } from "../common/config/version";
 import type {
   HomeAssistantApi,
   HomeAssistantConfig,
@@ -19,9 +18,7 @@ export interface LogProvider {
 
 const hasSupervisorCoreLogDownload = (
   config: HomeAssistantConfig["config"]
-): boolean =>
-  isComponentLoaded(config, "hassio") &&
-  atLeastVersion(config.version, 2025, 10);
+): boolean => isComponentLoaded(config, "hassio");
 
 export const fetchErrorLog = (api: HomeAssistantApi) =>
   api.callApi<string>("GET", "error_log");

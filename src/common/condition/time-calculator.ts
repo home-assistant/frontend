@@ -2,7 +2,7 @@ import { TZDate } from "@date-fns/tz";
 import {
   startOfDay,
   addDays,
-  addMinutes,
+  addSeconds,
   differenceInMilliseconds,
 } from "date-fns";
 import type { HassConfig } from "home-assistant-js-websocket";
@@ -68,8 +68,8 @@ export function calculateNextTimeUpdate(
     current < soonest ? current : soonest
   );
 
-  // Add 1 minute buffer to ensure we're past the boundary
-  const updateWithBuffer = addMinutes(nextUpdate, 1);
+  // Add 1 second buffer to ensure we're past the boundary
+  const updateWithBuffer = addSeconds(nextUpdate, 1);
 
   // Calculate difference in milliseconds
   return differenceInMilliseconds(updateWithBuffer, now);

@@ -48,18 +48,22 @@ conclusions.
 
 ## Optimization target map
 
-| Transform                                                                       | Source                                                            | Benchmark                                | Characterization test                                                   |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
-| `downSampleLineData`                                                            | `src/components/chart/down-sample.ts`                             | `down-sample.bench.ts`                   | `test/components/chart/down-sample.test.ts`                             |
-| `computeHistory`                                                                | `src/data/history.ts`                                             | `history.bench.ts`                       | `test/data/history-characterization.test.ts`                            |
-| `HistoryStream.processMessage`                                                  | `src/data/history.ts`                                             | `history-stream.bench.ts`                | `test/data/history-characterization.test.ts`                            |
-| `convertStatisticsToHistory`, `mergeHistoryResults`                             | `src/data/history.ts`                                             | `statistics.bench.ts`                    | `test/data/history-characterization.test.ts`                            |
-| `generateStatisticsChartData`                                                   | `src/components/chart/statistics-chart-data.ts`                   | `statistics-chart-data.bench.ts`         | `test/components/chart/statistics-chart-data.test.ts`                   |
-| `generateStateHistoryChartLineData`                                             | `src/components/chart/state-history-chart-line-data.ts`           | `state-history-chart-line-data.bench.ts` | `test/components/chart/state-history-chart-line-data.test.ts`           |
-| `fillDataGapsAndRoundCaps`                                                      | `src/components/chart/round-caps.ts`                              | `chart-helpers.bench.ts`                 | `test/panels/lovelace/cards/energy/common/energy-chart-options.test.ts` |
-| `computeYAxisFractionDigits`                                                    | `src/components/chart/y-axis-fraction-digits.ts`                  | `chart-helpers.bench.ts`                 | `test/components/chart/y-axis-fraction-digits.test.ts`                  |
-| `getSummedData`, `computeConsumptionData`, `computeConsumptionSingle`           | `src/data/energy.ts`                                              | `energy.bench.ts`                        | `test/data/energy-characterization.test.ts`                             |
-| `fillLineGaps`, `computeStatMidpoint`, `getCompareTransform`, `getSuggestedMax` | `src/panels/lovelace/cards/energy/common/energy-chart-options.ts` | `energy.bench.ts`                        | `test/panels/lovelace/cards/energy/common/energy-chart-options.test.ts` |
+| Transform                                                                       | Source                                                                 | Benchmark                                       | Characterization test                                                            |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| `downSampleLineData`                                                            | `src/components/chart/down-sample.ts`                                  | `down-sample.bench.ts`                          | `test/components/chart/down-sample.test.ts`                                      |
+| `computeHistory`                                                                | `src/data/history.ts`                                                  | `history.bench.ts`                              | `test/data/history-characterization.test.ts`                                     |
+| `HistoryStream.processMessage`                                                  | `src/data/history.ts`                                                  | `history-stream.bench.ts`                       | `test/data/history-characterization.test.ts`                                     |
+| `convertStatisticsToHistory`, `mergeHistoryResults`                             | `src/data/history.ts`                                                  | `statistics.bench.ts`                           | `test/data/history-characterization.test.ts`                                     |
+| `generateStatisticsChartData`                                                   | `src/components/chart/statistics-chart-data.ts`                        | `statistics-chart-data.bench.ts`                | `test/components/chart/statistics-chart-data.test.ts`                            |
+| `generateStateHistoryChartLineData`                                             | `src/components/chart/state-history-chart-line-data.ts`                | `state-history-chart-line-data.bench.ts`        | `test/components/chart/state-history-chart-line-data.test.ts`                    |
+| `fillDataGapsAndRoundCaps`                                                      | `src/components/chart/round-caps.ts`                                   | `chart-helpers.bench.ts`                        | `test/panels/lovelace/cards/energy/common/energy-chart-options.test.ts`          |
+| `computeYAxisFractionDigits`                                                    | `src/components/chart/y-axis-fraction-digits.ts`                       | `chart-helpers.bench.ts`                        | `test/components/chart/y-axis-fraction-digits.test.ts`                           |
+| `getSummedData`, `computeConsumptionData`, `computeConsumptionSingle`           | `src/data/energy.ts`                                                   | `energy.bench.ts`                               | `test/data/energy-characterization.test.ts`                                      |
+| `fillLineGaps`, `computeStatMidpoint`, `getCompareTransform`, `getSuggestedMax` | `src/panels/lovelace/cards/energy/common/energy-chart-options.ts`      | `energy.bench.ts`                               | `test/panels/lovelace/cards/energy/common/energy-chart-options.test.ts`          |
+| `generateEnergyGasGraphData`                                                    | `src/panels/lovelace/cards/energy/energy-gas-graph-data.ts`            | `energy-gas-graph-data.bench.ts`                | `test/panels/lovelace/cards/energy/energy-gas-graph-data.test.ts`                |
+| `generateEnergySolarGraphData`                                                  | `src/panels/lovelace/cards/energy/energy-solar-graph-data.ts`          | `energy-solar-graph-card-data.bench.ts`         | `test/panels/lovelace/cards/energy/hui-energy-solar-graph-card-data.test.ts`     |
+| `generateEnergyDevicesDetailGraphData`                                          | `src/panels/lovelace/cards/energy/energy-devices-detail-graph-data.ts` | `hui-energy-devices-detail-graph-data.bench.ts` | `test/panels/lovelace/cards/energy/hui-energy-devices-detail-graph-data.test.ts` |
+| `generatePowerSourcesGraphData`                                                 | `src/panels/lovelace/cards/energy/power-sources-graph-data.ts`         | `power-sources-graph-data.bench.ts`             | `test/panels/lovelace/cards/energy/power-sources-graph-data.test.ts`             |
 
 Call frequency notes (what makes a target worth optimizing):
 
@@ -76,18 +80,14 @@ Call frequency notes (what makes a target worth optimizing):
   benchmarks must pass a fresh object reference per iteration or they only
   measure the cache hit.
 
-### Not yet extracted (refactor before optimizing)
+### Cards without an extracted module (refactor before optimizing)
 
-The energy graph cards still embed their series generation in the Lit
-component (`_processDataSet`, `_processTotal`, `_processStatistics`,
-`_processForecast`, `_processUntracked`):
+These energy graph cards embed their series generation in the Lit component
+(`_processDataSet`, `_processTotal`):
 
 - `src/panels/lovelace/cards/energy/hui-energy-usage-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-energy-solar-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-energy-devices-detail-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-energy-gas-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-energy-water-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-power-sources-graph-card.ts`
+- `src/panels/lovelace/cards/energy/hui-energy-meter-graph-card.ts`, which
+  the water and heat graph cards extend
 
 To optimize one of these, first repeat the extraction pattern used for
 `statistics-chart-data.ts` / `state-history-chart-line-data.ts`:

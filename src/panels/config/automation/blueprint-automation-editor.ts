@@ -34,7 +34,6 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
 
   protected render() {
     return html`
-      <slot name="alerts"></slot>
       ${
         this.stateObj?.state === "off"
           ? html`
@@ -56,6 +55,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
             `
           : ""
       }
+      ${this.renderErrors()}
       ${
         this.config.description
           ? html`<ha-markdown
@@ -112,13 +112,17 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
                 0px
               )
           );
-          min-height: calc(
-            100dvh -
-              134px - var(--safe-area-inset-top, 0px) - var(
-                --safe-area-inset-bottom,
-                0px
-              )
-          );
+        }
+        @supports (height: 1dvh) {
+          :host {
+            min-height: calc(
+              100dvh -
+                134px - var(--safe-area-inset-top, 0px) - var(
+                  --safe-area-inset-bottom,
+                  0px
+                )
+            );
+          }
         }
         ha-button[slot="fab"] {
           position: fixed;

@@ -153,6 +153,7 @@ import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, HomeAssistantUI, Route } from "../../../types";
 import { fileDownload } from "../../../util/file_download";
+import { areaGroupActions } from "../areas/area-group-actions";
 import { showAssignCategoryDialog } from "../category/show-dialog-assign-category";
 import { categoryGroupActions } from "../category/category-group-actions";
 import { showCategoryRegistryDetailDialog } from "../category/show-dialog-category-registry-detail";
@@ -808,12 +809,18 @@ export class HaConfigHelpers extends LitElement {
         .columns=${this._columns(this._i18n.localize, helpers)}
         .data=${helpers}
         .initialGroupColumn=${this._tableSettings.grouping}
-        .renderGroupActions=${this._groupActions(
-          "helpers",
-          this._categories,
-          this._tableSettings.grouping,
-          this._categoryDeleted
-        )}
+        .renderGroupActions=${
+          this._groupActions(
+            "helpers",
+            this._categories,
+            this._tableSettings.grouping,
+            this._categoryDeleted
+          ) ??
+          this._areaGroupActions(
+            this._tableSettings.grouping,
+            this._registries.areas
+          )
+        }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -1106,6 +1113,8 @@ export class HaConfigHelpers extends LitElement {
   }
 
   private _groupActions = memoizeOne(categoryGroupActions);
+
+  private _areaGroupActions = memoizeOne(areaGroupActions);
 
   private _categoryDeleted = (categoryId: string) => {
     const value = listFilterValue(this._filters["ha-filter-categories"]);

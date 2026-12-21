@@ -87,8 +87,6 @@ type DialogHideEvent = CustomEvent<{ source?: Element }>;
  * To automatically focus an element when the dialog opens, add the `autofocus` attribute to it.
  * Components with `delegatesFocus: true` (like `ha-form`) will forward focus to their first focusable child.
  * Example: `<ha-form autofocus .schema=${schema}></ha-form>`
- *
- * @see https://github.com/home-assistant/frontend/issues/27143
  */
 @customElement("ha-dialog")
 export class HaDialog extends ScrollableFadeMixin(LitElement) {
@@ -484,8 +482,14 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
 
           :host([type="standard"]) wa-dialog::part(dialog) {
             /* Make the dialog fill the whole screen height and not the safe height */
-            min-height: var(--ha-dialog-min-height, 100vh);
-            max-height: var(--ha-dialog-max-height, 100vh);
+            min-height: var(
+              --ha-dialog-min-height,
+              var(--ha-dynamic-viewport-height)
+            );
+            max-height: var(
+              --ha-dialog-max-height,
+              var(--ha-dynamic-viewport-height)
+            );
             margin-top: 0;
             margin-bottom: 0;
             /* Use safe area as padding instead of the container size */
@@ -495,14 +499,6 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
             padding-right: var(--safe-area-inset-right);
             /* Reset the transform to center the dialog */
             transform: none;
-          }
-
-          /* A declaration with var() can't fall back to the one before it */
-          @supports (height: 1dvh) {
-            :host([type="standard"]) wa-dialog::part(dialog) {
-              min-height: var(--ha-dialog-min-height, 100dvh);
-              max-height: var(--ha-dialog-max-height, 100dvh);
-            }
           }
         }
 

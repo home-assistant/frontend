@@ -62,13 +62,6 @@ export class HaFormSelect extends LitElement implements HaFormElement {
     })
   );
 
-  public reportValidity(): boolean {
-    if (!this.schema.required || this.data) {
-      return true;
-    }
-    return false;
-  }
-
   protected render(): TemplateResult {
     return html`
       <ha-selector-select
