@@ -136,4 +136,32 @@ describe("EntityStatesHub", () => {
     store.set(makeEntity("light.b", "on"));
     expect(listener).toHaveBeenCalledTimes(1);
   });
+  it("keeps calling listeners after one throws and reports the error", () => {
+    const store = createMockEntityStatesStore();
+    const hub = new EntityStatesHub(store);
+    const error = new Error("listener failed");
+    const fail = () => {
+      throw error;
+    };
+    const entityCb = vi.fn();
+    const listener = vi.fn();
+    hub.subscribeEntities(["light.a"], fail);
+    hub.subscribeEntities(["light.a"], entityCb);
+    hub.subscribe(fail);
+    hub.subscribe(listener);
+    const reported: unknown[] = [];
+    const reject = vi.spyOn(Promise, "reject").mockImplementation((reason) => {
+      reported.push(reason);
+      return Promise.resolve() as never;
+    });
+
+    try {
+      store.set(makeEntity("light.a", "on"));
+    } finally {
+      reject.mockRestore();
+    }
+    expect(entityCb).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual([error, error]);
+  });
 });
