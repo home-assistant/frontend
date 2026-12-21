@@ -2,14 +2,38 @@
 # deploys it to Netlify, when the package or the app theme it uses changes:
 # - a pull request gets a preview at deploy-preview-<number>--<site>.netlify.app
 # - a push to dev updates dev--<site>.netlify.app
-# The main site shows the version on npm, so it is deployed when publishing,
-# not here. Pull requests from forks, and runs without the
-# NETLIFY_COMPONENTS_SITE_ID secret, only build Storybook, which still catches
-# broken stories.
+# The release workflow calls it when it publishes the package: a stable version
+# goes to the main site and to an alias like v1-2-3--<site>.netlify.app, a
+# beta to beta--<site>.netlify.app. A manual run deploys the chosen ref to the
+# main site or an alias in the same way, or updates the dev alias from dev.
+# Pull requests from forks, and runs without the NETLIFY_COMPONENTS_SITE_ID
+# secret, only build Storybook, which still catches broken stories.
 name: Components Storybook
 
 on:
   workflow_dispatch:
+    inputs:
+      production:
+        description: Deploy to the main site, which shows the stable version on npm
+        type: boolean
+        default: false
+      alias:
+        description: Deploy to this alias, like v1-2-3 or beta
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      production:
+        type: boolean
+        default: false
+      alias:
+        type: string
+        default: ""
+    secrets:
+      NETLIFY_AUTH_TOKEN:
+        required: false
+      NETLIFY_COMPONENTS_SITE_ID:
+        required: false
   push:
     branches:
       - dev
@@ -30,7 +54,8 @@ on:
       - ".github/workflows/components_storybook.yaml"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A deploy to the main site or an alias is not cancelled by a push to dev
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.production && 'production' || inputs.alias }}
   cancel-in-progress: true
 
 permissions:
@@ -70,12 +95,13 @@ jobs:
     runs-on: ubuntu-latest
     # Pull requests from forks get no secrets, so they can't deploy
     if: >-
+      inputs.production || inputs.alias ||
       (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name != 'pull_request' && github.ref == 'refs/heads/dev')
     environment:
-      name: ${{ github.event_name == 'pull_request' && 'Components Storybook preview' || 'Components Storybook dev' }}
-      url: ${{ steps.deploy.outputs.netlify_url }}
+      name: ${{ (inputs.production || inputs.alias) && 'Components Storybook' || github.event_name == 'pull_request' && 'Components Storybook preview' || 'Components Storybook dev' }}
+      url: ${{ steps.production.outputs.netlify_url || steps.deploy.outputs.netlify_url }}
     steps:
       # The Netlify CLI needs the workspace to find the site's project
       - name: Check out files from GitHub
@@ -100,20 +126,53 @@ jobs:
             echo "::notice::NETLIFY_COMPONENTS_SITE_ID is not set, so Storybook is built but not deployed"
           fi
 
+      # A release or manual run deploys where it is told to, a pull request to
+      # its preview and anything else to dev
+      - name: Pick the deploy targets
+        id: target
+        env:
+          PRODUCTION: ${{ inputs.production }}
+          ALIAS: ${{ inputs.alias }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          if [ "$PRODUCTION" = "true" ] || [ -n "$ALIAS" ]; then
+            echo "production=$PRODUCTION" >> "$GITHUB_OUTPUT"
+            echo "alias=$ALIAS" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "alias=deploy-preview-$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          else
+            echo "alias=dev" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Deploy to Netlify
         id: deploy
-        if: steps.site.outputs.configured == 'true'
+        if: steps.site.outputs.configured == 'true' && steps.target.outputs.alias
         uses: $/.github/actions/netlify-deploy
         with:
           dir: packages/components/storybook-static
-          # A preview per pull request, and the unreleased state of dev
-          alias: ${{ github.event_name == 'pull_request' && format('deploy-preview-{0}', github.event.number) || 'dev' }}
+          alias: ${{ steps.target.outputs.alias }}
+          auth-token: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          site-id: ${{ secrets.NETLIFY_COMPONENTS_SITE_ID }}
+
+      - name: Deploy to the main site
+        id: production
+        if: steps.site.outputs.configured == 'true' && steps.target.outputs.production == 'true'
+        uses: $/.github/actions/netlify-deploy
+        with:
+          dir: packages/components/storybook-static
           auth-token: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           site-id: ${{ secrets.NETLIFY_COMPONENTS_SITE_ID }}
 
       - name: Generate summary
-        if: steps.deploy.outputs.netlify_url
+        if: steps.deploy.outputs.netlify_url || steps.production.outputs.netlify_url
         env:
           URL: ${{ steps.deploy.outputs.netlify_url }}
+          PRODUCTION_URL: ${{ steps.production.outputs.netlify_url }}
         run: |
-          echo "Storybook: $URL" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PRODUCTION_URL" ]; then
+            echo "Storybook: $PRODUCTION_URL" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -n "$URL" ]; then
+            echo "Storybook: $URL" >> "$GITHUB_STEP_SUMMARY"
+          fi

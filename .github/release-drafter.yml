@@ -1,3 +1,7 @@
+# Only frontend releases (tags like 20261125.0) count as the previous release.
+# Package releases (tags like @home-assistant/components@1.2.3) share the
+# repository and would otherwise be picked when they are newer.
+tag-prefix: "20"
 categories:
   - title: "Dependency updates"
     collapse-after: 3

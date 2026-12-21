@@ -71,6 +71,7 @@ Do not ask when:
 - Components handle loading, error, unavailable, and missing-entity states.
 - UI is accessible to screen readers and keyboard users.
 - Documentation the change needs in other repositories is linked.
+- A change to the source of a package in `packages/` adds an entry under `## Unreleased` in that package's `CHANGELOG.md`, which decides its next release. Changes people using the package won't notice get the `No changelog` label instead.
 - Visible changes have screenshots or a short video in the description, with before and after when something that exists changed.
 
 ## Recurring Review Issues

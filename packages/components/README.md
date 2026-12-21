@@ -13,11 +13,34 @@ with [Lit](https://lit.dev).
 ## Installation
 
 ```bash
-npm install --save-exact @home-assistant/components@beta
+npm install --save-exact @home-assistant/components
 npm install lit
 ```
 
 `lit` is a peer dependency.
+
+## Releases
+
+The package is released with the Home Assistant frontend, when it has
+changes:
+
+- The Home Assistant beta gets a beta of the next version, like
+  `0.2.0-beta.0`, under the npm tag `beta`. Fixes during the beta come out as
+  the next beta.
+- The stable Home Assistant release gets the stable version, like `0.2.0`,
+  under `latest`. Later fixes come out as patch versions, like `0.2.1`.
+
+A new minor or major version always gets a beta first: a stable frontend
+release publishes a beta of it when it has none yet, and the stable version
+follows with the next one.
+
+Each version has a
+[GitHub release](https://github.com/home-assistant/frontend/releases) and a
+section in the [changelog](CHANGELOG.md).
+[Storybook](https://home-assistant-components.netlify.app) shows the latest
+stable version. Each stable version also stays available at an address like
+`v0-2-0--home-assistant-components.netlify.app`, and the newest beta at
+`beta--home-assistant-components.netlify.app`.
 
 ## Registration
 
@@ -191,4 +214,35 @@ direction. Restart Storybook after changing the JSDoc, as the manifest is
 generated on start.
 
 Pull requests from branches in this repository that change this package get
-a Storybook preview, and the latest `dev` gets one too.
+a Storybook preview, and the latest `dev` gets one too. Releases deploy
+Storybook as [Releases](#releases) describes. To deploy by hand, run the
+Components Storybook workflow on a branch or tag, with the main site or an
+alias to deploy to.
+
+### Changelog and versions
+
+Add each change that people using the package will notice under
+`## Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the pull request that
+makes it. A pull request that changes `src/` without adding anything there
+fails a check, unless it has the `No changelog` label. Put breaking changes
+under a `### Breaking changes` heading.
+
+The changelog decides the releases. When the frontend version is bumped,
+`script/version_bump.js` moves the changes under `## Unreleased` to the next
+version and sets that version in `package.json`:
+
+- a minor version for a new frontend release cycle, or a major version from
+  1.0.0 on when there are breaking changes
+- a patch version for a fix in the same cycle
+- the same version while it only has betas, so a fix during the beta goes into
+  the next beta
+
+With nothing under `## Unreleased`, the version stays and nothing is released.
+The release workflow then publishes the version when the frontend is
+released, as [Releases](#releases) describes.
+
+Pull requests and pushes that change the package or the release scripts run
+the release as a dry run: they bump the versions like the next release, then
+build, pack and check the package for a beta and a stable frontend release
+without publishing. The summary of the Packages workflow run shows what each
+would publish.

@@ -1,0 +1,331 @@
+#!/usr/bin/env node
+// Publishes the packages in packages/ to npm when a frontend release is
+// published, as package-release.mts describes, with a GitHub release per
+// published version that holds its changelog section. Run by the
+// publish-packages job in .github/workflows/release.yaml, and with --dry-run
+// by .github/workflows/packages.yaml:
+//
+//   node .github/scripts/publish-packages.mts [--dry-run]
+//
+// It reads FRONTEND_TAG, PRERELEASE ("true" for a frontend beta),
+// GITHUB_REPOSITORY, GITHUB_SHA and GH_TOKEN, and publishes with npm trusted
+// publishing. A dry run plans, builds and packs like a release, and runs
+// `npm publish --dry-run`, but publishes and creates nothing.
+//
+// Writes the "published" output: a JSON object from package name to the
+// version, npm tag and Netlify alias it released, for deploys like Storybook,
+// and a table of what happened to each package to the job summary.
+//
+// Safe to run again: a version npm already has is not published again, and
+// only its missing GitHub release is created, at the commit of this run.
+
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  appendFile,
+  mkdtemp,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  type DistTag,
+  fetchPackument,
+  getChangelogSection,
+  isStableVersion,
+  latestBeta,
+  listPackages,
+  type Packument,
+  planRelease,
+  releaseTag,
+  setPackageVersion,
+  versionAlias,
+} from "./package-release.mts";
+
+interface Released {
+  version: string;
+  distTag: DistTag;
+  // Netlify deploy alias: v1-2-3 for a stable version, "beta" for a beta
+  alias: string;
+}
+
+const dryRun = process.argv.includes("--dry-run");
+
+const requireEnv = (name: string) => {
+  const value = process.env[name];
+
+  if (!value) {
+    throw new Error(`${name} is not set`);
+  }
+
+  return value;
+};
+
+// The job log is this script's output
+const log = (message: string) => {
+  // eslint-disable-next-line no-console
+  console.log(message);
+};
+
+const annotate = (level: "notice" | "warning", message: string) => {
+  log(`::${level}::${message}`);
+};
+
+const run = (command: string, args: string[], cwd?: string) => {
+  log(`$ ${command} ${args.join(" ")}`);
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+};
+
+// The CHANGELOG.md in the tarball of a version on npm
+const fetchPublishedChangelog = async (
+  packument: Packument,
+  version: string
+) => {
+  const url = packument.versions[version]?.dist.tarball;
+
+  if (!url) {
+    return undefined;
+  }
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`Request to ${url} failed: ${response.status}`);
+  }
+
+  try {
+    return execFileSync("tar", ["-xzOf", "-", "package/CHANGELOG.md"], {
+      input: Buffer.from(await response.arrayBuffer()),
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+  } catch {
+    // The tarball has no changelog
+    return undefined;
+  }
+};
+
+const releaseExists = (repo: string, tag: string) =>
+  spawnSync("gh", ["release", "view", tag, "--repo", repo, "--json", "id"], {
+    stdio: "ignore",
+  }).status === 0;
+
+// Builds and packs the package as this version, and publishes it. package.json
+// gets its version back afterwards, so a local dry run leaves no changes.
+const publish = async (dir: string, version: string, distTag: DistTag) => {
+  const manifestPath = join(dir, "package.json");
+  const manifest = await readFile(manifestPath, "utf8");
+
+  try {
+    await setPackageVersion(dir, version);
+    run("pnpm", ["run", "build"], dir);
+
+    const destination = await mkdtemp(join(tmpdir(), "package-"));
+    run("pnpm", ["pack", "--pack-destination", destination], dir);
+
+    const [tarball] = (await readdir(destination)).filter((file) =>
+      file.endsWith(".tgz")
+    );
+
+    run("npm", [
+      "publish",
+      join(destination, tarball),
+      "--access",
+      "public",
+      "--tag",
+      distTag,
+      // Provenance needs the OIDC token of a release run
+      ...(dryRun ? ["--dry-run"] : ["--provenance"]),
+    ]);
+  } finally {
+    await writeFile(manifestPath, manifest);
+  }
+};
+
+const createRelease = async ({
+  repo,
+  sha,
+  tag,
+  title,
+  notes,
+  prerelease,
+}: {
+  repo: string;
+  sha: string;
+  tag: string;
+  title: string;
+  notes: string;
+  prerelease: boolean;
+}) => {
+  const notesFile = join(await mkdtemp(join(tmpdir(), "notes-")), "notes.md");
+  await writeFile(notesFile, notes);
+
+  run("gh", [
+    "release",
+    "create",
+    tag,
+    "--repo",
+    repo,
+    "--target",
+    sha,
+    "--title",
+    title,
+    "--notes-file",
+    notesFile,
+    // The frontend release stays the latest release of the repository
+    "--latest=false",
+    ...(prerelease ? ["--prerelease"] : []),
+  ]);
+};
+
+const writeSummary = async (rows: string[][]) => {
+  const lines = [
+    `## npm packages${dryRun ? " (dry run)" : ""}`,
+    "",
+    "| Package | Version | npm tag | Result |",
+    "| --- | --- | --- | --- |",
+    ...rows.map((cells) => `| ${cells.join(" | ")} |`),
+    "",
+  ];
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+  } else {
+    log(lines.join("\n"));
+  }
+};
+
+const main = async () => {
+  const frontendTag = requireEnv("FRONTEND_TAG");
+  const prerelease = process.env.PRERELEASE === "true";
+  const repo = process.env.GITHUB_REPOSITORY || "home-assistant/frontend";
+  const sha =
+    process.env.GITHUB_SHA ||
+    execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+
+  const released: Record<string, Released> = {};
+  const rows: string[][] = [];
+
+  for (const pkg of await listPackages(process.cwd())) {
+    if (pkg.private) {
+      continue;
+    }
+
+    const skip = (reason: string, level?: "notice" | "warning") => {
+      rows.push([pkg.name, pkg.version, "", reason]);
+
+      if (level) {
+        annotate(level, `${pkg.name}: ${reason}`);
+      }
+    };
+
+    const changes = pkg.changelog
+      ? getChangelogSection(pkg.changelog, pkg.version)
+      : undefined;
+
+    if (!isStableVersion(pkg.version) || changes === undefined) {
+      skip(
+        `not released: ${pkg.version} was not set by script/version_bump.js, which gives a version like 1.2.3 its own changelog section`,
+        "notice"
+      );
+      continue;
+    }
+
+    // eslint-disable-next-line no-await-in-loop
+    const packument = await fetchPackument(pkg.name);
+
+    if (!packument) {
+      skip(
+        "not released: not on npm yet. Publish the first version by hand and set up trusted publishing for this workflow.",
+        "notice"
+      );
+      continue;
+    }
+
+    const publishedVersions = Object.keys(packument.versions);
+    const latest = latestBeta(pkg.version, publishedVersions);
+    const latestChangelog =
+      prerelease && latest
+        ? // eslint-disable-next-line no-await-in-loop
+          await fetchPublishedChangelog(packument, latest)
+        : undefined;
+
+    const plan = planRelease({
+      version: pkg.version,
+      publishedVersions,
+      prerelease,
+      changes,
+      latestBetaChanges: latestChangelog
+        ? getChangelogSection(latestChangelog, pkg.version)
+        : undefined,
+    });
+
+    if (!plan) {
+      skip(`already released as stable`);
+      continue;
+    }
+
+    const tag = releaseTag(pkg.name, plan.version);
+
+    if (!plan.publish && releaseExists(repo, tag)) {
+      rows.push([pkg.name, plan.version, plan.distTag, "already released"]);
+      continue;
+    }
+
+    if (plan.heldBack) {
+      annotate("warning", `${pkg.name}: ${plan.heldBack}`);
+    }
+
+    const action = plan.publish
+      ? `${dryRun ? "would be " : ""}published, with a GitHub release`
+      : `${dryRun ? "would get its" : "created its"} missing GitHub release`;
+
+    if (plan.publish) {
+      // eslint-disable-next-line no-await-in-loop
+      await publish(pkg.dir, plan.version, plan.distTag);
+    }
+
+    if (!dryRun) {
+      // eslint-disable-next-line no-await-in-loop
+      await createRelease({
+        repo,
+        sha,
+        tag,
+        title: `${pkg.name} ${plan.version}`,
+        notes: `Released with Home Assistant frontend [${frontendTag}](https://github.com/${repo}/releases/tag/${frontendTag}).\n\n${changes}\n`,
+        prerelease: plan.distTag !== "latest",
+      });
+
+      released[pkg.name] = {
+        version: plan.version,
+        distTag: plan.distTag,
+        alias:
+          plan.distTag === "latest" ? versionAlias(plan.version) : plan.distTag,
+      };
+    }
+
+    rows.push([
+      pkg.name,
+      plan.version,
+      plan.distTag,
+      [action, plan.heldBack].filter(Boolean).join(". "),
+    ]);
+  }
+
+  await writeSummary(rows);
+
+  const output = `published=${JSON.stringify(released)}\n`;
+
+  if (process.env.GITHUB_OUTPUT) {
+    await appendFile(process.env.GITHUB_OUTPUT, output);
+  } else {
+    process.stdout.write(output);
+  }
+};
+
+main().catch((err) => {
+  // eslint-disable-next-line no-console
+  console.error(err);
+  process.exitCode = 1;
+});
