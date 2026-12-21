@@ -212,7 +212,8 @@ jobs:
     if: fromJSON(needs.publish-packages.outputs.published)['@home-assistant/components']
     permissions:
       contents: read
-    uses: $/.github/workflows/components_storybook.yaml
+    # actionlint doesn't accept $/ for reusable workflows yet
+    uses: ./.github/workflows/components_storybook.yaml # zizmor: ignore[self-repository]
     with:
       production: ${{ fromJSON(needs.publish-packages.outputs.published)['@home-assistant/components'].distTag == 'latest' }}
       alias: ${{ fromJSON(needs.publish-packages.outputs.published)['@home-assistant/components'].alias }}

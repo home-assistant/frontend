@@ -381,7 +381,7 @@ export interface Packument {
 export const fetchPackument = async (
   name: string
 ): Promise<Packument | undefined> => {
-  const url = `https://registry.npmjs.org/${name.replace("/", "%2F")}`;
+  const url = `https://registry.npmjs.org/${encodeURIComponent(name)}`;
   const response = await fetch(url);
 
   if (response.status === 404) {
