@@ -16,6 +16,7 @@ import {
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
   getESPHomeWizardInputSelector,
+  getESPHomeWizardPageEntities,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
@@ -764,6 +765,27 @@ describe("ESPHome wizard inputs", () => {
   });
   const wizard = (...inputs: ReturnType<typeof input>[]) => ({
     pages: [{ title: "Door", description: "", entities: [], inputs }],
+  });
+
+  it("lists the page entities that have no row of their own", () => {
+    // The Bluetooth and Sendspin switches have a row in the dialog already
+    const entity = (entity_id: string | null, role = "") => ({
+      entity_id,
+      description: entity_id ?? "Missing",
+      role,
+    });
+    expect(
+      getESPHomeWizardPageEntities({
+        title: "Door",
+        description: "",
+        entities: [
+          entity("switch.gate_auto_close"),
+          entity(null),
+          entity("switch.gate_bluetooth", "ble.enabled"),
+          entity("select.gate_speed", "gate.speed"),
+        ],
+      }).map(({ entity_id }) => entity_id)
+    ).toEqual(["switch.gate_auto_close", "select.gate_speed"]);
   });
 
   it("drops filter fields the device left empty", () => {

@@ -13,6 +13,7 @@ import type {
   ESPHomeDeviceCapabilities,
   ESPHomeDeviceWizard,
   ESPHomeSerialProxy,
+  ESPHomeWizardEntity,
   ESPHomeWizardEntityFilter,
   ESPHomeWizardInput,
   ESPHomeWizardPage,
@@ -124,6 +125,19 @@ export const getESPHomeWizardSwitches = (
   }
   return switches;
 };
+
+/**
+ * The entities of a wizard page that the user can see and control, without the
+ * ones Home Assistant has no entity for and the ones the setup dialog already
+ * shows in a row of their own.
+ */
+export const getESPHomeWizardPageEntities = (
+  page: ESPHomeWizardPage
+): (ESPHomeWizardEntity & { entity_id: string })[] =>
+  page.entities.filter(
+    (entity): entity is ESPHomeWizardEntity & { entity_id: string } =>
+      Boolean(entity.entity_id) && !(entity.role in WIZARD_SWITCH_ROLES)
+  );
 
 /** The wizard pages that ask the user to pick entities. */
 export const getESPHomeWizardInputPages = (

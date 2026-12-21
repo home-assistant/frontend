@@ -82,7 +82,7 @@ import {
   showConfigFlowDialog,
 } from "../config-flow/show-dialog-config-flow";
 import { DialogMixin } from "../dialog-mixin";
-import "./ha-esphome-wizard-inputs";
+import "./ha-esphome-wizard-pages";
 import type { ESPHomeDeviceSetupDialogParams } from "./show-dialog-esphome-device-setup";
 
 type SetupView =
@@ -399,10 +399,10 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
                   ${id === "serial" ? this._renderSerialPortList() : nothing}
                   ${
                     id === "inputs"
-                      ? html`<ha-esphome-wizard-inputs
+                      ? html`<ha-esphome-wizard-pages
                           .pages=${getESPHomeWizardInputPages(this._wizard)}
                           @esphome-wizard-input-changed=${this._wizardInputChanged}
-                        ></ha-esphome-wizard-inputs>`
+                        ></ha-esphome-wizard-pages>`
                       : nothing
                   }
                 </div>

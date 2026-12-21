@@ -8,13 +8,17 @@ import type {
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-selector/ha-selector";
 import type { ESPHomeWizardPage } from "../../data/esphome";
-import { getESPHomeWizardInputSelector } from "../../data/esphome_setup";
+import {
+  getESPHomeWizardInputSelector,
+  getESPHomeWizardPageEntities,
+} from "../../data/esphome_setup";
 import type { HaSelector } from "../../components/ha-selector/ha-selector";
 import type { ValueChangedEvent } from "../../types";
+import { entityRowElement } from "../../panels/lovelace/entity-rows/entity-row-element-directive";
 
-/** Entity pickers for the inputs a device asks for, grouped by wizard page. */
-@customElement("ha-esphome-wizard-inputs")
-export class HaESPHomeWizardInputs extends LitElement {
+/** The entities of the wizard pages and a picker for each input a device asks for. */
+@customElement("ha-esphome-wizard-pages")
+export class HaESPHomeWizardPages extends LitElement {
   /** The wizard pages that have inputs. */
   @property({ attribute: false }) public pages: ESPHomeWizardPage[] = [];
 
@@ -24,6 +28,10 @@ export class HaESPHomeWizardInputs extends LitElement {
         <section>
           ${page.title ? html`<h3>${page.title}</h3>` : nothing}
           ${page.description ? html`<p>${page.description}</p>` : nothing}
+          ${getESPHomeWizardPageEntities(page).map(
+            (entity) =>
+              html`${entityRowElement(entity.entity_id, entity.description)}`
+          )}
           ${page.inputs?.map(
             (input) => html`
               <ha-selector
@@ -75,7 +83,7 @@ export class HaESPHomeWizardInputs extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    "ha-esphome-wizard-inputs": HaESPHomeWizardInputs;
+    "ha-esphome-wizard-pages": HaESPHomeWizardPages;
   }
 
   interface HASSDomEvents {
