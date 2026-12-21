@@ -3359,7 +3359,7 @@
           },
           "bluetooth": {
             "main": "Bluetooth",
-            "secondary": "Local device connectivity"
+            "secondary": "Local adapters or network proxies for BLE devices"
           },
           "radio_frequency": {
             "main": "Radio frequency",
