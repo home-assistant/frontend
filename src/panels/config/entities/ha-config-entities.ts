@@ -142,6 +142,7 @@ import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-
 import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Route } from "../../../types";
 import { showToast } from "../../../util/toast";
+import { areaGroupActions } from "../areas/area-group-actions";
 import {
   getAreaTableColumn,
   getCreatedAtTableColumn,
@@ -974,12 +975,18 @@ export class HaConfigEntities extends LitElement {
         selectable
         .selected=${this._selected.length}
         .initialGroupColumn=${this._tableSettings.grouping}
-        .renderGroupActions=${this._groupActions(
-          this._tableSettings.grouping,
-          "localized_platform",
-          filteredEntities,
-          entityDomains
-        )}
+        .renderGroupActions=${
+          this._groupActions(
+            this._tableSettings.grouping,
+            "localized_platform",
+            filteredEntities,
+            entityDomains
+          ) ??
+          this._areaGroupActions(
+            this._tableSettings.grouping,
+            this._registries.areas
+          )
+        }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -1786,6 +1793,8 @@ ${rejected
   }
 
   private _groupActions = memoize(integrationGroupActions<EntityRow>);
+
+  private _areaGroupActions = memoize(areaGroupActions);
 
   private _handleCollapseChanged(ev: CustomEvent) {
     this._activeCollapsed = ev.detail.value;
