@@ -53,8 +53,8 @@ export interface UpgradeCheckDigest {
   categories: UpgradeCheckCategory[];
 }
 
-export const fetchUpgradeCheckDigest = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<UpgradeCheckDigest>({
+export const fetchUpgradeCheckDigest = (api: Pick<HomeAssistant, "callWS">) =>
+  api.callWS<UpgradeCheckDigest>({
     type: "homeassistant_upgrade_check/digest",
   });
 
@@ -62,20 +62,20 @@ export const fetchUpgradeCheckDigest = (hass: Pick<HomeAssistant, "callWS">) =>
 // known when the release notes cannot be read. A leftover registry entry has
 // no usable state, so it is skipped.
 export const findCoreUpdateEntityId = (
-  hass: Pick<HomeAssistant, "entities" | "devices" | "states">
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  states: HomeAssistant["states"]
 ): string | undefined =>
-  Object.values(hass.entities).find(
+  Object.values(entities).find(
     (entry) =>
       computeDomain(entry.entity_id) === "update" &&
-      ![undefined, "unavailable"].includes(
-        hass.states[entry.entity_id]?.state
-      ) &&
+      ![undefined, "unavailable"].includes(states[entry.entity_id]?.state) &&
       // Mock: the upgrade check's own core update, where there is no Supervisor.
       (entry.platform === "homeassistant_upgrade_check" ||
         (entry.platform === "hassio" &&
           Boolean(
             entry.device_id &&
-            hass.devices[entry.device_id]?.identifiers.some(
+            devices[entry.device_id]?.identifiers.some(
               ([domain, id]) => domain === "hassio" && id === "core"
             )
           )))

@@ -1,7 +1,8 @@
 import { mdiHomeAssistant } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { replaceCurrentUrl } from "../../../../common/navigate";
 import { nextRender } from "../../../../common/util/render-status";
@@ -10,6 +11,13 @@ import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-svg-icon";
+import {
+  apiContext,
+  devicesContext,
+  entitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../data/context";
 import type { UpdateEntity } from "../../../../data/update";
 import type { UpgradeCheckDigest } from "../../../../data/upgrade_check";
 import {
@@ -21,7 +29,11 @@ import {
   upgradeCheckQualityScaleRows,
   upgradeCheckRemovedRows,
 } from "../../../../data/upgrade_check";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import "./ha-upgrade-check-whats-new";
 
 const PREFIX = "ui.panel.config.updates.upgrade_check";
@@ -30,7 +42,24 @@ const PREFIX = "ui.panel.config.updates.upgrade_check";
 // changes for your setup, over every release you would skip.
 @customElement("ha-config-upgrade-check")
 class HaConfigUpgradeCheck extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states: HomeAssistant["states"] = {};
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities: HomeAssistant["entities"] = {};
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices: HomeAssistant["devices"] = {};
 
   @state() private _digest?: UpgradeCheckDigest;
 
@@ -58,14 +87,18 @@ class HaConfigUpgradeCheck extends LitElement {
     window.removeEventListener("location-changed", this._scrollIfRequested);
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>): void {
+  protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
-    if (!changedProps.has("hass")) {
+    if (
+      !changedProps.has("_states") &&
+      !changedProps.has("_entities") &&
+      !changedProps.has("_devices")
+    ) {
       return;
     }
     // Not from the digest, which is cleared while it is fetched again.
-    const entityId = findCoreUpdateEntityId(this.hass);
-    const stateObj = entityId ? this.hass.states[entityId] : undefined;
+    const entityId = this._findCoreUpdateEntityId();
+    const stateObj = entityId ? this._states[entityId] : undefined;
     const fetchFor = stateObj
       ? [
           stateObj.state,
@@ -82,8 +115,12 @@ class HaConfigUpgradeCheck extends LitElement {
   // From the update entity, so it shows without release notes too.
   private _coreUpdateEntityId(): string | undefined {
     return (
-      findCoreUpdateEntityId(this.hass) ?? this._digest?.entity_id ?? undefined
+      this._findCoreUpdateEntityId() ?? this._digest?.entity_id ?? undefined
     );
+  }
+
+  private _findCoreUpdateEntityId(): string | undefined {
+    return findCoreUpdateEntityId(this._entities, this._devices, this._states);
   }
 
   // Wait for the digest: it sets the card's height and so where a row ends up.
@@ -109,9 +146,9 @@ class HaConfigUpgradeCheck extends LitElement {
     this._unavailable = false;
     this._error = undefined;
     try {
-      const digest = await fetchUpgradeCheckDigest(this.hass);
+      const digest = await fetchUpgradeCheckDigest(this._api);
       // Row names come from backend title translations.
-      await this.hass.loadBackendTranslation("title", [
+      await this._i18n.loadBackendTranslation("title", [
         ...upgradeCheckBreakingRows(digest).flatMap((row) => row.domains),
         ...upgradeCheckRemovedRows(digest).flatMap((row) => row.domains),
         ...upgradeCheckImprovementRows(digest).flatMap((row) => row.domains),
@@ -135,7 +172,7 @@ class HaConfigUpgradeCheck extends LitElement {
   }
 
   protected render() {
-    const localize = this.hass.localize;
+    const localize = this._i18n.localize;
     if (this._error) {
       return html`<ha-alert alert-type="error">${this._error}</ha-alert>`;
     }
@@ -147,7 +184,7 @@ class HaConfigUpgradeCheck extends LitElement {
     }
     const entityId = this._coreUpdateEntityId();
     const stateObj = entityId
-      ? (this.hass.states[entityId] as UpdateEntity | undefined)
+      ? (this._states[entityId] as UpdateEntity | undefined)
       : undefined;
     const installed =
       stateObj?.attributes.installed_version ?? digest?.running ?? "";

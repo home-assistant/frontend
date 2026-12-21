@@ -1,27 +1,27 @@
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../layouts/hass-subpage";
-import type { HomeAssistant } from "../../../../types";
 import "./ha-config-upgrade-check";
 
 @customElement("ha-config-upgrade-check-page")
 class HaConfigUpgradeCheckPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   protected render() {
     return html`
       <hass-subpage
         back-path="/config/updates"
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
-          "ui.panel.config.updates.upgrade_check.core"
-        )}
+        .header=${this._localize("ui.panel.config.updates.upgrade_check.core")}
       >
         <div class="content">
-          <ha-config-upgrade-check .hass=${this.hass}></ha-config-upgrade-check>
+          <ha-config-upgrade-check></ha-config-upgrade-check>
         </div>
       </hass-subpage>
     `;
