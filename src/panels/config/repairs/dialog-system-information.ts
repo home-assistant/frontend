@@ -10,7 +10,6 @@ import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { formatDateTime } from "../../../common/datetime/format_date_time";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
 import { sanitizeNavigationPath } from "../../../common/url/sanitize-navigation-path";
@@ -40,7 +39,6 @@ import type {
 import { subscribeSystemHealthInfo } from "../../../data/system_health";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistantConfig } from "../../../types";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 
@@ -72,9 +70,10 @@ class DialogSystemInformation extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 

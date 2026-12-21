@@ -1,19 +1,19 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import {
   configContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   EnergyConsumptionData,
   EnergyData,
@@ -38,11 +38,9 @@ import {
 } from "../../../../data/recorder";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
-  HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard, LovelaceGridOptions } from "../../types";
 import type { EnergySankeyCardConfig } from "../types";
@@ -99,19 +97,18 @@ class HuiEnergySankeyCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -120,15 +117,16 @@ class HuiEnergySankeyCard
   private _registries!: HomeAssistantRegistries;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ themes }) => themes.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes.darkMode,
   })
   private _darkMode!: boolean;
 
-  // Not @state: labels refresh with _data, not per state.
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   constructor() {
     super();
@@ -165,8 +163,26 @@ class HuiEnergySankeyCard
       return nothing;
     }
 
+    const vertical =
+      this._config.layout === "vertical" ||
+      (this._config.layout !== "horizontal" && this._isMobileSize);
+
+    const cardClasses = classMap({
+      "is-grid": this.layout === "grid",
+      "is-panel": this.layout === "panel",
+      "is-vertical": vertical,
+    });
+
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`
+        <ha-card .header=${this._config.title} class=${cardClasses}>
+          <div class="card-content">
+            <div class="loading" data-skeleton="block">
+              ${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}
+            </div>
+          </div>
+        </ha-card>
+      `;
     }
 
     const prefs = this._data.prefs;
@@ -351,7 +367,7 @@ class HuiEnergySankeyCard
         : 0;
 
     const deviceLabels = computeEnergyDeviceLabels(
-      this._states,
+      this._hub.states,
       this._formatEntityName,
       prefs.device_consumption,
       this._data.statsMetadata
@@ -360,7 +376,7 @@ class HuiEnergySankeyCard
     const deviceLabel = (statConsumption: string) =>
       deviceLabels[statConsumption] ||
       getStatisticLabel(
-        this._states,
+        this._hub.states,
         this._formatEntityName,
         statConsumption,
         this._data!.statsMetadata[statConsumption]
@@ -408,19 +424,8 @@ class HuiEnergySankeyCard
 
     const hasData = nodes.some((node) => node.value > 0);
 
-    const vertical =
-      this._config.layout === "vertical" ||
-      (this._config.layout !== "horizontal" && this._isMobileSize);
-
     return html`
-      <ha-card
-        .header=${this._config.title}
-        class=${classMap({
-          "is-grid": this.layout === "grid",
-          "is-panel": this.layout === "panel",
-          "is-vertical": vertical,
-        })}
-      >
+      <ha-card .header=${this._config.title} class=${cardClasses}>
         <div class="card-content">
           ${
             hasData
@@ -491,7 +496,7 @@ class HuiEnergySankeyCard
         label:
           name ||
           getStatisticLabel(
-            this._states,
+            this._hub.states,
             this._formatEntityName,
             statId,
             this._data!.statsMetadata[statId]
@@ -507,7 +512,9 @@ class HuiEnergySankeyCard
         ),
         index,
         entityId:
-          statIds.length === 1 && statId in this._states ? statId : undefined,
+          statIds.length === 1 && this._hub.states.has(statId)
+            ? statId
+            : undefined,
         group: type,
       });
       return { id, values, measured };
@@ -530,7 +537,7 @@ class HuiEnergySankeyCard
       key: "named_battery_discharged" | "named_battery_charged"
     ) => {
       const name = getBatteryName(
-        this._states,
+        this._hub.states,
         this._formatEntityName,
         source,
         this._data!.statsMetadata
@@ -726,6 +733,9 @@ class HuiEnergySankeyCard
     .card-content {
       flex: 1;
       display: flex;
+    }
+    .loading {
+      flex: 1;
     }
   `;
 }

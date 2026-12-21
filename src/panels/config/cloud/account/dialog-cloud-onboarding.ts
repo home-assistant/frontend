@@ -9,11 +9,14 @@ import {
   mdiVideo,
 } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import type { TemplateResult } from "lit";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { navigate } from "../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
@@ -35,16 +38,15 @@ import {
   ONBOARDING_ITEMS,
   updateCloudPref,
 } from "../../../../data/cloud";
+import { apiContext, configContext } from "../../../../data/context";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { onboardingPanelCompleted } from "./cloud-account-status";
 import type { CloudOnboardingDialogParams } from "./show-dialog-cloud-onboarding";
 
 @customElement("dialog-cloud-onboarding")
 export class DialogCloudOnboarding extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _params?: CloudOnboardingDialogParams;
 
   @state() private _open = false;
@@ -57,6 +59,14 @@ export class DialogCloudOnboarding extends LitElement {
   @state() private _cloudStatus?: CloudOnboardingDialogParams["cloudStatus"];
 
   @state() private _backupConfig?: BackupConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
 
   public showDialog(params: CloudOnboardingDialogParams): void {
     this._params = params;
@@ -88,13 +98,13 @@ export class DialogCloudOnboarding extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.cloud.account.onboarding.dialog_title"
         )}
         @closed=${this._dialogClosed}
       >
         <p class="muted setup-intro">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.cloud.account.onboarding.dialog_intro"
           )}
         </p>
@@ -108,26 +118,26 @@ export class DialogCloudOnboarding extends LitElement {
             ${this._panelHeader(
               "remote",
               mdiEarth,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.remote_title"
               ),
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.remote_helper"
               )
             )}
             <div class="panel-body">
               <p class="muted">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.onboarding.remote_body"
                 )}
               </p>
               <ha-button appearance="plain" @click=${this._toggleRemote}>
                 ${
                   cloudStatus.prefs.remote_enabled
-                    ? this.hass.localize(
+                    ? this._localize(
                         "ui.panel.config.cloud.account.onboarding.turn_off"
                       )
-                    : this.hass.localize(
+                    : this._localize(
                         "ui.panel.config.cloud.account.onboarding.turn_on"
                       )
                 }
@@ -144,10 +154,10 @@ export class DialogCloudOnboarding extends LitElement {
             ${this._panelHeader(
               "backup",
               mdiBackupRestore,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.backup_title"
               ),
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.backup_helper"
               )
             )}
@@ -156,7 +166,7 @@ export class DialogCloudOnboarding extends LitElement {
                 !this._backupConfig?.automatic_backups_configured
                   ? html`
                       <p class="muted">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.cloud.account.onboarding.backup_none_body"
                         )}
                       </p>
@@ -165,14 +175,14 @@ export class DialogCloudOnboarding extends LitElement {
                         href="/config/backup?historyBack=1"
                         @click=${this.closeDialog}
                       >
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.cloud.account.onboarding.backup_set_up"
                         )}
                       </ha-button>
                     `
                   : html`
                       <p class="muted">
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.cloud.account.onboarding.backup_body"
                         )}
                       </p>
@@ -182,10 +192,10 @@ export class DialogCloudOnboarding extends LitElement {
                       >
                         ${
                           this._cloudBackupEnabled
-                            ? this.hass.localize(
+                            ? this._localize(
                                 "ui.panel.config.cloud.account.onboarding.turn_off"
                               )
-                            : this.hass.localize(
+                            : this._localize(
                                 "ui.panel.config.cloud.account.onboarding.turn_on"
                               )
                         }
@@ -204,53 +214,53 @@ export class DialogCloudOnboarding extends LitElement {
             ${this._panelHeader(
               "voice",
               mdiMicrophoneMessage,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.voice_title"
               ),
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.voice_helper"
               )
             )}
             <div class="panel-body">
               <p class="muted">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.onboarding.voice_body"
                 )}
               </p>
               ${this._voiceCloudCard()}
               ${this._assistantCard(
-                this.hass.localize(
+                this._localize(
                   "ui.panel.config.cloud.account.onboarding.alexa_name"
                 ),
                 mdiMicrophone,
                 "alexa",
-                this.hass.localize(
+                this._localize(
                   "ui.panel.config.cloud.account.onboarding.alexa_tagline"
                 ),
                 [
-                  this.hass.localize(
+                  this._localize(
                     "ui.panel.config.cloud.account.onboarding.alexa_bullet1"
                   ),
-                  this.hass.localize(
+                  this._localize(
                     "ui.panel.config.cloud.account.onboarding.alexa_bullet2"
                   ),
                 ],
                 cloudStatus.alexa_registered
               )}
               ${this._assistantCard(
-                this.hass.localize(
+                this._localize(
                   "ui.panel.config.cloud.account.onboarding.google_name"
                 ),
                 mdiGoogleAssistant,
                 "google",
-                this.hass.localize(
+                this._localize(
                   "ui.panel.config.cloud.account.onboarding.google_tagline"
                 ),
                 [
-                  this.hass.localize(
+                  this._localize(
                     "ui.panel.config.cloud.account.onboarding.google_bullet1"
                   ),
-                  this.hass.localize(
+                  this._localize(
                     "ui.panel.config.cloud.account.onboarding.google_bullet2"
                   ),
                 ],
@@ -268,26 +278,26 @@ export class DialogCloudOnboarding extends LitElement {
             ${this._panelHeader(
               "streaming",
               mdiVideo,
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.streaming_title"
               ),
-              this.hass.localize(
+              this._localize(
                 "ui.panel.config.cloud.account.onboarding.streaming_helper"
               )
             )}
             <div class="panel-body">
               <p class="muted">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.cloud.account.onboarding.streaming_body"
                 )}
               </p>
               <ha-button appearance="plain" @click=${this._toggleWebrtc}>
                 ${
                   cloudStatus.prefs.cloud_ice_servers_enabled
-                    ? this.hass.localize(
+                    ? this._localize(
                         "ui.panel.config.cloud.account.onboarding.turn_off"
                       )
-                    : this.hass.localize(
+                    : this._localize(
                         "ui.panel.config.cloud.account.onboarding.turn_on"
                       )
                 }
@@ -298,9 +308,7 @@ export class DialogCloudOnboarding extends LitElement {
 
         <ha-dialog-footer slot="footer">
           <ha-button slot="primaryAction" @click=${this.closeDialog}>
-            ${this.hass.localize(
-              "ui.panel.config.cloud.account.onboarding.done"
-            )}
+            ${this._localize("ui.panel.config.cloud.account.onboarding.done")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -360,18 +368,18 @@ export class DialogCloudOnboarding extends LitElement {
           </div>
           <div class="option-heading">
             <span class="option-title"
-              >${this.hass.localize(
+              >${this._localize(
                 "ui.panel.config.cloud.account.onboarding.ha_cloud_title"
               )}</span
             >
             <span class="option-sub">
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.cloud.account.onboarding.ha_cloud_sub"
               )}
             </span>
           </div>
           <span class="pill active"
-            >${this.hass.localize(
+            >${this._localize(
               "ui.panel.config.cloud.account.onboarding.included"
             )}</span
           >
@@ -383,7 +391,7 @@ export class DialogCloudOnboarding extends LitElement {
             target="_blank"
             rel="noreferrer"
           >
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.cloud.account.onboarding.learn_more"
             )}
           </ha-button>
@@ -414,7 +422,7 @@ export class DialogCloudOnboarding extends LitElement {
             linked
               ? html`
                   <span class="pill active"
-                    >${this.hass.localize(
+                    >${this._localize(
                       "ui.panel.config.cloud.account.onboarding.active"
                     )}</span
                   >
@@ -431,7 +439,7 @@ export class DialogCloudOnboarding extends LitElement {
                     href="/config/voice-assistants/assistants?historyBack=1"
                     @click=${this.closeDialog}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.onboarding.manage"
                     )}
                   </ha-button>
@@ -452,7 +460,7 @@ export class DialogCloudOnboarding extends LitElement {
                     href="/config/voice-assistants/assistants?historyBack=1"
                     @click=${this.closeDialog}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.cloud.account.onboarding.set_up",
                       { name }
                     )}
@@ -473,18 +481,18 @@ export class DialogCloudOnboarding extends LitElement {
   }
 
   private async _refreshStatus() {
-    const status = await fetchCloudStatus(this.hass.callWS);
+    const status = await fetchCloudStatus(this._api.callWS);
     if (status.logged_in) {
       this._cloudStatus = status;
     }
   }
 
   private async _refreshBackupConfig() {
-    if (!isComponentLoaded(this.hass.config, "backup")) {
+    if (!isComponentLoaded(this._hassConfig.config, "backup")) {
       return;
     }
     try {
-      const result = await fetchBackupConfig(this.hass.callWS);
+      const result = await fetchBackupConfig(this._api.callWS);
       this._backupConfig = result.config;
     } catch {
       // Best effort; keep the last known config.
@@ -498,9 +506,9 @@ export class DialogCloudOnboarding extends LitElement {
     const enable = !this._cloudStatus.prefs.remote_enabled;
     try {
       if (enable) {
-        await connectCloudRemote(this.hass);
+        await connectCloudRemote(this._api.callWS);
       } else {
-        await disconnectCloudRemote(this.hass);
+        await disconnectCloudRemote(this._api.callWS);
       }
       await this._refreshStatus();
       this._params?.onChanged?.();
@@ -515,7 +523,7 @@ export class DialogCloudOnboarding extends LitElement {
     }
     const enable = !this._cloudStatus.prefs.cloud_ice_servers_enabled;
     try {
-      await updateCloudPref(this.hass, {
+      await updateCloudPref(this._api.callWS, {
         cloud_ice_servers_enabled: enable,
       });
       await this._refreshStatus();
@@ -541,7 +549,7 @@ export class DialogCloudOnboarding extends LitElement {
       ? config.create_backup.agent_ids.filter((id) => id !== CLOUD_AGENT)
       : [...config.create_backup.agent_ids, CLOUD_AGENT];
     try {
-      await updateBackupConfig(this.hass, {
+      await updateBackupConfig(this._api.callWS, {
         create_backup: { agent_ids: agentIds },
       });
       await this._refreshBackupConfig();

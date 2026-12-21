@@ -4,7 +4,6 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type {
   LocalizeFunc,
@@ -65,12 +64,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -85,9 +82,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, string>({
-    transformer: function (this: HaEnergyDeviceEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaEnergyDeviceEditor, states) {
       const statRate = this._device?.stat_rate;
       return statRate
         ? states?.[statRate]?.attributes.unit_of_measurement

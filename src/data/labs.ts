@@ -20,13 +20,13 @@ export interface LabPreviewFeaturesResponse {
 
 /**
  * Fetch all lab features
- * @param hass - The Home Assistant instance
+ * @param callWS - The websocket call function
  * @returns A promise to fetch the lab features
  */
 export const fetchLabFeatures = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<LabPreviewFeature[]> => {
-  const response = await hass.callWS<LabPreviewFeaturesResponse>({
+  const response = await callWS<LabPreviewFeaturesResponse>({
     type: "labs/list",
   });
   return response.features;

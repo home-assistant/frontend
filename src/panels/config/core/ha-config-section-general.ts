@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import { UNIT_C } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { navigate } from "../../../common/navigate";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -35,11 +34,7 @@ import { saveCoreConfig } from "../../../data/core";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  ValueChangedEvent,
-} from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 
 @customElement("ha-config-section-general")
 class HaConfigSectionGeneral extends LitElement {
@@ -51,16 +46,18 @@ class HaConfigSectionGeneral extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HomeAssistant["states"], boolean>({
-    transformer: (states) => !!states && "zone.home" in states,
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: (states) => !!states && "zone.home" in states,
   })
   private _hasHomeZone = false;
 

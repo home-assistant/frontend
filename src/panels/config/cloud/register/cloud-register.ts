@@ -1,6 +1,8 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { navigate } from "../../../../common/navigate";
@@ -8,7 +10,6 @@ import type { CloudStatus } from "../../../../data/cloud";
 import { cloudStatusAutoLogin } from "../../../../data/cloud";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import "../cloud-signed-out-menu";
 import { cloudSignedOutStyle } from "../cloud-signed-out-style";
 import { cloudSubpageStyle } from "../account/cloud-subpage-style";
@@ -18,7 +19,7 @@ const BACK_PATH = "/config/cloud/start";
 
 @customElement("cloud-register")
 export class CloudRegister extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -34,15 +35,11 @@ export class CloudRegister extends LitElement {
         .narrow=${this.narrow}
         back-path=${BACK_PATH}
         .backCallback=${this._confirming ? this._handleConfirmBack : undefined}
-        .header=${this.hass.localize("ui.panel.config.cloud.register.headline")}
+        .header=${this._localize("ui.panel.config.cloud.register.headline")}
       >
-        <cloud-signed-out-menu
-          slot="toolbar-icon"
-          .hass=${this.hass}
-        ></cloud-signed-out-menu>
+        <cloud-signed-out-menu slot="toolbar-icon"></cloud-signed-out-menu>
         <div class="content">
           <cloud-register-card
-            .hass=${this.hass}
             .email=${this.email}
             .autoLogin=${cloudStatusAutoLogin(this.cloudStatus)}
             @cloud-register-view-changed=${this._viewChanged}

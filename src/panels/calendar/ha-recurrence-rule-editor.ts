@@ -8,7 +8,6 @@ import { RRule, Weekday } from "rrule";
 import { formatDate, formatTime } from "../../common/datetime/calc_date";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { firstWeekdayIndex } from "../../common/datetime/first_weekday";
 import type {
   HASSDomCurrentTargetEvent,
@@ -27,11 +26,7 @@ import type { HaSelectSelectEvent } from "../../components/ha-select";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
 import { configContext } from "../../data/context";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  ValueChangedEvent,
-} from "../../types";
+import type { HomeAssistant, ValueChangedEvent } from "../../types";
 import type {
   MonthlyRepeatItem,
   RepeatEnd,
@@ -67,9 +62,10 @@ export class RecurrenceRuleEditor extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

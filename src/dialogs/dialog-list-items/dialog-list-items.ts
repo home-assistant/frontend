@@ -1,57 +1,43 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
-import { fireEvent } from "../../common/dom/fire_event";
-import "../../components/ha-bottom-sheet";
-import "../../components/ha-dialog";
+import { customElement } from "lit/decorators";
+import "../../components/ha-adaptive-dialog";
 import "../../components/ha-icon";
+import "../../components/ha-icon-next";
 import "../../components/ha-svg-icon";
 import "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
-import type { HassDialog } from "../make-dialog-manager";
-import type { ListItemsDialogParams } from "./show-list-items-dialog";
+import { DialogMixin } from "../dialog-mixin";
+import type { ListItem, ListItemsDialogParams } from "./show-list-items-dialog";
 
 @customElement("dialog-list-items")
-export class ListItemsDialog
-  extends LitElement
-  implements HassDialog<ListItemsDialogParams>
-{
-  @state() private _params?: ListItemsDialogParams;
-
-  @state() private _open = false;
-
-  public async showDialog(params: ListItemsDialogParams): Promise<void> {
-    this._params = params;
-    this._open = true;
-  }
-
-  public closeDialog(_historyState?: any): boolean {
-    this._open = false;
-    return true;
-  }
-
-  private _dialogClosed(): void {
-    this._params = undefined;
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
-  }
-
-  private _itemClicked(ev: CustomEvent): void {
-    const item = (ev.currentTarget as any).item;
-    if (!item) return;
+export class ListItemsDialog extends DialogMixin<ListItemsDialogParams>(
+  LitElement
+) {
+  private async _itemClicked(ev: CustomEvent): Promise<void> {
+    const item = (ev.currentTarget as HTMLElement & { item?: ListItem }).item;
+    if (!item) {
+      return;
+    }
+    await this.closeDialog();
     item.action();
-    this.closeDialog();
   }
 
   protected render() {
-    if (!this._params) {
+    if (!this.params) {
       return nothing;
     }
 
-    const content = html`
-      <div class="container">
+    return html`
+      <ha-adaptive-dialog open header-title=${this.params.title ?? " "}>
         <ha-list-base>
-          ${this._params.items.map(
+          ${this.params.items.map(
             (item) => html`
-              <ha-list-item-button @click=${this._itemClicked} .item=${item}>
+              <ha-list-item-button
+                .item=${item}
+                .headline=${item.label}
+                .supportingText=${item.description}
+                @click=${this._itemClicked}
+              >
                 ${
                   item.iconPath
                     ? html`
@@ -66,55 +52,23 @@ export class ListItemsDialog
                         `
                       : nothing
                 }
-                <span slot="headline">${item.label}</span>
                 ${
-                  item.description
-                    ? html`
-                        <span slot="supporting-text">${item.description}</span>
-                      `
+                  item.next
+                    ? html`<ha-icon-next slot="end"></ha-icon-next>`
                     : nothing
                 }
               </ha-list-item-button>
             `
           )}
         </ha-list-base>
-      </div>
-    `;
-
-    if (this._params.mode === "bottom-sheet") {
-      return html`
-        <ha-bottom-sheet
-          placement="bottom"
-          .open=${this._open}
-          @closed=${this._dialogClosed}
-        >
-          ${content}
-        </ha-bottom-sheet>
-      `;
-    }
-
-    return html`
-      <ha-dialog
-        .open=${this._open}
-        header-title=${this._params.title ?? " "}
-        @closed=${this._dialogClosed}
-      >
-        ${content}
-      </ha-dialog>
+      </ha-adaptive-dialog>
     `;
   }
 
   static styles = css`
-    ha-dialog,
-    ha-bottom-sheet {
-      /* Place above other dialogs */
-      --dialog-z-index: 104;
-      --dialog-content-padding: 0;
+    ha-adaptive-dialog {
+      --dialog-content-padding: 0 0 var(--ha-space-4);
       --ha-row-item-padding-inline: var(--ha-space-6);
-    }
-
-    ha-bottom-sheet {
-      --ha-bottom-sheet-content-padding: var(--ha-space-4) 0 0;
     }
   `;
 }

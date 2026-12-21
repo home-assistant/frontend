@@ -2,7 +2,6 @@ import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../../common/decorators/consume";
-import { transform } from "../../../../../../common/decorators/transform";
 import { computeDomain } from "../../../../../../common/entity/compute_domain";
 import { computeDeviceName } from "../../../../../../common/entity/compute_device_name";
 import { caseInsensitiveStringCompare } from "../../../../../../common/string/compare";
@@ -20,11 +19,7 @@ import {
   uiContext,
 } from "../../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-  HomeAssistantUI,
-} from "../../../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../../../types";
 import { brandsUrl } from "../../../../../../util/brands-url";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 import { OVERRIDE_DEVICE_CLASSES } from "../../../../entities/entity-registry-settings-editor";
@@ -47,16 +42,18 @@ class MatterAddDeviceDeviceAdded extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 

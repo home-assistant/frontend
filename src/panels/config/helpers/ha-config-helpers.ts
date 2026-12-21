@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import {
@@ -14,7 +15,11 @@ import {
   mdiTag,
   mdiTrashCan,
 } from "@mdi/js";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassEntityState,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -24,7 +29,11 @@ import { QueryParamsController } from "../../../common/controllers/query-params-
 import { consume } from "../../../common/decorators/consume";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { storage } from "../../../common/decorators/storage";
-import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
+import {
+  fireEvent,
+  type HASSDomCurrentTargetEvent,
+  type HASSDomEvent,
+} from "../../../common/dom/fire_event";
 import { mainWindow } from "../../../common/dom/get_main_window";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
@@ -51,9 +60,13 @@ import type {
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/data-table/ha-data-table-labels";
+import "../../../components/chips/ha-assist-chip";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
+import type {
+  HaDropdown,
+  HaDropdownSelectEvent,
+} from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-filter-categories";
 import "../../../components/ha-filter-devices";
@@ -61,10 +74,11 @@ import "../../../components/ha-filter-floor-areas";
 import "../../../components/ha-filter-labels";
 import "../../../components/ha-filter-voice-assistants";
 import "../../../components/ha-icon";
-import "../../../components/ha-icon-overflow-menu";
+import "../../../components/ha-icon-button";
+import type { HaIconButton } from "../../../components/ha-icon-button";
+import "../../../components/ha-label";
 import "../../../components/ha-entity-id-icon";
 import "../../../components/ha-svg-icon";
-import "../../../components/ha-tooltip";
 import { getSignedPath } from "../../../data/auth";
 import type { CategoryRegistryEntry } from "../../../data/category_registry";
 import {
@@ -79,7 +93,18 @@ import {
   subscribeConfigEntries,
 } from "../../../data/config_entries";
 import { getConfigFlowHandlers } from "../../../data/config_flow";
-import { fullEntitiesContext, labelsContext } from "../../../data/context";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  fullEntitiesContext,
+  internationalizationContext,
+  labelsContext,
+  registriesContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
 import type {
   DataTableFiltersItems,
   DataTableFiltersValue,
@@ -125,10 +150,10 @@ import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type { HomeAssistant, HomeAssistantUI, Route } from "../../../types";
 import { fileDownload } from "../../../util/file_download";
+import { areaGroupActions } from "../areas/area-group-actions";
 import { showAssignCategoryDialog } from "../category/show-dialog-assign-category";
 import { categoryGroupActions } from "../category/category-group-actions";
 import { showCategoryRegistryDetailDialog } from "../category/show-dialog-category-registry-detail";
@@ -193,9 +218,7 @@ const getConfigEntry = (
 };
 
 @customElement("ha-config-helpers")
-export class HaConfigHelpers extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class HaConfigHelpers extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ type: Boolean }) public narrow = false;
@@ -203,6 +226,57 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   @property({ attribute: false }) public route!: Route;
 
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _hassConfig!: HomeAssistant["config"];
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (value) => value?.formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistant["formatEntityName"];
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.dockedSidebar,
+  })
+  private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  private _unsubs?: (UnsubscribeFunc | Promise<UnsubscribeFunc>)[];
+
+  private _subscribedConnection?: Connection;
 
   private _tableSettings = new DataTableSettingsController(
     this,
@@ -242,6 +316,12 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   @state() private _configEntries?: Record<string, ConfigEntry>;
 
   @state() private _entitySource?: Record<string, string>;
+
+  @query("#overflow-menu") private _overflowMenu?: HaDropdown;
+
+  @state() private _overflowHelper?: HelperItem;
+
+  private _openingOverflow = false;
 
   @state() private _selected: string[] = [];
 
@@ -299,7 +379,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   );
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this.hass);
+    return getAvailableAssistants(this.cloudStatus, this._hassConfig);
   }
 
   private _debouncedFetchEntitySources = debounce(
@@ -308,10 +388,18 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     false
   );
 
-  public hassSubscribe() {
-    return [
+  private _subscribe() {
+    if (this._connection === this._subscribedConnection) {
+      return;
+    }
+    this._unsubscribe();
+    if (!this._connection || !this.isConnected) {
+      return;
+    }
+    this._subscribedConnection = this._connection;
+    this._unsubs = [
       subscribeConfigEntries(
-        this.hass,
+        this._connection,
         async (messages) => {
           const newEntries = this._configEntries
             ? { ...this._configEntries }
@@ -337,14 +425,20 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         },
         { type: ["helper"] }
       ),
-      subscribeCategoryRegistry(
-        this.hass.connection,
-        "helpers",
-        (categories) => {
-          this._categories = categories;
-        }
-      ),
+      subscribeCategoryRegistry(this._connection, "helpers", (categories) => {
+        this._categories = categories;
+      }),
     ];
+  }
+
+  private _unsubscribe() {
+    this._unsubs?.forEach((unsub) =>
+      unsub instanceof Promise
+        ? unsub.then((unsubFunc) => unsubFunc())
+        : unsub()
+    );
+    this._unsubs = undefined;
+    this._subscribedConnection = undefined;
   }
 
   private _columns = memoizeOne(
@@ -417,97 +511,20 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       actions: {
         lastFixed: true,
         title: "",
-        label: this.hass.localize("ui.panel.config.generic.headers.actions"),
+        label: localize("ui.panel.config.generic.headers.actions"),
         type: "overflow-menu",
         showNarrow: true,
         template: (helper) => html`
-          <ha-icon-overflow-menu
-            narrow
-            .label=${this.hass.localize("ui.common.overflow_menu_for", {
-              name: helper.name,
-            })}
-            .items=${[
-              ...(helper.configEntry &&
-              ERROR_STATES.includes(helper.configEntry.state)
-                ? [
-                    {
-                      path: mdiAlertCircle,
-                      label: this.hass.localize(
-                        "ui.panel.config.helpers.picker.error_information"
-                      ),
-                      warning: true,
-                      action: () => this._showError(helper),
-                    },
-                  ]
-                : []),
-              {
-                path: mdiCog,
-                label: this.hass.localize(
-                  "ui.panel.config.automation.picker.show_settings"
-                ),
-                action: () => this._openSettings(helper),
-              },
-              {
-                path: mdiTag,
-                label: this.hass.localize(
-                  `ui.panel.config.automation.picker.${helper.category ? "edit_category" : "assign_category"}`
-                ),
-                action: () => this._editCategory(helper),
-              },
-              ...(helper.configEntry &&
-              helper.editable &&
-              ERROR_STATES.includes(helper.configEntry.state) &&
-              helper.entity === undefined
-                ? [
-                    {
-                      path: mdiTrashCan,
-                      label: this.hass.localize("ui.common.delete"),
-                      warning: true,
-                      action: () => this._deleteEntry(helper),
-                    },
-                  ]
-                : []),
-              ...(this._diagnosticHandlers?.[helper.type] && helper.configEntry
-                ? [
-                    {
-                      path: mdiDownload,
-                      label: this.hass.localize(
-                        "ui.panel.config.integrations.config_entry.download_diagnostics"
-                      ),
-                      action: () => this._downloadDiagnostics(helper),
-                    },
-                  ]
-                : []),
-              ...(helper.editable && helper.entity_id
-                ? [
-                    {
-                      divider: true,
-                    },
-                    ...(isHelperDomain(helper.type)
-                      ? [
-                          {
-                            path: mdiContentDuplicate,
-                            label: this.hass.localize("ui.common.duplicate"),
-                            action: () => this._duplicateHelper(helper),
-                          },
-                        ]
-                      : []),
-                    {
-                      path: mdiDelete,
-                      label: this.hass.localize("ui.common.delete"),
-                      warning: true,
-                      action: () => this._deleteHelper(helper),
-                    },
-                  ]
-                : []),
-            ]}
-          >
-          </ha-icon-overflow-menu>
+          <ha-icon-button
+            .helper=${helper}
+            .label=${localize("ui.common.overflow_menu_for", { name: helper.name })}
+            .path=${mdiDotsVertical}
+            @click=${this._toggleOverflowMenu}
+          ></ha-icon-button>
         `,
       },
       assistants: getAssistantsTableColumn(
         localize,
-        this.hass,
         this._availableAssistants,
         entitiesToCheck
       ),
@@ -545,6 +562,8 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       disabledEntries: EntityRegistryEntry[],
       configEntries: Record<string, ConfigEntry>,
       entityReg: EntityRegistryEntry[],
+      devices: HomeAssistant["devices"],
+      areas: HomeAssistant["areas"],
       categoryReg?: CategoryRegistryEntry[],
       labelReg?: LabelRegistryEntry[],
       filteredStateItems?: string[] | null,
@@ -640,10 +659,10 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
           const category = entityRegEntry?.categories.helpers;
           const deviceId = entityRegEntry?.device_id;
           const areaId =
-            entityRegEntry?.area_id || this.hass.devices?.[deviceId!]?.area_id;
+            entityRegEntry?.area_id || devices?.[deviceId!]?.area_id;
           const area =
-            areaId && this.hass.areas?.[areaId]
-              ? computeAreaName(this.hass.areas[areaId])
+            areaId && areas?.[areaId]
+              ? computeAreaName(areas[areaId])
               : undefined;
           const assistants = getEntityVoiceAssistantsIds(
             entityReg,
@@ -672,15 +691,75 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
 
   private _labelsForEntity(entityId: string): string[] {
     return (
-      this.hass.entities[entityId]?.labels ||
+      this._registries.entities?.[entityId]?.labels ||
       entityRegistryByEntityId(this._entityReg || [])[entityId]?.labels ||
       []
     );
   }
 
+  private _toggleOverflowMenu = (
+    ev: HASSDomCurrentTargetEvent<HaIconButton & { helper: HelperItem }>
+  ) => {
+    if (!this._overflowMenu) {
+      return;
+    }
+
+    if (this._overflowMenu.anchorElement === ev.currentTarget) {
+      this._overflowMenu.anchorElement = undefined;
+      return;
+    }
+    this._openingOverflow = true;
+    this._overflowMenu.anchorElement = ev.currentTarget;
+    this._overflowHelper = ev.currentTarget.helper;
+    this._overflowMenu.open = true;
+  };
+
+  private _overflowMenuOpened = () => {
+    this._openingOverflow = false;
+  };
+
+  private _overflowMenuClosed = () => {
+    // changing the anchorElement triggers a close event, ignore it
+    if (this._openingOverflow || !this._overflowMenu) {
+      return;
+    }
+
+    this._overflowMenu.anchorElement = undefined;
+    this._overflowHelper = undefined;
+  };
+
+  private _handleOverflowAction = (ev: HaDropdownSelectEvent) => {
+    const helper = this._overflowHelper;
+    if (!helper) {
+      return;
+    }
+    switch (ev.detail.item.value) {
+      case "error":
+        this._showError(helper);
+        break;
+      case "settings":
+        this._openSettings(helper);
+        break;
+      case "edit_category":
+        this._editCategory(helper);
+        break;
+      case "delete_entry":
+        this._deleteEntry(helper);
+        break;
+      case "diagnostics":
+        this._downloadDiagnostics(helper);
+        break;
+      case "duplicate":
+        this._duplicateHelper(helper);
+        break;
+      case "delete":
+        this._deleteHelper(helper);
+        break;
+    }
+  };
+
   protected render(): TemplateResult {
     if (
-      !this.hass ||
       this._helperEntities === undefined ||
       this._entityReg === undefined ||
       this._configEntries === undefined
@@ -690,14 +769,16 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
 
     const labelsInOverflow =
       (this._sizeController.value && this._sizeController.value < 700) ||
-      (!this._sizeController.value && this.hass.dockedSidebar === "docked");
+      (!this._sizeController.value && this._dockedSidebar === "docked");
     const helpers = this._getItems(
-      this.hass.localize,
+      this._i18n.localize,
       this._helperEntities,
-      this.hass.formatEntityName,
+      this._formatEntityName,
       this._disabledEntityEntries || [],
       this._configEntries,
       this._entityReg,
+      this._registries.devices,
+      this._registries.areas,
       this._categories,
       this._labels,
       this._filteredHelperEntityIds,
@@ -709,7 +790,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.devices}
-        .searchLabel=${this.hass.localize(
+        .searchLabel=${this._i18n.localize(
           "ui.panel.config.helpers.picker.search",
           { number: helpers.length }
         )}
@@ -718,15 +799,21 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         @selection-changed=${this._handleSelectionChanged}
         has-filters
         .filters=${countActiveFilters(Object.values(this._filters))}
-        .columns=${this._columns(this.hass.localize, helpers)}
+        .columns=${this._columns(this._i18n.localize, helpers)}
         .data=${helpers}
         .initialGroupColumn=${this._tableSettings.grouping}
-        .renderGroupActions=${this._groupActions(
-          "helpers",
-          this._categories,
-          this._tableSettings.grouping,
-          this._categoryDeleted
-        )}
+        .renderGroupActions=${
+          this._groupActions(
+            "helpers",
+            this._categories,
+            this._tableSettings.grouping,
+            this._categoryDeleted
+          ) ??
+          this._areaGroupActions(
+            this._tableSettings.grouping,
+            this._registries.areas
+          )
+        }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -743,7 +830,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         @search-changed=${this._tableSettings.searchChanged}
         has-fab
         clickable
-        .noDataText=${this.hass.localize(
+        .noDataText=${this._i18n.localize(
           "ui.panel.config.helpers.picker.no_helpers"
         )}
         class=${this.narrow ? "narrow" : ""}
@@ -802,7 +889,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
                 >
                   <ha-assist-chip
                     slot="trigger"
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.automation.picker.bulk_actions.move_category"
                     )}
                   >
@@ -822,7 +909,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
                       >
                         <ha-assist-chip
                           slot="trigger"
-                          .label=${this.hass.localize(
+                          .label=${this._i18n.localize(
                             "ui.panel.config.automation.picker.bulk_actions.add_label"
                           )}
                         >
@@ -845,7 +932,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
                 ${
                   this.narrow
                     ? html`<ha-assist-chip
-                        .label=${this.hass.localize(
+                        .label=${this._i18n.localize(
                           "ui.panel.config.automation.picker.bulk_action"
                         )}
                         slot="trigger"
@@ -857,7 +944,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
                       </ha-assist-chip>`
                     : html`<ha-icon-button
                         .path=${mdiDotsVertical}
-                        .label=${this.hass.localize(
+                        .label=${this._i18n.localize(
                           "ui.panel.config.automation.picker.bulk_action"
                         )}
                         slot="trigger"
@@ -866,7 +953,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
                 ${
                   this.narrow
                     ? html`<ha-dropdown-item>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.automation.picker.bulk_actions.move_category"
                         )}
                         ${this._renderCategoryItems("submenu")}
@@ -874,9 +961,9 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
                     : nothing
                 }
                 ${
-                  this.narrow || this.hass.dockedSidebar === "docked"
+                  this.narrow || this._dockedSidebar === "docked"
                     ? html`<ha-dropdown-item>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.automation.picker.bulk_actions.add_label"
                         )}
                         ${this._renderLabelItems("submenu")}
@@ -888,14 +975,95 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
         }
 
         <ha-integration-overflow-menu
-          .hass=${this.hass}
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
         <ha-button slot="fab" size="l" @click=${this._createHelper}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.helpers.picker.create_helper")}
+          ${this._i18n.localize("ui.panel.config.helpers.picker.create_helper")}
         </ha-button>
       </hass-tabs-subpage-data-table>
+      <ha-dropdown
+        id="overflow-menu"
+        @wa-select=${this._handleOverflowAction}
+        @wa-after-show=${this._overflowMenuOpened}
+        @wa-after-hide=${this._overflowMenuClosed}
+      >
+        ${this._renderOverflowItems()}
+      </ha-dropdown>
+    `;
+  }
+
+  private _renderOverflowItems() {
+    const helper = this._overflowHelper;
+    if (!helper) {
+      return nothing;
+    }
+
+    const hasError =
+      helper.configEntry && ERROR_STATES.includes(helper.configEntry.state);
+    return html`
+      ${
+        hasError
+          ? html`
+              <ha-dropdown-item value="error" variant="danger">
+                <ha-svg-icon .path=${mdiAlertCircle} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.panel.config.helpers.picker.error_information")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
+      <ha-dropdown-item value="settings">
+        <ha-svg-icon .path=${mdiCog} slot="icon"></ha-svg-icon>
+        ${this._i18n.localize("ui.panel.config.automation.picker.show_settings")}
+      </ha-dropdown-item>
+      <ha-dropdown-item value="edit_category">
+        <ha-svg-icon .path=${mdiTag} slot="icon"></ha-svg-icon>
+        ${this._i18n.localize(`ui.panel.config.automation.picker.${helper.category ? "edit_category" : "assign_category"}`)}
+      </ha-dropdown-item>
+      ${
+        hasError && helper.editable && helper.entity === undefined
+          ? html`
+              <ha-dropdown-item value="delete_entry" variant="danger">
+                <ha-svg-icon .path=${mdiTrashCan} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.common.delete")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
+      ${
+        this._diagnosticHandlers?.[helper.type] && helper.configEntry
+          ? html`
+              <ha-dropdown-item value="diagnostics">
+                <ha-svg-icon .path=${mdiDownload} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.panel.config.integrations.config_entry.download_diagnostics")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
+      ${
+        helper.editable && helper.entity_id
+          ? html`
+              <wa-divider></wa-divider>
+              ${
+                isHelperDomain(helper.type)
+                  ? html`
+                      <ha-dropdown-item value="duplicate">
+                        <ha-svg-icon
+                          .path=${mdiContentDuplicate}
+                          slot="icon"
+                        ></ha-svg-icon>
+                        ${this._i18n.localize("ui.common.duplicate")}
+                      </ha-dropdown-item>
+                    `
+                  : nothing
+              }
+              <ha-dropdown-item value="delete" variant="danger">
+                <ha-svg-icon .path=${mdiDelete} slot="icon"></ha-svg-icon>
+                ${this._i18n.localize("ui.common.delete")}
+              </ha-dropdown-item>
+            `
+          : nothing
+      }
     `;
   }
 
@@ -937,6 +1105,8 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
   }
 
   private _groupActions = memoizeOne(categoryGroupActions);
+
+  private _areaGroupActions = memoizeOne(areaGroupActions);
 
   private _categoryDeleted = (categoryId: string) => {
     const value = listFilterValue(this._filters["ha-filter-categories"]);
@@ -1001,7 +1171,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     this._filteredHelperEntityIds = items ? [...items] : undefined;
   }
 
-  // The domain an add link asked for, started once the page has hass
+  // The domain an add link asked for, started once the table is there
   private _addDomain?: string;
 
   public connectedCallback() {
@@ -1024,6 +1194,12 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
       this.requestUpdate();
     }
     super.connectedCallback();
+    this._subscribe();
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._unsubscribe();
   }
 
   // Links, like the ones on a device page, say in the URL what to show. The
@@ -1068,10 +1244,10 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     ];
     if (!entityReg) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.helpers.picker.no_category_support"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.helpers.picker.no_category_entity_reg"
         ),
       });
@@ -1102,7 +1278,7 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     const promises: Promise<UpdateEntityRegistryEntryResult>[] = [];
     this._selected.forEach((entityId) => {
       promises.push(
-        updateEntityRegistryEntry(this.hass.callWS, entityId, {
+        updateEntityRegistryEntry(this._api.callWS, entityId, {
           categories: { helpers: category },
         })
       );
@@ -1111,9 +1287,12 @@ export class HaConfigHelpers extends SubscribeMixin(LitElement) {
     if (hasRejectedItems(result)) {
       const rejected = rejectedItems(result);
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.common.multiselect.failed", {
-          number: rejected.length,
-        }),
+        title: this._i18n.localize(
+          "ui.panel.config.common.multiselect.failed",
+          {
+            number: rejected.length,
+          }
+        ),
         text: html`<pre>
 ${rejected
             .map((r) => r.reason.message || r.reason.code || r.reason)
@@ -1140,7 +1319,7 @@ ${rejected
     this._selected.forEach((entityId) => {
       const labels = this._labelsForEntity(entityId);
       promises.push(
-        updateEntityRegistryEntry(this.hass.callWS, entityId, {
+        updateEntityRegistryEntry(this._api.callWS, entityId, {
           labels:
             action === "add"
               ? labels.concat(label)
@@ -1152,9 +1331,12 @@ ${rejected
     if (hasRejectedItems(result)) {
       const rejected = rejectedItems(result);
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.common.multiselect.failed", {
-          number: rejected.length,
-        }),
+        title: this._i18n.localize(
+          "ui.panel.config.common.multiselect.failed",
+          {
+            number: rejected.length,
+          }
+        ),
         text: html`<pre>
 ${rejected
             .map((r) => r.reason.message || r.reason.code || r.reason)
@@ -1173,8 +1355,8 @@ ${rejected
     super.firstUpdated(changedProps);
     this._fetchEntitySources();
 
-    if (isComponentLoaded(this.hass.config, "diagnostics")) {
-      fetchDiagnosticHandlers(this.hass).then((infos) => {
+    if (isComponentLoaded(this._hassConfig, "diagnostics")) {
+      fetchDiagnosticHandlers(this._api.callWS).then((infos) => {
         const handlers = {};
         for (const info of infos) {
           handlers[info.domain] = info.handlers.config_entry;
@@ -1184,8 +1366,12 @@ ${rejected
     }
   }
 
-  protected updated(changedProps: PropertyValues<this>) {
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
+
+    if (changedProps.has("_connection")) {
+      this._subscribe();
+    }
 
     if (this._addDomain && this._dataTable) {
       this._handleAdd(this._dataTable);
@@ -1194,8 +1380,8 @@ ${rejected
 
   private async _fetchEntitySources() {
     const [entitySources, fetchedManifests] = await Promise.all([
-      fetchEntitySourcesWithCache(this.hass.callWS, this.hass.states),
-      fetchIntegrationManifests(this.hass.callWS),
+      fetchEntitySourcesWithCache(this._api.callWS, this._states ?? {}),
+      fetchIntegrationManifests(this._api.callWS),
     ]);
 
     const manifests: Record<string, IntegrationManifest> = {};
@@ -1221,7 +1407,7 @@ ${rejected
     }
 
     if (domains.size) {
-      this.hass.loadBackendTranslation("title", [...domains]);
+      this._i18n.loadBackendTranslation("title", [...domains]);
     }
 
     this._entitySource = entityDomains;
@@ -1246,11 +1432,11 @@ ${rejected
       });
       return;
     }
-    const handlers = await getConfigFlowHandlers(this.hass.callApi, "helper");
+    const handlers = await getConfigFlowHandlers(this._api.callApi, "helper");
 
     if (!handlers.includes(domain)) {
       const integrations = await getConfigFlowHandlers(
-        this.hass.callApi,
+        this._api.callApi,
         "integration"
       );
       if (integrations.includes(domain)) {
@@ -1260,23 +1446,23 @@ ${rejected
         return;
       }
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.integrations.config_flow.error"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.integrations.config_flow.no_config_flow"
         ),
       });
       return;
     }
-    const localize = await this.hass.loadBackendTranslation(
+    const localize = await this._i18n.loadBackendTranslation(
       "title",
       domain,
       true
     );
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.integrations.confirm_new", {
+        title: this._i18n.localize("ui.panel.config.integrations.confirm_new", {
           integration: domainToName(localize, domain),
         }),
       }))
@@ -1285,7 +1471,7 @@ ${rejected
     }
     showConfigFlowDialog(this, {
       startFlowHandler: domain,
-      manifest: await fetchIntegrationManifest(this.hass, domain),
+      manifest: await fetchIntegrationManifest(this._api, domain),
       navigateToResult: true,
     });
   }
@@ -1302,7 +1488,8 @@ ${rejected
       !this._entityReg ||
       !this._configEntries ||
       !this._entitySource ||
-      !this._helperManifests
+      !this._helperManifests ||
+      !this._states
     ) {
       return;
     }
@@ -1321,16 +1508,13 @@ ${rejected
       );
     }
 
-    let changed =
+    const changed =
       !this._helperEntities ||
       changedProps.has("_entityReg") ||
       changedProps.has("_configEntries") ||
-      changedProps.has("_entitySource");
+      changedProps.has("_entitySource") ||
+      changedProps.has("_states");
 
-    if (!changed && changedProps.has("hass")) {
-      const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-      changed = !oldHass || oldHass.states !== this.hass.states;
-    }
     if (!changed) {
       return;
     }
@@ -1341,7 +1525,7 @@ ${rejected
       this._helperManifests
     );
 
-    const newHelpers = Object.values(this.hass!.states).filter(
+    const newHelpers = Object.values(this._states).filter(
       (entity) =>
         isHelperDomain(computeStateDomain(entity)) ||
         (entityIds.has(entity.entity_id) && !entity.attributes.restored)
@@ -1351,7 +1535,7 @@ ${rejected
       !this._helperEntities ||
       this._helperEntities.length !== newHelpers.length ||
       !this._helperEntities.every((val, idx) =>
-        equalHelperEntity(newHelpers[idx], val, this.hass.formatEntityName)
+        equalHelperEntity(newHelpers[idx], val, this._formatEntityName)
       )
     ) {
       this._helperEntities = newHelpers;
@@ -1372,37 +1556,37 @@ ${rejected
 
   private _showError(helper: HelperItem) {
     showAlertDialog(this, {
-      title: this.hass.localize("ui.errors.config.configuration_error"),
-      text: renderConfigEntryError(this.hass, helper.configEntry!),
+      title: this._i18n.localize("ui.errors.config.configuration_error"),
+      text: renderConfigEntryError(this._i18n, helper.configEntry!),
       warning: true,
     });
   }
 
   private async _deleteEntry(helper: HelperItem) {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_title",
         { title: helper.configEntry!.title }
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.integrations.config_entry.delete_confirm_text"
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
-      dismissText: this.hass!.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
     });
 
     if (!confirmed) {
       return;
     }
-    deleteConfigEntry(this.hass, helper.id);
+    deleteConfigEntry(this._api, helper.id);
   }
 
   private async _downloadDiagnostics(helper: HelperItem) {
     const url = getConfigEntryDiagnosticsDownloadUrl(
       helper.configEntry!.entry_id
     );
-    const signedUrl = await getSignedPath(this.hass.callWS, url);
+    const signedUrl = await getSignedPath(this._api.callWS, url);
     fileDownload(signedUrl.path);
   }
 
@@ -1423,15 +1607,15 @@ ${rejected
     }
 
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize(
+      title: this._i18n.localize(
         "ui.panel.config.helpers.picker.delete_confirm_title"
       ),
-      text: this.hass.localize(
+      text: this._i18n.localize(
         "ui.panel.config.helpers.picker.delete_confirm_text",
         { name: helper.name }
       ),
-      confirmText: this.hass.localize("ui.common.delete"),
-      dismissText: this.hass.localize("ui.common.cancel"),
+      confirmText: this._i18n.localize("ui.common.delete"),
+      dismissText: this._i18n.localize("ui.common.cancel"),
       destructive: true,
     });
 
@@ -1447,14 +1631,14 @@ ${rejected
         );
         if (
           !entityReg?.unique_id ||
-          !isComponentLoaded(this.hass.config, helper.type)
+          !isComponentLoaded(this._hassConfig, helper.type)
         ) {
           throw new Error(
-            this.hass.localize("ui.panel.config.helpers.picker.delete_failed")
+            this._i18n.localize("ui.panel.config.helpers.picker.delete_failed")
           );
         }
         await HELPERS_CRUD[helper.type as HelperDomain].delete(
-          this.hass,
+          this._api.callWS,
           entityReg.unique_id
         );
         return;
@@ -1462,13 +1646,13 @@ ${rejected
 
       // For config entry-based helpers, delete the config entry
       if (helper.configEntry) {
-        await deleteConfigEntry(this.hass, helper.configEntry.entry_id);
+        await deleteConfigEntry(this._api, helper.configEntry.entry_id);
       }
     } catch (err: any) {
       showAlertDialog(this, {
         text:
           err.message ||
-          this.hass.localize("ui.panel.config.helpers.picker.delete_failed"),
+          this._i18n.localize("ui.panel.config.helpers.picker.delete_failed"),
       });
     }
   }
@@ -1483,7 +1667,7 @@ ${rejected
     );
     if (!entityReg?.unique_id) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.helpers.picker.duplicate_failed"
         ),
       });
@@ -1491,11 +1675,11 @@ ${rejected
     }
 
     const config = (
-      await HELPERS_CRUD[helper.type].fetch(this.hass).catch(() => [])
+      await HELPERS_CRUD[helper.type].fetch(this._api.callWS).catch(() => [])
     ).find((item) => item.id === entityReg.unique_id);
     if (!config) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.helpers.picker.duplicate_failed"
         ),
       });
@@ -1507,7 +1691,7 @@ ${rejected
       domain: helper.type,
       item: {
         ...item,
-        name: this.hass.localize(
+        name: this._i18n.localize(
           "ui.panel.config.helpers.picker.duplicate_name",
           { name: config.name }
         ),
@@ -1525,7 +1709,7 @@ ${rejected
       scope: "helpers",
       createEntry: async (values) => {
         const category = await createCategoryRegistryEntry(
-          this.hass.callWS,
+          this._api.callWS,
           "helpers",
           values
         );
@@ -1538,7 +1722,7 @@ ${rejected
   private _bulkCreateLabel = () => {
     showLabelDetailDialog(this, {
       createEntry: async (values) => {
-        const label = await createLabelRegistryEntry(this.hass.callWS, values);
+        const label = await createLabelRegistryEntry(this._api.callWS, values);
         this._bulkLabel(label.label_id, "add");
       },
     });
@@ -1560,13 +1744,13 @@ ${rejected
           </ha-dropdown-item>`
       )}
       <ha-dropdown-item .slot=${slot} value="category_none">
-        ${this.hass.localize(
+        ${this._i18n.localize(
           "ui.panel.config.automation.picker.bulk_actions.no_category"
         )}
       </ha-dropdown-item>
       <wa-divider .slot=${slot}></wa-divider>
       <ha-dropdown-item .slot=${slot} value="category_create">
-        ${this.hass.localize("ui.panel.config.category.editor.add")}
+        ${this._i18n.localize("ui.panel.config.category.editor.add")}
       </ha-dropdown-item>`;
 
   private _renderLabelItems = (slot = "") =>
@@ -1599,7 +1783,7 @@ ${rejected
       })}
       <wa-divider .slot=${slot}></wa-divider>
       <ha-dropdown-item .slot=${slot} value="label_create">
-        ${this.hass.localize("ui.panel.config.labels.add_label")}
+        ${this._i18n.localize("ui.panel.config.labels.add_label")}
       </ha-dropdown-item>`;
 
   private _handleBulkAction = (ev) => {
@@ -1656,8 +1840,8 @@ ${rejected
         ha-assist-chip {
           --ha-assist-chip-container-shape: 10px;
         }
-        ha-dropdown::part(menu),
-        ha-dropdown::part(submenu) {
+        ha-dropdown[slot="selection-bar"]::part(menu),
+        ha-dropdown[slot="selection-bar"]::part(submenu) {
           --auto-size-available-width: calc(50vw - var(--ha-space-4));
         }
         ha-dropdown ha-assist-chip {

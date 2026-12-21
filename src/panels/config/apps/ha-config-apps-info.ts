@@ -1,21 +1,35 @@
 import { mdiOpenInNew, mdiPuzzle } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
+import { configContext, connectionContext } from "../../../data/context";
 import { saveFrontendUserData } from "../../../data/frontend";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantConnection,
+} from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { navigate } from "../../../common/navigate";
 
 @customElement("ha-config-apps-info")
 class HaConfigAppsInfo extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: HomeAssistantConfig;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -26,7 +40,7 @@ class HaConfigAppsInfo extends LitElement {
       <hass-subpage
         .narrow=${this.narrow}
         back-path="/config"
-        .header=${this.hass.localize("ui.panel.config.dashboard.apps.main")}
+        .header=${this._localize("ui.panel.config.dashboard.apps.main")}
       >
         <div class="content">
           <ha-card outlined>
@@ -34,13 +48,11 @@ class HaConfigAppsInfo extends LitElement {
               <div class="header">
                 <ha-svg-icon class="icon" .path=${mdiPuzzle}></ha-svg-icon>
                 <h1>
-                  ${this.hass.localize(
-                    "ui.panel.config.apps.info.what_is_an_app"
-                  )}
+                  ${this._localize("ui.panel.config.apps.info.what_is_an_app")}
                 </h1>
               </div>
               <p>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.apps.info.what_is_an_app_description"
                 )}
               </p>
@@ -50,28 +62,24 @@ class HaConfigAppsInfo extends LitElement {
           <ha-card outlined>
             <div class="card-content">
               <h2>
-                ${this.hass.localize(
-                  "ui.panel.config.apps.info.why_not_available"
-                )}
+                ${this._localize("ui.panel.config.apps.info.why_not_available")}
               </h2>
               <p>
-                ${this.hass.localize(
-                  "ui.panel.config.apps.info.installation_hint"
-                )}
+                ${this._localize("ui.panel.config.apps.info.installation_hint")}
               </p>
             </div>
             <div class="card-actions">
               <ha-button
                 appearance="plain"
-                href=${documentationUrl(this.hass, "/apps/")}
+                href=${documentationUrl(this._config, "/apps/")}
                 target="_blank"
                 rel="noreferrer"
               >
-                ${this.hass.localize("ui.panel.config.apps.info.learn_more")}
+                ${this._localize("ui.panel.config.apps.info.learn_more")}
                 <ha-svg-icon slot="icon" .path=${mdiOpenInNew}></ha-svg-icon>
               </ha-button>
               <ha-button @click=${this._dismiss} variant="danger">
-                ${this.hass.localize("ui.panel.config.apps.info.dismiss")}
+                ${this._localize("ui.panel.config.apps.info.dismiss")}
               </ha-button>
             </div>
           </ha-card>
@@ -82,8 +90,8 @@ class HaConfigAppsInfo extends LitElement {
 
   private async _dismiss(): Promise<void> {
     try {
-      await saveFrontendUserData(this.hass.connection, "core", {
-        ...this.hass.userData,
+      await saveFrontendUserData(this._connection.connection, "core", {
+        ...this._config.userData,
         apps_info_dismissed: true,
       });
     } catch (err) {

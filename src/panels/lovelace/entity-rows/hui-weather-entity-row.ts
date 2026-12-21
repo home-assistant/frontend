@@ -9,9 +9,10 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
+import { isEmptyEntityContent } from "../../../common/entity/entity_content";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/ha-state-icon";
 import {
   configContext,
@@ -29,17 +30,13 @@ import {
   subscribeForecast,
   weatherSVGStyles,
 } from "../../../data/weather";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { actionHandler } from "../common/directives/action-handler-directive";
+import { migrateSecondaryInfoConfig } from "../common/entity-secondary-info-config";
 import { hasAction, hasAnyAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { LovelaceRow } from "./types";
-import "../../../state-display/state-display";
 
 @customElement("hui-weather-entity-row")
 class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
@@ -56,16 +53,18 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
@@ -116,7 +115,7 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
       throw new Error("Entity must be specified");
     }
 
-    this._config = config;
+    this._config = migrateSecondaryInfoConfig(config);
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -147,7 +146,9 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
 
     const pointer = hasAnyAction(this._config);
 
-    const hasSecondary = this._config.secondary_info;
+    const secondary = this._config.secondary;
+    const hasSecondary =
+      secondary !== undefined && !isEmptyEntityContent(secondary);
     const weatherStateIcon = getWeatherStateIcon(stateObj.state, this);
 
     const forecastData = getForecast(stateObj.attributes, this._forecastEvent);
@@ -197,14 +198,13 @@ class HuiWeatherEntityRow extends LitElement implements LovelaceRow {
           hasSecondary
             ? html`
                 <div class="secondary">
-                  <state-display
+                  <ha-entity-content
                     .stateObj=${stateObj}
-                    .content=${this._config.secondary_info}
+                    .content=${secondary}
                     .timeFormat=${this._config.time_format}
-                    .name=${name}
                     timestamp-tooltip
                   >
-                  </state-display>
+                  </ha-entity-content>
                 </div>
               `
             : ""

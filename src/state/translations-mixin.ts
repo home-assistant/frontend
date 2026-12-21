@@ -322,6 +322,8 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
       configFlow?: Parameters<typeof getHassTranslations>[4],
       force = false
     ): Promise<LocalizeFunc> {
+      // Only the Cast receiver can meet a Core before 0.109, whose translations
+      // API has no categories, so only state translations are loaded there
       if (
         __BACKWARDS_COMPAT__ &&
         !atLeastVersion(this.hass!.connection.haVersion, 0, 109)

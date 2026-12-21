@@ -56,6 +56,11 @@ interface ResolvedEntityContentPart<T> {
 
 const NAME_TYPES = new Set<string>(ENTITY_NAME_TYPES);
 
+export const DEFAULT_NAME_PARTS: EntityContentPart[] = [
+  { type: "name", name: "device" },
+  { type: "name", name: "entity" },
+];
+
 const DEFAULT_STATE_CONTENT: EntityContentPart[] = [{ type: "state" }];
 
 const DEFAULT_STATE_CONTENT_DOMAINS: Record<string, EntityContentPart[]> = {
@@ -174,6 +179,19 @@ export const removeEmptyEntityContentParts = (
     return parts;
   }
   return filledParts;
+};
+
+export const entityContentToParts = (
+  content: EntityContent | undefined,
+  defaultParts: EntityContentPart[]
+): EntityContentPart[] => {
+  if (content === undefined) {
+    return defaultParts;
+  }
+  if (!Array.isArray(content)) {
+    return [];
+  }
+  return removeEmptyEntityContentParts(content);
 };
 
 export const entityNameItemToContentPart = (

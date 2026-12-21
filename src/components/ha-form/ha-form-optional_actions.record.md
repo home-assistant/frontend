@@ -65,7 +65,7 @@ Built on `LitElement`. The field `ha-form` renders for an `optional_actions` sch
 **Content** `[review]`
 
 - `content.1` Menu items use the computed label, or the action name without one.
-- `content.2` Mismatch: the add button falls back to the English "Add interaction" when no localize function is passed.
+- `content.2` The add button falls back to the English "Add interaction" when no localize function is passed. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -95,5 +95,6 @@ A `LitElement` that renders `ha-form`, `ha-form-divider`, `ha-button` and `ha-dr
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |

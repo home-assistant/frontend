@@ -1,6 +1,7 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import { debounce } from "../../../common/util/debounce";
 import type {
   BackupAgent,
@@ -20,10 +21,10 @@ import {
 } from "../../../data/backup_manager";
 import type { CloudStatus } from "../../../data/cloud";
 import { subscribeConfigEntries } from "../../../data/config_entries";
+import { apiContext, connectionContext } from "../../../data/context";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import { showToast } from "../../../util/toast";
 import "./ha-config-backup-backups";
 import "./ha-config-backup-overview";
@@ -37,9 +38,7 @@ declare global {
 }
 
 @customElement("ha-config-backup")
-class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigBackup extends HassRouterPage {
   @property({ attribute: false }) public cloudStatus?: CloudStatus;
 
   @property({ type: Boolean }) public narrow = false;
@@ -58,6 +57,19 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
     string,
     { uploaded_bytes: number; total_bytes: number }
   > = {};
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  private _unsubs?: Promise<UnsubscribeFunc>[];
 
   private _debouncedFetchBackupAgents = debounce(
     () => this._fetchBackupAgents(),
@@ -96,25 +108,35 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
       this._fetchBackupInfo();
       this._fetchBackupConfig();
       this._fetchBackupAgents();
+      this._subscribe();
     }
   }
 
   public disconnectedCallback() {
     this._debouncedFetchBackupAgents.cancel();
+    this._unsubscribe();
     super.disconnectedCallback();
   }
 
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_connection")) {
+      this._unsubscribe();
+      this._subscribe();
+    }
+  }
+
   private async _fetchBackupInfo() {
-    this._info = await fetchBackupInfo(this.hass);
+    this._info = await fetchBackupInfo(this._api.callWS);
   }
 
   private async _fetchBackupConfig() {
-    const { config } = await fetchBackupConfig(this.hass.callWS);
+    const { config } = await fetchBackupConfig(this._api.callWS);
     this._config = config;
   }
 
   private async _fetchBackupAgents() {
-    const { agents } = await fetchBackupAgentsInfo(this.hass);
+    const { agents } = await fetchBackupAgentsInfo(this._api.callWS);
     this._agents = agents.sort((a, b) => compareAgents(a.agent_id, b.agent_id));
   }
 
@@ -151,7 +173,6 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
   };
 
   protected updatePageEl(pageEl, changedProps: PropertyValues) {
-    pageEl.hass = this.hass;
     pageEl.route = this.routeTail;
     pageEl.narrow = this.narrow;
     pageEl.cloudStatus = this.cloudStatus;
@@ -175,10 +196,18 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
     }
   }
 
-  public hassSubscribe(): Promise<UnsubscribeFunc>[] {
-    return [
+  private _unsubscribe() {
+    this._unsubs?.forEach((unsub) => unsub.then((unsubFunc) => unsubFunc()));
+    this._unsubs = undefined;
+  }
+
+  private _subscribe() {
+    if (this._unsubs || !this._connection || !this.isConnected) {
+      return;
+    }
+    this._unsubs = [
       subscribeConfigEntries(
-        this.hass,
+        this._connection,
         (messages) => {
           if (messages.some((message) => message.type !== null)) {
             this._debouncedFetchBackupAgents();
@@ -186,7 +215,7 @@ class HaConfigBackup extends SubscribeMixin(HassRouterPage) {
         },
         { type: ["service"] }
       ),
-      subscribeBackupEvents(this.hass!, (event) => {
+      subscribeBackupEvents(this._connection, (event) => {
         if ("agent_id" in event) {
           this._uploadProgress = {
             ...this._uploadProgress,

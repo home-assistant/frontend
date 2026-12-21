@@ -13,10 +13,8 @@ import {
   optional,
   string,
 } from "superstruct";
-import type { HomeAssistantConfig } from "../../../types";
 import { ensureArray } from "../../../common/array/ensure-array";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { canOverrideAlphanumericInput } from "../../../common/dom/can-override-input";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-icon-button";
@@ -62,9 +60,10 @@ export class HaManualScriptEditor extends ManualEditorMixin<ScriptConfig>(
   LitElement
 ) {
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

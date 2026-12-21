@@ -9,7 +9,6 @@ related:
   - src/components/chips/ha-input-chip.record.md
   - src/components/chips/ha-chip-set.record.md
   - src/components/entity/ha-entity-content.record.md
-  - src/components/entity/ha-entity-name-picker.record.md
   - src/components/entity/ha-entity-state-content-picker.record.md
 lifecycle: built
 status:

@@ -19,7 +19,7 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
+
 import { storage } from "../../common/decorators/storage";
 import type {
   HASSDomCurrentTargetEvent,
@@ -159,9 +159,10 @@ class HaPanelHistory extends LitElement {
 
   // Only a device class narrows down using the states.
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaPanelHistory, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaPanelHistory, states) {
       this._allStates = states ?? {};
       return entityTypesNeedStates(this._filters?.types)
         ? this._allStates

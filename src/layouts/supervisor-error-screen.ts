@@ -4,18 +4,13 @@ import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { applyThemesOnElement } from "../common/dom/apply_themes_on_element";
 import type { LocalizeFunc } from "../common/translations/localize";
 import "../components/ha-card";
 import { configContext, uiContext } from "../data/context";
 import type { Themes } from "../data/ws-themes";
 import { haStyle } from "../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantUI,
-  ThemeSettings,
-} from "../types";
+import type { ThemeSettings } from "../types";
 import { documentationUrlForVersion } from "../util/documentation-url";
 import "./hass-subpage";
 
@@ -36,9 +31,10 @@ class SupervisorErrorScreen extends LitElement {
   );
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, ThemeState>({
-    transformer: function (this: SupervisorErrorScreen, ui) {
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: SupervisorErrorScreen, ui) {
       return ui?.themes
         ? this._pickThemeState(ui.themes, ui.selectedTheme)
         : undefined;
@@ -47,9 +43,10 @@ class SupervisorErrorScreen extends LitElement {
   private _themeState?: ThemeState;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 

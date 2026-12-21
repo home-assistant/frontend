@@ -1,7 +1,19 @@
 import type { ContextType } from "@lit/context";
+import {
+  mdiCancel,
+  mdiCommentProcessingOutline,
+  mdiInformationOutline,
+  mdiOpenInNew,
+  mdiRestore,
+  mdiRoomService,
+  mdiSignDirection,
+  mdiToggleSwitchOutline,
+} from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
+import "@home-assistant/components/info-button";
 import { refine } from "superstruct";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
@@ -11,7 +23,6 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../components/ha-form/types";
-import "../../../components/ha-help-tooltip";
 import "../../../components/ha-navigation-picker";
 import type { HaSelectSelectEvent } from "../../../components/ha-select";
 import "../../../components/ha-service-control";
@@ -50,6 +61,17 @@ const DEFAULT_ACTIONS: UiAction[] = [
   "assist",
   "none",
 ];
+
+const ACTION_ICONS: Record<UiAction, string> = {
+  "more-info": mdiInformationOutline,
+  toggle: mdiToggleSwitchOutline,
+  navigate: mdiSignDirection,
+  url: mdiOpenInNew,
+  "perform-action": mdiRoomService,
+  "call-service": mdiRoomService,
+  assist: mdiCommentProcessingOutline,
+  none: mdiCancel,
+};
 
 export const supportedActions = (struct: any, supported_actions: UiAction[]) =>
   refine(struct, supported_actions.toString(), (value: any) =>
@@ -182,6 +204,9 @@ export class HuiActionEditor extends LitElement {
 
     const defaultOption = {
       value: "default",
+      iconPath: this.defaultAction
+        ? ACTION_ICONS[this.defaultAction]
+        : mdiRestore,
       label: `${this._localize(
         "ui.panel.lovelace.editor.action-editor.actions.default_action"
       )} ${
@@ -193,32 +218,52 @@ export class HuiActionEditor extends LitElement {
       }`,
     };
 
+    const placeholder = action ? undefined : this.label;
+
     return html`
-      <div class="dropdown">
-        <ha-select
-          .label=${this.label}
-          .configValue=${"action"}
-          @selected=${this._actionPicked}
-          .value=${action}
-          .options=${[
-            ...(this.required ? [] : [defaultOption]),
-            ...actions.map((actn) => ({
-              value: actn,
-              label: this._localize(
-                `ui.panel.lovelace.editor.action-editor.actions.${actn}`
-              ),
-            })),
-          ]}
-        >
-        </ha-select>
-        ${
-          this.tooltipText
-            ? html`
-                <ha-help-tooltip .label=${this.tooltipText}></ha-help-tooltip>
-              `
-            : nothing
-        }
-      </div>
+      ${
+        this.label || this.tooltipText
+          ? html`
+              <div class="header">
+                ${this.label ? html`<span>${this.label}</span>` : nothing}
+                ${
+                  this.tooltipText
+                    ? html`<hac-info-button
+                        placement="bottom-start"
+                        .accessibleLabel=${
+                          this.label
+                            ? this._localize(
+                                "ui.panel.lovelace.editor.action-editor.about",
+                                { name: this.label }
+                              )
+                            : undefined
+                        }
+                        >${this.tooltipText}</hac-info-button
+                      >`
+                    : nothing
+                }
+              </div>
+            `
+          : nothing
+      }
+      <ha-select
+        aria-label=${ifDefined(this.label)}
+        .label=${placeholder}
+        .configValue=${"action"}
+        @selected=${this._actionPicked}
+        .value=${action}
+        .options=${[
+          ...(this.required ? [] : [defaultOption]),
+          ...actions.map((actn) => ({
+            value: actn,
+            iconPath: ACTION_ICONS[actn],
+            label: this._localize(
+              `ui.panel.lovelace.editor.action-editor.actions.${actn}`
+            ),
+          })),
+        ]}
+      >
+      </ha-select>
       ${
         this.config?.action === "navigate"
           ? html`
@@ -368,16 +413,12 @@ export class HuiActionEditor extends LitElement {
   }
 
   static styles = css`
-    .dropdown {
-      position: relative;
-    }
-    ha-help-tooltip {
-      position: absolute;
-      right: 40px;
-      top: 16px;
-      inset-inline-start: initial;
-      inset-inline-end: 40px;
-      direction: var(--direction);
+    .header {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-1);
+      min-height: var(--ha-space-7);
+      margin-bottom: var(--ha-space-1);
     }
     ha-select,
     ha-input {

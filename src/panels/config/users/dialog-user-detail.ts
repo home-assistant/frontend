@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
@@ -31,11 +30,7 @@ import {
 } from "../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type {
-  CurrentUser,
-  HomeAssistantApi,
-  HomeAssistantConfig,
-} from "../../../types";
+import type { CurrentUser, HomeAssistantApi } from "../../../types";
 import { showAdminChangePasswordDialog } from "./show-dialog-admin-change-password";
 import type { UserDetailDialogParams } from "./show-dialog-user-detail";
 
@@ -53,9 +48,10 @@ class DialogUserDetail extends DirtyStateProviderMixin<UserDetailFormState>()(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: (value) => value?.user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.user,
   })
   private _currentUser?: CurrentUser;
 

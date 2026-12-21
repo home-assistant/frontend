@@ -104,16 +104,16 @@ export interface SupervisorOptions {
   addons_repositories?: string[];
 }
 
-export const reloadSupervisor = async (hass: HomeAssistant) => {
-  await hass.callWS({
+export const reloadSupervisor = async (callWS: HomeAssistant["callWS"]) => {
+  await callWS({
     type: "supervisor/api",
     endpoint: "/supervisor/reload",
     method: "post",
   });
 };
 
-export const restartSupervisor = async (hass: HomeAssistant) => {
-  await hass.callWS({
+export const restartSupervisor = async (callWS: HomeAssistant["callWS"]) => {
+  await callWS({
     type: "supervisor/api",
     endpoint: "/supervisor/restart",
     method: "post",
@@ -121,8 +121,8 @@ export const restartSupervisor = async (hass: HomeAssistant) => {
   });
 };
 
-export const updateSupervisor = async (hass: HomeAssistant) => {
-  await hass.callWS({
+export const updateSupervisor = async (callWS: HomeAssistant["callWS"]) => {
+  await callWS({
     type: "supervisor/api",
     endpoint: "/supervisor/update",
     method: "post",
@@ -131,18 +131,18 @@ export const updateSupervisor = async (hass: HomeAssistant) => {
 };
 
 export const fetchHassioHomeAssistantInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioHomeAssistantInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/core/info",
     method: "get",
   });
 
 export const fetchHassioSupervisorInfo = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioSupervisorInfo> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/supervisor/info",
     method: "get",
@@ -237,10 +237,10 @@ export const getHassioLogDownloadLinesUrl = (
   );
 
 export const setSupervisorOption = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   data: SupervisorOptions
 ) => {
-  await hass.callWS({
+  await callWS({
     type: "supervisor/api",
     endpoint: "/supervisor/options",
     method: "post",

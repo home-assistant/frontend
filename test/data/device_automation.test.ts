@@ -6,7 +6,7 @@ import {
 } from "../../src/data/device/device_automation";
 import type { DeviceCompositeSplits } from "../../src/data/device/device_registry";
 import type { EntityRegistryEntry } from "../../src/data/entity/entity_registry";
-import type { HomeAssistant } from "../../src/types";
+import type { CallWS, HomeAssistant } from "../../src/types";
 
 const entityRegistry = [
   { id: "regid1", entity_id: "binary_sensor.one" },
@@ -120,10 +120,11 @@ describe("findEquivalentDeviceAutomation", () => {
 });
 
 describe("fetchReplacementDevices", () => {
-  const hass = {
-    callWS: () => Promise.resolve([]),
-    devices: { device2: {}, device3: {} },
-  } as unknown as HomeAssistant;
+  const devices = {
+    device2: {},
+    device3: {},
+  } as unknown as HomeAssistant["devices"];
+  const callWS = (() => Promise.resolve([])) as unknown as CallWS;
 
   const compositeSplits = {
     removed: { split_ids: ["device2", "device3"], primary_id: "device2" },
@@ -155,7 +156,8 @@ describe("fetchReplacementDevices", () => {
 
     expect(
       await fetchReplacementDevices(
-        hass,
+        devices,
+        callWS,
         entityRegistry,
         value,
         compositeSplits,
@@ -167,7 +169,8 @@ describe("fetchReplacementDevices", () => {
   it("drops a device whose automations cannot be listed", async () => {
     expect(
       await fetchReplacementDevices(
-        hass,
+        devices,
+        callWS,
         entityRegistry,
         value,
         compositeSplits,

@@ -55,6 +55,10 @@ import {
   updateFloorRegistryEntry,
 } from "../../../data/floor_registry";
 import {
+  loadListItemsDialog,
+  showListItemsDialog,
+} from "../../../dialogs/dialog-list-items/show-list-items-dialog";
+import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
@@ -335,20 +339,10 @@ export class HaConfigAreasDashboard extends LitElement {
               : nothing
           }
         </div>
-        <ha-dropdown slot="fab" @wa-select=${this._handleCreateAction}>
-          <ha-button slot="trigger" id="fab" size="l">
-            <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this._i18n.localize("ui.common.add")}
-          </ha-button>
-          <ha-dropdown-item value="create_floor">
-            <ha-svg-icon .path=${mdiFloorPlan} slot="icon"></ha-svg-icon>
-            ${this._i18n.localize("ui.panel.config.areas.picker.create_floor")}
-          </ha-dropdown-item>
-          <ha-dropdown-item value="create_area">
-            <ha-svg-icon .path=${mdiSofa} slot="icon"></ha-svg-icon>
-            ${this._i18n.localize("ui.panel.config.areas.picker.create_area")}
-          </ha-dropdown-item>
-        </ha-dropdown>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._showAddDialog}>
+          <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
+          ${this._i18n.localize("ui.common.add")}
+        </ha-button>
       </hass-tabs-subpage>
     `;
   }
@@ -417,6 +411,7 @@ export class HaConfigAreasDashboard extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
     loadAreaRegistryDetailDialog();
+    loadListItemsDialog();
   }
 
   private _openAreaDetails(ev) {
@@ -573,13 +568,36 @@ export class HaConfigAreasDashboard extends LitElement {
     }
   }
 
-  private _handleCreateAction(ev: HaDropdownSelectEvent) {
-    const action = ev.detail.item.value;
-    if (action === "create_floor") {
-      this._createFloor();
-    } else if (action === "create_area") {
-      this._createArea();
-    }
+  private _showAddDialog() {
+    showListItemsDialog(this, {
+      title: this._i18n.localize(
+        "ui.panel.config.areas.picker.add_dialog.title"
+      ),
+      items: [
+        {
+          iconPath: mdiFloorPlan,
+          label: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.floor"
+          ),
+          description: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.floor_description"
+          ),
+          next: true,
+          action: () => this._createFloor(),
+        },
+        {
+          iconPath: mdiSofa,
+          label: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.area"
+          ),
+          description: this._i18n.localize(
+            "ui.panel.config.areas.picker.add_dialog.area_description"
+          ),
+          next: true,
+          action: () => this._createArea(),
+        },
+      ],
+    });
   }
 
   private _createFloor() {

@@ -11,6 +11,10 @@ Cross-load `ha-frontend-events` when component work includes event listener typi
 
 Before creating, changing or renaming a component in `src/components/`, read its record and load `ha-frontend-component-records`.
 
+## Missing Translations
+
+When a translation is missing or empty, fall back to the English string. The build fills every language with English, so in the app a translation is only missing while translations load, in the gallery, and in custom cards or panels.
+
 ## Dialogs
 
 Open dialogs through the fire-event pattern:
@@ -104,9 +108,11 @@ Use `ShortcutManager` from `src/common/keyboard/shortcuts.ts` for keyboard short
 
 Use `ha-tooltip` from `src/components/ha-tooltip.ts` for contextual hover help. See `src/components/ha-label.ts` for an example.
 
+A tooltip only opens on hover and focus, so don't put text people need behind an icon with a tooltip. For help text behind an (i) icon, use `hac-info-button` from `@home-assistant/components/info-button`: it's a real button that opens on a tap, with a name from `accessible-label`. See `src/panels/config/automation/add-automation-element/ha-automation-add-items.ts` for an example.
+
 ## Panels And Lovelace Cards
 
-Panels commonly extend `SubscribeMixin(LitElement)` and receive route and narrow-layout properties.
+Panels receive route and narrow-layout properties. For websocket subscriptions, use `ConnectionSubscriptionController` from `src/data/connection-subscription-controller.ts`, as `src/panels/home/ha-panel-home.ts` and `src/panels/config/integrations/ha-config-integrations.ts` do.
 
 Lovelace cards should implement `LovelaceCard`, validate config in `setConfig()`, handle loading, error, unavailable, and missing-entity states, and add a configuration editor when needed.
 

@@ -2,6 +2,7 @@ import { mdiEmailCheckOutline } from "@mdi/js";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/buttons/ha-progress-button";
 import "../../../../components/ha-alert";
@@ -17,8 +18,15 @@ import {
   cloudRegisterAutoLogin,
   resendCloudAutoLoginConfirm,
 } from "../../../../data/cloud";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { cloudSignedOutStyle } from "../cloud-signed-out-style";
 
@@ -28,14 +36,19 @@ import { cloudSignedOutStyle } from "../cloud-signed-out-style";
 // asked to, and route the way out.
 @customElement("cloud-register-card")
 export class CloudRegisterCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property() public email?: string;
 
   @property({ attribute: false }) public autoLogin: CloudAutoLogin | null =
     null;
 
   @property({ type: Boolean, attribute: "card-less" }) public cardLess = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _requestInProgress = false;
 
@@ -107,14 +120,14 @@ export class CloudRegisterCard extends LitElement {
   }
 
   private _renderForm(): TemplateResult {
-    const title = this.hass.localize(
+    const title = this._i18n.localize(
       "ui.panel.config.cloud.register.create_account"
     );
     const content = html`
       <div class="card-header-block">
         ${this.cardLess ? html`<h1>${title}</h1>` : html`<h2>${title}</h2>`}
         <p>
-          ${this.hass.localize("ui.panel.config.cloud.register.information")}
+          ${this._i18n.localize("ui.panel.config.cloud.register.information")}
         </p>
       </div>
       <div class="card-content register-form">
@@ -127,7 +140,7 @@ export class CloudRegisterCard extends LitElement {
           autofocus
           id="email"
           name="email"
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.cloud.register.email_address"
           )}
           type="email"
@@ -136,7 +149,7 @@ export class CloudRegisterCard extends LitElement {
           .value=${this.email ?? ""}
           .disabled=${this._requestInProgress}
           @keydown=${this._keyDown}
-          .validationMessage=${this.hass.localize(
+          .validationMessage=${this._i18n.localize(
             "ui.panel.config.cloud.register.email_error_msg"
           )}
         ></ha-input>
@@ -145,7 +158,7 @@ export class CloudRegisterCard extends LitElement {
           type="password"
           password-toggle
           name="password"
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.config.cloud.register.password"
           )}
           autocomplete="new-password"
@@ -153,17 +166,17 @@ export class CloudRegisterCard extends LitElement {
           required
           .disabled=${this._requestInProgress}
           @keydown=${this._keyDown}
-          .validationMessage=${this.hass.localize(
+          .validationMessage=${this._i18n.localize(
             "ui.panel.config.cloud.register.password_error_msg"
           )}
         ></ha-input>
         <p class="terms">
-          ${this.hass.localize("ui.panel.config.cloud.register.terms_notice", {
+          ${this._i18n.localize("ui.panel.config.cloud.register.terms_notice", {
             terms: html`<a
               href="https://www.nabucasa.com/tos/"
               target="_blank"
               rel="noreferrer"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.panel.config.cloud.register.link_terms_conditions"
               )}</a
             >`,
@@ -171,7 +184,7 @@ export class CloudRegisterCard extends LitElement {
               href="https://www.nabucasa.com/privacy_policy/"
               target="_blank"
               rel="noreferrer"
-              >${this.hass.localize(
+              >${this._i18n.localize(
                 "ui.panel.config.cloud.register.link_privacy_policy"
               )}</a
             >`,
@@ -184,12 +197,12 @@ export class CloudRegisterCard extends LitElement {
           .disabled=${this._requestInProgress}
           @click=${this._handleSignInInstead}
         >
-          ${this.hass.localize("ui.panel.config.cloud.register.sign_in_instead")}
+          ${this._i18n.localize("ui.panel.config.cloud.register.sign_in_instead")}
         </ha-button>
         <ha-progress-button
           @click=${this._handleRegister}
           .progress=${this._requestInProgress}
-          >${this.hass.localize(
+          >${this._i18n.localize(
             "ui.panel.config.cloud.register.start_trial"
           )}</ha-progress-button
         >
@@ -202,7 +215,7 @@ export class CloudRegisterCard extends LitElement {
   }
 
   private _renderConfirm(): TemplateResult {
-    const title = this.hass.localize(
+    const title = this._i18n.localize(
       "ui.panel.config.cloud.register.check_your_email"
     );
     const content = html`
@@ -233,7 +246,7 @@ export class CloudRegisterCard extends LitElement {
             : html`<h2 id="confirm-title" tabindex="-1">${title}</h2>`
         }
         <p>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.cloud.register.confirm_email_body",
             {
               email: html`<span class="email">${this._pendingEmail}</span>`,
@@ -247,7 +260,7 @@ export class CloudRegisterCard extends LitElement {
                 <div class="waiting">
                   <ha-spinner size="tiny"></ha-spinner>
                   <span>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.cloud.register.waiting_for_confirmation"
                     )}
                   </span>
@@ -257,7 +270,7 @@ export class CloudRegisterCard extends LitElement {
       </div>
       <div class="card-actions split confirm-actions">
         <ha-button appearance="plain" @click=${this._handleCancelPending}>
-          ${this.hass.localize("ui.common.cancel")}
+          ${this._i18n.localize("ui.common.cancel")}
         </ha-button>
         ${
           this._autoLoginError
@@ -265,13 +278,13 @@ export class CloudRegisterCard extends LitElement {
                 appearance="accent"
                 @click=${this._handleSignInInstead}
               >
-                ${this.hass.localize("ui.panel.config.cloud.login.sign_in")}
+                ${this._i18n.localize("ui.panel.config.cloud.login.sign_in")}
               </ha-button>`
             : html`<ha-progress-button
                 @click=${this._handleAttemptNow}
                 .progress=${this._attemptInProgress}
               >
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.cloud.register.clicked_confirm"
                 )}
               </ha-progress-button>`
@@ -286,7 +299,7 @@ export class CloudRegisterCard extends LitElement {
           ? nothing
           : html`
               <p class="footnote">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.cloud.register.nothing_arrived",
                   {
                     resend_link: html`<button
@@ -294,7 +307,7 @@ export class CloudRegisterCard extends LitElement {
                       .disabled=${this._resendInProgress}
                       @click=${this._handleResendVerifyEmail}
                     >
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.cloud.register.resend_link"
                       )}
                     </button>`,
@@ -372,12 +385,12 @@ export class CloudRegisterCard extends LitElement {
     this._error = undefined;
 
     try {
-      await cloudRegisterAutoLogin(this.hass, email, password);
+      await cloudRegisterAutoLogin(this._api.callApi, email, password);
     } catch (err: any) {
       this._requestInProgress = false;
       passwordField.value = "";
       this._error =
-        err?.body?.message || this.hass.localize("ui.common.unknown_error");
+        err?.body?.message || this._i18n.localize("ui.common.unknown_error");
       return;
     }
 
@@ -397,7 +410,7 @@ export class CloudRegisterCard extends LitElement {
     domain = "cloud",
     placeholders?: Record<string, string>
   ): Promise<string | undefined> {
-    const localize = await this.hass.loadBackendTranslation(
+    const localize = await this._i18n.loadBackendTranslation(
       "exceptions",
       domain
     );
@@ -418,7 +431,7 @@ export class CloudRegisterCard extends LitElement {
         return message;
       }
     }
-    return err?.message || this.hass.localize("ui.common.unknown_error");
+    return err?.message || this._i18n.localize("ui.common.unknown_error");
   }
 
   private async _resolveAutoLoginError(key: string | null) {
@@ -445,7 +458,7 @@ export class CloudRegisterCard extends LitElement {
     this._success = undefined;
     this._autoLoginError =
       reason ||
-      this.hass.localize("ui.panel.config.cloud.register.auto_login_failed");
+      this._i18n.localize("ui.panel.config.cloud.register.auto_login_failed");
   }
 
   private async _handleAttemptNow() {
@@ -455,7 +468,7 @@ export class CloudRegisterCard extends LitElement {
     this._attemptInProgress = true;
 
     try {
-      await attemptCloudAutoLoginNow(this.hass);
+      await attemptCloudAutoLoginNow(this._api.callWS);
     } catch (err: any) {
       showToast(this, { message: await this._websocketErrorMessage(err) });
       return;
@@ -480,8 +493,8 @@ export class CloudRegisterCard extends LitElement {
     this._resendInProgress = true;
 
     try {
-      await resendCloudAutoLoginConfirm(this.hass);
-      this._success = this.hass.localize(
+      await resendCloudAutoLoginConfirm(this._api.callWS);
+      this._success = this._i18n.localize(
         "ui.panel.config.cloud.register.verification_email_sent"
       );
     } catch (err: any) {

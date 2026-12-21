@@ -4,7 +4,7 @@ import type {
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -31,7 +31,6 @@ import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { statesContext } from "../../../../data/context";
 import { isTimelineEntity } from "../../../../data/history";
-import type { HomeAssistant } from "../../../../types";
 import { DEFAULT_HOURS_TO_SHOW } from "../../cards/hui-history-graph-card";
 import type {
   GraphEntityConfig,
@@ -69,8 +68,6 @@ export class HuiHistoryGraphCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
@@ -212,7 +209,7 @@ export class HuiHistoryGraphCardEditor
   }));
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
@@ -222,7 +219,6 @@ export class HuiHistoryGraphCardEditor
       ).entity;
       return html`
         <hui-sub-element-editor
-          .hass=${this.hass}
           .config=${this._subElementEditorConfig}
           .form=${this._subForm(
             this._localize,

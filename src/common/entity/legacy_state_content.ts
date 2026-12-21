@@ -1,10 +1,14 @@
 import { ensureArray } from "../array/ensure-array";
 import {
+  DEFAULT_NAME_PARTS,
   ENTITY_CONTENT_STATE_VARIANTS,
+  entityNameItemToContentPart,
   type EntityContentPart,
   type EntityContentStateVariant,
 } from "./entity_content";
-import type { EntityNameType } from "./entity_name_config";
+import type { EntityNameItem, EntityNameType } from "./entity_name_config";
+
+export type LegacyEntityName = string | EntityNameItem | EntityNameItem[];
 
 const STATE_VARIANTS = new Set<string>(ENTITY_CONTENT_STATE_VARIANTS);
 
@@ -50,6 +54,36 @@ export const stateContentToContent = (
     return [{ type: "state" }];
   }
   return contents.map(stateContentToContentPart);
+};
+
+const legacyNameToParts = (name?: LegacyEntityName): EntityContentPart[] => {
+  if (name == null) {
+    return DEFAULT_NAME_PARTS;
+  }
+  if (typeof name === "string") {
+    return [{ type: "text", text: name }];
+  }
+  return ensureArray(name).map(entityNameItemToContentPart);
+};
+
+export const stateContentWithNameToContent = (
+  stateContent: string | string[] | undefined,
+  name: LegacyEntityName | undefined
+): EntityContentPart[] | undefined => {
+  if (stateContent == null) {
+    return undefined;
+  }
+  const contents = ensureArray(stateContent);
+  if (!contents.includes("name")) {
+    return stateContentToContent(contents);
+  }
+  const nameParts = legacyNameToParts(name);
+  return contents.flatMap((content) => {
+    if (content === "name") {
+      return nameParts;
+    }
+    return stateContentToContentPart(content);
+  });
 };
 
 export const entityContentToStateContent = (

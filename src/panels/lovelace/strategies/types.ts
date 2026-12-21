@@ -20,6 +20,10 @@ export interface LovelaceStrategy<T = any> {
     hass: HomeAssistant,
     options?: LovelaceStrategyGenerateOptions
   ): Promise<T>;
+  /**
+   * @deprecated Declare `registryDependencies` instead. Kept only as a legacy
+   * fallback for custom strategies; built-in strategies must not implement it.
+   */
   shouldRegenerate?(
     config: LovelaceStrategyConfig,
     oldHass: HomeAssistant,

@@ -1,14 +1,10 @@
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, literal, object, optional, string } from "superstruct";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../../common/decorators/transform";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
@@ -53,9 +49,10 @@ export class HaCardConditionState extends LitElement {
   private _entityContext?: ConditionsEntityContext;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityState | undefined>({
-    transformer: function (this: HaCardConditionState, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaCardConditionState, states) {
       const ctx = this._entityContext;
       return ctx?.mode === "current" ? states?.[ctx.entityId] : undefined;
     },
@@ -64,12 +61,10 @@ export class HaCardConditionState extends LitElement {
   private _currentStateObj?: HassEntityState;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 

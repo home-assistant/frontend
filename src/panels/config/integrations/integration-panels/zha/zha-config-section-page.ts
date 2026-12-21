@@ -1,9 +1,15 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-form/ha-form";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import type { ZHAConfiguration } from "../../../../../data/zha";
 import {
   fetchZHAConfiguration,
@@ -11,12 +17,10 @@ import {
 } from "../../../../../data/zha";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 
 @customElement("zha-config-section-page")
 class ZHAConfigSectionPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -27,16 +31,21 @@ class ZHAConfigSectionPage extends LitElement {
 
   @state() private _configuration?: ZHAConfiguration;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this.hass.loadBackendTranslation("config_panel", "zha", false);
-      this._fetchConfiguration();
-    }
+    this._i18n.loadBackendTranslation("config_panel", "zha", false);
+    this._fetchConfiguration();
   }
 
   private async _fetchConfiguration(): Promise<void> {
-    this._configuration = await fetchZHAConfiguration(this.hass!);
+    this._configuration = await fetchZHAConfiguration(this._api.callWS);
   }
 
   protected render(): TemplateResult {
@@ -47,7 +56,7 @@ class ZHAConfigSectionPage extends LitElement {
       <hass-subpage
         .narrow=${this.narrow}
         .header=${
-          this.hass.localize(
+          this._i18n.localize(
             `component.zha.config_panel.${this.sectionId}.title`
           ) || this.sectionId
         }
@@ -60,12 +69,11 @@ class ZHAConfigSectionPage extends LitElement {
                 ? html`
                     <div class="card-content">
                       <ha-form
-                        .hass=${this.hass}
                         .schema=${schema}
                         .data=${data}
                         @value-changed=${this._dataChanged}
                         .computeLabel=${this._computeLabelCallback(
-                          this.hass.localize,
+                          this._i18n.localize,
                           this.sectionId
                         )}
                       ></ha-form>
@@ -76,7 +84,7 @@ class ZHAConfigSectionPage extends LitElement {
                         variant="brand"
                         @click=${this._updateConfiguration}
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.zha.configuration_page.update_button"
                         )}
                       </ha-progress-button>
@@ -102,7 +110,7 @@ class ZHAConfigSectionPage extends LitElement {
     };
     button.progress = true;
     try {
-      await updateZHAConfiguration(this.hass!, this._configuration!.data);
+      await updateZHAConfiguration(this._api.callWS, this._configuration!.data);
       button.actionSuccess();
     } catch (_err: any) {
       button.actionError();

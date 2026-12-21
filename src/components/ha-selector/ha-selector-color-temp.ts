@@ -50,7 +50,6 @@ export class HaColorTempSelector extends LitElement {
         style=${styleMap({
           "--ha-slider-background": `linear-gradient( to var(--float-end), ${gradient})`,
         })}
-        labeled
         icon="mdi:thermometer"
         .caption=${this.label || ""}
         .min=${min}

@@ -6,6 +6,11 @@ import "./ha-ripple";
 
 type BadgeType = "badge" | "button";
 
+/**
+ * @slot - The content of the badge.
+ * @slot icon - The icon of the badge.
+ * @slot label - The label of the badge. Replaces the `label` property.
+ */
 @customElement("ha-badge")
 export class HaBadge extends LitElement {
   @property() public type: BadgeType = "badge";
@@ -40,7 +45,9 @@ export class HaBadge extends LitElement {
           this.iconOnly
             ? nothing
             : html`<span class="info">
-                ${label ? html`<span class="label">${label}</span>` : nothing}
+                <slot name="label">
+                  ${label ? html`<span class="label">${label}</span>` : nothing}
+                </slot>
                 <span class="content"><slot></slot></span>
               </span>`
         }
@@ -104,7 +111,8 @@ export class HaBadge extends LitElement {
       padding-inline-start: initial;
       text-align: center;
     }
-    .label {
+    .label,
+    ::slotted([slot="label"]) {
       font-size: var(--ha-font-size-xs);
       font-style: normal;
       font-weight: var(--ha-font-weight-medium);

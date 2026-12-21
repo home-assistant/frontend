@@ -71,20 +71,17 @@ export const onboardUserStep = (params: {
     })
   );
 
-export const onboardCoreConfigStep = (hass: HomeAssistant) =>
-  hass.callApi<OnboardingCoreConfigStepResponse>(
-    "POST",
-    "onboarding/core_config"
-  );
+export const onboardCoreConfigStep = (callApi: HomeAssistant["callApi"]) =>
+  callApi<OnboardingCoreConfigStepResponse>("POST", "onboarding/core_config");
 
-export const onboardAnalyticsStep = (hass: HomeAssistant) =>
-  hass.callApi<OnboardingAnalyticsStepResponse>("POST", "onboarding/analytics");
+export const onboardAnalyticsStep = (callApi: HomeAssistant["callApi"]) =>
+  callApi<OnboardingAnalyticsStepResponse>("POST", "onboarding/analytics");
 
 export const onboardIntegrationStep = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   params: { client_id: string; redirect_uri: string }
 ) =>
-  hass.callApi<OnboardingIntegrationStepResponse>(
+  callApi<OnboardingIntegrationStepResponse>(
     "POST",
     "onboarding/integration",
     params

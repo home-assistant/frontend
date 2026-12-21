@@ -85,7 +85,7 @@ A `LitElement` that renders `ha-dialog` on larger screens and `ha-bottom-sheet` 
 - `accessibility.1` The close button uses the translated "Close" label.
 - `accessibility.2` In bottom sheet mode the accessible label falls back to the header title.
 - `accessibility.3` When the title is given as text, it labels the dialog unless another label is set.
-- `accessibility.4` Mismatch: the close button falls back to the English "Close" when localisation isn't available.
+- `accessibility.4` The close button falls back to the English "Close" when localisation isn't available. This is on purpose, see the decision log.
 - `accessibility.5` In both modes, Tab moves through the content.
 - `accessibility.6` Swiping is never the only way to close a bottom sheet: the close button is always there, unless a dialog hides it on purpose.
 - `accessibility.7` It is announced as a dialog, in both modes.
@@ -133,7 +133,8 @@ A `LitElement` that renders `ha-dialog` on larger screens and `ha-bottom-sheet` 
 
 ## 5. Decision log
 
-| Date          | Decision                                               | Reason                                                                                                                           | By                |
-| ------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | By default the mode is set once at mount and then kept | To avoid losing state, like a form reset, when the viewport changes                                                              | code comment      |
-| before record | Migrated from the contributors site                    | [Adaptive dialog](https://contributors.home-assistant.io/design/components/adaptive-dialog/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                   | Reason                                                                                                                                                                                                                          | By                |
+| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | By default the mode is set once at mount and then kept     | To avoid losing state, like a form reset, when the viewport changes                                                                                                                                                             | code comment      |
+| before record | Migrated from the contributors site                        | [Adaptive dialog](https://contributors.home-assistant.io/design/components/adaptive-dialog/), contributors site commit `270b5a8`                                                                                                | contributors site |
+| 2026-12-16    | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten       |

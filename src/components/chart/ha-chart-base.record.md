@@ -94,7 +94,7 @@ Built on `LitElement` with `MobileAwareMixin`. Renders an ECharts chart and adds
 
 - `integration.1` Listens for the `hass-layout-transition` window event.
 - `integration.2` Callers can limit its height with a custom property.
-- `integration.3` Mismatch: the focus outline of the legend buttons uses `--ha-border-radius-small`, which isn't a defined token, so the fallback always applies.
+- `integration.3` The focus outline of the legend buttons uses `--ha-border-radius-sm`, like the chart's own focus outline.
 
 ### Ruled out
 
@@ -116,19 +116,20 @@ Extends `LitElement` with `MobileAwareMixin` and drives an ECharts instance. Cha
 
 ## 5. Decision log
 
-| Date          | Decision                                                             | Reason                                                                                                | By           |
-| ------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------ |
-| before record | Chart2Music is only fetched once keyboard focus moves into a chart   | It adds a large download                                                                              | code comment |
-| before record | Pointer focus doesn't start sonification                             | Chart2Music only responds to the keyboard, and once connected it moves the tooltip to the first point | code comment |
-| before record | The chart stays focusable while it holds focus                       | Dropping the tab index would reset focus to the document and lose the user's place in the tab order   | code comment |
-| before record | Charts that can't be described stay silent                           | So someone who only pressed Tab doesn't get an error                                                  | code comment |
-| before record | Visibility starts as true                                            | So a chart on screen renders on its first update instead of waiting for the observers                 | code comment |
-| before record | Wheel events are captured before ECharts gets them                   | ECharts cancels every wheel event over the plot, so only a zoom gesture is passed on                  | code comment |
-| before record | On touch devices a drag pans only once zoomed                        | So an unzoomed chart doesn't take over page scrolling                                                 | code comment |
-| before record | Mouse users solo a series with cmd+click on Mac                      | Ctrl+click is a right click there                                                                     | code comment |
-| before record | Only a primary press starts drag to zoom                             | A context menu would leave it stuck                                                                   | code comment |
-| before record | Legend focus is restored after an update                             | The legend reuses its buttons when items move, which would leave focus on another item                | code comment |
-| before record | The zoom slider and the axis legend aren't mirrored in right-to-left | The chart isn't mirrored                                                                              | code comment |
-| before record | Tooltip options are copied before they are changed                   | Callers may cache the options object, and changing it in place would leak across charts               | code comment |
-| before record | Symbols aren't drawn for every point of a dense line                 | Drawing them makes every tooltip move repaint hundreds of them                                        | code comment |
-| before record | Bar charts and timelines use another zoom filter mode than lines     | The custom mode causes rendering issues for bars, and bars that cross the visible edge must be kept   | code comment |
+| Date          | Decision                                                             | Reason                                                                                                    | By           |
+| ------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | Chart2Music is only fetched once keyboard focus moves into a chart   | It adds a large download                                                                                  | code comment |
+| before record | Pointer focus doesn't start sonification                             | Chart2Music only responds to the keyboard, and once connected it moves the tooltip to the first point     | code comment |
+| before record | The chart stays focusable while it holds focus                       | Dropping the tab index would reset focus to the document and lose the user's place in the tab order       | code comment |
+| before record | Charts that can't be described stay silent                           | So someone who only pressed Tab doesn't get an error                                                      | code comment |
+| before record | Visibility starts as true                                            | So a chart on screen renders on its first update instead of waiting for the observers                     | code comment |
+| before record | Wheel events are captured before ECharts gets them                   | ECharts cancels every wheel event over the plot, so only a zoom gesture is passed on                      | code comment |
+| before record | On touch devices a drag pans only once zoomed                        | So an unzoomed chart doesn't take over page scrolling                                                     | code comment |
+| before record | Mouse users solo a series with cmd+click on Mac                      | Ctrl+click is a right click there                                                                         | code comment |
+| before record | Only a primary press starts drag to zoom                             | A context menu would leave it stuck                                                                       | code comment |
+| before record | Legend focus is restored after an update                             | The legend reuses its buttons when items move, which would leave focus on another item                    | code comment |
+| before record | The zoom slider and the axis legend aren't mirrored in right-to-left | The chart isn't mirrored                                                                                  | code comment |
+| before record | Tooltip options are copied before they are changed                   | Callers may cache the options object, and changing it in place would leak across charts                   | code comment |
+| before record | Symbols aren't drawn for every point of a dense line                 | Drawing them makes every tooltip move repaint hundreds of them                                            | code comment |
+| before record | Bar charts and timelines use another zoom filter mode than lines     | The custom mode causes rendering issues for bars, and bars that cross the visible edge must be kept       | code comment |
+| 2026-12-16    | Legend focus outline uses `--ha-border-radius-sm`                    | It's 4px, the same as the fallback and the chart's own focus outline. No visible change. Agreed on Slack. | bramkragten  |

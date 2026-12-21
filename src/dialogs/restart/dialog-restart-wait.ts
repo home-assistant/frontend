@@ -117,7 +117,7 @@ class DialogRestartWait extends LitElement {
   private async _loadBackupState() {
     try {
       this._backupEventsSubscription = subscribeBackupEvents(
-        this._connection,
+        this._connection.connection,
         async (event) => {
           this._backupState = event.manager_state;
           if (this._backupState === "idle") {

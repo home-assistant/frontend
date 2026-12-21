@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DYNAMIC_PREFIX } from "../../../../../src/data/automation";
 import {
+  getAllItems,
   getCollections,
   getGroupItems,
 } from "../../../../../src/panels/config/automation/add-automation-element/collections";
@@ -98,5 +99,34 @@ describe("getGroupItems", () => {
       `${DYNAMIC_PREFIX}light.turned_on`,
       `${DYNAMIC_PREFIX}sun.sunrise`,
     ]);
+  });
+});
+
+describe("services only", () => {
+  const actionSources: ElementSources = {
+    ...sources,
+    type: "action",
+    services: {
+      light: { turn_on: description },
+      input_boolean: { toggle: description },
+      hacs: { download: description },
+    },
+    servicesOnly: true,
+  };
+
+  it("lists only services", () => {
+    const keys = [
+      ...getCollections(actionSources, undefined, undefined).flatMap(
+        (collection) => collection.groups
+      ),
+      ...getAllItems(actionSources),
+    ].map((item) => item.key);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.every((key) => key.startsWith(DYNAMIC_PREFIX))).toBe(true);
+    expect(
+      getAllItems({ ...actionSources, servicesOnly: false }).map(
+        (item) => item.key
+      )
+    ).toContain("service");
   });
 });

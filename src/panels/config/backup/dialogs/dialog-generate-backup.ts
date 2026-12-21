@@ -1,9 +1,12 @@
 import { mdiClose } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
@@ -27,10 +30,11 @@ import {
   fetchBackupAgentsInfo,
   fetchBackupConfig,
 } from "../../../../data/backup";
+import { apiContext, configContext } from "../../../../data/context";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { HomeAssistantApi, ValueChangedEvent } from "../../../../types";
 import "../components/config/ha-backup-config-data";
 import type { BackupConfigData } from "../components/config/ha-backup-config-data";
 import "../components/ha-backup-agents-picker";
@@ -64,7 +68,18 @@ class DialogGenerateBackup
   extends DirtyStateProviderMixin<FormData>()(LitElement)
   implements HassDialog
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => isComponentLoaded(config, "hassio"),
+  })
+  private _isHassio!: boolean;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _step?: "data" | "sync";
 
@@ -85,9 +100,14 @@ class DialogGenerateBackup
     this._open = true;
     this._initDirtyTracking({ type: "deep" }, INITIAL_DATA);
     this._updateDirtyState(this._formData);
+  }
 
-    this._fetchAgents();
-    this._fetchBackupConfig();
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._fetchAgents();
+      this._fetchBackupConfig();
+    }
   }
 
   private _dialogClosed() {
@@ -104,7 +124,7 @@ class DialogGenerateBackup
   }
 
   private async _fetchAgents() {
-    const { agents } = await fetchBackupAgentsInfo(this.hass);
+    const { agents } = await fetchBackupAgentsInfo(this._api.callWS);
     this._agents = agents
       .filter(
         (agent) =>
@@ -116,7 +136,7 @@ class DialogGenerateBackup
   }
 
   private async _fetchBackupConfig() {
-    const { config } = await fetchBackupConfig(this.hass.callWS);
+    const { config } = await fetchBackupConfig(this._api.callWS);
     this._backupConfig = config;
   }
 
@@ -177,7 +197,7 @@ class DialogGenerateBackup
       return nothing;
     }
 
-    const dialogTitle = this.hass.localize(
+    const dialogTitle = this._localize(
       `ui.panel.config.backup.dialogs.generate.${this._step}.title`
     );
 
@@ -200,7 +220,7 @@ class DialogGenerateBackup
                   <ha-icon-button
                     slot="navigationIcon"
                     data-dialog="close"
-                    .label=${this.hass.localize("ui.common.close")}
+                    .label=${this._localize("ui.common.close")}
                     .path=${mdiClose}
                   ></ha-icon-button>
                 `
@@ -225,7 +245,7 @@ class DialogGenerateBackup
                     @click=${this.closeDialog}
                     appearance="plain"
                   >
-                    ${this.hass.localize("ui.common.cancel")}
+                    ${this._localize("ui.common.cancel")}
                   </ha-button>
                 `
               : nothing
@@ -241,7 +261,7 @@ class DialogGenerateBackup
                       !selectedAgents.length
                     }
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.backup.dialogs.generate.actions.create"
                     )}
                   </ha-button>
@@ -252,7 +272,7 @@ class DialogGenerateBackup
                     @click=${this._nextStep}
                     .disabled=${this._step === "data" && this._noDataSelected}
                   >
-                    ${this.hass.localize("ui.common.next")}
+                    ${this._localize("ui.common.next")}
                   </ha-button>
                 `
           }
@@ -262,7 +282,7 @@ class DialogGenerateBackup
   }
 
   private get _noDataSelected() {
-    const hassio = isComponentLoaded(this.hass.config, "hassio");
+    const hassio = this._isHassio;
     if (
       this._formData?.data.include_homeassistant ||
       this._formData?.data.include_database ||
@@ -282,7 +302,6 @@ class DialogGenerateBackup
 
     return html`
       <ha-backup-config-data
-        .hass=${this.hass}
         .value=${this._formData.data}
         @value-changed=${this._dataConfigChanged}
       ></ha-backup-config-data>
@@ -309,7 +328,7 @@ class DialogGenerateBackup
     return html`
       <ha-input
         name="name"
-        .label=${this.hass.localize(
+        .label=${this._localize(
           "ui.panel.config.backup.dialogs.generate.sync.name"
         )}
         .value=${this._formData.name}
@@ -318,12 +337,12 @@ class DialogGenerateBackup
       </ha-input>
       <ha-row-item>
         <span slot="headline">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.backup.dialogs.generate.sync.locations"
           )}
         </span>
         <span slot="supporting-text">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.backup.dialogs.generate.sync.locations_description"
           )}
         </span>
@@ -334,7 +353,7 @@ class DialogGenerateBackup
           .options=${[
             {
               value: "all",
-              label: this.hass.localize(
+              label: this._localize(
                 "ui.panel.config.backup.dialogs.generate.sync.locations_options.all",
                 { count: this._allAgentIds.length }
               ),
@@ -342,7 +361,7 @@ class DialogGenerateBackup
             },
             {
               value: "custom",
-              label: this.hass.localize(
+              label: this._localize(
                 "ui.panel.config.backup.dialogs.generate.sync.locations_options.custom"
               ),
             },
@@ -354,11 +373,11 @@ class DialogGenerateBackup
           ? html`
               <ha-alert
                 alert-type="info"
-                .title=${this.hass.localize(
+                .title=${this._localize(
                   "ui.panel.config.backup.dialogs.generate.sync.ha_cloud_alert.title"
                 )}
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.dialogs.generate.sync.ha_cloud_alert.description"
                 )}
               </ha-alert>
@@ -369,7 +388,7 @@ class DialogGenerateBackup
         this._formData.agents_mode === "custom"
           ? html`
               <ha-expansion-panel
-                .header=${this.hass.localize(
+                .header=${this._localize(
                   "ui.panel.config.backup.dialogs.generate.sync.locations"
                 )}
                 outlined
@@ -442,7 +461,7 @@ class DialogGenerateBackup
       include_database: data.include_database,
     };
 
-    if (isComponentLoaded(this.hass.config, "hassio")) {
+    if (this._isHassio) {
       params.include_folders = data.include_folders;
       params.include_all_addons = data.include_all_addons;
       params.include_addons = data.include_addons;

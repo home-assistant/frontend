@@ -183,10 +183,10 @@ export const reloadSupervisorMount = async (
   });
 
 export const changeMountOptions = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   data: MountOptions
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: `/mounts/options`,
     method: "post",

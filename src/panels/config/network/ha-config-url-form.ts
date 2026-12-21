@@ -10,7 +10,6 @@ import { customElement, query, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { isIPAddress } from "../../../common/string/is_ip_address";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -33,7 +32,6 @@ import { saveCoreConfig } from "../../../data/core";
 import type { HttpConfigWithMeta } from "../../../data/http";
 import { fetchHttpConfig } from "../../../data/http";
 import { getNetworkUrls, type NetworkUrls } from "../../../data/network";
-import type { HomeAssistantConfig } from "../../../types";
 import { obfuscateUrl } from "../../../util/url";
 
 @customElement("ha-config-url-form")
@@ -41,9 +39,10 @@ class ConfigUrlForm extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config!: HassConfig;
 

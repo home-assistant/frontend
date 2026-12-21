@@ -105,6 +105,7 @@ const renderState = (
       .dateOnly=${!!date}
       .format=${options.timeFormat || defaultFormat}
       capitalize
+      .tooltip=${options.timestampTooltip}
     ></hui-timestamp-display>
   `;
 };
