@@ -61,6 +61,26 @@ const isMappingOrEmpty = (value: unknown): boolean =>
   value === null ||
   (typeof value === "object" && !Array.isArray(value));
 
+const isIdOrIds = (value: unknown): boolean =>
+  typeof value === "string" ||
+  (Array.isArray(value) && value.every((id) => typeof id === "string"));
+
+// An emptied ID reads as `null`, which the target chips can't count
+const isTargetOrEmpty = (value: unknown): boolean => {
+  if (value === undefined || value === null) {
+    return true;
+  }
+  if (!isMappingOrEmpty(value)) {
+    return false;
+  }
+  const { exclude, ...ids } = value as Record<string, unknown>;
+  return (
+    Object.values(ids).every(isIdOrIds) &&
+    isMappingOrEmpty(exclude) &&
+    Object.values(exclude ?? {}).every(isIdOrIds)
+  );
+};
+
 export const isPerformActionConfig = (
   value: unknown
 ): value is PerformActionConfig => {
@@ -73,9 +93,10 @@ export const isPerformActionConfig = (
     (["perform_action", "service"] as const).every(
       (key) => config[key] === undefined || typeof config[key] === "string"
     ) &&
-    (["data", "service_data", "target"] as const).every((key) =>
+    (["data", "service_data"] as const).every((key) =>
       isMappingOrEmpty(config[key])
-    )
+    ) &&
+    isTargetOrEmpty(config.target)
   );
 };
 
