@@ -6,7 +6,7 @@ import { customElement, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-badge";
 import "../../../components/ha-svg-icon";
@@ -14,7 +14,6 @@ import {
   apiContext,
   devicesContext,
   internationalizationContext,
-  statesContext,
 } from "../../../data/context";
 import type { ZHADevice } from "../../../data/zha";
 import { fetchDevices } from "../../../data/zha";
@@ -70,25 +69,20 @@ export class HuiZigbeeHealthBadge extends LitElement implements LovelaceBadge {
 
   @state() private _unavailable = false;
 
+  private _zhaEntityIds = memoizeOne(
+    (devices: ZHADevice[]) => new Set(deviceEntityIds(devices))
+  );
+
   /**
    * The battery sensors of the ZHA devices, the only states the badge reads.
-   * Other state changes leave this record as it was, so they do not re-render
-   * the badge.
+   * Only changed entities are filtered, so other state changes cost little.
    */
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiZigbeeHealthBadge, states: HassEntities) {
-      const tracked: HassEntities = {};
-      for (const entityId of deviceEntityIds(this._devices ?? [])) {
-        const stateObj = states?.[entityId];
-        if (stateObj?.attributes.device_class === "battery") {
-          tracked[entityId] = stateObj;
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(this._batteryStates, tracked);
-    },
+  @consumeStates<HuiZigbeeHealthBadge>({
+    filter: (entityId, stateObj, host) =>
+      stateObj.attributes.device_class === "battery" &&
+      host._zhaEntityIds(host._devices!).has(entityId),
+    when: (host) => host._devices !== undefined,
     watch: ["_devices"],
   })
   private _batteryStates: HassEntities = {};
