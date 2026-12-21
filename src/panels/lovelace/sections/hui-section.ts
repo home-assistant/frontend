@@ -17,7 +17,9 @@ import type {
   LovelaceSectionRawConfig,
 } from "../../../data/lovelace/config/section";
 import { isStrategySection } from "../../../data/lovelace/config/section";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
 import type { Themes } from "../../../data/ws-themes";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import "../badges/hui-badge";
@@ -60,7 +62,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
       this._sections.forEach((element) => {
         element.hass = hass;
       });
-      this._layoutElement.hass = hass;
+      this._layoutElement.hass = this._legacyHassStates.apply(hass);
       this._updateVisibility();
     }
     if (oldHass && hass) {
@@ -98,6 +100,13 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
   private _layoutElementType?: string;
 
   private _layoutElement?: LovelaceSectionElement;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      this._layoutElement!.hass = hass;
+    },
+  });
 
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
@@ -148,6 +157,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
   }
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
     onRegenerate: () => this._debounceRefreshConfig(),
   });
 
@@ -332,7 +342,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
     this._createBadges(sectionConfig);
     this._createSections(sectionConfig, fromStrategy);
     this._layoutElement!.isStrategy = fromStrategy;
-    this._layoutElement!.hass = this.hass;
+    this._layoutElement!.hass = this._legacyHassStates.apply(this.hass);
     this._layoutElement!.lovelace = this.lovelace;
     this._layoutElement!.path = this.path;
     this._layoutElement!.cards = this._cards;
@@ -408,6 +418,7 @@ export class HuiSection extends ConditionalListenerMixin<LovelaceSectionConfig>(
       config
     ) as LovelaceSectionElement;
     this._layoutElementType = config.type;
+    this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
   }
 
   private _createCards(config: LovelaceSectionConfig): void {

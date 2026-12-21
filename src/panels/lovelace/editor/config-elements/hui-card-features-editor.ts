@@ -5,10 +5,14 @@ import {
   mdiPencil,
   mdiPlus,
 } from "@mdi/js";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
-import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
@@ -329,7 +333,24 @@ declare global {
 
 @customElement("hui-card-features-editor")
 export class HuiCardFeaturesEditor extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const prev = this._hass;
+    this._hass = hass;
+    const areaId = this.context?.area_id;
+    if (
+      (!prev && hass) ||
+      (areaId && prev?.areas?.[areaId] !== hass?.areas?.[areaId])
+    ) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
 
@@ -343,6 +364,11 @@ export class HuiCardFeaturesEditor extends LitElement {
   public label?: string;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  // Rerenders on entity changes, as the supported feature types depend on it
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  protected _stateObj?: HassEntityState;
 
   private _featuresKeys = new WeakMap<LovelaceCardFeatureConfig, string>();
 

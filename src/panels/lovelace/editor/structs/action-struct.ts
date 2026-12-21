@@ -30,6 +30,14 @@ const actionConfigStructUrl = object({
   confirmation: optional(actionConfigStructConfirmation),
 });
 
+const targetStructFields = {
+  entity_id: optional(union([string(), array(string())])),
+  device_id: optional(union([string(), array(string())])),
+  area_id: optional(union([string(), array(string())])),
+  floor_id: optional(union([string(), array(string())])),
+  label_id: optional(union([string(), array(string())])),
+};
+
 const actionConfigStructService = object({
   action: enums(["call-service", "perform-action"]),
   service: optional(string()),
@@ -38,11 +46,8 @@ const actionConfigStructService = object({
   data: optional(object()),
   target: optional(
     object({
-      entity_id: optional(union([string(), array(string())])),
-      device_id: optional(union([string(), array(string())])),
-      area_id: optional(union([string(), array(string())])),
-      floor_id: optional(union([string(), array(string())])),
-      label_id: optional(union([string(), array(string())])),
+      ...targetStructFields,
+      exclude: optional(object(targetStructFields)),
     })
   ),
   confirmation: optional(actionConfigStructConfirmation),

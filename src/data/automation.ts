@@ -19,7 +19,12 @@ import type {
   DeviceCondition,
   DeviceTrigger,
 } from "./device/device_automation";
+import {
+  fillVisibleFieldDefaults,
+  type FieldWithVisibility,
+} from "./field_visibility";
 import type { Action, Field, MODES, Option } from "./script";
+import type { TargetSelector } from "./selector";
 import type { HassServiceTargetWithExclude } from "./target";
 import { migrateAutomationAction } from "./script";
 import type { TriggerDescription } from "./trigger";
@@ -518,6 +523,27 @@ export const ACTION_ROW_CONFIG_KEYS = [
   "enabled",
   "continue_on_error",
 ] as const;
+
+// The behavior field only gets its default once the item has a target.
+export const fillPlatformItemDefaults = (
+  description: {
+    target?: TargetSelector["target"];
+    fields: Record<string, FieldWithVisibility>;
+  },
+  target: HassServiceTargetWithExclude | undefined,
+  options: Record<string, unknown>,
+  loadDefaults: boolean
+): { values: Record<string, unknown>; changed: boolean } =>
+  fillVisibleFieldDefaults(
+    Object.entries(description.fields ?? {}),
+    options,
+    loadDefaults,
+    (field) =>
+      !!field.selector &&
+      "automation_behavior" in field.selector &&
+      !!description.target &&
+      !target
+  );
 
 export const pickRowConfig = <T extends object>(
   row: T,

@@ -15,8 +15,6 @@ Use this skill when editing CSS, layout, visual hierarchy, theme integration, re
 - Instead of `100svh` and `100dvh`, use `var(--ha-small-viewport-height)` and `var(--ha-dynamic-viewport-height)`, for example `calc(var(--ha-dynamic-viewport-height) - 48px)`. They fall back to `100vh` in older browsers. Writing a `vh` declaration and then an `svh` or `dvh` one gives no fallback when the value is a custom property or contains `var()`.
 - Keep components mobile-first and enhance for desktop.
 - Keep layouts RTL-safe. Prefer logical properties when they fit.
-- Prefer `ha-*` components and current Web Awesome wrappers.
-- Avoid adding new legacy Material Web Components (`mwc-*`).
 - Scope styles to the component. Do not rely on global styles for component internals.
 - Themes set theme variables and design tokens by name, so renaming or removing one breaks them. The theme variables reference on contributors.home-assistant.io is generated from the frontend, but its theme guides may need a change too: follow "Documentation Elsewhere" in `ha-frontend-review`.
 
@@ -58,7 +56,7 @@ Use the View Transitions API only for meaningful continuity between DOM states.
 Core resources:
 
 - Utility wrapper: `src/common/util/view-transition.ts`, `withViewTransition()`.
-- Launch-screen fade example: `src/util/launch-screen.ts`.
+- Examples: the fullscreen switch in `src/components/ha-dialog.ts` and the edit mode switch in `src/dialogs/more-info/ha-more-info-dialog.ts`.
 - Animation keyframes: `src/resources/theme/animations.globals.ts`.
 - Animation duration tokens: `src/resources/theme/core.globals.ts`.
 

@@ -261,9 +261,13 @@ export const manualEditorStyles = css`
     position: fixed;
     top: calc(var(--header-height) + 16px);
     height: calc(-81px + 100vh - var(--safe-area-inset-top, 0px));
-    height: calc(-81px + 100dvh - var(--safe-area-inset-top, 0px));
     width: var(--sidebar-width);
     display: block;
+  }
+  @supports (height: 1dvh) {
+    ha-automation-sidebar {
+      height: calc(-81px + 100dvh - var(--safe-area-inset-top, 0px));
+    }
   }
 
   ha-automation-sidebar.hidden {

@@ -72,6 +72,10 @@ export class ContextSubscriptionController<
     this._unsubscribe = undefined;
   }
 
+  /**
+   * Permanently tear down the subscription, detach from the host, and reject
+   * any delayed deliveries (such as buffered `LazyContextProvider` callbacks).
+   */
   public dispose(): void {
     if (this._disposed) {
       return;

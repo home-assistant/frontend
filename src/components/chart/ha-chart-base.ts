@@ -2064,7 +2064,8 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   private _handleChartPointer(ev: PointerEvent) {
     const touchInput = this._isTouchDevice && ev.pointerType !== "mouse";
     if (ev.type === "pointerdown") {
-      // zrender listens to pointer events instead of mouse events on Edge
+      // zrender listens to pointer events instead of mouse events on Edge,
+      // Chromium Edge included (zrender matches `Edg/`)
       this._handleChartMouseDown(ev);
       // Drag to zoom cancels the press, so a focused slider would never blur
       this._zoomSliderHeld = false;

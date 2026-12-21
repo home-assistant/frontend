@@ -122,6 +122,7 @@ export class LovelacePanel extends LitElement {
   private _api!: ContextType<typeof apiContext>;
 
   private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
     onRegenerate: () => this._debounceRegenerateStrategy(),
   });
 

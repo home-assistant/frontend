@@ -100,20 +100,6 @@ export interface AssistDebugResponse {
   results: (AssistDebugResult | null)[];
 }
 
-export const processConversationInput = (
-  hass: HomeAssistant,
-  text: string,
-  // eslint-disable-next-line: variable-name
-  conversation_id: string | null,
-  language: string
-): Promise<ConversationResult> =>
-  hass.callWS({
-    type: "conversation/process",
-    text,
-    conversation_id,
-    language,
-  });
-
 export const listAgents = (
   callWS: HomeAssistant["callWS"],
   language?: string,
@@ -123,15 +109,6 @@ export const listAgents = (
     type: "conversation/agent/list",
     language,
     country,
-  });
-
-export const prepareConversation = (
-  hass: HomeAssistant,
-  language?: string
-): Promise<void> =>
-  hass.callWS({
-    type: "conversation/prepare",
-    language,
   });
 
 export const debugAgent = (

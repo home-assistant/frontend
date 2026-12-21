@@ -2,7 +2,7 @@ import { mdiPencil } from "@mdi/js";
 import type { Connection } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { property, state } from "lit/decorators";
+import { property, query, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { deepEqual } from "../../common/util/deep-equal";
@@ -35,13 +35,28 @@ import type {
 import { showToast } from "../../util/toast";
 import type { Lovelace } from "../lovelace/types";
 import "../lovelace/views/hui-view";
+import type { HUIView } from "../lovelace/views/hui-view";
 import "../lovelace/views/hui-view-background";
 import "../lovelace/views/hui-view-container";
 
 export abstract class HaHomeSummaryPanelBase<
   K extends HomeSummaryPanelSystemDataKey,
 > extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this._view) {
+      this._view.hass = hass;
+    }
+  }
+
+  @query("hui-view") private _view?: HUIView;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -201,7 +216,7 @@ export abstract class HaHomeSummaryPanelBase<
                 <hui-view-container>
                   <hui-view-background> </hui-view-background>
                   <hui-view
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .narrow=${this.narrow}
                     .lovelace=${this._lovelace}
                     .index=${0}

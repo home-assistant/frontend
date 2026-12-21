@@ -10,6 +10,10 @@ import {
   configContext,
   internationalizationContext,
 } from "../../../../../data/context";
+import {
+  applyFieldVisibility,
+  getHiddenFieldKeys,
+} from "../../../../../data/field_visibility";
 import { consume } from "../../../../../common/decorators/consume";
 import { createDurationData } from "../../../../../common/datetime/create_duration_data";
 import { durationDataToSeconds } from "../../../../../common/datetime/duration_to_seconds";
@@ -26,6 +30,7 @@ import type {
   ForDict,
   PlatformCondition,
 } from "../../../../../data/automation";
+import { fillPlatformItemDefaults } from "../../../../../data/automation";
 import {
   getConditionDomain,
   getConditionObjectId,
@@ -149,43 +154,18 @@ export class HaPlatformCondition extends LitElement {
       this.description?.fields
     ) {
       const hadOptions = "options" in this.condition;
-      const updatedOptions = this.condition.options
-        ? { ...this.condition.options }
-        : {};
-      const loadDefaults = !hadOptions;
-      let updatedDefaultValue = false;
-      // Set mandatory bools without a default value to false
-      Object.entries(this.description.fields).forEach(([key, field]) => {
-        if (
-          field.selector &&
-          field.required &&
-          field.default === undefined &&
-          "boolean" in field.selector &&
-          updatedOptions[key] === undefined
-        ) {
-          updatedDefaultValue = true;
-          updatedOptions[key] = false;
-        } else if (
-          loadDefaults &&
-          field.selector &&
-          field.default !== undefined &&
-          updatedOptions[key] === undefined &&
-          !(
-            field.selector &&
-            "automation_behavior" in field.selector &&
-            this.description?.target &&
-            !this.condition?.target
-          )
-        ) {
-          updatedDefaultValue = true;
-          updatedOptions[key] = field.default;
-        }
-      });
-      if (!hadOptions || updatedDefaultValue) {
+      const filled = fillPlatformItemDefaults(
+        this.description,
+        this.condition.target,
+        this.condition.options ?? {},
+        !hadOptions
+      );
+
+      if (!hadOptions || filled.changed) {
         fireEvent(this, "value-changed", {
           value: {
             ...this.condition,
-            options: updatedOptions,
+            options: filled.values,
           },
         });
       }
@@ -208,6 +188,11 @@ export class HaPlatformCondition extends LitElement {
     const conditionDesc = this.description;
 
     const shouldRenderDataYaml = !conditionDesc?.fields;
+
+    const hiddenFields = this._hiddenFields(
+      conditionDesc?.fields,
+      this.condition.options
+    );
 
     const hasOptional = Boolean(
       conditionDesc?.fields &&
@@ -270,14 +255,17 @@ export class HaPlatformCondition extends LitElement {
               .defaultValue=${this.condition?.options}
               @value-changed=${this._dataChanged}
             ></ha-yaml-editor>`
-          : Object.entries(conditionDesc.fields).map(([fieldName, dataField]) =>
-              this._renderField(
-                fieldName,
-                dataField,
-                hasOptional,
-                domain,
-                conditionName
-              )
+          : Object.entries(conditionDesc.fields).map(
+              ([fieldName, dataField]) =>
+                hiddenFields.has(fieldName)
+                  ? nothing
+                  : this._renderField(
+                      fieldName,
+                      dataField,
+                      hasOptional,
+                      domain,
+                      conditionName
+                    )
             )
       }
     `;
@@ -290,6 +278,31 @@ export class HaPlatformCondition extends LitElement {
           ${targetErrorText(this._i18n.localize, error)}
         </ha-input-helper-text>`
       : nothing;
+  }
+
+  private _hiddenFields = memoizeOne(
+    (
+      fields: ConditionDescription["fields"] | undefined,
+      options: Record<string, unknown> | undefined
+    ): Set<string> => {
+      if (!fields) {
+        return new Set();
+      }
+      return getHiddenFieldKeys(Object.entries(fields), options);
+    }
+  );
+
+  private _applyFieldVisibility(options: Record<string, unknown>) {
+    if (!this.description?.fields) {
+      return options;
+    }
+    const result = applyFieldVisibility(
+      Object.entries(this.description.fields),
+      this.condition.options,
+      options
+    );
+    result.hidden.forEach((key) => this._checkedKeys.delete(key));
+    return result.data;
   }
 
   private _targetSelector = memoizeOne(
@@ -438,7 +451,7 @@ export class HaPlatformCondition extends LitElement {
     fireEvent(this, "value-changed", {
       value: {
         ...this.condition,
-        options,
+        options: this._applyFieldVisibility(options),
       },
     });
   }
@@ -491,7 +504,7 @@ export class HaPlatformCondition extends LitElement {
       fireEvent(this, "value-changed", {
         value: {
           ...this.condition,
-          options,
+          options: this._applyFieldVisibility(options),
         },
       });
     }
@@ -548,10 +561,15 @@ export class HaPlatformCondition extends LitElement {
       }
 
       const [behaviorFieldName, behaviorField] = behaviorFieldEntry;
+      const hiddenFields = this._hiddenFields(
+        this.description?.fields,
+        this.condition?.options
+      );
       if (
         this.condition?.target &&
         this._resolvedTargetEntityCount > 1 &&
-        this.condition.options?.[behaviorFieldName] === undefined
+        this.condition.options?.[behaviorFieldName] === undefined &&
+        !hiddenFields.has(behaviorFieldName)
       ) {
         const behaviorDefault = behaviorField.default;
         if (behaviorDefault !== undefined) {
@@ -665,7 +683,7 @@ export class HaPlatformCondition extends LitElement {
         referenced_entities.map((entityId) =>
           getRecorderEntityOptions(this._api, entityId)
             .then((options) => options.recording_disabled_by !== null)
-            // Unknown entity or command unavailable on older cores: don't warn.
+            // Unknown entity: don't warn.
             .catch(() => false)
         )
       );

@@ -48,30 +48,6 @@ The alert offers four severity levels that set a distinctive icon and color.
 
 An alert displays a short, important message in a way that attracts the user's attention without interrupting the user's task.
 
-### Anatomy
-
-_Documentation coming soon_
-
-### Error alert
-
-Error alerts
-_Real world example coming soon_
-
-### Warning alert
-
-Warning alerts
-_Real world example coming soon_
-
-### Info alert
-
-Info alerts
-_Real world example coming soon_
-
-### Success alert
-
-Success alerts
-_Real world example coming soon_
-
 ### Placement
 
 ### Accessibility
@@ -157,10 +133,6 @@ The `title ` option should not be used without a description.
 </ha-alert>
 ```
 
-**Slotted icon**
-
-_Documentation coming soon_
-
 ### API
 
 **Properties/Attributes**
@@ -173,11 +145,3 @@ _Documentation coming soon_
 | icon        | string  | ``      | Icon to display.                                      |
 | action      | string  | ``      | Add an action button to the alert.                    |
 | rtl         | boolean | `false` | Support languages that use right-to-left.             |
-
-**Events**
-
-_Documentation coming soon_
-
-**CSS Custom Properties**
-
-_Documentation coming soon_
