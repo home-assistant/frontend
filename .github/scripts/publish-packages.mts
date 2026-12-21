@@ -37,11 +37,11 @@ import { join } from "node:path";
 import {
   type DistTag,
   fetchPackument,
+  fetchPublishedChangelog,
   getChangelogSection,
   isStableVersion,
   latestBeta,
   listPackages,
-  type Packument,
   planRelease,
   releaseTag,
   setPackageVersion,
@@ -82,35 +82,6 @@ const annotate = (level: "notice" | "warning" | "error", message: string) => {
 const run = (command: string, args: string[], cwd?: string) => {
   log(`$ ${command} ${args.join(" ")}`);
   execFileSync(command, args, { cwd, stdio: "inherit" });
-};
-
-// The CHANGELOG.md in the tarball of a version on npm
-const fetchPublishedChangelog = async (
-  packument: Packument,
-  version: string
-) => {
-  const url = packument.versions[version]?.dist.tarball;
-
-  if (!url) {
-    return undefined;
-  }
-
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`Request to ${url} failed: ${response.status}`);
-  }
-
-  try {
-    return execFileSync("tar", ["-xzOf", "-", "package/CHANGELOG.md"], {
-      input: Buffer.from(await response.arrayBuffer()),
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-  } catch {
-    // The tarball has no changelog
-    return undefined;
-  }
 };
 
 const releaseExists = (repo: string, tag: string) =>

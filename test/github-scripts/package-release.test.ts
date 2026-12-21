@@ -15,6 +15,7 @@ import {
   nextVersion,
   planRelease,
   releaseChangelog,
+  syncReleasedChangelog,
   versionAlias,
   versionsPublishedSince,
 } from "../../.github/scripts/package-release.mts";
@@ -85,6 +86,84 @@ First beta release.
   });
 });
 
+describe("syncReleasedChangelog", () => {
+  it("takes what rc released from the changelog on npm", () => {
+    const local = [
+      "# Changelog",
+      "",
+      "## Unreleased",
+      "",
+      "- `hac-input`: text field.",
+      "- `hac-card`: fix the footer",
+      "  spacing.",
+      "",
+      "### Breaking changes",
+      "",
+      "- `hac-popover`: rename `open` to `opened`.",
+      "",
+      "## 0.2.0",
+      "",
+      "- `hac-card`: card.",
+      "",
+    ].join("\n");
+    const released = [
+      "# Changelog",
+      "",
+      "## Unreleased",
+      "",
+      "## 0.3.0",
+      "",
+      "### Breaking changes",
+      "",
+      "- `hac-popover`: rename `open` to `opened`.",
+      "",
+      "## 0.2.1",
+      "",
+      "- `hac-card`: fix the footer spacing.",
+      "",
+      "## 0.2.0",
+      "",
+      "- `hac-spinner`: fix the size.",
+      "- `hac-card`: card.",
+      "",
+    ].join("\n");
+
+    expect(syncReleasedChangelog(local, released)).toBe(
+      [
+        "# Changelog",
+        "",
+        "## Unreleased",
+        "",
+        "- `hac-input`: text field.",
+        "",
+        "## 0.3.0",
+        "",
+        "### Breaking changes",
+        "",
+        "- `hac-popover`: rename `open` to `opened`.",
+        "",
+        "## 0.2.1",
+        "",
+        "- `hac-card`: fix the footer spacing.",
+        "",
+        "## 0.2.0",
+        "",
+        "- `hac-spinner`: fix the size.",
+        "- `hac-card`: card.",
+        "",
+      ].join("\n")
+    );
+  });
+
+  it("keeps a version that npm only has betas of", () => {
+    const local =
+      "# Changelog\n\n## Unreleased\n\n- Fix.\n\n## 0.3.0\n\n- New.\n\n## 0.2.0\n\n- Old.\n";
+    const released = "# Changelog\n\n## Unreleased\n\n## 0.2.0\n\n- Old.\n";
+
+    expect(syncReleasedChangelog(local, released)).toBe(local);
+  });
+});
+
 describe("nextVersion", () => {
   const options = { newCycle: true, breaking: false };
 
@@ -131,6 +210,16 @@ describe("nextVersion", () => {
         publishedVersions: [...publishedVersions, "0.2.1-beta.0"],
       })
     ).toBe("0.3.0");
+  });
+
+  it("continues from a newer version that rc released", () => {
+    expect(
+      nextVersion({
+        ...options,
+        version: "0.2.0",
+        publishedVersions: ["0.2.0", "0.2.1", "0.3.0-beta.0", "0.3.0"],
+      })
+    ).toBe("0.4.0");
   });
 
   it("never puts breaking changes in a patch version", () => {
