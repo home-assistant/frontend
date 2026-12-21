@@ -1208,19 +1208,13 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
     }
   }
 
-  private _calculateMetaData(): SceneMetaData {
+  private _calculateMetaData(entities: SceneEntities): SceneMetaData {
     const output: SceneMetaData = {};
 
     for (const entityId of this._single_entities) {
-      const entityState = this._getCurrentState(entityId);
-
-      if (!entityState) {
-        continue;
+      if (entityId in entities) {
+        output[entityId] = { entity_only: true };
       }
-
-      output[entityId] = {
-        entity_only: true,
-      };
     }
 
     return output;
@@ -1288,10 +1282,11 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
   }
 
   private _generateConfigFromLive() {
+    const entities = this._calculateStates();
     this._config = {
       ...this._config!,
-      entities: this._calculateStates(),
-      metadata: this._calculateMetaData(),
+      entities,
+      metadata: this._calculateMetaData(entities),
     };
   }
 

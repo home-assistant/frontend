@@ -35,4 +35,25 @@ describe("scene editor live mode", () => {
       "input_text.note": "",
     });
   });
+
+  test("only keeps metadata for the entities it saves", () => {
+    const el = document.createElement("ha-scene-editor") as any;
+    el._config = {
+      name: "Evening",
+      entities: { "light.desk": { state: "on" } },
+    };
+    el._entities = ["light.desk", "light.lamp"];
+    el._single_entities = ["light.desk", "light.lamp"];
+    el._states = {
+      "light.desk": { state: "unavailable", attributes: {} },
+      "light.lamp": { state: "unavailable", attributes: {} },
+    };
+
+    el._generateConfigFromLive();
+
+    expect(el._config.entities).toEqual({ "light.desk": { state: "on" } });
+    expect(el._config.metadata).toEqual({
+      "light.desk": { entity_only: true },
+    });
+  });
 });
