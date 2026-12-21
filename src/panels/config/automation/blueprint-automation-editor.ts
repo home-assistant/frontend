@@ -34,7 +34,6 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
 
   protected render() {
     return html`
-      <slot name="alerts"></slot>
       ${
         this.stateObj?.state === "off"
           ? html`
@@ -56,6 +55,7 @@ export class HaBlueprintAutomationEditor extends HaBlueprintGenericEditor {
             `
           : ""
       }
+      ${this.renderErrors()}
       ${
         this.config.description
           ? html`<ha-markdown

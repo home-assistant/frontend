@@ -116,6 +116,34 @@ export const errorField = (
     ? String(error.path[path.length])
     : undefined;
 
+export const BLUEPRINT_PATH: ConfigPath = ["use_blueprint"];
+export const BLUEPRINT_INPUT_PATH: ConfigPath = [...BLUEPRINT_PATH, "input"];
+
+/** The blueprint input an error is in, if core named one. */
+export const blueprintInputOf = (
+  error: ConfigValidationError
+): string | undefined => errorField(error, BLUEPRINT_INPUT_PATH);
+
+/** Splits errors into those of the given blueprint inputs and the others. */
+export const blueprintInputErrors = (
+  errors: ConfigValidationError[],
+  inputs: ReadonlySet<string>
+): {
+  byInput: Map<string, ConfigValidationError[]>;
+  other: ConfigValidationError[];
+} => {
+  const byInput = new Map<string, ConfigValidationError[]>();
+  const other = errors.filter((error) => {
+    const input = blueprintInputOf(error);
+    if (input === undefined || !inputs.has(input)) {
+      return true;
+    }
+    byInput.set(input, [...(byInput.get(input) ?? []), error]);
+    return false;
+  });
+  return { byInput, other: other.length ? other : NO_ERRORS };
+};
+
 export const errorText = (
   localize: LocalizeFunc,
   error: ConfigValidationError,
