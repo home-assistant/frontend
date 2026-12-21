@@ -17,13 +17,13 @@ The routes help a pull request arrive ready to review: wanted, scoped and in lin
 - **Show it's wanted:** for any other change, advise the author to link a conversation that shows people want it, such as a feature request (below) or a thread in one of the community channels [Where we talk](https://contributors.home-assistant.io/start/where-we-talk/#by-area) lists. If there isn't one, tell them the change is likely to be questioned or closed, point them to where to start one, and carry on.
 - **UX discussion:** a new option, control, view or interaction, a new shared component, or an architectural frontend change that is conceived as something visual. Propose it in [ux-design discussions](https://github.com/OpenHomeFoundation/ux-design/discussions) first, in the category [How we design](https://contributors.home-assistant.io/design/how-we-design/#ux-design-discussions) describes. A shared component goes in the Design system category, as `ha-frontend-ux-readiness` describes. Something that works as built but is confusing is a [usability issue](https://github.com/OpenHomeFoundation/ux-design/blob/main/.github/DISCUSSION_TEMPLATE/usability-issues.yml), which goes there too.
 - **Feature request:** an idea with no builder, or demand nobody has shown yet. Use [home-assistant discussions](https://github.com/orgs/home-assistant/discussions), not frontend issues ([Where we talk](https://contributors.home-assistant.io/start/where-we-talk/#feature-requests)).
-- **New cards:** advise building a brand-new card as a custom card first ([Custom UI](https://contributors.home-assistant.io/frontend/custom-ui/#share-it)) and sharing it through the Marketplace ([Publish a dashboard card](https://contributors.home-assistant.io/marketplace/guides/dashboard/)). Once people use it, a feature request or a community conversation can propose bringing it in.
-- **Architecture discussion:** a change to how Core behaves, a new entity type or data model, auth, a backend schema, or anything else architectural, including a frontend change that needs one. Open it in [architecture discussions](https://github.com/home-assistant/architecture/discussions), and wait until it is approved before you build or open a pull request ([Architecture decisions](https://contributors.home-assistant.io/architecture/decisions/#when-something-is-an-architecture-question)). Don't rebuild Core logic in the frontend.
+- **New cards:** advise building a brand-new card as a custom card first ([Custom UI](https://contributors.home-assistant.io/frontend/custom-ui/#share-it)) and sharing it through the Marketplace ([Publish a dashboard card](https://contributors.home-assistant.io/marketplace/guides/dashboard/)). Once people use it, a feature request or a community conversation can propose bringing it in. A card that is already designed or planned, in a UX discussion or a task, follows those routes instead.
+- **Architecture discussion:** a change to how Core behaves, a new entity type or data model, auth, a backend schema, or anything else architectural, including a frontend change that needs one. These need the architecture meeting's approval before the work goes in ([Architecture decisions](https://contributors.home-assistant.io/architecture/decisions/)). Open a discussion in [architecture discussions](https://github.com/home-assistant/architecture/discussions) first, so the code doesn't have to change course ([When something is an architecture question](https://contributors.home-assistant.io/architecture/decisions/#when-something-is-an-architecture-question)). Don't rebuild Core logic in the frontend.
 - **Check planned work first:** planned work is written as epics and tasks. A task is an issue of type Task in the repository where the work happens, and a sub-issue of its epic ([From idea to release](https://contributors.home-assistant.io/roadmap/how-it-works/#tasks)). Before building, read the task and its epic:
   - **Ready:** there's no approval marker, so judge it from the conversation on the task and its epic, and ask on the task if it's unclear. The [Epics progress board](https://github.com/orgs/home-assistant/projects/45) is the place to see where planned work stands. Other boards change over time, so look up the ones the task or epic links to rather than relying on a list.
   - **Not ready yet:** tell the author straight away when the epic has a stage the task hasn't got to yet (see the stages in [home-assistant/epics#149](https://github.com/home-assistant/epics/issues/149)), or when the work is planned a month or more out. Tasks and epics have no milestones and rarely any dates, so read that from the epic's phases and stages. Wait until it is ready.
-  - **Who's on it:** an unassigned task is open to anyone, including outside contributors, who say on the task first so nobody does the work twice. An assigned task belongs to someone, and maintainers often move faster on those.
-  - **Redesigns:** these are planned work too, such as navigation ([OpenHomeFoundation/ux-design#69](https://github.com/OpenHomeFoundation/ux-design/discussions/69)), notifications ([OpenHomeFoundation/ux-design#79](https://github.com/OpenHomeFoundation/ux-design/discussions/79)) or card editors ([OpenHomeFoundation/roadmap#113](https://github.com/OpenHomeFoundation/roadmap/issues/113)). If the area is part of one, comment on that discussion or task instead of opening a competing pull request.
+  - **Who's on it:** anyone can work on an unassigned task. Before starting, judge from evidence whether someone already is: an assignee, a linked branch or pull request, or a comment from someone with a record of contributions to the project. A passing "I'll look at this" is weak evidence.
+  - **Redesigns:** these are planned work too. Search the [ux-design discussions](https://github.com/OpenHomeFoundation/ux-design/discussions) and the epics for the area, and comment there instead of opening a competing pull request. Discussions get closed or moved, so check that the one you find is still current.
 
 A linked task or epic shows the work is wanted, not that the design is settled. `ha-frontend-ux-readiness` decides that.
 
@@ -65,24 +65,24 @@ Report the signals you found for and against, with links, and how sure you are. 
 - **Partly agreed:** at least one signal for and at least one against. Name both, and tell the author which questions are still open.
 - **Not agreed:** no signal for.
 
-Don't open the pull request on partly agreed or not agreed. On a pull request, UX sign-off is a UX designer commenting and removing the **Needs UX** label ([Changes that need design input](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-design-input)).
+Don't open the pull request on partly agreed or not agreed. A proof of concept can still help the discussion along, but it isn't a go-ahead for a pull request: share a branch others can pull in, with screenshots and a clear explanation of how it works in practice, and a preview such as the [demo](https://demo.home-assistant.io/) where one can be built. A fork can't always build one. On a pull request, UX sign-off is a UX designer commenting and removing the **Needs UX** label ([Changes that need design input](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-design-input)).
 
 ## Two Tracks
 
-Frontend maintainers decide what goes into the frontend ([Who decides](https://contributors.home-assistant.io/design/how-we-design/#who-decides)), so the routes apply differently depending on who opens the pull request.
+Maintainers decide what goes in ([Who decides](https://contributors.home-assistant.io/design/how-we-design/#who-decides)), so the routes apply differently depending on who opens the pull request.
 
 **Maintainers and Home Assistant org members:**
 
 - Their acceptance is what counts.
 - A "works now" improvement can merge while a redesign is months away. UX review can then come after merge, in beta or in production. **Needs UX** asks designers to look, and doesn't block merge ([ha-frontend-ux-readiness](../ha-frontend-ux-readiness/SKILL.md#early-exit)).
-- A Core or other architectural change still needs an architecture decision first ([Architecture decisions](https://contributors.home-assistant.io/architecture/decisions/)): wait for approval.
-- A proof of concept is fine, and can help settle a debate in the discussion. Put it on a branch of its own that others can pull in and try, not in a pull request. Stacked pull requests are fine ([AGENTS.md](../../../AGENTS.md#project-skills)). The contributors pages' rule against dependent pull requests is for outside contributors.
+- A Core or other architectural change still needs the architecture meeting's approval before it goes in ([Architecture decisions](https://contributors.home-assistant.io/architecture/decisions/)).
+- A proof of concept goes on a branch others can pull in, not in a pull request ([What Counts As Agreed](#what-counts-as-agreed)). Stacked pull requests are fine ([AGENTS.md](../../../AGENTS.md#project-skills)). The contributors pages' rule against dependent pull requests is for outside contributors.
 
 **Outside contributors:**
 
 - For anything beyond a bug fix, a docs fix or a change that follows a published standard, advise linking a conversation that shows the change is wanted, as [Before You Write Code](#before-you-write-code) says. Without one, it is likely to be questioned or closed. Add a UX or architecture discussion where the change needs one, and check the task is ready when the area is planned work. This matters for three reasons: the impact on users ([the user comes first](https://contributors.home-assistant.io/start/principles/#the-user-comes-first)), the debt a new option leaves, and who maintains it afterwards ([Being a good neighbor](https://contributors.home-assistant.io/start/pull-requests/#being-a-good-neighbor)).
 - Opening a pull request doesn't decide that a change goes in: the maintainers do ([Who decides](https://contributors.home-assistant.io/design/how-we-design/#who-decides)).
-- Try ideas on a fork branch that others can pull in, and show screenshots or a recording in the discussion ([Open it when it's ready](https://contributors.home-assistant.io/frontend/development/pull-requests/#open-it-when-its-ready-for-review)).
+- Try ideas on a fork branch that others can pull in, and show screenshots or a recording in the discussion, as [What Counts As Agreed](#what-counts-as-agreed) describes ([Open it when it's ready](https://contributors.home-assistant.io/frontend/development/pull-requests/#open-it-when-its-ready-for-review)).
 - No dependent pull requests ([Being a good neighbor](https://contributors.home-assistant.io/start/pull-requests/#being-a-good-neighbor)). GitHub stacks need every branch in one repository, so a fork can't hold one anyway.
 
 When you can't tell which track the author is on, use the stricter one.
@@ -98,18 +98,20 @@ Follow [Pull requests and reviews](https://contributors.home-assistant.io/start/
 
 ## The Body
 
-The commonest problems are a wall of text that never says what the change is or does, no screenshots, and a feature request sent as a pull request with no discussion. Lead with these:
+The most common problems are a wall of text that never says what the change is or does, no screenshots, and a feature request sent as a pull request with no discussion. Lead with these:
 
 1. Say what changes and why in a few sentences.
 2. Show it, with screenshots or a short video.
 3. Link the conversation that shows the change is wanted, and the discussion or task behind it, when the change goes beyond a bug fix or a docs fix. For a change that follows a published standard, link the standard and the evidence instead.
 
-Before you write the body, check [Before You Write Code](#before-you-write-code) again. A bug fix or a docs fix needs no evidence, a change that follows a published standard needs only that standard and its evidence, and a maintainer's track is looser. For anything else from an outside contributor, look for a linked conversation that shows the change is wanted. If there isn't one, tell the author the change is likely to be questioned or closed, point them to where to start one, and carry on drafting. Stop before drafting when an architecture change has no approved architecture discussion. For an outside contributor, also stop when a new option or a feature beyond an established pattern has no UX discussion (the template asks for one), or planned work isn't ready. Say what is missing and point the author to the right place.
+Put detail the reader doesn't need at first glance, such as long logs or extra screenshots, in a collapsed `<details>` section ([Organizing information with collapsed sections](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-collapsed-sections)).
+
+Before you write the body, check [Before You Write Code](#before-you-write-code) again. A bug fix or a docs fix needs no linked conversation, a change that follows a published standard needs only that standard and its evidence, and a maintainer's track is looser. For anything else from an outside contributor, look for a linked conversation that shows the change is wanted. If there isn't one, tell the author the change is likely to be questioned or closed, point them to where to start one, and carry on drafting. For an architectural change with no approved architecture discussion, tell the author it can't go in until the architecture meeting approves it. For an outside contributor, stop before drafting when a new option or a feature beyond an established pattern has no UX discussion (the template asks for one), or planned work isn't ready. Say what is missing and point the author to the right place.
 
 Use the [template](../../../.github/PULL_REQUEST_TEMPLATE.md) intact, and fill it as [Fill in the template](https://contributors.home-assistant.io/frontend/development/pull-requests/#fill-in-the-template) says. Where the skill adds to it:
 
 - **Title:** sentence case, with no `feat:` or `fix:` prefix, and it says what changes for users. Titles go into the release notes ([Write a short title](https://contributors.home-assistant.io/frontend/development/pull-requests/#write-a-short-title), [release-drafter](../../../.github/release-drafter.yml)).
-- **Screenshots:** take the captures as `ha-frontend-browser-checks` describes, and add them before review. Only ask the author to add them when you can't take them yourself.
+- **Screenshots:** take the captures as `ha-frontend-browser-checks` describes, and add them before review. They earn their place on anything users see, wording changes included. A quick typo fix doesn't need one, but add one anyway when it's easy to take. Only ask the author to add them when you can't take them yourself.
 - **Companion pull requests:** a docs pull request must link back with "This PR belongs together with", or the bot's Belongs together check fails ([belongs-together rule](https://github.com/OpenHomeFoundation/bots/blob/main/src/github/rules/belongs-together.ts)). A change that needs a Core pull request waits for it, and a maintainer adds the `wait for backend` label ([Changes that need the backend](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-the-backend)).
 - **UX review requested:** add this section only for an `[open]` component record decision, exactly as `ha-frontend-ux-readiness` shows. Everything else uses the template's link and checkbox.
 
@@ -136,16 +138,16 @@ The template also asks the author to review two other open pull requests. That i
 
 ## Handing Over
 
-Finish with one short closing note of plain statements: no questions, and no reminders repeated from earlier. Begin it with "Here's the title and body. Before you open it, fill in what it asks of you:", then list the boxes only the author can tick, each with the page to read, so they read the real docs themselves:
+Finish with one short closing note, unless the user wants the hand-over another way. Begin it with "Here's the title and body. Before you open it, fill in what it asks of you:", then list the boxes only the author can tick, each with the page to read, so they read the real docs themselves:
 
 - **Understanding the code and reviewing generated code:** the [AI policy](https://contributors.home-assistant.io/start/ai-policy/#what-the-pull-request-templates-ask).
 - **The perfect PR recommendations:** [Start: pull requests](https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it).
 - **The rest of the template:** the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
 
-If this is the author's first pull request to home-assistant/frontend, add a short first-timer list to the same note. You can tell when `gh search prs --repo home-assistant/frontend --author @me --limit 1` returns nothing. The list:
+If this is one of the author's first pull requests to home-assistant/frontend, add a short first-timer list to the same note. Judge it from how many they have opened (`gh search prs --repo home-assistant/frontend --author @me`): none or only a few means add it. The list:
 
 - Read the [AI policy](https://contributors.home-assistant.io/start/ai-policy/).
-- Sign the CLA: the bot asks for it on the pull request.
+- Sign the CLA when the bot asks for it on the pull request. Skip this when an earlier pull request of theirs already has the `cla-signed` label (`gh search prs --owner home-assistant --author @me --label cla-signed --limit 1`).
 - Read [Start: pull requests](https://contributors.home-assistant.io/start/pull-requests/).
 
 ## After You Open It
@@ -155,7 +157,7 @@ Follow [Pull requests and reviews](https://contributors.home-assistant.io/start/
 - Answer every Copilot comment: the author writes the replies.
 - When a maintainer requests changes, the bot makes the pull request a draft. Press **Ready for review** once it is updated ([draft-on-changes-requested rule](https://github.com/OpenHomeFoundation/bots/blob/main/src/github/rules/draft-on-changes-requested.ts)).
 - Don't ping maintainers.
-- Watch the bot's dashboard on the pull request: CLA, merge conflicts, Belongs together and `wait for backend` ([frontend bot manifest](https://github.com/OpenHomeFoundation/bots/blob/main/src/github/manifests/home-assistant-frontend/index.ts)).
+- The bot's dashboard on the pull request shows the CLA, merge conflicts, Belongs together and `wait for backend` ([frontend bot manifest](https://github.com/OpenHomeFoundation/bots/blob/main/src/github/manifests/home-assistant-frontend/index.ts)). How the author follows up and fixes what comes in is up to them and their own tools, so point at it rather than taking it over.
 - [stale.yaml](../../../.github/workflows/stale.yaml) sets the stale timer: 60 days, then 7 more before it closes. Only the `no-stale` label is exempt, so **Needs UX** and `wait for backend` don't stop it.
 
 [pr-56026]: https://github.com/home-assistant/frontend/pull/56026
