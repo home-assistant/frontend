@@ -4,15 +4,20 @@ An easy, standard way to build stable custom cards, badges, features and panels
 for Home Assistant.
 
 > [!WARNING]
-> **This package is in alpha. Its API can still change in any release, without
-> notice or a major version bump.** Pin an exact version and read the
-> [changelog](CHANGELOG.md) before you update.
+> **The API isn't stable before version 1.0.0.** The SDK is new, so expect
+> breaking changes in new minor versions, like `0.3.0`. They are listed under
+> Breaking changes in the [changelog](CHANGELOG.md). Patch versions, like
+> `0.2.1`, have no breaking changes.
 
 ## Installation
 
 ```bash
-npm install --save-exact @home-assistant/frontend-sdk
+npm install @home-assistant/frontend-sdk
 ```
+
+npm saves a range like `^0.2.0`, which before 1.0.0 only updates to patch
+versions: you move to a new minor version yourself, after reading its breaking
+changes.
 
 `lit` is an optional peer dependency, needed only for
 `@home-assistant/frontend-sdk/lit`. The package is published as ES2021, like
@@ -20,13 +25,16 @@ Lit 3.
 
 ## Releases
 
-The SDK is released with the Home Assistant frontend, when it has changes:
+The SDK is released with the Home Assistant frontend, when it has changes. The
+npm tag says which Home Assistant release a version comes with. The version
+number says how stable its API is.
 
-- The Home Assistant beta gets a beta of the next version, like
-  `0.2.0-beta.0`, under the npm tag `beta`. Fixes during the beta come out as
-  the next beta.
-- The stable Home Assistant release gets the stable version, like `0.2.0`,
-  under `latest`. Later fixes come out as patch versions, like `0.2.1`.
+- **`latest`:** versions like `0.2.0`, which come with a Home Assistant
+  release. Fixes after the release come out as patch versions, like `0.2.1`.
+- **`beta`:** versions like `0.3.0-beta.0`, which come with the Home Assistant
+  beta, so you can try your cards against the beta before it's released. Fixes
+  during the beta come out as the next beta, like `0.3.0-beta.1`. Install it
+  with `npm install @home-assistant/frontend-sdk@beta`.
 
 Each version has a
 [GitHub release](https://github.com/home-assistant/frontend/releases) and a

@@ -164,9 +164,17 @@ interface NextVersionOptions {
   breaking: boolean;
 }
 
-// The version to release a package's Unreleased changes as. Until the current
-// version is published as stable, the changes are added to it, so a fix during
-// the frontend beta goes into the next beta of the same version.
+const INCREMENTS: Increment[] = ["patch", "minor", "major"];
+
+// The version to release a package's Unreleased changes as: a minor version
+// for a new frontend release cycle and a patch version otherwise. Breaking
+// changes never go in a patch version: they get a minor version before 1.0.0
+// and a major version from then on.
+//
+// Until the current version is published without a beta suffix, the changes
+// are added to it, so a fix during the frontend beta goes into the next beta
+// of the same version. It only moves up when the changes need more, like
+// breaking changes for a patch version.
 export const nextVersion = ({
   version,
   publishedVersions,
@@ -176,18 +184,27 @@ export const nextVersion = ({
   // Versions from before this process, like 0.1.0-beta.0, continue as the
   // version they were a beta of
   const current = version.split("-")[0];
+  const [major, minor, patch] = parseStableVersion(current);
+  const released = new Set(publishedVersions).has(current);
 
-  if (!new Set(publishedVersions).has(current)) {
+  // How the current version was reached from the last released one, and the
+  // major version of that one
+  const applied: Increment = patch ? "patch" : minor ? "minor" : "major";
+  const baseMajor = released || applied !== "major" ? major : major - 1;
+
+  const needed: Increment = breaking
+    ? baseMajor > 0
+      ? "major"
+      : "minor"
+    : newCycle
+      ? "minor"
+      : "patch";
+
+  if (!released && INCREMENTS.indexOf(applied) >= INCREMENTS.indexOf(needed)) {
     return current;
   }
 
-  if (!newCycle) {
-    return incrementVersion(current, "patch");
-  }
-
-  const [major] = parseStableVersion(current);
-
-  return incrementVersion(current, breaking && major > 0 ? "major" : "minor");
+  return incrementVersion(current, needed);
 };
 
 const BETA_NUMBER = (version: string) =>
@@ -279,7 +296,7 @@ export const planRelease = ({
       return { version, distTag: "latest", publish: true };
     }
 
-    const heldBack = `${version} has no beta from an earlier frontend release yet, so this stable frontend release publishes one. The stable version follows with the next stable frontend release.`;
+    const heldBack = `${version} has no beta from an earlier frontend release yet, so this release publishes one under ${BETA}. ${version} itself comes with the next frontend release that isn't a pre-release.`;
 
     // This release published the beta already, and runs again
     if (latest) {

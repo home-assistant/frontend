@@ -123,6 +123,51 @@ describe("nextVersion", () => {
         publishedVersions,
       })
     ).toBe("0.2.1");
+    // A new cycle doesn't go out as a patch version that only has a beta
+    expect(
+      nextVersion({
+        ...options,
+        version: "0.2.1",
+        publishedVersions: [...publishedVersions, "0.2.1-beta.0"],
+      })
+    ).toBe("0.3.0");
+  });
+
+  it("never puts breaking changes in a patch version", () => {
+    const sameCycle = { newCycle: false, breaking: true };
+
+    // Released, in the same cycle
+    expect(
+      nextVersion({
+        ...sameCycle,
+        version: "0.2.0",
+        publishedVersions: ["0.2.0"],
+      })
+    ).toBe("0.3.0");
+    // A patch version that only has a beta
+    expect(
+      nextVersion({
+        ...sameCycle,
+        version: "0.2.1",
+        publishedVersions: ["0.2.0", "0.2.1-beta.0"],
+      })
+    ).toBe("0.3.0");
+    // A minor version that only has a beta, from 1.0.0 on
+    expect(
+      nextVersion({
+        ...sameCycle,
+        version: "1.3.0",
+        publishedVersions: ["1.2.0", "1.3.0-beta.0"],
+      })
+    ).toBe("2.0.0");
+    // A major version that only has a beta has room for them
+    expect(
+      nextVersion({
+        ...sameCycle,
+        version: "2.0.0",
+        publishedVersions: ["1.3.0", "2.0.0-beta.0"],
+      })
+    ).toBe("2.0.0");
   });
 
   it("makes breaking changes a major version only from 1.0.0 on", () => {

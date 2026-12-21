@@ -4,41 +4,45 @@ Home Assistant Components (`hac-*`): framework-agnostic web components built
 with [Lit](https://lit.dev).
 
 > [!WARNING]
-> **This package is in beta. The API of every component can still change in
-> any release, without notice or a major version bump.** This covers
-> attributes, properties, events, slots, CSS parts and CSS custom properties.
-> Pin an exact version and read the [changelog](CHANGELOG.md) before you
-> update.
+> **The API isn't stable before version 1.0.0.** A new minor version, like
+> `0.3.0`, can change any component: its attributes, properties, events,
+> slots, CSS parts and CSS custom properties. These changes are listed under
+> Breaking changes in the [changelog](CHANGELOG.md). Patch versions, like
+> `0.2.1`, have no breaking changes.
 
 ## Installation
 
 ```bash
-npm install --save-exact @home-assistant/components
+npm install @home-assistant/components
 npm install lit
 ```
 
-`lit` is a peer dependency.
+`lit` is a peer dependency. npm saves a range like `^0.2.0`, which before
+1.0.0 only updates to patch versions: you move to a new minor version yourself,
+after reading its breaking changes.
 
 ## Releases
 
-The package is released with the Home Assistant frontend, when it has
-changes:
+The package is released with the Home Assistant frontend, when it has changes.
+The npm tag says which Home Assistant release a version comes with. The version
+number says how stable its API is.
 
-- The Home Assistant beta gets a beta of the next version, like
-  `0.2.0-beta.0`, under the npm tag `beta`. Fixes during the beta come out as
-  the next beta.
-- The stable Home Assistant release gets the stable version, like `0.2.0`,
-  under `latest`. Later fixes come out as patch versions, like `0.2.1`.
+- **`latest`:** versions like `0.2.0`, which come with a Home Assistant
+  release. Fixes after the release come out as patch versions, like `0.2.1`.
+- **`beta`:** versions like `0.3.0-beta.0`, which come with the Home Assistant
+  beta, so you can try the next version before it's released. Fixes during the
+  beta come out as the next beta, like `0.3.0-beta.1`. Install it with
+  `npm install @home-assistant/components@beta`.
 
-A new minor or major version always gets a beta first: a stable frontend
-release publishes a beta of it when it has none yet, and the stable version
-follows with the next one.
+A new minor or major version always comes with a beta first. If it has none
+yet when Home Assistant is released, that release publishes a beta of it, and
+the version itself comes with the next release.
 
 Each version has a
 [GitHub release](https://github.com/home-assistant/frontend/releases) and a
 section in the [changelog](CHANGELOG.md).
-[Storybook](https://home-assistant-components.netlify.app) shows the latest
-stable version. Each stable version also stays available at an address like
+[Storybook](https://home-assistant-components.netlify.app) shows the version
+under `latest`. Each of those versions also stays available at an address like
 `v0-2-0--home-assistant-components.netlify.app`, and the newest beta at
 `beta--home-assistant-components.netlify.app`.
 
@@ -231,9 +235,10 @@ The changelog decides the releases. When the frontend version is bumped,
 `script/version_bump.js` moves the changes under `## Unreleased` to the next
 version and sets that version in `package.json`:
 
-- a minor version for a new frontend release cycle, or a major version from
-  1.0.0 on when there are breaking changes
-- a patch version for a fix in the same cycle
+- a minor version for a new frontend release cycle, and a patch version for
+  changes in the same cycle
+- breaking changes never go in a patch version: they get a minor version before
+  1.0.0, and a major version from then on
 - the same version while it only has betas, so a fix during the beta goes into
   the next beta
 
@@ -243,6 +248,6 @@ released, as [Releases](#releases) describes.
 
 Pull requests and pushes that change the package or the release scripts run
 the release as a dry run: they bump the versions like the next release, then
-build, pack and check the package for a beta and a stable frontend release
+build, pack and check the package for a frontend beta and a frontend release
 without publishing. The summary of the Packages workflow run shows what each
 would publish.

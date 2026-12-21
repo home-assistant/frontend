@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       production:
-        description: Deploy to the main site, which shows the stable version on npm
+        description: Deploy to the main site, which shows the version under latest on npm
         type: boolean
         default: false
       alias:
