@@ -17,7 +17,7 @@ Pick one route for the change, then say which one and why.
 - **UX discussion:** a new option, control, view or interaction, or a new shared component. Propose it in [ux-design discussions](https://github.com/OpenHomeFoundation/ux-design/discussions) first, in the category [How we design](https://contributors.home-assistant.io/design/how-we-design/#ux-design-discussions) describes. A shared component goes in the Design system category, as `ha-frontend-ux-readiness` describes. Something that works as built but is confusing is a [usability issue](https://github.com/OpenHomeFoundation/ux-design/blob/main/.github/DISCUSSION_TEMPLATE/usability-issues.yml), which goes there too.
 - **Feature request:** an idea with no builder, or demand nobody has shown yet. Use [home-assistant discussions](https://github.com/orgs/home-assistant/discussions), not frontend issues ([Where we talk](https://contributors.home-assistant.io/start/where-we-talk/#feature-requests)). A brand-new dashboard card starts as a custom card ([Custom UI](https://contributors.home-assistant.io/frontend/custom-ui/#share-it)).
 - **Architecture discussion:** Core behaviour, a new entity type or data model, auth, or a backend schema. Open it in [architecture discussions](https://github.com/home-assistant/architecture/discussions) only if you will build it, and wait for the decision before opening a pull request ([Architecture decisions](https://contributors.home-assistant.io/architecture/decisions/#when-something-is-an-architecture-question)). Don't rebuild Core logic in the frontend.
-- **Wait for a redesign:** the area is being redesigned, such as navigation ([OpenHomeFoundation/ux-design#69](https://github.com/OpenHomeFoundation/ux-design/discussions/69)), notifications ([OpenHomeFoundation/ux-design#79](https://github.com/OpenHomeFoundation/ux-design/discussions/79)) or the tile card editor ([OpenHomeFoundation/roadmap#113](https://github.com/OpenHomeFoundation/roadmap/issues/113)). Follow that discussion instead of opening a competing pull request. Maintainers: see [Two Tracks](#two-tracks).
+- **Wait for a redesign:** the area is being redesigned, such as navigation ([OpenHomeFoundation/ux-design#69](https://github.com/OpenHomeFoundation/ux-design/discussions/69)), notifications ([OpenHomeFoundation/ux-design#79](https://github.com/OpenHomeFoundation/ux-design/discussions/79)) or card editors ([OpenHomeFoundation/roadmap#113](https://github.com/OpenHomeFoundation/roadmap/issues/113)). Follow that discussion instead of opening a competing pull request. Maintainers: see [Two Tracks](#two-tracks).
 
 A linked task or epic shows the work is wanted, not that the design is settled. `ha-frontend-ux-readiness` decides that.
 
@@ -25,14 +25,14 @@ A linked task or epic shows the work is wanted, not that the design is settled. 
 
 The template's wording is the rule. These examples from real pull requests only show it.
 
-| The change                                                                                                               | Route                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Match an existing filter value in a list, such as "No area" ([home-assistant/frontend#56026][pr-56026])                  | Pull request: the same pattern in a new place                                                                                                               |
-| Link to a filtered view with query parameters instead of building a new flow ([home-assistant/frontend#56788][pr-56788]) | Pull request: reuses an established pattern                                                                                                                 |
-| Reorder a card editor into tabs ([home-assistant/frontend#57138][pr-57138])                                              | UX discussion: it changes how an existing editor works                                                                                                      |
-| Extend a bulk action from one list to others ([home-assistant/frontend#55487][pr-55487])                                 | UX discussion: a new control in a new place                                                                                                                 |
-| Add a new measurement to area cards ([OpenHomeFoundation/ux-design#116][ux-116])                                         | UX discussion: a new option on a card                                                                                                                       |
-| Add a setting where a better default would do ([home-assistant/frontend#57137][pr-57137])                                | UX discussion first: design favours the everyday user ([Who we design for](https://contributors.home-assistant.io/design/how-we-design/#who-we-design-for)) |
+| The change                                                                                                      | Route                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add "No …" filter options that work like the existing "No area" ([home-assistant/frontend#56026][pr-56026])     | Pull request: the same pattern in a new place                                                                                                               |
+| Use the shared overflow menu of the other data tables ([home-assistant/frontend#56970][pr-56970])               | Pull request: reviewers asked for the pattern the other tables already use                                                                                  |
+| Add search to a card ([home-assistant/frontend#54968][pr-54968])                                                | UX discussion: a new control on a card                                                                                                                      |
+| Overlay a second kind of data on a chart ([home-assistant/frontend#56252][pr-56252])                            | UX discussion: how two kinds of data work together is a design question                                                                                     |
+| Add a new measurement to area cards ([OpenHomeFoundation/ux-design#116][ux-116])                                | UX discussion: a new option on a card                                                                                                                       |
+| Add an option for an edge case where existing controls already work ([home-assistant/frontend#57137][pr-57137]) | UX discussion first: design favours the everyday user ([Who we design for](https://contributors.home-assistant.io/design/how-we-design/#who-we-design-for)) |
 
 Take extra care with navigation, new entry points, new entity platforms and built-in dashboards. Each carries a learning cost for every user ([Design principles](https://contributors.home-assistant.io/design/principles/#sustainability)). When a change could be either, treat it as a new option and start the discussion.
 
@@ -69,7 +69,7 @@ Frontend maintainers decide what goes into the frontend ([Who decides](https://c
 
 - Their acceptance is what counts.
 - A "works now" improvement can merge while a redesign is months away. UX review can then come after merge, in beta or in production. **Needs UX** asks designers to look, and doesn't block merge ([ha-frontend-ux-readiness](../ha-frontend-ux-readiness/SKILL.md#early-exit)).
-- A draft pull request can show a prototype ("You may build the proposal so reviewers can see it" in `ha-frontend-ux-readiness`), and stacked pull requests are fine ([AGENTS.md](../../../AGENTS.md#project-skills)). The contributors pages' rule against dependent pull requests is for outside contributors.
+- A draft pull request can show a prototype ("You may build the proposal so reviewers can see it" in [ha-frontend-component-records](../ha-frontend-component-records/SKILL.md#building-or-changing-a-component)), and stacked pull requests are fine ([AGENTS.md](../../../AGENTS.md#project-skills)). The contributors pages' rule against dependent pull requests is for outside contributors.
 
 **Outside contributors:**
 
@@ -109,7 +109,7 @@ For non-members, [pull-request-standards](../../../.github/workflows/pull-reques
 
 ## AI Policy And The Checklist
 
-The [AI policy](../../../AI_POLICY.md) holds: a human reviews, understands and can explain every change. Never open a pull request, post a comment or answer a maintainer for the author ([AI policy](https://contributors.home-assistant.io/start/ai-policy/#issues-pull-requests-and-reviews)). Prepare the title and body, and hand them over.
+Read the [AI policy](../../../AI_POLICY.md) and its [contributors page](https://contributors.home-assistant.io/start/ai-policy/#issues-pull-requests-and-reviews). Your boundary: never open a pull request, post a comment or answer a maintainer for the author. Prepare the title and body, and hand them over.
 
 The template says to put an `x` in the boxes that apply. Tick a Checklist box only when you have evidence for it, and tell the author what the evidence was:
 
@@ -118,11 +118,27 @@ The template says to put an `x` in the boxes that apply. Tick a Checklist box on
 - **Documentation added or updated:** tick it when the docs pull request is linked under Additional information.
 - **Proposed in UX design discussions:** tick it when the discussion is linked and counts as agreed under [What Counts As Agreed](#what-counts-as-agreed). Otherwise leave it, and say why.
 
-Leave these for the author, and tell them to tick them before they ask for review ([what the templates ask](https://contributors.home-assistant.io/start/ai-policy/#what-the-pull-request-templates-ask)):
+Leave these for the author:
 
 - **I understand the code I am submitting and can explain how it works.**
 - **Any generated code has been carefully reviewed for correctness and compliance with project standards.**
-- **I have reviewed two other open pull requests**, and the [perfect PR recommendations](https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it) box, unless you went through that page point by point.
+- **I have followed the perfect PR recommendations**, unless you went through that page point by point.
+
+The template also asks the author to review two other open pull requests. That is a courtesy, not a requirement for merge, so leave it off the author's list.
+
+## Handing Over
+
+Finish with one short closing note of plain statements: no questions, and no reminders repeated from earlier. Begin it with "Here's the title and body. Before you open it, fill in what it asks of you:", then list the boxes only the author can tick, each with the page to read, so they read the real docs themselves:
+
+- **Understanding the code and reviewing generated code:** the [AI policy](https://contributors.home-assistant.io/start/ai-policy/#what-the-pull-request-templates-ask).
+- **The perfect PR recommendations:** [Start: pull requests](https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it).
+- **The rest of the template:** the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md).
+
+If this is the author's first pull request to home-assistant/frontend, add a short first-timer list to the same note. You can tell when `gh search prs --repo home-assistant/frontend --author @me --limit 1` returns nothing. The list:
+
+- Read the [AI policy](https://contributors.home-assistant.io/start/ai-policy/).
+- Sign the CLA: the bot asks for it on the pull request.
+- Read [Start: pull requests](https://contributors.home-assistant.io/start/pull-requests/).
 
 ## After You Open It
 
@@ -130,13 +146,13 @@ Follow [Pull requests and reviews](https://contributors.home-assistant.io/start/
 
 - Answer every Copilot comment: the author writes the replies.
 - When a maintainer requests changes, the bot makes the pull request a draft. Press **Ready for review** once it is updated ([draft-on-changes-requested rule](https://github.com/OpenHomeFoundation/bots/blob/main/src/github/rules/draft-on-changes-requested.ts)).
-- Don't ping maintainers. Review two other open pull requests while you wait.
+- Don't ping maintainers.
 - Watch the bot's dashboard on the pull request: CLA, merge conflicts, Belongs together and `wait for backend` ([frontend bot manifest](https://github.com/OpenHomeFoundation/bots/blob/main/src/github/manifests/home-assistant-frontend/index.ts)).
 - [stale.yaml](../../../.github/workflows/stale.yaml) sets the stale timer: 60 days, then 7 more before it closes. Only the `no-stale` label is exempt, so **Needs UX** and `wait for backend` don't stop it.
 
 [pr-56026]: https://github.com/home-assistant/frontend/pull/56026
-[pr-56788]: https://github.com/home-assistant/frontend/pull/56788
-[pr-57138]: https://github.com/home-assistant/frontend/pull/57138
-[pr-55487]: https://github.com/home-assistant/frontend/pull/55487
+[pr-56970]: https://github.com/home-assistant/frontend/pull/56970
+[pr-54968]: https://github.com/home-assistant/frontend/pull/54968
+[pr-56252]: https://github.com/home-assistant/frontend/pull/56252
 [pr-57137]: https://github.com/home-assistant/frontend/pull/57137
 [ux-116]: https://github.com/OpenHomeFoundation/ux-design/discussions/116

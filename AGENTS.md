@@ -60,10 +60,6 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 
 Keep skills current with the code they describe. When a change makes a skill wrong, or adds an area no skill covers yet, update or add the skill in the same pull request, or in one stacked on it. Change skills in a pull request of their own only for a large rework.
 
-## Pull Requests
-
-Load `ha-frontend-pull-requests` before starting a change that adds or changes something users see, and when you create or update a pull request. It says which checklist items you may tick: only those you have evidence for.
-
 ## AI policy
 
 This project follows the [Open Home Foundation AI Policy](AI_POLICY.md).
