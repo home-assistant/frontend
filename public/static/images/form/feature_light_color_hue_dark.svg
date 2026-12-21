@@ -1,0 +1,23 @@
+<svg width="94" height="28" viewBox="0 0 94 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="94" height="28" rx="8" fill="#1C1C1C"/>
+<rect x="0.5" y="0.5" width="93" height="27" rx="7.5" stroke="white" stroke-opacity="0.24"/>
+<rect x="8" y="8" width="78" height="12" rx="3" fill="url(#hue)"/>
+<rect x="44.5" y="8.75" width="5" height="10.5" rx="1.5" stroke="white" stroke-width="1.5"/>
+<defs>
+<linearGradient id="hue" x1="8" y1="0" x2="86" y2="0" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#258CF4" stop-opacity="0.72"/>
+<stop offset="0.08333" stop-color="#2525F4" stop-opacity="0.72"/>
+<stop offset="0.1667" stop-color="#8C25F4" stop-opacity="0.72"/>
+<stop offset="0.25" stop-color="#F425F4" stop-opacity="0.72"/>
+<stop offset="0.3333" stop-color="#F4258C" stop-opacity="0.72"/>
+<stop offset="0.4167" stop-color="#F42525" stop-opacity="0.72"/>
+<stop offset="0.5" stop-color="#F48C25" stop-opacity="0.72"/>
+<stop offset="0.5833" stop-color="#F4F425" stop-opacity="0.72"/>
+<stop offset="0.6667" stop-color="#8CF425" stop-opacity="0.72"/>
+<stop offset="0.75" stop-color="#25F425" stop-opacity="0.72"/>
+<stop offset="0.8333" stop-color="#25F48C" stop-opacity="0.72"/>
+<stop offset="0.9167" stop-color="#25F4F4" stop-opacity="0.72"/>
+<stop offset="1" stop-color="#258CF4" stop-opacity="0.72"/>
+</linearGradient>
+</defs>
+</svg>

@@ -1,0 +1,12 @@
+<svg width="94" height="28" viewBox="0 0 94 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="94" height="28" rx="8" fill="white"/>
+<rect x="0.5" y="0.5" width="93" height="27" rx="7.5" stroke="black" stroke-opacity="0.12"/>
+<rect x="8" y="8" width="78" height="12" rx="3" fill="url(#sat)"/>
+<rect x="64" y="8" width="3" height="12" rx="1.5" fill="white"/>
+<defs>
+<linearGradient id="sat" x1="8" y1="0" x2="86" y2="0" gradientUnits="userSpaceOnUse">
+<stop stop-color="black" stop-opacity="0.06"/>
+<stop offset="1" stop-color="#F48C25" stop-opacity="0.64"/>
+</linearGradient>
+</defs>
+</svg>
