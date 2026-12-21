@@ -408,7 +408,7 @@ function loadTsIndex(
           const pattern = [
             escapeRe(headText),
             ...node.templateSpans.map((span) => {
-              const vals = ts.isTemplateExpression(node)
+              const vals = ts.isTemplateSpan(span)
                 ? literalValues(span.expression)
                 : undefined;
 
