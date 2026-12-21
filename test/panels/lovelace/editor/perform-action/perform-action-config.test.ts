@@ -177,7 +177,28 @@ describe("perform action config", () => {
       isPerformActionConfig({
         action: "perform-action",
         perform_action: "light.turn_on",
-        target: { area_id: "kitchen", exclude: { entity_id: [null] } },
+        target: { area_id: "kitchen", exclude: null },
+      })
+    ).toBe(false);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        confirmation: { text: "Sure?" },
+      })
+    ).toBe(true);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        confirmation: null,
+      })
+    ).toBe(false);
+    expect(
+      isPerformActionConfig({
+        action: "perform-action",
+        perform_action: "light.turn_on",
+        brightness: 60,
       })
     ).toBe(false);
     expect(

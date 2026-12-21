@@ -1,4 +1,5 @@
 import type { HassServiceTarget } from "home-assistant-js-websocket";
+import { is } from "superstruct";
 import { hasTemplate } from "../../../../common/string/has-template";
 import { getAutomationActionType } from "../../../../data/action";
 import type { AutomationClipboard } from "../../../../data/automation";
@@ -6,6 +7,7 @@ import type { CallServiceActionConfig } from "../../../../data/lovelace/config/a
 import type { ServiceAction } from "../../../../data/script";
 import type { SingleHassServiceTarget } from "../../../../data/target";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
+import { actionConfigStructService } from "../structs/action-struct";
 
 /** Can be without a service, while none is picked yet. */
 export type PerformActionConfig = Omit<
@@ -61,42 +63,20 @@ const isMappingOrEmpty = (value: unknown): boolean =>
   value === null ||
   (typeof value === "object" && !Array.isArray(value));
 
-const isIdOrIds = (value: unknown): boolean =>
-  typeof value === "string" ||
-  (Array.isArray(value) && value.every((id) => typeof id === "string"));
-
-// An emptied ID reads as `null`, which the target chips can't count
-const isTargetOrEmpty = (value: unknown): boolean => {
-  if (value === undefined || value === null) {
-    return true;
-  }
-  if (!isMappingOrEmpty(value)) {
-    return false;
-  }
-  const { exclude, ...ids } = value as Record<string, unknown>;
-  return (
-    Object.values(ids).every(isIdOrIds) &&
-    isMappingOrEmpty(exclude) &&
-    Object.values(exclude ?? {}).every(isIdOrIds)
-  );
-};
-
+/**
+ * Accepts what the card editors accept, so applying it can't push them into
+ * YAML mode. An empty `data` is left out when applied, so it may be `null`.
+ */
 export const isPerformActionConfig = (
   value: unknown
 ): value is PerformActionConfig => {
   if (!value || typeof value !== "object") {
     return false;
   }
-  const config = value as Record<string, unknown>;
+  const { data, service_data, ...rest } = value as Record<string, unknown>;
   return (
-    (config.action === "perform-action" || config.action === "call-service") &&
-    (["perform_action", "service"] as const).every(
-      (key) => config[key] === undefined || typeof config[key] === "string"
-    ) &&
-    (["data", "service_data"] as const).every((key) =>
-      isMappingOrEmpty(config[key])
-    ) &&
-    isTargetOrEmpty(config.target)
+    is(rest, actionConfigStructService) &&
+    [data, service_data].every(isMappingOrEmpty)
   );
 };
 
