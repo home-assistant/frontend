@@ -1,7 +1,7 @@
 import type {
-  HassEntity,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { createDurationData } from "../common/datetime/create_duration_data";
 import durationToSeconds, {
@@ -11,11 +11,11 @@ import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { formatNumericDuration } from "../common/datetime/format_duration";
 import type { FormatEntityStateFunc } from "../common/translations/entity-state";
 import type { HaDurationData } from "../components/ha-duration-input";
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistantApi } from "../types";
 import type { FrontendLocaleData } from "./translation";
 
-export type TimerEntity = HassEntityBase & {
-  attributes: HassEntityAttributeBase & {
+export type TimerEntity = HassEntityStateBase & {
+  attributes: HassEntityStateAttributeBase & {
     duration: string;
     remaining: string;
     restore: boolean;
@@ -45,8 +45,8 @@ export interface TimerMutableParams {
   restore: boolean;
 }
 
-export const fetchTimer = (hass: HomeAssistant) =>
-  hass.callWS<Timer[]>({ type: "timer/list" });
+export const fetchTimer = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<Timer[]>({ type: "timer/list" });
 
 export const createTimer = (
   callWS: HomeAssistantApi["callWS"],
@@ -58,18 +58,18 @@ export const createTimer = (
   });
 
 export const updateTimer = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<TimerMutableParams>
 ) =>
-  hass.callWS<Timer>({
+  callWS<Timer>({
     type: "timer/update",
     timer_id: id,
     ...updates,
   });
 
-export const deleteTimer = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteTimer = (callWS: HomeAssistantApi["callWS"], id: string) =>
+  callWS({
     type: "timer/delete",
     timer_id: id,
   });
@@ -78,8 +78,8 @@ export const deleteTimer = (hass: HomeAssistant, id: string) =>
 // timer.finish was called. Cancel also ends in "idle" but sets
 // last_transition to "cancelled", so it does not match.
 export const timerJustFinished = (
-  oldStateObj: HassEntity | undefined,
-  stateObj: HassEntity
+  oldStateObj: HassEntityState | undefined,
+  stateObj: HassEntityState
 ): boolean =>
   oldStateObj !== undefined &&
   oldStateObj.state !== "idle" &&
@@ -87,7 +87,7 @@ export const timerJustFinished = (
   stateObj.attributes.last_transition === "finished";
 
 export const timerTimeRemaining = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): undefined | number => {
   if (!stateObj.attributes.remaining) {
     return undefined;
@@ -105,7 +105,7 @@ export const timerTimeRemaining = (
 
 export const computeDisplayTimer = (
   formatEntityState: FormatEntityStateFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   timeRemaining?: number
 ): string | null => {
   if (!stateObj) {
@@ -151,7 +151,7 @@ export const durationDataToTimerString = (data: HaDurationData): string => {
 // of the live countdown. The field is meant to be edited, not to mirror the
 // remaining time.
 export const timerDurationData = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): HaDurationData | undefined =>
   createDurationData(stateObj.attributes.duration);
 

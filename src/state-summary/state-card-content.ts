@@ -1,5 +1,8 @@
 import { LitElement, nothing } from "lit";
-import type { HassEntity, HassServices } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassServices,
+} from "home-assistant-js-websocket";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
 import { consumeEntityStates } from "../common/decorators/consume-context-entry";
@@ -34,7 +37,7 @@ import "./state-card-water_heater";
 
 @customElement("state-card-content")
 class StateCardContent extends LitElement {
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
@@ -46,7 +49,7 @@ class StateCardContent extends LitElement {
   @consumeEntityStates({
     entityIdPath: ["stateObj", "attributes", "entity_id"],
   })
-  private _memberStates?: Record<string, HassEntity>;
+  private _memberStates?: Record<string, HassEntityState>;
 
   protected render() {
     let stateCard: string;

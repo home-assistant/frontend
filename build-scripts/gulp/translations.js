@@ -240,9 +240,8 @@ const createTranslations = async () => {
   // translation as a failsafe for untranslated strings, and merges all parent
   // tags into one file for each specific subtag
   //
-  // TODO: This is a naive interpretation of BCP47 that should be improved.
-  //       Will be OK for now as long as we don't have anything more complicated
-  // than a base translation + region.
+  // Fallback follows the tag's prefixes, not its script, so a script subtag
+  // can fall back to a base language written in another script.
   const masterStream = gulp
     .src(`${workDir}/en.json`)
     .pipe(new PassThrough({ objectMode: true }));

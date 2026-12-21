@@ -18,7 +18,8 @@ const scrollParent = (element: Element): HTMLElement | undefined => {
 };
 
 /**
- * Does what CSS scroll anchoring does in Chrome and Firefox but not in Safari.
+ * Does what CSS scroll anchoring does in Chrome and Firefox but not in Safari
+ * before 27. Remove once the Safari floor in both [modern] and [legacy] is 27.
  * Point the ref at the element that grows, not at the scroller. Turns native
  * anchoring off on that scroller, so growth elsewhere in it is no longer
  * compensated either.

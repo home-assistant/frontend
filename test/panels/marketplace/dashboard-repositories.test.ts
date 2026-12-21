@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
 import type { DataTableRowData } from "../../../src/components/data-table/ha-data-table";
 import type { RepositoryBase } from "../../../src/data/marketplace/repository";
@@ -10,6 +13,7 @@ import {
   browseUrl,
   filterRepositories,
   filtersOfTab,
+  paneFilterOfTab,
   marketplaceUpdateEntityIds,
   skippedUpdateRepositories,
   statusesOfTab,
@@ -153,6 +157,41 @@ describe("filterRepositories", () => {
     );
   });
 
+  it.each([
+    [{ connectivity: ["zigbee"] }, ["Bulb", "Hub"]],
+    [{ connectivity: ["cloud", "zigbee"] }, ["Bulb", "Hub", "Weather"]],
+    [{ connectivity: ["matter"] }, []],
+    [{ connectivity: [] }, ["Bulb", "Hub", "Plain", "Weather"]],
+  ])("keeps the connectivity that matches %j", (activeFilters, expected) => {
+    expect(
+      names(
+        filterRepositories(
+          [
+            repository("Plain"),
+            repository("Bulb", { connectivity: ["zigbee"] }),
+            repository("Hub", { connectivity: ["cloud", "zigbee"] }),
+            repository("Weather", { connectivity: ["cloud"] }),
+          ],
+          localize,
+          activeFilters
+        )
+      )
+    ).toEqual(expected);
+  });
+
+  it("adds the names of the connectivity, without unknown ones", () => {
+    const connectivityNames = {
+      "component.homeassistant.integration_connectivity.cloud.name": "Cloud",
+      "component.homeassistant.integration_connectivity.zigbee.name": "Zigbee",
+    };
+    const [row] = filterRepositories(
+      [repository("Hub", { connectivity: ["zigbee", "unknown", "cloud"] })],
+      ((key: string) => connectivityNames[key] ?? "") as unknown as LocalizeFunc
+    );
+
+    expect(row.translated_connectivity).toBe("Zigbee, Cloud");
+  });
+
   it("puts installed first, then new, then the most starred, then by name", () => {
     const sorted = filterRepositories(
       [
@@ -241,6 +280,7 @@ describe("browseUrl", () => {
           type: ["theme"],
           source: ["custom"],
           integration_category: ["energy.solar_batteries"],
+          connectivity: ["zigbee"],
         },
       }),
       "http://localhost"
@@ -256,6 +296,7 @@ describe("browseUrl", () => {
         type: ["theme"],
         source: ["custom"],
         integration_category: ["energy.solar_batteries"],
+        connectivity: ["zigbee"],
       },
     });
   });
@@ -284,11 +325,11 @@ describe("browseLinkFromUrl", () => {
     });
   });
 
-  it("filters on no integration category for an empty one", () => {
-    expect(
-      browseLinkFromUrl("?integration_category=")?.filters
-        .integration_category ?? []
-    ).toEqual([]);
+  it("reads a link that only filters on a connectivity", () => {
+    expect(browseLinkFromUrl("?connectivity=zigbee")).toEqual({
+      search: "",
+      filters: { connectivity: ["zigbee"] },
+    });
   });
 
   it("keeps what was picked for a link that says nothing about browsing", () => {
@@ -299,11 +340,43 @@ describe("browseLinkFromUrl", () => {
 });
 
 describe("filtersOfTab", () => {
-  it("keeps the integration category on every tab", () => {
+  it("leaves out an integration category nothing on the tab is in", () => {
+    const filters = { integration_category: ["energy", "energy.solar"] };
+
     expect(
-      filtersOfTab({ integration_category: ["energy"] }, "installed")
-        .integration_category
+      filtersOfTab(filters, "installed", ["energy"]).integration_category
     ).toEqual(["energy"]);
+    expect(filtersOfTab(filters, "installed", []).integration_category).toEqual(
+      []
+    );
+    // Without the ones the tab lists, as before the repositories load
+    expect(filtersOfTab(filters, "installed").integration_category).toEqual(
+      filters.integration_category
+    );
+  });
+
+  it("leaves out a connectivity nothing on the tab has", () => {
+    const filters = { connectivity: ["cloud", "zigbee"] };
+
+    expect(
+      filtersOfTab(filters, "installed", undefined, ["zigbee"]).connectivity
+    ).toEqual(["zigbee"]);
+    // Without the ones the tab lists, as before the repositories load
+    expect(filtersOfTab(filters, "installed").connectivity).toEqual(
+      filters.connectivity
+    );
+  });
+
+  it("keeps an integration category picked on browse when the installed pane changes", () => {
+    const picked = ["energy.solar", "climate"];
+
+    expect(
+      paneFilterOfTab(picked, ["climate", "lighting"], ["lighting"])
+    ).toEqual(["energy.solar", "lighting"]);
+    // The pane's clear button sends no value
+    expect(paneFilterOfTab(picked, ["climate"], undefined)).toEqual([
+      "energy.solar",
+    ]);
   });
 
   it("only offers statuses something installed can have on the installed tab", () => {
@@ -380,7 +453,7 @@ describe("skippedUpdateRepositories", () => {
     entityId: string,
     latest: string,
     skipped: string | null
-  ): HassEntity =>
+  ): HassEntityState =>
     mockStateObj({
       entity_id: entityId,
       state: "off",
@@ -388,7 +461,7 @@ describe("skippedUpdateRepositories", () => {
     });
 
   it("finds the repositories of Marketplace update entities whose latest version is skipped", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       "update.mushroom": update("update.mushroom", "v5.0.0", "v5.0.0"),
       // A newer release than the one skipped is an update again
       "update.older": update("update.older", "v2.0.0", "v1.0.0"),

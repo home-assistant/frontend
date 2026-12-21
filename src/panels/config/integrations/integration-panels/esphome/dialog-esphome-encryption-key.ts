@@ -1,21 +1,22 @@
 import { mdiContentCopy } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-dialog";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 import type { ESPHomeEncryptionKeyDialogParams } from "./show-dialog-esphome-encryption-key";
 
 @customElement("dialog-esphome-encryption-key")
 class DialogESPHomeEncryptionKey extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: ESPHomeEncryptionKeyDialogParams;
 
@@ -39,13 +40,13 @@ class DialogESPHomeEncryptionKey extends LitElement {
       <ha-dialog
         open
         @closed=${this.closeDialog}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.devices.esphome.encryption_key_title"
         )}
       >
         <div class="content">
           <p>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.devices.esphome.encryption_key_description"
             )}
           </p>
@@ -55,14 +56,14 @@ class DialogESPHomeEncryptionKey extends LitElement {
             </div>
             <ha-icon-button
               @click=${this._copyToClipboard}
-              .label=${this.hass.localize("ui.common.copy")}
+              .label=${this._localize("ui.common.copy")}
               .path=${mdiContentCopy}
             ></ha-icon-button>
           </div>
         </div>
         <ha-dialog-footer slot="footer">
           <ha-button slot="primaryAction" data-dialog="close">
-            ${this.hass.localize("ui.common.close")}
+            ${this._localize("ui.common.close")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -76,7 +77,7 @@ class DialogESPHomeEncryptionKey extends LitElement {
 
     await copyToClipboard(this._params.encryption_key);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 

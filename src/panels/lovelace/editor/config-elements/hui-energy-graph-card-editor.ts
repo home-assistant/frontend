@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   assert,
@@ -11,10 +11,11 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type {
   EnergyCardBaseConfig,
   EnergyCardConfig,
@@ -22,6 +23,7 @@ import type {
   PowerSourcesGraphCardConfig,
 } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import {
   collectionKeyFromFormData,
@@ -74,6 +76,7 @@ const SCHEMA: HaFormSchema[] = [
         "energy-usage-graph",
         "energy-solar-graph",
         "energy-gas-graph",
+        "energy-heat-graph",
         "energy-water-graph",
         "power-sources-graph",
       ],
@@ -92,6 +95,7 @@ const cardConfigStruct = assign(
       literal("energy-compare"),
       literal("energy-distribution"),
       literal("energy-gas-graph"),
+      literal("energy-heat-graph"),
       literal("energy-grid-balance"),
       literal("energy-grid-neutrality-gauge"),
       literal("energy-self-sufficiency-gauge"),
@@ -115,7 +119,7 @@ export class HuiEnergyGraphCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?:
     | EnergyCardBaseConfig
@@ -135,18 +139,20 @@ export class HuiEnergyGraphCardEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const data = collectionKeyToFormData(this._config);
 
+    const translations = this._translations(this._localize, this._config.type);
+
     return html` <ha-form
-      .hass=${this.hass}
       .data=${data}
       .schema=${this._schema(this._config.type)}
-      .computeLabel=${this._computeLabelCallback}
-      .computeHelper=${this._computeHelperCallback}
+      .computeLabel=${translations.computeLabel}
+      .computeHelper=${translations.computeHelper}
+      .localizeValue=${translations.localizeValue}
       @value-changed=${this._valueChanged}
     ></ha-form>`;
   }
@@ -162,39 +168,15 @@ export class HuiEnergyGraphCardEditor
     )
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc, type: string) =>
+    editorTranslations(localize, `ui.panel.lovelace.editor.card.${type}`)
+  );
+
   private _valueChanged(ev: CustomEvent): void {
     fireEvent(this, "config-changed", {
       config: collectionKeyFromFormData(ev.detail.value),
     });
   }
-
-  private _computeHelperCallback = (schema) => {
-    switch (schema.name) {
-      case "collection_key":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.collection_key_description`
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (schema) => {
-    switch (schema.name) {
-      case "link_dashboard":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.energy-distribution.${schema.name}`
-        );
-      case "show_legend":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.power-sources-graph.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 }
 
 declare global {

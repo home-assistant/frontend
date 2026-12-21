@@ -1,14 +1,16 @@
+/// <reference types="leaflet.markercluster" />
 import type {
   CircleMarker,
   Control,
   DivIcon,
   Map,
+  MarkerCluster,
   MarkerClusterGroup,
+  MarkerClusterGroupOptions,
   Polyline,
 } from "leaflet";
-import type { LeafletModuleType } from "../../dom/setup-leaflet-map";
-import type { MapBaseLayer } from "../base-layer";
-import { createBaseLayer, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from "../base-layer";
+import type { LeafletModuleType } from "../base-layer";
+import { createRasterLayer, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from "../base-layer";
 import { DecoratedMarker } from "../decorated_marker";
 import { isTouch } from "../../../util/is_touch";
 import type {
@@ -26,7 +28,6 @@ import type {
   MapPathHandle,
   MapView,
 } from "../map-engine";
-import type { ResolvedMapStyle } from "../map-styles";
 import { setMarkerAccessibility } from "../marker-accessibility";
 
 /** A leaflet marker that knows the engine handle it was created for */
@@ -36,7 +37,17 @@ interface HandledMarker extends DecoratedMarker {
 
 interface LeafletMarkerHandle extends MapMarkerHandle {
   marker: HandledMarker;
+  title?: string;
 }
+
+// v2 option the 1.x types don't know yet
+interface ClusterGroupOptions extends MarkerClusterGroupOptions {
+  clusterLabel?(cluster: MarkerCluster): string;
+}
+
+// Stands in for getAnimations on browsers without it (Chrome before 84),
+// which markercluster calls whenever the map zooms
+const noAnimations = (): Animation[] => [];
 
 /** The Leaflet engine: raster viewing fallback without WebGL2, no editing */
 export class LeafletMapEngine implements MapEngine {
@@ -45,13 +56,15 @@ export class LeafletMapEngine implements MapEngine {
 
   public Leaflet?: LeafletModuleType;
 
-  private _baseLayer?: MapBaseLayer;
-
   private _clusterable: HandledMarker[] = [];
+
+  private _MarkerClusterGroup?: typeof MarkerClusterGroup;
 
   private _cluster?: MarkerClusterGroup;
 
   private _clusterOptions: MapClusterOptions | null = null;
+
+  private _animateClusters = true;
 
   private _scaleControl?: Control.Scale;
 
@@ -66,32 +79,29 @@ export class LeafletMapEngine implements MapEngine {
     // eslint-disable-next-line
     const Leaflet = (await import("leaflet")).default as LeafletModuleType;
     Leaflet.Icon.Default.imagePath = "/static/images/leaflet/images/";
-    await import("leaflet.markercluster");
+    // The package's own types are for Leaflet 2; on our Leaflet 1.9,
+    // @types/leaflet.markercluster describes it
+    this._MarkerClusterGroup = (await import("leaflet.markercluster"))
+      .MarkerClusterGroup as unknown as typeof MarkerClusterGroup;
+    // Without a native getAnimations, markercluster can't cancel the
+    // animations a zoom interrupts, so clusters don't animate there
+    this._animateClusters =
+      "getAnimations" in Element.prototype &&
+      Element.prototype.getAnimations !== noAnimations;
+    Element.prototype.getAnimations ??= noAnimations;
 
     const map = Leaflet.map(container, {
       minZoom: MAP_MIN_ZOOM,
       maxZoom: MAP_MAX_ZOOM,
     });
     map.attributionControl.setPrefix("");
-    for (const href of [
-      "/static/images/leaflet/leaflet.css",
-      "/static/images/leaflet/MarkerCluster.css",
-    ]) {
-      const style = document.createElement("link");
-      style.setAttribute("href", href);
-      style.setAttribute("rel", "stylesheet");
-      root.appendChild(style);
-    }
+    const style = document.createElement("link");
+    style.setAttribute("href", "/static/images/leaflet/leaflet.css");
+    style.setAttribute("rel", "stylesheet");
+    root.appendChild(style);
     map.setView(options.center, options.zoom);
 
-    // The base layer adds itself; a vector layer may still fall back to raster
-    this._baseLayer = await createBaseLayer(
-      Leaflet,
-      map,
-      options.mapStyle,
-      options.token,
-      options.rasterOnly ?? false
-    );
+    createRasterLayer(Leaflet, map, options.token);
     this.leafletMap = map;
     this.Leaflet = Leaflet;
     map.zoomControl?.setPosition(options.zoomControlPosition);
@@ -117,7 +127,6 @@ export class LeafletMapEngine implements MapEngine {
     this.leafletMap?.remove();
     this.leafletMap = undefined;
     this.Leaflet = undefined;
-    this._baseLayer = undefined;
     this._cluster = undefined;
     this._clusterable = [];
     this._scaleControl = undefined;
@@ -144,8 +153,8 @@ export class LeafletMapEngine implements MapEngine {
     return false;
   }
 
-  public setMapStyle(style: ResolvedMapStyle): void {
-    this._baseLayer?.setMapStyle(style);
+  public setMapStyle(): void {
+    // Raster has no styles; ha-map inverts it for dark mode
   }
 
   public setZoomControlPosition(position: MapControlPosition): void {
@@ -257,6 +266,7 @@ export class LeafletMapEngine implements MapEngine {
     const handle: LeafletMarkerHandle = {
       marker,
       location,
+      title: options.title,
       clusterData: options.clusterData,
       remove: () => {
         this._cluster?.removeLayer(marker);
@@ -345,18 +355,27 @@ export class LeafletMapEngine implements MapEngine {
       this._cluster = undefined;
     }
     this._clusterOptions = options;
-    if (!this.leafletMap || !this.Leaflet) {
+
+    if (!this.leafletMap || !this.Leaflet || !this._MarkerClusterGroup) {
       return;
     }
     if (!options) {
       this._clusterable.forEach((marker) => marker.addTo(this.leafletMap!));
       return;
     }
+
     // markercluster groups by proximity only; groupKey is not supported here
-    this._cluster = this.Leaflet.markerClusterGroup({
+    const clusterOptions: ClusterGroupOptions = {
       showCoverageOnHover: false,
       removeOutsideVisibleBounds: false,
+      animate: this._animateClusters,
       maxClusterRadius: options.radius,
+      // The members' names, as the MapLibre engine labels its clusters
+      clusterLabel: (cluster) =>
+        (cluster.getAllChildMarkers() as HandledMarker[])
+          .map((marker) => marker.engineHandle?.title)
+          .filter(Boolean)
+          .join(", "),
       iconCreateFunction: (cluster) => {
         const build = () => {
           const members = (cluster.getAllChildMarkers() as HandledMarker[]).map(
@@ -397,7 +416,9 @@ export class LeafletMapEngine implements MapEngine {
           createShadow: () => null,
         } as unknown as DivIcon;
       },
-    });
+    };
+
+    this._cluster = new this._MarkerClusterGroup(clusterOptions);
     this._cluster.addLayers(this._clusterable);
     this.leafletMap!.addLayer(this._cluster!);
   }

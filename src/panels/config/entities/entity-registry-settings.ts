@@ -1,8 +1,10 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
+import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDeviceName } from "../../../common/entity/compute_device_name";
 import { computeEntityEntryName } from "../../../common/entity/compute_entity_name_display";
@@ -14,6 +16,11 @@ import {
   deleteConfigEntry,
   getConfigEntry,
 } from "../../../data/config_entries";
+import {
+  apiContext,
+  internationalizationContext,
+  registriesContext,
+} from "../../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -29,19 +36,30 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { showDeviceRegistryDetailDialog } from "../devices/device-registry-detail/show-dialog-device-registry-detail";
 import "./entity-registry-settings-editor";
 import type { EntityRegistrySettingsEditor } from "./entity-registry-settings-editor";
 import { getDeleteConfirmationText } from "./get-delete-confirmation-text";
 
 @customElement("entity-registry-settings")
-export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+export class EntityRegistrySettings extends LitElement {
   @property({ type: Object }) public entry!: ExtEntityRegistryEntry;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: registriesContext, subscribe: true })
+  private _registries!: ContextType<typeof registriesContext>;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["entry", "entity_id"] })
+  private _stateObj?: HassEntityState;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
@@ -70,10 +88,10 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
     }
     try {
       const configEntry = (
-        await getConfigEntry(this.hass.callWS, this.entry.config_entry_id)
+        await getConfigEntry(this._api.callWS, this.entry.config_entry_id)
       ).config_entry;
       const manifest = await fetchIntegrationManifest(
-        this.hass,
+        this._api,
         configEntry.domain
       );
       if (manifest.integration_type === "helper") {
@@ -84,11 +102,10 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
   }
 
   protected render() {
-    const stateObj: HassEntity | undefined =
-      this.hass.states[this.entry.entity_id];
+    const stateObj = this._stateObj;
 
     const device = this.entry.device_id
-      ? this.hass.devices[this.entry.device_id]
+      ? this._registries.devices?.[this.entry.device_id]
       : undefined;
 
     return html`
@@ -98,7 +115,7 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
               <ha-alert alert-type="warning">
                 ${
                   device?.disabled_by
-                    ? html`${this.hass!.localize(
+                    ? html`${this._i18n.localize(
                           "ui.dialogs.entity_registry.editor.device_disabled"
                         )}<ha-button
                           size="s"
@@ -106,12 +123,12 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
                           @click=${this._openDeviceSettings}
                           slot="action"
                         >
-                          ${this.hass!.localize(
+                          ${this._i18n.localize(
                             "ui.dialogs.entity_registry.editor.open_device_settings"
                           )}
                         </ha-button>`
                     : this.entry.disabled_by
-                      ? html`${this.hass!.localize(
+                      ? html`${this._i18n.localize(
                           "ui.dialogs.entity_registry.editor.entity_disabled"
                         )}${
                           ["user", "integration"].includes(
@@ -123,13 +140,13 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
                                 slot="action"
                                 @click=${this._enableEntry}
                               >
-                                ${this.hass!.localize(
+                                ${this._i18n.localize(
                                   "ui.dialogs.entity_registry.editor.enable_entity"
                                 )}</ha-button
                               >`
                             : ""
                         }`
-                      : this.hass!.localize(
+                      : this._i18n.localize(
                           "ui.dialogs.entity_registry.editor.unavailable"
                         )
                 }
@@ -144,7 +161,6 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
       }
       <div class="form container">
         <entity-registry-settings-editor
-          .hass=${this.hass}
           .entry=${this.entry}
           .helperConfigEntry=${this._helperConfigEntry}
           .disabled=${!!this._submitting}
@@ -160,26 +176,26 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
             (!this._helperConfigEntry && !stateObj?.attributes.restored)
           }
         >
-          ${this.hass.localize("ui.dialogs.entity_registry.editor.delete")}
+          ${this._i18n.localize("ui.dialogs.entity_registry.editor.delete")}
         </ha-button>
         <ha-button
           @click=${this._updateEntry}
           .disabled=${!this._dirtyState?.isDirty || !!this._submitting}
           .loading=${!!this._submitting}
         >
-          ${this.hass.localize("ui.dialogs.entity_registry.editor.update")}
+          ${this._i18n.localize("ui.dialogs.entity_registry.editor.update")}
         </ha-button>
       </div>
     `;
   }
 
   private _openDeviceSettings() {
-    const device = this.hass.devices[this.entry.device_id!];
+    const device = this._registries.devices[this.entry.device_id!];
 
     showDeviceRegistryDetailDialog(this, {
       device: device,
       updateEntry: async (updates) => {
-        await updateDeviceRegistryEntry(this.hass.callWS, device.id, updates);
+        await updateDeviceRegistryEntry(this._api.callWS, device.id, updates);
       },
     });
   }
@@ -189,21 +205,21 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
     this._submitting = true;
     try {
       const result = await updateEntityRegistryEntry(
-        this.hass!.callWS,
+        this._api.callWS,
         this.entry.entity_id,
         { disabled_by: null }
       );
       fireEvent(this, "entity-entry-updated", result.entity_entry);
       if (result.require_restart) {
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._i18n.localize(
             "ui.dialogs.entity_registry.editor.enabled_restart_confirm"
           ),
         });
       }
       if (result.reload_delay) {
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._i18n.localize(
             "ui.dialogs.entity_registry.editor.enabled_delay_confirm",
             { delay: result.reload_delay }
           ),
@@ -240,10 +256,10 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
     if (!name) {
       const { device } = getEntityEntryContext(
         this.entry,
-        this.hass.entities,
-        this.hass.devices,
-        this.hass.areas,
-        this.hass.floors
+        this._registries.entities,
+        this._registries.devices,
+        this._registries.areas,
+        this._registries.floors
       );
       if (device) {
         name = computeDeviceName(device);
@@ -251,19 +267,21 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
     }
 
     const confirmationText = await getDeleteConfirmationText(
-      this.hass,
+      this._api,
+      this._i18n.localize,
+      this._i18n.locale,
       this.entry,
       name
     );
 
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.dialogs.entity_registry.editor.confirm_delete_title"
         ),
         text: confirmationText,
-        confirmText: this.hass.localize("ui.common.delete"),
-        dismissText: this.hass.localize("ui.common.cancel"),
+        confirmText: this._i18n.localize("ui.common.delete"),
+        dismissText: this._i18n.localize("ui.common.cancel"),
         destructive: true,
       }))
     ) {
@@ -274,9 +292,9 @@ export class EntityRegistrySettings extends SubscribeMixin(LitElement) {
 
     try {
       if (this._helperConfigEntry) {
-        await deleteConfigEntry(this.hass, this._helperConfigEntry.entry_id);
+        await deleteConfigEntry(this._api, this._helperConfigEntry.entry_id);
       } else {
-        await removeEntityRegistryEntry(this.hass!, this.entry.entity_id);
+        await removeEntityRegistryEntry(this._api.callWS, this.entry.entity_id);
       }
       fireEvent(this, "close-dialog");
     } finally {

@@ -1,15 +1,19 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog";
 import "../../../components/ha-dialog-footer";
+import { apiContext } from "../../../data/context";
 import { updateEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import "./ha-category-picker";
 import type { AssignCategoryDialogParams } from "./show-dialog-assign-category";
 
@@ -21,7 +25,10 @@ interface AssignCategoryFormState {
 class DialogAssignCategory extends DirtyStateProviderMixin<AssignCategoryFormState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _scope?: string;
 
@@ -68,8 +75,8 @@ class DialogAssignCategory extends DirtyStateProviderMixin<AssignCategoryFormSta
         .open=${this._open}
         header-title=${
           entry
-            ? this.hass.localize("ui.panel.config.category.assign.edit")
-            : this.hass.localize("ui.panel.config.category.assign.assign")
+            ? this._localize("ui.panel.config.category.assign.edit")
+            : this._localize("ui.panel.config.category.assign.assign")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
@@ -82,9 +89,7 @@ class DialogAssignCategory extends DirtyStateProviderMixin<AssignCategoryFormSta
         <div class="form">
           <ha-category-picker
             .scope=${this._scope}
-            .label=${this.hass.localize(
-              "ui.components.category-picker.category"
-            )}
+            .label=${this._localize("ui.components.category-picker.category")}
             .value=${this._category}
             @value-changed=${this._categoryChanged}
             autofocus
@@ -96,14 +101,14 @@ class DialogAssignCategory extends DirtyStateProviderMixin<AssignCategoryFormSta
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._updateEntry}
             .disabled=${!!this._submitting || !this.isDirtyState}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -123,7 +128,7 @@ class DialogAssignCategory extends DirtyStateProviderMixin<AssignCategoryFormSta
     this._error = undefined;
     try {
       await updateEntityRegistryEntry(
-        this.hass.callWS,
+        this._api.callWS,
         this._params!.entityReg.entity_id,
         {
           categories: { [this._scope!]: this._category || null },
@@ -134,7 +139,7 @@ class DialogAssignCategory extends DirtyStateProviderMixin<AssignCategoryFormSta
     } catch (err: any) {
       this._error =
         err.message ||
-        this.hass.localize("ui.panel.config.category.assign.unknown_error");
+        this._localize("ui.panel.config.category.assign.unknown_error");
     } finally {
       this._submitting = false;
     }

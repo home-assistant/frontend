@@ -1,15 +1,16 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-dialog-footer";
 import "../../components/ha-dialog";
-import type { HomeAssistant } from "../../types";
 import type { UpdateBackupDialogParams } from "./show-update-backup-dialog";
 
 @customElement("dialog-update-backup")
 class DialogBox extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: UpdateBackupDialogParams;
 
@@ -30,21 +31,21 @@ class DialogBox extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize("ui.dialogs.update_backup.title")}
+        header-title=${this._localize("ui.dialogs.update_backup.title")}
         width="small"
         @closed=${this._dialogClosed}
       >
-        <p>${this.hass.localize("ui.dialogs.update_backup.text")}</p>
+        <p>${this._localize("ui.dialogs.update_backup.text")}</p>
         <ha-dialog-footer slot="footer">
           <ha-button
             slot="secondaryAction"
             appearance="plain"
             @click=${this._no}
           >
-            ${this.hass!.localize("ui.common.no")}
+            ${this._localize("ui.common.no")}
           </ha-button>
           <ha-button slot="primaryAction" @click=${this._yes}>
-            ${this.hass.localize("ui.dialogs.update_backup.create")}
+            ${this._localize("ui.dialogs.update_backup.create")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

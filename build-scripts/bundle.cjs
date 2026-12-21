@@ -96,7 +96,7 @@ module.exports.htmlMinifierOptions = {
 module.exports.terserOptions = ({ latestBuild, isTestBuild }) => ({
   // Highest syntax the minifier may emit; it never downlevels. Every browser
   // in [modern] is well past ES2020 (universal since spring 2020); the
-  // [legacy] floors (Chrome 67 / Safari 15) top out at ES2019: optional
+  // [legacy] floors (Chrome 67 / Safari 15.4) top out at ES2019: optional
   // catch binding is in, `?.` and `??` (Chrome 80) are not.
   ecma: latestBuild ? 2020 : 2019,
   module: latestBuild,
@@ -195,12 +195,13 @@ module.exports.babelOptions = ({ latestBuild, isTestBuild, sw, worker }) => ({
       ],
     },
     {
-      // It only constructs `Uint8Array`s, but any reference to one pulls in
-      // every typed array polyfill, and this lands in the `core` entrypoint.
+      // It only uses basic `Uint8Array`, `Set` and `WeakMap` methods, but any
+      // reference to one pulls in every polyfill for its type, and this lands
+      // in the `core` entrypoint.
       test: /[\\/]node_modules[\\/]home-assistant-js-websocket[\\/]/,
       plugins: [
         corejsPolyfills([
-          /^(es|esnext)\.(array-buffer|typed-array|uint8-array)\./,
+          /^(es|esnext)\.(array-buffer|typed-array|uint8-array|set|weak-map)\./,
         ]),
       ],
     },
@@ -208,7 +209,7 @@ module.exports.babelOptions = ({ latestBuild, isTestBuild, sw, worker }) => ({
       // Use unambiguous for dependencies so that require() is correctly injected into CommonJS files
       // Exclusions are needed in some cases where ES modules have no static imports or exports, such as polyfills
       // (otherwise babel-plugin-polyfill-corejs3 injects bare require("core-js/modules/...") calls
-      // that rspack does not transform, causing ReferenceError in browsers like Safari 14).
+      // that rspack does not transform, causing ReferenceError in any browser).
       sourceType: "unambiguous",
       include: /\/node_modules\//,
       exclude: [

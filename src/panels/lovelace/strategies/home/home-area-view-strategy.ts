@@ -3,6 +3,7 @@ import { customElement } from "lit/decorators";
 import { computeDeviceName } from "../../../../common/entity/compute_device_name";
 import { getEntityContext } from "../../../../common/entity/context/get_entity_context";
 import {
+  excludeEntities,
   findEntities,
   generateEntityFilter,
 } from "../../../../common/entity/entity_filter";
@@ -29,6 +30,9 @@ import {
 export interface HomeAreaViewStrategyConfig {
   type: "home-area";
   area?: string;
+  climate_hidden_entities?: string[];
+  light_hidden_entities?: string[];
+  security_hidden_entities?: string[];
   home_panel?: boolean;
 }
 
@@ -91,6 +95,12 @@ export class HomeAreaViewStrategy extends ReactiveElement {
     const allEntities = Object.keys(hass.states);
     const areaEntities = allEntities.filter(areaFilter);
 
+    const hiddenEntities: Partial<Record<HomeSummary, string[]>> = {
+      climate: config.climate_hidden_entities,
+      light: config.light_hidden_entities,
+      security: config.security_hidden_entities,
+    };
+
     const entitiesBySummary = HOME_SUMMARIES.reduce(
       (acc, summary) => {
         const summariesFilters = HOME_SUMMARIES_FILTERS[summary];
@@ -104,7 +114,10 @@ export class HomeAreaViewStrategy extends ReactiveElement {
             filter
           )
         );
-        acc[summary] = findEntities(areaEntities, filterFunctions);
+        acc[summary] = excludeEntities(
+          findEntities(areaEntities, filterFunctions),
+          hiddenEntities[summary]
+        );
         return acc;
       },
       {} as Record<HomeSummary, string[]>
@@ -152,9 +165,7 @@ export class HomeAreaViewStrategy extends ReactiveElement {
                 tap_action: {
                   action: "perform-action",
                   perform_action: "light.turn_on",
-                  target: {
-                    area_id: config.area,
-                  },
+                  target: { entity_id: light },
                 },
                 visibility: [
                   {
@@ -175,9 +186,7 @@ export class HomeAreaViewStrategy extends ReactiveElement {
                 tap_action: {
                   action: "perform-action",
                   perform_action: "light.turn_off",
-                  target: {
-                    area_id: config.area,
-                  },
+                  target: { entity_id: light },
                 },
                 visibility: [anyOnCondition],
               } satisfies ButtonHeadingBadgeConfig,

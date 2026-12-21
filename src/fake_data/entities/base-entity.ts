@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { EntityAttributes, EntityInput, MockHassLike } from "./types";
 
 const now = () => new Date().toISOString();
@@ -161,7 +161,7 @@ export class MockBaseEntity {
     return {};
   }
 
-  public toState(): HassEntity {
+  public toState(): HassEntityState {
     return {
       entity_id: this.entityId,
       state: this.state,

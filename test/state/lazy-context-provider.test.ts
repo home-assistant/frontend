@@ -119,4 +119,49 @@ describe("LazyContextProvider", () => {
       vi.useRealTimers();
     }
   });
+
+  it("clears the value once the last consumer is gone", () => {
+    vi.useFakeTimers();
+    try {
+      const unsubscribe = vi.fn();
+      const provider = createProvider((_conn, set) => {
+        set(["a"]);
+        return unsubscribe;
+      });
+      provider.setConnection(connection);
+
+      const callback = request(addConsumer());
+      const [value, dispose] = callback.mock.calls[0];
+      expect(value).toEqual(["a"]);
+      dispose();
+
+      vi.advanceTimersByTime(5000);
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      expect(
+        (provider as unknown as { _provider: { value: unknown } })._provider
+          .value
+      ).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands its subscriptions to a nested provider without looping", () => {
+    const provider = createProvider((_conn, set) => {
+      set(["a"]);
+      return () => undefined;
+    });
+    provider.setConnection(connection);
+    const callback = request(addConsumer());
+
+    const nested = addConsumer();
+    nested.dispatchEvent(
+      Object.assign(new Event("context-provider", { bubbles: true }), {
+        context: testContext,
+        contextTarget: nested,
+      })
+    );
+
+    expect(callback.mock.calls.length).toBeLessThan(5);
+  });
 });

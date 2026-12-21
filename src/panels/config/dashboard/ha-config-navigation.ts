@@ -1,25 +1,31 @@
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { filterNavigationPages } from "../../../common/config/filter_navigation_pages";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../components/ha-icon-next";
 import type { CloudStatus } from "../../../data/cloud";
 import { getConfigEntries } from "../../../data/config_entries";
+import {
+  apiContext,
+  configContext,
+  entitiesContext,
+} from "../../../data/context";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import {
   childPanelReadyContext,
   type RegisterChildPanelReady,
 } from "../../../layouts/panel-ready";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, HomeAssistantConfig } from "../../../types";
 import "../../../components/ha-config-navigation-list";
 
 @customElement("ha-config-navigation")
 class HaConfigNavigation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public pages!: PageNavigation[];
@@ -27,6 +33,19 @@ class HaConfigNavigation extends LitElement {
   @property() public label?: string;
 
   @state() private _visiblePages?: PageNavigation[];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   private _hasBluetoothConfigEntries = false;
 
@@ -36,22 +55,31 @@ class HaConfigNavigation extends LitElement {
 
   private _filterNavigationPages = memoizeOne(
     (
-      hass: HomeAssistant,
+      hassConfig: HomeAssistantConfig,
+      entities: HomeAssistant["entities"],
       pages: PageNavigation[],
       hasBluetoothConfigEntries: boolean
-    ) => filterNavigationPages(hass, pages, { hasBluetoothConfigEntries })
+    ) =>
+      filterNavigationPages(hassConfig, entities, pages, {
+        hasBluetoothConfigEntries,
+      })
   );
 
   @consume({ context: childPanelReadyContext, subscribe: true })
   private _registerChildPanelReady?: RegisterChildPanelReady;
 
-  protected override updated(changedProps: Map<PropertyKey, unknown>) {
+  protected override updated(changedProps: PropertyValues) {
     super.updated(changedProps);
 
-    const pagesOrHassChanged =
-      changedProps.has("pages") || changedProps.has("hass");
+    if (!this.pages || !this._hassConfig || !this._entities) {
+      return;
+    }
 
-    if (pagesOrHassChanged) {
+    if (
+      changedProps.has("pages") ||
+      changedProps.has("_hassConfig") ||
+      changedProps.has("_entities")
+    ) {
       const ready = this._resolveVisiblePages();
       if (!this._childReadyRegistered && this._registerChildPanelReady) {
         this._registerChildPanelReady(ready);
@@ -60,12 +88,7 @@ class HaConfigNavigation extends LitElement {
       return;
     }
 
-    if (
-      !this._childReadyRegistered &&
-      this._registerChildPanelReady &&
-      this.pages &&
-      this.hass
-    ) {
+    if (!this._childReadyRegistered && this._registerChildPanelReady) {
       this._registerChildPanelReady(this._resolveVisiblePages());
       this._childReadyRegistered = true;
     }
@@ -76,32 +99,28 @@ class HaConfigNavigation extends LitElement {
       ...page,
       name:
         page.name ||
-        this.hass.localize(
-          `ui.panel.config.dashboard.${page.translationKey}.main`
-        ),
+        this._localize(`ui.panel.config.dashboard.${page.translationKey}.main`),
       description:
         page.component === "cloud" && (page.info as CloudStatus)
           ? page.info.logged_in
             ? `
-                  ${this.hass.localize(
-                    "ui.panel.config.cloud.description_login"
-                  )}
+                  ${this._localize("ui.panel.config.cloud.description_login")}
                 `
             : `
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.description_features"
                   )}
                 `
           : `
                 ${
                   page.description ||
-                  this.hass.localize(
+                  this._localize(
                     `ui.panel.config.dashboard.${page.translationKey}.secondary`
                   )
                 }
               `,
     }));
-    const label = this.label ?? this.hass.localize("panel.config");
+    const label = this.label ?? this._localize("panel.config");
     return html`
       <div class="visually-hidden" role="heading" aria-level="2">${label}</div>
       <ha-config-navigation-list
@@ -115,7 +134,7 @@ class HaConfigNavigation extends LitElement {
 
   private _loadBluetoothEntries(): Promise<void> {
     if (!this._bluetoothEntriesLoaded) {
-      this._bluetoothEntriesLoaded = getConfigEntries(this.hass, {
+      this._bluetoothEntriesLoaded = getConfigEntries(this._api, {
         domain: "bluetooth",
       })
         .then((entries) => {
@@ -134,7 +153,8 @@ class HaConfigNavigation extends LitElement {
     }
 
     const visiblePages = this._filterNavigationPages(
-      this.hass,
+      this._hassConfig,
+      this._entities,
       this.pages,
       this._hasBluetoothConfigEntries
     );

@@ -1,7 +1,9 @@
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-ripple";
 import {
   getCustomCardEntry,
@@ -40,6 +42,8 @@ const buildPreview = (config: LovelaceCardConfig): PreviewState => {
 export class HuiSuggestionCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @property({ attribute: false }) public suggestion!: CardSuggestion;
 
   @state() private _preview?: PreviewState;
@@ -63,7 +67,7 @@ export class HuiSuggestionCard extends LitElement {
       const customType = stripCustomPrefix(type);
       cardName = getCustomCardEntry(customType)?.name ?? customType;
     } else {
-      cardName = this.hass.localize(
+      cardName = this._localize(
         `ui.panel.lovelace.editor.card.${type}.name` as any
       );
     }
@@ -98,7 +102,7 @@ export class HuiSuggestionCard extends LitElement {
           hiddenCount > 0
             ? html`
                 <div class="more-badge">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.lovelace.editor.cardpicker.more_cards",
                     { count: hiddenCount }
                   )}

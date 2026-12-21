@@ -8,7 +8,7 @@ import {
   mdiVolumeHigh,
   mdiVolumeOff,
 } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -35,7 +35,7 @@ import type {
   ToggleCardFeatureConfig,
 } from "./types";
 
-const supportsToggleCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsToggleCardFeatureFromState = (stateObj: HassEntityState) => {
   const domain = computeDomain(stateObj.entity_id);
   return [
     "switch",
@@ -79,7 +79,7 @@ class HuiToggleCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

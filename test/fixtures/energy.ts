@@ -22,6 +22,7 @@ export interface EnergyPreferencesOptions {
   batteryDirections?: boolean;
   gas?: boolean;
   water?: boolean;
+  heat?: boolean;
 }
 
 export const generateEnergyPreferences = (
@@ -88,11 +89,16 @@ export const generateEnergyPreferences = (
       number_energy_price: null,
     });
   }
+  if (options.heat) {
+    sources.push({ type: "heat", stat_energy_from: "sensor.heat_consumption" });
+  }
   return {
     energy_sources: sources,
     device_consumption: [],
     device_consumption_water: [],
     device_consumption_gas: [],
+    device_consumption_heat: [],
+    fixed_costs: [],
   };
 };
 
@@ -159,7 +165,11 @@ export const generateEnergyData = (
     start: new Date(FIXED_EPOCH_MS),
     end: new Date(FIXED_EPOCH_MS + days * dayMs),
     prefs,
-    info: { cost_sensors: {}, solar_forecast_domains: [] },
+    info: {
+      cost_sensors: {},
+      fixed_cost_sensors: {},
+      solar_forecast_domains: [],
+    },
     stats,
     statsMetadata: {},
     statsCompare,

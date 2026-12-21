@@ -1,26 +1,38 @@
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import { MediaPlayerEntityFeature } from "../../../../data/media-player";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type {
   LovelaceCardFeatureContext,
   MediaPlayerVolumeSliderCardFeatureConfig,
 } from "../../card-features/types";
 import type { LovelaceCardFeatureEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 
 @customElement("hui-media-player-volume-slider-card-feature-editor")
 export class HuiMediaPlayerVolumeSliderCardFeatureEditor
   extends LitElement
   implements LovelaceCardFeatureEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  private _stateObj?: HassEntityState;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
 
   @state() private _config?: MediaPlayerVolumeSliderCardFeatureConfig;
 
@@ -39,17 +51,21 @@ export class HuiMediaPlayerVolumeSliderCardFeatureEditor
       ] as const
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(
+      localize,
+      "ui.panel.lovelace.editor.features.types.media-player-volume-slider"
+    )
+  );
+
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const stateObj = this.context?.entity_id
-      ? this.hass.states[this.context.entity_id]
-      : undefined;
     const supportsMute =
-      !!stateObj &&
-      supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_MUTE);
+      !!this._stateObj &&
+      supportsFeature(this._stateObj, MediaPlayerEntityFeature.VOLUME_MUTE);
 
     const data: MediaPlayerVolumeSliderCardFeatureConfig = {
       type: "media-player-volume-slider",
@@ -58,12 +74,15 @@ export class HuiMediaPlayerVolumeSliderCardFeatureEditor
 
     const schema = this._schema(supportsMute);
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -74,13 +93,6 @@ export class HuiMediaPlayerVolumeSliderCardFeatureEditor
   ): void {
     fireEvent(this, "config-changed", { config: ev.detail.value });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) =>
-    this.hass!.localize(
-      `ui.panel.lovelace.editor.features.types.media-player-volume-slider.${schema.name}`
-    );
 }
 
 declare global {

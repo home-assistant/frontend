@@ -31,30 +31,30 @@ export const createFloorRegistryEntry = (
   });
 
 export const updateFloorRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   floorId: string,
   updates: Partial<FloorRegistryEntryMutableParams>
 ) =>
-  hass.callWS<FloorRegistryEntry>({
+  callWS<FloorRegistryEntry>({
     type: "config/floor_registry/update",
     floor_id: floorId,
     ...updates,
   });
 
 export const deleteFloorRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   floorId: string
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/floor_registry/delete",
     floor_id: floorId,
   });
 
 export const reorderFloorRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   floorIds: string[]
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/floor_registry/reorder",
     floor_ids: floorIds,
   });
@@ -74,3 +74,32 @@ export const getFloorAreaLookup = (
   }
   return floorAreaLookup;
 };
+
+/** The floors with their areas, and the areas without a floor. */
+export const getFloorsWithAreas = (
+  areas: AreaRegistryEntry[],
+  floors: FloorRegistryEntry[]
+) => {
+  const lookup = getFloorAreaLookup(areas);
+  return {
+    floors: floors.map((floor) => ({
+      ...floor,
+      areas: lookup[floor.floor_id] || [],
+    })),
+    unassignedAreas: areas.filter(
+      (area) => !area.floor_id || !lookup[area.floor_id]
+    ),
+  };
+};
+
+/** The area ids of each floor, by floor id. */
+export const getFloorAreaIds = (
+  areas: AreaRegistryEntry[],
+  floors: FloorRegistryEntry[]
+): Record<string, string[]> =>
+  Object.fromEntries(
+    getFloorsWithAreas(areas, floors).floors.map((floor) => [
+      floor.floor_id,
+      floor.areas.map((area) => area.area_id),
+    ])
+  );

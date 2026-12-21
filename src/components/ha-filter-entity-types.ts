@@ -14,9 +14,11 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import {
+  FILTER_SEARCH_MIN_OPTIONS,
   FilterPanelController,
   filterPanelStyles,
 } from "../common/controllers/filter-panel-controller";
+import { computeDomain } from "../common/entity/compute_domain";
 import { computeRTL } from "../common/util/compute_rtl";
 import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
@@ -110,6 +112,11 @@ export class HaFilterEntityTypes extends LitElement {
     `;
   }
 
+  private _domainCount = memoizeOne(
+    (states: ContextType<typeof statesContext>) =>
+      new Set(Object.keys(states).map(computeDomain)).size
+  );
+
   private _renderContent() {
     const rows = this._rows(
       this._states,
@@ -124,12 +131,16 @@ export class HaFilterEntityTypes extends LitElement {
     );
 
     return html`<div class="content" ${ref(this._content)}>
-      <ha-input-search
-        appearance="outlined"
-        .value=${this._filter}
-        @input=${this._handleSearchChange}
-      >
-      </ha-input-search>
+      ${
+        this._filter ||
+        this._domainCount(this._states) > FILTER_SEARCH_MIN_OPTIONS
+          ? html`<ha-input-search
+              appearance="outlined"
+              .value=${this._filter}
+              @input=${this._handleSearchChange}
+            ></ha-input-search>`
+          : nothing
+      }
       <ha-list-selectable
         multi
         controlled

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it } from "vitest";
 import { customCards } from "../../../../src/data/lovelace_custom_cards";
 import type { CustomCardEntry } from "../../../../src/data/lovelace_custom_cards";
@@ -13,7 +13,7 @@ const makeState = (
   entityId: string,
   state = "on",
   attributes: Record<string, unknown> = {}
-): HassEntity => ({
+): HassEntityState => ({
   entity_id: entityId,
   state,
   attributes,
@@ -22,7 +22,7 @@ const makeState = (
   context: { id: "", parent_id: null, user_id: null },
 });
 
-const makeHass = (states: HassEntity[]): HomeAssistant =>
+const makeHass = (states: HassEntityState[]): HomeAssistant =>
   ({
     states: Object.fromEntries(states.map((s) => [s.entity_id, s])),
     localize: (key: string) => key,

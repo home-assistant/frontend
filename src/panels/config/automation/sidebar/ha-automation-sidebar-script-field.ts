@@ -3,12 +3,13 @@ import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { keyed } from "lit/directives/keyed";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import { getRowNote } from "../../../../data/automation";
 import type { ScriptFieldSidebarConfig } from "../../../../data/automation";
-import type { HomeAssistant } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
 import "../../script/ha-script-field-editor";
 import type HaAutomationConditionEditor from "../action/ha-automation-action-editor";
@@ -19,7 +20,7 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-script-field")
 export default class HaAutomationSidebarScriptField extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: ScriptFieldSidebarConfig;
 
@@ -31,8 +32,8 @@ export default class HaAutomationSidebarScriptField extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ type: Number, attribute: "sidebar-key" })
-  public sidebarKey?: number;
+  @property({ attribute: "sidebar-key" })
+  public sidebarKey?: string;
 
   @state() private _warnings?: string[];
 
@@ -53,12 +54,9 @@ export default class HaAutomationSidebarScriptField extends LitElement {
 
   protected render() {
     const note = getRowNote(this.config.config.field.description);
-    const title = this.hass.localize(
-      "ui.panel.config.script.editor.field.label"
-    );
+    const title = this._localize("ui.panel.config.script.editor.field.label");
 
     return html`<ha-automation-sidebar-card
-      .hass=${this.hass}
       .isWide=${this.isWide}
       .yamlMode=${this.yamlMode}
       .warnings=${this._warnings}
@@ -69,7 +67,7 @@ export default class HaAutomationSidebarScriptField extends LitElement {
       <ha-dropdown-item slot="menu-items" value="edit_note">
         <ha-svg-icon slot="icon" .path=${mdiCommentEditOutline}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.automation.editor.note.${this.config.config.field.description ? "edit" : "add"}`
           )}
           <span class="shortcut-placeholder ${isMac ? "mac" : ""}"></span>
@@ -82,13 +80,13 @@ export default class HaAutomationSidebarScriptField extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
+          ${this._localize(
             `ui.panel.config.automation.editor.edit_${!this.yamlMode ? "yaml" : "ui"}`
           )}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span>Shift</span>
                   <span>+</span>
@@ -106,16 +104,14 @@ export default class HaAutomationSidebarScriptField extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
         <div class="overflow-label">
-          ${this.hass.localize(
-            "ui.panel.config.automation.editor.actions.delete"
-          )}
+          ${this._localize("ui.panel.config.automation.editor.actions.delete")}
           ${
             !this.narrow
               ? html`<span class="shortcut">
-                  <span>${renderCtrlOrCmd(this.hass.localize)}</span>
+                  <span>${renderCtrlOrCmd(this._localize)}</span>
                   <span>+</span>
                   <span
-                    >${this.hass.localize(
+                    >${this._localize(
                       "ui.panel.config.automation.editor.del"
                     )}</span
                   >
@@ -128,7 +124,6 @@ export default class HaAutomationSidebarScriptField extends LitElement {
         this.sidebarKey,
         html`<ha-script-field-editor
           class="sidebar-editor"
-          .hass=${this.hass}
           .field=${this.config.config.field}
           .key=${this.config.config.key}
           .excludeKeys=${this.config.config.excludeKeys}

@@ -3,11 +3,12 @@ import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
@@ -57,6 +58,8 @@ const TAB_ICONS: Record<EnergySuggestionTab, string> = {
   water: mdiWater,
 };
 
+const DISMISS_ALL_THRESHOLD = 3;
+
 @customElement("ha-energy-suggestions")
 export class EnergySuggestions extends LitElement {
   @property({ attribute: false })
@@ -84,6 +87,11 @@ export class EnergySuggestions extends LitElement {
   @state() private _slots: Record<string, EnergySuggestionSlot> = {};
 
   @state() private _loadFailed = false;
+
+  @state() private _expanded = false;
+
+  @query(".items-container .suggestion:nth-child(4) button.link")
+  private _firstRevealedSuggestion?: HTMLButtonElement;
 
   // Read by the @consumeEntityStates decorator below.
   @state() protected _statisticIds: string[] = [];
@@ -214,6 +222,13 @@ export class EnergySuggestions extends LitElement {
     }
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("tab")) {
+      this._expanded = false;
+    }
+  }
+
   protected render(): TemplateResult | typeof nothing {
     if (this._loadFailed) {
       return html`
@@ -239,6 +254,11 @@ export class EnergySuggestions extends LitElement {
       return nothing;
     }
 
+    const visibleSuggestions =
+      !this._expanded && suggestions.length >= 6
+        ? suggestions.slice(0, 3)
+        : suggestions;
+
     return html`
       <ha-card>
         <h1 class="card-header">
@@ -257,21 +277,52 @@ export class EnergySuggestions extends LitElement {
           }
         </h1>
         <div class="card-content">
-          <p>
-            ${this._i18n.localize(
-              suggestions.length
-                ? "ui.panel.config.energy.suggestions.sub"
-                : "ui.panel.config.energy.suggestions.dismissed_sub"
-            )}
-          </p>
+          <div class="intro">
+            <p>
+              ${this._i18n.localize(
+                suggestions.length
+                  ? "ui.panel.config.energy.suggestions.sub"
+                  : "ui.panel.config.energy.suggestions.dismissed_sub"
+              )}
+            </p>
+            ${
+              suggestions.length > DISMISS_ALL_THRESHOLD
+                ? html`<ha-button
+                    size="s"
+                    appearance="plain"
+                    variant="neutral"
+                    @click=${this._dismissAll}
+                    >${this._i18n.localize(
+                      "ui.panel.config.energy.suggestions.dismiss_all"
+                    )}</ha-button
+                  >`
+                : nothing
+            }
+          </div>
           ${
             suggestions.length
               ? html`<div class="items-container">
                   ${repeat(
-                    suggestions,
+                    visibleSuggestions,
                     (suggestion) => suggestion.statisticId,
                     (suggestion) => this._renderSuggestion(suggestion, false)
                   )}
+                  ${
+                    visibleSuggestions.length < suggestions.length
+                      ? html`<ha-button
+                          appearance="plain"
+                          @click=${this._showMore}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.energy.suggestions.show_more",
+                            {
+                              count:
+                                suggestions.length - visibleSuggestions.length,
+                            }
+                          )}
+                        </ha-button>`
+                      : nothing
+                  }
                 </div>`
               : nothing
           }
@@ -300,6 +351,12 @@ export class EnergySuggestions extends LitElement {
     `;
   }
 
+  private async _showMore() {
+    this._expanded = true;
+    await this.updateComplete;
+    this._firstRevealedSuggestion?.focus();
+  }
+
   private _renderSuggestion(
     suggestion: EnergyMeterSuggestion,
     dismissed: boolean
@@ -324,7 +381,13 @@ export class EnergySuggestions extends LitElement {
       <div class="suggestion" role="group" aria-label=${label}>
         <ha-svg-icon .path=${TAB_ICONS[suggestion.tab]}></ha-svg-icon>
         <div class="content">
-          <span class="label">${label}</span>
+          <button
+            class="link label"
+            .suggestion=${suggestion}
+            @click=${this._showMoreInfo}
+          >
+            ${label}
+          </button>
           ${
             area
               ? html`<span class="label secondary"
@@ -403,25 +466,48 @@ export class EnergySuggestions extends LitElement {
     })}`;
   }
 
-  private async _dismiss(ev: Event) {
+  private _showMoreInfo(
+    ev: HASSDomCurrentTargetEvent<
+      HTMLButtonElement & { suggestion: EnergyMeterSuggestion }
+    >
+  ) {
+    fireEvent(this, "hass-more-info", {
+      entityId: ev.currentTarget.suggestion.statisticId,
+    });
+  }
+
+  private _dismiss(ev: Event) {
     const suggestion: EnergyMeterSuggestion = (ev.currentTarget as any)
       .suggestion;
-    const statisticId = suggestion.statisticId;
-    this._pendingDismissed = [...this._pendingDismissed, statisticId];
+    this._dismissStatistics([suggestion.statisticId], "dismiss_failed");
+  }
+
+  private _dismissAll() {
+    this._dismissStatistics(
+      this._view()!.suggestions.map((suggestion) => suggestion.statisticId),
+      "dismiss_all_failed"
+    );
+  }
+
+  private async _dismissStatistics(
+    statisticIds: string[],
+    failedKey: "dismiss_failed" | "dismiss_all_failed"
+  ) {
+    this._pendingDismissed = [...this._pendingDismissed, ...statisticIds];
     this._pendingRestored = this._pendingRestored.filter(
-      (id) => id !== statisticId
+      (id) => !statisticIds.includes(id)
     );
     try {
       await this._saveDismissed((dismissed) =>
-        updateDismissedSuggestions(dismissed, statisticId, this._statistics!)
+        updateDismissedSuggestions(dismissed, statisticIds, this._statistics!)
       );
     } catch (err: any) {
       this._pendingDismissed = this._pendingDismissed.filter(
-        (id) => id !== statisticId
+        (id) => !statisticIds.includes(id)
       );
       showAlertDialog(this, {
         title: this._i18n.localize(
-          "ui.panel.config.energy.suggestions.dismiss_failed"
+          `ui.panel.config.energy.suggestions.${failedKey}`
         ),
         text: err.message,
       });
@@ -497,6 +583,15 @@ export class EnergySuggestions extends LitElement {
       haStyle,
       energyCardStyles,
       css`
+        .intro {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0 var(--ha-space-4);
+        }
+        .intro ha-button {
+          margin-inline-start: auto;
+        }
         .suggestion {
           display: flex;
           flex-wrap: wrap;
@@ -513,6 +608,21 @@ export class EnergySuggestions extends LitElement {
           display: flex;
           flex-direction: column;
           min-width: 0;
+        }
+        button.link {
+          align-self: flex-start;
+          max-width: 100%;
+          text-align: start;
+          text-decoration: none;
+          overflow-wrap: anywhere;
+        }
+        button.link:hover {
+          text-decoration: underline;
+        }
+        button.link:focus-visible {
+          outline: 2px solid var(--primary-color);
+          outline-offset: 2px;
+          border-radius: var(--ha-border-radius-sm);
         }
         .secondary {
           color: var(--secondary-text-color);

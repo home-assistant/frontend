@@ -742,7 +742,7 @@ export class HaControlSlider extends LitElement {
     .pressed .slider-track-cursor {
       transition: none;
     }
-    :host(:disabled) .slider {
+    :host([disabled]) .slider {
       cursor: not-allowed;
     }
   `;

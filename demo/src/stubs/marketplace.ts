@@ -22,6 +22,14 @@ const baseRepository = {
   status: "default" as const,
 };
 
+// The names of the connectivity of the demo repositories. Home Assistant
+// translates them, the mocked hass has no backend translations.
+export const marketplaceBackendTranslations = {
+  "component.homeassistant.integration_connectivity.mqtt.name": "MQTT",
+  "component.homeassistant.integration_connectivity.network.name":
+    "Local network",
+};
+
 const repositories: RepositoryBase[] = [
   {
     ...baseRepository,
@@ -32,6 +40,7 @@ const repositories: RepositoryBase[] = [
     description: "Watch camera streams with low latency through WebRTC.",
     authors: ["@AlexxIT"],
     domain: "webrtc",
+    connectivity: ["network"],
     config_flow: true,
     available_version: "v3.6.1",
     downloads: 98000,
@@ -68,6 +77,7 @@ const repositories: RepositoryBase[] = [
     description: "Use the cameras and events of a Frigate NVR.",
     authors: ["@blakeblackshear", "@dermotduffy", "@NickM-27"],
     domain: "frigate",
+    connectivity: ["network", "mqtt"],
     config_flow: true,
     available_version: "v5.9.0",
     installed: true,

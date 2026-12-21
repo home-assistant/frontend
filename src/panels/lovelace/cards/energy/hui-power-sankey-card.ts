@@ -1,10 +1,13 @@
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import {
@@ -12,7 +15,6 @@ import {
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
 import type {
@@ -38,11 +40,9 @@ import { EnergyCollectionController } from "../../../../data/energy-collection-c
 import { getStatisticLabel } from "../../../../data/recorder";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
-  HomeAssistantUI,
 } from "../../../../types";
 import type { LovelaceCard, LovelaceGridOptions } from "../../types";
 import type { PowerSankeyCardConfig } from "../types";
@@ -124,60 +124,57 @@ class HuiPowerSankeyCard
   @state() private _data?: EnergyData;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HuiPowerSankeyCard, states) {
-      const tracked: HassEntities = {};
-      const prefs = this._data?.prefs;
-      if (states && prefs) {
-        [
-          ...prefs.energy_sources.flatMap((source) => {
-            if (source.type === "gas" || source.type === "water") {
-              return [];
-            }
-            if (source.type === "battery") {
-              const rates = getBatteryFlowPowerIds(source);
-              if (rates) {
-                return [
-                  ...Object.values(rates),
-                  // Names a battery that has no name of its own
-                  source.name ? undefined : getBatteryPrimaryStat(source),
-                ];
-              }
-            }
-            return [source.stat_rate];
-          }),
-          ...prefs.device_consumption.map((device) => device.stat_rate),
-        ].forEach((entityId) => {
-          if (entityId && states[entityId]) {
-            tracked[entityId] = states[entityId];
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _trackedStates?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): (string | null | undefined)[] {
+    const prefs = this._data?.prefs;
+    if (!prefs) {
+      return [];
+    }
+    return [
+      ...prefs.energy_sources.flatMap((source) => {
+        if (source.type === "gas" || source.type === "water") {
+          return [];
+        }
+        if (source.type === "battery") {
+          const rates = getBatteryFlowPowerIds(source);
+          if (rates) {
+            return [
+              ...Object.values(rates),
+              // Names a battery that has no name of its own
+              source.name ? undefined : getBatteryPrimaryStat(source),
+            ];
           }
-        });
-      }
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data"],
-  })
-  private _states: HassEntities = {};
+        }
+        return [source.stat_rate];
+      }),
+      ...prefs.device_consumption.map((device) => device.stat_rate),
+    ];
+  }
+
+  private get _states(): HassEntityStates {
+    return this._trackedStates ?? {};
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -186,9 +183,10 @@ class HuiPowerSankeyCard
   private _registries!: HomeAssistantRegistries;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ themes }) => themes.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes.darkMode,
   })
   private _darkMode!: boolean;
 
@@ -227,8 +225,26 @@ class HuiPowerSankeyCard
       return nothing;
     }
 
+    const vertical =
+      this._config.layout === "vertical" ||
+      (this._config.layout !== "horizontal" && this._isMobileSize);
+
+    const cardClasses = classMap({
+      "is-grid": this.layout === "grid",
+      "is-panel": this.layout === "panel",
+      "is-vertical": vertical,
+    });
+
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`
+        <ha-card .header=${this._config.title} class=${cardClasses}>
+          <div class="card-content">
+            <div class="loading" data-skeleton="block">
+              ${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}
+            </div>
+          </div>
+        </ha-card>
+      `;
     }
 
     const prefs = this._data.prefs;
@@ -422,6 +438,7 @@ class HuiPowerSankeyCard
       minThreshold: minPowerThreshold,
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor: 1,
+      showUntracked: this._config.show_untracked !== false,
       ceilOtherValue: true,
       initialUntracked: homeNode.value,
       getId: (device) => device.stat_rate,
@@ -433,7 +450,6 @@ class HuiPowerSankeyCard
 
     const { group_by_area, group_by_floor } = this._config;
     const layout = buildSankeyLayout({
-      states: this._states,
       registries: this._registries,
       computedStyle,
       localize: this._i18n.localize,
@@ -444,25 +460,15 @@ class HuiPowerSankeyCard
       groupByArea: !!group_by_area,
       untrackedConsumption,
       untrackedFloor: 1,
+      showUntracked: this._config.show_untracked !== false,
     });
     nodes.push(...layout.nodes);
     links.push(...layout.links);
 
     const hasData = nodes.some((node) => node.value > 0);
 
-    const vertical =
-      this._config.layout === "vertical" ||
-      (this._config.layout !== "horizontal" && this._isMobileSize);
-
     return html`
-      <ha-card
-        .header=${this._config.title}
-        class=${classMap({
-          "is-grid": this.layout === "grid",
-          "is-panel": this.layout === "panel",
-          "is-vertical": vertical,
-        })}
-      >
+      <ha-card .header=${this._config.title} class=${cardClasses}>
         <div class="card-content">
           ${
             hasData
@@ -861,6 +867,9 @@ class HuiPowerSankeyCard
     .card-content {
       flex: 1;
       display: flex;
+    }
+    .loading {
+      flex: 1;
     }
   `;
 }

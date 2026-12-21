@@ -1,5 +1,5 @@
 import { mdiHomeImportOutline, mdiPause, mdiPlay, mdiStop } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -52,7 +52,7 @@ export const LAWN_MOWER_COMMANDS_FEATURES: Record<
 };
 
 export const supportsLawnMowerCommand = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   command: LawnMowerCommand
 ): boolean =>
   LAWN_MOWER_COMMANDS_FEATURES[command].some((feature) =>
@@ -97,7 +97,9 @@ export const LAWN_MOWER_COMMANDS_BUTTONS: Record<
   }),
 };
 
-const supportsLawnMowerCommandCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsLawnMowerCommandCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "lawn_mower" &&

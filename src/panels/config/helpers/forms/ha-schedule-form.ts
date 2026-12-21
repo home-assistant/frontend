@@ -18,7 +18,6 @@ import { firstWeekdayIndex } from "../../../../common/datetime/first_weekday";
 import { formatTime24h } from "../../../../common/datetime/format_time";
 import { useAmPm } from "../../../../common/datetime/use_am_pm";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-icon-picker";
 import "../../../../components/input/ha-input";
@@ -29,15 +28,13 @@ import {
 import type { Schedule, ScheduleDay } from "../../../../data/schedule";
 import { weekdays } from "../../../../data/schedule";
 import { TimeZone } from "../../../../data/translation";
+import { fullCalendarLocale } from "../../../../resources/fullcalendar-locale";
 import {
   fullCalendarStyles,
   fullCalendarTheme,
 } from "../../../../resources/fullcalendar-theme";
 import { haStyle } from "../../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import { showScheduleBlockInfoDialog } from "./show-dialog-schedule-block-info";
 
 const defaultFullCalendarConfig: CalendarOptions = {
@@ -66,9 +63,10 @@ class HaScheduleForm extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -202,7 +200,10 @@ class HaScheduleForm extends LitElement {
       HomeAssistantInternationalization | undefined;
 
     if (oldI18n && oldI18n.language !== this._i18n.language) {
-      this.calendar.setOption("locale", this._i18n.language);
+      this.calendar.setOption(
+        "locale",
+        fullCalendarLocale(this._i18n.language)
+      );
     }
   }
 
@@ -215,7 +216,7 @@ class HaScheduleForm extends LitElement {
   private _setupCalendar(): void {
     const config: CalendarOptions = {
       ...defaultFullCalendarConfig,
-      locale: this._i18n.language,
+      locale: fullCalendarLocale(this._i18n.language),
       firstDay: firstWeekdayIndex(this._i18n.locale),
       slotHeaderFormat: {
         hour: "numeric",

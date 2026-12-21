@@ -8,13 +8,10 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateHvacModesCardFea
   {
     featureType: "climate-hvac-modes",
     i18nFeatureId: "climate-hvac-modes",
-    styleListI18nFeatureId: "climate-preset-modes",
     modeField: "hvac_modes",
     defaultStyle: "icons",
     getAvailableModesOrdered: (s) =>
       (s?.attributes.hvac_modes ?? []).concat().sort(compareClimateHvacModes),
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj ? hass.formatEntityState(stateObj, mode) : mode,
   };
 
 @customElement("hui-climate-hvac-modes-card-feature-editor")

@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { dataTableQueryParamConfig } from "../../../common/url/data-table-query-params";
@@ -18,6 +18,7 @@ import {
   inIntegrationCategory,
   integrationCategoryName,
 } from "../../../data/integration_category";
+import { integrationConnectivityName } from "../../../data/integration_connectivity";
 import type { RepositoryBase } from "../../../data/marketplace/repository";
 import type { HomeAssistant } from "../../../types";
 import type { MarketplaceTab } from "./ha-marketplace-dashboard";
@@ -45,6 +46,9 @@ export const SOURCE_FILTER = "source";
 // Like `energy`, which takes in its subcategories, or `energy.solar`
 export const INTEGRATION_CATEGORY_FILTER = "integration_category";
 
+// How an integration connects, like `zigbee` or `cloud`
+export const CONNECTIVITY_FILTER = "connectivity";
+
 // Where a repository comes from, the community catalog or added from a link
 export const SOURCE_ORDER = ["catalog", "custom"] as const;
 
@@ -59,7 +63,8 @@ export type RepositoryFilters = Partial<
     | typeof STATUS_FILTER
     | typeof TYPE_FILTER
     | typeof SOURCE_FILTER
-    | typeof INTEGRATION_CATEGORY_FILTER,
+    | typeof INTEGRATION_CATEGORY_FILTER
+    | typeof CONNECTIVITY_FILTER,
     string[]
   >
 >;
@@ -85,7 +90,7 @@ export const skippedUpdateRepositories = (
   entityIds: string[],
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
-  states: HassEntities
+  states: HassEntityStates
 ): string[] =>
   entityIds
     .flatMap((entityId) => {
@@ -138,10 +143,15 @@ export const statusesOfTab = (
   tab === "installed" ? INSTALLED_STATUS_ORDER : STATUS_ORDER;
 
 // The filters are kept for every tab. A status picked on another tab that this
-// one can't list is left out here, instead of leaving the table empty.
+// one can't list is left out here, instead of leaving the table empty. So is
+// an integration category or connectivity nothing on this tab has, when the
+// ones it lists are given. Before the repositories load it lists none, so the
+// URL keeps them.
 export const filtersOfTab = (
   filters: RepositoryFilters,
-  tab: MarketplaceTab
+  tab: MarketplaceTab,
+  integrationCategories?: readonly string[],
+  connectivity?: readonly string[]
 ): RepositoryFilters => {
   const statuses: readonly string[] = statusesOfTab(tab);
 
@@ -150,25 +160,36 @@ export const filtersOfTab = (
     [STATUS_FILTER]: filters[STATUS_FILTER]?.filter((status) =>
       statuses.includes(status)
     ),
+    [INTEGRATION_CATEGORY_FILTER]: integrationCategories
+      ? filters[INTEGRATION_CATEGORY_FILTER]?.filter((slug) =>
+          integrationCategories.includes(slug)
+        )
+      : filters[INTEGRATION_CATEGORY_FILTER],
+    [CONNECTIVITY_FILTER]: connectivity
+      ? filters[CONNECTIVITY_FILTER]?.filter((slug) =>
+          connectivity.includes(slug)
+        )
+      : filters[CONNECTIVITY_FILTER],
   };
 };
 
-// The status pane only sends what this tab lists, so statuses picked on another
-// tab that this one can't list are kept for when that tab is opened again
+// A pane only sends what it lists, so what was picked on another tab that this
+// one can't list is kept for when that tab is opened again
+export const paneFilterOfTab = (
+  previous: string[] | undefined,
+  listed: readonly string[],
+  picked: string[] = []
+): string[] => [
+  ...(previous?.filter((value) => !listed.includes(value)) ?? []),
+  ...picked,
+];
+
 export const statusFilterOfTab = (
   filters: RepositoryFilters,
   tab: MarketplaceTab,
-  picked: string[] = []
-): string[] => {
-  const statuses: readonly string[] = statusesOfTab(tab);
-
-  return [
-    ...(filters[STATUS_FILTER]?.filter(
-      (status) => !statuses.includes(status)
-    ) ?? []),
-    ...picked,
-  ];
-};
+  picked?: string[]
+): string[] =>
+  paneFilterOfTab(filters[STATUS_FILTER], statusesOfTab(tab), picked);
 
 const matchesFilters = (
   repository: RepositoryBase,
@@ -202,6 +223,15 @@ const matchesFilters = (
     !integrationCategories.some((slug) =>
       inIntegrationCategory(repository.integration_categories, slug)
     )
+  ) {
+    return false;
+  }
+
+  const connectivity = filters[CONNECTIVITY_FILTER];
+
+  if (
+    connectivity?.length &&
+    !connectivity.some((slug) => repository.connectivity?.includes(slug))
   ) {
     return false;
   }
@@ -252,6 +282,11 @@ export const filterRepositories = (
         repository.integration_categories ?? []
       )
         .map((slug) => integrationCategoryName(localize, slug))
+        .filter(Boolean)
+        .join(", "),
+      // Ones this Home Assistant doesn't know are left out
+      translated_connectivity: (repository.connectivity ?? [])
+        .map((slug) => integrationConnectivityName(localize, slug))
         .filter(Boolean)
         .join(", "),
       // A date as text or 0 without one, only numbers sort among each other
@@ -319,6 +354,7 @@ export const browseLinkFromUrl = (
       [SOURCE_FILTER]: lists.source?.filter(Boolean),
       [INTEGRATION_CATEGORY_FILTER]:
         lists.integration_category?.filter(Boolean),
+      [CONNECTIVITY_FILTER]: lists.connectivity?.filter(Boolean),
     },
   };
 };

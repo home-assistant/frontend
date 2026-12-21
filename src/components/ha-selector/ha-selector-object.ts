@@ -5,13 +5,13 @@ import {
   mdiPencil,
 } from "@mdi/js";
 import deepClone from "deep-clone-simple";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../common/array/ensure-array";
+import { renderColorBadge } from "../../common/color/render-color-badge";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import {
   formattersContext,
@@ -20,6 +20,7 @@ import {
   statesContext,
 } from "../../data/context";
 import type { ObjectSelector } from "../../data/selector";
+import { computeObjectSelectorItemColor } from "../../data/selector/compute_object_selector_item_color";
 import {
   formatSelectorValue,
   type FormatSelectorValueOptions,
@@ -71,15 +72,13 @@ export class HaObjectSelector extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -162,6 +161,8 @@ export class HaObjectSelector extends LitElement {
       description = this._formatField(item, descriptionField);
     }
 
+    const color = computeObjectSelectorItemColor(this.selector, item);
+
     const reorderable = this._reorderable;
     const multiple = this.selector.object!.multiple || false;
     return html`
@@ -175,6 +176,13 @@ export class HaObjectSelector extends LitElement {
                   slot="start"
                 ></ha-svg-icon>
               `
+            : nothing
+        }
+        ${
+          color
+            ? html`<span class="color" slot="start" aria-hidden="true">
+                ${renderColorBadge(color)}
+              </span>`
             : nothing
         }
         <div slot="headline" class="label">${label}</div>
@@ -265,7 +273,7 @@ export class HaObjectSelector extends LitElement {
     (
       i18n: HomeAssistantInternationalization,
       registries: HomeAssistantRegistries,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"]
     ): FormatSelectorValueOptions => ({
       locale: i18n.locale,
@@ -440,6 +448,10 @@ export class HaObjectSelector extends LitElement {
           cursor: move;
           padding: 8px;
           margin-inline-start: -8px;
+        }
+        .color {
+          display: flex;
+          margin-inline-end: var(--ha-space-3);
         }
         label {
           margin-bottom: 8px;

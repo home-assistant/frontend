@@ -1,5 +1,5 @@
 import { mdiMinus, mdiPlus, mdiRestore } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -24,7 +24,9 @@ import {
   type LovelaceCardFeatureContext,
 } from "./types";
 
-const supportsCounterActionsCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsCounterActionsCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "counter";
 };
@@ -49,7 +51,7 @@ interface CounterButton {
 
 export const COUNTER_ACTIONS_BUTTON: Record<
   string,
-  (stateObj: HassEntity) => CounterButton
+  (stateObj: HassEntityState) => CounterButton
 > = {
   increment: (stateObj) => ({
     translationKey: "increment",
@@ -80,7 +82,7 @@ class HuiCounterActionsCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()

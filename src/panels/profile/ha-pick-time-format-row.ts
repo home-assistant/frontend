@@ -1,18 +1,31 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { formatTime } from "../../common/datetime/format_time";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-card";
 import type { HaSelectSelectEvent } from "../../components/ha-select";
 import "../../components/ha-select";
 import "../../components/ha-settings-row";
+import { configContext, internationalizationContext } from "../../data/context";
 import { TimeFormat } from "../../data/translation";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 
 @customElement("ha-pick-time-format-row")
 class TimeFormatRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _config!: HassConfig;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -21,30 +34,30 @@ class TimeFormatRow extends LitElement {
     return html`
       <ha-settings-row .narrow=${this.narrow}>
         <span slot="heading">
-          ${this.hass.localize("ui.panel.profile.time_format.header")}
+          ${this._i18n.localize("ui.panel.profile.time_format.header")}
         </span>
         <span slot="description">
-          ${this.hass.localize("ui.panel.profile.time_format.description")}
+          ${this._i18n.localize("ui.panel.profile.time_format.description")}
         </span>
         <ha-select
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.profile.time_format.dropdown_label"
           )}
-          .disabled=${this.hass.locale === undefined}
-          .value=${this.hass.locale.time_format}
+          .disabled=${this._i18n.locale === undefined}
+          .value=${this._i18n.locale.time_format}
           @selected=${this._handleFormatSelection}
           .options=${Object.values(TimeFormat).map((format) => ({
             value: format.toString(),
-            label: this.hass.localize(
+            label: this._i18n.localize(
               `ui.panel.profile.time_format.formats.${format}`
             ),
             secondary: formatTime(
               date,
               {
-                ...this.hass.locale,
+                ...this._i18n.locale,
                 time_format: format,
               },
-              this.hass.config
+              this._config
             ),
           }))}
         >

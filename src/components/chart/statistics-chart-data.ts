@@ -3,7 +3,7 @@ import type {
   LineSeriesOption,
   ZRColor,
 } from "echarts/types/dist/shared";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../common/color/colors";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type {
@@ -30,7 +30,7 @@ export interface StatisticsChartLegendItem {
 }
 
 export interface StatisticsChartDataParams {
-  states: HassEntities;
+  states: HassEntityStates;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   localize: LocalizeFunc;
   statisticsData: Statistics;
@@ -312,7 +312,7 @@ export function generateStatisticsChartData(
           symbol: "none",
           // minmax sampling operates independently per series, breaking stacking alignment
           // echarts stacks before it samples, so its lttb keeps stacks aligned
-          // https://github.com/apache/echarts/issues/11879
+          // https://github.com/apache/echarts/issues/11879 (echarts 6.1.0; closed as not planned upstream)
           sampling:
             band || (chartStacked && chartType === "line") ? "lttb" : "minmax",
           animationDurationUpdate: 0,

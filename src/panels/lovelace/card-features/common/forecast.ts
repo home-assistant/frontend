@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import {
@@ -13,7 +13,9 @@ export const DEFAULT_HOURS_TO_SHOW = 24;
 
 export const MS_PER_HOUR = 60 * 60 * 1000;
 
-export const supportsForecast = (stateObj: HassEntity | undefined): boolean => {
+export const supportsForecast = (
+  stateObj: HassEntityState | undefined
+): boolean => {
   if (!stateObj) return false;
   if (computeDomain(stateObj.entity_id) !== "weather") return false;
   return (
@@ -24,7 +26,7 @@ export const supportsForecast = (stateObj: HassEntity | undefined): boolean => {
 };
 
 export const resolveForecastResolution = (
-  stateObj: HassEntity | undefined,
+  stateObj: HassEntityState | undefined,
   configured?: ForecastResolution
 ): ForecastResolution | undefined => {
   if (!stateObj) return undefined;

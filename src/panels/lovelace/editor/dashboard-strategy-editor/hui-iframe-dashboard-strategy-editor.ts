@@ -1,12 +1,14 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
 import type { IframeDashboardStrategyConfig } from "../../strategies/iframe/iframe-dashboard-strategy";
 import type { LovelaceStrategyEditor } from "../../strategies/types";
 
@@ -26,7 +28,7 @@ export class HuiIframeDashboarStrategyEditor
   extends LitElement
   implements LovelaceStrategyEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   private _config?: IframeDashboardStrategyConfig;
@@ -36,16 +38,15 @@ export class HuiIframeDashboarStrategyEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._config}
         .schema=${SCHEMA}
-        .computeLabel=${this._computeLabelCallback}
+        .computeLabel=${this._computeLabelCallback(this._localize)}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -56,16 +57,12 @@ export class HuiIframeDashboarStrategyEditor
     fireEvent(this, "config-changed", { config: data });
   }
 
-  private _computeLabelCallback = (schema: SchemaUnion<typeof SCHEMA>) => {
-    switch (schema.name) {
-      case "url":
-        return this.hass?.localize(
-          `ui.panel.lovelace.editor.strategy.iframe.${schema.name}`
-        );
-      default:
-        return "";
-    }
-  };
+  private _computeLabelCallback = memoizeOne(
+    (localize: LocalizeFunc) => (schema: SchemaUnion<typeof SCHEMA>) =>
+      schema.name === "url"
+        ? localize(`ui.panel.lovelace.editor.strategy.iframe.${schema.name}`)
+        : ""
+  );
 }
 
 declare global {

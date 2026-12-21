@@ -7,8 +7,11 @@ import {
 } from "@mdi/js";
 import deepClone from "deep-clone-simple";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
@@ -16,6 +19,7 @@ import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-sortable";
 import "../../../components/ha-svg-icon";
+import { entitiesContext } from "../../../data/context";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import type { HomeAssistant } from "../../../types";
 import type {
@@ -50,18 +54,23 @@ const elementTypes: string[] = [
 
 @customElement("hui-picture-elements-card-row-editor")
 export class HuiPictureElementsCardRowEditor extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  public hass!: HomeAssistant;
 
   @property({ attribute: false }) public elements?: LovelaceElementConfig[];
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
   protected render() {
-    if (!this.elements || !this.hass) {
+    if (!this.elements) {
       return nothing;
     }
 
     return html`
       <h3>
-        ${this.hass.localize(
+        ${this._localize(
           "ui.panel.lovelace.editor.card.picture-elements.elements"
         )}
       </h3>
@@ -86,7 +95,7 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
                             <div>
                               <span>
                                 ${
-                                  this.hass?.localize(
+                                  this._localize(
                                     `ui.panel.lovelace.editor.card.picture-elements.element_types.${element.type}`
                                   ) || element.type
                                 }
@@ -100,21 +109,21 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
                       : nothing
                   }
                   <ha-icon-button
-                    .label=${this.hass!.localize("ui.common.delete")}
+                    .label=${this._localize("ui.common.delete")}
                     .path=${mdiClose}
                     class="remove-icon"
                     .index=${index}
                     @click=${this._removeRow}
                   ></ha-icon-button>
                   <ha-icon-button
-                    .label=${this.hass!.localize("ui.common.edit")}
+                    .label=${this._localize("ui.common.edit")}
                     .path=${mdiPencil}
                     class="edit-icon"
                     .index=${index}
                     @click=${this._editRow}
                   ></ha-icon-button>
                   <ha-icon-button
-                    .label=${this.hass!.localize("ui.common.duplicate")}
+                    .label=${this._localize("ui.common.duplicate")}
                     .path=${mdiContentDuplicate}
                     class="duplicate-icon"
                     .index=${index}
@@ -128,7 +137,7 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
         <ha-dropdown @wa-select=${this._addElement}>
           <ha-button size="s" slot="trigger" appearance="filled">
             <ha-svg-icon slot="start" .path=${mdiPlaylistPlus}></ha-svg-icon>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.lovelace.editor.card.picture-elements.new_element"
             )}
           </ha-button>
@@ -136,7 +145,7 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
             (element) => html`
               <ha-dropdown-item .value=${element}>
                 ${
-                  this.hass?.localize(
+                  this._localize(
                     `ui.panel.lovelace.editor.card.picture-elements.element_types.${element}`
                   ) || element
                 }
@@ -191,7 +200,7 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
       case "conditional":
         return (
           element.title ??
-          `${((element as ConditionalElementConfig).elements || []).length.toString()} ${this.hass?.localize("ui.panel.lovelace.editor.card.picture-elements.elements")}`
+          `${((element as ConditionalElementConfig).elements || []).length.toString()} ${this._localize("ui.panel.lovelace.editor.card.picture-elements.elements")}`
         );
     }
     return element.title ?? "Unknown type";
@@ -204,9 +213,9 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
     }
     const newElements = this.elements!.concat(
       await getElementStubConfig(
-        this.hass!,
+        this.hass,
         value,
-        Object.keys(this.hass!.entities),
+        Object.keys(this._entities ?? {}),
         []
       )
     );
@@ -231,16 +240,16 @@ export class HuiPictureElementsCardRowEditor extends LitElement {
       return;
     }
     showConfirmationDialog(this, {
-      text: this.hass!.localize(
+      text: this._localize(
         "ui.panel.lovelace.editor.card.picture-elements.confirm_delete_element",
         {
           type:
-            this.hass!.localize(
+            this._localize(
               `ui.panel.lovelace.editor.card.picture-elements.element_types.${element.type}`
             ) || element.type,
         }
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
+      confirmText: this._localize("ui.common.delete"),
       destructive: true,
       confirm: () => {
         const newElements = this.elements!.concat();
