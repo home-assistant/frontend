@@ -11,7 +11,7 @@ The [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md) is the rule, and so
 
 ## Before You Write Code
 
-Pick the routes that fit the change, combining them when more than one applies, then say which and why. The routes are [Where your idea goes](https://contributors.home-assistant.io/start/pull-requests/#where-your-idea-goes) on the contributors site: read it rather than relying on this summary. The aim is fewer pull requests, not more: a change goes ahead because people have talked about it and want it, not because someone wants to build it. Outside contributors follow the routes below as written. Maintainers: see [Two Tracks](#two-tracks).
+Pick the routes that fit the change, combining them when more than one applies, then say which and why. Outside contributors follow the routes below as written. Maintainers: see [Two Tracks](#two-tracks).
 
 - **Pull request:** a bug fix or a docs fix. Any other change needs a conversation behind it first, as the next routes say.
 - **Show it's wanted:** anything else needs evidence that people have talked about it and want it. A feature request (below) is one way, and so is a conversation in one of the community channels [Where we talk](https://contributors.home-assistant.io/start/where-we-talk/#by-area) lists. Link it in the pull request. The template's "established pattern in a new place" is the bar for skipping a UX discussion, never for skipping this: someone still has to have asked for the change.
@@ -78,7 +78,7 @@ Frontend maintainers decide what goes into the frontend ([Who decides](https://c
 **Outside contributors:**
 
 - Discuss first for anything beyond a bug fix or a docs fix, with a linked conversation that shows the change is wanted, as [Before You Write Code](#before-you-write-code) says. An established pattern in a new place can skip the UX discussion, not that conversation. Add a UX or architecture discussion where the change needs one, and an approved task when the area is planned work. Three reasons: the impact on users ([the user comes first](https://contributors.home-assistant.io/start/principles/#the-user-comes-first)), the debt a new option leaves, and who maintains it afterwards ([Being a good neighbor](https://contributors.home-assistant.io/start/pull-requests/#being-a-good-neighbor)).
-- Opening a pull request doesn't decide that a change goes in: the maintainers do ([Check that it fits](https://contributors.home-assistant.io/start/pull-requests/#check-that-it-fits)).
+- Opening a pull request doesn't decide that a change goes in: the maintainers do ([Who decides](https://contributors.home-assistant.io/design/how-we-design/#who-decides)).
 - Try ideas on a fork branch and show screenshots or a recording in the discussion ([Open it when it's ready](https://contributors.home-assistant.io/frontend/development/pull-requests/#open-it-when-its-ready-for-review)).
 - No dependent pull requests ([Being a good neighbor](https://contributors.home-assistant.io/start/pull-requests/#being-a-good-neighbor)). GitHub stacks need every branch in one repository, so a fork can't hold one anyway.
 
