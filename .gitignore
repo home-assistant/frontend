@@ -68,5 +68,3 @@ test/e2e/app/dist/
 
 test/benchmarks/results/
 storybook-static/
-
-.yarn/*
