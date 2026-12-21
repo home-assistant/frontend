@@ -14509,9 +14509,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]",
                 "style_list": {
                   "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
-                  "buttons_description": "Start a preset from a row of buttons",
+                  "buttons_description": "Start the timer from a row of buttons",
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
-                  "dropdown_description": "Start a preset from a menu"
+                  "dropdown_description": "Start the timer from a menu"
                 },
                 "data": {
                   "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
