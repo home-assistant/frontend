@@ -844,6 +844,61 @@ const SCHEMAS: {
           },
         },
       },
+      colored_items: {
+        name: "Items with color",
+        default: [
+          { name: "Comfort", color: "green" },
+          { name: "Warm", color: "amber" },
+          { name: "Hot", color: "red" },
+          { name: "Custom", color: "#ff5722" },
+        ],
+        selector: {
+          object: {
+            color_field: "color",
+            multiple: true,
+            fields: {
+              name: {
+                label: "Name",
+                selector: { text: {} },
+                required: true,
+              },
+              color: {
+                label: "Color",
+                selector: { ui_color: {} },
+                required: true,
+              },
+            },
+          },
+        },
+      },
+      colored_items_fixed: {
+        name: "Items with color, fixed order",
+        default: [
+          { name: "Comfort", color: "green" },
+          { name: "Warm", color: "amber" },
+          { name: "Hot", color: "red" },
+          { name: "Custom", color: "#ff5722" },
+        ],
+        selector: {
+          object: {
+            color_field: "color",
+            multiple: true,
+            reorder: false,
+            fields: {
+              name: {
+                label: "Name",
+                selector: { text: {} },
+                required: true,
+              },
+              color: {
+                label: "Color",
+                selector: { ui_color: {} },
+                required: true,
+              },
+            },
+          },
+        },
+      },
     },
   },
 ];

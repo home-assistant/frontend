@@ -32,6 +32,8 @@ interface VoiceTurn {
   // Audio recorded before the pipeline run has a binary handler
   audioBuffer?: Int16Array[];
   responseStarted: boolean;
+  speechStarted: boolean;
+  audioFailed: boolean;
   runEnded: boolean;
   audioEnded: boolean;
   continueConversation: boolean;
@@ -74,6 +76,8 @@ export class AssistVoiceSession {
       callbacks,
       audioBuffer: [],
       responseStarted: false,
+      speechStarted: false,
+      audioFailed: false,
       runEnded: false,
       audioEnded: false,
       continueConversation: false,
@@ -171,6 +175,17 @@ export class AssistVoiceSession {
     }
     turn.callbacks.event(event);
 
+    if (
+      !turn.speechStarted &&
+      (event.type === "tts-start" ||
+        (event.type === "intent-progress" && event.data.tts_start_streaming))
+    ) {
+      turn.speechStarted = true;
+      if (turn.audioFailed) {
+        turn.callbacks.playbackError();
+      }
+    }
+
     if (event.type === "run-start") {
       turn.binaryHandlerId =
         event.data.runner_data.stt_binary_handler_id ?? undefined;
@@ -252,7 +267,10 @@ export class AssistVoiceSession {
     audio.addEventListener("canplaythrough", () => turn.audio?.play());
     audio.addEventListener("error", () => {
       if (turn === this._turn && turn.audio === audio) {
-        turn.callbacks.playbackError();
+        turn.audioFailed = true;
+        if (turn.speechStarted) {
+          turn.callbacks.playbackError();
+        }
         stopped(false);
       }
     });

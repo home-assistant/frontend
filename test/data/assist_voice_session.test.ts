@@ -241,6 +241,37 @@ describe("AssistVoiceSession", () => {
     expect(callbacks.ended).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it.each([
+    ["the run has no speech", ["text-delta", "audio-error", "run-end"], 0],
+    ["the run fails during speech", ["tts-start", "error", "audio-error"], 0],
+    ["the audio fails during speech", ["tts-start", "audio-error"], 1],
+    ["the audio fails while streaming", ["stream-start", "audio-error"], 1],
+    [
+      "the audio fails before speech",
+      ["audio-error", "stream-start", "tts-start"],
+      1,
+    ],
+  ])("reports the audio error when %s", async (_name, steps, expected) => {
+    const session = new AssistVoiceSession(listeningChanged);
+    const { callbacks, run } = await startTurn(session);
+    run.send(runStart);
+    for (const step of steps) {
+      if (step === "audio-error") {
+        audios[0].dispatchEvent(new Event("error"));
+      } else if (step === "text-delta") {
+        run.send(
+          event("intent-progress", { chat_log_delta: { role: "assistant" } })
+        );
+      } else if (step === "stream-start") {
+        run.send(event("intent-progress", { tts_start_streaming: true }));
+      } else {
+        run.send(event(step, { message: "failed" }));
+      }
+    }
+
+    expect(callbacks.playbackError).toHaveBeenCalledTimes(expected);
+  });
+
   it("drops the events of a turn that ended", async () => {
     const session = new AssistVoiceSession(listeningChanged);
     const { callbacks, run } = await startTurn(session);

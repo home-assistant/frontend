@@ -391,6 +391,46 @@ describe("TraceTree wait_for_trigger branches", () => {
   });
 });
 
+describe("TraceTree wait_template branches", () => {
+  const wait = {
+    wait_template: "{{ true }}",
+    on_complete: [{ delay: 1 }],
+    on_timeout: [{ delay: 2 }],
+  };
+
+  // A template wait records completion in `completed`, never a trigger
+  it.each([
+    ["on_complete", { wait: { completed: true, remaining: 5 } }],
+    ["on_timeout", { wait: { completed: false, remaining: 0 }, timeout: true }],
+    ["on_timeout", { wait: { completed: false, remaining: 0 } }],
+    ["neither", { wait: { completed: false, remaining: 5 } }],
+  ] as const)("tracks the %s branch the wait took", (choice, result) => {
+    const [onComplete, onTimeout] = new TraceTree(
+      createTrace([wait], [{ path: "sequence/0", timestamp, result }])
+    ).sequence[0].branches;
+    expect(onComplete.path).toBe("sequence/0/on_complete");
+    expect(onComplete.hasTrace).toBe(choice === "on_complete");
+    expect(onTimeout.hasTrace).toBe(choice === "on_timeout");
+  });
+
+  it("only defers completion on the taken slot", () => {
+    const finishedWith = (slot: string) =>
+      thenBranchOf(
+        [{ wait_template: "", [slot]: [{ delay: 1 }] } as Action],
+        [{ ...step, result: { wait: { completed: true, remaining: 5 } } }],
+        { state: "running" }
+      ).finished;
+    expect(finishedWith("on_timeout")).toBe(true);
+    expect(finishedWith("on_complete")).toBe(false);
+  });
+
+  it("has no branches without on_complete or on_timeout actions", () => {
+    expect(
+      new TraceTree(createTrace([{ wait_template: "" }])).sequence[0].branches
+    ).toEqual([]);
+  });
+});
+
 describe("TraceTree branch completion", () => {
   it("marks only branches with traced steps as tracked", () => {
     const [thenBranch, elseBranch] = new TraceTree(
