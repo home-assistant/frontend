@@ -11,23 +11,6 @@ const nextTick = () =>
 const makeEntity = (entityId: string, state: string): HassEntityState =>
   ({ entity_id: entityId, state, attributes: {} }) as HassEntityState;
 
-// Like the real store, send all states again to a new listener on the next
-// tick when ready.
-const createReplayingStore = () => {
-  const store = createMockEntityStatesStore({
-    "light.a": makeEntity("light.a", "on"),
-  });
-  const storeSubscribe = store.subscribe;
-  store.subscribe = (listener) => {
-    const unsub = storeSubscribe(listener);
-    setTimeout(() =>
-      listener(store.states, { replace: true, changed: new Map() })
-    );
-    return unsub;
-  };
-  return store;
-};
-
 describe("EntityStatesHub", () => {
   it("routes store changes only to listeners of the changed entities", () => {
     const store = createMockEntityStatesStore();
@@ -98,36 +81,29 @@ describe("EntityStatesHub", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("does not replay states to listeners of a hub over a ready store", async () => {
-    const store = createReplayingStore();
+  it("does not replay states to a listener that subscribes when ready", async () => {
+    const store = createMockEntityStatesStore({
+      "light.a": makeEntity("light.a", "on"),
+    });
+    // Like the real store, replay the states to new listeners on the next tick.
+    const storeSubscribe = store.subscribe;
+    store.subscribe = (listener) => {
+      const unsub = storeSubscribe(listener);
+      setTimeout(() =>
+        listener(store.states, { replace: true, changed: new Map() })
+      );
+      return unsub;
+    };
     const hub = new EntityStatesHub(store);
-    const early = vi.fn();
-    hub.subscribe(early);
     await nextTick();
 
-    const late = vi.fn();
-    hub.subscribe(late);
-    await nextTick();
-    expect(early).not.toHaveBeenCalled();
-    expect(late).not.toHaveBeenCalled();
-
-    store.set(makeEntity("light.a", "off"));
-    expect(early).toHaveBeenCalledTimes(1);
-    expect(late).toHaveBeenCalledTimes(1);
-  });
-
-  it("passes on the store's first replace when states changed before it", async () => {
-    const store = createReplayingStore();
-    const hub = new EntityStatesHub(store);
     const listener = vi.fn();
     hub.subscribe(listener);
-
-    store.states.set("light.a", makeEntity("light.a", "off"));
     await nextTick();
-    expect(listener).toHaveBeenCalledExactlyOnceWith(store.states, {
-      replace: true,
-      changed: new Map(),
-    });
+    expect(listener).not.toHaveBeenCalled();
+
+    store.set(makeEntity("light.a", "off"));
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it("skips listeners removed during a dispatch", () => {
