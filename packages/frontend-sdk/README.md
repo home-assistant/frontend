@@ -11,12 +11,29 @@ for Home Assistant.
 ## Installation
 
 ```bash
-npm install --save-exact @home-assistant/frontend-sdk@alpha
+npm install --save-exact @home-assistant/frontend-sdk
 ```
 
 `lit` is an optional peer dependency, needed only for
 `@home-assistant/frontend-sdk/lit`. The package is published as ES2021, like
 Lit 3.
+
+## Releases
+
+The SDK is released with the Home Assistant frontend, when it has changes:
+
+- The Home Assistant beta gets a beta of the next version, like
+  `0.2.0-beta.0`, under the npm tag `beta`. Fixes during the beta come out as
+  the next beta.
+- The stable Home Assistant release gets the stable version, like `0.2.0`,
+  under `latest`. Later fixes come out as patch versions, like `0.2.1`.
+
+Each version has a
+[GitHub release](https://github.com/home-assistant/frontend/releases) and a
+section in the [changelog](CHANGELOG.md). Changes to the SDK add an entry
+under `## Unreleased` in the changelog: those decide the next version. The
+[components package](https://github.com/home-assistant/frontend/tree/dev/packages/components#changelog-and-versions)
+describes how.
 
 ## Why
 

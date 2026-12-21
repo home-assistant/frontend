@@ -226,7 +226,7 @@ const main = async () => {
 
     if (!isStableVersion(pkg.version) || changes === undefined) {
       skip(
-        `not released: ${pkg.version} was not set by script/version_bump.js, which gives a version like 1.2.3 its own changelog section`,
+        `Not released: ${pkg.version} was not set by script/version_bump.js, which gives a version like 1.2.3 its own changelog section`,
         "notice"
       );
       continue;
@@ -235,18 +235,20 @@ const main = async () => {
     // eslint-disable-next-line no-await-in-loop
     const packument = await fetchPackument(pkg.name);
 
-    if (!packument) {
-      skip(
-        "not released: not on npm yet. Publish the first version by hand and set up trusted publishing for this workflow.",
-        "notice"
-      );
+    // npm trusted publishing is set up per package, which has to exist first
+    const notOnNpm =
+      "Not on npm yet: publish a first version by hand, like 0.0.0-stage, and set up trusted publishing for .github/workflows/release.yaml";
+
+    if (!packument && !dryRun) {
+      skip(`Not released. ${notOnNpm}`, "warning");
       continue;
     }
 
-    const publishedVersions = Object.keys(packument.versions);
+    // A dry run still builds and packs a package that isn't on npm yet
+    const publishedVersions = Object.keys(packument?.versions ?? {});
     const latest = latestBeta(pkg.version, publishedVersions);
     const latestChangelog =
-      prerelease && latest
+      packument && prerelease && latest
         ? // eslint-disable-next-line no-await-in-loop
           await fetchPublishedChangelog(packument, latest)
         : undefined;
@@ -262,14 +264,14 @@ const main = async () => {
     });
 
     if (!plan) {
-      skip(`already released as stable`);
+      skip("Already released as stable");
       continue;
     }
 
     const tag = releaseTag(pkg.name, plan.version);
 
     if (!plan.publish && releaseExists(repo, tag)) {
-      rows.push([pkg.name, plan.version, plan.distTag, "already released"]);
+      rows.push([pkg.name, plan.version, plan.distTag, "Already released"]);
       continue;
     }
 
@@ -278,8 +280,8 @@ const main = async () => {
     }
 
     const action = plan.publish
-      ? `${dryRun ? "would be " : ""}published, with a GitHub release`
-      : `${dryRun ? "would get its" : "created its"} missing GitHub release`;
+      ? `${dryRun ? "Would be published" : "Published"}, with a GitHub release`
+      : `${dryRun ? "Would get its" : "Created its"} missing GitHub release`;
 
     if (plan.publish) {
       // eslint-disable-next-line no-await-in-loop
@@ -309,7 +311,10 @@ const main = async () => {
       pkg.name,
       plan.version,
       plan.distTag,
-      [action, plan.heldBack].filter(Boolean).join(". "),
+      [action, plan.heldBack, packument ? undefined : notOnNpm]
+        .filter(Boolean)
+        .map((part) => part?.replace(/\.$/, ""))
+        .join(". ") + ".",
     ]);
   }
 

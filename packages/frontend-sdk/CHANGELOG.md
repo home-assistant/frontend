@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0-alpha.0
+## Unreleased
 
-First alpha release.
+First release.
 
 - Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
   all entity states as a `ReadonlyMap` and what changed as
