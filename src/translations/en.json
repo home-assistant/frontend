@@ -14330,6 +14330,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14353,6 +14357,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14376,6 +14384,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14399,6 +14411,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14408,7 +14424,9 @@
                 "style": "Style",
                 "style_list": {
                   "dropdown": "Dropdown",
-                  "icons": "Icons"
+                  "dropdown_description": "Pick a mode from a menu",
+                  "icons": "Icons",
+                  "icons_description": "Pick a mode from a row of icons"
                 },
                 "customize_modes": "Customize preset modes",
                 "preset_modes": "Preset modes",
@@ -14422,6 +14440,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14523,6 +14545,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14549,6 +14575,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14673,6 +14703,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
