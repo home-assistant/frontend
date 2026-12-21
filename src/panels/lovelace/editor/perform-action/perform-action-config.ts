@@ -113,16 +113,17 @@ const getKeptData = (
   description: HassService | undefined
 ): ServiceAction["data"] => {
   // The same service keeps its data, even when emptied, so the service
-  // defaults don't come back. Only the target IDs that older configs have in
-  // `data` move to the target.
+  // defaults don't come back
   if (service === current.action) {
-    return description?.target && current.data
-      ? Object.fromEntries(
-          Object.entries(current.data).filter(
-            ([key]) => !(TARGET_KEYS as readonly string[]).includes(key)
-          )
-        )
-      : current.data;
+    if (!description?.target || !current.data) {
+      return current.data;
+    }
+    // The target IDs that older configs have in the data move to the target
+    return Object.fromEntries(
+      Object.entries(current.data).filter(
+        ([key]) => !(TARGET_KEYS as readonly string[]).includes(key)
+      )
+    );
   }
   const fields = new Set(
     getServiceFlatFields(description?.fields ?? {}).map(([key]) => key)
@@ -136,7 +137,8 @@ const getKeptData = (
 /**
  * Switches `config` to the service of `action`. Keeps the target when the new
  * service takes one, the data it has fields for and the other options of
- * `config`. A target picked with the new service replaces the old one.
+ * `config`. A target picked with the new service replaces the old one, and
+ * picking the same service with another target keeps its data.
  */
 export const replacePerformAction = (
   config: PerformActionConfig,
