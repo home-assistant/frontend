@@ -7,6 +7,7 @@ import type {
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import { callSafely } from "../common/util/call-safely";
+import { shallowEqual } from "../common/util/shallow-equal";
 
 /**
  * Read-only per-entity state index shared through `entityStatesHubContext`,
@@ -21,9 +22,16 @@ export class EntityStatesHub implements EntityStatesHubContract {
 
   private _listeners = new Set<EntityStatesListener>();
 
+  private _statesAtSubscribe?: Map<string, HassEntityState>;
+
   constructor(store: EntityStatesStore) {
     this._store = store;
-    store.subscribe((_states, change) => this._dispatch(change));
+    // A ready store first sends all states again as a replace. Skip it when
+    // nothing changed since then, listeners already read these states.
+    if (store.ready) {
+      this._statesAtSubscribe = new Map(store.states);
+    }
+    store.subscribe((_states, change) => this._onStoreChange(change));
   }
 
   public get ready(): boolean {
@@ -70,6 +78,15 @@ export class EntityStatesHub implements EntityStatesHubContract {
         }
       }
     };
+  }
+
+  private _onStoreChange(change: EntityStatesChange): void {
+    const initial = this._statesAtSubscribe;
+    this._statesAtSubscribe = undefined;
+    if (initial && shallowEqual(initial, this._store.states)) {
+      return;
+    }
+    this._dispatch(change);
   }
 
   private _dispatch(change: EntityStatesChange): void {
