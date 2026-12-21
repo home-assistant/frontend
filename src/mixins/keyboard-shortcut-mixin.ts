@@ -33,7 +33,12 @@ export const renderAddShortcutTooltip = (
   forId: string
 ) =>
   enabled
-    ? html`<ha-tooltip slot="fab" for=${forId} placement="left">
+    ? html`<ha-tooltip
+        slot="fab"
+        for=${forId}
+        placement="left"
+        type="description"
+      >
         ${isMac ? "⌘ ⌥ N" : `${localize("ui.dialogs.shortcuts.keys.ctrl")} + Alt + N`}
       </ha-tooltip>`
     : nothing;
