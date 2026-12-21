@@ -18,6 +18,11 @@
   maintainers why we should accept this pull request. If it fixes a bug
   or resolves a feature request, be sure to link to that issue or discussion
   in the additional information section.
+
+  Note: Bug fixes and features that apply an established pattern to a new place
+  can go straight to a PR. If your PR adds a new option or a feature that goes
+  beyond an existing pattern, please propose it in the UX design discussions
+  first (https://github.com/OpenHomeFoundation/ux-design/discussions).
 -->
 
 
@@ -79,6 +84,10 @@ If user exposed functionality or configuration variables are added/changed:
 
 - [ ] Documentation added/updated for [www.home-assistant.io][docs-repository]
 
+If this PR adds a new option or feature beyond applying an established pattern to a new place:
+
+- [ ] Proposed in [UX design discussions][ux-discussions] (linked under Additional information above)
+
 <!--
   This project is very active and we have a high turnover of pull requests.
 
@@ -110,3 +119,4 @@ To help with the load of incoming pull requests:
 [docs-repository]: https://github.com/home-assistant/home-assistant.io
 [contributors-repository]: https://github.com/home-assistant/contributors.home-assistant.io
 [perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it
+[ux-discussions]: https://github.com/OpenHomeFoundation/ux-design/discussions
