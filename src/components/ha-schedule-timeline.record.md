@@ -74,6 +74,8 @@ Editing a weekly, recurring schedule as time blocks on one 24-hour track per day
 - `behaviour.5` Narrow blocks hide their times. Hovering or focusing a block shows its full label in a tooltip.
 - `behaviour.6` Before a change from the timeline is applied, the parent can confirm it, for example to discard unsaved edits. If the week changed while confirming, the change is dropped.
 - `behaviour.7` When a block with focus is deleted, focus moves to the last block of that day, or to its day menu.
+- `behaviour.8` Escape cancels a drag, and letting go then changes nothing. The Escape does not reach the dialog around the timeline.
+- `behaviour.9` Only one drag runs at a time. Another finger on a track is ignored until the drag ends.
 
 **Content**
 

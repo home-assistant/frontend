@@ -35,18 +35,27 @@ import "./ha-schedule-weekday-picker";
 const withoutEmptyData = (data?: ScheduleBlockData) =>
   data && Object.keys(data).length ? data : undefined;
 
-/** The time input passes on hours and minutes out of range, like `08:99`. */
-const isValidTime = (time: string): boolean => {
+/**
+ * The time input passes on hours and minutes out of range, like `08:99`. An
+ * end time can be `24:00`, the end of the day as the timeline shows it.
+ */
+const isValidTime = (time: string, isEnd = false): boolean => {
   const [hours, minutes] = time.split(":").map(Number);
   return (
     Number.isInteger(hours) &&
     Number.isInteger(minutes) &&
     hours >= 0 &&
-    hours < 24 &&
     minutes >= 0 &&
-    minutes < 60
+    minutes < 60 &&
+    (hours < 24 || (isEnd && hours === 24 && minutes === 0))
   );
 };
+
+/**
+ * The end of the day is midnight in the time input, which has no `24:00` in
+ * 12-hour format. A typed `24:00` means the same.
+ */
+const endAsMidnight = (time: string) => (time === "24:00" ? "00:00" : time);
 
 /** Why a draft cannot be applied. */
 type DraftProblem =
@@ -96,8 +105,7 @@ export class HaScheduleBlockEditor extends LitElement {
     super.willUpdate(changedProps);
     if (changedProps.has("block") || changedProps.has("source")) {
       this._from = this.block.from;
-      // The time input cannot show 24:00, midnight means the end of the day.
-      this._to = this.block.to === "24:00" ? "00:00" : this.block.to;
+      this._to = endAsMidnight(this.block.to);
       this._days = this.source ? [this.source.day] : [];
       this._data = this.block.data;
       this._dataValid = true;
@@ -220,7 +228,7 @@ export class HaScheduleBlockEditor extends LitElement {
     const days = this.source ? [this.source.day] : [];
     return (
       this._from !== this.block.from ||
-      this._to !== (this.block.to === "24:00" ? "00:00" : this.block.to) ||
+      endAsMidnight(this._to) !== endAsMidnight(this.block.to) ||
       this._days.length !== days.length ||
       this._days.some((day) => !days.includes(day)) ||
       !this._dataValid ||
@@ -233,7 +241,7 @@ export class HaScheduleBlockEditor extends LitElement {
 
   private _problem(draft: ScheduleBlock): DraftProblem | undefined {
     // A cleared time input is empty, which is not midnight.
-    if (!isValidTime(this._from) || !isValidTime(this._to)) {
+    if (!isValidTime(this._from) || !isValidTime(this._to, true)) {
       return { type: "invalid_time" };
     }
     if (timeToMinutes(draft.to) <= timeToMinutes(draft.from)) {
@@ -268,18 +276,20 @@ export class HaScheduleBlockEditor extends LitElement {
 
   private _toChanged(ev: ValueChangedEvent<string | undefined>) {
     ev.stopPropagation();
-    this._to = this._inputTime(ev.detail.value);
+    this._to = this._inputTime(ev.detail.value, true);
   }
 
   /**
    * The user changed this time, so drop its seconds, which the input keeps
    * but does not show. Invalid input stays, to show it.
    */
-  private _inputTime(value?: string): string {
+  private _inputTime(value?: string, isEnd = false): string {
     if (!value) {
       return "";
     }
-    return isValidTime(value) ? value.split(":").slice(0, 2).join(":") : value;
+    return isValidTime(value, isEnd)
+      ? value.split(":").slice(0, 2).join(":")
+      : value;
   }
 
   private _daysChanged(ev: ValueChangedEvent<ScheduleWeekday[]>) {

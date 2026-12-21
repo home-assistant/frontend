@@ -119,8 +119,17 @@ export class HaScheduleTimeline extends LitElement {
   /** The block with focus, while a new week may remove its element. */
   private _focusedBlock?: { element: Element; day: ScheduleWeekday };
 
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._drag = undefined;
+    window.removeEventListener("keydown", this._dragKeyDown, true);
+  }
+
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
+    if (changedProps.has("readonly") && this.readonly) {
+      this._drag = undefined;
+    }
     if (!changedProps.has("value")) {
       return;
     }
@@ -146,6 +155,15 @@ export class HaScheduleTimeline extends LitElement {
 
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
+    // Focus is rarely on the timeline while dragging, so Escape is caught
+    // before it reaches anything else, like the dialog around the timeline.
+    if ((changedProps as PropertyValues).has("_drag")) {
+      if (this._drag) {
+        window.addEventListener("keydown", this._dragKeyDown, true);
+      } else {
+        window.removeEventListener("keydown", this._dragKeyDown, true);
+      }
+    }
     const focused = this._focusedBlock;
     this._focusedBlock = undefined;
     // Deleting the last block of a day removes the element with focus, so
@@ -454,7 +472,8 @@ export class HaScheduleTimeline extends LitElement {
   private _pointerDown(
     ev: PointerEvent & HASSDomCurrentTargetEvent<HTMLElement>
   ): void {
-    if (this.readonly || ev.button !== 0 || !this.value) {
+    // A second finger on the track does not take over the drag.
+    if (this.readonly || this._drag || ev.button !== 0 || !this.value) {
       return;
     }
     const track = ev.currentTarget;
@@ -585,9 +604,19 @@ export class HaScheduleTimeline extends LitElement {
     this._commit(value, { day: drag.day, index });
   }
 
-  private _pointerCancel(): void {
-    this._drag = undefined;
+  private _pointerCancel(ev: PointerEvent): void {
+    if (ev.pointerId === this._drag?.pointerId) {
+      this._drag = undefined;
+    }
   }
+
+  private _dragKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._drag = undefined;
+    }
+  };
 
   private _blockRef(blockEl: HTMLElement): ScheduleBlockRef {
     return {
