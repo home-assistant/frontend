@@ -252,6 +252,23 @@ describe("perform action config", () => {
       ).target
     ).toEqual({ area_id: "hall" });
     expect(
+      replacePerformAction(
+        {
+          action: "perform-action",
+          perform_action: "light.turn_on",
+          data: {},
+          target: { area_id: "kitchen" },
+        },
+        { action: "light.turn_on", target: { area_id: "hall" } },
+        services
+      )
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "light.turn_on",
+      data: {},
+      target: { area_id: "hall" },
+    });
+    expect(
       replacePerformAction(config, { action: "script.morning" }, services)
     ).toEqual({
       action: "perform-action",

@@ -106,6 +106,27 @@ export const getServiceActionTarget = (
   return target;
 };
 
+const getSupportedData = (
+  current: ServiceAction,
+  service: string | undefined,
+  services: HassServices
+): ServiceAction["data"] => {
+  // The same service with another target keeps its data as it is, even when
+  // emptied, so the service defaults don't come back
+  if (service === current.action) {
+    return current.data;
+  }
+  const fields = new Set(
+    getServiceFlatFields(getService(services, service)?.fields ?? {}).map(
+      ([key]) => key
+    )
+  );
+  const data = Object.fromEntries(
+    Object.entries(current.data ?? {}).filter(([key]) => fields.has(key))
+  );
+  return Object.keys(data).length ? data : undefined;
+};
+
 /**
  * Switches `config` to the service of `action`. Keeps the target when the new
  * service takes one, the data it has fields for and the other options of
@@ -116,21 +137,17 @@ export const replacePerformAction = (
   action: ServiceAction,
   services: HassServices
 ): CallServiceActionConfig => {
-  const service = getService(services, action.action);
   const current = performActionToServiceAction(config);
-  const fields = new Set(
-    getServiceFlatFields(service?.fields ?? {}).map(([key]) => key)
-  );
-  const data = Object.fromEntries(
-    Object.entries(current.data ?? {}).filter(([key]) => fields.has(key))
-  );
+  const data = getSupportedData(current, action.action, services);
   const target =
     action.target ??
-    (service?.target ? getServiceActionTarget(current) : undefined);
+    (getService(services, action.action)?.target
+      ? getServiceActionTarget(current)
+      : undefined);
   return serviceActionToPerformAction(
     {
       action: action.action,
-      ...(Object.keys(data).length ? { data } : {}),
+      ...(data ? { data } : {}),
       ...(target ? { target } : {}),
     },
     config
