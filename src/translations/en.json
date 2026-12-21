@@ -12209,7 +12209,7 @@
                     "segments": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::segments%]"
                   },
                   "options_description": {
-                    "color": "Uses one color for the whole gauge",
+                    "color": "One color for the whole gauge",
                     "severity": "Green, yellow, and red from the values you set",
                     "segments": "Your own colors, each from a value you set"
                   }
