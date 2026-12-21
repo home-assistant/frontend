@@ -31,7 +31,7 @@ A linked task or epic shows the work is wanted, not that its design is settled: 
 
 ## Pull Request Body
 
-Follow [Pull Requests](../../../AGENTS.md#pull-requests) for the body, and explain what the change does for users, not only implementation details.
+Follow [`ha-frontend-pull-requests`](../ha-frontend-pull-requests/SKILL.md) for the body, and explain what the change does for users, not only implementation details.
 
 ## Documentation Elsewhere
 
