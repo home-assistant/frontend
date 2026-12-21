@@ -56,7 +56,7 @@
     "build-storybook": "cem analyze && storybook build"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0"
+    "@floating-ui/dom": "^1.8.1"
   },
   "peerDependencies": {
     "lit": "^3.3.0"

@@ -259,6 +259,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                       multiple: true,
                       reorder: false,
                       translation_key: "segments",
+                      color_field: "color",
                       fields: {
                         from: {
                           required: true,
