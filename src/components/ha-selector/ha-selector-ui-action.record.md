@@ -106,8 +106,8 @@ For "Perform action", `hui-action-editor` renders `hui-perform-action-editor` fr
 
 ## 5. Decision log
 
-| Date       | Decision                                         | Reason                                                                                                                | By        |
-| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------- |
-| 2026-12-18 | No delete button on the perform action row       | Switching the select removes the interaction already. [#57102](https://github.com/home-assistant/frontend/pull/57102) | wendevlin |
-| 2026-12-18 | Cancelling Replace may return to the card editor | Accepted while planning the follow-up. [#57102](https://github.com/home-assistant/frontend/pull/57102)                | wendevlin |
-| 2026-12-21 | The row gets a menu with Edit and Replace        | No row menu before there was something useful in it. Replace is the first.                                            | wendevlin |
+| Date       | Decision                                         | Reason                                                                                                                                     | By        |
+| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| 2026-12-18 | No delete button on the perform action row       | Switching the select removes the interaction already. [#57102](https://github.com/home-assistant/frontend/pull/57102)                      | wendevlin |
+| 2026-12-18 | Cancelling Replace may return to the card editor | Accepted while planning the follow-up. [#57102](https://github.com/home-assistant/frontend/pull/57102)                                     | wendevlin |
+| 2026-12-21 | The row gets a menu with Edit and Replace        | No row menu before there was something useful in it. Replace is the first. [#57152](https://github.com/home-assistant/frontend/pull/57152) | wendevlin |
