@@ -35,7 +35,8 @@ const SCHEMA = [
     required: true,
     selector: {
       select: {
-        mode: "dropdown",
+        mode: "box",
+        box_max_columns: 2,
         translation_key: "color_mode",
         options: ["color", "severity", "segments"],
       },

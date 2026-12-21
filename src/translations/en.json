@@ -14848,6 +14848,11 @@
                       "color": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::color%]",
                       "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
                       "segments": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::segments%]"
+                    },
+                    "options_description": {
+                      "color": "Always the card color",
+                      "severity": "Green, yellow, or red depending on the value",
+                      "segments": "Your own colors, each from a value you set"
                     }
                   },
                   "segments": {
