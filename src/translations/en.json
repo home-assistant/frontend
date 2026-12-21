@@ -14587,7 +14587,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
                 "style_list": {
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
-                  "buttons": "Buttons"
+                  "dropdown_description": "Pick an option from a menu",
+                  "buttons": "Buttons",
+                  "buttons_description": "Pick an option from a row of buttons"
                 },
                 "options": "Options",
                 "customize_options": "Customize options",
@@ -14601,6 +14603,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::dropdown_description%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons_description%]"
                     }
                   }
                 }
