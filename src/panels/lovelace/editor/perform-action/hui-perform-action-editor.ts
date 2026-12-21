@@ -1,10 +1,5 @@
 import type { ContextType } from "@lit/context";
-import {
-  mdiDotsVertical,
-  mdiPencil,
-  mdiPlus,
-  mdiSwapHorizontal,
-} from "@mdi/js";
+import { mdiDotsVertical, mdiPlus, mdiSwapHorizontal } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -21,7 +16,6 @@ import type { HaAutomationRow } from "../../../../components/automation/ha-autom
 import "../../../../components/ha-button";
 import type { HaButton } from "../../../../components/ha-button";
 import "../../../../components/ha-dropdown";
-import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-icon";
@@ -67,7 +61,7 @@ import { showPerformActionDialog } from "./show-dialog-perform-action";
  * @element hui-perform-action-editor
  *
  * @summary
- * A row that opens the edit dialog, with a menu to edit or replace the action,
+ * A row that opens the edit dialog, with a menu to replace the action,
  * or an add button while no service is picked.
  *
  * @fires value-changed - When the action changes. `detail.value` is the new `CallServiceActionConfig`.
@@ -169,17 +163,13 @@ export class HuiPerformActionEditor extends LitElement {
             placement="bottom-end"
             @click=${preventDefaultStopPropagation}
             @keydown=${stopPropagation}
-            @wa-select=${this._menuSelected}
+            @wa-select=${this._replaceSelected}
           >
             <ha-icon-button
               slot="trigger"
               .label=${localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
-            <ha-dropdown-item value="edit">
-              <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
-              ${localize("ui.common.edit")}
-            </ha-dropdown-item>
             <ha-dropdown-item value="replace">
               <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
               ${localize("ui.common.replace")}
@@ -246,12 +236,8 @@ export class HuiPerformActionEditor extends LitElement {
     this._showEditDialog(this.config as CallServiceActionConfig);
   }
 
-  private _menuSelected(ev: HaDropdownSelectEvent<"edit" | "replace">) {
-    if (ev.detail.item.value === "edit") {
-      this._edit();
-    } else {
-      this._replace(this.config as CallServiceActionConfig);
-    }
+  private _replaceSelected() {
+    this._replace(this.config as CallServiceActionConfig);
   }
 
   private _showEditDialog(config: CallServiceActionConfig) {

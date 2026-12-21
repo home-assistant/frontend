@@ -104,7 +104,7 @@ A `LitElement` with its own layout. It uses `ha-icon-button` for the expand butt
 
 `[open]`
 
-- `[open]` Also used outside the automation editor: the dashboard action editor shows a perform action as a row with its target chips and a menu with Edit and Replace, and clicking it opens the action in a dialog (`hui-perform-action-editor`).
+- `[open]` Also used outside the automation editor: the dashboard action editor shows a perform action as a row with its target chips and a menu with Replace, and clicking it opens the action in a dialog (`hui-perform-action-editor`).
 
 ## 5. Decision log
 
