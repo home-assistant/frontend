@@ -138,7 +138,9 @@ class EntityStatesHubController<V> implements ReactiveController {
 
   // Runs after the hub context request, so this only syncs without a hub
   public hostConnected(): void {
-    this._sync(false);
+    if (!this._hub) {
+      this._sync(false);
+    }
   }
 
   public hostUpdate(): void {
