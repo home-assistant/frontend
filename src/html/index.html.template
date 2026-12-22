@@ -150,9 +150,6 @@
 
     <% if (obj.hassUrl === "") { %>
       <script>
-        // The app entry calls this right after it installs the scoped custom
-        // element registry polyfill, so extra modules define their elements in
-        // the registry that the app uses.
         window.customCards = window.customCards || [];
         window.__haCustomCardSources = new WeakMap();
         (function () {
@@ -169,6 +166,9 @@
             return originalPush.apply(this, arguments);
           };
         })();
+        // The app entry calls this right after it installs the scoped custom
+        // element registry polyfill, so extra modules define their elements in
+        // the registry that the app uses.
         window.__haLoadExtraModules = function () {
           {%- for extra_module in extra_modules -%}
           // Caught, or the boot recovery guard reads it as a stale build.

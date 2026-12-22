@@ -184,7 +184,8 @@ export class HuiCardPicker extends LitElement {
   private _customCardGroups = memoizeOne(
     (
       cardElements: CardElement[],
-      integrations: Record<string, string>
+      integrations: Record<string, string>,
+      { localize, language }: ContextType<typeof internationalizationContext>
     ): [string, CardElement[]][] => {
       const groups = new Map<string, CardElement[]>();
       for (const cardElement of cardElements) {
@@ -193,7 +194,6 @@ export class HuiCardPicker extends LitElement {
           OTHER_GROUP;
         groups.set(group, [...(groups.get(group) ?? []), cardElement]);
       }
-      const { localize, language } = this._i18n;
       return [...groups].sort(([a], [b]) => {
         if (a === OTHER_GROUP) {
           return 1;
@@ -391,7 +391,8 @@ export class HuiCardPicker extends LitElement {
                 </ha-expansion-panel>
                 ${this._customCardGroups(
                   customCardsItems,
-                  this._extraJsIntegrations
+                  this._extraJsIntegrations,
+                  this._i18n
                 ).map(
                   ([group, cardElements]) => html`
                     <ha-expansion-panel>
