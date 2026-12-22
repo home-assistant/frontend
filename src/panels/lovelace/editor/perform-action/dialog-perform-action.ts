@@ -1,5 +1,10 @@
 import type { ContextType } from "@lit/context";
-import { mdiDotsVertical, mdiPlaylistEdit, mdiSwapHorizontal } from "@mdi/js";
+import {
+  mdiDotsVertical,
+  mdiPlay,
+  mdiPlaylistEdit,
+  mdiSwapHorizontal,
+} from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -157,6 +162,13 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
             .label=${localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
+          <ha-dropdown-item
+            value="run"
+            .disabled=${!!this._yamlError || this._needsPicker(this._config)}
+          >
+            <ha-svg-icon slot="icon" .path=${mdiPlay}></ha-svg-icon>
+            ${localize("ui.panel.lovelace.editor.action-editor.run_action")}
+          </ha-dropdown-item>
           <ha-dropdown-item value="replace" .disabled=${!!this._yamlError}>
             <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
             ${localize("ui.common.replace")}
@@ -239,8 +251,12 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
   }
 
   private async _menuSelected(
-    ev: HaDropdownSelectEvent<"replace" | "toggle_yaml">
+    ev: HaDropdownSelectEvent<"run" | "replace" | "toggle_yaml">
   ) {
+    if (ev.detail.item.value === "run") {
+      this.params!.run(this._config!);
+      return;
+    }
     if (ev.detail.item.value === "toggle_yaml") {
       this._toggleYamlMode();
       return;

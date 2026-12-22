@@ -7,6 +7,7 @@ import {
   getServiceActionTarget,
   isPerformActionConfig,
   performActionToServiceAction,
+  removePerformAction,
   replacePerformAction,
   serviceActionToPerformAction,
 } from "../../../../../src/panels/lovelace/editor/perform-action/perform-action-config";
@@ -74,6 +75,20 @@ describe("perform action config", () => {
       perform_action: "light.turn_on",
       data: {},
     });
+  });
+
+  it("removes the service and keeps the other options", () => {
+    expect(
+      removePerformAction({
+        action: "call-service",
+        service: "light.turn_on",
+        service_data: { brightness: 100 },
+        perform_action: "light.turn_off",
+        data: { transition: 2 },
+        target: { entity_id: "light.kitchen" },
+        confirmation: { text: "Sure?" },
+      })
+    ).toEqual({ action: "perform-action", confirmation: { text: "Sure?" } });
   });
 
   it("reads the target from the data of older configs", () => {
