@@ -15,11 +15,11 @@ Tell the author which [kind of change](https://contributors.home-assistant.io/fr
 
 - **Bug fix, standards fix, or an existing pattern in a new place:** straight to a pull request. For a standard (WCAG 2.2 AA, WAI-ARIA 1.2 and its Authoring Practices Guide, the HTML Living Standard), cite the criterion or clause. A fix that breaks an established pattern needs a design discussion instead.
 - **Small technical change:** a URL query parameter, a theme variable, or a hook for custom UI (an event or function that custom code can use) often goes in on code review alone. It can also be a first step when a bigger feature is stuck. It's a new feature after all when it adds something people see, opens up an area being redesigned, makes the frontend wait for custom code, or lets custom code replace a built-in component.
-- **New feature:** anything else people can see or use, like an option, a card, a screen or a way to interact, however little code it takes. When more than one kind fits, go with this one.
-  - Check planned work: read the task and its [epic](https://github.com/home-assistant/epics/issues). Nothing marks a task as approved, so judge from the conversation whether its stage is reached and whether a redesign is coming. Nobody has to claim a task, so don't suggest a comment to do so.
+- **New feature:** anything else people can see or use, like an option, a card, a screen or a way to interact, however little code it takes. When a change is partly a new feature, treat all of it as one.
+  - See if it's already planned: read the task and its [epic](https://github.com/home-assistant/epics/issues). Nothing marks a task as approved, so judge from the conversation whether the epic has reached the stage the task belongs to, and whether a redesign is coming. Nobody has to claim a task, so don't suggest a comment to do so.
   - If custom UI can do it, publish it as custom UI first, unless UX already designed and approved it or there's a task for it.
   - Settle what to build before the pull request, in a [feature request](https://github.com/home-assistant/feature-requests/discussions) that shows people want it, and in the [UX design discussions](https://github.com/OpenHomeFoundation/ux-design/discussions), where an early idea is enough to start. The same goes for a change to a shared component. It's settled when there's a decision, or a designer or frontend maintainer agrees and no big questions are open. A quiet discussion isn't a yes.
-- **Backend change:** a value that other cards, automations or assistants could use belongs in Core. A change that affects how everyone builds on Home Assistant, such as a new type of entity, needs the architecture meeting's approval first, through the [architecture discussions](https://github.com/home-assistant/architecture/discussions).
+- **Backend change:** most go straight to a pull request in their own repository, like Core or the Supervisor, linked from the frontend one. A value that other cards, automations or assistants could use belongs in Core. A change that affects how everyone builds on Home Assistant, such as a new type of entity, needs the architecture meeting's approval first, through the [architecture discussions](https://github.com/home-assistant/architecture/discussions).
 
 The examples in the docs are only a few. Search the recently merged and closed pull requests for the same part of the interface, and go by the newest.
 
@@ -28,7 +28,7 @@ The examples in the docs are only a few. Search the recently merged and closed p
 Full, most up-to-date docs: [Before you open it](https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it), [Open it when it's ready for review](https://contributors.home-assistant.io/frontend/development/pull-requests/#open-it-when-its-ready-for-review)
 
 - One change, on a new branch from the latest `dev`, with the checks from `ha-frontend-testing` passing.
-- Open it when it's agreed and ready for review, not to try something out or to debate what to build. To show an idea working, share a [proof of concept](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/#show-it-with-a-proof-of-concept) in the discussion: a branch on a fork with screenshots, or custom UI in the Marketplace.
+- Open it when it's ready for review and, for a new feature, agreed. It isn't the place to try something out or to debate what to build. To show an idea working, share a [proof of concept](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/#show-it-with-a-proof-of-concept) in the discussion: a branch on a fork with screenshots, or custom UI in the Marketplace.
 - No more than five open pull requests, and none that depend on another unmerged one. A change that needs a backend pull request links it, and is merged after it.
 
 ## Title and Body
@@ -39,10 +39,10 @@ Keep the whole template, and only remove a section where it says so. A check fai
 
 - **Title:** a few words in sentence case that say what changes, with no `feat:` or `fix:` prefix. It ends up in the release notes.
 - **Breaking change:** for users, say what breaks, how to fix it and why. Remove the section if nothing does.
-- **Proposed change:** what changes and why, in a few sentences the author can put in their own words. Say what it doesn't do. Show it where you can, with a diagram, table or capture, and put long detail in `<details>`.
+- **Proposed change:** what changes and why, in a few sentences the author can put in their own words. Say what it doesn't do. Show it where you can, with a diagram, table, screenshot or video, and put long detail in `<details>`.
 - **Screenshots:** before and after, or a short video, for anything visible. Take them as `ha-frontend-browser-checks` describes.
-- **Type of change:** exactly one box. If it needs two, split the pull request. An existing pattern in a new place is a new feature here.
-- **Additional information:** link what led to the change, and its docs and backend pull requests, which link back. Use "fixes" only when it resolves the issue, and the "related to" line when it doesn't.
+- **Type of change:** exactly one box. If it needs two, split the pull request. An existing pattern in a new place is a new feature here, and so is a small technical change.
+- **Additional information:** link what led to the change, and its docs and backend pull requests. Use "fixes" only when it resolves the issue, and the "related to" line when it doesn't.
 - **UX review requested:** add this section only when `ha-frontend-ux-readiness` asks for it.
 
 ## The Author's Part
