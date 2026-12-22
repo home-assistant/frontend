@@ -65,7 +65,7 @@ import { actionHandler } from "../common/directives/action-handler-directive";
 import { hasAction } from "../common/has-action";
 import type {
   LovelaceCard,
-  LovelaceCardEditor,
+  LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
 import { migrateAreaCardConfig } from "./area/area-card-helpers";
@@ -175,9 +175,10 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     h: number;
   } | null = null;
 
-  public static async getConfigElement(): Promise<LovelaceCardEditor> {
-    await import("../editor/config-elements/hui-area-card-editor");
-    return document.createElement("hui-area-card-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-area-card-editor");
+    return new editor.AreaCardEditor();
   }
 
   public setConfig(rawConfig: AreaCardConfig): void {

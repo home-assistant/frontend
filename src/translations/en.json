@@ -11907,6 +11907,12 @@
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "Display"
+                },
+                "structure": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::structure::name%]"
                 }
               },
               "data": {
@@ -11920,6 +11926,7 @@
                 "sensor_classes": "[%key:ui::panel::lovelace::editor::card::area::sensor_classes%]",
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                 "image_tap_action": "[%key:ui::panel::lovelace::editor::card::area::image_tap_action%]",
+                "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]",
                 "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
               },
               "data_description": {
