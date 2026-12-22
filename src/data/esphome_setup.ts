@@ -6,7 +6,10 @@ import {
   mdiTuneVariant,
 } from "@mdi/js";
 import { computeDomain } from "../common/entity/compute_domain";
-import type { LocalizeKeys } from "../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../common/translations/localize";
 import { mdiSendspin } from "../resources/sendspin-logo-svg";
 import type { ConfigEntry } from "./config_entries";
 import type { DataEntryFlowProgress } from "./data_entry_flow";
@@ -21,7 +24,9 @@ import type {
 } from "./esphome";
 import type { ESPHomeFrontendUserData } from "./frontend";
 import type { EntitySelector } from "./selector";
+import type { TranslationCategory } from "./translation";
 import type { SerialPortUsage } from "./usb";
+import type { HomeAssistant } from "../types";
 
 export const MUSIC_ASSISTANT_DOCS_URL = "https://music-assistant.io/";
 
@@ -194,6 +199,71 @@ export const getESPHomeSetupPageStatuses = (
 /** The id of the checklist row for a wizard page. */
 export const getESPHomePageRowId = (index: number): ESPHomeSetupRowId =>
   `page-${index}`;
+
+// A title or description a device sends as a Home Assistant translation placeholder, like
+// `[%key:component::sensor::entity_component::temperature::name%]` or `[%key:component::light::title%]`
+const TRANSLATION_PLACEHOLDER =
+  /^\[%key:component::([^:%\]]+)::([^:%\]]+)((?:::[^:%\]]+)*)%\]$/;
+
+/**
+ * The wizard with the titles and descriptions that are Home Assistant
+ * translation placeholders replaced by their translation in the user's
+ * language. A placeholder without a translation stays as the device sent it.
+ */
+export const resolveESPHomeWizardTexts = async (
+  wizard: ESPHomeDeviceWizard,
+  loadBackendTranslation: HomeAssistant["loadBackendTranslation"]
+): Promise<ESPHomeDeviceWizard> => {
+  const localizers = new Map<string, Promise<LocalizeFunc | undefined>>();
+  const translate = async (text: string): Promise<string> => {
+    const match = TRANSLATION_PLACEHOLDER.exec(text);
+    if (!match) {
+      return text;
+    }
+    const [, domain, category, path] = match;
+    const source = `${domain}::${category}`;
+    if (!localizers.has(source)) {
+      localizers.set(
+        source,
+        // A device can name any category, and core ignores one it doesn't know
+        loadBackendTranslation(category as TranslationCategory, domain).catch(
+          () => undefined
+        )
+      );
+    }
+    const localize = await localizers.get(source);
+    return (
+      localize?.(
+        `component.${domain}.${category}${path.replaceAll("::", ".")}`
+      ) || text
+    );
+  };
+  return {
+    ...wizard,
+    pages: await Promise.all(
+      wizard.pages.map(async (page) => {
+        const [title, description, entities, inputs] = await Promise.all([
+          translate(page.title),
+          translate(page.description),
+          Promise.all(
+            page.entities.map(async (entity) => ({
+              ...entity,
+              description: await translate(entity.description),
+            }))
+          ),
+          page.inputs &&
+            Promise.all(
+              page.inputs.map(async (input) => ({
+                ...input,
+                description: await translate(input.description),
+              }))
+            ),
+        ]);
+        return { ...page, title, description, entities, inputs };
+      })
+    ),
+  };
+};
 
 /** The wizard with the entities picked for an input replaced. */
 export const withESPHomeWizardInput = (

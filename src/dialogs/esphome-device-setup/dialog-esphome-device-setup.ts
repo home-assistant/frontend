@@ -65,6 +65,7 @@ import {
   isESPHomeSerialConfigured,
   isMusicAssistantConfigured,
   MUSIC_ASSISTANT_DOCS_URL,
+  resolveESPHomeWizardTexts,
   type ESPHomeAudioControls,
   type ESPHomeCapabilityId,
   type ESPHomeCapabilityStatus,
@@ -918,10 +919,14 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     this._fetching = true;
     this._error = undefined;
+    const { loadBackendTranslation } = this._i18n;
     try {
       const [capabilities, wizard] = await Promise.all([
         fetchESPHomeDeviceCapabilities(this._api, this.params.deviceId),
-        fetchESPHomeDeviceWizard(this._api, this.params.deviceId),
+        fetchESPHomeDeviceWizard(this._api, this.params.deviceId).then(
+          (fetched) =>
+            resolveESPHomeWizardTexts(fetched, loadBackendTranslation)
+        ),
       ]);
       if (!this.isConnected) {
         return;

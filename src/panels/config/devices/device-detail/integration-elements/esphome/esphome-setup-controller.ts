@@ -39,6 +39,7 @@ import {
   isESPHomeSerialConfigured,
   isESPHomeSetupDeferred,
   isMusicAssistantConfigured,
+  resolveESPHomeWizardTexts,
   withDeferredESPHomeDevice,
 } from "../../../../../../data/esphome_setup";
 import {
@@ -94,6 +95,8 @@ export class ESPHomeSetupController implements ReactiveController {
 
   private _localize!: LocalizeFunc;
 
+  private _loadBackendTranslation!: HomeAssistant["loadBackendTranslation"];
+
   private _hassConfig?: HassConfig;
 
   private _devices?: HomeAssistant["devices"];
@@ -120,6 +123,7 @@ export class ESPHomeSetupController implements ReactiveController {
       internationalizationContext,
       (i18n) => {
         this._localize = i18n.localize;
+        this._loadBackendTranslation = i18n.loadBackendTranslation;
       }
     );
     new ContextSubscriptionController(this._host, configContext, (value) => {
@@ -182,10 +186,13 @@ export class ESPHomeSetupController implements ReactiveController {
       request === this._capabilitiesRequest && this._deviceId === deviceId;
     this._subscribeUserData();
     const api = this._api;
+    const loadBackendTranslation = this._loadBackendTranslation;
     try {
       const [capabilities, wizard] = await Promise.all([
         fetchESPHomeDeviceCapabilities(api, deviceId),
-        fetchESPHomeDeviceWizard(api, deviceId),
+        fetchESPHomeDeviceWizard(api, deviceId).then((fetched) =>
+          resolveESPHomeWizardTexts(fetched, loadBackendTranslation)
+        ),
       ]);
       if (!stillCurrent()) {
         return;

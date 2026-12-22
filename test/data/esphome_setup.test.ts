@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type {
   ESPHomeBluetoothProxyCapabilities,
@@ -29,10 +29,12 @@ import {
   isMusicAssistantConfigured,
   isESPHomeSetupDeferred,
   withDeferredESPHomeDevice,
+  resolveESPHomeWizardTexts,
   withESPHomeWizardInput,
 } from "../../src/data/esphome_setup";
 import type { DataEntryFlowProgress } from "../../src/data/data_entry_flow";
 import type { ESPHomeSetupStatus } from "../../src/data/esphome_setup";
+import type { HomeAssistant } from "../../src/types";
 import type { SerialPortUsage } from "../../src/data/usb";
 
 const capabilities = (
@@ -981,5 +983,134 @@ describe("ESPHome wizard inputs", () => {
       getFirstESPHomeSetupRowId({ pages: [page(3), page(4, "completed")] })
     ).toBe("page-3");
     expect(getFirstESPHomeSetupRowId({})).toBeUndefined();
+  });
+});
+
+describe("resolveESPHomeWizardTexts", () => {
+  const placeholder = (path: string) => `[%key:component::${path}%]`;
+  const wizard: ESPHomeDeviceWizard = {
+    pages: [
+      {
+        title: placeholder("sensor::entity_component::temperature::name"),
+        description: placeholder("light::title"),
+        entities: [
+          {
+            entity_id: "switch.a",
+            role: "",
+            description: placeholder(
+              "sensor::entity_component::humidity::name"
+            ),
+          },
+        ],
+        inputs: [
+          {
+            key: 1,
+            description: placeholder("fan::entity_component::_::name"),
+            entity_ids: [],
+          },
+          {
+            key: 2,
+            description: placeholder("lock::title"),
+            entity_ids: [],
+          },
+          {
+            key: 3,
+            description: placeholder("light::entity_component::_::name"),
+            entity_ids: ["light.a"],
+          },
+        ],
+      },
+    ],
+  };
+  const translations: Record<string, string> = {
+    "component.sensor.entity_component.temperature.name": "Temperature",
+    "component.sensor.entity_component.humidity.name": "Humidity",
+    "component.light.title": "Light",
+    "component.lock.title": "Lock",
+    "component.light.entity_component._.name": "Light entity",
+  };
+  const loader = () =>
+    vi.fn<HomeAssistant["loadBackendTranslation"]>(
+      async () => (key) => translations[key] ?? ""
+    );
+
+  it("replaces the placeholders and loads each source once", async () => {
+    const load = loader();
+    const page = (await resolveESPHomeWizardTexts(wizard, load)).pages[0];
+    expect(page.title).toBe("Temperature");
+    expect(page.description).toBe("Light");
+    expect(page.entities[0].description).toBe("Humidity");
+    expect(page.inputs?.[1].description).toBe("Lock");
+    // The same domain with another category is its own source
+    expect(page.inputs?.[2].description).toBe("Light entity");
+    // The title and the entity share a source, which is loaded once
+    expect(load.mock.calls).toEqual([
+      ["entity_component", "sensor"],
+      ["title", "light"],
+      ["entity_component", "fan"],
+      ["title", "lock"],
+      ["entity_component", "light"],
+    ]);
+  });
+
+  it("keeps everything else of the entities and inputs", async () => {
+    const page = (await resolveESPHomeWizardTexts(wizard, loader())).pages[0];
+    expect(page.entities[0]).toEqual({
+      ...wizard.pages[0].entities[0],
+      description: "Humidity",
+    });
+    expect(page.inputs?.[2]).toEqual({
+      ...wizard.pages[0].inputs?.[2],
+      description: "Light entity",
+    });
+  });
+
+  it("keeps a placeholder that has no translation", async () => {
+    const page = (await resolveESPHomeWizardTexts(wizard, loader())).pages[0];
+    expect(page.inputs?.[0].description).toBe(
+      placeholder("fan::entity_component::_::name")
+    );
+  });
+
+  it("keeps only the texts of a source that fails to load", async () => {
+    const load = vi.fn<HomeAssistant["loadBackendTranslation"]>(
+      async (_category, domain) => {
+        if (domain === "sensor") {
+          throw new Error("no connection");
+        }
+        return (key) => translations[key] ?? "";
+      }
+    );
+    const page = (await resolveESPHomeWizardTexts(wizard, load)).pages[0];
+    expect(page.title).toBe(
+      placeholder("sensor::entity_component::temperature::name")
+    );
+    expect(page.description).toBe("Light");
+  });
+
+  it("leaves other texts alone without loading anything", async () => {
+    const load = loader();
+    const plain: ESPHomeDeviceWizard = {
+      pages: [
+        {
+          title: "[%key:common::config_flow::data::host%]",
+          description: "Some [%key:component::sensor::a::b%] text",
+          entities: [
+            {
+              entity_id: null,
+              role: "",
+              description: "[%key:component::light::title%] first",
+            },
+            {
+              entity_id: null,
+              role: "",
+              description: "last [%key:component::light::title%]",
+            },
+          ],
+        },
+      ],
+    };
+    expect(await resolveESPHomeWizardTexts(plain, load)).toEqual(plain);
+    expect(load).not.toHaveBeenCalled();
   });
 });
