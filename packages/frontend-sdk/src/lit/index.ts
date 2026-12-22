@@ -3,4 +3,5 @@ export {
   consumeAllEntityStates,
   consumeEntityState,
   consumeEntityStates,
+  consumeFilteredEntityStates,
 } from "./data/entity-states";
