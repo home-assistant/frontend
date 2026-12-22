@@ -60,13 +60,14 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 - `behaviour.6` The add action dialog offers to paste a copied automation action only when it performs a service without templates, because dashboards don't render templates.
 - `behaviour.7` After an action is picked, the edit dialog opens. Changes in the edit dialog apply right away, without a save button.
 - `behaviour.8` A picked action shows as a row with its icon, its description and target chips. Clicking the row opens the edit dialog. Clicking the chip of a target that exists opens the target details; a target that no longer exists shows as a warning chip without details.
-- `behaviour.9` When the edit dialog closes, the focus returns to the row, also after adding, when the row replaced the "Add action" button. When the action was cleared in the edit dialog, the focus goes to the "Add action" button.
+- `behaviour.9` When the edit dialog closes, the focus returns to the row, also after adding, when the row replaced the "Add action" button, and after Replace. When Replace was opened from the row menu, the focus returns to the menu button. When the action was cleared in the edit dialog, the focus goes to the "Add action" button.
 - `behaviour.10` A legacy `call-service` action is written as `perform-action`, with `perform_action` and `data` instead of `service` and `service_data`, on the first change.
-- `behaviour.11` `[open]` Replace in the row menu, keeping the target and the data the new action supports. Cancelling Replace may return to the card editor.
+- `behaviour.11` Replace, in the row menu and in the edit dialog menu, opens the add action dialog on the current action. Like Replace in the automation editor, the picked action keeps the part of the target it accepts and the data of fields with the same selector. The other options like the confirmation stay. A target picked with it replaces the old one. Picking the same action with another target keeps its data, also when emptied, apart from target IDs that older configs have in the data. The edit dialog then opens with the new action. Cancelling Replace returns to the card editor.
 - `behaviour.12` `[open]` Run action, in the row menu and in the edit dialog.
 - `behaviour.13` `[open]` Copy in the row menu.
 - `behaviour.14` The edit dialog has a menu with "Edit in YAML", which `Ctrl+Shift+Y` also toggles, or `Cmd+Shift+Y` on macOS. Changes in YAML apply right away too.
-- `behaviour.15` YAML that isn't a valid perform action isn't applied. The edit dialog then shows an error and stays in YAML until the YAML is valid again.
+- `behaviour.15` YAML that isn't a valid perform action isn't applied. The edit dialog then shows an error and stays in YAML until the YAML is valid again. Replace is disabled until then too.
+- `behaviour.16` The row has a menu with Replace. It has no Edit, because clicking the row opens the edit dialog.
 
 **Content**
 
@@ -85,7 +86,7 @@ Wraps `hui-action-editor`. The editor lives in `src/panels/lovelace/components/`
 
 ### Ruled out
 
-- A delete button on the perform action row. Switching the interaction's select to another action removes the perform action. [#57102](https://github.com/home-assistant/frontend/pull/57102)
+- A delete button or menu item on the perform action row. Switching the interaction's select to another action removes the perform action. [#57102](https://github.com/home-assistant/frontend/pull/57102)
 
 ## 2. Design
 
@@ -105,7 +106,8 @@ For "Perform action", `hui-action-editor` renders `hui-perform-action-editor` fr
 
 ## 5. Decision log
 
-| Date       | Decision                                         | Reason                                                                                                                | By        |
-| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------- |
-| 2026-12-18 | No delete button on the perform action row       | Switching the select removes the interaction already. [#57102](https://github.com/home-assistant/frontend/pull/57102) | wendevlin |
-| 2026-12-18 | Cancelling Replace may return to the card editor | Accepted while planning the follow-up. [#57102](https://github.com/home-assistant/frontend/pull/57102)                | wendevlin |
+| Date       | Decision                                         | Reason                                                                                                                                                                      | By        |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 2026-12-18 | No delete button on the perform action row       | Switching the select removes the interaction already. [#57102](https://github.com/home-assistant/frontend/pull/57102)                                                       | wendevlin |
+| 2026-12-18 | Cancelling Replace may return to the card editor | Accepted while planning the follow-up. [#57102](https://github.com/home-assistant/frontend/pull/57102)                                                                      | wendevlin |
+| 2026-12-21 | The row gets a menu with Replace, without Edit   | No row menu before there was something useful in it. Replace is the first. Edit would repeat the row click. [#57152](https://github.com/home-assistant/frontend/pull/57152) | wendevlin |

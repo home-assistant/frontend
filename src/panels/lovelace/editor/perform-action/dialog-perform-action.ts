@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import { mdiDotsVertical, mdiPlaylistEdit } from "@mdi/js";
+import { mdiDotsVertical, mdiPlaylistEdit, mdiSwapHorizontal } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -12,6 +12,7 @@ import { isTemplate } from "../../../../common/string/has-template";
 import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../../components/ha-adaptive-dialog";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-control";
@@ -149,13 +150,17 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
         <ha-dropdown
           slot="headerActionItems"
           placement="bottom-end"
-          @wa-select=${this._toggleYamlMode}
+          @wa-select=${this._menuSelected}
         >
           <ha-icon-button
             slot="trigger"
             .label=${localize("ui.common.menu")}
             .path=${mdiDotsVertical}
           ></ha-icon-button>
+          <ha-dropdown-item value="replace" .disabled=${!!this._yamlError}>
+            <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
+            ${localize("ui.common.replace")}
+          </ha-dropdown-item>
           <ha-dropdown-item value="toggle_yaml" .disabled=${!!this._yamlError}>
             <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
             <div class="overflow-label">
@@ -231,6 +236,19 @@ export class DialogPerformAction extends DialogMixin<PerformActionDialogParams>(
     this._setConfig(
       serviceActionToPerformAction(performActionToServiceAction(value), value)
     );
+  }
+
+  private async _menuSelected(
+    ev: HaDropdownSelectEvent<"replace" | "toggle_yaml">
+  ) {
+    if (ev.detail.item.value === "toggle_yaml") {
+      this._toggleYamlMode();
+      return;
+    }
+    const { replace } = this.params!;
+    const config = this._config!;
+    await this.closeDialog();
+    replace(config);
   }
 
   private async _toggleYamlMode() {
