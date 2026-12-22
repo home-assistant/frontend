@@ -11,7 +11,7 @@ The [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md) and the repository'
 
 ## Before You Write Code
 
-The routes help a pull request arrive ready to review: wanted, scoped and in line with the agreed design. [Where your idea goes](https://contributors.home-assistant.io/start/pull-requests/#where-your-idea-goes) on the contributors site explains each one. Read it, pick the routes that fit the change, combining them when more than one applies, then say which and why. They are advice for outside contributors. Maintainers: see [Two Tracks](#two-tracks).
+The routes help a pull request arrive ready to review: wanted, scoped and in line with the agreed design. [Where your idea goes](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/) on the contributors site explains each one. Read it, pick the routes that fit the change, combining them when more than one applies, then say which and why. They are advice for outside contributors. Maintainers: see [Two Tracks](#two-tracks).
 
 This is what to do on each route, under the names the page uses:
 
@@ -25,14 +25,14 @@ This is what to do on each route, under the names the page uses:
 - **Check planned work first:** read the task and its epic before building:
   - **Ready:** judge it from the conversation, and ask on the task if it's unclear. The [Epics progress board](https://github.com/orgs/home-assistant/projects/45) is the place to see where planned work stands. Other boards change over time, so look up the ones the task or epic links to rather than relying on a list.
   - **Not ready yet:** tell the author straight away when the epic has a stage the task hasn't got to yet, or when the work is planned a month or more out. Read that from the epic's phases and stages, and advise waiting until it's ready.
-  - **Who's on it:** look for evidence that someone is already on an unassigned task: a linked branch or pull request, or a comment from someone with a record of contributions to the project. Check the age of a passing claim: "Where your idea goes" says how long one counts.
+  - **Who's on it:** look for evidence that someone is already on an unassigned task: a linked branch or pull request, or a comment from someone with a record of contributions to the project. Check the age of a passing claim: [Where your idea goes](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/#check-planned-work-first) says how long one counts.
   - **Redesigns:** search the [ux-design discussions](https://github.com/OpenHomeFoundation/ux-design/discussions) and the epics for the area, and advise commenting there instead of opening a competing pull request. Discussions get closed or moved, so check that the one you find is still current.
 
 A linked task or epic shows the work is wanted, not that the design is settled. `ha-frontend-ux-readiness` decides that.
 
 ### The Easier Path
 
-A small technical change, such as a query parameter or a hook for custom developers, is an exception to "Show it's wanted": don't warn the author that it's likely to be questioned. When a bigger feature is stuck, or its shape isn't settled, suggest this path. [Start with the easier path](https://contributors.home-assistant.io/start/pull-requests/#start-with-the-easier-path) has examples, says when a hook is judged like any other feature, and covers where to take an early idea.
+A small technical change, such as a query parameter or a hook for custom developers, is an exception to "Show it's wanted": don't warn the author that it's likely to be questioned. When a bigger feature is stuck, or its shape isn't settled, suggest this path. [Start with the easier path](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/#start-with-the-easier-path) has examples, says when a hook is judged like any other feature, and covers where to take an early idea.
 
 ### Where The Line Sits
 
