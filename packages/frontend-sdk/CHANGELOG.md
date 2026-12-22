@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `subscribeEntityState` and `subscribeAllEntityStates` take an options
+  object after `host`, like `subscribeEntityState(host, { entityId, callback })`,
+  so every argument has a name and new options do not change the order.
+
 ## 0.1.0-alpha.0
 
 First alpha release.
