@@ -1,0 +1,79 @@
+import { expect, it, vi } from "vitest";
+import { fireEvent } from "../../src/common/dom/fire_event";
+import { nextRender } from "../../src/common/util/render-status";
+import {
+  closeLastDialog,
+  showDialog,
+} from "../../src/dialogs/make-dialog-manager";
+import { showMoreInfoDialog } from "../../src/dialogs/more-info/show-ha-more-info-dialog";
+import { HassBaseEl } from "../../src/state/hass-base-mixin";
+import MoreInfoMixin from "../../src/state/more-info-mixin";
+import { urlSyncMixin } from "../../src/state/url-sync-mixin";
+
+// Keep the real event handler, dialog manager and URL sync, without rendering
+// the camera controls or opening a stream.
+vi.mock("../../src/dialogs/more-info/ha-more-info-dialog", () => ({}));
+
+class TestMoreInfoHost extends MoreInfoMixin(urlSyncMixin(HassBaseEl)) {}
+class TestReloadHost extends urlSyncMixin(HassBaseEl) {}
+class TestDialog extends HTMLElement {
+  public dialogNext = true;
+}
+
+customElements.define("test-more-info-host", TestMoreInfoHost);
+customElements.define("test-reload-host", TestReloadHost);
+customElements.define("ha-more-info-dialog", TestDialog);
+customElements.define("test-stream-dialog", class extends TestDialog {});
+
+it.each(["Close", "Back"])(
+  "reloads the camera deep link after dismissing a nested dialog with %s",
+  async (action) => {
+    const host = new TestMoreInfoHost();
+    const reload = new TestReloadHost();
+    const { history, location } = window;
+    const originalUrl = location.href;
+    const originalState = history.state;
+    const cameraUrl =
+      "/lovelace/home?keep=1&more-info-entity-id=camera.front&more-info-view=info#section";
+
+    try {
+      history.replaceState(null, "", "/lovelace/home?keep=1#section");
+      document.body.append(host);
+      await host.updateComplete;
+      await vi.dynamicImportSettled();
+      showMoreInfoDialog(host, { entityId: "camera.front" });
+      await vi.waitFor(() =>
+        expect(location.href).toBe(location.origin + cameraUrl)
+      );
+
+      await showDialog(host, "test-stream-dialog", {}, () => Promise.resolve());
+      expect(history.state).toEqual({ dialog: "test-stream-dialog" });
+      if (action === "Back") {
+        history.back();
+      } else {
+        const child =
+          host.shadowRoot!.querySelector<HTMLElement>("test-stream-dialog")!;
+        fireEvent(child, "dialog-closed", { dialog: child.localName });
+      }
+      await vi.waitFor(() =>
+        expect(history.state).toEqual({
+          dialog: "ha-more-info-dialog",
+          refreshUrl: cameraUrl,
+        })
+      );
+
+      // A reload starts with an empty dialog stack and the same history entry.
+      host.remove();
+      await closeLastDialog();
+      document.body.append(reload);
+      await reload.updateComplete;
+      expect(history.state).toBeNull();
+      expect(location.href).toBe(location.origin + cameraUrl);
+    } finally {
+      host.remove();
+      reload.remove();
+      history.replaceState(originalState, "", originalUrl);
+      await nextRender();
+    }
+  }
+);
