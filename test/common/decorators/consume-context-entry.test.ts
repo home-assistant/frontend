@@ -52,6 +52,7 @@ declare global {
     "test-consume-entity-state": TestConsumeEntityState;
     "test-consume-entity-state-no-state": TestConsumeEntityStateNoState;
     "test-consume-entity-states": TestConsumeEntityStates;
+    "test-consume-entity-state-field-types": TestConsumeEntityStateFieldTypes;
     "test-consume-states": TestConsumeStates;
     "test-consume-registry-entry": TestConsumeRegistryEntry;
     "test-consume-localize": TestConsumeLocalize;
@@ -112,6 +113,22 @@ class TestConsumeEntityStates extends RenderCounter {
   protected render() {
     return html`${Object.keys(this.stateObjs ?? {}).length}`;
   }
+}
+
+// Never mounted: only checks that fields without `null` are rejected
+@customElement("test-consume-entity-state-field-types")
+class TestConsumeEntityStateFieldTypes extends LitElement {
+  @property({ attribute: false }) public entityId = "light.kitchen";
+
+  @property({ attribute: false }) public entityIds = ["light.kitchen"];
+
+  // @ts-expect-error the field must accept null while states load
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  public stateObj?: HassEntityState;
+
+  // @ts-expect-error the field must accept null while states load
+  @consumeEntityStates({ entityIdPath: ["entityIds"] })
+  public stateObjs?: Record<string, HassEntityState>;
 }
 
 @customElement("test-consume-states")
@@ -450,6 +467,9 @@ describe("consumeEntityStates", () => {
     expect(el.stateObjs).toBeNull();
 
     store.sync({ "light.kitchen": makeEntity("light.kitchen", "on") });
+    await el.updateComplete;
+    expect(el.stateObjs?.["light.kitchen"].state).toBe("on");
+
     el.entityIds = undefined as unknown as string[];
     await el.updateComplete;
     expect(el.stateObjs).toBeUndefined();
