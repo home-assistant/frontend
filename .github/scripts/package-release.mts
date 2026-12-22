@@ -186,12 +186,19 @@ const removeItems = (body: string, remove: Set<string>) => {
     .trim();
 };
 
+// The text of each top-level list item in a changelog section
+const listItems = (body: string) =>
+  parseBlocks(body)
+    .filter((block) => block.item)
+    .map((block) => normalizeItem(block.lines));
+
 // rc is merged into dev with `git merge -s ours`, so the version sections of
 // dev stay as they were at the beta cut, and a fix that rc released stays
 // under "## Unreleased" in dev. The changelog of the newest version on npm
 // has what rc released: its version sections replace those of the local
-// changelog, and its entries are taken out of "## Unreleased". Local version
-// sections that npm doesn't have, like one that only has betas, stay on top.
+// changelog, and the entries rc added to them are taken out of
+// "## Unreleased". Local version sections that npm doesn't have, like one
+// that only has betas, stay on top.
 export const syncReleasedChangelog = (changelog: string, released: string) => {
   const local = parseChangelog(changelog);
   const releasedSections = parseChangelog(released).sections.filter(
@@ -200,11 +207,19 @@ export const syncReleasedChangelog = (changelog: string, released: string) => {
   const releasedTitles = new Set(
     releasedSections.map((section) => section.title)
   );
-  const releasedItems = new Set(
+  const localItems = new Map(
+    local.sections.map((section) => [
+      section.title,
+      new Set(listItems(section.body)),
+    ])
+  );
+  // Only what rc added: an entry under Unreleased with the same text as an
+  // older one, like "- Bugs fixed.", is a new change
+  const addedByRc = new Set(
     releasedSections.flatMap((section) =>
-      parseBlocks(section.body)
-        .filter((block) => block.item)
-        .map((block) => normalizeItem(block.lines))
+      listItems(section.body).filter(
+        (item) => !localItems.get(section.title)?.has(item)
+      )
     )
   );
 
@@ -219,7 +234,7 @@ export const syncReleasedChangelog = (changelog: string, released: string) => {
         ? [
             {
               title: UNRELEASED,
-              body: removeItems(unreleased.body, releasedItems),
+              body: removeItems(unreleased.body, addedByRc),
             },
           ]
         : []),
@@ -385,6 +400,9 @@ export interface PlannedRelease {
   publish: boolean;
   // Why a stable frontend release publishes a beta instead
   heldBack?: string;
+  // The version a newer frontend release published under the same npm tag
+  // since this one, so publishing would move the tag back to older code
+  supersededBy?: string;
 }
 
 interface PlanReleaseOptions {
@@ -393,7 +411,8 @@ interface PlanReleaseOptions {
   // Every version on npm
   publishedVersions: Iterable<string>;
   // The versions on npm that were published since the frontend release was
-  // published, by this release itself, like when it runs again
+  // published: by this release itself, like when it runs again, or by a newer
+  // frontend release
   publishedSinceRelease?: Iterable<string>;
   // The frontend release is a pre-release (beta)
   prerelease: boolean;
@@ -414,7 +433,29 @@ interface PlanReleaseOptions {
 // stable version on npm can't be taken back, while a beta too many is
 // harmless: the stable version then follows with the next stable frontend
 // release.
-export const planRelease = ({
+//
+// A frontend release that runs again after a newer one published under the
+// same npm tag publishes nothing, like a beta release that is run again when
+// the next beta is out.
+export const planRelease = (
+  options: PlanReleaseOptions
+): PlannedRelease | undefined => {
+  const plan = planVersion(options);
+
+  if (!plan?.publish) {
+    return plan;
+  }
+
+  // What this release published itself makes publish false, so a version
+  // under the same tag since then came from a newer frontend release
+  const supersededBy = [...(options.publishedSinceRelease ?? [])].find(
+    (version) => isStableVersion(version) === (plan.distTag === "latest")
+  );
+
+  return supersededBy ? { ...plan, publish: false, supersededBy } : plan;
+};
+
+const planVersion = ({
   version,
   publishedVersions,
   publishedSinceRelease = [],
@@ -582,7 +623,10 @@ export const fetchPackument = async (
   return (await response.json()) as Packument;
 };
 
-// The CHANGELOG.md in the tarball of a version on npm
+const PUBLISHED_CHANGELOG = "package/CHANGELOG.md";
+
+// The CHANGELOG.md in the tarball of a version on npm, or undefined when the
+// tarball has none
 export const fetchPublishedChangelog = async (
   packument: Packument,
   version: string
@@ -599,16 +643,21 @@ export const fetchPublishedChangelog = async (
     throw new Error(`Request to ${url} failed: ${response.status}`);
   }
 
-  try {
-    return execFileSync("tar", ["-xzOf", "-", "package/CHANGELOG.md"], {
-      input: Buffer.from(await response.arrayBuffer()),
+  const archive = Buffer.from(await response.arrayBuffer());
+  // Fails with tar's error for a download that broke off or a broken archive
+  const tar = (args: string[]) =>
+    execFileSync("tar", args, {
+      input: archive,
       encoding: "utf8",
-      stdio: ["pipe", "pipe", "ignore"],
+      stdio: "pipe",
     });
-  } catch {
-    // The tarball has no changelog
+
+  // Listing reads the whole archive, so it fails when the archive is broken
+  if (!tar(["-tzf", "-"]).split("\n").includes(PUBLISHED_CHANGELOG)) {
     return undefined;
   }
+
+  return tar(["-xzOf", "-", PUBLISHED_CHANGELOG]);
 };
 
 export interface ReleasedPackage {
@@ -633,15 +682,32 @@ export const releasePackages = async ({
       continue;
     }
 
-    // eslint-disable-next-line no-await-in-loop
-    const packument = await fetchPackument(pkg.name);
+    let packument: Packument | undefined;
+    let releasedChangelog: string | undefined;
+
+    // Without npm the version can't be picked. The frontend release goes
+    // ahead, and the package's changes stay under Unreleased for the next one.
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      packument = await fetchPackument(pkg.name);
+      const newest = newestStableVersion(
+        Object.keys(packument?.versions ?? {})
+      );
+      releasedChangelog =
+        packument && newest
+          ? // eslint-disable-next-line no-await-in-loop
+            await fetchPublishedChangelog(packument, newest)
+          : undefined;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `Skipped ${pkg.name}: could not read it from npm, so its changes stay under Unreleased for the next release.`,
+        err
+      );
+      continue;
+    }
+
     const publishedVersions = Object.keys(packument?.versions ?? {});
-    const newest = newestStableVersion(publishedVersions);
-    const releasedChangelog =
-      packument && newest
-        ? // eslint-disable-next-line no-await-in-loop
-          await fetchPublishedChangelog(packument, newest)
-        : undefined;
     const changelog = releasedChangelog
       ? syncReleasedChangelog(pkg.changelog, releasedChangelog)
       : pkg.changelog;

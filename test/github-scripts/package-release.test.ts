@@ -162,6 +162,15 @@ describe("syncReleasedChangelog", () => {
 
     expect(syncReleasedChangelog(local, released)).toBe(local);
   });
+
+  it("keeps a new entry with the same text as an older one", () => {
+    const local =
+      "# Changelog\n\n## Unreleased\n\n- Bugs fixed.\n\n## 0.2.0\n\n- Bugs fixed.\n";
+    const released =
+      "# Changelog\n\n## Unreleased\n\n## 0.2.0\n\n- Bugs fixed.\n";
+
+    expect(syncReleasedChangelog(local, released)).toBe(local);
+  });
 });
 
 describe("nextVersion", () => {
@@ -376,6 +385,40 @@ describe("planRelease", () => {
         latestBetaChanges: changes,
       })
     ).toEqual({ version: "0.2.0-beta.0", distTag: "beta", publish: false });
+  });
+
+  it("leaves the npm tag to a newer frontend release when it runs again", () => {
+    // Run again after the next frontend beta published 0.3.0-beta.1
+    expect(
+      planRelease({
+        version: "0.3.0",
+        publishedVersions: ["0.2.0", "0.3.0-beta.0", "0.3.0-beta.1"],
+        publishedSinceRelease: ["0.3.0-beta.1"],
+        prerelease: true,
+        changes,
+        latestBetaChanges: "- `hac-card`: card.",
+      })
+    ).toMatchObject({ publish: false, supersededBy: "0.3.0-beta.1" });
+    // Run again after the next patch release published 0.3.2
+    expect(
+      planRelease({
+        version: "0.3.1",
+        publishedVersions: ["0.3.0", "0.3.2"],
+        publishedSinceRelease: ["0.3.2"],
+        prerelease: false,
+        changes,
+      })
+    ).toMatchObject({ publish: false, supersededBy: "0.3.2" });
+    // A beta since then doesn't hold back a stable version
+    expect(
+      planRelease({
+        version: "0.3.0",
+        publishedVersions: ["0.3.0-beta.2", "0.4.0-beta.0"],
+        publishedSinceRelease: ["0.4.0-beta.0"],
+        prerelease: false,
+        changes,
+      })
+    ).toEqual({ version: "0.3.0", distTag: "latest", publish: true });
   });
 
   it("does not publish a beta of a stable version", () => {

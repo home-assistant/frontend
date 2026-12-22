@@ -9,9 +9,7 @@
 - `hac-textarea`: text field for text over several lines, like `hac-input`.
   Can grow with the text up to a maximum height.
 
-## 0.1.0-beta.0
-
-First beta release.
+## 0.1.0
 
 - `hac-card`: card that groups related content, with an optional header and
   footer.

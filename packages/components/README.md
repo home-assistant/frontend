@@ -31,7 +31,8 @@ number says how stable its API is.
   release. Fixes after the release come out as patch versions, like `0.2.1`.
 - **`beta`:** versions like `0.3.0-beta.0`, which come with the Home Assistant
   beta, so you can try the next version before it's released. Fixes during the
-  beta come out as the next beta, like `0.3.0-beta.1`. Install it with
+  beta come out as the next beta, like `0.3.0-beta.1`. Between betas, `beta`
+  stays on the last one, which can be older than `latest`. Install it with
   `npm install @home-assistant/components@beta`.
 
 A new minor or major version always comes with a beta first. If it has none

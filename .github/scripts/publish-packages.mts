@@ -255,6 +255,14 @@ const main = async () => {
     };
     const tag = releaseTag(pkg.name, plan.version);
 
+    if (plan.supersededBy) {
+      skip(
+        `Not released: a newer frontend release published ${plan.supersededBy} under ${plan.distTag} since this one, and ${plan.version} would move ${plan.distTag} back to older code`,
+        "notice"
+      );
+      return;
+    }
+
     if (!plan.publish && releaseExists(repo, tag)) {
       rows.push([pkg.name, plan.version, plan.distTag, "Already released"]);
 
