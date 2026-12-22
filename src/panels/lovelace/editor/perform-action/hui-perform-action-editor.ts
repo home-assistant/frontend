@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import { mdiPlus } from "@mdi/js";
+import { mdiDotsVertical, mdiPlus, mdiSwapHorizontal } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -7,19 +7,28 @@ import "@home-assistant/components/card";
 import { consume } from "../../../../common/decorators/consume";
 import { getStorage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import { preventDefaultStopPropagation } from "../../../../common/dom/prevent_default_stop_propagation";
+import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
 import "../../../../components/automation/ha-automation-row";
 import type { HaAutomationRow } from "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import type { HaButton } from "../../../../components/ha-button";
+import "../../../../components/ha-dropdown";
+import "../../../../components/ha-dropdown-item";
+import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
 import type { AutomationClipboard } from "../../../../data/automation";
 import {
+  areasContext,
+  devicesContext,
+  entitiesContext,
   internationalizationContext,
   manifestsContext,
   servicesContext,
+  statesContext,
 } from "../../../../data/context";
 import type { DomainManifestLookup } from "../../../../data/integration";
 import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
@@ -30,7 +39,10 @@ import {
   closeDialog,
   FOCUS_TARGET,
 } from "../../../../dialogs/make-dialog-manager";
-import { createAction } from "../../../config/automation/automation-element-config";
+import {
+  createAction,
+  getActionPickerKey,
+} from "../../../config/automation/automation-element-config";
 import {
   PASTE_VALUE,
   showAddAutomationElementDialog,
@@ -43,6 +55,7 @@ import {
   getPerformActionTarget,
   getServiceActionTarget,
   performActionToServiceAction,
+  replacePerformAction,
   serviceActionToPerformAction,
   type PerformActionConfig,
 } from "./perform-action-config";
@@ -52,7 +65,8 @@ import { showPerformActionDialog } from "./show-dialog-perform-action";
  * @element hui-perform-action-editor
  *
  * @summary
- * A row that opens the edit dialog, or an add button while no service is picked.
+ * A row that opens the edit dialog, with a menu to replace the action,
+ * or an add button while no service is picked.
  *
  * @fires value-changed - When the action changes. `detail.value` is the new `CallServiceActionConfig`.
  */
@@ -76,6 +90,19 @@ export class HuiPerformActionEditor extends LitElement {
   @state()
   @consume({ context: manifestsContext, subscribe: true })
   private _manifests?: DomainManifestLookup;
+
+  // Only read on Replace, so they don't rerender the row
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
 
   @query("ha-automation-row") private _row?: HaAutomationRow;
 
@@ -148,6 +175,23 @@ export class HuiPerformActionEditor extends LitElement {
                 : nothing
             }
           </h3>
+          <ha-dropdown
+            slot="icons"
+            placement="bottom-end"
+            @click=${preventDefaultStopPropagation}
+            @keydown=${stopPropagation}
+            @wa-select=${this._replaceSelected}
+          >
+            <ha-icon-button
+              slot="trigger"
+              .label=${localize("ui.common.menu")}
+              .path=${mdiDotsVertical}
+            ></ha-icon-button>
+            <ha-dropdown-item value="replace">
+              <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
+              ${localize("ui.common.replace")}
+            </ha-dropdown-item>
+          </ha-dropdown>
         </ha-automation-row>
       </hac-card>
     `;
@@ -183,8 +227,43 @@ export class HuiPerformActionEditor extends LitElement {
     this._showEditDialog(config);
   }
 
+  private _replace = async (config: CallServiceActionConfig) => {
+    await this._i18n.loadFragmentTranslation("config");
+    const replacingItemKey = getActionPickerKey(
+      performActionToServiceAction(config)
+    );
+    showAddAutomationElementDialog(this, {
+      type: "action",
+      servicesOnly: true,
+      documentationPath: "/dashboards/actions/",
+      clipboardItem: undefined,
+      replacingItemKey,
+      add: (key, target) => {
+        // The picker disables the current action, but the automation rows guard it too
+        if (key === replacingItemKey && !target) {
+          return;
+        }
+        this._picked(
+          replacePerformAction(
+            config,
+            createAction(key, target) as ServiceAction,
+            this._states,
+            this._entities,
+            this._devices,
+            this._areas,
+            this._services
+          )
+        );
+      },
+    });
+  };
+
   private _edit() {
     this._showEditDialog(this.config as CallServiceActionConfig);
+  }
+
+  private _replaceSelected() {
+    this._replace(this.config as CallServiceActionConfig);
   }
 
   private _showEditDialog(config: CallServiceActionConfig) {
@@ -192,6 +271,7 @@ export class HuiPerformActionEditor extends LitElement {
       config,
       subtitle: this.label,
       valueChanged: this._valueChanged,
+      replace: this._replace,
     });
   }
 
