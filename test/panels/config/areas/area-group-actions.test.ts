@@ -23,15 +23,15 @@ describe("areaGroupActions", () => {
   it("renders the menu with the area for a group named after it", () => {
     const render = areaGroupActions("area", areas)!;
     for (const area of [kitchen, bedroom]) {
-      const result = render(area.name);
+      const result = render(area.name, []);
       expect(result).not.toBe(nothing);
-      expect((result as { values: unknown[] }).values).toEqual([area]);
+      expect((result as { values: unknown[] }).values[0]).toBe(area);
     }
   });
 
   it("renders no menu for the ungrouped or an unknown group", () => {
     const render = areaGroupActions("area", areas)!;
-    expect(render("zzzzz_undefined")).toBe(nothing);
-    expect(render("Garage")).toBe(nothing);
+    expect(render("zzzzz_undefined", [])).toBe(nothing);
+    expect(render("Garage", [])).toBe(nothing);
   });
 });
