@@ -26,9 +26,9 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 
 ## Kind of Change
 
-Check that the diff does what the title and description say. When it changes what people see or use, or what custom UI builds on, also check which [kind of change](../ha-frontend-pull-requests/SKILL.md#where-the-idea-goes) it is. Refactors, dependency updates, tests and build changes are none of those kinds, so skip that part for them.
+Check that the diff does what the title and description say, and which [kind of change](../ha-frontend-pull-requests/SKILL.md#plan-the-change) it is. Refactors, dependency updates, tests and build changes are **Maintenance**.
 
-Say nothing when the description fits and the kind is clear. Otherwise, ask once in the review summary and link [Kinds of change](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/#kinds-of-change). Ask when:
+Say nothing when the description fits and the kind is clear. Otherwise, ask once in the review summary and link [Kinds of change](https://contributors.home-assistant.io/frontend/development/plan-your-change/#kinds-of-change). Ask when:
 
 - The diff does something the description does not say.
 - It is more than one kind, such as a bug fix that also adds an option. Suggest a pull request for each.
@@ -37,7 +37,7 @@ Say nothing when the description fits and the kind is clear. Otherwise, ask once
 
 It is a question for the author, not a finding, and does not change the overall assessment. Do not ask again once it is answered. Members of the Home Assistant organization decide for their own area, so only ask them about the first one.
 
-The **Type of change** boxes in the template are a different list. An existing pattern in a new place and a small technical change are both a **New feature** there, so that is not a mismatch.
+The **Type of change** boxes in the template are a different list. An existing pattern in a new place and a small technical change are both a **New feature** there, and maintenance is **Code quality improvements** or **Dependency upgrade**, so that is not a mismatch.
 
 ## Changes That Need the Backend
 
