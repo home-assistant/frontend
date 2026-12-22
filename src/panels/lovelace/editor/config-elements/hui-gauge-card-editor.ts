@@ -38,9 +38,13 @@ const TAP_ACTIONS: UiAction[] = [
   "none",
 ];
 
+type GaugeDisplayType = "bar" | "needle";
 type GaugeColorMode = "color" | "severity" | "segments";
 
+// The form shows needle as display_type. needle stays as a hidden field, so
+// the saved config keeps the key and its place only when it had it.
 export interface GaugeCardFormData extends GaugeCardConfig {
+  display_type: GaugeDisplayType;
   color_mode: GaugeColorMode;
 }
 
@@ -97,6 +101,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   public configToData(config: GaugeCardConfig): GaugeCardFormData {
     const data: GaugeCardFormData = {
       ...config,
+      display_type: config.needle ? "needle" : "bar",
       color_mode: colorMode(config),
     };
 
@@ -108,7 +113,15 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   }
 
   public dataToConfig(data: GaugeCardFormData): GaugeCardConfig {
-    const { color_mode, ...config } = data;
+    const { display_type, color_mode, ...config } = data;
+
+    // Bar only writes needle: false when the config already had needle, as
+    // the switch did.
+    if (display_type === "needle") {
+      config.needle = true;
+    } else if ("needle" in config) {
+      config.needle = false;
+    }
 
     // The severity grid writes its values in severity. The card reads all
     // three levels.
@@ -192,7 +205,19 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
               type: "expandable",
               expanded: true,
               flatten: true,
-              schema: [{ name: "needle", selector: { boolean: {} } }],
+              schema: [
+                {
+                  name: "display_type",
+                  required: true,
+                  selector: {
+                    select: {
+                      mode: "box",
+                      translation_key: "display_type",
+                      options: ["bar", "needle"],
+                    },
+                  },
+                },
+              ],
             },
             {
               name: "colors",

@@ -13,6 +13,7 @@ const editor = new GaugeCardEditor();
 const formData = (data: Partial<GaugeCardFormData>): GaugeCardFormData => ({
   type: "gauge",
   entity: "sensor.power",
+  display_type: "bar",
   color_mode: "color",
   ...data,
 });
@@ -28,6 +29,17 @@ const SORTED_SEGMENTS = [
 ];
 
 describe("GaugeCardEditor.configToData", () => {
+  it("reads needle as the display type", () => {
+    const base: GaugeCardConfig = { type: "gauge", entity: "sensor.power" };
+    expect(editor.configToData({ ...base, needle: true }).display_type).toBe(
+      "needle"
+    );
+    expect(editor.configToData({ ...base, needle: false }).display_type).toBe(
+      "bar"
+    );
+    expect(editor.configToData(base).display_type).toBe("bar");
+  });
+
   // The card uses segments over severity when both are set.
   it("picks the color mode the card uses", () => {
     const base: GaugeCardConfig = { type: "gauge", entity: "sensor.power" };
@@ -56,8 +68,10 @@ describe("GaugeCardEditor.configToData", () => {
 });
 
 describe("GaugeCardEditor.dataToConfig", () => {
-  it("does not write the color mode", () => {
-    expect(editor.dataToConfig(formData({}))).not.toHaveProperty("color_mode");
+  it("does not write the form fields", () => {
+    const config = editor.dataToConfig(formData({}));
+    expect(config).not.toHaveProperty("display_type");
+    expect(config).not.toHaveProperty("color_mode");
   });
 
   it("keeps only the single color in color mode", () => {
@@ -117,10 +131,60 @@ describe("GaugeCardEditor.dataToConfig", () => {
       editor.dataToConfig(formData({ color_mode: "segments" })).segments
     ).toEqual([]);
   });
+});
 
-  it("keeps needle as the switch sets it", () => {
-    expect(editor.dataToConfig(formData({ needle: true })).needle).toBe(true);
-    expect(editor.dataToConfig(formData({ needle: false })).needle).toBe(false);
+// The display type writes needle as the switch did: the key keeps its place,
+// and Bar only writes needle: false when the config already had needle.
+describe("GaugeCardEditor needle", () => {
+  // The config editor recomputes the form data from the config after each
+  // change.
+  const change = (
+    config: GaugeCardConfig,
+    values: Partial<GaugeCardFormData>
+  ): GaugeCardConfig =>
+    editor.dataToConfig({ ...editor.configToData(config), ...values });
+
+  it("adds no needle for a bar without needle", () => {
+    const config = change(
+      { type: "gauge", entity: "sensor.power", name: "Power" },
+      { name: "Grid" }
+    );
+    expect(Object.keys(config)).toEqual(["type", "entity", "name"]);
+  });
+
+  it.each([true, false])("keeps needle: %s in its place", (needle) => {
+    const config = change(
+      { type: "gauge", entity: "sensor.power", needle, name: "Power" },
+      { name: "Grid" }
+    );
+    expect(config.needle).toBe(needle);
+    expect(Object.keys(config)).toEqual(["type", "entity", "needle", "name"]);
+  });
+
+  it("writes needle: true in the place of needle: false", () => {
+    const config = change(
+      { type: "gauge", entity: "sensor.power", needle: false, name: "Power" },
+      { display_type: "needle" }
+    );
+    expect(config.needle).toBe(true);
+    expect(Object.keys(config)).toEqual(["type", "entity", "needle", "name"]);
+  });
+
+  it("writes needle: true, then needle: false back to the bar", () => {
+    const toNeedle = change(
+      { type: "gauge", entity: "sensor.power" },
+      { display_type: "needle" }
+    );
+    expect(toNeedle).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+      needle: true,
+    });
+    expect(change(toNeedle, { display_type: "bar" })).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+      needle: false,
+    });
   });
 });
 
@@ -171,7 +235,6 @@ describe("GaugeCardEditor round trip", () => {
         theme: "dark",
       },
     ],
-    ["needle: false", { type: "gauge", entity: "sensor.power", needle: false }],
     ["severity", { type: "gauge", entity: "sensor.power", severity: SEVERITY }],
     [
       "sorted segments",
