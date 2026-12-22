@@ -21,7 +21,23 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 - Flag a finding as pre-existing when the issue already exists on the base branch and the change only touches, moves or sits next to that code. Confirm against the base branch before flagging.
 - Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval.
 - Read the description before asking for something it could hold, such as screenshots, a documentation link or the reason for a choice. Do not ask for what is already there.
+- When the [contributor docs](https://contributors.home-assistant.io/frontend/) explain what a finding is about, link the section, so the author can read the full version. The comment still says what is wrong and how to fix it. Only link a page or section that the skills link or that you have opened.
 - Needing a person to try the change on screen is true of every visible change. It is not a finding and does not change the overall assessment. `ha-frontend-ux-readiness` decides when further UI/UX input is needed.
+
+## Kind of Change
+
+Check that the diff does what the title and description say, and which [kind of change](../ha-frontend-pull-requests/SKILL.md#plan-the-change) it is. Refactors, dependency updates, tests and build changes are **Maintenance**.
+
+Say nothing when the description fits and the kind is clear. Otherwise, ask once in the review summary and link [Kinds of change](https://contributors.home-assistant.io/frontend/development/plan-your-change/#kinds-of-change). Ask when:
+
+- The diff does something the description does not say.
+- It is more than one kind, such as a bug fix that also adds an option. Suggest a pull request for each.
+- It looks like a different kind than the description gives, such as an option for something that should just work.
+- You cannot tell which kind it is.
+
+It is a question for the author, not a finding, and does not change the overall assessment. Do not ask again once it is answered. Members of the Home Assistant organization decide for their own area, so only ask them about the first one.
+
+The **Type of change** boxes in the template are a different list. An existing pattern in a new place and a small technical change are both a **New feature** there, and maintenance is **Code quality improvements** or **Dependency upgrade**, so that is not a mismatch.
 
 ## Changes That Need the Backend
 
@@ -31,7 +47,7 @@ A linked task or epic shows the work is wanted, not that its design is settled: 
 
 ## Pull Request Body
 
-Follow [Pull Requests](../../../AGENTS.md#pull-requests) for the body, and explain what the change does for users, not only implementation details.
+Follow [`ha-frontend-pull-requests`](../ha-frontend-pull-requests/SKILL.md) for the body, and explain what the change does for users, not only implementation details.
 
 ## Documentation Elsewhere
 
