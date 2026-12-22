@@ -43,7 +43,6 @@ export const renderAddShortcutTooltip = (
       </ha-tooltip>`
     : nothing;
 
-export const KeyboardShortcutMixin = <T extends Constructor<ReactiveElement>>(
 const isInShadowTreeOf = (el: Node, host: HTMLElement): boolean => {
   let node = el;
   while (node !== host) {
@@ -56,7 +55,7 @@ const isInShadowTreeOf = (el: Node, host: HTMLElement): boolean => {
   return true;
 };
 
-export const KeyboardShortcutMixin = <T extends Constructor<LitElement>>(
+export const KeyboardShortcutMixin = <T extends Constructor<ReactiveElement>>(
   superClass: T
 ) =>
   class extends superClass {
