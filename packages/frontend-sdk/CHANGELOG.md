@@ -10,7 +10,8 @@
   `consumeFilteredEntityStates` give a record of the entities a filter
   matches. The filter only runs again for the entities that changed, and the
   record stays the same object until a matching entity changes. The decorator
-  takes `when` to pause the subscription and `watch` to filter again when host
+  takes `when`: while it returns `false` there is no subscription and the
+  field keeps its last value. `watch` filters all entities again when host
   properties change.
 
 ## 0.1.0-alpha.0
