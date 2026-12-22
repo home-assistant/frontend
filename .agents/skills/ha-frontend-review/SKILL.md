@@ -31,7 +31,7 @@ Check that the diff does what the title and description say. When it changes wha
 Say nothing when the description fits and the kind is clear. Otherwise, ask once in the review summary and link [Kinds of change](https://contributors.home-assistant.io/frontend/development/where-your-idea-goes/#kinds-of-change). Ask when:
 
 - The diff does something the description does not say.
-- It is more than one kind, such as a bug fix that also adds an option.
+- It is more than one kind, such as a bug fix that also adds an option. Suggest a pull request for each.
 - It looks like a different kind than the description gives, such as an option for something that should just work.
 - You cannot tell which kind it is.
 
