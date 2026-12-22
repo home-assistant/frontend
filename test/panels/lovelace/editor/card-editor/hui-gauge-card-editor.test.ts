@@ -118,9 +118,14 @@ describe("GaugeCardEditor.dataToConfig", () => {
     ).toEqual([]);
   });
 
-  it("keeps needle as the switch sets it", () => {
+  // The card shows no needle without the key. Writing needle: false would
+  // only add a line to the YAML.
+  it("writes needle only when the switch is on", () => {
     expect(editor.dataToConfig(formData({ needle: true })).needle).toBe(true);
-    expect(editor.dataToConfig(formData({ needle: false })).needle).toBe(false);
+    expect(editor.dataToConfig(formData({ needle: false }))).not.toHaveProperty(
+      "needle"
+    );
+    expect(editor.dataToConfig(formData({}))).not.toHaveProperty("needle");
   });
 });
 
@@ -171,7 +176,6 @@ describe("GaugeCardEditor round trip", () => {
         theme: "dark",
       },
     ],
-    ["needle: false", { type: "gauge", entity: "sensor.power", needle: false }],
     ["severity", { type: "gauge", entity: "sensor.power", severity: SEVERITY }],
     [
       "sorted segments",
@@ -193,6 +197,21 @@ describe("GaugeCardEditor round trip", () => {
     ],
   ])("keeps %s as it is", (_name, config) => {
     expect(roundTrip(config)).toEqual(config);
+  });
+
+  // An existing needle: false shows as no needle, and goes away on the first
+  // change.
+  it("drops needle: false", () => {
+    const config: GaugeCardConfig = {
+      type: "gauge",
+      entity: "sensor.power",
+      needle: false,
+    };
+    expect(editor.configToData(config).needle).toBe(false);
+    expect(roundTrip(config)).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+    });
   });
 });
 

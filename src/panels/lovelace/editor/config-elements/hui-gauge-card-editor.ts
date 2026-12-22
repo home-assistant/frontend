@@ -110,6 +110,12 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   public dataToConfig(data: GaugeCardFormData): GaugeCardConfig {
     const { color_mode, ...config } = data;
 
+    // The card shows no needle without the key, so the editor only writes
+    // needle: true, like vertical on the tile card.
+    if (!config.needle) {
+      delete config.needle;
+    }
+
     // The severity grid writes its values in severity. The card reads all
     // three levels.
     if (color_mode === "severity") {
