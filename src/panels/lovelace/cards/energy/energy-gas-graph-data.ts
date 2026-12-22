@@ -65,8 +65,8 @@ export function generateEnergyGasGraphData(
   const compareEnd = energyData.endCompare;
 
   const gasSources: GasSourceTypeEnergyPreference[] =
-    energyData.prefs.energy_sources.filter(
-      (source) => source.type === "gas"
+    energyData.prefs.sources.filter(
+      (source) => source.resource === "gas"
     ) as GasSourceTypeEnergyPreference[];
 
   const combine = combinedName !== undefined && gasSources.length > 1;
@@ -77,7 +77,7 @@ export function generateEnergyGasGraphData(
   const chartStats = (statistics: Statistics): Statistics =>
     combine ? { gas: sumEnergyStatistics(statistics, statIds) } : statistics;
 
-  const unit = energyData.gasUnit;
+  const unit = energyData.units.gas;
 
   const datasets: BarSeriesOption[] = [];
 

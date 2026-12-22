@@ -29,17 +29,15 @@ const baseParams = { states, formatEntityName, darkMode: false };
 
 // Energy preferences with only gas sources (the card filters to type "gas").
 const gasOnlyPrefs = (sources: number): EnergyPreferences => ({
-  energy_sources: Array.from({ length: sources }, (_, i) => ({
-    type: "gas" as const,
+  sources: Array.from({ length: sources }, (_, i) => ({
+    resource: "gas" as const,
+    type: "meter" as const,
     stat_energy_from: `sensor.gas_consumption_${i}`,
     stat_cost: null,
     entity_energy_price: null,
     number_energy_price: null,
   })),
-  device_consumption: [],
-  device_consumption_water: [],
-  device_consumption_gas: [],
-  device_consumption_heat: [],
+  devices: [],
   fixed_costs: [],
 });
 
@@ -115,9 +113,10 @@ describe("generateEnergyGasGraphData", () => {
 
   it("uses the source name when provided, and the entity name from hass.states", () => {
     const prefs: EnergyPreferences = {
-      energy_sources: [
+      sources: [
         {
-          type: "gas",
+          resource: "gas",
+          type: "meter",
           stat_energy_from: "sensor.gas_named",
           name: "My gas meter",
           stat_cost: null,
@@ -125,17 +124,15 @@ describe("generateEnergyGasGraphData", () => {
           number_energy_price: null,
         },
         {
-          type: "gas",
+          resource: "gas",
+          type: "meter",
           stat_energy_from: "sensor.gas_from_state",
           stat_cost: null,
           entity_energy_price: null,
           number_energy_price: null,
         },
       ],
-      device_consumption: [],
-      device_consumption_water: [],
-      device_consumption_gas: [],
-      device_consumption_heat: [],
+      devices: [],
       fixed_costs: [],
     };
     const energyData = generateEnergyData(5, {

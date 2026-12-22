@@ -23,8 +23,8 @@ export class HuiGasTotalBadge extends LitElement implements LovelaceBadge {
 
   // Read by @consumeEntityStates
   protected get _trackedEntityIds(): string[] | undefined {
-    return this._data?.prefs.energy_sources.flatMap((source) =>
-      source.type === "gas" && source.stat_rate ? [source.stat_rate] : []
+    return this._data?.prefs.sources.flatMap((source) =>
+      source.resource === "gas" && source.stat_rate ? [source.stat_rate] : []
     );
   }
 

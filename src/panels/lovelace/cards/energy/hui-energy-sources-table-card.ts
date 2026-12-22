@@ -24,12 +24,12 @@ import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   EnergyData,
   EnergySourceByType,
-  FixedCostType,
+  MeteredResourceType,
 } from "../../../../data/energy";
 import {
   calculateGridNetCost,
   energySourcesByType,
-  fixedCostsByType,
+  fixedCostsByResource,
   getBatteryEnergyStatIds,
   getBatteryName,
   validateEnergyCollectionKey,
@@ -463,14 +463,19 @@ export class HuiEnergySourcesTableCard
         (flow) =>
           flow.stat_cost || flow.entity_energy_price || flow.number_energy_price
       ) ||
-      data.prefs.fixed_costs.some((fixedCost) => types[fixedCost.type])
+      data.prefs.fixed_costs.some(
+        (fixedCost) =>
+          types[
+            fixedCost.resource === "electricity" ? "grid" : fixedCost.resource
+          ]
+      )
     );
 
     const units = {
       solar: "kWh",
-      heat: "kWh",
-      gas: data.gasUnit,
-      water: data.waterUnit,
+      heat: data.units.heat,
+      gas: data.units.gas,
+      water: data.units.water,
     };
 
     const gasDisplayPrecisions = types.gas
@@ -653,66 +658,68 @@ export class HuiEnergySourcesTableCard
       "ui.panel.lovelace.cards.energy.energy_distribution.grid"
     );
 
-    const fixedCosts = fixedCostsByType(data.prefs);
+    const fixedCosts = fixedCostsByResource(data.prefs);
 
-    const _renderFixedCosts = (type: FixedCostType) => {
+    const _renderFixedCosts = (type: "grid" | MeteredResourceType) => {
       const sourceCount = types[type]?.length;
       if (!sourceCount) {
         return nothing;
       }
-      return fixedCosts[type]?.map((fixedCost, idx) => {
-        // Before the data, every configured fixed cost has a row, as its
-        // sensor and statistics aren't known yet
-        const statId: string | undefined =
-          data.info.fixed_cost_sensors[fixedCost.id];
-        if (!statId && !placeholder) {
-          return nothing;
-        }
+      return fixedCosts[type === "grid" ? "electricity" : type]?.map(
+        (fixedCost, idx) => {
+          // Before the data, every configured fixed cost has a row, as its
+          // sensor and statistics aren't known yet
+          const statId: string | undefined =
+            data.info.fixed_cost_sensors[fixedCost.id];
+          if (!statId && !placeholder) {
+            return nothing;
+          }
 
-        const cost = statId
-          ? calculateStatisticSumGrowth(data.stats[statId])
-          : 0;
-        const costCompare = !compare
-          ? null
-          : statId
-            ? calculateStatisticSumGrowth(data.statsCompare?.[statId])
+          const cost = statId
+            ? calculateStatisticSumGrowth(data.stats[statId])
             : 0;
+          const costCompare = !compare
+            ? null
+            : statId
+              ? calculateStatisticSumGrowth(data.statsCompare?.[statId])
+              : 0;
 
-        if (cost === null && costCompare === null) {
-          return nothing;
+          if (cost === null && costCompare === null) {
+            return nothing;
+          }
+
+          if (type === "grid") {
+            hasGridCost = true;
+            totalGridCost += cost ?? 0;
+            totalGridCostCompare += costCompare ?? 0;
+          } else {
+            hasCosts[type] = true;
+            totalCosts[type] += cost ?? 0;
+            totalCostsCompare[type] += costCompare ?? 0;
+          }
+
+          if (showOnlyTotals) {
+            return nothing;
+          }
+
+          // Shades after the source rows keep the bullets distinct from them
+          return this._renderRow(
+            computedStyles,
+            type === "grid" ? "grid_consumption" : type,
+            statId ?? "",
+            sourceCount + idx,
+            null,
+            null,
+            "",
+            cost,
+            costCompare,
+            showCosts,
+            compare,
+            fixedCost.name,
+            !!statId
+          );
         }
-
-        if (type === "grid") {
-          hasGridCost = true;
-          totalGridCost += cost ?? 0;
-          totalGridCostCompare += costCompare ?? 0;
-        } else {
-          hasCosts[type] = true;
-          totalCosts[type] += cost ?? 0;
-          totalCostsCompare[type] += costCompare ?? 0;
-        }
-
-        if (showOnlyTotals) {
-          return nothing;
-        }
-
-        // Shades after the source rows keep the bullets distinct from them
-        return this._renderRow(
-          computedStyles,
-          type === "grid" ? "grid_consumption" : type,
-          statId ?? "",
-          sourceCount + idx,
-          null,
-          null,
-          "",
-          cost,
-          costCompare,
-          showCosts,
-          compare,
-          fixedCost.name,
-          !!statId
-        );
-      });
+      );
     };
 
     const _renderSimpleCategory = (type: "solar" | "gas" | "water" | "heat") =>

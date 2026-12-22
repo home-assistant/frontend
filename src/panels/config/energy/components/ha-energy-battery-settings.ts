@@ -25,6 +25,9 @@ import {
   getBatteryFlowStatIds,
   getBatteryName,
   getBatteryPrimaryStat,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   saveEnergyPreferences,
 } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
@@ -50,10 +53,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isBatterySource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is BatterySourceTypeEnergyPreference => source.type === "battery";
 
 @customElement("ha-energy-battery-settings")
 export class EnergyBatterySettings extends LitElement {
@@ -117,14 +116,14 @@ export class EnergyBatterySettings extends LitElement {
     const batterySources: BatterySourceTypeEnergyPreference[] = [];
     const batteryValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isBatterySource(source)) {
         return;
       }
       batterySources.push(source);
 
       if (this.validationResult) {
-        batteryValidation.push(this.validationResult.energy_sources[idx]);
+        batteryValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -305,7 +304,7 @@ export class EnergyBatterySettings extends LitElement {
     preferences: EnergyPreferences,
     source?: BatterySourceTypeEnergyPreference
   ): EnergyEditorConfig {
-    const sources = preferences.energy_sources;
+    const sources = preferences.sources;
     return {
       kind: "battery",
       params: {
@@ -313,19 +312,19 @@ export class EnergyBatterySettings extends LitElement {
         source: source ? { ...source } : undefined,
         battery_sources: sources.filter(isBatterySource),
         has_grid_import: sources.some(
-          (src) => src.type === "grid" && !!src.stat_energy_from
+          (src) => isGridSource(src) && !!src.stat_energy_from
         ),
         has_grid_export: sources.some(
-          (src) => src.type === "grid" && !!src.stat_energy_to
+          (src) => isGridSource(src) && !!src.stat_energy_to
         ),
-        has_solar: sources.some((src) => src.type === "solar"),
+        has_solar: sources.some(isSolarSource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };
   }
 
   private _sourceIndex(source: BatterySourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -343,7 +342,7 @@ export class EnergyBatterySettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is BatterySourceTypeEnergyPreference =>
           isBatterySource(src) && getBatteryPrimaryStat(src) === key
       );
@@ -382,7 +381,7 @@ export class EnergyBatterySettings extends LitElement {
     source: BatterySourceTypeEnergyPreference,
     original?: BatterySourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -391,7 +390,7 @@ export class EnergyBatterySettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -418,9 +417,7 @@ export class EnergyBatterySettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {

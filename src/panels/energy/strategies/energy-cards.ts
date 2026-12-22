@@ -3,7 +3,14 @@ import type {
   EnergyPreferences,
   GridSourceTypeEnergyPreference,
 } from "../../../data/energy";
+import {
+  isGridSource,
+  isSolarSource,
+  isBatterySource,
+  isHomeSource,
+} from "../../../data/energy";
 import type { LovelaceStrategyConfig } from "../../../data/lovelace/config/strategy";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 /** Strategy config shared by the per-view energy strategies. */
 export interface EnergyViewStrategyConfig extends LovelaceStrategyConfig {
@@ -22,25 +29,25 @@ export type EnergyViewPath =
 // re-derive these conditions inline and can never disagree with the catalog.
 
 export const hasGridSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
+  prefs.sources.some(
     (source): source is GridSourceTypeEnergyPreference =>
-      source.type === "grid" &&
+      isGridSource(source) &&
       (!!source.stat_energy_from || !!source.stat_energy_to)
   );
 
 export const hasReturn = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
-    (source) => source.type === "grid" && !!source.stat_energy_to
+  prefs.sources.some(
+    (source) => isGridSource(source) && !!source.stat_energy_to
   );
 
 export const hasSolar = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "solar");
+  prefs.sources.some(isSolarSource);
 
 export const hasHomeSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "home");
+  prefs.sources.some(isHomeSource);
 
 export const hasBattery = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "battery");
+  prefs.sources.some(isBatterySource);
 
 /** Any electricity-relevant source: grid, solar, or battery. */
 export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
@@ -50,56 +57,56 @@ export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
   hasHomeSource(prefs);
 
 export const hasGasSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "gas");
+  prefs.sources.some((source) => source.resource === "gas");
 
 export const hasHeatSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "heat");
+  prefs.sources.some((source) => source.resource === "heat");
 
 export const hasWaterSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "water");
+  prefs.sources.some((source) => source.resource === "water");
 
 export const hasWaterDevices = (prefs: EnergyPreferences): boolean =>
-  (prefs.device_consumption_water?.length ?? 0) > 0;
+  getResourceDevices(prefs, "water").length > 0;
 
 export const hasGasDevices = (prefs: EnergyPreferences): boolean =>
-  (prefs.device_consumption_gas?.length ?? 0) > 0;
+  getResourceDevices(prefs, "gas").length > 0;
 
 export const hasHeatDevices = (prefs: EnergyPreferences): boolean =>
-  prefs.device_consumption_heat.length > 0;
+  getResourceDevices(prefs, "heat").length > 0;
 
 export const hasDeviceConsumption = (prefs: EnergyPreferences): boolean =>
-  prefs.device_consumption.length > 0;
+  getResourceDevices(prefs, "electricity").length > 0;
 
 export const hasPowerSources = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => {
-    if (source.type === "home" && !!source.stat_rate) return true;
-    if (source.type === "solar" && source.stat_rate) return true;
-    if (source.type === "battery" && source.stat_rate) return true;
-    if (source.type === "grid") {
-      return !!source.stat_rate || !!source.power_config;
+  prefs.sources.some((source) => {
+    if (isHomeSource(source) && !!source.stat_rate) return true;
+    if (isSolarSource(source) && source.stat_rate) return true;
+    if (isBatterySource(source) && source.stat_rate) return true;
+    if (isGridSource(source)) {
+      return !!source.stat_rate || !!source.rate_config;
     }
     return false;
   });
 
 export const hasPowerDevices = (prefs: EnergyPreferences): boolean =>
-  prefs.device_consumption.some((device) => device.stat_rate);
+  getResourceDevices(prefs, "electricity").some((device) => device.stat_rate);
 
 export const hasWaterRateDevices = (prefs: EnergyPreferences): boolean =>
-  (prefs.device_consumption_water ?? []).some((device) => device.stat_rate);
+  (getResourceDevices(prefs, "water") ?? []).some((device) => device.stat_rate);
 
 export const hasGasRateDevices = (prefs: EnergyPreferences): boolean =>
-  prefs.device_consumption_gas.some((device) => device.stat_rate);
+  getResourceDevices(prefs, "gas").some((device) => device.stat_rate);
 
 /** A water source exposing a live flow-rate statistic. */
 export const hasWaterRateSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
-    (source) => source.type === "water" && !!source.stat_rate
+  prefs.sources.some(
+    (source) => source.resource === "water" && !!source.stat_rate
   );
 
 /** A gas source exposing a live flow-rate statistic. */
 export const hasGasRateSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
-    (source) => source.type === "gas" && !!source.stat_rate
+  prefs.sources.some(
+    (source) => source.resource === "gas" && !!source.stat_rate
   );
 
 /** Whether the Now view has any live power or flow-rate content to show. */
@@ -150,7 +157,7 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "overview",
     "energy-sources-table",
     "ui.panel.energy.cards.energy_sources_table_title",
-    (p) => p.energy_sources.length > 0
+    (p) => p.sources.length > 0
   ),
   entry(
     "overview",

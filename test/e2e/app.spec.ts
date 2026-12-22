@@ -1038,7 +1038,7 @@ test.describe("Heat energy", () => {
     const errors = trackPageErrors(page);
     await goToPanel(page, "/?scenario=energy-heat#/config/energy/heat");
     await page.getByRole("link", { name: "District heating" }).click();
-    const editor = page.locator("ha-energy-heat-source-editor");
+    const editor = page.locator("ha-energy-resource-source-editor");
     await expect(editor).toBeVisible();
     await editor
       .getByRole("textbox", { name: "Display name" })
@@ -1051,9 +1051,10 @@ test.describe("Heat energy", () => {
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
     expect(prefs).toMatchObject({
-      energy_sources: [
+      sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           name: "City heat",
           number_energy_price: 0,
           entity_energy_price: null,
@@ -1083,7 +1084,7 @@ test.describe("Heat energy", () => {
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
     expect(saved).toMatchObject({
-      energy_sources: [{ stat_rate: "sensor.district_heat_power" }],
+      sources: [{ stat_rate: "sensor.district_heat_power" }],
     });
     await page
       .getByRole("link", { name: "Add heat source", exact: true })
@@ -1107,7 +1108,7 @@ test.describe("Heat energy", () => {
     const cleared = await page.evaluate(() =>
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
-    expect(cleared.energy_sources[0].stat_rate).toBeUndefined();
+    expect(cleared.sources[0].stat_rate).toBeUndefined();
     expectNoPageErrors(errors);
   });
 
@@ -1122,7 +1123,7 @@ test.describe("Heat energy", () => {
     await page
       .getByRole("link", { name: "External heat", exact: true })
       .click();
-    const editor = page.locator("ha-energy-heat-source-editor");
+    const editor = page.locator("ha-energy-resource-source-editor");
     await expect(editor).toBeVisible();
     await editor
       .getByRole("textbox", { name: "Display name" })
@@ -1133,9 +1134,10 @@ test.describe("Heat energy", () => {
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
     expect(prefs).toMatchObject({
-      energy_sources: [
+      sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "district:heat",
           stat_cost: "district:cost",
           entity_energy_price: null,

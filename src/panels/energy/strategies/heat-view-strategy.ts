@@ -16,6 +16,7 @@ import {
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
 import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 @customElement("heat-view-strategy")
 export class HeatViewStrategy extends ReactiveElement {
@@ -132,7 +133,7 @@ export class HeatViewStrategy extends ReactiveElement {
 
     if (isEnergyCardVisible("heat", "heat-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption_heat,
+        getResourceDevices(prefs, "heat"),
         hass,
         (d) => d.stat_consumption
       );
