@@ -11952,6 +11952,10 @@
                   "options": {
                     "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
                     "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  },
+                  "options_description": {
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::selector::content_layout::options_description::horizontal%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::tile::selector::content_layout::options_description::vertical%]"
                   }
                 },
                 "camera_view": {

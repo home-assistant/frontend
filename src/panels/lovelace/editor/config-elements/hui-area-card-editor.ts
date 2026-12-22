@@ -304,7 +304,7 @@ export class AreaCardEditor implements LovelaceConfigEditor<
         required: true,
         selector: {
           select: {
-            mode: "dropdown",
+            mode: "box",
             translation_key: "content_layout",
             options: ["horizontal", "vertical"],
           },
