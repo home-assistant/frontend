@@ -36,7 +36,9 @@ import type { CustomCardEntry } from "../../../../data/lovelace_custom_cards";
 import {
   CUSTOM_TYPE_PREFIX,
   customCards,
+  fetchExtraJsIntegrations,
   getCustomCardEntry,
+  getCustomCardIntegration,
 } from "../../../../data/lovelace_custom_cards";
 import { haStyleScrollbar } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
@@ -51,6 +53,7 @@ import { getCardStubConfig } from "../get-card-stub-config";
 import { coreCards, energyCards } from "../lovelace-cards";
 import type { Card, CardPickTarget } from "../types";
 import { showReorderFavoriteCardsDialog } from "./show-reorder-favorite-cards-dialog";
+import { domainToName } from "../../../../data/integration";
 
 interface CardElement {
   card: Card;
@@ -61,6 +64,8 @@ const cardKey = (card: Card): string =>
   card.isCustom ? `${CUSTOM_TYPE_PREFIX}${card.type}` : card.type;
 
 const SPINNER = html`<div class="spinner"><ha-spinner></ha-spinner></div>`;
+
+const OTHER_GROUP = "";
 
 /**
  * @element hui-card-picker
@@ -109,6 +114,8 @@ export class HuiCardPicker extends LitElement {
   @state() private _cards: CardElement[] = [];
 
   @state() private _favorites: string[] = [];
+
+  @state() private _extraJsIntegrations: Record<string, string> = {};
 
   public lovelace?: LovelaceConfig;
 
@@ -172,6 +179,35 @@ export class HuiCardPicker extends LitElement {
       cardElements.filter(
         (cardElement: CardElement) => cardElement.card.isCustom
       )
+  );
+
+  private _customCardGroups = memoizeOne(
+    (
+      cardElements: CardElement[],
+      integrations: Record<string, string>
+    ): [string, CardElement[]][] => {
+      const groups = new Map<string, CardElement[]>();
+      for (const cardElement of cardElements) {
+        const group =
+          getCustomCardIntegration(cardElement.card.type, integrations) ??
+          OTHER_GROUP;
+        groups.set(group, [...(groups.get(group) ?? []), cardElement]);
+      }
+      const { localize, language } = this._i18n;
+      return [...groups].sort(([a], [b]) => {
+        if (a === OTHER_GROUP) {
+          return 1;
+        }
+        if (b === OTHER_GROUP) {
+          return -1;
+        }
+        return stringCompare(
+          domainToName(localize, a),
+          domainToName(localize, b),
+          language
+        );
+      });
+    }
   );
 
   private _otherCards = memoizeOne(
@@ -353,26 +389,31 @@ export class HuiCardPicker extends LitElement {
                     )}
                   </div>
                 </ha-expansion-panel>
-                ${
-                  customCardsItems.length > 0
-                    ? html`
-                        <ha-expansion-panel expanded>
-                          <div slot="header" class="cards-container-header">
-                            <span class="title"
-                              >${this._i18n.localize(
-                                `ui.panel.lovelace.editor.card.generic.custom_cards`
-                              )}</span
-                            >
-                          </div>
-                          <div class="cards-container">
-                            ${customCardsItems.map((cardElement: CardElement) =>
-                              this._renderCard(cardElement)
-                            )}
-                          </div>
-                        </ha-expansion-panel>
-                      `
-                    : nothing
-                }
+                ${this._customCardGroups(
+                  customCardsItems,
+                  this._extraJsIntegrations
+                ).map(
+                  ([group, cardElements]) => html`
+                    <ha-expansion-panel>
+                      <div slot="header" class="cards-container-header">
+                        <span class="title"
+                          >${
+                            group === OTHER_GROUP
+                              ? this._i18n.localize(
+                                  "ui.panel.lovelace.editor.card.generic.other_custom_cards"
+                                )
+                              : domainToName(this._i18n.localize, group)
+                          }</span
+                        >
+                      </div>
+                      <div class="cards-container">
+                        ${cardElements.map((cardElement: CardElement) =>
+                          this._renderCard(cardElement)
+                        )}
+                      </div>
+                    </ha-expansion-panel>
+                  `
+                )}
               `
         }
         <div class="cards-container">${this._renderCard(manualCard, true)}</div>
@@ -411,6 +452,19 @@ export class HuiCardPicker extends LitElement {
       this._hassConfig?.userData?.dashboard_favorite_card_types ?? [];
 
     this._loadCards();
+    this._loadExtraJsIntegrations();
+  }
+
+  private async _loadExtraJsIntegrations(): Promise<void> {
+    try {
+      const integrations = await fetchExtraJsIntegrations(
+        this._connection.connection
+      );
+      await this.hass!.loadBackendTranslation("title");
+      this._extraJsIntegrations = integrations;
+    } catch (_err: any) {
+      // Cards stay in Other Community Cards
+    }
   }
 
   protected updated(changedProps: PropertyValues) {

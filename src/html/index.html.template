@@ -153,6 +153,22 @@
         // The app entry calls this right after it installs the scoped custom
         // element registry polyfill, so extra modules define their elements in
         // the registry that the app uses.
+        window.customCards = window.customCards || [];
+        window.__haCustomCardSources = new WeakMap();
+        (function () {
+          var originalPush = window.customCards.push;
+          window.customCards.push = function () {
+            var urls = (new Error().stack.match(/https?:\/\/[^\s)]+/g) || []).map(
+              function (url) {
+                return url.replace(/:\d+:\d+$/, "");
+              }
+            );
+            for (var i = 0; i < arguments.length; i++) {
+              window.__haCustomCardSources.set(arguments[i], urls);
+            }
+            return originalPush.apply(this, arguments);
+          };
+        })();
         window.__haLoadExtraModules = function () {
           {%- for extra_module in extra_modules -%}
           // Caught, or the boot recovery guard reads it as a stale build.
