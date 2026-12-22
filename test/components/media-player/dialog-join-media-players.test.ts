@@ -279,11 +279,11 @@ describe("dialog-join-media-players", () => {
   });
 
   it("blocks changes until a call from a closed dialog finishes", async () => {
-    let finish!: () => void;
+    let fail!: (err: Error) => void;
     const callService = vi.fn(
       () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
         })
     );
     const { dialog, flip, settle, row } = await mount(callService as never);
@@ -297,8 +297,11 @@ describe("dialog-join-media-players", () => {
     await dialog.updateComplete;
 
     expect(row(BEDROOM).disabled).toBe(true);
-    finish();
+    fail(new Error("Offline"));
     await settle();
     expect(row(KITCHEN).checked).toBe(true);
+    expect(row(BEDROOM).checked).toBe(false);
+    // The error belongs to the dialog that was closed
+    expect(dialog.shadowRoot!.querySelector("ha-alert")).toBeNull();
   });
 });

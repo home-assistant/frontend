@@ -72,7 +72,11 @@ class DialogJoinMediaPlayers extends LitElement {
 
   @state() private _open = false;
 
+  // Tells a call's result which opening of the dialog it belongs to
+  private _openCount = 0;
+
   public showDialog(params: JoinMediaPlayersDialogParams): void {
+    this._openCount++;
     this._entityId = params.entityId;
     this._error = undefined;
     this._open = true;
@@ -270,6 +274,7 @@ class DialogJoinMediaPlayers extends LitElement {
 
     this._selectedEntities = selectedEntities;
     this._error = undefined;
+    const openCount = this._openCount;
     // Stays set if the dialog closes, so a reopened dialog can't send changes
     // while this call is still running.
     this._submitting = true;
@@ -290,7 +295,10 @@ class DialogJoinMediaPlayers extends LitElement {
       );
     } catch (err) {
       this._selectedEntities = this._groupMembers;
-      this._error = extractApiErrorMessage(err);
+      // An error from before the dialog was reopened is about another opening
+      if (openCount === this._openCount) {
+        this._error = extractApiErrorMessage(err);
+      }
     }
     this._submitting = false;
   }
