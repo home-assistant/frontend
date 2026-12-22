@@ -37,7 +37,7 @@ Say nothing when the description fits and the kind is clear. Otherwise, ask once
 
 It is a question for the author, not a finding, and does not change the overall assessment. Do not ask again once it is answered. Members of the Home Assistant organization decide for their own area, so only ask them about the first one.
 
-The **Type of change** boxes in the template are a different list. An existing pattern in a new place and a small technical change are both a **New feature** there, and maintenance is **Code quality improvements** or **Dependency upgrade**, so that is not a mismatch.
+The **Type of change** boxes in the template use the same names, so check the ticked one too. A standards fix is a **Bug fix** there, and a refactor, dependency update, test or build change is **Maintenance**. An older pull request can still have the previous list, which is not a mismatch.
 
 ## Changes That Need the Backend
 
