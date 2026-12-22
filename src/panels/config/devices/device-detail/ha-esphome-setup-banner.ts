@@ -15,9 +15,13 @@ import {
   ESPHOME_CAPABILITY_ACCENTS,
   ESPHOME_CAPABILITY_ICONS,
   ESPHOME_CAPABILITY_TITLE_KEYS,
+  ESPHOME_PAGE_ACCENT,
   getESPHomeSetupBannerState,
+  countESPHomeSetupRows,
+  getESPHomePageIcon,
   getESPHomeSetupCapabilityIds,
   type ESPHomeCapabilityId,
+  type ESPHomeSetupPageStatus,
   type ESPHomeSetupStatus,
 } from "../../../../data/esphome_setup";
 
@@ -44,8 +48,9 @@ export class HaESPHomeSetupBanner extends LitElement {
             name: this.deviceName,
           })
         : localize("ui.panel.config.devices.esphome.setup_title");
+    const rowCount = countESPHomeSetupRows(this.status);
     const intro = localize("ui.panel.config.devices.esphome.setup_intro", {
-      count: ids.length,
+      count: rowCount,
     });
     return html`
       <ha-card outlined>
@@ -63,10 +68,11 @@ export class HaESPHomeSetupBanner extends LitElement {
             </div>
           </div>
           ${
-            ids.length
+            rowCount
               ? html`
                   <div class="pips">
                     ${ids.map((id) => this._renderPip(id))}
+                    ${this.status.pages?.map((page) => this._renderPagePip(page))}
                   </div>
                 `
               : nothing
@@ -78,14 +84,37 @@ export class HaESPHomeSetupBanner extends LitElement {
 
   private _renderPip(id: ESPHomeCapabilityId) {
     const localize = this._i18n!.localize;
-    const completed = this.status[id] === "completed";
+    return this._renderPipChip(
+      ESPHOME_CAPABILITY_ACCENTS[id],
+      ESPHOME_CAPABILITY_ICONS[id],
+      localize(ESPHOME_CAPABILITY_TITLE_KEYS[id]),
+      this.status[id] === "completed"
+    );
+  }
+
+  private _renderPagePip(page: ESPHomeSetupPageStatus) {
+    return this._renderPipChip(
+      ESPHOME_PAGE_ACCENT,
+      getESPHomePageIcon(page.status !== undefined),
+      page.title ||
+        this._i18n!.localize(
+          "ui.panel.config.devices.esphome.setup_page_fallback_title"
+        ),
+      page.status === "completed"
+    );
+  }
+
+  private _renderPipChip(
+    accent: string,
+    icon: string,
+    label: string,
+    completed: boolean
+  ) {
+    const localize = this._i18n!.localize;
     return html`
       <div class="pip">
-        <span
-          class="pip-chip"
-          style="--capability-accent: ${ESPHOME_CAPABILITY_ACCENTS[id]}"
-        >
-          <ha-svg-icon .path=${ESPHOME_CAPABILITY_ICONS[id]}></ha-svg-icon>
+        <span class="pip-chip" style="--capability-accent: ${accent}">
+          <ha-svg-icon .path=${icon}></ha-svg-icon>
           ${
             completed
               ? html`
@@ -102,9 +131,7 @@ export class HaESPHomeSetupBanner extends LitElement {
               : nothing
           }
         </span>
-        <span class="pip-label">
-          ${localize(ESPHOME_CAPABILITY_TITLE_KEYS[id])}
-        </span>
+        <span class="pip-label">${label}</span>
       </div>
     `;
   }
@@ -210,6 +237,7 @@ export class HaESPHomeSetupBanner extends LitElement {
     }
     .pip-label {
       min-width: 0;
+      overflow-wrap: anywhere;
       font-size: var(--ha-font-size-m);
       font-weight: var(--ha-font-weight-medium);
       line-height: var(--ha-line-height-condensed);

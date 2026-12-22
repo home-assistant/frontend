@@ -3,6 +3,7 @@ import {
   mdiBluetooth,
   mdiLinkVariant,
   mdiSwapHorizontal,
+  mdiTuneVariant,
 } from "@mdi/js";
 import { computeDomain } from "../common/entity/compute_domain";
 import type { LocalizeKeys } from "../common/translations/localize";
@@ -25,16 +26,30 @@ import type { SerialPortUsage } from "./usb";
 export const MUSIC_ASSISTANT_DOCS_URL = "https://music-assistant.io/";
 
 export type ESPHomeCapabilityId =
-  "bluetooth" | "audio" | "connectivity" | "serial" | "inputs";
+  "bluetooth" | "audio" | "connectivity" | "serial";
 
 export type ESPHomeCapabilityStatus = "not-started" | "detected" | "completed";
+
+/** The id of a checklist row: a capability, or a wizard page by its position. */
+export type ESPHomeSetupRowId = ESPHomeCapabilityId | `page-${number}`;
+
+/** A wizard page the setup checklist shows as a row of its own. */
+export interface ESPHomeSetupPageStatus {
+  /** The position of the page in the device's wizard. */
+  index: number;
+  /** The title the device gave the page. Can be empty. */
+  title: string;
+  /** Missing for a page without inputs, since there is nothing to finish. */
+  status?: "not-started" | "completed";
+}
 
 export interface ESPHomeSetupStatus {
   bluetooth?: "not-started" | "completed";
   audio?: "not-started" | "completed";
   connectivity?: "not-started" | "detected" | "completed";
   serial?: "not-started" | "completed";
-  inputs?: "not-started" | "completed";
+  /** The wizard pages the device lists, in the order it lists them. */
+  pages?: ESPHomeSetupPageStatus[];
 }
 
 export interface ESPHomeDeviceEntityRef {
@@ -60,7 +75,6 @@ export const CAPABILITY_ORDER: ESPHomeCapabilityId[] = [
   "audio",
   "connectivity",
   "serial",
-  "inputs",
 ];
 
 const SENDSPIN_RED = "#e25c4c";
@@ -71,15 +85,19 @@ export const ESPHOME_CAPABILITY_ACCENTS: Record<ESPHomeCapabilityId, string> = {
   audio: SENDSPIN_RED,
   connectivity: "var(--cyan-color)",
   serial: "var(--deep-purple-color)",
-  inputs: "var(--amber-color)",
 };
+
+/** Color of the rows for the pages the device's wizard lists. */
+export const ESPHOME_PAGE_ACCENT = "var(--amber-color)";
+
+export const getESPHomePageIcon = (hasInputs: boolean): string =>
+  hasInputs ? mdiLinkVariant : mdiTuneVariant;
 
 export const ESPHOME_CAPABILITY_ICONS: Record<ESPHomeCapabilityId, string> = {
   bluetooth: mdiBluetooth,
   audio: mdiSendspin,
   connectivity: mdiAccessPoint,
   serial: mdiSwapHorizontal,
-  inputs: mdiLinkVariant,
 };
 
 export const ESPHOME_CAPABILITY_TITLE_KEYS: Record<
@@ -91,7 +109,6 @@ export const ESPHOME_CAPABILITY_TITLE_KEYS: Record<
   connectivity:
     "ui.panel.config.devices.esphome.setup_capability_connectivity_title",
   serial: "ui.panel.config.devices.esphome.setup_capability_serial_title",
-  inputs: "ui.panel.config.devices.esphome.setup_capability_inputs_title",
 };
 
 /** Switches the device's wizard lists for parts of this checklist. */
@@ -139,18 +156,6 @@ export const getESPHomeWizardPageEntities = (
       Boolean(entity.entity_id) && !(entity.role in WIZARD_SWITCH_ROLES)
   );
 
-/**
- * The wizard pages the setup dialog shows: the ones that ask the user to pick
- * entities, and the ones with an entity to show. A page left with nothing to
- * show is skipped.
- */
-export const getESPHomeWizardSetupPages = (
-  wizard: ESPHomeDeviceWizard | undefined
-): ESPHomeWizardPage[] =>
-  wizard?.pages.filter(
-    (page) => page.inputs?.length || getESPHomeWizardPageEntities(page).length
-  ) ?? [];
-
 const getESPHomeWizardInputs = (
   wizard: ESPHomeDeviceWizard | undefined
 ): ESPHomeWizardInput[] =>
@@ -163,17 +168,32 @@ export const getESPHomeWizardInput = (
   getESPHomeWizardInputs(wizard).find((input) => input.key === key);
 
 /**
- * Whether every input of the wizard has an entity picked, which is true when
- * the pages only show entities. Undefined when there is no page to show.
+ * The checklist rows for the wizard pages: the ones that ask the user to pick
+ * entities and the ones with an entity to show. A page left with nothing to
+ * show is skipped, and a page without inputs has no status.
  */
-export const isESPHomeWizardInputsConfigured = (
+export const getESPHomeSetupPageStatuses = (
   wizard: ESPHomeDeviceWizard | undefined
-): boolean | undefined =>
-  getESPHomeWizardSetupPages(wizard).length
-    ? getESPHomeWizardInputs(wizard).every(
-        (input) => input.entity_ids.length > 0
-      )
-    : undefined;
+): ESPHomeSetupPageStatus[] =>
+  (wizard?.pages ?? []).flatMap((page, index) => {
+    const inputs = page.inputs ?? [];
+    if (!inputs.length && !getESPHomeWizardPageEntities(page).length) {
+      return [];
+    }
+    return {
+      index,
+      title: page.title,
+      status: !inputs.length
+        ? undefined
+        : inputs.every((input) => input.entity_ids.length > 0)
+          ? "completed"
+          : "not-started",
+    };
+  });
+
+/** The id of the checklist row for a wizard page. */
+export const getESPHomePageRowId = (index: number): ESPHomeSetupRowId =>
+  `page-${index}`;
 
 /** The wizard with the entities picked for an input replaced. */
 export const withESPHomeWizardInput = (
@@ -293,14 +313,14 @@ export const hasESPHomeSetupCapabilities = (
   options: {
     mediaPlayerSupported?: boolean;
     bluetoothSwitch?: boolean;
-    inputs?: boolean;
+    wizardPages?: boolean;
   } = {}
 ): boolean =>
   Boolean(
     capabilities &&
     ((capabilities.bluetooth_proxy.supported && options.bluetoothSwitch) ||
       options.mediaPlayerSupported ||
-      options.inputs ||
+      options.wizardPages ||
       capabilities.zwave_proxy.supported ||
       capabilities.serial_proxies.length > 0)
   );
@@ -337,8 +357,7 @@ export const deriveESPHomeSetupStatus = (
     /** Undefined when the Sendspin switch cannot be read, e.g. while offline. */
     sendspinEnabled?: boolean;
     serialConfigured?: boolean;
-    /** Undefined when the wizard has no page to show. */
-    inputsConfigured?: boolean;
+    wizard?: ESPHomeDeviceWizard;
     zwaveFlowInProgress?: boolean;
   }
 ): ESPHomeSetupStatus => {
@@ -380,8 +399,9 @@ export const deriveESPHomeSetupStatus = (
     status.serial = options.serialConfigured ? "completed" : "not-started";
   }
 
-  if (options.inputsConfigured !== undefined) {
-    status.inputs = options.inputsConfigured ? "completed" : "not-started";
+  const pages = getESPHomeSetupPageStatuses(options.wizard);
+  if (pages.length) {
+    status.pages = pages;
   }
 
   return status;
@@ -417,12 +437,41 @@ export const getESPHomeSetupCapabilityIds = (
 ): ESPHomeCapabilityId[] =>
   CAPABILITY_ORDER.filter((id) => status[id] !== undefined);
 
+/**
+ * The rows of the checklist in order: the capabilities, then the wizard pages.
+ * A page without inputs has nothing to finish, so it counts as done.
+ */
+const getESPHomeSetupRows = (
+  status: ESPHomeSetupStatus
+): { id: ESPHomeSetupRowId; done: boolean }[] => [
+  ...getESPHomeSetupCapabilityIds(status).map((id) => ({
+    id,
+    done: status[id] === "completed",
+  })),
+  ...(status.pages ?? []).map((page) => ({
+    id: getESPHomePageRowId(page.index),
+    done: page.status !== "not-started",
+  })),
+];
+
+export const countESPHomeSetupRows = (status: ESPHomeSetupStatus): number =>
+  getESPHomeSetupRows(status).length;
+
+/** The rows still to finish. */
 export const countRemainingESPHomeCapabilities = (
   status: ESPHomeSetupStatus
-): number =>
-  getESPHomeSetupCapabilityIds(status).filter(
-    (id) => status[id] !== "completed"
-  ).length;
+): number => getESPHomeSetupRows(status).filter((row) => !row.done).length;
+
+/**
+ * The row the setup dialog opens first: the first one that still needs work,
+ * or else the first row of the checklist.
+ */
+export const getFirstESPHomeSetupRowId = (
+  status: ESPHomeSetupStatus
+): ESPHomeSetupRowId | undefined => {
+  const rows = getESPHomeSetupRows(status);
+  return (rows.find((row) => !row.done) ?? rows[0])?.id;
+};
 
 export const hasStartedNonBluetoothESPHomeSetup = (
   status: ESPHomeSetupStatus
@@ -432,7 +481,7 @@ export const hasStartedNonBluetoothESPHomeSetup = (
   status.connectivity === "detected" ||
   status.connectivity === "completed" ||
   status.serial === "completed" ||
-  status.inputs === "completed";
+  Boolean(status.pages?.some((page) => page.status === "completed"));
 
 export type ESPHomeSetupBannerState = "setup" | "continue";
 
