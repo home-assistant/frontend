@@ -6217,6 +6217,18 @@
               "state": "State",
               "icon": "Icon"
             },
+            "group_actions": {
+              "enable_all": {
+                "button": "Enable all",
+                "confirm_title": "Enable automations?",
+                "confirm_text": "{count, plural,\n  one {The disabled automation in this group will be enabled.}\n  other {The {count} disabled automations in this group will be enabled.}\n}"
+              },
+              "disable_all": {
+                "button": "Disable all",
+                "confirm_title": "Disable automations?",
+                "confirm_text": "{count, plural,\n  one {The enabled automation in this group will be disabled.}\n  other {The {count} enabled automations in this group will be disabled.}\n}"
+              }
+            },
             "bulk_action": "Action",
             "bulk_actions": {
               "move_category": "Move to category",
