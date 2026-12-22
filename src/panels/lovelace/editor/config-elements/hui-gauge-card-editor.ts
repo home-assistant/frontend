@@ -53,8 +53,8 @@ const gaugeSegmentStruct = object({
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
   object({
-    name: optional(entityNameStruct),
     entity: optional(string()),
+    name: optional(entityNameStruct),
     attribute: optional(string()),
     unit: optional(string()),
     min: optional(number()),
@@ -90,6 +90,8 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   GaugeCardConfig,
   GaugeCardFormData
 > {
+  public configKeyOrder = Object.keys(cardConfigStruct.schema);
+
   public assertConfig(config: GaugeCardConfig): void {
     assert(config, cardConfigStruct);
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { orderProperties } from "../../../../../src/common/util/order-properties";
 import type { GaugeCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import type { GaugeCardFormData } from "../../../../../src/panels/lovelace/editor/config-elements/hui-gauge-card-editor";
 import { GaugeCardEditor } from "../../../../../src/panels/lovelace/editor/config-elements/hui-gauge-card-editor";
@@ -212,6 +213,34 @@ describe("GaugeCardEditor round trip", () => {
       type: "gauge",
       entity: "sensor.power",
     });
+  });
+});
+
+// The config editor saves the keys in this order. The struct order decides
+// it, so moving a field in the struct would silently reorder every saved
+// gauge YAML.
+describe("GaugeCardEditor.configKeyOrder", () => {
+  it("saves the entity first, like the tile card", () => {
+    const config = {
+      tap_action: { action: "none" },
+      needle: true,
+      severity: SEVERITY,
+      grid_options: { columns: 6, rows: 3 },
+      name: "Power",
+      entity: "sensor.power",
+      type: "gauge",
+    };
+    expect(Object.keys(orderProperties(config, editor.configKeyOrder))).toEqual(
+      [
+        "type",
+        "grid_options",
+        "entity",
+        "name",
+        "severity",
+        "needle",
+        "tap_action",
+      ]
+    );
   });
 });
 
