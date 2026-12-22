@@ -229,15 +229,20 @@ export class HuiPerformActionEditor extends LitElement {
 
   private _replace = async (config: CallServiceActionConfig) => {
     await this._i18n.loadFragmentTranslation("config");
+    const replacingItemKey = getActionPickerKey(
+      performActionToServiceAction(config)
+    );
     showAddAutomationElementDialog(this, {
       type: "action",
       servicesOnly: true,
       documentationPath: "/dashboards/actions/",
       clipboardItem: undefined,
-      replacingItemKey: getActionPickerKey(
-        performActionToServiceAction(config)
-      ),
+      replacingItemKey,
       add: (key, target) => {
+        // The picker disables the current action, but the automation rows guard it too
+        if (key === replacingItemKey && !target) {
+          return;
+        }
         this._picked(
           replacePerformAction(
             config,
