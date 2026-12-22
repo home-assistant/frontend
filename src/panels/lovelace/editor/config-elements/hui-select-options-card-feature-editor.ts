@@ -22,15 +22,30 @@ type SelectOptionsCardFeatureData = SelectOptionsCardFeatureConfig & {
   customize_options: boolean;
 };
 
+type SelectOptionsStyle = "dropdown" | "buttons";
+
+// Buttons render `ha-control-select` segments; `feature_style_buttons` is the number stepper.
+const SELECT_OPTIONS_STYLE_IMAGES: Record<SelectOptionsStyle, string> = {
+  dropdown: "dropdown",
+  buttons: "segments",
+};
+
 const SCHEMA = [
   {
     name: "style",
     selector: {
       select: {
         multiple: false,
-        mode: "list",
+        mode: "box",
         translation_key: "style",
-        options: ["dropdown", "buttons"],
+        options: (["dropdown", "buttons"] as const).map((style) => ({
+          value: style,
+          image: {
+            src: `/static/images/form/feature_style_${SELECT_OPTIONS_STYLE_IMAGES[style]}.svg`,
+            src_dark: `/static/images/form/feature_style_${SELECT_OPTIONS_STYLE_IMAGES[style]}_dark.svg`,
+            flip_rtl: true,
+          },
+        })),
       },
     },
   },

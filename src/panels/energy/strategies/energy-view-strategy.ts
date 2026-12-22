@@ -16,6 +16,7 @@ import {
   SMALL_SCREEN_CONDITION,
 } from "../../lovelace/strategies/helpers/view-columns-conditions";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 @customElement("energy-view-strategy")
 export class EnergyViewStrategy extends ReactiveElement {
@@ -63,8 +64,8 @@ export class EnergyViewStrategy extends ReactiveElement {
     // No energy sources available
     if (
       !prefs ||
-      (prefs.device_consumption.length === 0 &&
-        prefs.energy_sources.length === 0)
+      (getResourceDevices(prefs, "electricity").length === 0 &&
+        prefs.sources.length === 0)
     ) {
       return view;
     }
@@ -268,7 +269,7 @@ export class EnergyViewStrategy extends ReactiveElement {
     }
     if (isEnergyCardVisible("electricity", "energy-sankey", prefs, hidden)) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption,
+        getResourceDevices(prefs, "electricity"),
         hass,
         (d) => d.stat_consumption
       );

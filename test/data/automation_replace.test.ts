@@ -327,6 +327,28 @@ const triggerDescriptions = {
       ignore_unavailable: { required: true, selector: { boolean: {} } },
     },
   },
+  "media.waited": {
+    fields: { duration: { selector: { duration: {} } } },
+  },
+  "media.played": {
+    fields: {
+      until_end: {
+        required: true,
+        default: true,
+        selector: { boolean: {} },
+      },
+      duration: {
+        default: { seconds: 10 },
+        selector: { duration: {} },
+        visible: { field: "until_end", value: false },
+      },
+      loop: {
+        required: true,
+        selector: { boolean: {} },
+        visible: { field: "until_end", value: false },
+      },
+    },
+  },
 } as TriggerDescriptions;
 
 describe("portTrigger", () => {
@@ -356,6 +378,23 @@ describe("portTrigger", () => {
         for: { minutes: 1 },
         ignore_unavailable: false,
       },
+    });
+  });
+
+  it("leaves out the defaults and values of hidden fields", () => {
+    const result = portTrigger(
+      { trigger: "media.waited", options: { duration: { seconds: 30 } } },
+      { trigger: "media.played" },
+      states,
+      entities,
+      devices,
+      areas,
+      triggerDescriptions
+    );
+
+    expect(result).toEqual({
+      trigger: "media.played",
+      options: { until_end: true },
     });
   });
 
