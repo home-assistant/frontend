@@ -7,6 +7,7 @@ import {
   mdiPlus,
   mdiSwapHorizontal,
 } from "@mdi/js";
+import deepClone from "deep-clone-simple";
 import { dump } from "js-yaml";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -348,7 +349,7 @@ export class HuiPerformActionEditor extends LitElement {
   };
 
   private _copy() {
-    const action = performActionToServiceAction(this.config);
+    const action = deepClone(performActionToServiceAction(this.config));
     this._clipboard = { ...this._clipboard, action };
     copyToClipboard(dump(action));
     showToast(this, {
