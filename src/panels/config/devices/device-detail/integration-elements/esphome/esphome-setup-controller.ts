@@ -32,7 +32,7 @@ import {
   getESPHomeAudioControls,
   getESPHomeSwitch,
   getESPHomeSetupCapabilityIds,
-  getESPHomeWizardInputPages,
+  getESPHomeWizardSetupPages,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
@@ -285,7 +285,7 @@ export class ESPHomeSetupController implements ReactiveController {
           this._getEntities()
         ),
         mediaPlayerSupported: audio.supported,
-        inputs: getESPHomeWizardInputPages(this._wizard).length > 0,
+        inputs: getESPHomeWizardSetupPages(this._wizard).length > 0,
       })
     ) {
       return undefined;

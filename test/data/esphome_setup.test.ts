@@ -17,6 +17,7 @@ import {
   getESPHomeSwitch,
   getESPHomeWizardInputSelector,
   getESPHomeWizardPageEntities,
+  getESPHomeWizardSetupPages,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
@@ -788,6 +789,37 @@ describe("ESPHome wizard inputs", () => {
     ).toEqual(["switch.gate_auto_close", "select.gate_speed"]);
   });
 
+  it("shows the pages with inputs or entities, and skips the empty ones", () => {
+    const page = (
+      title: string,
+      entities: [entity_id: string | null, role: string][],
+      inputs?: ReturnType<typeof input>[]
+    ) => ({
+      title,
+      description: "",
+      entities: entities.map(([entity_id, role]) => ({
+        entity_id,
+        description: "",
+        role,
+      })),
+      inputs,
+    });
+    expect(
+      getESPHomeWizardSetupPages({
+        pages: [
+          page("Inputs", [], [input(1)]),
+          page("Entities", [["switch.gate_auto_close", ""]]),
+          // Only the Bluetooth switch, which has a row of its own
+          page("Wireless", [["switch.gate_bluetooth", "ble.enabled"]]),
+          // Home Assistant has no entity for it
+          page("Missing", [[null, ""]]),
+          page("Empty", []),
+        ],
+      }).map(({ title }) => title)
+    ).toEqual(["Inputs", "Entities"]);
+    expect(getESPHomeWizardSetupPages(undefined)).toEqual([]);
+  });
+
   it("drops filter fields the device left empty", () => {
     // The selector would match no entity for an empty domain list
     expect(
@@ -825,6 +857,18 @@ describe("ESPHome wizard inputs", () => {
   it("is configured once every input has an entity", () => {
     expect(isESPHomeWizardInputsConfigured(undefined)).toBeUndefined();
     expect(isESPHomeWizardInputsConfigured(wizard())).toBeUndefined();
+    // Nothing to pick on a page that only shows entities
+    expect(
+      isESPHomeWizardInputsConfigured({
+        pages: [
+          {
+            title: "Gate",
+            description: "",
+            entities: [{ entity_id: "switch.a", description: "", role: "" }],
+          },
+        ],
+      })
+    ).toBe(true);
     expect(isESPHomeWizardInputsConfigured(wizard(input(1)))).toBe(false);
     expect(
       isESPHomeWizardInputsConfigured(

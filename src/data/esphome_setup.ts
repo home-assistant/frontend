@@ -139,11 +139,17 @@ export const getESPHomeWizardPageEntities = (
       Boolean(entity.entity_id) && !(entity.role in WIZARD_SWITCH_ROLES)
   );
 
-/** The wizard pages that ask the user to pick entities. */
-export const getESPHomeWizardInputPages = (
+/**
+ * The wizard pages the setup dialog shows: the ones that ask the user to pick
+ * entities, and the ones with an entity to show. A page left with nothing to
+ * show is skipped.
+ */
+export const getESPHomeWizardSetupPages = (
   wizard: ESPHomeDeviceWizard | undefined
 ): ESPHomeWizardPage[] =>
-  wizard?.pages.filter((page) => page.inputs?.length) ?? [];
+  wizard?.pages.filter(
+    (page) => page.inputs?.length || getESPHomeWizardPageEntities(page).length
+  ) ?? [];
 
 const getESPHomeWizardInputs = (
   wizard: ESPHomeDeviceWizard | undefined
@@ -156,15 +162,18 @@ export const getESPHomeWizardInput = (
 ): ESPHomeWizardInput | undefined =>
   getESPHomeWizardInputs(wizard).find((input) => input.key === key);
 
-/** Whether every input of the wizard has an entity picked. Undefined without inputs. */
+/**
+ * Whether every input of the wizard has an entity picked, which is true when
+ * the pages only show entities. Undefined when there is no page to show.
+ */
 export const isESPHomeWizardInputsConfigured = (
   wizard: ESPHomeDeviceWizard | undefined
-): boolean | undefined => {
-  const inputs = getESPHomeWizardInputs(wizard);
-  return inputs.length
-    ? inputs.every((input) => input.entity_ids.length > 0)
+): boolean | undefined =>
+  getESPHomeWizardSetupPages(wizard).length
+    ? getESPHomeWizardInputs(wizard).every(
+        (input) => input.entity_ids.length > 0
+      )
     : undefined;
-};
 
 /** The wizard with the entities picked for an input replaced. */
 export const withESPHomeWizardInput = (
@@ -328,7 +337,7 @@ export const deriveESPHomeSetupStatus = (
     /** Undefined when the Sendspin switch cannot be read, e.g. while offline. */
     sendspinEnabled?: boolean;
     serialConfigured?: boolean;
-    /** Undefined when the wizard asks for no entities. */
+    /** Undefined when the wizard has no page to show. */
     inputsConfigured?: boolean;
     zwaveFlowInProgress?: boolean;
   }

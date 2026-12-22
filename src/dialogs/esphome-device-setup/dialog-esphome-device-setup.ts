@@ -56,7 +56,7 @@ import {
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
   getESPHomeWizardInput,
-  getESPHomeWizardInputPages,
+  getESPHomeWizardSetupPages,
   getESPHomeWizardSwitches,
   isESPHomeSerialConfigured,
   isESPHomeWizardInputsConfigured,
@@ -388,7 +388,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
                         `
                       : nothing
                   }
-                  <p>${localize(CAPABILITY_DESCRIPTION_KEYS[id])}</p>
+                  <p>${localize(this._capabilityDescriptionKey(id))}</p>
                   ${id === "bluetooth" ? this._renderBluetoothActions() : nothing}
                   ${id === "audio" ? this._renderAudioActions(status) : nothing}
                   ${
@@ -400,7 +400,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
                   ${
                     id === "inputs"
                       ? html`<ha-esphome-wizard-pages
-                          .pages=${getESPHomeWizardInputPages(this._wizard)}
+                          .pages=${getESPHomeWizardSetupPages(this._wizard)}
                           @esphome-wizard-input-changed=${this._wizardInputChanged}
                         ></ha-esphome-wizard-pages>`
                       : nothing
@@ -962,6 +962,17 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     this._serialUsageError = undefined;
     this._serialPorts = result.ports;
+  }
+
+  /** The entities row has its own text when no page asks to pick an entity. */
+  private _capabilityDescriptionKey(id: ESPHomeCapabilityId): LocalizeKeys {
+    const asksForEntities = getESPHomeWizardSetupPages(this._wizard).some(
+      (page) => page.inputs?.length
+    );
+    if (id === "inputs" && !asksForEntities) {
+      return "ui.panel.config.devices.esphome.setup_capability_entities_description";
+    }
+    return CAPABILITY_DESCRIPTION_KEYS[id];
   }
 
   private _toggleCapability(ev: HASSDomCurrentTargetEvent<HTMLButtonElement>) {
