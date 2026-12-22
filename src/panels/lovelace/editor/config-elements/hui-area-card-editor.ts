@@ -322,11 +322,6 @@ export class AreaCardEditor implements LovelaceConfigEditor<
             translation_key: "features_position",
             options: ["bottom", "inline"].map((value) => ({
               value,
-              image: {
-                src: `/static/images/form/tile_features_position_${value}.svg`,
-                src_dark: `/static/images/form/tile_features_position_${value}_dark.svg`,
-                flip_rtl: true,
-              },
               disabled: vertical && value === "inline",
             })),
           },
