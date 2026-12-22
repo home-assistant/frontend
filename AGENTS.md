@@ -53,12 +53,16 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 - `ha-frontend-user-facing-text`: localization, terminology, sentence case, and Home Assistant text style.
 - `ha-frontend-review`: PR template use, documentation needed in other repositories, existing review feedback, review checklist, recurring issues, screenshots for visible changes, and UI/UX evidence including gallery specifications.
 - `ha-frontend-ux-readiness`: UI/UX routing that complements frontend review for new user experiences.
-- `ha-frontend-pull-requests`: what makes a good change, whether it goes to a pull request, a UX discussion, a feature request or an architecture discussion, and the title, body, checklist and follow-up of a pull request.
+- `ha-frontend-pull-requests`: which kind of change it is, whether it goes to a pull request, a UX discussion, a feature request or an architecture discussion, and the title, body, checklist and follow-up of a pull request.
 - `ha-frontend-gallery`: gallery pages, demos, sidebar structure, content, and verification.
 - `ha-frontend-demo`: standalone demo structure, configurations, navigation, shared stubs, the embed other sites use, and verification.
 - `ha-frontend-browser-checks`: checking a change in a browser at real device sizes, in light and dark mode, right to left (RTL) and with long translations, and screenshots and recorded demos for pull requests.
 
 Keep skills current with the code they describe. When a change makes a skill wrong, or adds an area no skill covers yet, update or add the skill in the same pull request, or in one stacked on it. Change skills in a pull request of their own only for a large rework.
+
+## Pull Requests
+
+Before opening or updating a pull request, load `ha-frontend-pull-requests` and use `.github/PULL_REQUEST_TEMPLATE.md` as the body.
 
 ## AI policy
 
