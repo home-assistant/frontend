@@ -180,10 +180,7 @@ export class HuiEnergyResourceGraphCard
   }
 
   protected willUpdate(changedProps: PropertyValues) {
-    if (
-      this._data &&
-      (changedProps.has("_config") || changedProps.has("_precisions"))
-    ) {
+    if (this._data && changedProps.has("_config")) {
       this._getStatistics(this._data);
     }
   }

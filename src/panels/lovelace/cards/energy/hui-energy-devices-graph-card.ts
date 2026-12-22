@@ -718,14 +718,20 @@ export class HuiEnergyDevicesGraphCard
   }
 
   private _datasetHidden(ev: CustomEvent<{ id: string }>) {
-    this._setHiddenStats([...this._hiddenStats, ev.detail.id]);
+    const hiddenStats =
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
+    this._setHiddenStats(
+      hiddenStats.includes(ev.detail.id)
+        ? hiddenStats
+        : [...hiddenStats, ev.detail.id]
+    );
     this._getStatistics(this._data!);
   }
 
   private _datasetUnhidden(ev: CustomEvent<{ id: string }>) {
-    this._setHiddenStats(
-      this._hiddenStats.filter((stat) => stat !== ev.detail.id)
-    );
+    const hiddenStats =
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
+    this._setHiddenStats(hiddenStats.filter((stat) => stat !== ev.detail.id));
     this._getStatistics(this._data!);
   }
 

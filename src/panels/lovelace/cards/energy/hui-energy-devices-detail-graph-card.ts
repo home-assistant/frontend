@@ -243,18 +243,19 @@ export class HuiEnergyDevicesDetailGraphCard
   // ha-chart-base will track hidden per ID (so it will have two entries for ID and compare-ID)
   // But it will only fire the event for the primary ID, and we will convert and store a list of statistic ids only
   private _datasetHidden(ev) {
-    this._setHiddenStats([
-      ...this._hiddenStats,
-      this._getStatIdFromId(ev.detail.id),
-    ]);
+    const statId = this._getStatIdFromId(ev.detail.id);
+    const hiddenStats =
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
+    this._setHiddenStats(
+      hiddenStats.includes(statId) ? hiddenStats : [...hiddenStats, statId]
+    );
   }
 
   private _datasetUnhidden(ev) {
-    this._setHiddenStats(
-      this._hiddenStats.filter(
-        (stat) => stat !== this._getStatIdFromId(ev.detail.id)
-      )
-    );
+    const statId = this._getStatIdFromId(ev.detail.id);
+    const hiddenStats =
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
+    this._setHiddenStats(hiddenStats.filter((stat) => stat !== statId));
   }
 
   private _handleLegendLabelClick(
