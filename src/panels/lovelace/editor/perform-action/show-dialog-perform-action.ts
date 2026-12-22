@@ -8,6 +8,7 @@ export interface PerformActionDialogParams {
   valueChanged: (config: CallServiceActionConfig) => void;
   /** Picks another service, called after the dialog closed. */
   replace: (config: CallServiceActionConfig) => void;
+  run: (config: CallServiceActionConfig) => void;
 }
 
 const loadDialog = () => import("./dialog-perform-action");

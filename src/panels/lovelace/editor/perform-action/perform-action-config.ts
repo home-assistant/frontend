@@ -34,11 +34,8 @@ export const performActionToServiceAction = (
   };
 };
 
-/** Keeps the other options of `config`, like the confirmation. */
-export const serviceActionToPerformAction = (
-  action: ServiceAction,
-  config?: PerformActionConfig
-): CallServiceActionConfig => {
+/** The options of `config` that don't belong to the service, like the confirmation. */
+const getPerformActionOptions = (config?: PerformActionConfig) => {
   const {
     action: _action,
     service: _service,
@@ -48,10 +45,18 @@ export const serviceActionToPerformAction = (
     target: _target,
     ...options
   } = config ?? {};
+  return options;
+};
+
+/** Keeps the other options of `config`, like the confirmation. */
+export const serviceActionToPerformAction = (
+  action: ServiceAction,
+  config?: PerformActionConfig
+): CallServiceActionConfig => {
   const target =
     action.target ?? (action.entity_id ? { entity_id: action.entity_id } : {});
   return {
-    ...options,
+    ...getPerformActionOptions(config),
     action: "perform-action",
     perform_action: action.action ?? "",
     // An empty `data` stays, so the service defaults don't come back
@@ -59,6 +64,14 @@ export const serviceActionToPerformAction = (
     ...(Object.keys(target).length ? { target } : {}),
   };
 };
+
+/** Removes the service and keeps the other options, like the confirmation. */
+export const removePerformAction = (
+  config: PerformActionConfig
+): PerformActionConfig => ({
+  ...getPerformActionOptions(config),
+  action: "perform-action",
+});
 
 const isMappingOrEmpty = (value: unknown): boolean =>
   value === undefined ||

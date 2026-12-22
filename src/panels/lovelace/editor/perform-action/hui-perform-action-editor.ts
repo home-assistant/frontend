@@ -1,27 +1,41 @@
 import type { ContextType } from "@lit/context";
-import { mdiDotsVertical, mdiPlus, mdiSwapHorizontal } from "@mdi/js";
+import {
+  mdiContentCopy,
+  mdiDelete,
+  mdiDotsVertical,
+  mdiPlay,
+  mdiPlus,
+  mdiSwapHorizontal,
+} from "@mdi/js";
+import deepClone from "deep-clone-simple";
+import { dump } from "js-yaml";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import "@home-assistant/components/card";
+import "@home-assistant/webawesome/dist/components/divider/divider";
 import { consume } from "../../../../common/decorators/consume";
-import { getStorage } from "../../../../common/decorators/storage";
+import { storage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { preventDefaultStopPropagation } from "../../../../common/dom/prevent_default_stop_propagation";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { computeObjectId } from "../../../../common/entity/compute_object_id";
+import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import "../../../../components/automation/ha-automation-row";
 import type { HaAutomationRow } from "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import type { HaButton } from "../../../../components/ha-button";
 import "../../../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-service-icon";
 import "../../../../components/ha-svg-icon";
 import type { AutomationClipboard } from "../../../../data/automation";
 import {
+  apiContext,
   areasContext,
   devicesContext,
   entitiesContext,
@@ -39,6 +53,7 @@ import {
   closeDialog,
   FOCUS_TARGET,
 } from "../../../../dialogs/make-dialog-manager";
+import { showToast } from "../../../../util/toast";
 import {
   createAction,
   getActionPickerKey,
@@ -55,6 +70,7 @@ import {
   getPerformActionTarget,
   getServiceActionTarget,
   performActionToServiceAction,
+  removePerformAction,
   replacePerformAction,
   serviceActionToPerformAction,
   type PerformActionConfig,
@@ -65,10 +81,10 @@ import { showPerformActionDialog } from "./show-dialog-perform-action";
  * @element hui-perform-action-editor
  *
  * @summary
- * A row that opens the edit dialog, with a menu to replace the action,
- * or an add button while no service is picked.
+ * A row that opens the edit dialog, with a menu to run, replace, copy and
+ * delete the action, or an add button while no service is picked.
  *
- * @fires value-changed - When the action changes. `detail.value` is the new `CallServiceActionConfig`.
+ * @fires value-changed - When the action changes. `detail.value` is the new `PerformActionConfig`.
  */
 @customElement("hui-perform-action-editor")
 export class HuiPerformActionEditor extends LitElement {
@@ -104,12 +120,20 @@ export class HuiPerformActionEditor extends LitElement {
   @consume({ context: areasContext, subscribe: true })
   private _areas!: ContextType<typeof areasContext>;
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @storage({ key: "automationClipboard", storage: "sessionStorage" })
+  private _clipboard?: AutomationClipboard;
+
   @query("ha-automation-row") private _row?: HaAutomationRow;
 
   @query("ha-button") private _addButton?: HaButton;
 
   // After adding, the dialogs return the focus here, as the add button is gone
   public [FOCUS_TARGET] = true;
+
+  private _focusAfterDelete = false;
 
   private _serviceAction = memoizeOne(performActionToServiceAction);
 
@@ -130,6 +154,15 @@ export class HuiPerformActionEditor extends LitElement {
     this._i18n.loadFragmentTranslation("config");
   }
 
+  protected async updated(changedProps: PropertyValues<this>) {
+    if (changedProps.has("config") && this._focusAfterDelete) {
+      this._focusAfterDelete = false;
+      // The add button was just created and can't take focus before it renders
+      await this._addButton?.updateComplete;
+      this.focus();
+    }
+  }
+
   protected render() {
     const { localize, locale } = this._i18n;
     const service = getPerformActionService(this.config);
@@ -145,9 +178,9 @@ export class HuiPerformActionEditor extends LitElement {
 
     const serviceAction = this._serviceAction(this.config);
     const target = this._target(serviceAction);
-    const targetSpec =
-      this._services[computeDomain(service)]?.[computeObjectId(service)]
-        ?.target;
+    const serviceInfo =
+      this._services[computeDomain(service)]?.[computeObjectId(service)];
+    const targetSpec = serviceInfo?.target;
 
     return html`
       <hac-card>
@@ -180,16 +213,30 @@ export class HuiPerformActionEditor extends LitElement {
             placement="bottom-end"
             @click=${preventDefaultStopPropagation}
             @keydown=${stopPropagation}
-            @wa-select=${this._replaceSelected}
+            @wa-select=${this._menuSelected}
           >
             <ha-icon-button
               slot="trigger"
               .label=${localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
+            <ha-dropdown-item value="run" .disabled=${!serviceInfo}>
+              <ha-svg-icon slot="icon" .path=${mdiPlay}></ha-svg-icon>
+              ${localize("ui.panel.lovelace.editor.action-editor.run_action")}
+            </ha-dropdown-item>
             <ha-dropdown-item value="replace">
               <ha-svg-icon slot="icon" .path=${mdiSwapHorizontal}></ha-svg-icon>
               ${localize("ui.common.replace")}
+            </ha-dropdown-item>
+            <wa-divider></wa-divider>
+            <ha-dropdown-item value="copy">
+              <ha-svg-icon slot="icon" .path=${mdiContentCopy}></ha-svg-icon>
+              ${localize("ui.common.copy")}
+            </ha-dropdown-item>
+            <wa-divider></wa-divider>
+            <ha-dropdown-item value="delete" variant="danger">
+              <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
+              ${localize("ui.common.delete")}
             </ha-dropdown-item>
           </ha-dropdown>
         </ha-automation-row>
@@ -198,11 +245,7 @@ export class HuiPerformActionEditor extends LitElement {
   }
 
   private async _add() {
-    const paste = getPastePerformAction(
-      getStorage("sessionStorage").getValue<AutomationClipboard>(
-        "automationClipboard"
-      )
-    );
+    const paste = getPastePerformAction(this._clipboard);
     await this._i18n.loadFragmentTranslation("config");
     showAddAutomationElementDialog(this, {
       type: "action",
@@ -262,8 +305,58 @@ export class HuiPerformActionEditor extends LitElement {
     this._showEditDialog(this.config as CallServiceActionConfig);
   }
 
-  private _replaceSelected() {
-    this._replace(this.config as CallServiceActionConfig);
+  private _menuSelected(
+    ev: HaDropdownSelectEvent<"run" | "replace" | "copy" | "delete">
+  ) {
+    switch (ev.detail.item.value) {
+      case "run":
+        this._run(this.config);
+        break;
+      case "replace":
+        this._replace(this.config as CallServiceActionConfig);
+        break;
+      case "copy":
+        this._copy();
+        break;
+      case "delete":
+        this._focusAfterDelete = true;
+        this._valueChanged(removePerformAction(this.config));
+        break;
+    }
+  }
+
+  private _run = async (config: PerformActionConfig) => {
+    const { action, data, target } = performActionToServiceAction(config);
+    if (!action) {
+      return;
+    }
+    try {
+      await this._api.callService(
+        computeDomain(action),
+        computeObjectId(action),
+        data,
+        target
+      );
+    } catch (_err) {
+      // callService already shows the error
+      return;
+    }
+    showToast(this, {
+      message: this._i18n.localize(
+        "ui.panel.lovelace.editor.action-editor.run_action_success"
+      ),
+    });
+  };
+
+  private _copy() {
+    const action = deepClone(performActionToServiceAction(this.config));
+    this._clipboard = { ...this._clipboard, action };
+    copyToClipboard(dump(action));
+    showToast(this, {
+      message: this._i18n.localize(
+        "ui.panel.lovelace.editor.action-editor.copied_to_clipboard"
+      ),
+    });
   }
 
   private _showEditDialog(config: CallServiceActionConfig) {
@@ -272,10 +365,11 @@ export class HuiPerformActionEditor extends LitElement {
       subtitle: this.label,
       valueChanged: this._valueChanged,
       replace: this._replace,
+      run: this._run,
     });
   }
 
-  private _valueChanged = (config: CallServiceActionConfig) => {
+  private _valueChanged = (config: PerformActionConfig) => {
     fireEvent(this, "value-changed", { value: config });
   };
 
