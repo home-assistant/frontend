@@ -5,6 +5,7 @@ import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type {
+  AssistRunRecording,
   PipelineRun,
   PipelineRunEvent,
 } from "../../../../data/assist_pipeline";
@@ -19,6 +20,13 @@ export class AssistPipelineEvents extends LitElement {
   @property({ attribute: false }) public events!: PipelineRunEvent[];
 
   @property({ attribute: false }) public chatLog?: ChatLog;
+
+  @property({ attribute: false }) public pipelineId?: string;
+
+  @property({ attribute: false }) public runId?: string;
+
+  @property({ attribute: false })
+  public recordings: AssistRunRecording[] = [];
 
   private _processEvents = memoizeOne(
     (events: PipelineRunEvent[]): PipelineRun | undefined => {
@@ -60,6 +68,9 @@ export class AssistPipelineEvents extends LitElement {
       <assist-render-pipeline-run
         .pipelineRun=${run}
         .chatLog=${this.chatLog}
+        .pipelineId=${this.pipelineId}
+        .runId=${this.runId}
+        .recordings=${this.recordings}
       ></assist-render-pipeline-run>
     `;
   }

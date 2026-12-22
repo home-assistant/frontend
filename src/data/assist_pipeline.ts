@@ -400,6 +400,12 @@ export const listAssistPipelineRuns = (
     pipeline_id,
   });
 
+export interface AssistRunRecording {
+  name: string;
+  stage: "wake_word" | "stt";
+  url: string;
+}
+
 export const getAssistPipelineRun = (
   callWS: HomeAssistant["callWS"],
   pipeline_id: string,
@@ -407,6 +413,7 @@ export const getAssistPipelineRun = (
 ) =>
   callWS<{
     events: PipelineRunEvent[];
+    recordings: AssistRunRecording[];
   }>({
     type: "assist_pipeline/pipeline_debug/get",
     pipeline_id,

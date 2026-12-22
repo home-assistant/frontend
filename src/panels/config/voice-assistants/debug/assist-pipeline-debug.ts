@@ -17,6 +17,7 @@ import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   PipelineRunEvent,
   AssistRunListing,
+  AssistRunRecording,
 } from "../../../../data/assist_pipeline";
 import {
   getAssistPipelineRun,
@@ -52,6 +53,8 @@ export class AssistPipelineDebug extends LitElement {
   @state() private _runId?: string;
 
   @state() private _runs?: AssistRunListing[];
+
+  @state() private _recordings: AssistRunRecording[] = [];
 
   @state() private _events?: PipelineRunEvent[];
 
@@ -151,6 +154,9 @@ export class AssistPipelineDebug extends LitElement {
             ? html`<assist-render-pipeline-events
                 .events=${this._events}
                 .chatLog=${this._chatLog}
+                .pipelineId=${this.pipelineId}
+                .runId=${this._runId}
+                .recordings=${this._recordings}
               ></assist-render-pipeline-events>`
             : ""
         }
@@ -227,13 +233,13 @@ export class AssistPipelineDebug extends LitElement {
       return;
     }
     try {
-      this._events = (
-        await getAssistPipelineRun(
-          this._api.callWS,
-          this.pipelineId,
-          this._runId
-        )
-      ).events;
+      const run = await getAssistPipelineRun(
+        this._api.callWS,
+        this.pipelineId,
+        this._runId
+      );
+      this._events = run.events;
+      this._recordings = run.recordings;
     } catch (e: any) {
       showAlertDialog(this, {
         title: this._i18n.localize(

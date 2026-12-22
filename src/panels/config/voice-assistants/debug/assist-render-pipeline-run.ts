@@ -13,7 +13,11 @@ import "../../../../components/ha-card";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-yaml-editor";
-import type { PipelineRun } from "../../../../data/assist_pipeline";
+import type {
+  AssistRunRecording,
+  PipelineRun,
+} from "../../../../data/assist_pipeline";
+import { getAssistPipelineRun } from "../../../../data/assist_pipeline";
 import type {
   ChatLog,
   ChatLogAssistantContent,
@@ -21,15 +25,19 @@ import type {
   ChatLogUserContent,
 } from "../../../../data/chat_log";
 import {
+  apiContext,
   connectionContext,
   internationalizationContext,
 } from "../../../../data/context";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import type {
+  HomeAssistantApi,
   HomeAssistantConnection,
   HomeAssistantInternationalization,
 } from "../../../../types";
+
+const TTS_KEY = "tts";
 
 const RUN_DATA = ["pipeline", "language"];
 const WAKE_WORD_DATA = ["engine"];
@@ -157,14 +165,72 @@ export class AssistPipelineDebug extends LitElement {
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: HomeAssistantConnection;
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   @property({ attribute: false }) public pipelineRun!: PipelineRun;
 
   @property({ attribute: false }) public chatLog?: ChatLog;
 
+  @property({ attribute: false }) public pipelineId?: string;
+
+  @property({ attribute: false }) public runId?: string;
+
+  @property({ attribute: false })
+  public recordings: AssistRunRecording[] = [];
+
   private _audioElement?: HTMLAudioElement;
 
-  private get _isPlaying(): boolean {
-    return this._audioElement != null && !this._audioElement.paused;
+  private _playingKey?: string;
+
+  private _isPlaying(key: string): boolean {
+    return (
+      this._playingKey === key &&
+      this._audioElement != null &&
+      !this._audioElement.paused
+    );
+  }
+
+  private _renderRecordings(stage: AssistRunRecording["stage"]) {
+    if (!this.pipelineId || !this.pipelineRun.finished) {
+      return nothing;
+    }
+    const recordings = this.recordings.filter((rec) => rec.stage === stage);
+    if (!recordings.length) {
+      return nothing;
+    }
+    return html`<div class="card-actions">
+      ${recordings.map((recording) => {
+        const playing = this._isPlaying(recording.name);
+        return html`<ha-button
+          .variant=${playing ? "danger" : "brand"}
+          .name=${recording.name}
+          @click=${playing ? this._stopAudio : this._playRecording}
+        >
+          ${this._i18n.localize(
+            playing
+              ? "ui.panel.config.voice_assistants.debug.stop_audio"
+              : "ui.panel.config.voice_assistants.debug.play_audio"
+          )}
+        </ha-button>`;
+      })}
+    </div>`;
+  }
+
+  private _renderNoRecordings() {
+    if (
+      !this.pipelineId ||
+      !this.pipelineRun.finished ||
+      this.recordings.length ||
+      !(this.pipelineRun.wake_word || this.pipelineRun.stt)
+    ) {
+      return nothing;
+    }
+    return html`<ha-alert alert-type="info"
+      >${this._i18n.localize(
+        "ui.panel.config.voice_assistants.debug.no_recordings"
+      )}</ha-alert
+    >`;
   }
 
   protected render(): TemplateResult {
@@ -307,6 +373,7 @@ export class AssistPipelineDebug extends LitElement {
       </ha-card>
 
       ${maybeRenderError(this.pipelineRun, "ready", lastRunStage)}
+      ${this._renderNoRecordings()}
       ${
         hasStage(this.pipelineRun, "wake_word")
           ? html`
@@ -369,6 +436,7 @@ export class AssistPipelineDebug extends LitElement {
                       : ""
                   }
                 </div>
+                ${this._renderRecordings("wake_word")}
               </ha-card>
             `
           : ""
@@ -431,6 +499,7 @@ export class AssistPipelineDebug extends LitElement {
                       : ""
                   }
                 </div>
+                ${this._renderRecordings("stt")}
               </ha-card>
             `
           : ""
@@ -562,13 +631,15 @@ export class AssistPipelineDebug extends LitElement {
                     ? html`
                         <div class="card-actions">
                           <ha-button
-                            .variant=${this._isPlaying ? "danger" : "brand"}
+                            .variant=${this._isPlaying(TTS_KEY) ? "danger" : "brand"}
                             @click=${
-                              this._isPlaying ? this._stopTTS : this._playTTS
+                              this._isPlaying(TTS_KEY)
+                                ? this._stopAudio
+                                : this._playTTS
                             }
                           >
                             ${
-                              this._isPlaying
+                              this._isPlaying(TTS_KEY)
                                 ? this._i18n.localize(
                                     "ui.panel.config.voice_assistants.debug.stop_audio"
                                   )
@@ -604,23 +675,53 @@ export class AssistPipelineDebug extends LitElement {
   }
 
   private _playTTS(): void {
-    // Stop any existing audio first
-    this._stopTTS();
-
-    const url = this._connection.hassUrl(
-      this.pipelineRun!.tts!.tts_output!.url
+    this._playAudio(
+      TTS_KEY,
+      this._connection.hassUrl(this.pipelineRun!.tts!.tts_output!.url)
     );
+  }
+
+  private _playRecording = async (ev: Event): Promise<void> => {
+    const name = (ev.currentTarget as HTMLElement & { name: string }).name;
+    // The signed URL of a listed recording expires, so ask for a fresh one
+    let url: string | undefined;
+    try {
+      const run = await getAssistPipelineRun(
+        this._api.callWS,
+        this.pipelineId!,
+        this.runId!
+      );
+      url = run.recordings.find((rec) => rec.name === name)?.url;
+    } catch {
+      url = undefined;
+    }
+    if (!url) {
+      this._showPlayError();
+      return;
+    }
+    this._playAudio(name, this._connection.hassUrl(url));
+  };
+
+  private _showPlayError(): void {
+    showAlertDialog(this, {
+      title: this._i18n.localize(
+        "ui.panel.config.voice_assistants.debug.error.title"
+      ),
+      text: this._i18n.localize(
+        "ui.panel.config.voice_assistants.debug.error.playing_audio"
+      ),
+    });
+  }
+
+  private _playAudio(key: string, url: string): void {
+    // Stop any existing audio first
+    this._stopAudio();
+
+    this._playingKey = key;
     this._audioElement = new Audio(url);
 
     this._audioElement.addEventListener("error", () => {
-      showAlertDialog(this, {
-        title: this._i18n.localize(
-          "ui.panel.config.voice_assistants.debug.error.title"
-        ),
-        text: this._i18n.localize(
-          "ui.panel.config.voice_assistants.debug.error.playing_audio"
-        ),
-      });
+      this._showPlayError();
     });
 
     this._audioElement.addEventListener("play", () => {
@@ -636,18 +737,19 @@ export class AssistPipelineDebug extends LitElement {
     });
   }
 
-  private _stopTTS(): void {
+  private _stopAudio = (): void => {
     if (this._audioElement) {
       this._audioElement.pause();
       this._audioElement.currentTime = 0;
       this._audioElement = undefined;
+      this._playingKey = undefined;
       this.requestUpdate();
     }
-  }
+  };
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._stopTTS();
+    this._stopAudio();
   }
 
   static styles = css`

@@ -6007,6 +6007,7 @@
               "title": "Error"
             },
             "no_events": "There were no events in this run.",
+            "no_recordings": "No audio was recorded for this run. To record audio, add debug_recording_dir to your configuration.yaml file and restart Home Assistant.",
             "play_audio": "Play audio",
             "raw": "Raw",
             "run": "Run",
