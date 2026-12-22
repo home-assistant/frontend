@@ -2669,6 +2669,8 @@ export const getFlowRateInUnit = (
   return value === undefined || factor === undefined ? value : value / factor;
 };
 
+const BTU_PER_HOUR_TO_WATTS = 0.29307107;
+
 /**
  * Get current power value from entity state, normalized to watts (W)
  * @param stateObj - The entity state object to get power value from
@@ -2685,11 +2687,31 @@ export const getPowerFromState = (
     return undefined;
   }
 
-  return normalizeValueBySIPrefix(
-    value,
-    stateObj.attributes.unit_of_measurement
-  );
+  const unit = stateObj.attributes.unit_of_measurement;
+  if (unit === "BTU/h") {
+    return value * BTU_PER_HOUR_TO_WATTS;
+  }
+
+  return normalizeValueBySIPrefix(value, unit);
 };
+
+export const computeTotalPower = (
+  resource: MeteredResourceType,
+  prefs: EnergyPreferences,
+  states: EntityStatesLookup
+): number =>
+  getResourceSources(prefs, resource).reduce((total, source) => {
+    if (!source.stat_rate) {
+      return total;
+    }
+    return (
+      total +
+      Math.max(
+        0,
+        getPowerFromState(getEntityState(states, source.stat_rate)) ?? 0
+      )
+    );
+  }, 0);
 
 /**
  * Format power value in watts (W) to a short string with the appropriate unit

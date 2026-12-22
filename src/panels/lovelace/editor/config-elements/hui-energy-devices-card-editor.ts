@@ -5,6 +5,7 @@ import {
   assert,
   assign,
   boolean,
+  enums,
   literal,
   number,
   object,
@@ -27,6 +28,7 @@ import type {
   WaterDevicesDetailGraphCardConfig,
   WaterDevicesGraphCardConfig,
 } from "../../cards/types";
+import { ENERGY_RESOURCES } from "../../../../data/energy-resources";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -50,6 +52,7 @@ const cardConfigStruct = assign(
       literal("heat-devices-graph"),
     ]),
     title: optional(string()),
+    resource: optional(enums(ENERGY_RESOURCES.map(({ key }) => key))),
     collection_key: optional(string()),
     max_devices: optional(number()),
     modes: optional(array(union([literal("bar"), literal("pie")]))),

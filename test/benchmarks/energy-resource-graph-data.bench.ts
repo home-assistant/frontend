@@ -1,5 +1,5 @@
 import { describe, test } from "vitest";
-import { generateEnergyGasGraphData } from "../../src/panels/lovelace/cards/energy/energy-gas-graph-data";
+import { generateEnergyResourceGraphData } from "../../src/panels/lovelace/cards/energy/energy-resource-graph-data";
 import type { EnergyPreferences } from "../../src/data/energy";
 import { createMockComputedStyle } from "../fixtures/computed-style";
 import { createMockHass } from "../fixtures/hass";
@@ -12,7 +12,12 @@ const computedStyles = createMockComputedStyle({
   "--energy-gas-color": "#1b7ea0",
 });
 const { states, formatEntityName } = createMockHass();
-const baseParams = { states, formatEntityName, darkMode: false };
+const baseParams = {
+  resource: "gas" as const,
+  states,
+  formatEntityName,
+  darkMode: false,
+};
 
 const now = new Date("2024-02-15T00:00:00Z");
 
@@ -48,10 +53,10 @@ const large = generateEnergyData(3, {
   prefs: gasPrefs(4),
 });
 
-describe("generateEnergyGasGraphData", () => {
+describe("generateEnergyResourceGraphData", () => {
   test("small (1 day hourly, 2 sources)", async ({ bench }) => {
     await bench("small (1 day hourly, 2 sources)", () => {
-      generateEnergyGasGraphData({
+      generateEnergyResourceGraphData({
         ...baseParams,
         energyData: small,
         computedStyles,
@@ -62,7 +67,7 @@ describe("generateEnergyGasGraphData", () => {
 
   test("medium (month hourly + compare, 3 sources)", async ({ bench }) => {
     await bench("medium (month hourly + compare, 3 sources)", () => {
-      generateEnergyGasGraphData({
+      generateEnergyResourceGraphData({
         ...baseParams,
         energyData: medium,
         computedStyles,
@@ -73,7 +78,7 @@ describe("generateEnergyGasGraphData", () => {
 
   test("large (month 5-minute + compare, 4 sources)", async ({ bench }) => {
     await bench("large (month 5-minute + compare, 4 sources)", () => {
-      generateEnergyGasGraphData({
+      generateEnergyResourceGraphData({
         ...baseParams,
         energyData: large,
         computedStyles,
