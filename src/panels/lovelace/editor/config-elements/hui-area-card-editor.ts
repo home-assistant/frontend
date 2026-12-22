@@ -189,8 +189,6 @@ export class AreaCardEditor implements LovelaceConfigEditor<
   public configToData(config: AreaCardConfig): AreaCardFormData {
     const { vertical, ...rest } = config;
     const displayType = config.display_type ?? "picture";
-    // Only the compact type has a vertical layout.
-    const verticalLayout = Boolean(vertical) && displayType === "compact";
 
     const data: AreaCardFormData = {
       camera_view: "auto",
@@ -198,16 +196,14 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       sensor_classes: DEVICE_CLASSES.sensor,
       ...rest,
       display_type: displayType,
-      content_layout: verticalLayout ? "vertical" : "horizontal",
+      // Only the compact type has a vertical layout.
+      content_layout:
+        vertical && displayType === "compact" ? "vertical" : "horizontal",
+      features_position: config.features_position ?? "bottom",
     };
 
     if (!data.features?.length) {
       delete data.features;
-    }
-
-    // Features always sit at the bottom in a vertical layout.
-    if (!data.features_position || verticalLayout) {
-      data.features_position = "bottom";
     }
 
     return data;
@@ -311,7 +307,9 @@ export class AreaCardEditor implements LovelaceConfigEditor<
         },
       });
     }
-    if (hasCompatibleFeatures) {
+    // Features sit below the content in a vertical layout, so their position
+    // is only a choice in the other layouts.
+    if (hasCompatibleFeatures && !vertical) {
       structureFields.push({
         name: "features_position",
         required: true,
@@ -320,10 +318,7 @@ export class AreaCardEditor implements LovelaceConfigEditor<
           select: {
             mode: "box",
             translation_key: "features_position",
-            options: ["bottom", "inline"].map((value) => ({
-              value,
-              disabled: vertical && value === "inline",
-            })),
+            options: ["bottom", "inline"],
           },
         },
       });

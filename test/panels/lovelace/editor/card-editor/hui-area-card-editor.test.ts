@@ -106,20 +106,15 @@ describe("AreaCardEditor.configToData", () => {
     expect(data.content_layout).toBe("horizontal");
   });
 
-  // Features always sit at the bottom in a vertical layout.
-  it("shows the features at the bottom in a vertical layout", () => {
+  // The card ignores the features position in a vertical layout, and the
+  // editor hides it. The saved position must survive, so that it comes back
+  // when the layout goes back to horizontal.
+  it("keeps the features position in a vertical layout", () => {
     expect(
       editor.configToData({
         type: "area",
         display_type: "compact",
         vertical: true,
-        features_position: "inline",
-      }).features_position
-    ).toBe("bottom");
-    expect(
-      editor.configToData({
-        type: "area",
-        display_type: "compact",
         features_position: "inline",
       }).features_position
     ).toBe("inline");
