@@ -522,11 +522,7 @@ describe("generateEnergyResourceGraphData", () => {
           states: Object.fromEntries(
             Object.entries(entityUnits).map(([id, unit]) => [
               id,
-              {
-                entity_id: id,
-                state: "0",
-                attributes: { unit_of_measurement: unit },
-              } as any,
+              createMockEntityState(id, "0", { unit_of_measurement: unit }),
             ])
           ),
           energyData,

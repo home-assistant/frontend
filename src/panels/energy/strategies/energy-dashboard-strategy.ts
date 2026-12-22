@@ -87,11 +87,17 @@ export class EnergyDashboardStrategy extends ReactiveElement {
       },
     }));
 
+    const overviewResourceCount = ENERGY_RESOURCES.filter((resource) =>
+      isMeteredResource(resource.key)
+        ? hasResourceContent(prefs, resource.key)
+        : hasEnergySource(prefs)
+    ).length;
+
     const candidateViews: LovelaceStrategyViewConfig[] = [...resourceViews];
     if (hasNowViewContent(prefs)) {
       candidateViews.push(POWER_VIEW);
     }
-    if (hasPowerSources(prefs) || resourceViews.length > 1) {
+    if (hasPowerSources(prefs) || overviewResourceCount > 1) {
       candidateViews.unshift(OVERVIEW_VIEW);
     }
 
