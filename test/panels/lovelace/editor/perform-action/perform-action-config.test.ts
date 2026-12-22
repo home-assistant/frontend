@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  getPastePerformAction,
+  getServiceActionTarget,
+  performActionToServiceAction,
+  serviceActionToPerformAction,
+} from "../../../../../src/panels/lovelace/editor/perform-action/perform-action-config";
+
+describe("perform action config", () => {
+  it("converts to a script action and back", () => {
+    const config = {
+      action: "perform-action" as const,
+      perform_action: "light.turn_on",
+      data: { brightness: 100 },
+      target: { entity_id: "light.kitchen" },
+      confirmation: { text: "Sure?" },
+    };
+    const action = performActionToServiceAction(config);
+    expect(action).toEqual({
+      action: "light.turn_on",
+      data: { brightness: 100 },
+      target: { entity_id: "light.kitchen" },
+    });
+    expect(serviceActionToPerformAction(action, config)).toEqual(config);
+  });
+
+  it("migrates legacy keys", () => {
+    const legacy = {
+      action: "call-service" as const,
+      service: "light.turn_on",
+      service_data: { brightness: 100 },
+      perform_action: "",
+    };
+    expect(
+      serviceActionToPerformAction(performActionToServiceAction(legacy), legacy)
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "light.turn_on",
+      data: { brightness: 100 },
+    });
+  });
+
+  it("drops what a dashboard doesn't use", () => {
+    expect(
+      serviceActionToPerformAction({
+        action: "light.turn_on",
+        metadata: {},
+        target: {},
+        response_variable: "result",
+      })
+    ).toEqual({ action: "perform-action", perform_action: "light.turn_on" });
+    expect(
+      serviceActionToPerformAction({
+        action: "light.turn_on",
+        entity_id: "light.kitchen",
+      })
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "light.turn_on",
+      target: { entity_id: "light.kitchen" },
+    });
+  });
+
+  it("keeps empty data, so cleared fields don't get their defaults back", () => {
+    expect(
+      serviceActionToPerformAction({ action: "light.turn_on", data: {} })
+    ).toEqual({
+      action: "perform-action",
+      perform_action: "light.turn_on",
+      data: {},
+    });
+  });
+
+  it("reads the target from the data of older configs", () => {
+    expect(
+      getServiceActionTarget({
+        action: "light.turn_on",
+        target: { area_id: "kitchen" },
+        data: {
+          entity_id: "light.kitchen",
+          area_id: "hall",
+          floor_id: "ground",
+          label_id: "evening",
+          brightness: 1,
+        },
+      })
+    ).toEqual({
+      area_id: "kitchen",
+      entity_id: "light.kitchen",
+      floor_id: "ground",
+      label_id: "evening",
+    });
+  });
+
+  it("only pastes actions that perform a service", () => {
+    const action = { action: "light.turn_on", metadata: {} };
+    expect(getPastePerformAction({ action })).toBe(action);
+    expect(getPastePerformAction(undefined)).toBeUndefined();
+    expect(getPastePerformAction({ action: { delay: 5 } })).toBeUndefined();
+    expect(
+      getPastePerformAction({ action: { action: "{{ service }}" } })
+    ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: { action: "light.turn_on", target: "{{ target }}" },
+      } as never)
+    ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: {
+          action: "light.turn_on",
+          data: { brightness: "{{ level }}" },
+        },
+      })
+    ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: {
+          action: "light.turn_on",
+          target: { entity_id: "{{ entity }}" },
+        },
+      })
+    ).toBeUndefined();
+    expect(
+      getPastePerformAction({
+        action: { action: "light.turn_on", entity_id: "{{ entity }}" },
+      })
+    ).toBeUndefined();
+  });
+});

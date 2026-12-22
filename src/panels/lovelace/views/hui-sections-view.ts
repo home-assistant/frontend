@@ -3,7 +3,7 @@ import { ContextProvider } from "@lit/context";
 import { mdiEyeOff, mdiViewGridPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
@@ -49,7 +49,24 @@ const parsePx = (value: string) => parseInt(value.replace("px", ""));
 
 @customElement("hui-sections-view")
 export class SectionsView extends LitElement implements LovelaceViewElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._hassChildren?.forEach((element) => {
+      element.hass = hass;
+    });
+  }
+
+  @queryAll(
+    "hui-view-header, hui-section-edit-mode, hui-view-sidebar, hui-view-footer, .imported-cards hui-section"
+  )
+  private _hassChildren?: NodeListOf<HTMLElement & { hass: HomeAssistant }>;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -247,7 +264,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
         })}
       >
         <hui-view-header
-          .hass=${this.hass}
+          .hass=${this._hass}
           .badges=${this.badges}
           .lovelace=${this.lovelace}
           .editMode=${editMode}
@@ -313,7 +330,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                         editMode
                           ? html`
                               <hui-section-edit-mode
-                                .hass=${this.hass}
+                                .hass=${this._hass}
                                 .lovelace=${this.lovelace}
                                 .path=${[...this.path!, "sections", idx]}
                                 .isStrategy=${isStrategySection(section.config)}
@@ -379,7 +396,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                         !hasSidebar ||
                         (useSidebarTabs && !this._sidebarTabActive),
                     })}
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .badges=${this.badges}
                     .lovelace=${this.lovelace}
                     .editMode=${editMode}
@@ -395,7 +412,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
           }
         </div>
         <hui-view-footer
-          .hass=${this.hass}
+          .hass=${this._hass}
           .lovelace=${this.lovelace}
           .editMode=${editMode}
           .path=${this.path!}
@@ -421,7 +438,7 @@ export class SectionsView extends LitElement implements LovelaceViewElement {
                     </div>
                     <hui-section
                       .lovelace=${this.lovelace}
-                      .hass=${this.hass}
+                      .hass=${this._hass}
                       .config=${this._importedCardSectionConfig(
                         this._config.cards
                       )}

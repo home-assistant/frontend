@@ -83,7 +83,17 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
       .default;
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._forwardFooterHass();
+  }
 
   @property() public layout?: string;
 
@@ -118,7 +128,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
   private _footerElement?: HuiErrorCard | LovelaceHeaderFooter;
 
   private _legacyHassStates = new LegacyHassStatesController(this, {
-    getHass: () => this.hass,
+    getHass: () => this._hass,
     onHass: (hass) => {
       if (this._footerElement && "hass" in this._footerElement) {
         this._footerElement.hass = hass;
@@ -126,8 +136,14 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
     },
   });
 
-  private _footerHass(hass = this.hass) {
+  private _footerHass(hass = this._hass) {
     return hass ? this._legacyHassStates.apply(hass) : hass;
+  }
+
+  private _forwardFooterHass() {
+    if (this._hass && this._footerElement && "hass" in this._footerElement) {
+      this._footerElement.hass = this._footerHass();
+    }
   }
 
   protected _getStateColor(
@@ -155,17 +171,18 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
     if (this._config.footer) {
       const footerElement = createHeaderFooterElement(this._config.footer);
       // A lazy loaded footer has no `hass` accessor before it is upgraded,
-      // so the forwarding in `shouldUpdate` skips it until then
+      // so `_forwardFooterHass` skips it until then
       footerElement.addEventListener(
         "ll-upgrade",
         () => {
-          if ("hass" in footerElement) {
+          if (this._hass && "hass" in footerElement) {
             footerElement.hass = this._footerHass();
           }
         },
         { once: true }
       );
       this._footerElement = footerElement;
+      this._forwardFooterHass();
     } else if (this._footerElement) {
       this._footerElement = undefined;
     }
@@ -332,14 +349,6 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
       return iconColor;
     }
     return undefined;
-  }
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    if (this._footerElement && "hass" in this._footerElement) {
-      this._footerElement.hass = this._footerHass();
-    }
-
-    return changedProps.size > 1 || !changedProps.has("hass");
   }
 
   protected updated(changedProps: PropertyValues) {

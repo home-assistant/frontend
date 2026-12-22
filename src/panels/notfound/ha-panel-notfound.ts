@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { internationalizationContext } from "../../data/context";
 import type { LovelaceConfig } from "../../data/lovelace/config/types";
@@ -17,7 +17,21 @@ import type { Lovelace } from "../lovelace/types";
 
 @customElement("ha-panel-notfound")
 class HaPanelNotFound extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this._root) {
+      this._root.hass = hass;
+    }
+  }
+
+  @query("hui-root") private _root?: HTMLElementTagNameMap["hui-root"];
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -58,7 +72,7 @@ class HaPanelNotFound extends LitElement {
 
     return html`
       <hui-root
-        .hass=${this.hass}
+        .hass=${this._hass}
         .narrow=${this.narrow}
         .lovelace=${this._lovelace}
         .route=${this.route}

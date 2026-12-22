@@ -1450,7 +1450,18 @@
         "retry": "[%key:ui::panel::app::retry%]",
         "select_all": "[%key:ui::components::subpage-data-table::select_all%]",
         "select_row": "Select {name}",
-        "select_row_generic": "Select row"
+        "select_row_generic": "Select row",
+        "resize": {
+          "column": "Resize {name} column",
+          "column_generic": "Resize column",
+          "wider": "Wider",
+          "narrower": "Narrower",
+          "fit": "Fit to content",
+          "reset": "Reset width",
+          "reset_all": "Reset all widths"
+        },
+        "scroll_left": "Scroll left",
+        "scroll_right": "Scroll right"
       },
       "camera-player": {
         "play": "Play",
@@ -1851,6 +1862,8 @@
         "add": "Add interaction"
       },
       "combo-box": {
+        "active_option": "{option}, {index} of {count}",
+        "selected_option": "{option}, selected, {index} of {count}",
         "no_match": "No matching items found",
         "no_items": "No items available",
         "unknown_item": "Unknown item",
@@ -2713,12 +2726,37 @@
           "restore": "Restore state and time when Home Assistant starts"
         },
         "schedule": {
-          "delete": "Delete item?",
-          "confirm_delete": "Do you want to delete this item?",
-          "edit_schedule_block": "Edit schedule block",
+          "schedule": "[%key:ui::panel::config::helpers::types::schedule%]",
+          "new_block": "New time block",
+          "edit_block": "Edit time block",
           "start": "Start",
           "end": "End",
-          "data": "Additional data"
+          "days": "Days",
+          "data": "Additional data",
+          "data_description": "Shown as attributes of the schedule entity while this time block is active.",
+          "timeline_hint": "Drag on a day to create a time block. Select a time block to edit it.",
+          "readonly_yaml": "This schedule is set up in YAML, so its time blocks cannot be changed from the UI.",
+          "readonly_hint": "Select a time block to see its times.",
+          "keyboard_hint": "Press Enter to edit, the arrow keys to move, Shift and the arrow keys to change the end time, or Delete to delete.",
+          "block_label": "{day}, {from} to {to}",
+          "block_label_with_data": "{day}, {from} to {to}, with additional data",
+          "day_options": "Options for {day}",
+          "copy_day": "Copy to other days",
+          "clear_day": "Clear day",
+          "copy_day_title": "Copy {day}",
+          "copy_day_to": "Copy to",
+          "copy_day_replace": "Existing time blocks on the selected days will be replaced.",
+          "error_load": "Could not load this schedule.",
+          "discard_title": "Discard changes to this time block?",
+          "discard_copy_title": "Discard copying {day}?",
+          "discard_text": "Your changes haven't been applied to the schedule yet.",
+          "discard": "Discard",
+          "keep_editing": "Keep editing",
+          "error_invalid_time": "Enter a valid start and end time.",
+          "error_end_before_start": "The end time must be after the start time.",
+          "error_no_days": "Select at least one day.",
+          "error_overlap": "This time block overlaps with another one on {days}.",
+          "error_data": "Additional data must be valid YAML with text, numbers, or true and false as values."
         },
         "template": {
           "time": "[%key:ui::panel::config::tools::tabs::templates::time%]",
@@ -3348,7 +3386,7 @@
           },
           "bluetooth": {
             "main": "Bluetooth",
-            "secondary": "Local device connectivity"
+            "secondary": "Local adapters or network proxies for BLE devices"
           },
           "radio_frequency": {
             "main": "Radio frequency",
@@ -3843,6 +3881,8 @@
           "caption": "Areas",
           "description": "Group devices and entities into areas",
           "edit_settings": "Area settings",
+          "edit_area": "Edit area",
+          "open_area": "Open area",
           "quick_links": {
             "devices": "[%key:ui::panel::config::common::quick_links::devices%]",
             "entities": "[%key:ui::panel::config::common::quick_links::entities%]",
@@ -7015,6 +7055,9 @@
                   "wait_template": "Wait template",
                   "timeout": "Timeout (optional)",
                   "continue_timeout": "Continue on timeout",
+                  "on_complete": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_complete%]",
+                  "on_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_timeout%]",
+                  "branches_need_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::branches_need_timeout%]",
                   "description": {
                     "picker": "Waits for a template to be evaluated to true to perform a sequence of actions.",
                     "full": "Wait for a template to evaluate to true"
@@ -8387,6 +8430,7 @@
           "none_found": "No integrations found",
           "none_found_detail": "Adjust your search criteria.",
           "integration_not_found": "Integration not found.",
+          "open_integration": "Open integration",
           "details": "Integration details",
           "rename_dialog": "Edit the name of this config entry",
           "rename_input_label": "Entry name",
@@ -9723,7 +9767,8 @@
                 "5": "Security bootstrapping was canceled by the included node.",
                 "6": "The PIN was incorrect, so the included node could not decode the key exchange commands.",
                 "7": "There was a mismatch in security keys between the controller and the node.",
-                "8": "Unknown error occurred."
+                "8": "The device was added with the older S0 security instead of S2, even though your network supports S2.",
+                "9": "Unknown error occurred."
               }
             },
             "grant_security_classes": {
@@ -11569,6 +11614,7 @@
             "url_path": "URL path",
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
+            "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",
@@ -14311,6 +14357,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14334,6 +14384,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14357,6 +14411,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14380,6 +14438,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14389,7 +14451,9 @@
                 "style": "Style",
                 "style_list": {
                   "dropdown": "Dropdown",
-                  "icons": "Icons"
+                  "dropdown_description": "Pick a mode from a menu",
+                  "icons": "Icons",
+                  "icons_description": "Pick a mode from a row of icons"
                 },
                 "customize_modes": "Customize preset modes",
                 "preset_modes": "Preset modes",
@@ -14403,6 +14467,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14468,7 +14536,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]",
                 "style_list": {
                   "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
-                  "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                  "buttons_description": "Start the timer from a row of buttons",
+                  "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                  "dropdown_description": "Start the timer from a menu"
                 },
                 "data": {
                   "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
@@ -14478,6 +14548,10 @@
                     "options": {
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                    },
+                    "options_description": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::timer-presets::style_list::buttons_description%]",
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::timer-presets::style_list::dropdown_description%]"
                     }
                   }
                 }
@@ -14504,6 +14578,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14530,6 +14608,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14539,7 +14621,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
                 "style_list": {
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
-                  "buttons": "Buttons"
+                  "dropdown_description": "Pick an option from a menu",
+                  "buttons": "Buttons",
+                  "buttons_description": "Pick an option from a row of buttons"
                 },
                 "options": "Options",
                 "customize_options": "Customize options",
@@ -14553,6 +14637,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::dropdown_description%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons_description%]"
                     }
                   }
                 }
@@ -14654,6 +14742,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }

@@ -1,0 +1,231 @@
+import type { ContextType } from "@lit/context";
+import { mdiPlus } from "@mdi/js";
+import { css, html, LitElement, nothing } from "lit";
+import { customElement, property, query, state } from "lit/decorators";
+import memoizeOne from "memoize-one";
+import "@home-assistant/components/card";
+import { consume } from "../../../../common/decorators/consume";
+import { getStorage } from "../../../../common/decorators/storage";
+import { fireEvent } from "../../../../common/dom/fire_event";
+import { computeDomain } from "../../../../common/entity/compute_domain";
+import { computeObjectId } from "../../../../common/entity/compute_object_id";
+import "../../../../components/automation/ha-automation-row";
+import type { HaAutomationRow } from "../../../../components/automation/ha-automation-row";
+import "../../../../components/ha-button";
+import type { HaButton } from "../../../../components/ha-button";
+import "../../../../components/ha-service-icon";
+import "../../../../components/ha-svg-icon";
+import type { AutomationClipboard } from "../../../../data/automation";
+import {
+  internationalizationContext,
+  manifestsContext,
+  servicesContext,
+} from "../../../../data/context";
+import type { DomainManifestLookup } from "../../../../data/integration";
+import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
+import type { ServiceAction } from "../../../../data/script";
+import { describeServiceAction } from "../../../../data/script_i18n";
+import type { TargetSelector } from "../../../../data/selector";
+import {
+  closeDialog,
+  FOCUS_TARGET,
+} from "../../../../dialogs/make-dialog-manager";
+import { createAction } from "../../../config/automation/automation-element-config";
+import {
+  PASTE_VALUE,
+  showAddAutomationElementDialog,
+} from "../../../config/automation/show-add-automation-element-dialog";
+import "../../../config/automation/target/ha-automation-row-targets";
+import type { ActionRelatedContext } from "../../components/hui-action-editor";
+import {
+  getPastePerformAction,
+  getPerformActionService,
+  getPerformActionTarget,
+  getServiceActionTarget,
+  performActionToServiceAction,
+  serviceActionToPerformAction,
+  type PerformActionConfig,
+} from "./perform-action-config";
+import { showPerformActionDialog } from "./show-dialog-perform-action";
+
+/**
+ * @element hui-perform-action-editor
+ *
+ * @summary
+ * A row that opens the edit dialog, or an add button while no service is picked.
+ *
+ * @fires value-changed - When the action changes. `detail.value` is the new `CallServiceActionConfig`.
+ */
+@customElement("hui-perform-action-editor")
+export class HuiPerformActionEditor extends LitElement {
+  @property({ attribute: false }) public config!: PerformActionConfig;
+
+  /** Entity or area of the card, the start target when adding. */
+  @property({ attribute: false }) public context?: ActionRelatedContext;
+
+  @property({ attribute: false }) public label?: string;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: manifestsContext, subscribe: true })
+  private _manifests?: DomainManifestLookup;
+
+  @query("ha-automation-row") private _row?: HaAutomationRow;
+
+  @query("ha-button") private _addButton?: HaButton;
+
+  // After adding, the dialogs return the focus here, as the add button is gone
+  public [FOCUS_TARGET] = true;
+
+  private _serviceAction = memoizeOne(performActionToServiceAction);
+
+  private _target = memoizeOne(getServiceActionTarget);
+
+  private _targetSelector = memoizeOne(
+    (targetSpec?: TargetSelector["target"]): TargetSelector | undefined =>
+      targetSpec ? { target: targetSpec } : undefined
+  );
+
+  public focus() {
+    (this._row ?? this._addButton)?.focus();
+  }
+
+  protected firstUpdated() {
+    this._i18n.loadBackendTranslation("services");
+    // The target chips use the automation editor's strings
+    this._i18n.loadFragmentTranslation("config");
+  }
+
+  protected render() {
+    const { localize, locale } = this._i18n;
+    const service = getPerformActionService(this.config);
+
+    if (!service) {
+      return html`
+        <ha-button appearance="filled" size="s" @click=${this._add}>
+          <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
+          ${localize("ui.panel.lovelace.editor.action-editor.add_action")}
+        </ha-button>
+      `;
+    }
+
+    const serviceAction = this._serviceAction(this.config);
+    const target = this._target(serviceAction);
+    const targetSpec =
+      this._services[computeDomain(service)]?.[computeObjectId(service)]
+        ?.target;
+
+    return html`
+      <hac-card>
+        <ha-automation-row @click=${this._edit}>
+          <ha-service-icon
+            slot="leading-icon"
+            .service=${service}
+          ></ha-service-icon>
+          <h3 slot="header">
+            ${describeServiceAction(
+              serviceAction,
+              localize,
+              locale,
+              this._services,
+              this._manifests
+            )}
+            ${
+              targetSpec || Object.keys(target).length
+                ? html`<ha-automation-row-targets
+                    .target=${target}
+                    .targetRequired=${!!targetSpec}
+                    .selector=${this._targetSelector(targetSpec)}
+                    interactive
+                  ></ha-automation-row-targets>`
+                : nothing
+            }
+          </h3>
+        </ha-automation-row>
+      </hac-card>
+    `;
+  }
+
+  private async _add() {
+    const paste = getPastePerformAction(
+      getStorage("sessionStorage").getValue<AutomationClipboard>(
+        "automationClipboard"
+      )
+    );
+    await this._i18n.loadFragmentTranslation("config");
+    showAddAutomationElementDialog(this, {
+      type: "action",
+      servicesOnly: true,
+      documentationPath: "/dashboards/actions/",
+      target: getPerformActionTarget(this.context),
+      clipboardItem: paste ? "service" : undefined,
+      add: (key, target) => {
+        const action =
+          key === PASTE_VALUE && paste ? paste : createAction(key, target);
+        this._picked(
+          serviceActionToPerformAction(action as ServiceAction, this.config)
+        );
+      },
+    });
+  }
+
+  // Only one dialog at a time over the card editor
+  private async _picked(config: CallServiceActionConfig) {
+    this._valueChanged(config);
+    await closeDialog("add-automation-element-dialog");
+    this._showEditDialog(config);
+  }
+
+  private _edit() {
+    this._showEditDialog(this.config as CallServiceActionConfig);
+  }
+
+  private _showEditDialog(config: CallServiceActionConfig) {
+    showPerformActionDialog(this, {
+      config,
+      subtitle: this.label,
+      valueChanged: this._valueChanged,
+    });
+  }
+
+  private _valueChanged = (config: CallServiceActionConfig) => {
+    fireEvent(this, "value-changed", { value: config });
+  };
+
+  static styles = css`
+    hac-card {
+      margin-top: var(--ha-space-2);
+      --hac-card-content-padding: 0;
+    }
+    ha-button {
+      margin-top: var(--ha-space-2);
+    }
+    h3 {
+      font-size: inherit;
+      font-weight: inherit;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--ha-space-2);
+      padding: var(--ha-space-2) 0;
+      min-height: 32px;
+      max-width: 100%;
+    }
+    ha-service-icon {
+      display: block;
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "hui-perform-action-editor": HuiPerformActionEditor;
+  }
+}

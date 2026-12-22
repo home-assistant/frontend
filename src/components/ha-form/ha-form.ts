@@ -71,7 +71,21 @@ const getWarning = (obj, item) => (obj && item.name ? obj[item.name] : null);
 
 @customElement("ha-form")
 export class HaForm extends LitElement implements HaFormElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    for (const child of this._root?.children ?? []) {
+      if ("hass" in child) {
+        child.hass = hass;
+      }
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -240,7 +254,7 @@ export class HaForm extends LitElement implements HaFormElement {
               "selector" in item
                 ? html`<ha-selector
                     .schema=${item}
-                    .hass=${this.hass}
+                    .hass=${this._hass}
                     .narrow=${this.narrow}
                     .name=${item.name}
                     .selector=${item.selector}
@@ -259,7 +273,7 @@ export class HaForm extends LitElement implements HaFormElement {
                     label: this._computeLabel(item, this.data),
                     helper: this._computeHelper(item),
                     disabled: this.disabled || item.disabled || false,
-                    hass: this.hass,
+                    hass: this._hass,
                     localize: this._localize,
                     computeLabel: this.computeLabel,
                     computeHelper: this.computeHelper,

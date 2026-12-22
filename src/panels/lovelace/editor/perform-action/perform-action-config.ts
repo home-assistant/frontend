@@ -1,0 +1,109 @@
+import type { HassServiceTarget } from "home-assistant-js-websocket";
+import { hasTemplate } from "../../../../common/string/has-template";
+import { getAutomationActionType } from "../../../../data/action";
+import type { AutomationClipboard } from "../../../../data/automation";
+import type { CallServiceActionConfig } from "../../../../data/lovelace/config/action";
+import type { ServiceAction } from "../../../../data/script";
+import type { SingleHassServiceTarget } from "../../../../data/target";
+import type { ActionRelatedContext } from "../../components/hui-action-editor";
+
+/** Can be without a service, while none is picked yet. */
+export type PerformActionConfig = Omit<
+  CallServiceActionConfig,
+  "perform_action"
+> & {
+  perform_action?: string;
+};
+
+export const getPerformActionService = (
+  config: PerformActionConfig
+): string | undefined => config.perform_action || config.service || undefined;
+
+export const performActionToServiceAction = (
+  config: PerformActionConfig
+): ServiceAction => {
+  const data = config.data ?? config.service_data;
+  return {
+    action: getPerformActionService(config),
+    ...(data ? { data } : {}),
+    ...(config.target ? { target: config.target } : {}),
+  };
+};
+
+/** Keeps the other options of `config`, like the confirmation. */
+export const serviceActionToPerformAction = (
+  action: ServiceAction,
+  config?: PerformActionConfig
+): CallServiceActionConfig => {
+  const {
+    action: _action,
+    service: _service,
+    service_data: _serviceData,
+    perform_action: _performAction,
+    data: _data,
+    target: _target,
+    ...options
+  } = config ?? {};
+  const target =
+    action.target ?? (action.entity_id ? { entity_id: action.entity_id } : {});
+  return {
+    ...options,
+    action: "perform-action",
+    perform_action: action.action ?? "",
+    // An empty `data` stays, so the service defaults don't come back
+    ...(action.data ? { data: action.data } : {}),
+    ...(Object.keys(target).length ? { target } : {}),
+  };
+};
+
+const TARGET_KEYS = [
+  "entity_id",
+  "device_id",
+  "area_id",
+  "floor_id",
+  "label_id",
+] as const;
+
+/** Also reads the IDs that older configs have in `data`. */
+export const getServiceActionTarget = (
+  action: ServiceAction
+): HassServiceTarget => {
+  const target: HassServiceTarget = { ...action.target };
+  for (const key of TARGET_KEYS) {
+    const value = action.data?.[key] as string | string[] | undefined;
+    if (value && !target[key]) {
+      target[key] = value;
+    }
+  }
+  return target;
+};
+
+/** Only without templates, which dashboards don't render. */
+export const getPastePerformAction = (
+  clipboard?: AutomationClipboard
+): ServiceAction | undefined => {
+  const action = clipboard?.action as ServiceAction | undefined;
+  if (
+    !action ||
+    getAutomationActionType(action) !== "service" ||
+    typeof action.action !== "string" ||
+    !action.action.includes(".") ||
+    typeof action.target === "string" ||
+    hasTemplate([action.action, action.entity_id, action.data, action.target])
+  ) {
+    return undefined;
+  }
+  return action;
+};
+
+export const getPerformActionTarget = (
+  context?: ActionRelatedContext
+): SingleHassServiceTarget | undefined => {
+  if (context?.entity_id) {
+    return { entity_id: context.entity_id };
+  }
+  if (context?.area_id) {
+    return { area_id: context.area_id };
+  }
+  return undefined;
+};

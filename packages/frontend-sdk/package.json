@@ -1,0 +1,62 @@
+{
+  "name": "@home-assistant/frontend-sdk",
+  "version": "0.1.0-alpha.0",
+  "description": "An easy, standard way to build stable custom cards, badges, features and panels for Home Assistant",
+  "keywords": [
+    "home-assistant",
+    "custom-cards",
+    "web-components",
+    "lit"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/home-assistant/frontend/tree/dev/packages/frontend-sdk#readme",
+  "bugs": "https://github.com/home-assistant/frontend/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/home-assistant/frontend.git",
+    "directory": "packages/frontend-sdk"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "ha-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./lit": {
+      "ha-source": "./src/lit/index.ts",
+      "types": "./dist/lit/index.d.ts",
+      "import": "./dist/lit/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rslib build",
+    "dev": "rslib build --watch",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "home-assistant-js-websocket": "^9.11.0"
+  },
+  "peerDependencies": {
+    "lit": "^3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "lit": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@rslib/core": "1.1.3",
+    "lit": "3.3.3",
+    "typescript": "6.0.3"
+  }
+}

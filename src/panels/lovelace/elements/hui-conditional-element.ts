@@ -27,7 +27,18 @@ class HuiConditionalElement
     return document.createElement("hui-conditional-element-editor");
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this.setupConditionalListeners();
+    this._updateVisibility();
+  }
 
   @state() protected _config?: ConditionalElementConfig;
 
@@ -36,7 +47,7 @@ class HuiConditionalElement
   private _customElements = new WeakSet<LovelaceElement>();
 
   private _legacyHassStates = new LegacyHassStatesController(this, {
-    getHass: () => this.hass,
+    getHass: () => this._hass,
     onHass: (hass) => {
       this._elements.forEach((el) => {
         if (el.parentElement && this._customElements.has(el)) {
@@ -93,23 +104,24 @@ class HuiConditionalElement
   protected update(changed: PropertyValues): void {
     super.update(changed);
 
-    if (changed.has("_config") || changed.has("hass")) {
+    if (changed.has("_config")) {
       this.setupConditionalListeners();
       this._updateVisibility();
     }
   }
 
   protected _updateVisibility() {
-    if (!this.hass || !this._config) {
+    const hass = this._hass;
+    if (!hass || !this._config) {
       return;
     }
 
     const visible = this._conditionsVisible();
-    const customHass = this._legacyHassStates.apply(this.hass);
+    const customHass = this._legacyHassStates.apply(hass);
 
     this._elements.forEach((el) => {
       if (visible) {
-        el.hass = this._customElements.has(el) ? customHass : this.hass;
+        el.hass = this._customElements.has(el) ? customHass : hass;
         if (!el.parentElement) {
           this.appendChild(el);
         }

@@ -296,13 +296,19 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   }
 
   private _handleImageAction(ev: ActionHandlerEvent) {
-    if (hasAction(this._config?.image_tap_action)) {
-      const entity =
-        this._config?.display_type === "camera"
-          ? this._getCameraEntity()
-          : undefined;
+    const imageTapAction = this._config?.image_tap_action;
+    const entity =
+      this._config?.display_type === "camera"
+        ? this._getCameraEntity()
+        : undefined;
+    if (
+      hasAction(imageTapAction) &&
+      (imageTapAction?.action !== "more-info" ||
+        imageTapAction.entity ||
+        entity)
+    ) {
       fireEvent(this, "hass-action", {
-        config: { entity, tap_action: this._config!.image_tap_action },
+        config: { entity, tap_action: imageTapAction },
         action: ev.detail.action!,
       });
     } else {

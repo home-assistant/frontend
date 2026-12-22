@@ -88,7 +88,7 @@ Built on `ha-generic-picker`. Picks one label, and can create a new one.
 
 `[review]`
 
-A `LitElement` that renders `ha-generic-picker` and gives it the items, the row renderer and the search keys. It reads labels, registries, states and the API from context.
+A `LitElement` that renders `ha-generic-picker` and gives it the items, the row renderer and the search keys. It reads labels, registries, states and the API from context. The colour swatch in the label row comes from `renderColorBadge` in `src/common/color/render-color-badge.ts`, shared with the labels table and the object selector.
 
 ## 4. Usage
 

@@ -24,7 +24,19 @@ import type { Lovelace } from "../types";
 
 @customElement("hui-view-footer")
 export class HuiViewFooter extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this.card) {
+      this.card.hass = hass;
+    }
+  }
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -55,9 +67,6 @@ export class HuiViewFooter extends LitElement {
     }
 
     if (this.card) {
-      if (changedProperties.has("hass")) {
-        this.card.hass = this.hass;
-      }
       if (changedProperties.has("editMode")) {
         this.card.preview = this.editMode;
       }
@@ -86,7 +95,7 @@ export class HuiViewFooter extends LitElement {
 
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
-    element.hass = this.hass;
+    element.hass = this._hass;
     element.preview = this.editMode;
     element.layout = "grid";
     element.config = cardConfig;
