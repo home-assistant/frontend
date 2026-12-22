@@ -87,7 +87,7 @@ Maintainers decide what goes in ([Who decides](https://contributors.home-assista
 - Their acceptance is what counts.
 - A "works now" improvement can merge while a redesign is months away. When a change isn't fundamental, UX sign-off can come later. Maintainers know their area best, and other maintainers' peer review can agree that a change is good for now, as happened with the States tool, where the frontend team made the call ([home-assistant/frontend#56753](https://github.com/home-assistant/frontend/pull/56753)). That can also unlock other UI work before the full designs: on the open pull request for the tool's resizable columns, a UX designer asked to keep them usable outside the tool, for a concept not yet published, and they merged two days later ([home-assistant/frontend#56903](https://github.com/home-assistant/frontend/pull/56903#issuecomment-7769917976)). Some maintainers are designers too. **Needs UX** asks designers to look, and doesn't block merge ([ha-frontend-ux-readiness](../ha-frontend-ux-readiness/SKILL.md#early-exit)).
 - An architectural change still needs the architecture meeting's approval before it goes in ([Architecture decisions](https://contributors.home-assistant.io/architecture/decisions/)).
-- Share a proof of concept as [Proofs Of Concept](#proofs-of-concept) describes. Stacked pull requests are fine ([AGENTS.md](../../../AGENTS.md#project-skills)). The contributors pages' advice against dependent pull requests is for outside contributors.
+- Share a proof of concept as [Proofs Of Concept](#proofs-of-concept) describes.
 
 **Outside contributors:**
 
