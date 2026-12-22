@@ -5961,6 +5961,12 @@
                 "no_cloud_message": "You should have an active Home Assistant Link subscription to use its speech services.",
                 "no_cloud_action": "Subscribe"
               },
+              "recording": {
+                "start": "Record audio for {minutes} minutes",
+                "stop": "Stop recording audio",
+                "active": "Recording audio for debugging",
+                "error": "Failed to change audio recording"
+              },
               "duplicate": {
                 "error_pipeline_not_found": "Pipeline not found",
                 "name": "{name} (Copy)"
