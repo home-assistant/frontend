@@ -39,6 +39,22 @@ const openNavigation = async (page: Page) => {
   };
 };
 
+// Large tabs reserve space for the arrows outside the scrollport.
+const visibleTabCount = (group: Locator) =>
+  group.evaluate((element) => {
+    const clip = element
+      .shadowRoot!.querySelector(".nav")!
+      .getBoundingClientRect();
+    return [...element.children].filter((item) => {
+      const rect = item.getBoundingClientRect();
+      return (
+        rect.width &&
+        rect.left >= clip.left - 0.5 &&
+        rect.right <= clip.right + 0.5
+      );
+    }).length;
+  });
+
 // Sample the transient message in a single frame. Only its fill and the
 // strength of the two matching glyph shadows should vary with the slider.
 async function shadowStrength(message: Locator, opacity: number) {
@@ -321,8 +337,14 @@ test.describe("Dashboard navigation settings", () => {
     await expect
       .poll(() => width.boundingBox())
       .toMatchObject({ width: 96, height: 80 });
-    await expect(count).toHaveText(/^\d+ of 8 tabs visible/);
-    const predicted = Number.parseInt(await count.innerText(), 10);
+    // The tab size updates before the arrows take up space. Wait for the
+    // preview to count the tabs that fit after the gutters are in place.
+    const predicted = await visibleTabCount(
+      dialog.locator(".mini .measure ha-tab-group.gutters")
+    );
+    await expect(count).toHaveText(
+      new RegExp(`^${predicted} of 8 tabs visible`)
+    );
     await dialog.getByRole("button", { name: "Full-size preview" }).click();
     const full = dialog.getByRole("dialog", { name: "Full-size preview" });
     const selectors = "ha-tab-group-tab[data-path]";
@@ -349,26 +371,8 @@ test.describe("Dashboard navigation settings", () => {
     await expect
       .poll(() => actual.first().boundingBox())
       .toMatchObject({ width: 96, height: 80 });
-    // In Large the arrows occupy separate gutters outside the scrollport.
     await expect
-      .poll(() =>
-        real
-          .locator("ha-tab-group")
-          .first()
-          .evaluate((group) => {
-            const clip = group
-              .shadowRoot!.querySelector(".nav")!
-              .getBoundingClientRect();
-            return [...group.children].filter((item) => {
-              const rect = item.getBoundingClientRect();
-              return (
-                rect.width &&
-                rect.left >= clip.left - 0.5 &&
-                rect.right <= clip.right + 0.5
-              );
-            }).length;
-          })
-      )
+      .poll(() => visibleTabCount(real.locator("ha-tab-group").first()))
       .toBe(predicted);
   });
 

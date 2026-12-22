@@ -1,15 +1,21 @@
+import type { ContextType } from "@lit/context";
 import { mdiMenu } from "@mdi/js";
+import type { Connection } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
 import { navigate } from "../../common/navigate";
 import { computeRouteTail } from "../../common/url/route";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import "../../components/ha-icon-button";
+import { apiContext, connectionContext, uiContext } from "../../data/context";
 import { startHassioAddon } from "../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../data/hassio/common";
 import type { IngressAppInfo } from "../../data/hassio/ingress";
@@ -23,11 +29,13 @@ import {
   showConfirmationDialog,
 } from "../../dialogs/generic/show-dialog-box";
 import "../../layouts/hass-loading-screen";
-import type { HomeAssistant, PanelInfo, Route } from "../../types";
+import type { HomeAssistantUI, PanelInfo, Route } from "../../types";
 
 interface AppPanelConfig {
   addon?: string;
 }
+
+type AppPanelUi = Pick<HomeAssistantUI, "dockedSidebar" | "kioskMode">;
 
 // Time to wait for app to start before we ask the user if we should try again
 const START_WAIT_TIME = 30000; // ms
@@ -35,8 +43,6 @@ const RETRY_START_WAIT_TIME = 5000; // ms
 
 @customElement("ha-panel-app")
 class HaPanelApp extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ attribute: false }) public panel!: PanelInfo<AppPanelConfig>;
@@ -44,6 +50,31 @@ class HaPanelApp extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @state() private _addon?: IngressAppInfo;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: function (this: HaPanelApp, ui) {
+      return this._ui?.dockedSidebar === ui?.dockedSidebar &&
+        this._ui?.kioskMode === ui?.kioskMode
+        ? this._ui
+        : ui && { dockedSidebar: ui.dockedSidebar, kioskMode: ui.kioskMode };
+    },
+  })
+  private _ui?: AppPanelUi;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
 
   @state() private _loadingMessage?: string;
 
@@ -85,11 +116,6 @@ class HaPanelApp extends LitElement {
     ) {
       this._sendPropertiesToIframe();
     }
-
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
-    if (oldHass && oldHass.kioskMode !== this.hass.kioskMode) {
-      this._kioskMode = this.hass.kioskMode;
-    }
   }
 
   public connectedCallback() {
@@ -98,6 +124,9 @@ class HaPanelApp extends LitElement {
     window.addEventListener("resize", this._handleResize);
     document.addEventListener("visibilitychange", this._handleVisibility);
     document.addEventListener("resume", this._handleVisibility);
+    // The renewal on visibilitychange fails when the OS dropped the socket
+    // while the device slept. Renew again as soon as the connection is back.
+    this._connection?.addEventListener("ready", this._refreshSession);
   }
 
   public disconnectedCallback() {
@@ -106,6 +135,7 @@ class HaPanelApp extends LitElement {
     window.removeEventListener("resize", this._handleResize);
     document.removeEventListener("visibilitychange", this._handleVisibility);
     document.removeEventListener("resume", this._handleVisibility);
+    this._connection?.removeEventListener("ready", this._refreshSession);
 
     if (this._sessionKeepAlive) {
       clearInterval(this._sessionKeepAlive);
@@ -132,11 +162,11 @@ class HaPanelApp extends LitElement {
     return html`
       ${
         !this._kioskMode &&
-        (this.narrow || this.hass.dockedSidebar === "always_hidden")
+        (this.narrow || this._ui?.dockedSidebar === "always_hidden")
           ? html`
               <div class="header">
                 <ha-icon-button
-                  .label=${this.hass.localize("ui.sidebar.sidebar_toggle")}
+                  .label=${this._localize("ui.sidebar.sidebar_toggle")}
                   .path=${mdiMenu}
                   @click=${this._toggleMenu}
                 ></ha-icon-button>
@@ -168,8 +198,13 @@ class HaPanelApp extends LitElement {
     `;
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>) {
+  protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
+
+    const oldUi = changedProps.get("_ui") as AppPanelUi | undefined;
+    if (oldUi && this._ui && oldUi.kioskMode !== this._ui.kioskMode) {
+      this._kioskMode = this._ui.kioskMode;
+    }
 
     if (!changedProps.has("route") && !changedProps.has("panel")) {
       return;
@@ -236,7 +271,10 @@ class HaPanelApp extends LitElement {
   }
 
   private async _fetchData(addonSlug: string) {
-    const createSessionPromise = createHassioSession(this.hass, addonSlug);
+    const createSessionPromise = createHassioSession(
+      this._api.callWS,
+      addonSlug
+    );
     // The app info checks below may return before the session is awaited,
     // and both fail when a non-admin opens an admin-only app
     createSessionPromise.catch(() => undefined);
@@ -244,13 +282,13 @@ class HaPanelApp extends LitElement {
     let addon: IngressAppInfo;
 
     try {
-      addon = await fetchIngressAppInfo(this.hass, addonSlug);
+      addon = await fetchIngressAppInfo(this._api.callWS, addonSlug);
     } catch (err: any) {
       await this._showErrorAndNavigateHome(
         addonSlug,
         err?.code === "unauthorized"
-          ? this.hass.localize("ui.panel.app.error_app_unauthorized")
-          : this.hass.localize("ui.panel.app.error_loading_app", {
+          ? this._localize("ui.panel.app.error_app_unauthorized")
+          : this._localize("ui.panel.app.error_loading_app", {
               error: extractApiErrorMessage(err),
             })
       );
@@ -264,7 +302,7 @@ class HaPanelApp extends LitElement {
     if (!addon.version) {
       await this._showErrorAndNavigateHome(
         addon.name,
-        this.hass.localize("ui.panel.app.error_app_not_installed")
+        this._localize("ui.panel.app.error_app_not_installed")
       );
       return;
     }
@@ -272,7 +310,7 @@ class HaPanelApp extends LitElement {
     if (!addon.ingress_url) {
       await this._showErrorAndNavigateHome(
         addon.name,
-        this.hass.localize("ui.panel.app.error_app_no_ingress")
+        this._localize("ui.panel.app.error_app_no_ingress")
       );
       return;
     }
@@ -280,25 +318,23 @@ class HaPanelApp extends LitElement {
     if (!addon.state || !["startup", "started"].includes(addon.state)) {
       await this.updateComplete;
       const confirm = await showConfirmationDialog(this, {
-        text: this.hass.localize("ui.panel.app.error_app_not_running"),
+        text: this._localize("ui.panel.app.error_app_not_running"),
         title: addon.name,
-        confirmText: this.hass.localize("ui.panel.app.start_app"),
-        dismissText: this.hass.localize("ui.common.no"),
+        confirmText: this._localize("ui.panel.app.start_app"),
+        dismissText: this._localize("ui.common.no"),
       });
       if (confirm) {
         try {
-          this._loadingMessage = this.hass.localize(
-            "ui.panel.app.app_starting"
-          );
+          this._loadingMessage = this._localize("ui.panel.app.app_starting");
           // Set auto-retry window for after starting the app
           this._autoRetryUntil = Date.now() + START_WAIT_TIME;
-          await startHassioAddon(this.hass.callWS, addonSlug);
+          await startHassioAddon(this._api.callWS, addonSlug);
           this._fetchData(addonSlug);
           return;
         } catch (_err) {
           await this._showErrorAndNavigateHome(
             addon.name,
-            this.hass.localize("ui.panel.app.error_starting_app")
+            this._localize("ui.panel.app.error_starting_app")
           );
           return;
         }
@@ -311,7 +347,7 @@ class HaPanelApp extends LitElement {
 
     if (addon.state === "startup") {
       // App is starting up, wait for it to start
-      this._loadingMessage = this.hass.localize("ui.panel.app.app_starting");
+      this._loadingMessage = this._localize("ui.panel.app.app_starting");
 
       this._fetchDataTimeout = window.setTimeout(() => {
         this._fetchData(addonSlug);
@@ -338,7 +374,7 @@ class HaPanelApp extends LitElement {
       }
       await this._showErrorAndNavigateHome(
         addon.name,
-        this.hass.localize("ui.panel.app.error_creating_session", {
+        this._localize("ui.panel.app.error_creating_session", {
           error: extractApiErrorMessage(err),
         })
       );
@@ -379,14 +415,23 @@ class HaPanelApp extends LitElement {
       return this._sessionRefresh;
     }
     this._sessionRefresh = refreshHassioSession(
-      this.hass,
+      this._api.callWS,
       current.slug,
       current.session
     )
       .then((session) => {
         // the panel may have switched to another app meanwhile
-        if (this._session === current) {
-          this._session = { slug: current.slug, session };
+        if (this._session !== current) {
+          return;
+        }
+        this._session = { slug: current.slug, session };
+        // Apps such as Frigate don't retry after the Supervisor's 401
+        const iframe = this._iframeRef.value;
+        if (
+          iframe?.contentDocument?.body?.textContent === "401: Unauthorized" &&
+          this._addon?.ingress_url
+        ) {
+          iframe.contentWindow?.location.replace(this._addon.ingress_url);
         }
       })
       .catch((_err: any) => {
@@ -424,10 +469,10 @@ class HaPanelApp extends LitElement {
 
     await this.updateComplete;
     showConfirmationDialog(this, {
-      text: this.hass.localize("ui.panel.app.error_app_not_ready"),
+      text: this._localize("ui.panel.app.error_app_not_ready"),
       title: this._addon!.name,
-      confirmText: this.hass.localize("ui.panel.app.retry"),
-      dismissText: this.hass.localize("ui.common.no"),
+      confirmText: this._localize("ui.panel.app.retry"),
+      dismissText: this._localize("ui.common.no"),
       confirm: () => {
         // Set auto-retry window for a bit more time.
         this._autoRetryUntil = Date.now() + RETRY_START_WAIT_TIME;
@@ -439,7 +484,7 @@ class HaPanelApp extends LitElement {
   private async _reloadIframe(): Promise<void> {
     const addonSlug = this._addon!.slug;
     this._iframeLoaded = false;
-    this._loadingMessage = this.hass.localize("ui.panel.app.app_starting");
+    this._loadingMessage = this._localize("ui.panel.app.app_starting");
     await Promise.all([
       this.updateComplete,
       new Promise((resolve) => {
@@ -485,7 +530,7 @@ class HaPanelApp extends LitElement {
         // safe area itself; we then forward the inset values below.
         this._handleSafeArea = !!data.handleSafeArea;
         this._sendPropertiesToIframe();
-        if (data.kioskMode && !this.hass.kioskMode) {
+        if (data.kioskMode && !this._ui?.kioskMode) {
           this._enabledKioskMode = true;
           fireEvent(window, "hass-kiosk-mode", { enable: true });
         }

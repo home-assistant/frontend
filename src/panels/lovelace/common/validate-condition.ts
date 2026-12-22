@@ -9,6 +9,11 @@ import {
   type WeekdayShort,
 } from "../../../common/datetime/weekday";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import type { EntityStatesLookup } from "../../../common/entity/entity_state_lookup";
+import {
+  getEntityState,
+  hasEntityState,
+} from "../../../common/entity/entity_state_lookup";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
 import type {
   NumericStateCondition as CoreNumericStateCondition,
@@ -171,17 +176,16 @@ export interface VisibilityLogicalCondition extends BaseCondition {
 /** The parts of `hass` the condition checks read. */
 export type ConditionHass = Pick<
   HomeAssistant,
-  "states" | "user" | "locale" | "config" | "entities" | "devices" | "areas"
->;
+  "user" | "locale" | "config" | "entities" | "devices" | "areas"
+> & { states: EntityStatesLookup };
 
 function getValueFromEntityId(
   hass: ConditionHass,
   value: string
 ): string | undefined {
-  if (isValidEntityId(value) && hass.states[value]) {
-    return hass.states[value]?.state;
-  }
-  return undefined;
+  return isValidEntityId(value)
+    ? getEntityState(hass.states, value)?.state
+    : undefined;
 }
 
 function checkStateCondition(
@@ -196,7 +200,7 @@ function checkStateCondition(
       : undefined) ||
     condition.entity ||
     context.entity_id;
-  const stateObj = entityId ? hass.states[entityId] : undefined;
+  const stateObj = entityId ? getEntityState(hass.states, entityId) : undefined;
   const attribute = "attribute" in condition ? condition.attribute : undefined;
   let state: string;
   if (!stateObj) {
@@ -245,7 +249,7 @@ function checkStateNumericCondition(
       : undefined) ||
     condition.entity ||
     context.entity_id;
-  const stateObj = entityId ? hass.states[entityId] : undefined;
+  const stateObj = entityId ? getEntityState(hass.states, entityId) : undefined;
   const state = condition.attribute
     ? stateObj?.attributes[condition.attribute]
     : stateObj?.state;
@@ -363,7 +367,7 @@ function activeZoneState(
   hass: ConditionHass,
   zoneId: string
 ): string | undefined {
-  const stateObj = hass.states[zoneId];
+  const stateObj = getEntityState(hass.states, zoneId);
   if (!stateObj || stateObj.attributes.passive) {
     return undefined;
   }
@@ -425,7 +429,7 @@ const resolvedZonesCache = new WeakMap<
  * currently have a state.
  */
 export function resolveLocationZones(
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
@@ -434,12 +438,12 @@ export function resolveLocationZones(
   // Checked on every call rather than cached, so a zone that loses its state
   // is dropped and a directly selected zone that appears later is picked up.
   return resolveTargetZones(states, entities, devices, areas, target).filter(
-    (zoneId) => zoneId in states
+    (zoneId) => hasEntityState(states, zoneId)
   );
 }
 
 function resolveTargetZones(
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
@@ -457,16 +461,24 @@ function resolveTargetZones(
   // Resolving skips entities without a state, such as zones while they
   // reload. Give registered zones a placeholder state so the result only
   // depends on the registries; zones without a state are left out per check.
-  let zoneStates = states;
+  let zoneStates: EntityStatesLookup = states;
+  let placeholders: Map<string, HassEntityState> | undefined;
   for (const entityId of Object.keys(entities)) {
-    if (computeDomain(entityId) === "zone" && !(entityId in zoneStates)) {
-      if (zoneStates === states) {
-        zoneStates = { ...states };
+    if (
+      computeDomain(entityId) === "zone" &&
+      !hasEntityState(states, entityId)
+    ) {
+      if (!placeholders) {
+        placeholders =
+          states instanceof Map
+            ? new Map(states)
+            : new Map(Object.entries(states));
+        zoneStates = placeholders;
       }
-      zoneStates[entityId] = {
+      placeholders.set(entityId, {
         entity_id: entityId,
         attributes: {},
-      } as HassEntityState;
+      } as HassEntityState);
     }
   }
   const zones = resolveEntityIDs(

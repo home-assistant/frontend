@@ -26,7 +26,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -59,7 +58,6 @@ import {
   updateAreaRegistryEntry,
 } from "../../../data/area/area_registry";
 import type { AutomationEntity } from "../../../data/automation";
-import type { ConfigEntry } from "../../../data/config_entries";
 import {
   apiContext,
   areasContext,
@@ -92,11 +90,7 @@ import { showMoreInfoDialog } from "../../../dialogs/more-info/show-ha-more-info
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import "../../logbook/ha-logbook";
 import { isHelperDomain } from "../helpers/const";
@@ -190,9 +184,10 @@ class HaConfigAreaPage extends LitElement {
   private _devices!: ContextType<typeof devicesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HaConfigAreaPage, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaConfigAreaPage, states) {
       const picked: HassEntityStates = {};
       if (states && this._devices) {
         [
@@ -213,26 +208,26 @@ class HaConfigAreaPage extends LitElement {
   private _states: HassEntityStates = {};
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _config?: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -244,9 +239,10 @@ class HaConfigAreaPage extends LitElement {
 
   // Integration domain per config entry ID, to show the brand icon of a device
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, string>>({
-    transformer: (entries) =>
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: (entries) =>
       entries
         ? Object.fromEntries(
             entries.map((entry) => [entry.entry_id, entry.domain])

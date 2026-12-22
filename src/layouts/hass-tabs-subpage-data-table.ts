@@ -288,7 +288,7 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
     ) {
       this.showTabs =
         this.tabs.filter((page) =>
-          canShowPage({ ...this._hassConfig, entities: this._entities }, page)
+          canShowPage(this._hassConfig.config, this._entities, page)
         ).length > 1;
     }
 
@@ -1136,7 +1136,9 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
     ha-adaptive-dialog {
       --dialog-content-padding: 0;
       /* Fixed height so the sheet does not resize while filtering. */
-      --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+      --ha-bottom-sheet-height: calc(
+        var(--ha-dynamic-viewport-height) - var(--ha-space-12)
+      );
       --ha-dialog-min-height: calc(var(--safe-height) - var(--ha-space-20));
     }
 

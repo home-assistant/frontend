@@ -1,13 +1,13 @@
 {
   "_comment": "Initial JS budget (raw/uncompressed bytes) for the cold-load critical entrypoints. Enforced by build-scripts/check-bundle-size.cjs in CI. Re-seed after an intentional change with `--update --headroom=<percent>`.",
   "frontend-modern": {
-    "app": 655843,
-    "core": 58038,
+    "app": 662500,
+    "core": 60910,
     "authorize": 620096,
     "onboarding": 753790
   },
   "frontend-legacy": {
-    "app": 755140,
+    "app": 760000,
     "core": 154570,
     "authorize": 723005,
     "onboarding": 861854

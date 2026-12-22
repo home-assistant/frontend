@@ -167,8 +167,10 @@ export interface DelayAction extends BaseAction {
 
 export interface WaitAction extends BaseAction {
   wait_template: string;
-  timeout?: number;
+  timeout?: number | Partial<WaitForTriggerActionParts> | string;
   continue_on_timeout?: boolean;
+  on_complete?: Action | Action[];
+  on_timeout?: Action | Action[];
 }
 
 export interface WaitForTriggerActionParts extends BaseAction {
@@ -183,6 +185,8 @@ export interface WaitForTriggerAction extends BaseAction {
   wait_for_trigger: Trigger | Trigger[];
   timeout?: number | Partial<WaitForTriggerActionParts> | string;
   continue_on_timeout?: boolean;
+  on_complete?: Action | Action[];
+  on_timeout?: Action | Action[];
 }
 
 export interface RepeatAction extends BaseAction {
@@ -297,10 +301,10 @@ export interface ActionTypes {
 export type ActionType = keyof ActionTypes;
 
 export const triggerScript = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   scriptId: string,
   variables?: Record<string, unknown>
-) => hass.callService("script", scriptId, variables);
+) => callService("script", scriptId, variables);
 
 export const canRun = (state: ScriptEntity) => {
   if (state.state === "off") {
@@ -316,16 +320,23 @@ export const canRun = (state: ScriptEntity) => {
   return false;
 };
 
-export const deleteScript = (hass: HomeAssistant, objectId: string) =>
-  hass.callApi("DELETE", `config/script/config/${objectId}`);
+export const deleteScript = (
+  callApi: HomeAssistant["callApi"],
+  objectId: string
+) => callApi("DELETE", `config/script/config/${objectId}`);
 
 let inititialScriptEditorData: Partial<ScriptConfig> | undefined;
 
-export const fetchScriptFileConfig = (hass: HomeAssistant, objectId: string) =>
-  hass.callApi<ScriptConfig>("GET", `config/script/config/${objectId}`);
+export const fetchScriptFileConfig = (
+  callApi: HomeAssistant["callApi"],
+  objectId: string
+) => callApi<ScriptConfig>("GET", `config/script/config/${objectId}`);
 
-export const getScriptStateConfig = (hass: HomeAssistant, entity_id: string) =>
-  hass.callWS<{ config: ScriptConfig }>({
+export const getScriptStateConfig = (
+  callWS: HomeAssistant["callWS"],
+  entity_id: string
+) =>
+  callWS<{ config: ScriptConfig }>({
     type: "script/config",
     entity_id,
   });
@@ -538,8 +549,20 @@ export const migrateAutomationAction = (
   }
 
   if (actionType === "wait_for_trigger") {
-    const _action = action as WaitForTriggerAction;
-    migrateAutomationTrigger(_action.wait_for_trigger, report);
+    migrateAutomationTrigger(
+      (action as WaitForTriggerAction).wait_for_trigger,
+      report
+    );
+  }
+
+  if (actionType === "wait_template" || actionType === "wait_for_trigger") {
+    const _action = action as WaitAction | WaitForTriggerAction;
+    if (_action.on_complete) {
+      migrateAutomationAction(_action.on_complete, report);
+    }
+    if (_action.on_timeout) {
+      migrateAutomationAction(_action.on_timeout, report);
+    }
   }
 
   return action;

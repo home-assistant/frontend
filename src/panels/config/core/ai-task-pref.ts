@@ -7,7 +7,6 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { supportsFeature } from "../../../common/entity/supports-feature";
@@ -37,12 +36,7 @@ import {
   fetchEntityConfigFlow,
   showEntityConfigFlow,
 } from "../../../dialogs/config-flow/entity-config-flow";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantUI,
-  ValueChangedEvent,
-} from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
 
@@ -75,23 +69,26 @@ export class AITaskPref extends LitElement {
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, string | undefined>({
-    transformer: (value) => value?.hassUrl(),
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.hassUrl(),
   })
   private _hassUrl?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (value) => value?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 

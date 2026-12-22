@@ -53,7 +53,8 @@ function copyFonts(staticDir) {
     npmPath("roboto-fontface/fonts/roboto/"),
     staticPath("fonts/roboto/"),
     {
-      filter: (src) => !src.includes(".") || src.endsWith(".woff2"),
+      filter: (src) =>
+        !path.basename(src).includes(".") || src.endsWith(".woff2"),
     }
   );
 }

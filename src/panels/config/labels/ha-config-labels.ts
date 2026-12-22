@@ -17,10 +17,10 @@ import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { renderColorBadge } from "../../../common/color/render-color-badge";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type {
@@ -43,7 +43,6 @@ import "../../../components/ha-dropdown-item";
 import "../../../components/ha-button";
 import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
-import { renderLabelColorBadge } from "../../../components/ha-label-picker";
 import "../../../components/ha-svg-icon";
 import {
   apiContext,
@@ -68,11 +67,7 @@ import {
 import "../../../layouts/hass-tabs-subpage-data-table";
 import type { FrontendLocaleData } from "../../../data/translation";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import type {
-  HomeAssistantConfig,
-  Route,
-  TranslationDict,
-} from "../../../types";
+import type { Route, TranslationDict } from "../../../types";
 import {
   getCreatedAtTableColumn,
   getModifiedAtTableColumn,
@@ -129,9 +124,10 @@ export class HaConfigLabels extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: (value) => value?.config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 
@@ -199,7 +195,7 @@ export class HaConfigLabels extends LitElement {
           showNarrow: true,
           label: localize("ui.panel.config.labels.headers.color"),
           type: "icon",
-          template: (label) => renderLabelColorBadge(label.color ?? undefined),
+          template: (label) => renderColorBadge(label.color ?? undefined),
         },
         name: {
           title: localize("ui.panel.config.labels.headers.name"),

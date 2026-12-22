@@ -14,7 +14,6 @@ import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { formatDateTime } from "../../../common/datetime/format_date_time";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { sanitizeHttpUrl } from "../../../common/url/sanitize-http-url";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
@@ -103,9 +102,10 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
 
   // params.entry is a snapshot; updates replace the entry object.
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], ConfigEntry | undefined>({
-    transformer: function (this: DialogConfigEntryHealth, entries) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (this: DialogConfigEntryHealth, entries) {
       return entries?.find(
         (entry) => entry.entry_id === this.params?.entry.entry_id
       );

@@ -6,10 +6,14 @@ import {
   mdiCloseCircleOutline,
   mdiVectorPolyline,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -18,19 +22,21 @@ import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-nav";
+import { connectionContext } from "../../../../../data/context";
 import type { LoRaWANDevices } from "../../../../../data/lorawan";
 import { subscribeLoRaWANDevices } from "../../../../../data/lorawan";
 import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { haLora } from "../../../../../resources/ha-icons";
-import type { HomeAssistant } from "../../../../../types";
 
 @customElement("lorawan-overview")
 export class LoRaWANOverview extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ type: Boolean }) public narrow = false;
   @state() private _snapshot?: LoRaWANDevices;
   @state() private _error = false;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
   private _unsubscribe?: Promise<UnsubscribeFunc>;
 
   protected firstUpdated() {
@@ -50,7 +56,7 @@ export class LoRaWANOverview extends LitElement {
   private _subscribe() {
     this._error = false;
     this._unsubscribe = subscribeLoRaWANDevices(
-      this.hass.connection,
+      this._connection.connection,
       (snapshot) => {
         this._snapshot = snapshot;
         panelIsReady(this);
@@ -67,7 +73,7 @@ export class LoRaWANOverview extends LitElement {
     const connected = !!snapshot?.connections.length;
     return html`<hass-subpage
       .narrow=${this.narrow}
-      .header=${this.hass.localize("ui.panel.config.lorawan.title")}
+      .header=${this._localize("ui.panel.config.lorawan.title")}
       back-path="/config/connectivity"
       has-fab
     >
@@ -78,10 +84,10 @@ export class LoRaWANOverview extends LitElement {
         .disabled=${!snapshot?.connections.length}
       >
         <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-        ${this.hass.localize("ui.panel.config.lorawan.add_device")}
+        ${this._localize("ui.panel.config.lorawan.add_device")}
       </ha-button>
       <div class="container">
-        ${this._error ? html`<ha-alert alert-type="error">${this.hass.localize("ui.panel.config.lorawan.overview.load_error")}<ha-button slot="action" appearance="plain" @click=${this._subscribe}>${this.hass.localize("ui.common.retry")}</ha-button></ha-alert>` : nothing}
+        ${this._error ? html`<ha-alert alert-type="error">${this._localize("ui.panel.config.lorawan.overview.load_error")}<ha-button slot="action" appearance="plain" @click=${this._subscribe}>${this._localize("ui.common.retry")}</ha-button></ha-alert>` : nothing}
         ${!snapshot && !this._error ? html`<ha-spinner></ha-spinner>` : nothing}
         ${
           snapshot
@@ -97,10 +103,10 @@ export class LoRaWANOverview extends LitElement {
                     </div>
                     <div>
                       <h2>
-                        ${this.hass.localize("ui.panel.config.lorawan.overview.total_connections", { count: snapshot.connections.length })}
+                        ${this._localize("ui.panel.config.lorawan.overview.total_connections", { count: snapshot.connections.length })}
                       </h2>
                       <p>
-                        ${this.hass.localize("ui.panel.config.lorawan.overview.devices_count", { count: snapshot.devices.length })}
+                        ${this._localize("ui.panel.config.lorawan.overview.devices_count", { count: snapshot.devices.length })}
                       </p>
                     </div>
                     <ha-svg-icon
@@ -113,7 +119,7 @@ export class LoRaWANOverview extends LitElement {
                 <ha-card>
                   <div class="card-heading">
                     <h2>
-                      ${this.hass.localize("ui.panel.config.lorawan.overview.network")}
+                      ${this._localize("ui.panel.config.lorawan.overview.network")}
                     </h2>
                     <ha-button
                       appearance="filled"
@@ -122,11 +128,11 @@ export class LoRaWANOverview extends LitElement {
                         slot="start"
                         .path=${mdiVectorPolyline}
                       ></ha-svg-icon
-                      >${this.hass.localize("ui.panel.config.lorawan.overview.show_map")}</ha-button
+                      >${this._localize("ui.panel.config.lorawan.overview.show_map")}</ha-button
                     >
                   </div>
                   <ha-list-nav
-                    .ariaLabel=${this.hass.localize("ui.panel.config.lorawan.overview.network")}
+                    .ariaLabel=${this._localize("ui.panel.config.lorawan.overview.network")}
                   >
                     <ha-list-item-button
                       href="/config/lorawan/devices?group=connection"
@@ -135,7 +141,7 @@ export class LoRaWANOverview extends LitElement {
                         .path=${mdiDevices}
                       ></ha-svg-icon>
                       <div slot="headline">
-                        ${this.hass.localize("ui.panel.config.lorawan.overview.devices_count", { count: snapshot.devices.length })}
+                        ${this._localize("ui.panel.config.lorawan.overview.devices_count", { count: snapshot.devices.length })}
                       </div>
                       <ha-icon-next slot="end"></ha-icon-next
                     ></ha-list-item-button>
@@ -145,7 +151,7 @@ export class LoRaWANOverview extends LitElement {
                         .path=${mdiLanConnect}
                       ></ha-svg-icon>
                       <div slot="headline">
-                        ${this.hass.localize("ui.panel.config.lorawan.overview.total_connections", { count: snapshot.connections.length })}
+                        ${this._localize("ui.panel.config.lorawan.overview.total_connections", { count: snapshot.connections.length })}
                       </div>
                       <ha-icon-next slot="end"></ha-icon-next>
                     </ha-list-item-button>

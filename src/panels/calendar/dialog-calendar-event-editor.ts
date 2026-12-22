@@ -21,9 +21,9 @@ import {
 } from "../../common/datetime/calc_date";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
+import { computeStateName } from "../../common/entity/compute_state_name";
 import { supportsFeature } from "../../common/entity/supports-feature";
 import { isDate } from "../../common/string/is_date";
 import "../../components/entity/ha-entity-picker";
@@ -52,8 +52,8 @@ import {
 } from "../../data/context";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistantConfig } from "../../types";
 import "./ha-recurrence-rule-editor";
+import { isEditableRRule } from "./recurrence";
 import { showConfirmEventDialog } from "./show-confirm-event-dialog-box";
 import type { CalendarEventEditDialogParams } from "./show-dialog-calendar-event-editor";
 
@@ -79,9 +79,10 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: (value) => value?.config?.time_zone,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.time_zone,
   })
   private _serverTimeZone!: string;
 
@@ -124,9 +125,8 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
     this._info = undefined;
     this._params = params;
     this._open = true;
-    if (params.entry) {
-      const entry = params.entry!;
-      this._allDay = isDate(entry.dtstart);
+    const { entry, newEvent } = params;
+    if (entry) {
       this._summary = entry.summary;
       this._description = entry.description;
       if (entry.location) {
@@ -134,14 +134,30 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
         this._location = entry.location;
       }
       this._rrule = entry.rrule;
+    } else if (newEvent) {
+      this._summary = newEvent.summary ?? "";
+      this._description = newEvent.description ?? "";
+      this._location = newEvent.location ?? "";
+      this._rrule =
+        newEvent.rrule && isEditableRRule(newEvent.rrule)
+          ? newEvent.rrule
+          : undefined;
+    }
+    const event = entry ?? newEvent;
+    if (event?.dtstart) {
+      this._allDay = isDate(event.dtstart);
       if (this._allDay) {
-        this._dtstart = new Date(entry.dtstart + "T00:00:00");
+        this._dtstart = new Date(event.dtstart + "T00:00:00");
         // Calendar event end dates are exclusive, but not shown that way in the UI. The
         // reverse happens when persisting the event.
-        this._dtend = addDays(new Date(entry.dtend + "T00:00:00"), -1);
+        this._dtend = event.dtend
+          ? addDays(new Date(event.dtend + "T00:00:00"), -1)
+          : this._dtstart;
       } else {
-        this._dtstart = new Date(entry.dtstart);
-        this._dtend = new Date(entry.dtend);
+        this._dtstart = new Date(event.dtstart);
+        this._dtend = event.dtend
+          ? new Date(event.dtend)
+          : addHours(this._dtstart, 1);
       }
     } else {
       this._allDay = false;
@@ -157,14 +173,49 @@ class DialogCalendarEventEditor extends DirtyStateProviderMixin<CalendarEventFor
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
     if (changedProps.has("_params") && this._params) {
-      this._calendarId =
-        this._params.calendarId ||
-        Object.values(this._states ?? {}).find(
-          (stateObj) =>
-            computeStateDomain(stateObj) === "calendar" &&
-            supportsFeature(stateObj, CalendarEntityFeature.CREATE_EVENT)
-        )?.entity_id;
-      this._initDirtyTracking({ type: "deep" }, this._currentState());
+      const canCreateEvents = (stateObj?: HassEntityState) =>
+        !!stateObj &&
+        computeStateDomain(stateObj) === "calendar" &&
+        this._isEditableCalendar(stateObj);
+
+      const { calendarId, entry } = this._params;
+      const requested = calendarId ? this._states?.[calendarId] : undefined;
+
+      // A new event only keeps the given calendar if it can create events
+      if (calendarId && (entry || canCreateEvents(requested))) {
+        this._calendarId = calendarId;
+      } else {
+        const fallback = Object.values(this._states ?? {}).find(
+          canCreateEvents
+        );
+
+        this._calendarId = fallback?.entity_id;
+
+        if (calendarId && fallback) {
+          this._info = this._i18n.localize(
+            "ui.components.calendar.event.calendar_rejected",
+            {
+              requested: requested ? computeStateName(requested) : calendarId,
+              selected: computeStateName(fallback),
+            }
+          );
+        }
+      }
+      // A new event is compared with a blank one, so one that comes filled in
+      // can be added straight away.
+      this._initDirtyTracking(
+        { type: "deep" },
+        entry
+          ? this._currentState()
+          : {
+              ...this._currentState(),
+              summary: "",
+              description: "",
+              location: "",
+              rrule: undefined,
+            }
+      );
+      this._updateDirtyState(this._currentState());
     }
   }
 

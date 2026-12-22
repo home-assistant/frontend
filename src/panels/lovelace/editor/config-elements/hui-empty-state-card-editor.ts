@@ -36,6 +36,7 @@ const cardConfigStruct = assign(
   baseLovelaceCardConfig,
   object({
     content_only: optional(boolean()),
+    placeholder: optional(boolean()),
     icon: optional(string()),
     icon_color: optional(string()),
     title: optional(string()),

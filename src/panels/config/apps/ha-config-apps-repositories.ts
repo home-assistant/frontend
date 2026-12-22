@@ -3,8 +3,10 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/data-table/ha-data-table";
 import type { DataTableColumnContainer } from "../../../components/data-table/ha-data-table";
 import "../../../components/ha-button";
@@ -16,6 +18,7 @@ import type {
   HassioAddonRepository,
   HassioAddonsInfo,
 } from "../../../data/hassio/addon";
+import { apiContext, internationalizationContext } from "../../../data/context";
 import { fetchHassioAddonsInfo } from "../../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
 import {
@@ -31,7 +34,11 @@ import {
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-subpage";
-import type { HomeAssistant, Route } from "../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../types";
 
 interface RepositoryRowData {
   slug: string;
@@ -42,7 +49,12 @@ interface RepositoryRowData {
 
 @customElement("ha-config-apps-repositories")
 export class HaConfigAppsRepositories extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -60,7 +72,7 @@ export class HaConfigAppsRepositories extends LitElement {
 
   private _columns = memoizeOne(
     (
-      localize: HomeAssistant["localize"],
+      localize: LocalizeFunc,
       usedRepositories: string[]
     ): DataTableColumnContainer<RepositoryRowData> => ({
       name: {
@@ -115,19 +127,18 @@ export class HaConfigAppsRepositories extends LitElement {
     })
   );
 
-  private _filteredRepositories = memoizeOne((repos: HassioAddonRepository[]) =>
-    repos
-      .filter(
-        (repo) =>
-          repo.slug !== "core" &&
-          repo.slug !== "local" &&
-          repo.slug !== "a0d7b954" &&
-          repo.slug !== "5c53de3b" &&
-          repo.slug !== "d5369777"
-      )
-      .sort((a, b) =>
-        caseInsensitiveStringCompare(a.name, b.name, this.hass.locale.language)
-      )
+  private _filteredRepositories = memoizeOne(
+    (repos: HassioAddonRepository[], language: string) =>
+      repos
+        .filter(
+          (repo) =>
+            repo.slug !== "core" &&
+            repo.slug !== "local" &&
+            repo.slug !== "a0d7b954" &&
+            repo.slug !== "5c53de3b" &&
+            repo.slug !== "d5369777"
+        )
+        .sort((a, b) => caseInsensitiveStringCompare(a.name, b.name, language))
   );
 
   private _filteredUsedRepositories = memoizeOne(
@@ -162,7 +173,10 @@ export class HaConfigAppsRepositories extends LitElement {
       `;
     }
 
-    const repositories = this._filteredRepositories(this._repositories);
+    const repositories = this._filteredRepositories(
+      this._repositories,
+      this._i18n.locale.language
+    );
     const usedRepositories = this._filteredUsedRepositories(
       repositories,
       this._addon.addons
@@ -173,12 +187,12 @@ export class HaConfigAppsRepositories extends LitElement {
         .narrow=${this.narrow}
         .route=${this.route}
         back-path="/config/apps/available"
-        .header=${this.hass.localize("ui.panel.config.apps.store.repositories")}
+        .header=${this._i18n.localize("ui.panel.config.apps.store.repositories")}
       >
         <ha-data-table
-          .columns=${this._columns(this.hass.localize, usedRepositories)}
+          .columns=${this._columns(this._i18n.localize, usedRepositories)}
           .data=${this._data(repositories)}
-          .noDataText=${this.hass.localize(
+          .noDataText=${this._i18n.localize(
             "ui.panel.config.apps.repositories.no_repositories"
           )}
           id="slug"
@@ -186,7 +200,7 @@ export class HaConfigAppsRepositories extends LitElement {
         ></ha-data-table>
         <ha-button size="l" @click=${this._showAddRepositoryDialog}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.apps.repositories.add")}
+          ${this._i18n.localize("ui.panel.config.apps.repositories.add")}
         </ha-button>
       </hass-subpage>
     `;
@@ -194,13 +208,13 @@ export class HaConfigAppsRepositories extends LitElement {
 
   private async _showAddRepositoryDialog() {
     showPromptDialog(this, {
-      title: this.hass.localize("ui.panel.config.apps.repositories.add_title"),
-      inputLabel: this.hass.localize("ui.panel.config.apps.repositories.url"),
+      title: this._i18n.localize("ui.panel.config.apps.repositories.add_title"),
+      inputLabel: this._i18n.localize("ui.panel.config.apps.repositories.url"),
       inputType: "url",
-      confirmText: this.hass.localize("ui.panel.config.apps.repositories.add"),
+      confirmText: this._i18n.localize("ui.panel.config.apps.repositories.add"),
       action: async (url) => {
         try {
-          await addStoreRepository(this.hass, url!);
+          await addStoreRepository(this._api.callWS, url!);
           await this._loadData();
           fireEvent(this, "apps-collection-refresh", { collection: "store" });
         } catch (err: any) {
@@ -218,18 +232,18 @@ export class HaConfigAppsRepositories extends LitElement {
     const repo = this._repositories?.find((r) => r.slug === slug);
 
     showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.apps.repositories.remove"),
-      text: this.hass.localize(
+      title: this._i18n.localize("ui.panel.config.apps.repositories.remove"),
+      text: this._i18n.localize(
         "ui.panel.config.apps.repositories.confirm_remove",
         { name: repo?.name || slug }
       ),
       destructive: true,
-      confirmText: this.hass.localize(
+      confirmText: this._i18n.localize(
         "ui.panel.config.apps.repositories.remove"
       ),
       action: async () => {
         try {
-          await removeStoreRepository(this.hass, slug);
+          await removeStoreRepository(this._api.callWS, slug);
           await this._loadData();
           fireEvent(this, "apps-collection-refresh", { collection: "store" });
         } catch (err: any) {
@@ -245,8 +259,8 @@ export class HaConfigAppsRepositories extends LitElement {
   private async _loadData(): Promise<void> {
     try {
       const [repositories, addon] = await Promise.all([
-        fetchStoreRepositories(this.hass),
-        fetchHassioAddonsInfo(this.hass),
+        fetchStoreRepositories(this._api.callWS),
+        fetchHassioAddonsInfo(this._api.callWS),
       ]);
       this._repositories = repositories;
       this._addon = addon;

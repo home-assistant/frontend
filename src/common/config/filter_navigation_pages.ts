@@ -29,5 +29,5 @@ export const filterNavigationPages = (
     if (page.component === "bluetooth") {
       return options.hasBluetoothConfigEntries ?? false;
     }
-    return canShowPage({ ...hassConfig, entities }, page);
+    return canShowPage(hassConfig.config, entities, page);
   });

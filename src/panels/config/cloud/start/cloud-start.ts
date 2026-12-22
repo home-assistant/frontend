@@ -8,15 +8,16 @@ import {
 } from "@mdi/js";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { navigate } from "../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import "../cloud-signed-out-menu";
 import { cloudSignedOutStyle } from "../cloud-signed-out-style";
 import { cloudSubpageStyle } from "../account/cloud-subpage-style";
@@ -40,7 +41,7 @@ const FEATURES = [
 
 @customElement("cloud-start")
 export class CloudStart extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -51,18 +52,15 @@ export class CloudStart extends LitElement {
         back-path="/config"
         header="Home Assistant Link"
       >
-        <cloud-signed-out-menu
-          slot="toolbar-icon"
-          .hass=${this.hass}
-        ></cloud-signed-out-menu>
+        <cloud-signed-out-menu slot="toolbar-icon"></cloud-signed-out-menu>
         <div class="content">
           <div class="landing">
             <div class="pitch">
               <h2>
-                ${this.hass.localize("ui.panel.config.cloud.login.hero_title")}
+                ${this._localize("ui.panel.config.cloud.login.hero_title")}
               </h2>
               <p class="lead">
-                ${this.hass.localize("ui.panel.config.cloud.login.hero_lead")}
+                ${this._localize("ui.panel.config.cloud.login.hero_lead")}
               </p>
             </div>
 
@@ -81,12 +79,12 @@ export class CloudStart extends LitElement {
                       </div>
                       <div class="feature-text">
                         <div class="feature-title">
-                          ${this.hass.localize(
+                          ${this._localize(
                             `ui.panel.config.cloud.login.${feature.key}_title`
                           )}
                         </div>
                         <p>
-                          ${this.hass.localize(
+                          ${this._localize(
                             `ui.panel.config.cloud.login.${feature.key}_body`
                           )}
                         </p>
@@ -104,22 +102,20 @@ export class CloudStart extends LitElement {
                   appearance="accent"
                   @click=${this._handleRegister}
                 >
-                  ${this.hass.localize(
-                    "ui.panel.config.cloud.register.headline"
-                  )}
+                  ${this._localize("ui.panel.config.cloud.register.headline")}
                 </ha-button>
                 <ha-button appearance="plain" @click=${this._handleSignIn}>
-                  ${this.hass.localize("ui.panel.config.cloud.login.sign_in")}
+                  ${this._localize("ui.panel.config.cloud.login.sign_in")}
                 </ha-button>
               </div>
               <p class="trial-note">
-                ${this.hass.localize("ui.panel.config.cloud.login.trial_note")}
+                ${this._localize("ui.panel.config.cloud.login.trial_note")}
               </p>
             </div>
           </div>
 
           <p class="footnote">
-            ${this.hass.localize("ui.panel.config.cloud.login.partner_note", {
+            ${this._localize("ui.panel.config.cloud.login.partner_note", {
               nabu_casa_link: html`<a
                 href="https://www.nabucasa.com"
                 target="_blank"

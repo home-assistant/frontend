@@ -37,7 +37,10 @@ import "../ha-combo-box-item";
 import "../ha-generic-picker";
 import "../ha-icon";
 import type { HaGenericPicker } from "../ha-generic-picker";
-import type { PickerComboBoxSearchFn } from "../ha-picker-combo-box";
+import type {
+  PickerComboBoxItem,
+  PickerComboBoxSearchFn,
+} from "../ha-picker-combo-box";
 import type { PickerValueRenderer } from "../ha-picker-field";
 import "../ha-svg-icon";
 import "./state-badge";
@@ -159,6 +162,11 @@ export class HaEntityPicker extends LitElement {
 
   @query("ha-generic-picker") private _picker?: HaGenericPicker;
 
+  public override async focus() {
+    await this.updateComplete;
+    await this._picker?.focus();
+  }
+
   @state() private _pendingEntityId?: string;
 
   @state()
@@ -273,6 +281,11 @@ export class HaEntityPicker extends LitElement {
   private get _showEntityId() {
     return this.showEntityId || this._config.userData?.showEntityIdPicker;
   }
+
+  private _getOptionAnnouncementDetail = (item: PickerComboBoxItem) => {
+    const { stateObj, domain_name } = item as EntityComboBoxItem;
+    return this._showEntityId ? stateObj?.entity_id : domain_name;
+  };
 
   private _rowRenderer: RenderItemFunction<EntityComboBoxItem> = (
     item,
@@ -461,6 +474,7 @@ export class HaEntityPicker extends LitElement {
         .searchLabel=${this.searchLabel}
         .notFoundLabel=${this._notFoundLabel}
         .rowRenderer=${this._rowRenderer}
+        .getOptionAnnouncementDetail=${this._getOptionAnnouncementDetail}
         .getItems=${this._getItems}
         .getAdditionalItems=${this._getAdditionalItems}
         .hideClearIcon=${this.hideClearIcon || this._shouldHideClearIcon()}

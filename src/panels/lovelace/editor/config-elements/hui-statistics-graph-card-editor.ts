@@ -4,7 +4,7 @@ import type {
 } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -46,7 +46,7 @@ import {
   statisticsMetaHasType,
 } from "../../../../data/recorder";
 import type { EntityConfig } from "../../entity-rows/types";
-import type { HomeAssistant, HomeAssistantApi } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 import { DEFAULT_DAYS_TO_SHOW } from "../../cards/hui-statistics-graph-card";
 import type {
   GraphEntityConfig,
@@ -131,8 +131,6 @@ export class HuiStatisticsGraphCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
@@ -402,14 +400,13 @@ export class HuiStatisticsGraphCardEditor
   }));
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     if (this._subElementEditorConfig) {
       return html`
         <hui-sub-element-editor
-          .hass=${this.hass}
           .config=${this._subElementEditorConfig}
           .form=${this._subForm(this._localize)}
           @go-back=${this._goBack}

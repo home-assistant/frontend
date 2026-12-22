@@ -3,15 +3,25 @@ import { ReactiveElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-svg-icon";
+import "../../../components/skeleton/ha-skeleton-overlay";
+import { skeletonKey } from "../../../components/skeleton/skeleton-sizes";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import { migrateLayoutToGridOptions } from "../common/compute-card-grid-size";
 import { computeCardSize } from "../common/compute-card-size";
 import { getConfigEntityId } from "../common/get-config-entity-id";
-import { tryCreateCardElement } from "../create-element/create-card-element";
+import {
+  estimatedCardHeight,
+  tryCreateCardElement,
+} from "../create-element/create-card-element";
 import { LovelaceConfigError } from "../common/lovelace-config-error";
-import { createErrorCardElement } from "../create-element/create-element-base";
+import {
+  createErrorCardElement,
+  lovelaceElementPending,
+} from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceGridOptions } from "../types";
 import type { ErrorCardConfig } from "./types";
 
@@ -44,7 +54,7 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       return;
     }
     try {
-      this._element.hass = hass;
+      this._element.hass = this._legacyHassStates.apply(hass);
     } catch (e: any) {
       // eslint-disable-next-line no-console
       console.error(this.config?.type, e);
@@ -57,6 +67,26 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
 
   private _elementConfig?: LovelaceCardConfig;
 
+  private _loadingElement = false;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._loadingElement || !this._element) {
+        return;
+      }
+      try {
+        this._element.hass = hass;
+      } catch (e: any) {
+        // eslint-disable-next-line no-console
+        console.error(this.config?.type, e);
+        this._loadElement({ type: "error" });
+        return;
+      }
+      this._updateVisibility();
+    },
+  });
+
   public load() {
     if (!this.config) {
       throw new Error("Cannot build card without config");
@@ -65,6 +95,16 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
   }
 
   private _element?: LovelaceCard;
+
+  /* Holds the card, and draws its skeleton while its code loads */
+  private _overlay = document.createElement("ha-skeleton-overlay");
+
+  constructor() {
+    super();
+    this._overlay.style.height = "100%";
+    this._overlay.style.borderRadius =
+      "var(--ha-card-border-radius, var(--ha-border-radius-lg))";
+  }
 
   protected createRenderRoot() {
     return this;
@@ -107,11 +147,6 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
       return options || {};
     }
     if (this._element.getLayoutOptions) {
-      // Disabled for now to avoid spamming the console, need to be re-enabled when hui-card performance are fixed
-
-      // console.warn(
-      //   `This card (${this.config?.type}) is using "getLayoutOptions" and it is deprecated, contact the developer to suggest to use "getGridOptions" instead`
-      // );
       const options = migrateLayoutToGridOptions(
         this._element.getLayoutOptions()
       );
@@ -137,63 +172,108 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
     }
     this._element.setConfig(config);
     this._elementConfig = config;
+    this._setSkeletonKeys(config);
     fireEvent(this, "card-updated");
   }
 
+  /* Where the overlay remembers the card's size, which previews don't */
+  private _setSkeletonKeys(config: LovelaceCardConfig) {
+    this._overlay.skeletonKey = this.preview
+      ? undefined
+      : skeletonKey(JSON.stringify(config));
+    this._overlay.skeletonTypeKey =
+      this.preview || !config.type ? undefined : `type:${config.type}`;
+  }
+
   private _loadElement(config: LovelaceCardConfig) {
+    this._loadingElement = true;
     try {
-      this._element = tryCreateCardElement(config);
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : undefined;
-      const errorConfig: ErrorCardConfig = {
-        type: "error",
-        message: errorMessage,
-      };
-      if (err instanceof LovelaceConfigError) {
-        errorConfig.message_translation_key = err.translationKey;
-      }
-      this._element = createErrorCardElement(errorConfig);
-    }
-    this._elementConfig = config;
-    if (this.hass) {
-      this._element.hass = this.hass;
-    }
-    this._element.layout = this.layout;
-    this._element.preview = this.preview;
-    // For backwards compatibility
-    (this._element as any).editMode = this.preview;
-    // Update element when the visibility of the card changes (e.g. conditional card or filter card)
-    this._element.addEventListener("card-visibility-changed", (ev: Event) => {
-      ev.stopPropagation();
-      this._updateVisibility();
-    });
-    this._element.addEventListener(
-      "ll-upgrade",
-      (ev: Event) => {
-        ev.stopPropagation();
-        if (this.hass) {
-          this._element!.hass = this.hass;
+      try {
+        this._element = tryCreateCardElement(config);
+      } catch (err: unknown) {
+        const errorMessage = err instanceof Error ? err.message : undefined;
+        const errorConfig: ErrorCardConfig = {
+          type: "error",
+          message: errorMessage,
+        };
+        if (err instanceof LovelaceConfigError) {
+          errorConfig.message_translation_key = err.translationKey;
         }
-        fireEvent(this, "card-updated");
-      },
-      { once: true }
-    );
-    this._element.addEventListener(
-      "ll-rebuild",
-      (ev: Event) => {
+        this._element = createErrorCardElement(errorConfig);
+      }
+      this._elementConfig = config;
+      this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
+      if (this.hass) {
+        this._element.hass = this._legacyHassStates.apply(this.hass);
+      }
+      this._element.layout = this.layout;
+      this._element.preview = this.preview;
+      // For backwards compatibility
+      (this._element as any).editMode = this.preview;
+      // Update element when the visibility of the card changes (e.g. conditional card or filter card)
+      this._element.addEventListener("card-visibility-changed", (ev: Event) => {
         ev.stopPropagation();
-        this._loadElement(config);
-        fireEvent(this, "card-updated");
-      },
-      { once: true }
-    );
-    while (this.lastChild) {
-      this.removeChild(this.lastChild);
+        this._updateVisibility();
+      });
+      this._element.addEventListener(
+        "ll-upgrade",
+        (ev: Event) => {
+          ev.stopPropagation();
+          if (this.hass) {
+            this._element!.hass = this._legacyHassStates.apply(this.hass);
+          }
+          fireEvent(this, "card-updated");
+        },
+        { once: true }
+      );
+      this._element.addEventListener(
+        "ll-rebuild",
+        (ev: Event) => {
+          ev.stopPropagation();
+          this._loadElement(config);
+          fireEvent(this, "card-updated");
+        },
+        { once: true }
+      );
+      while (this.lastChild) {
+        this.removeChild(this.lastChild);
+      }
+
+      // Initialize visibility conditions before attaching the child so a hidden
+      // card is never appended while detached and then removed on connect.
+      this._syncConditionContext();
+      this.setupConditionalListeners();
+
+      this._overlay.replaceChildren();
+      this._setSkeletonKeys(config);
+      this.appendChild(this._overlay);
+
+      // A card whose code is still loading has nothing to show yet, so its
+      // wave holds the height it had last time, the height of the last card of
+      // its type, or a typical height for its type, and at least a row
+      const element = this._element;
+      const pending = lovelaceElementPending(element);
+      this._overlay.loading = pending !== undefined;
+      this._overlay.estimating = pending !== undefined;
+      this._overlay.estimatedHeight = pending
+        ? estimatedCardHeight(config.type)
+        : undefined;
+      this._overlay.style.minHeight = pending
+        ? "var(--row-height, var(--ha-section-grid-row-height, 56px))"
+        : "";
+
+      pending?.then(() => {
+        if (this._element === element) {
+          this._overlay.loading = false;
+          this._overlay.estimating = false;
+          this._overlay.estimatedHeight = undefined;
+          this._overlay.style.minHeight = "";
+        }
+      });
+    } finally {
+      this._loadingElement = false;
     }
-    // Initialize visibility conditions before attaching the child so a hidden
-    // card is never appended while detached and then removed on connect.
-    this._syncConditionContext();
-    this.setupConditionalListeners();
+
     this._updateVisibility();
   }
 
@@ -237,6 +317,11 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
         }
       }
       if (changedProps.has("preview")) {
+        // Sizes are remembered outside edit mode only, which this changes
+        if (this.config) {
+          this._setSkeletonKeys(this.config);
+        }
+
         try {
           this._element.preview = this.preview;
           // For backwards compatibility
@@ -295,6 +380,8 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
   private _setElementVisibility(visible: boolean) {
     if (!this._element) return;
 
+    const shown = visible && this.hidden;
+
     if (this.hidden !== !visible) {
       this.style.setProperty("display", visible ? "" : "none");
       this.toggleAttribute("hidden", !visible);
@@ -303,12 +390,15 @@ export class HuiCard extends ConditionalListenerMixin<LovelaceCardConfig>(
 
     if (this._element.connectedWhileHidden === true) {
       if (!this._element.parentElement) {
-        this.appendChild(this._element);
+        this._overlay.appendChild(this._element);
+      } else if (shown) {
+        // It had no size while hidden, so its size is remembered now
+        this._overlay.refresh();
       }
     } else if (!visible && this._element.parentElement) {
-      this.removeChild(this._element);
+      this._overlay.removeChild(this._element);
     } else if (visible && !this._element.parentElement) {
-      this.appendChild(this._element);
+      this._overlay.appendChild(this._element);
     }
   }
 }

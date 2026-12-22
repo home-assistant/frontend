@@ -4,16 +4,11 @@ import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { configContext } from "../../data/context";
 import type { NavigationSettings } from "../../data/lovelace/config/navigation-settings";
 import type { LovelaceViewConfig } from "../../data/lovelace/config/view";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  PanelInfo,
-} from "../../types";
+import type { HomeAssistant, PanelInfo } from "../../types";
 import "./hui-root";
 import type { ExtraActionItem } from "./hui-root";
 import { renderConfirmation } from "./navigation-confirmation";
@@ -80,9 +75,10 @@ export class HuiNavigationPreview extends LitElement {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: ({ user }) => user?.id,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user?.id,
   })
   private _userId?: string;
 

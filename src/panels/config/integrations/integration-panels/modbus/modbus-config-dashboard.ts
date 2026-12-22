@@ -6,12 +6,16 @@ import {
   mdiRefresh,
   mdiTransitConnectionVariant,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
+import { consume } from "../../../../../common/decorators/consume";
 import { caseInsensitiveStringCompare } from "../../../../../common/string/compare";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-button";
@@ -23,6 +27,14 @@ import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-base";
 import type { ConfigEntry } from "../../../../../data/config_entries";
 import { getConfigEntries } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../../../data/context";
 import { domainToName } from "../../../../../data/integration";
 import type {
   ModbusConnection,
@@ -37,7 +49,10 @@ import {
 import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type {
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../../../types";
 import { brandsUrl } from "../../../../../util/brands-url";
 
 const TRANSPORTS = ["tcp", "udp", "serial"] as const;
@@ -67,8 +82,6 @@ interface ConnectionListItem {
 
 @customElement("modbus-config-dashboard")
 export class ModbusConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -81,6 +94,38 @@ export class ModbusConfigDashboard extends LitElement {
 
   @state() private _error?: string;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HassConfig;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   protected async firstUpdated(): Promise<void> {
     await this._fetchConnections();
     await panelIsReady(this);
@@ -89,8 +134,8 @@ export class ModbusConfigDashboard extends LitElement {
   private async _fetchConnections(): Promise<void> {
     try {
       const [connections, entries] = await Promise.all([
-        listModbusConnections(this.hass),
-        getConfigEntries(this.hass),
+        listModbusConnections(this._api.callWS),
+        getConfigEntries(this._api),
       ]);
       this._connections = connections;
       this._entries = Object.fromEntries(
@@ -104,7 +149,7 @@ export class ModbusConfigDashboard extends LitElement {
 
   private _transportName(transport: string): string {
     return isKnownTransport(transport)
-      ? this.hass.localize(`ui.panel.config.modbus.transport.${transport}`)
+      ? this._i18n.localize(`ui.panel.config.modbus.transport.${transport}`)
       : transport;
   }
 
@@ -112,11 +157,11 @@ export class ModbusConfigDashboard extends LitElement {
   // device answers on the wire, which a network connection's handshake does.
   private _stateName(connected: boolean, serial: boolean): string {
     if (serial) {
-      return this.hass.localize(
+      return this._i18n.localize(
         `ui.panel.config.modbus.state_${connected ? "open" : "closed"}`
       );
     }
-    return this.hass.localize(
+    return this._i18n.localize(
       `ui.panel.config.modbus.state_${connected ? "connected" : "not_connected"}`
     );
   }
@@ -128,7 +173,7 @@ export class ModbusConfigDashboard extends LitElement {
     if (connection.source !== "yaml") {
       return transport;
     }
-    return `${transport} • ${this.hass.localize(
+    return `${transport} • ${this._i18n.localize(
       "ui.panel.config.modbus.configured_in_yaml"
     )}`;
   }
@@ -159,7 +204,7 @@ export class ModbusConfigDashboard extends LitElement {
     (
       connections: ModbusConnection[],
       entries: Record<string, ConfigEntry>,
-      _localize: HomeAssistant["localize"],
+      _localize: LocalizeFunc,
       language: string
     ): ConnectionListItem[] =>
       connections
@@ -172,7 +217,7 @@ export class ModbusConfigDashboard extends LitElement {
   private _renderUnits(holder: ConnectionHolder): TemplateResult {
     return html`
       <div slot="supporting-text">
-        ${this.hass.localize("ui.panel.config.modbus.units", {
+        ${this._i18n.localize("ui.panel.config.modbus.units", {
           count: holder.units.length,
           ids: holder.units.join(", "),
         })}
@@ -212,16 +257,16 @@ export class ModbusConfigDashboard extends LitElement {
             {
               domain,
               type: "icon",
-              darkOptimized: this.hass.themes?.darkMode,
+              darkOptimized: this._darkMode,
             },
-            this.hass.auth.data.hassUrl
+            this._connection.hassUrl()
           )}
           crossorigin="anonymous"
           referrerpolicy="no-referrer"
           alt=${domain}
         />
         <div slot="headline">
-          ${title || domainToName(this.hass.localize, domain)}
+          ${title || domainToName(this._i18n.localize, domain)}
         </div>
         ${this._renderUnits(holder)}
         <ha-icon-next slot="end"></ha-icon-next>
@@ -234,7 +279,7 @@ export class ModbusConfigDashboard extends LitElement {
       <ha-list-item-button class="holder" href="/config/serial">
         <ha-svg-icon slot="start" .path=${mdiCableData}></ha-svg-icon>
         <div slot="headline">
-          ${this.hass.localize("ui.panel.config.modbus.view_serial_port")}
+          ${this._i18n.localize("ui.panel.config.modbus.view_serial_port")}
         </div>
         <ha-icon-next slot="end"></ha-icon-next>
       </ha-list-item-button>
@@ -264,7 +309,7 @@ export class ModbusConfigDashboard extends LitElement {
       </ha-list-item-base>
       ${item.holders.map((holder) => this._renderHolder(holder, item.source))}
       ${
-        item.serialDevice && isComponentLoaded(this.hass.config, "usb")
+        item.serialDevice && isComponentLoaded(this._hassConfig, "usb")
           ? this._renderSerialPortLink()
           : nothing
       }
@@ -275,11 +320,11 @@ export class ModbusConfigDashboard extends LitElement {
     return html`
       <ha-card class="connections">
         <div class="card-header">
-          ${this.hass.localize("ui.panel.config.modbus.connections")}
+          ${this._i18n.localize("ui.panel.config.modbus.connections")}
         </div>
         <div class="card-content">
           <div class="description">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.modbus.connections_description"
             )}
           </div>
@@ -301,7 +346,7 @@ export class ModbusConfigDashboard extends LitElement {
               <ha-svg-icon .path=${mdiTransitConnectionVariant}></ha-svg-icon>
             </div>
             <div class="details">
-              ${this.hass.localize("ui.panel.config.modbus.status_summary", {
+              ${this._i18n.localize("ui.panel.config.modbus.status_summary", {
                 units: items.reduce(
                   (total, item) => total + modbusUnitCount(item.connection),
                   0
@@ -319,12 +364,12 @@ export class ModbusConfigDashboard extends LitElement {
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.modbus.title")}
+        .header=${this._i18n.localize("ui.panel.config.modbus.title")}
         back-path="/config/connectivity"
       >
         <ha-icon-button
           slot="toolbar-icon"
-          .label=${this.hass.localize("ui.common.refresh")}
+          .label=${this._i18n.localize("ui.common.refresh")}
           .path=${mdiRefresh}
           @click=${this._handleRefresh}
         ></ha-icon-button>
@@ -338,7 +383,7 @@ export class ModbusConfigDashboard extends LitElement {
       return html`
         <ha-alert
           alert-type="error"
-          .title=${this.hass.localize("ui.panel.config.modbus.loading_error")}
+          .title=${this._i18n.localize("ui.panel.config.modbus.loading_error")}
         >
           ${this._error}
         </ha-alert>
@@ -356,8 +401,8 @@ export class ModbusConfigDashboard extends LitElement {
     const items = this._sortedConnections(
       this._connections,
       this._entries,
-      this.hass.localize,
-      this.hass.locale.language
+      this._i18n.localize,
+      this._i18n.locale.language
     );
 
     if (!items.length) {
@@ -365,10 +410,10 @@ export class ModbusConfigDashboard extends LitElement {
         <ha-card>
           <div class="card-content">
             <div class="empty">
-              ${this.hass.localize("ui.panel.config.modbus.no_connections")}
+              ${this._i18n.localize("ui.panel.config.modbus.no_connections")}
               <br />
               <small>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.modbus.no_connections_description"
                 )}
               </small>

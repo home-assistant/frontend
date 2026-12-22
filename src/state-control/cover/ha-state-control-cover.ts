@@ -5,7 +5,6 @@ import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { mainWindow } from "../../common/dom/get_main_window";
 import { supportsFeature } from "../../common/entity/supports-feature";
@@ -34,7 +33,7 @@ import {
   isOpening,
 } from "../../data/cover";
 import { UNAVAILABLE } from "../../data/entity/entity";
-import type { HomeAssistantFormatters, HomeAssistantUI } from "../../types";
+import type { HomeAssistantFormatters } from "../../types";
 import { coverDrawingStyles } from "./cover-drawing-styles";
 import { coverShape } from "./shapes";
 import { PointerDragController } from "./pointer-drag-controller";
@@ -125,9 +124,10 @@ export class HaStateControlCover extends LitElement {
   private _reducedMotion = false;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ themes }) => themes.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes.darkMode,
   })
   private _darkMode?: boolean;
 

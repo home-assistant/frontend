@@ -3,12 +3,12 @@ import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import type { CloudStatus } from "../../../data/cloud";
-import { entitiesContext } from "../../../data/context";
+import { apiContext, entitiesContext } from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
 import { listExposedEntities } from "../../../data/expose";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 
 export const voiceAssistantTabs = [
   {
@@ -25,8 +25,6 @@ export const voiceAssistantTabs = [
 
 @customElement("ha-config-voice-assistants")
 class HaConfigVoiceAssistants extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public cloudStatus!: CloudStatus;
 
   @property({ type: Boolean }) public narrow = false;
@@ -36,6 +34,9 @@ class HaConfigVoiceAssistants extends HassRouterPage {
   @state()
   @consume({ context: entitiesContext, subscribe: true })
   _entities!: HomeAssistant["entities"];
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _exposedEntities?: Record<string, ExposeEntitySettings>;
 
@@ -80,7 +81,6 @@ class HaConfigVoiceAssistants extends HassRouterPage {
   };
 
   protected updatePageEl(pageEl) {
-    pageEl.hass = this.hass;
     pageEl.cloudStatus = this.cloudStatus;
     pageEl.narrow = this.narrow;
     pageEl.isWide = this.isWide;
@@ -96,7 +96,7 @@ class HaConfigVoiceAssistants extends HassRouterPage {
 
   private _fetchExposedEntities = async () => {
     this._exposedEntities = (
-      await listExposedEntities(this.hass)
+      await listExposedEntities(this._api.callWS)
     ).exposed_entities;
     if (this.lastChild) {
       (this.lastChild as any).exposedEntities = this._exposedEntities;

@@ -3,10 +3,12 @@ import {
   callService,
   ERR_CONNECTION_LOST,
   ERR_INVALID_AUTH,
+  entityStatesColl,
   subscribeConfig,
-  subscribeEntityStates,
   subscribeServices,
 } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
 import { promiseTimeout } from "../common/util/promise-timeout";
@@ -55,16 +57,37 @@ import {
 } from "../util/brands-url";
 import { getLocalLanguage } from "../util/common-translation";
 import { fetchWithAuth } from "../util/fetch-with-auth";
-import { getState } from "../util/ha-pref-storage";
+import { getState, storeState } from "../util/ha-pref-storage";
 import hassCallApi, { hassCallApiRaw } from "../util/hass-call-api";
 import { callWS, setDebugConnection } from "../util/websocket";
 import type { HassBaseEl } from "./hass-base-mixin";
+
+declare global {
+  interface HASSDomEvents {
+    "hass-debug-connection": { debugConnection: boolean };
+  }
+  interface HTMLElementEventMap {
+    "hass-debug-connection": HASSDomEvent<
+      HASSDomEvents["hass-debug-connection"]
+    >;
+  }
+}
 
 export const connectionMixin = <T extends Constructor<HassBaseEl>>(
   superClass: T
 ) =>
   class extends superClass {
     private __backendPingInterval?: ReturnType<typeof setInterval>;
+
+    protected firstUpdated(changedProps: PropertyValues<this>) {
+      super.firstUpdated(changedProps);
+      this.addEventListener("hass-debug-connection", (ev) => {
+        const debugConnection = ev.detail.debugConnection;
+        setDebugConnection(debugConnection);
+        this._updateHass({ debugConnection });
+        storeState(this.hass!);
+      });
+    }
 
     protected initializeHass(auth: Auth, conn: Connection) {
       const language = getLocalLanguage();
@@ -200,7 +223,6 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         },
         callApi: async (method, path, parameters, headers) =>
           hassCallApi(auth, method, path, parameters, headers),
-        // callApiRaw introduced in 2024.11
         callApiRaw: async (method, path, parameters, headers, signal) =>
           hassCallApiRaw(auth, method, path, parameters, headers, signal),
         fetchWithAuth: (
@@ -251,6 +273,15 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         ...this._pendingHass,
       };
 
+      // Built when read, so `hass` doesn't change on every state change.
+      // Consumers that need updates use statesContext.
+      const statesColl = entityStatesColl(conn, { batchUpdates: true });
+      Object.defineProperty(this.hass, "states", {
+        get: () => statesColl.state ?? null,
+        enumerable: true,
+        configurable: true,
+      });
+
       setDebugConnection(this.hass.debugConnection);
 
       this.hassConnected();
@@ -273,9 +304,6 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntityStates(conn, (states) => this._updateHass({ states }), {
-        batchUpdates: true,
-      });
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
       // `hass`.

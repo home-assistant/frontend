@@ -1,7 +1,9 @@
+import type { ContextType } from "@lit/context";
 import { mdiOpenInNew } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
+import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { fireEvent, type HASSDomEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -14,18 +16,27 @@ import {
   getAnalyticsDetails,
   setAnalyticsPreferences,
 } from "../data/analytics";
+import { apiContext, configContext } from "../data/context";
 import { onboardAnalyticsStep } from "../data/onboarding";
-import type { HomeAssistant } from "../types";
-import { documentationUrl } from "../util/documentation-url";
+import { documentationUrlForVersion } from "../util/documentation-url";
 import { onBoardingStyles } from "./styles";
 
 @customElement("onboarding-analytics")
 class OnboardingAnalytics extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _version?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _error?: string;
 
@@ -45,7 +56,10 @@ class OnboardingAnalytics extends LitElement {
       <p>${this._localize("ui.panel.page-onboarding.analytics.intro")}</p>
       <p>
         <a
-          href=${documentationUrl(this.hass, "/integrations/analytics/")}
+          href=${documentationUrlForVersion(
+            this._version ?? "",
+            "/integrations/analytics/"
+          )}
           target="_blank"
           rel="noreferrer"
         >
@@ -106,7 +120,7 @@ class OnboardingAnalytics extends LitElement {
       // setup, but only stores its data once the config entry is set up. On a
       // fresh install we can reach this step before that happened, so keep
       // retrying until it is ready instead of failing on save.
-      this._analyticsDetails = await getAnalyticsDetails(this.hass.callWS);
+      this._analyticsDetails = await getAnalyticsDetails(this._api.callWS);
       this._error = undefined;
     } catch (err: any) {
       if (err.code === "not_found") {
@@ -136,11 +150,11 @@ class OnboardingAnalytics extends LitElement {
     }
     try {
       await setAnalyticsPreferences(
-        this.hass.callWS,
+        this._api.callWS,
         this._analyticsDetails!.preferences
       );
 
-      await onboardAnalyticsStep(this.hass);
+      await onboardAnalyticsStep(this._api.callApi);
       fireEvent(this, "onboarding-step", {
         type: "analytics",
       });

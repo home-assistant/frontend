@@ -7,7 +7,6 @@ import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { navigate } from "../../../common/navigate";
 import { extractSearchParam } from "../../../common/url/search-params";
 import "../../../components/ha-card";
@@ -25,11 +24,7 @@ import {
 } from "../../../data/repairs";
 import "../../../layouts/hass-subpage";
 import "../../../layouts/hass-loading-screen";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantConnection,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistantInternationalization } from "../../../types";
 import "./ha-config-repairs";
 import { showIntegrationStartupDialog } from "./show-integration-startup-dialog";
 import { showSystemInformationDialog } from "./show-system-information-dialog";
@@ -44,18 +39,20 @@ class HaConfigRepairsDashboard extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: ({ config }) =>
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) =>
       isComponentLoaded(config, "system_health") ||
       isComponentLoaded(config, "hassio"),
   })
   private _hasSystemInformation = false;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 

@@ -1,3 +1,4 @@
+import { mdiImageOffOutline } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -7,18 +8,24 @@ import { live } from "lit/directives/live";
 import { styleMap } from "lit/directives/style-map";
 import { STATES_OFF } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
-import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
 } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import parseAspectRatio from "../../../common/util/parse-aspect-ratio";
 import "../../../components/camera/ha-camera-placeholder";
 import "../../../components/ha-camera-stream";
 import type { HaCameraStream } from "../../../components/ha-camera-stream";
-import "../../../components/ha-spinner";
+import "../../../components/ha-svg-icon";
+import "../../../components/animation/ha-fade-in";
+import "../../../components/skeleton/ha-skeleton";
+import { fadeInArrival } from "../../../components/skeleton/skeleton-arrival";
 import type { CameraEntity } from "../../../data/camera";
 import { fetchThumbnailUrlWithCache } from "../../../data/camera";
 import {
@@ -34,11 +41,7 @@ import {
   isStreamingMedia,
   resolveMediaSource,
 } from "../../../data/media_source";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConnection,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistantApi, HomeAssistantConnection } from "../../../types";
 
 const UPDATE_INTERVAL = 10000;
 const DEFAULT_FILTER = "grayscale(100%)";
@@ -92,9 +95,10 @@ export class HuiImage extends LitElement {
   private _connection?: HomeAssistantConnection;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -102,11 +106,17 @@ export class HuiImage extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api?: HomeAssistantApi;
 
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
   @state() private _imageVisible? = false;
 
   @state() private _loadState?: LoadState;
 
   @query("#image") private _img?: HTMLImageElement;
+
+  @query(".container") private _container?: HTMLDivElement;
 
   private _reconnectImg = false;
 
@@ -259,6 +269,7 @@ export class HuiImage extends LitElement {
     // Figure out image source to use
     let imageSrc: string | undefined;
     let cameraObj: CameraEntity | undefined;
+    let imageUnavailable = false;
     // Track if we are we using a fallback image, used for filter.
     let imageFallback = !this.stateImage;
 
@@ -281,8 +292,10 @@ export class HuiImage extends LitElement {
       imageSrc = this._resolvedDarkModeImageSrc;
     } else if (stateObj && computeDomain(stateObj.entity_id) === "image") {
       imageSrc = computeImageUrl(stateObj as ImageEntity);
+      imageUnavailable = imageSrc === undefined;
     } else {
       imageSrc = this._resolvedImageSrc;
+      imageUnavailable = !this.image;
     }
 
     if (imageSrc) {
@@ -305,8 +318,8 @@ export class HuiImage extends LitElement {
       filter = isOff && imageFallback ? DEFAULT_FILTER : "";
     }
 
-    // Snapshots load only once the card is on screen; skip the spinner until then.
-    const showSpinner = !this.cameraImage || this._imageVisible;
+    // Snapshots load only once the card is on screen; skip the skeleton until then.
+    const showSkeleton = !this.cameraImage || this._imageVisible;
 
     const cameraUnavailable = this._cameraUnavailable();
     const placeholderHeight = !useRatio
@@ -376,28 +389,38 @@ export class HuiImage extends LitElement {
             ? html`<ha-camera-placeholder
                 style=${styleMap({ height: placeholderHeight })}
               ></ha-camera-placeholder>`
-            : this._loadState === LoadState.Error
+            : imageUnavailable
               ? html`<div
-                  id="brokenImage"
+                  class="unavailable"
+                  role="img"
+                  aria-label=${this._localize("state.default.unavailable")}
                   style=${styleMap({ height: placeholderHeight })}
-                ></div>`
-              : this.cameraView !== "live" &&
-                  (imageSrc === undefined ||
-                    this._loadState === LoadState.Loading)
+                >
+                  <ha-svg-icon .path=${mdiImageOffOutline}></ha-svg-icon>
+                </div>`
+              : this._loadState === LoadState.Error
                 ? html`<div
-                    class="progress-container"
+                    id="brokenImage"
                     style=${styleMap({ height: placeholderHeight })}
-                  >
-                    ${
-                      showSpinner
-                        ? html`<ha-spinner
-                            class="render-spinner"
-                            size="small"
-                          ></ha-spinner>`
-                        : nothing
-                    }
-                  </div>`
-                : ""
+                  ></div>`
+                : this.cameraView !== "live" &&
+                    (imageSrc === undefined ||
+                      this._loadState === LoadState.Loading)
+                  ? html`<div
+                      class="loading"
+                      role="progressbar"
+                      aria-label=${this._localize("ui.common.loading")}
+                      style=${styleMap({ height: placeholderHeight })}
+                    >
+                      ${
+                        showSkeleton
+                          ? html`<ha-fade-in .duration=${300} easing="ease-in">
+                              <ha-skeleton></ha-skeleton>
+                            </ha-fade-in>`
+                          : nothing
+                      }
+                    </div>`
+                  : ""
         }
       </div>
     `;
@@ -455,6 +478,7 @@ export class HuiImage extends LitElement {
   private async _onImageLoad(
     ev: HASSDomTargetEvent<HTMLImageElement>
   ): Promise<void> {
+    const arriving = this._loadState === LoadState.Loading;
     this._loadState = LoadState.Loaded;
     const imgEl = ev.target;
     if (this._ratio && this._ratio.w > 0 && this._ratio.h > 0) {
@@ -462,6 +486,11 @@ export class HuiImage extends LitElement {
     }
     await this.updateComplete;
     this._lastImageHeight = imgEl.offsetHeight;
+
+    // The picture takes the skeleton's place, so it fades in
+    if (arriving && this._container) {
+      fadeInArrival(this._container);
+    }
   }
 
   private async _onVideoLoad(
@@ -550,10 +579,8 @@ export class HuiImage extends LitElement {
       width: 100%;
     }
 
-    .progress-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
+    ha-skeleton {
+      --ha-skeleton-border-radius: 0;
     }
 
     .ratio {
@@ -601,8 +628,17 @@ export class HuiImage extends LitElement {
       visibility: hidden;
     }
 
-    ha-camera-placeholder {
+    ha-camera-placeholder,
+    .unavailable {
       background-color: var(--ha-color-fill-neutral-normal-resting);
+    }
+
+    .unavailable {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--secondary-text-color);
+      --mdc-icon-size: 40px;
     }
 
     #brokenImage {

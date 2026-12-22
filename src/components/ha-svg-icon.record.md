@@ -67,7 +67,7 @@ A `LitElement` that draws an SVG path, usually an MDI icon.
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the opacity custom properties are spelt `--icon-primary-opactity` and `--icon-secondary-opactity`. They look like typos of "opacity".
+- `integration.1` The opacity custom properties are `--icon-primary-opacity` and `--icon-secondary-opacity`. The misspelled `--icon-primary-opactity` and `--icon-secondary-opactity` are deprecated, but still work as a fallback.
 
 ### Ruled out
 
@@ -90,5 +90,6 @@ A `LitElement` that draws an SVG path, usually an MDI icon.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                  | Reason                                                                                 | By          |
+| ---------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | Correct opacity names, misspelled ones kept as a fallback | Fixes the typo without breaking themes that use the misspelled names. Agreed on Slack. | bramkragten |

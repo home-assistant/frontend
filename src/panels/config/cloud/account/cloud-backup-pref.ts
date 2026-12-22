@@ -4,10 +4,13 @@ import {
   mdiHarddisk,
   mdiShieldLock,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
 import { relativeTime } from "../../../../common/datetime/relative_time";
+import { consume } from "../../../../common/decorators/consume";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-spinner";
@@ -22,16 +25,19 @@ import {
   fetchBackupInfo,
   getLastCloudBackup,
 } from "../../../../data/backup";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../../../types";
 import { bytesToString } from "../../../../util/bytes-to-string";
 import { cloudSubpageStyle } from "./cloud-subpage-style";
 
 @customElement("cloud-backup-pref")
 export class CloudBackupPref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _backupConfig?: BackupConfig;
@@ -40,13 +46,37 @@ export class CloudBackupPref extends LitElement {
 
   @state() private _loaded = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  private _interval?: number;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // The last and next backup are shown as relative times
+    this._interval = window.setInterval(() => this.requestUpdate(), 60000);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this._interval);
+    this._interval = undefined;
+  }
+
   protected render() {
     const isConfigured = cloudBackupEnabled(this._backupConfig);
 
     return html`
       <hass-subpage
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.cloud.account.backup.title"
         )}
         back-path="/config/cloud/account"
@@ -76,33 +106,33 @@ export class CloudBackupPref extends LitElement {
       <ha-card outlined>
         <div class="card-content">
           <h3 class="info-header">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.backup.card_title"
             )}
           </h3>
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.backup.cloud_info"
             )}
           </p>
           <ul>
             <li>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.backup.cloud_info_one_backup"
               )}
             </li>
             <li>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.backup.cloud_info_size_limit"
               )}
             </li>
             <li>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.backup.cloud_info_encrypted"
               )}
             </li>
             <li>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.cloud.account.backup.cloud_info_no_access"
               )}
             </li>
@@ -115,7 +145,7 @@ export class CloudBackupPref extends LitElement {
             target="_blank"
             rel="noreferrer"
           >
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.backup.link_learn_more"
             )}
           </ha-button>
@@ -131,7 +161,7 @@ export class CloudBackupPref extends LitElement {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.cloud.account.backup.status_card_title"
         )}
       >
@@ -142,18 +172,18 @@ export class CloudBackupPref extends LitElement {
               <span slot="headline">
                 ${
                   cloudBackup
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.cloud.account.backup.last_cloud_backup",
                         {
                           relative_time: relativeTime(
                             new Date(cloudBackup.date),
-                            this.hass.locale,
+                            this._i18n.locale,
                             new Date(),
                             true
                           ),
                         }
                       )
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.cloud.account.backup.no_cloud_backups"
                       )
                 }
@@ -179,10 +209,10 @@ export class CloudBackupPref extends LitElement {
                       <span slot="headline">
                         ${
                           cloudAgent.protected
-                            ? this.hass.localize(
+                            ? this._i18n.localize(
                                 "ui.panel.config.cloud.account.backup.backup_encrypted"
                               )
-                            : this.hass.localize(
+                            : this._i18n.localize(
                                 "ui.panel.config.cloud.account.backup.backup_not_encrypted"
                               )
                         }
@@ -196,18 +226,18 @@ export class CloudBackupPref extends LitElement {
               <span slot="headline">
                 ${
                   this._backupConfig?.next_automatic_backup
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.cloud.account.backup.next_backup",
                         {
                           relative_time: relativeTime(
                             new Date(this._backupConfig.next_automatic_backup),
-                            this.hass.locale,
+                            this._i18n.locale,
                             new Date(),
                             true
                           ),
                         }
                       )
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.cloud.account.backup.no_next_backup"
                       )
                 }
@@ -217,7 +247,7 @@ export class CloudBackupPref extends LitElement {
         </div>
         <div class="card-actions">
           <ha-button appearance="filled" href="/config/backup?historyBack=1">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.backup.configure"
             )}
           </ha-button>
@@ -230,27 +260,27 @@ export class CloudBackupPref extends LitElement {
     return html`
       <ha-card
         outlined
-        .header=${this.hass.localize(
+        .header=${this._i18n.localize(
           "ui.panel.config.cloud.account.backup.setup_card_title"
         )}
       >
         <div class="card-content">
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.cloud.account.backup.setup_info"
             )}
           </p>
         </div>
         <div class="card-actions">
           <ha-button appearance="filled" href="/config/backup?historyBack=1">
-            ${this.hass.localize("ui.panel.config.cloud.account.backup.set_up")}
+            ${this._i18n.localize("ui.panel.config.cloud.account.backup.set_up")}
           </ha-button>
         </div>
       </ha-card>
     `;
   }
 
-  protected willUpdate(changedProps) {
+  protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
     if (!this.hasUpdated) {
       this._fetchData();
@@ -258,7 +288,7 @@ export class CloudBackupPref extends LitElement {
   }
 
   private async _fetchData() {
-    if (!isComponentLoaded(this.hass.config, "backup")) {
+    if (!isComponentLoaded(this._hassConfig.config, "backup")) {
       // Backup integration isn't loaded, so there's nothing to fetch; fall back
       // to the setup card rather than spinning forever.
       this._loaded = true;
@@ -266,8 +296,8 @@ export class CloudBackupPref extends LitElement {
     }
     try {
       const [configResult, info] = await Promise.all([
-        fetchBackupConfig(this.hass.callWS),
-        fetchBackupInfo(this.hass),
+        fetchBackupConfig(this._api.callWS),
+        fetchBackupInfo(this._api.callWS),
       ]);
       this._backupConfig = configResult.config;
       this._backupInfo = info;

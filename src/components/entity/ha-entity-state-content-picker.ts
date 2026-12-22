@@ -11,7 +11,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { getEntityContext } from "../../common/entity/context/get_entity_context";
@@ -75,9 +74,10 @@ export class HaStateContentPicker extends LitElement {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, FormatEntityAttributeName>({
-    transformer: (formatters) => formatters?.formatEntityAttributeName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityAttributeName,
   })
   private _formatEntityAttributeName!: FormatEntityAttributeName;
 

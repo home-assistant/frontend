@@ -1,7 +1,11 @@
+import type { ContextType } from "@lit/context";
 import { mdiDelete, mdiLock, mdiPlus } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { stopKeydownEnterSpacePropagation } from "../../../../../common/dom/stop_propagation";
@@ -14,6 +18,7 @@ import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-base";
+import { apiContext } from "../../../../../data/context";
 import type {
   MatterLockInfo,
   MatterLockUser,
@@ -28,13 +33,15 @@ import {
   showConfirmationDialog,
 } from "../../../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { MatterLockManageDialogParams } from "./show-dialog-matter-lock-manage";
 import { showMatterLockUserEditDialog } from "./show-dialog-matter-lock-user-edit";
 
 @customElement("dialog-matter-lock-manage")
 class DialogMatterLockManage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entityId?: string;
 
@@ -50,7 +57,13 @@ class DialogMatterLockManage extends LitElement {
     this._entityId = params.entity_id;
     this._loading = true;
     this._open = true;
-    await this._fetchData();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_entityId") && this._entityId) {
+      this._fetchData();
+    }
   }
 
   private async _fetchData(): Promise<void> {
@@ -59,20 +72,21 @@ class DialogMatterLockManage extends LitElement {
     }
 
     try {
-      this._lockInfo = await getMatterLockInfo(this.hass, this._entityId);
+      this._lockInfo = await getMatterLockInfo(
+        this._api.callService,
+        this._entityId
+      );
 
       if (this._lockInfo.supports_user_management) {
         const usersResponse = await getMatterLockUsers(
-          this.hass,
+          this._api.callService,
           this._entityId
         );
         this._users = usersResponse.users;
       }
     } catch (err: unknown) {
       showAlertDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.config.matter.lock.errors.load_failed"
-        ),
+        title: this._localize("ui.panel.config.matter.lock.errors.load_failed"),
         text: (err as Error).message,
       });
     } finally {
@@ -88,7 +102,7 @@ class DialogMatterLockManage extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.matter.lock.dialog_title"
         )}
         @closed=${this._dialogClosed}
@@ -101,7 +115,7 @@ class DialogMatterLockManage extends LitElement {
             : this._lockInfo && !this._lockInfo.supports_user_management
               ? html`<div class="content">
                   <ha-alert alert-type="warning">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.matter.lock.errors.no_user_management"
                     )}
                   </ha-alert>
@@ -120,7 +134,7 @@ class DialogMatterLockManage extends LitElement {
       target="_blank"
       rel="noopener noreferrer"
     >
-      ${this.hass.localize("ui.panel.config.matter.lock.errors.learn_more")}
+      ${this._localize("ui.panel.config.matter.lock.errors.learn_more")}
     </a>`;
   }
 
@@ -141,14 +155,14 @@ class DialogMatterLockManage extends LitElement {
         ${
           hasNoManageableCredentials
             ? html`<ha-alert alert-type="warning">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.matter.lock.errors.no_credential_types_supported"
                   )}
                 </ha-alert>
                 ${this._renderDocsLink()}`
             : !this._supportsPinCredential
               ? html`<ha-alert alert-type="info">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.matter.lock.errors.pin_not_supported"
                     )}
                   </ha-alert>
@@ -158,9 +172,7 @@ class DialogMatterLockManage extends LitElement {
         ${
           occupiedUsers.length === 0
             ? html`<p class="empty">
-                ${this.hass.localize(
-                  "ui.panel.config.matter.lock.users.no_users"
-                )}
+                ${this._localize("ui.panel.config.matter.lock.users.no_users")}
               </p>`
             : html`
                 <ha-list-base>
@@ -179,19 +191,19 @@ class DialogMatterLockManage extends LitElement {
                           ${user.user_name || `User ${user.user_index}`}
                         </div>
                         <div slot="supporting-text">
-                          ${this.hass.localize(
+                          ${this._localize(
                             `ui.panel.config.matter.lock.users.user_type.${user.user_type}`
                           )}
                           ${
                             user.credentials.length > 0
-                              ? ` - ${user.credentials.length} ${this.hass.localize("ui.panel.config.matter.lock.users.credentials").toLowerCase()}`
+                              ? ` - ${user.credentials.length} ${this._localize("ui.panel.config.matter.lock.users.credentials").toLowerCase()}`
                               : ""
                           }
                         </div>
                         <ha-icon-button
                           slot="end"
                           .path=${mdiDelete}
-                          .label=${this.hass.localize("ui.common.delete")}
+                          .label=${this._localize("ui.common.delete")}
                           .user=${user}
                           @click=${this._handleDeleteUserClick}
                           @keydown=${stopKeydownEnterSpacePropagation}
@@ -207,7 +219,7 @@ class DialogMatterLockManage extends LitElement {
             ? html`<div class="actions">
                 <ha-button @click=${this._addUser}>
                   <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
-                  ${this.hass.localize("ui.panel.config.matter.lock.users.add")}
+                  ${this._localize("ui.panel.config.matter.lock.users.add")}
                 </ha-button>
               </div>`
             : nothing
@@ -256,13 +268,10 @@ class DialogMatterLockManage extends LitElement {
 
   private async _deleteUser(user: MatterLockUser): Promise<void> {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.matter.lock.users.delete"),
-      text: this.hass.localize(
-        "ui.panel.config.matter.lock.confirm_delete_user",
-        {
-          name: user.user_name || `User ${user.user_index}`,
-        }
-      ),
+      title: this._localize("ui.panel.config.matter.lock.users.delete"),
+      text: this._localize("ui.panel.config.matter.lock.confirm_delete_user", {
+        name: user.user_name || `User ${user.user_index}`,
+      }),
       destructive: true,
     });
 
@@ -272,7 +281,7 @@ class DialogMatterLockManage extends LitElement {
 
     try {
       await clearMatterLockUser(
-        this.hass,
+        this._api.callService,
         this._entityId!,
         user.user_index as number
       );

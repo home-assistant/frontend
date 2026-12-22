@@ -8,7 +8,6 @@ import { consume } from "../../../../common/decorators/consume";
 import { deepEqual } from "../../../../common/util/deep-equal";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -48,7 +47,6 @@ import {
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   ValueChangedEvent,
 } from "../../../../types";
@@ -100,19 +98,18 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -129,9 +126,10 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
   // Keeps the previous array while the result is unchanged, so other state
   // changes don't render
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, PowerIntegral[]>({
-    transformer: function (this: HaEnergyGridSourceEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaEnergyGridSourceEditor, states) {
       const pending =
         states && this._source && this._energy_units
           ? pendingPowerIntegrals(

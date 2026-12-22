@@ -9,6 +9,8 @@ import { computeDomain } from "../common/entity/compute_domain";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/compute_entity_name_display";
 import { computeStateDisplayFromEntityAttributes } from "../common/entity/compute_state_display";
 import { computeStateNameFromEntityAttributes } from "../common/entity/compute_state_name";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import { getEntityState } from "../common/entity/entity_state_lookup";
 import type { FormatEntityNameFunc } from "../common/translations/entity-state";
 import type { LocalizeFunc } from "../common/translations/localize";
 import type { HomeAssistant } from "../types";
@@ -99,14 +101,15 @@ export interface HistoryStreamMessage {
 }
 
 export const entityIdHistoryNeedsAttributes = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entityId: string
 ) =>
-  !states[entityId] || NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
+  !getEntityState(states, entityId) ||
+  NEED_ATTRIBUTE_DOMAINS.includes(computeDomain(entityId));
 
 export const fetchDateWS = (
   callWS: HomeAssistant["callWS"],
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   startTime: Date,
   endTime: Date,
   entityIds: string[],
@@ -271,7 +274,7 @@ export class HistoryStream {
 
 export const subscribeHistoryStatesTimeWindow = (
   connection: HomeAssistant["connection"],
-  getStates: () => HomeAssistant["states"],
+  getStates: () => EntityStatesLookup,
   callbackFunction: (data: HistoryStates) => void,
   hoursToShow: number,
   entityIds: string[],
@@ -757,6 +760,53 @@ export const isTimelineEntity = (
 ): boolean =>
   !isNumericEntity(domain, currentState, undefined) &&
   !LINE_CHART_DOMAINS.includes(domain);
+
+export interface ExpectedHistoryCharts {
+  lines: number;
+  timelineRows: number;
+}
+
+/* How many line charts and timeline rows `computeHistory` will draw these
+   entities' history in, guessed from their current states, so their space
+   can be held while it loads */
+export const expectedHistoryCharts = (
+  entityIds: string[],
+  states: HassEntityStates,
+  temperatureUnit: string,
+  splitDeviceClasses = false
+): ExpectedHistoryCharts => {
+  const lineGroups = new Set<string | undefined>();
+
+  let timelineRows = 0;
+
+  // computeHistory draws each entity once, however often it's listed
+  new Set(entityIds).forEach((entityId) => {
+    const domain = computeDomain(entityId);
+
+    const stateObj: HassEntityState | undefined = states[entityId];
+
+    if (isTimelineEntity(domain, stateObj)) {
+      timelineRows++;
+
+      return;
+    }
+
+    const unit = isNumericEntity(domain, stateObj, undefined)
+      ? stateObj?.attributes.unit_of_measurement || BLANK_UNIT
+      : ({
+          climate: temperatureUnit,
+          humidifier: "%",
+          water_heater: temperatureUnit,
+        }[domain] ?? domain);
+
+    const deviceClass =
+      SPECIAL_DOMAIN_CLASSES[domain] || stateObj?.attributes.device_class;
+
+    lineGroups.add(computeGroupKey(unit, deviceClass, splitDeviceClasses));
+  });
+
+  return { lines: lineGroups.size, timelineRows };
+};
 
 export const mergeHistoryResults = (
   historyResult: HistoryResult,

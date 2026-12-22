@@ -5,10 +5,16 @@ import {
   mdiPencil,
   mdiPlus,
 } from "@mdi/js";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -327,7 +333,24 @@ declare global {
 
 @customElement("hui-card-features-editor")
 export class HuiCardFeaturesEditor extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const prev = this._hass;
+    this._hass = hass;
+    const areaId = this.context?.area_id;
+    if (
+      (!prev && hass) ||
+      (areaId && prev?.areas?.[areaId] !== hass?.areas?.[areaId])
+    ) {
+      this.requestUpdate();
+    }
+  }
 
   @property({ attribute: false }) public context?: LovelaceCardFeatureContext;
 
@@ -339,6 +362,13 @@ export class HuiCardFeaturesEditor extends LitElement {
 
   @property()
   public label?: string;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  // Rerenders on entity changes, as the supported feature types depend on it
+  @state()
+  @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
+  protected _stateObj?: HassEntityState;
 
   private _featuresKeys = new WeakMap<LovelaceCardFeatureConfig, string>();
 
@@ -373,9 +403,8 @@ export class HuiCardFeaturesEditor extends LitElement {
       return customFeatureEntry?.name || type;
     }
     return (
-      this.hass!.localize(
-        `ui.panel.lovelace.editor.features.types.${type}.label`
-      ) || type
+      this._localize(`ui.panel.lovelace.editor.features.types.${type}.label`) ||
+      type
     );
   }
 
@@ -404,7 +433,7 @@ export class HuiCardFeaturesEditor extends LitElement {
         supportedFeaturesType.length === 0 && this.features.length === 0
           ? html`
               <ha-alert type="info">
-                ${this.hass!.localize(
+                ${this._localize(
                   "ui.panel.lovelace.editor.features.no_compatible_available"
                 )}
               </ha-alert>
@@ -434,7 +463,7 @@ export class HuiCardFeaturesEditor extends LitElement {
                         this.context && !supported
                           ? html`
                               <span class="secondary">
-                                ${this.hass!.localize(
+                                ${this._localize(
                                   "ui.panel.lovelace.editor.features.not_compatible"
                                 )}
                               </span>
@@ -447,7 +476,7 @@ export class HuiCardFeaturesEditor extends LitElement {
                     editable
                       ? html`
                           <ha-icon-button
-                            .label=${this.hass!.localize(
+                            .label=${this._localize(
                               `ui.panel.lovelace.editor.features.edit`
                             )}
                             .path=${mdiPencil}
@@ -460,7 +489,7 @@ export class HuiCardFeaturesEditor extends LitElement {
                       : nothing
                   }
                   <ha-icon-button
-                    .label=${this.hass!.localize(
+                    .label=${this._localize(
                       `ui.panel.lovelace.editor.features.remove`
                     )}
                     .path=${mdiDelete}
@@ -480,7 +509,7 @@ export class HuiCardFeaturesEditor extends LitElement {
               <ha-dropdown @wa-select=${this._addFeature}>
                 <ha-button slot="trigger" appearance="filled" size="s">
                   <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-                  ${this.hass!.localize(`ui.panel.lovelace.editor.features.add`)}
+                  ${this._localize(`ui.panel.lovelace.editor.features.add`)}
                 </ha-button>
                 ${types.map(
                   (type) => html`

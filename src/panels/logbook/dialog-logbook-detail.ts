@@ -1,10 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiPuzzle } from "@mdi/js";
-import type {
-  HassConfig,
-  HassEntityState,
-  HassEntityStates,
-} from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -12,7 +8,6 @@ import memoizeOne from "memoize-one";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { computeRTL } from "../../common/util/compute_rtl";
 import "../../components/ha-adaptive-dialog";
@@ -30,17 +25,17 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../data/context";
 import { fetchDateWS } from "../../data/history";
 import type { LogbookEntry } from "../../data/logbook";
 import type { HassDialog } from "../../dialogs/make-dialog-manager";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type { HomeAssistantConfig, HomeAssistantUI } from "../../types";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
 import "./ha-logbook-chain";
 import type { LogbookChain, LogbookFetcher } from "./logbook-chain-resolver";
 import { resolveLogbookChain } from "./logbook-chain-resolver";
@@ -62,18 +57,19 @@ class DialogLogbookDetail
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: ContextType<typeof formattersContext>;
 
-  @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Not reactive: the dialog describes a past event.
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -84,9 +80,10 @@ class DialogLogbookDetail
   private _api!: ContextType<typeof apiContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -154,7 +151,7 @@ class DialogLogbookDetail
     const resolve = (fetchEvents?: LogbookFetcher) =>
       resolveLogbookChain(
         this._api.callWS,
-        this._states,
+        this._hub.states,
         this._registries,
         this._i18n.localize,
         entry,
@@ -189,7 +186,7 @@ class DialogLogbookDetail
     try {
       const states = await fetchDateWS(
         this._api.callWS,
-        this._states,
+        this._hub.states,
         start,
         end,
         [entry.entity_id]
@@ -208,7 +205,7 @@ class DialogLogbookDetail
 
     const { entry } = this._params;
     const item = computeLogbookItem(
-      this._states,
+      this._hub.states,
       this._registries,
       this._i18n.localize,
       this._formatters,
@@ -239,7 +236,7 @@ class DialogLogbookDetail
 
   private _renderFacts(item: LogbookItem, entry: LogbookEntry) {
     const stateObj = entry.entity_id
-      ? this._states[entry.entity_id]
+      ? this._hub.get(entry.entity_id)
       : undefined;
     const transition = this._transitionValues(item, entry, stateObj);
     const when = this._entryDate(item.when);
@@ -297,7 +294,7 @@ class DialogLogbookDetail
       ${this._renderSubjectIcon(item, entry)}
     </span>`;
 
-    if (!entry.entity_id || !(entry.entity_id in this._states)) {
+    if (!entry.entity_id || !this._hub.states.has(entry.entity_id)) {
       return html`
         <ha-list-item-base
           .headline=${item.name}

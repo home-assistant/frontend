@@ -72,6 +72,7 @@ Built on `LitElement`. Picks several entities with a stack of `ha-entity-picker`
 - `accessibility.1` Reordering only works by dragging the handle. There is no keyboard way to reorder.
 - `accessibility.2` Mismatch: the label is a `label` element that isn't linked to any field.
 - `accessibility.3` Mismatch: the drag handle is an icon with no accessible name.
+- `accessibility.4` After an entity is added, focus moves to its new field if focus is still in the add picker or has fallen to the page. Focus already moved elsewhere is left alone.
 
 **Integration**
 
@@ -97,7 +98,7 @@ A `LitElement` that renders `ha-entity-picker` fields inside `ha-sortable`. No c
 
 ## 5. Decision log
 
-| Date       | Decision                          | Reason                                                                                                                                                                           | By             |
-| ---------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `content.1` rewritten                                                                                                                               | matthiasdebaat |
-| 2026-12-08 | Drag handle kept as is for now    | Hiding it could break current flows. The real fix is a way to reorder without dragging, designed in [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131). | matthiasdebaat |
+| Date       | Decision                          | Reason                                                                                                                                                                                                                                                              | By             |
+| ---------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `content.1` rewritten                                                                                                                                                                                                                  | matthiasdebaat |
+| 2026-12-08 | Drag handle kept as is for now    | Hiding it could break current flows. The real fix is a way to reorder without dragging, designed in [ux-design#131](https://github.com/OpenHomeFoundation/ux-design/issues/131). [More](../ha-sortable.record.md#drag-handles-in-sortable-lists-kept-as-is-for-now) | matthiasdebaat |

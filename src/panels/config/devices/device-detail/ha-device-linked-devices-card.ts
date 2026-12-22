@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
 import { caseInsensitiveStringCompare } from "../../../../common/string/compare";
 import "../../../../components/ha-card";
@@ -23,7 +22,6 @@ import {
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
 import { fetchLinkedDevices } from "../../../../data/device/device_registry";
 import { domainToName } from "../../../../data/integration";
-import type { HomeAssistantConfig, HomeAssistantUI } from "../../../../types";
 import { brandsUrl } from "../../../../util/brands-url";
 
 @customElement("ha-device-linked-devices-card")
@@ -37,16 +35,18 @@ export class HaDeviceLinkedDevicesCard extends LitElement {
   private _devices!: ContextType<typeof devicesContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 

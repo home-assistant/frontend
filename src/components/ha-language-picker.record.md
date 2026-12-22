@@ -66,7 +66,7 @@ Built on `LitElement`. Wraps `ha-generic-picker` with a list of languages.
 **Content** `[review]`
 
 - `content.1` With native names, each language shows its own name, and the name in the user's language as the second line when it differs.
-- `content.2` Mismatch: the label, empty text and no-match text fall back to hard-coded English when localisation isn't available.
+- `content.2` The label, empty text and no-match text fall back to hard-coded English when localisation isn't available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -96,6 +96,7 @@ A `LitElement` that renders `ha-generic-picker`. Also exports `getLanguageOption
 
 ## 5. Decision log
 
-| Date          | Decision                                      | Reason                                                                                                 | By           |
-| ------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
-| before record | Native names fall back to `Intl.DisplayNames` | This gives the wrong language when `Intl.DisplayNames` is polyfilled, it then uses the user's language | code comment |
+| Date          | Decision                                                   | Reason                                                                                                                                                                                                                          | By           |
+| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | Native names fall back to `Intl.DisplayNames`              | This gives the wrong language when `Intl.DisplayNames` is polyfilled, it then uses the user's language                                                                                                                          | code comment |
+| 2026-12-16    | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |

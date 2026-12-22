@@ -91,34 +91,18 @@ export const fetchHassioHassOsInfo = async (
     method: "get",
   });
 
-export const rebootHost = async (hass: HomeAssistant) =>
-  hass.callWS({
+export const rebootHost = async (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/reboot",
     method: "post",
     timeout: null,
   });
 
-export const shutdownHost = async (hass: HomeAssistant) =>
-  hass.callWS({
+export const shutdownHost = async (callWS: HomeAssistant["callWS"]) =>
+  callWS({
     type: "supervisor/api",
     endpoint: "/host/shutdown",
-    method: "post",
-    timeout: null,
-  });
-
-export const updateOS = async (hass: HomeAssistant) =>
-  hass.callWS({
-    type: "supervisor/api",
-    endpoint: "/os/update",
-    method: "post",
-    timeout: null,
-  });
-
-export const configSyncOS = async (hass: HomeAssistant) =>
-  hass.callWS({
-    type: "supervisor/api",
-    endpoint: "/os/config/sync",
     method: "post",
     timeout: null,
   });

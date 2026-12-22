@@ -16,6 +16,7 @@ import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { resolveTimeZone } from "../../../../common/datetime/resolve-time-zone";
 import { consume } from "../../../../common/decorators/consume";
 import { ensureArray } from "../../../../common/array/ensure-array";
 import {
@@ -25,7 +26,6 @@ import {
 import type { ConditionEvaluation } from "../../../../common/controllers/condition-evaluator-controller";
 import { ConditionEvaluatorController } from "../../../../common/controllers/condition-evaluator-controller";
 import { storage } from "../../../../common/decorators/storage";
-import { transform } from "../../../../common/decorators/transform";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
@@ -54,7 +54,6 @@ import "../../../config/automation/condition/types/ha-automation-condition-templ
 import "../../../config/automation/condition/types/ha-automation-condition-zone";
 import { haStyle } from "../../../../resources/styles";
 import type {
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../../types";
@@ -271,9 +270,10 @@ export class HaCardConditionEditor extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: (value) => value?.config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
   })
   private _hassConfig!: HassConfig;
 
@@ -556,7 +556,14 @@ export class HaCardConditionEditor extends LitElement {
                       this._hassConfig,
                       this._states,
                       this._entities,
-                      this._formatters
+                      this._formatters,
+                      // Use the display time zone so the times show unconverted
+                      {
+                        timeConditionTimeZone: resolveTimeZone(
+                          this._i18n.locale.time_zone,
+                          this._hassConfig.time_zone
+                        ),
+                      }
                     )
                   )
                 : this._i18n.localize(

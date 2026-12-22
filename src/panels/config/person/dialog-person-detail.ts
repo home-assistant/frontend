@@ -5,7 +5,6 @@ import type { HassEntityStates } from "home-assistant-js-websocket";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/ha-entities-picker";
@@ -83,9 +82,10 @@ class DialogPersonDetail
   private _hassConfig!: HomeAssistantConfig;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, boolean>({
-    transformer: function (this: DialogPersonDetail, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogPersonDetail, states) {
       if (!this._open) {
         return this._deviceTrackersAvailable;
       }
@@ -520,6 +520,7 @@ class DialogPersonDetail
             label: this._localize(
               "ui.panel.config.person.detail.create_new_user"
             ),
+            next: true,
             action: addUserDialog,
           },
           ...eligibleUsers.map((user) => ({

@@ -53,8 +53,7 @@ const getHasDomainCheck = (domain: string) => {
     Object.values(entries).some((entry) => entry.entity_id.startsWith(prefix))
   );
 
-  return (hass: Pick<HomeAssistant, "entities">) =>
-    checkRegistry(hass.entities);
+  return (entities: HomeAssistant["entities"]) => checkRegistry(entities);
 };
 
 export const configSections: Record<string, PageNavigation[]> = {

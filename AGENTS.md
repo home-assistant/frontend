@@ -20,7 +20,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - The frontend uses custom elements built with Lit and TypeScript strict mode.
 - Components communicate with the backend through the Home Assistant WebSocket API.
 - Use `ha-` for Home Assistant components, `hui-` for Lovelace UI components, and `dialog-` for dialogs.
-- Prefer `ha-*` components and current Web Awesome wrappers. Avoid adding new legacy `mwc-*` usage.
+- Prefer `ha-*` components and current Web Awesome wrappers.
 - Leaf components should consume narrow Lit contexts instead of taking the broad `hass` object unless they are containers that own and provide `hass`.
 
 ## Development Standards

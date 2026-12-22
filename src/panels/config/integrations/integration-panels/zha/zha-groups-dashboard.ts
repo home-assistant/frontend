@@ -1,9 +1,12 @@
 import { mdiFolderMultipleOutline, mdiPlus } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { DataTableSettingsController } from "../../../../../common/controllers/data-table-settings-controller";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { navigate } from "../../../../../common/navigate";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
@@ -13,12 +16,13 @@ import type {
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-icon-button";
+import { apiContext } from "../../../../../data/context";
 import type { ZHAGroup } from "../../../../../data/zha";
 import { fetchGroups } from "../../../../../data/zha";
 import type { PageNavigation } from "../../../../../layouts/hass-tabs-subpage";
 import "../../../../../layouts/hass-tabs-subpage-data-table";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { formatAsPaddedHex, sortZHAGroups } from "./functions";
 
 const groupsTab: PageNavigation[] = [
@@ -36,8 +40,6 @@ export interface GroupRowData extends ZHAGroup {
 
 @customElement("zha-groups-dashboard")
 export class ZHAGroupsDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -50,22 +52,25 @@ export class ZHAGroupsDashboard extends LitElement {
 
   @state() private _loadFailed = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
   private _firstUpdatedCalled = false;
 
   private _tableSettings = new DataTableSettingsController(this, {});
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (this.hass && this._firstUpdatedCalled) {
+    if (this._firstUpdatedCalled) {
       this._fetchGroups();
     }
   }
 
   protected firstUpdated(changedProperties: PropertyValues<this>): void {
     super.firstUpdated(changedProperties);
-    if (this.hass) {
-      this._fetchGroups();
-    }
+    this._fetchGroups();
     this._firstUpdatedCalled = true;
   }
 
@@ -119,12 +124,12 @@ export class ZHAGroupsDashboard extends LitElement {
         back-path="/config/zha/dashboard"
         .narrow=${this.narrow}
         .route=${this.route}
-        .columns=${this._columns(this.hass.localize)}
+        .columns=${this._columns(this._localize)}
         .loading=${this._loading}
         .data=${this._formattedGroups(this._groups)}
         .loadError=${
           this._loadFailed
-            ? this.hass.localize("ui.panel.config.zha.groups.load_failed")
+            ? this._localize("ui.panel.config.zha.groups.load_failed")
             : undefined
         }
         @retry-load=${this._retryFetchGroups}
@@ -137,7 +142,7 @@ export class ZHAGroupsDashboard extends LitElement {
       >
         <ha-button href="/config/zha/group-add" slot="fab" size="l">
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass!.localize("ui.panel.config.zha.groups.add_group")}
+          ${this._localize("ui.panel.config.zha.groups.add_group")}
         </ha-button>
       </hass-tabs-subpage-data-table>
     `;
@@ -145,7 +150,7 @@ export class ZHAGroupsDashboard extends LitElement {
 
   private async _fetchGroups() {
     try {
-      this._groups = (await fetchGroups(this.hass!)).sort(sortZHAGroups);
+      this._groups = (await fetchGroups(this._api.callWS)).sort(sortZHAGroups);
       this._loadFailed = false;
     } catch {
       this._loadFailed = true;

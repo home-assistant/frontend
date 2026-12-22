@@ -1,3 +1,4 @@
+import "@home-assistant/webawesome/dist/components/divider/divider";
 import {
   mdiContentCopy,
   mdiRestore,
@@ -6,18 +7,26 @@ import {
   mdiViewSplitVertical,
 } from "@mdi/js";
 import memoizeOne from "memoize-one";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HASSDomTargetEvent } from "../../../../common/dom/fire_event";
-import { stopPropagation } from "../../../../common/dom/stop_propagation";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type {
+  HASSDomEvent,
+  HASSDomTargetEvent,
+} from "../../../../common/dom/fire_event";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import { copyToClipboard } from "../../../../common/util/copy-clipboard";
 import { debounce } from "../../../../common/util/debounce";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-card";
 import "../../../../components/ha-code-editor";
+import "../../../../components/ha-dropdown-item";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-icon-button";
 import type { HaIconButtonToolbarItem } from "../../../../components/ha-icon-button-toolbar";
@@ -30,11 +39,11 @@ import type {
   RenderTemplateResult,
   TemplateListeners,
 } from "../../../../data/ws-templates";
+import { configContext, connectionContext } from "../../../../data/context";
 import { subscribeRenderTemplate } from "../../../../data/ws-templates";
 import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle, haStyleScrollbar } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showToast } from "../../../../util/toast";
 
 const DEMO_TEMPLATE = `{## Imitate available variables: ##}
@@ -59,7 +68,7 @@ For loop example getting entity values in the weather domain:
 {%- endfor %}.`;
 
 // key resolves the label/description translation keys; path is passed through
-// documentationUrl().
+// documentationUrlForVersion().
 const TEMPLATE_DOCS_LINKS: { key: string; path: string }[] = [
   { key: "docs_introduction", path: "/docs/templating/introduction/" },
   { key: "docs_states", path: "/docs/templating/states/" },
@@ -76,9 +85,26 @@ type SplitOrientation = "horizontal" | "vertical";
 
 @customElement("tools-template")
 class HaPanelDevTemplate extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
+
+  @state()
+  @consumeLocalize()
+  private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection!: Connection;
 
   @state() private _error?: string;
 
@@ -153,24 +179,24 @@ class HaPanelDevTemplate extends LitElement {
     return html`
       <div class="about">
         <ha-expansion-panel
-          .header=${this.hass.localize(
+          .header=${this._localize(
             "ui.panel.config.tools.tabs.templates.about"
           )}
           outlined
         >
           <div class="description">
             <p>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.tools.tabs.templates.description"
               )}
             </p>
             <p>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.tools.tabs.templates.engine_info"
               )}
             </p>
             <h3>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.tools.tabs.templates.learn_more"
               )}
             </h3>
@@ -179,15 +205,15 @@ class HaPanelDevTemplate extends LitElement {
                 (link) => html`
                   <li>
                     <a
-                      href=${documentationUrl(this.hass, link.path)}
+                      href=${documentationUrlForVersion(this._haVersion ?? "", link.path)}
                       target="_blank"
                       rel="noreferrer"
-                      >${this.hass.localize(
+                      >${this._localize(
                         `ui.panel.config.tools.tabs.templates.${link.key}` as LocalizeKeys
                       )}</a
                     >
                     <span class="link-description"
-                      >${this.hass.localize(
+                      >${this._localize(
                         `ui.panel.config.tools.tabs.templates.${link.key}_description` as LocalizeKeys
                       )}</span
                     >
@@ -202,19 +228,43 @@ class HaPanelDevTemplate extends LitElement {
       <ha-split-panel
         class="panes ${orientation === "vertical" ? "vertical" : ""}"
         .position=${this._splitPosition}
+        .defaultPosition=${DEFAULT_SPLIT_POSITION}
         .orientation=${orientation}
         snap="50%"
         @wa-reposition=${this._splitRepositioned}
+        @resize-action=${this._handleSplitResizeAction}
       >
         <div slot="start" class="pane">${editorCard}</div>
         <div slot="end" class="pane">${resultCard}</div>
-        ${this.narrow ? nothing : this._renderOrientationToggle()}
+        ${
+          this.narrow
+            ? nothing
+            : html`
+                ${this._renderOrientationToggle()}
+                <ha-dropdown-item slot="menu-top" value="toggle-orientation">
+                  <ha-svg-icon
+                    slot="icon"
+                    .path=${
+                      this._splitOrientation === "vertical"
+                        ? mdiViewSplitVertical
+                        : mdiViewSplitHorizontal
+                    }
+                  ></ha-svg-icon>
+                  ${this._localize(
+                    this._splitOrientation === "vertical"
+                      ? "ui.panel.config.tools.tabs.templates.side_by_side_view"
+                      : "ui.panel.config.tools.tabs.templates.stacked_view"
+                  )}
+                </ha-dropdown-item>
+                <wa-divider slot="menu-top"></wa-divider>
+              `
+        }
       </ha-split-panel>
     `;
   }
 
   private _renderOrientationToggle() {
-    const label = this.hass.localize(
+    const label = this._localize(
       this._splitOrientation === "vertical"
         ? "ui.panel.config.tools.tabs.templates.layout_side_by_side"
         : "ui.panel.config.tools.tabs.templates.layout_stacked"
@@ -226,8 +276,6 @@ class HaPanelDevTemplate extends LitElement {
         class="divider-toggle"
         .title=${label}
         aria-label=${label}
-        @mousedown=${stopPropagation}
-        @touchstart=${stopPropagation}
         @click=${this._toggleOrientation}
       >
         <ha-svg-icon
@@ -244,9 +292,7 @@ class HaPanelDevTemplate extends LitElement {
   // Reset/clear live in the editor toolbar next to the built-in undo/redo,
   // copy, search and fullscreen buttons; the trailing divider separates them.
   private _editorToolbarItems = memoizeOne(
-    (
-      localize: HomeAssistant["localize"]
-    ): (HaIconButtonToolbarItem | string)[] => [
+    (localize: LocalizeFunc): (HaIconButtonToolbarItem | string)[] => [
       {
         id: "restore-demo",
         label: localize("ui.panel.config.tools.tabs.templates.reset"),
@@ -267,16 +313,14 @@ class HaPanelDevTemplate extends LitElement {
     return html`
       <ha-card
         class="edit-pane"
-        header=${this.hass.localize(
-          "ui.panel.config.tools.tabs.templates.editor"
-        )}
+        header=${this._localize("ui.panel.config.tools.tabs.templates.editor")}
       >
         <div class="card-content">
           <ha-code-editor
             mode="jinja2"
             .value=${this._template}
             .error=${this._error}
-            .toolbarItems=${this._editorToolbarItems(this.hass.localize)}
+            .toolbarItems=${this._editorToolbarItems(this._localize)}
             autofocus
             autocomplete-entities
             autocomplete-icons
@@ -289,11 +333,11 @@ class HaPanelDevTemplate extends LitElement {
             ? nothing
             : html`
                 <ha-tip>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.tools.tabs.templates.keyboard_tip",
                     {
                       autocomplete: html`<kbd
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.dialogs.shortcuts.keys.ctrl"
                           )}</kbd
                         >+<kbd>Space</kbd>`,
@@ -313,9 +357,7 @@ class HaPanelDevTemplate extends LitElement {
     return html`
       <ha-card
         class="render-pane"
-        header=${this.hass.localize(
-          "ui.panel.config.tools.tabs.templates.result"
-        )}
+        header=${this._localize("ui.panel.config.tools.tabs.templates.result")}
       >
         <div class="card-content ha-scrollbar">
           ${
@@ -337,7 +379,7 @@ class HaPanelDevTemplate extends LitElement {
           ${
             showEmptyState
               ? html`<div class="empty">
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.tools.tabs.templates.result_placeholder"
                   )}
                 </div>`
@@ -346,14 +388,14 @@ class HaPanelDevTemplate extends LitElement {
                     <div class="result-output">
                       <div class="result-header">
                         <span class="result-type">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.tools.tabs.templates.result_type"
                           )}:
                           ${resultType}
                         </span>
                         <ha-icon-button
                           .path=${mdiContentCopy}
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             "ui.panel.config.tools.tabs.templates.copy_result"
                           )}
                           @click=${this._copyResult}
@@ -392,30 +434,28 @@ class HaPanelDevTemplate extends LitElement {
         ${
           listeners.time
             ? html`<p>
-                ${this.hass.localize(
-                  "ui.panel.config.tools.tabs.templates.time"
-                )}
+                ${this._localize("ui.panel.config.tools.tabs.templates.time")}
               </p>`
             : nothing
         }
         ${
           listeners.all
             ? html`<ha-alert alert-type="warning">
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.tools.tabs.templates.all_listeners"
                 )}
               </ha-alert>`
             : watched.length
               ? html`
                   <p>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.tools.tabs.templates.listeners"
                     )}
                   </p>
                   <dl class="listener-list">
                     ${watched.map(
                       (group) => html`
-                        <dt>${this.hass.localize(group.key)}</dt>
+                        <dt>${this._localize(group.key)}</dt>
                         <dd>
                           ${group.values.map(
                             (value) => html`<code>${value}</code>`
@@ -428,7 +468,7 @@ class HaPanelDevTemplate extends LitElement {
               : listeners.time
                 ? nothing
                 : html`<ha-alert alert-type="info">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.tools.tabs.templates.no_listeners"
                     )}
                   </ha-alert>`
@@ -448,13 +488,21 @@ class HaPanelDevTemplate extends LitElement {
   private async _copyResult() {
     await copyToClipboard(this._resultText());
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 
   private _splitRepositioned(ev: HASSDomTargetEvent<HaSplitPanel>) {
     this._splitPosition = (ev.target as HaSplitPanel).position;
     this._storeSplitPosition();
+  }
+
+  private _handleSplitResizeAction(
+    ev: HASSDomEvent<HASSDomEvents["resize-action"]>
+  ) {
+    if (ev.detail.action === "toggle-orientation") {
+      this._toggleOrientation();
+    }
   }
 
   private _toggleOrientation() {
@@ -793,7 +841,7 @@ class HaPanelDevTemplate extends LitElement {
     this._templateResult = undefined;
     try {
       this._unsubRenderTemplate = subscribeRenderTemplate(
-        this.hass.connection,
+        this._connection,
         (result) => {
           // Ignore results from a render that has since been superseded.
           if (requestId !== this._subscribeRequestId) {
@@ -858,7 +906,7 @@ class HaPanelDevTemplate extends LitElement {
   private async _restoreDemo() {
     if (
       !(await showConfirmationDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.tools.tabs.templates.confirm_reset"
         ),
         warning: true,
@@ -874,7 +922,7 @@ class HaPanelDevTemplate extends LitElement {
   private async _clear() {
     if (
       !(await showConfirmationDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.config.tools.tabs.templates.confirm_clear"
         ),
         warning: true,

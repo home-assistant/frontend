@@ -12,10 +12,7 @@ import interactionPlugin from "fullcalendar/interaction";
 import listPlugin from "fullcalendar/list";
 import { Fragment, h } from "fullcalendar/preact";
 import type { ContextType } from "@lit/context";
-import type {
-  HassEntityState,
-  HassEntityStates,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import {
   mdiPlus,
   mdiViewAgenda,
@@ -30,7 +27,6 @@ import { classMap } from "lit/directives/class-map";
 import memoize from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { firstWeekdayIndex } from "../../common/datetime/first_weekday";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { useAmPm } from "../../common/datetime/use_am_pm";
@@ -61,7 +57,6 @@ import { haStyle } from "../../resources/styles";
 import type {
   CalendarViewChanged,
   FullCalendarView,
-  HomeAssistantConfig,
   ToggleButton,
 } from "../../types";
 import "../lovelace/components/hui-warning";
@@ -180,16 +175,18 @@ export class HAFullCalendar extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: (value) => value?.config?.time_zone,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.time_zone,
   })
   private _serverTimeZone!: string;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, Record<string, HassEntityState>>({
-    transformer: function (this: HAFullCalendar, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HAFullCalendar, states) {
       const picked: Record<string, HassEntityState> = {};
       this.calendars.forEach(({ entity_id }) => {
         if (states?.[entity_id]) {

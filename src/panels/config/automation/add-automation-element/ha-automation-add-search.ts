@@ -20,7 +20,6 @@ import memoizeOne from "memoize-one";
 import { tinykeys } from "tinykeys";
 import { findSectionTitle } from "../../../../components/list/find-section-title";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   fireEvent,
   type HASSDomEvent,
@@ -159,6 +158,9 @@ export class HaAutomationAddSearch extends LitElement {
   @property({ attribute: "add-element-type" })
   public addElementType!: AddElementType;
 
+  @property({ type: Boolean, attribute: "hide-blocks" }) public hideBlocks =
+    false;
+
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
@@ -172,16 +174,18 @@ export class HaAutomationAddSearch extends LitElement {
   private _states!: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<ContextType<typeof configContext>, boolean | undefined>({
-    transformer: ({ userData }) => userData?.showEntityIdPicker,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ userData }) => userData?.showEntityIdPicker,
   })
   private _showEntityId?: boolean;
 
   @state()
-  @consume({ context: configEntriesContext, subscribe: true })
-  @transform<ConfigEntry[], Record<string, ConfigEntry>>({
-    transformer: function (value) {
+  @consume({
+    context: configEntriesContext,
+    subscribe: true,
+    transform: function (value) {
       return value
         ? Object.fromEntries(value.map((entry) => [entry.entry_id, entry]))
         : undefined;
@@ -343,7 +347,7 @@ export class HaAutomationAddSearch extends LitElement {
   private _renderSections() {
     const searchSections: ("separator" | SearchSection)[] = ["item"];
 
-    if (this.addElementType !== "trigger") {
+    if (this.addElementType !== "trigger" && !this.hideBlocks) {
       searchSections.push("block");
     }
 
@@ -563,6 +567,7 @@ export class HaAutomationAddSearch extends LitElement {
       this.filter,
       this._configEntryLookup ?? NO_CONFIG_ENTRIES,
       this.items,
+      this.hideBlocks,
       this._selectedSearchSection,
       this._relatedIdSets
     );
@@ -608,6 +613,7 @@ export class HaAutomationAddSearch extends LitElement {
       searchTerm: string,
       configEntryLookup: Record<string, ConfigEntry>,
       automationItems: AddAutomationElementListItem[],
+      hideBlocks: boolean,
       selectedSection?: SearchSection,
       relatedIdSets?: RelatedIdSets
     ) => {
@@ -643,6 +649,7 @@ export class HaAutomationAddSearch extends LitElement {
 
       if (
         type !== "trigger" &&
+        !hideBlocks &&
         (!selectedSection || selectedSection === "block")
       ) {
         let blocks = this._convertItemsToComboBoxItems(

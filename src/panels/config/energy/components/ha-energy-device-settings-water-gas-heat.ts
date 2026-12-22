@@ -15,7 +15,6 @@ import { customElement, property, state } from "lit/decorators";
 import type { ContextType } from "@lit/context";
 import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
 import type {
@@ -59,10 +58,7 @@ import {
   uiContext,
 } from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
@@ -105,12 +101,10 @@ export class EnergyDeviceSettingsWaterGasHeat extends LitElement {
   private _states!: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -119,9 +113,10 @@ export class EnergyDeviceSettingsWaterGasHeat extends LitElement {
   private _registries!: ContextType<typeof registriesContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
