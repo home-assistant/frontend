@@ -62,6 +62,7 @@ import {
 const TOOLTIP_MAX_ROWS = 10;
 
 const HIDDEN_STATS_SETTING = "devices-hidden-stats";
+const EMPTY_HIDDEN_STATS: string[] = [];
 
 @customElement("hui-energy-devices-detail-graph-card")
 export class HuiEnergyDevicesDetailGraphCard
@@ -111,7 +112,19 @@ export class HuiEnergyDevicesDetailGraphCard
 
   @state() private _compareEnd?: Date;
 
-  @state() private _hiddenStats: string[] = [];
+  // Separate per resource: the untracked series share their ids
+  private get _hiddenStats(): string[] {
+    return (
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ??
+      EMPTY_HIDDEN_STATS
+    );
+  }
+
+  private set _hiddenStats(value: string[]) {
+    const oldValue = this._hiddenStats;
+    saveResourceSetting(this._resource, HIDDEN_STATS_SETTING, value);
+    this.requestUpdate("_hiddenStats", oldValue);
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -153,19 +166,8 @@ export class HuiEnergyDevicesDetailGraphCard
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
-    const resource = config.resource ?? this.defaultResource;
-    if (resource !== this._resource || !this._config) {
-      this._resource = resource;
-      // Separate per resource: the untracked series share their ids
-      this._hiddenStats =
-        loadResourceSetting<string[]>(resource, HIDDEN_STATS_SETTING) ?? [];
-    }
+    this._resource = config.resource ?? this.defaultResource;
     this._config = config;
-  }
-
-  private _setHiddenStats(hiddenStats: string[]) {
-    this._hiddenStats = hiddenStats;
-    saveResourceSetting(this._resource, HIDDEN_STATS_SETTING, hiddenStats);
   }
 
   protected willUpdate(changedProps: PropertyValues) {
@@ -244,18 +246,15 @@ export class HuiEnergyDevicesDetailGraphCard
   // But it will only fire the event for the primary ID, and we will convert and store a list of statistic ids only
   private _datasetHidden(ev) {
     const statId = this._getStatIdFromId(ev.detail.id);
-    const hiddenStats =
-      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
-    this._setHiddenStats(
-      hiddenStats.includes(statId) ? hiddenStats : [...hiddenStats, statId]
-    );
+    const hiddenStats = this._hiddenStats;
+    if (!hiddenStats.includes(statId)) {
+      this._hiddenStats = [...hiddenStats, statId];
+    }
   }
 
   private _datasetUnhidden(ev) {
     const statId = this._getStatIdFromId(ev.detail.id);
-    const hiddenStats =
-      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
-    this._setHiddenStats(hiddenStats.filter((stat) => stat !== statId));
+    this._hiddenStats = this._hiddenStats.filter((stat) => stat !== statId);
   }
 
   private _handleLegendLabelClick(

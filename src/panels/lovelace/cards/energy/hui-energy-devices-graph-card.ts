@@ -64,8 +64,8 @@ import type { CustomLegendOption } from "../../../../components/chart/ha-chart-b
 import { getResourceDevices } from "../../../../data/energy-resources";
 
 const CHART_TYPE_SETTING = "devices-graph-chart-type";
-
 const HIDDEN_STATS_SETTING = "devices-pie-hidden-stats";
+const EMPTY_HIDDEN_STATS: string[] = [];
 
 @customElement("hui-energy-devices-graph-card")
 export class HuiEnergyDevicesGraphCard
@@ -100,9 +100,28 @@ export class HuiEnergyDevicesGraphCard
 
   @state() private _legendData: NonNullable<CustomLegendOption["data"]> = [];
 
-  @state() private _chartType?: "bar" | "pie";
+  private get _chartType(): "bar" | "pie" | undefined {
+    return loadResourceSetting(this._resource, CHART_TYPE_SETTING);
+  }
 
-  @state() private _hiddenStats: string[] = [];
+  private set _chartType(value: "bar" | "pie" | undefined) {
+    const oldValue = this._chartType;
+    saveResourceSetting(this._resource, CHART_TYPE_SETTING, value);
+    this.requestUpdate("_chartType", oldValue);
+  }
+
+  private get _hiddenStats(): string[] {
+    return (
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ??
+      EMPTY_HIDDEN_STATS
+    );
+  }
+
+  private set _hiddenStats(value: string[]) {
+    const oldValue = this._hiddenStats;
+    saveResourceSetting(this._resource, HIDDEN_STATS_SETTING, value);
+    this.requestUpdate("_hiddenStats", oldValue);
+  }
 
   private _compoundStats: string[] = [];
 
@@ -144,24 +163,8 @@ export class HuiEnergyDevicesGraphCard
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
-    const resource = config.resource ?? this.defaultResource;
-    if (resource !== this._resource || !this._config) {
-      this._resource = resource;
-      this._chartType = loadResourceSetting(resource, CHART_TYPE_SETTING);
-      this._hiddenStats =
-        loadResourceSetting<string[]>(resource, HIDDEN_STATS_SETTING) ?? [];
-    }
+    this._resource = config.resource ?? this.defaultResource;
     this._config = config;
-  }
-
-  private _setChartType(chartType: "bar" | "pie") {
-    this._chartType = chartType;
-    saveResourceSetting(this._resource, CHART_TYPE_SETTING, chartType);
-  }
-
-  private _setHiddenStats(hiddenStats: string[]) {
-    this._hiddenStats = hiddenStats;
-    saveResourceSetting(this._resource, HIDDEN_STATS_SETTING, hiddenStats);
   }
 
   private _getUnit(): string {
@@ -184,7 +187,7 @@ export class HuiEnergyDevicesGraphCard
 
       // If _chartType is not set or not in allowed modes, use first from config
       if (!this._chartType || !allowedModes.includes(this._chartType)) {
-        this._setChartType(allowedModes[0]);
+        this._chartType = allowedModes[0];
       }
       if (this._data) {
         this._getStatistics(this._data);
@@ -713,25 +716,22 @@ export class HuiEnergyDevicesGraphCard
     const allowedModes = this._getAllowedModes();
     const currentIndex = allowedModes.indexOf(this._chartType);
     const nextIndex = (currentIndex + 1) % allowedModes.length;
-    this._setChartType(allowedModes[nextIndex]);
+    this._chartType = allowedModes[nextIndex];
     this._getStatistics(this._data!);
   }
 
   private _datasetHidden(ev: CustomEvent<{ id: string }>) {
-    const hiddenStats =
-      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
-    this._setHiddenStats(
-      hiddenStats.includes(ev.detail.id)
-        ? hiddenStats
-        : [...hiddenStats, ev.detail.id]
-    );
+    const hiddenStats = this._hiddenStats;
+    if (!hiddenStats.includes(ev.detail.id)) {
+      this._hiddenStats = [...hiddenStats, ev.detail.id];
+    }
     this._getStatistics(this._data!);
   }
 
   private _datasetUnhidden(ev: CustomEvent<{ id: string }>) {
-    const hiddenStats =
-      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ?? [];
-    this._setHiddenStats(hiddenStats.filter((stat) => stat !== ev.detail.id));
+    this._hiddenStats = this._hiddenStats.filter(
+      (stat) => stat !== ev.detail.id
+    );
     this._getStatistics(this._data!);
   }
 
