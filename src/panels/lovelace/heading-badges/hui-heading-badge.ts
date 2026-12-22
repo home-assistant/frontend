@@ -27,14 +27,42 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
 
   @property({ attribute: false }) public config?: LovelaceHeadingBadgeConfig;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (!hass) {
+      return;
+    }
+    if (!this._element) {
+      if (this.config) {
+        this.requestUpdate();
+      }
+      return;
+    }
+    try {
+      this._element.hass = this._legacyHassStates.apply(hass);
+    } catch (_e: any) {
+      this._element = undefined;
+      this._elementConfig = undefined;
+      this._legacyHassStates.setActive(false);
+      return;
+    }
+    this.setupConditionalListeners();
+    this._updateVisibility();
+  }
 
   private _elementConfig?: LovelaceHeadingBadgeConfig;
 
   private _loadingElement = false;
 
   private _legacyHassStates = new LegacyHassStatesController(this, {
-    getHass: () => this.hass,
+    getHass: () => this._hass,
     onHass: (hass) => {
       if (this._loadingElement || !this._element) {
         return;
@@ -88,15 +116,15 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
       this._element = createHeadingBadgeElement(config);
       this._elementConfig = config;
       this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
-      if (this.hass) {
-        this._element.hass = this._legacyHassStates.apply(this.hass);
+      if (this._hass) {
+        this._element.hass = this._legacyHassStates.apply(this._hass);
       }
       this._element.addEventListener(
         "ll-upgrade",
         (ev: Event) => {
           ev.stopPropagation();
-          if (this.hass) {
-            this._element!.hass = this._legacyHassStates.apply(this.hass);
+          if (this._hass) {
+            this._element!.hass = this._legacyHassStates.apply(this._hass);
           }
           fireEvent(this, "heading-badge-updated");
         },
@@ -150,26 +178,15 @@ export class HuiHeadingBadge extends ConditionalListenerMixin<LovelaceHeadingBad
           }
         }
       }
-      if (changedProps.has("hass")) {
-        try {
-          if (this.hass) {
-            this._element.hass = this._legacyHassStates.apply(this.hass);
-          }
-        } catch (_e: any) {
-          this._element = undefined;
-          this._elementConfig = undefined;
-          this._legacyHassStates.setActive(false);
-        }
-      }
     }
 
-    if (changedProps.has("hass") || changedProps.has("preview")) {
+    if (changedProps.has("preview")) {
       this._updateVisibility();
     }
   }
 
   protected _updateVisibility(conditionsMet?: boolean) {
-    if (!this._element || !this.hass) {
+    if (!this._element || !this._hass) {
       return;
     }
 

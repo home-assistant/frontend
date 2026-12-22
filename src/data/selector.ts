@@ -486,6 +486,7 @@ export interface ObjectSelector {
   object?: {
     label_field?: string;
     description_field?: string;
+    color_field?: string;
     translation_key?: string;
     fields?: Record<string, ObjectSelectorField>;
     multiple?: boolean;
@@ -1082,7 +1083,7 @@ export const filterTargetForSelector = (
   return result;
 };
 
-interface FieldWithDefault {
+export interface FieldWithDefault {
   selector?: object;
   required?: boolean;
   default?: unknown;

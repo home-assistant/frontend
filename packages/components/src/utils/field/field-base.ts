@@ -241,7 +241,7 @@ export class FieldBase<
     `;
   }
 
-  protected renderStart(): TemplateResult {
+  protected renderStart(): TemplateResult | typeof nothing {
     return html`<slot name="start"></slot>`;
   }
 
@@ -249,7 +249,7 @@ export class FieldBase<
     return nothing;
   }
 
-  protected renderEnd(): TemplateResult {
+  protected renderEnd(): TemplateResult | typeof nothing {
     return html`<slot name="end"></slot>`;
   }
 

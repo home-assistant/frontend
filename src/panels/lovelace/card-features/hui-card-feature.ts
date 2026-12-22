@@ -15,7 +15,25 @@ import type {
 
 @customElement("hui-card-feature")
 export class HuiCardFeature extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (!hass || !this._element || !this.feature) {
+      return;
+    }
+    if (!oldHass) {
+      this.requestUpdate();
+      return;
+    }
+    this._applyHass(this.feature, hass);
+  }
 
   @property({ attribute: false }) public context!: LovelaceCardFeatureContext;
 
@@ -29,7 +47,7 @@ export class HuiCardFeature extends LitElement {
   private _element?: LovelaceCardFeature | HuiErrorCard;
 
   private _legacyHassStates = new LegacyHassStatesController(this, {
-    getHass: () => this.hass,
+    getHass: () => this._hass,
     onHass: (hass) => this._setCustomFeatureHass(hass),
   });
 
@@ -62,6 +80,14 @@ export class HuiCardFeature extends LitElement {
     }
   }
 
+  private _applyHass(feature: LovelaceCardFeatureConfig, hass: HomeAssistant) {
+    if (isCustomType(feature.type)) {
+      this._setCustomFeatureHass(this._legacyHassStates.apply(hass));
+    } else {
+      (this._element as LovelaceCardFeature).hass = hass;
+    }
+  }
+
   protected render() {
     if (!this.feature) {
       return nothing;
@@ -71,15 +97,11 @@ export class HuiCardFeature extends LitElement {
       this.feature
     ) as LovelaceCardFeature;
 
-    if (this.hass) {
+    if (this._hass) {
       element.context = this.context;
       element.color = this.color;
       element.position = this.position;
-      if (isCustomType(this.feature.type)) {
-        this._setCustomFeatureHass(this._legacyHassStates.apply(this.hass));
-      } else {
-        element.hass = this.hass;
-      }
+      this._applyHass(this.feature, this._hass);
     }
     return html`${element}`;
   }

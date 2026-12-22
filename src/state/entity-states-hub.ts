@@ -1,3 +1,4 @@
+import type { EntityStatesHub as EntityStatesHubContract } from "@home-assistant/frontend-sdk";
 import type {
   EntityStatesChange,
   EntityStatesListener,
@@ -5,15 +6,20 @@ import type {
   HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
+import { callSafely } from "../common/util/call-safely";
 
 /**
  * Read-only per-entity state index shared through `entityStatesHubContext`,
- * backed by `EntityStatesStore` from `home-assistant-js-websocket`.
+ * backed by `EntityStatesStore` from `home-assistant-js-websocket`. Custom
+ * elements read it through `@home-assistant/frontend-sdk`, so it implements
+ * the SDK's contract.
  */
-export class EntityStatesHub {
+export class EntityStatesHub implements EntityStatesHubContract {
   private readonly _store: EntityStatesStore;
 
   private _entityListeners = new Map<string, Set<() => void>>();
+
+  private _listeners = new Set<EntityStatesListener>();
 
   constructor(store: EntityStatesStore) {
     this._store = store;
@@ -28,8 +34,15 @@ export class EntityStatesHub {
     return this._store.states;
   }
 
+  /**
+   * Calls `listener` on each state change after subscribing, not with the
+   * current states. Read `states` for those.
+   */
   public subscribe(listener: EntityStatesListener): UnsubscribeFunc {
-    return this._store.subscribe(listener);
+    this._listeners.add(listener);
+    return () => {
+      this._listeners.delete(listener);
+    };
   }
 
   public get(entityId: string): HassEntityState | undefined {
@@ -60,6 +73,17 @@ export class EntityStatesHub {
   }
 
   private _dispatch(change: EntityStatesChange): void {
+    const listeners = [...this._listeners];
+    this._notifyEntityListeners(change);
+    const states = this._store.states;
+    for (const listener of listeners) {
+      if (this._listeners.has(listener)) {
+        callSafely(() => listener(states, change));
+      }
+    }
+  }
+
+  private _notifyEntityListeners(change: EntityStatesChange): void {
     if (change.replace) {
       const callbacks = new Set<() => void>();
       for (const listeners of this._entityListeners.values()) {
@@ -68,7 +92,7 @@ export class EntityStatesHub {
         }
       }
       for (const cb of callbacks) {
-        cb();
+        callSafely(cb);
       }
       return;
     }
@@ -77,7 +101,7 @@ export class EntityStatesHub {
         const listeners = this._entityListeners.get(id);
         if (listeners) {
           for (const cb of listeners) {
-            cb();
+            callSafely(cb);
           }
         }
       }
@@ -95,7 +119,7 @@ export class EntityStatesHub {
     }
     if (callbacks) {
       for (const cb of callbacks) {
-        cb();
+        callSafely(cb);
       }
     }
   }
