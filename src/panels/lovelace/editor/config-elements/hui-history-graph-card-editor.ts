@@ -81,7 +81,7 @@ export class HuiHistoryGraphCardEditor
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 

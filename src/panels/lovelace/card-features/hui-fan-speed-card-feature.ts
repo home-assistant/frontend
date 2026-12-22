@@ -75,7 +75,7 @@ class HuiFanSpeedCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: FanEntity;
+  private _stateObj?: FanEntity | null;
 
   @state()
   @consumeLocalize()

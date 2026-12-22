@@ -66,7 +66,7 @@ class HuiLightColorCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: LightEntity;
+  private _stateObj?: LightEntity | null;
 
   @state()
   @consumeLocalize()

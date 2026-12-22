@@ -80,7 +80,7 @@ class TestConsumeEntityState extends RenderCounter {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  public stateObj?: HassEntityState;
+  public stateObj?: HassEntityState | null;
 
   protected render() {
     return html`${this.stateObj?.state ?? "none"}`;
@@ -92,7 +92,7 @@ class TestConsumeEntityStateNoState extends RenderCounter {
   @property({ attribute: false }) public entityId = "light.kitchen";
 
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  public stateObj?: HassEntityState;
+  public stateObj?: HassEntityState | null;
 
   protected render() {
     return html`${this.stateObj?.state ?? "none"}`;
@@ -107,7 +107,7 @@ class TestConsumeEntityStates extends RenderCounter {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityIds"] })
-  public stateObjs?: Record<string, HassEntityState>;
+  public stateObjs?: Record<string, HassEntityState> | null;
 
   protected render() {
     return html`${Object.keys(this.stateObjs ?? {}).length}`;
@@ -279,6 +279,21 @@ describe("consumeEntityState", () => {
     expect(requestUpdate).not.toHaveBeenCalled();
   });
 
+  it("is null until the states load, then undefined while the entity does not exist", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityState>(
+      "test-consume-entity-state"
+    );
+    expect(el.stateObj).toBeNull();
+
+    store.sync({ "light.other": makeEntity("light.other", "on") });
+    await el.updateComplete;
+    expect(el.stateObj).toBeUndefined();
+
+    store.set(makeEntity("light.kitchen", "on"));
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("on");
+  });
+
   it("clears the value when the watched entity is removed", async () => {
     const { el, store } = await mountHub<TestConsumeEntityState>(
       "test-consume-entity-state",
@@ -307,7 +322,7 @@ describe("consumeEntityState", () => {
 });
 
 describe("hub consumer lifecycle", () => {
-  it("mounts without a provider: value stays undefined and renders once", async () => {
+  it("mounts without a provider: value is null and renders once", async () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     const el = document.createElement(
@@ -316,7 +331,7 @@ describe("hub consumer lifecycle", () => {
     host.appendChild(el);
     await el.updateComplete;
 
-    expect(el.stateObj).toBeUndefined();
+    expect(el.stateObj).toBeNull();
     expect(el.renderCount).toBe(1);
   });
 
@@ -337,13 +352,25 @@ describe("hub consumer lifecycle", () => {
     expect(el.stateObj?.state).toBe("off");
   });
 
+  it("is null after moving out of the provider", async () => {
+    const { el } = await mountHub<TestConsumeEntityState>(
+      "test-consume-entity-state",
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
+
+    document.body.appendChild(el);
+    await el.updateComplete;
+    expect(el.stateObj).toBeNull();
+    el.remove();
+  });
+
   it("switches to a new hub when the provider value changes", async () => {
     const { el, provider } = await mount<TestConsumeEntityState>(
       "test-consume-entity-state",
       entityStatesHubContext,
       undefined
     );
-    expect(el.stateObj).toBeUndefined();
+    expect(el.stateObj).toBeNull();
 
     const store1 = createMockEntityStatesStore({
       "light.kitchen": makeEntity("light.kitchen", "on"),
@@ -361,7 +388,7 @@ describe("hub consumer lifecycle", () => {
 
     provider.setValue(undefined as unknown as EntityStatesHub);
     await el.updateComplete;
-    expect(el.stateObj).toBeUndefined();
+    expect(el.stateObj).toBeNull();
   });
 });
 
@@ -416,11 +443,11 @@ describe("consumeEntityStates", () => {
     expect(el.stateObjs).toBe(record);
   });
 
-  it("stays undefined until the path is set and the hub is ready", async () => {
+  it("is null until the states load and undefined without IDs", async () => {
     const { el, store } = await mountHub<TestConsumeEntityStates>(
       "test-consume-entity-states"
     );
-    expect(el.stateObjs).toBeUndefined();
+    expect(el.stateObjs).toBeNull();
 
     store.sync({ "light.kitchen": makeEntity("light.kitchen", "on") });
     el.entityIds = undefined as unknown as string[];

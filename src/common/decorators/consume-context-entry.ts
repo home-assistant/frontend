@@ -78,6 +78,28 @@ const consumeTransformed =
     })(proto as ReactiveElement, propertyKey);
   };
 
+interface FieldTypeError<T> {
+  message: "The field type does not accept the value";
+  value: T;
+}
+
+// Decorators can only reject a field through their return type, like
+// `@consume` from @lit/context does. Private fields cannot be checked.
+type FieldMustAccept<
+  Proto,
+  Key extends PropertyKey,
+  T,
+> = Key extends keyof Proto
+  ? [T | undefined] extends [Proto[Key]]
+    ? undefined
+    : FieldTypeError<T>
+  : undefined;
+
+type EntityStatesDecorator<T> = <Proto extends object, Key extends string>(
+  proto: Proto,
+  propertyKey: Key
+) => FieldMustAccept<Proto, Key, T>;
+
 class EntityStatesHubController<V> implements ReactiveController {
   private _hub?: EntityStatesHub;
 
@@ -94,7 +116,7 @@ class EntityStatesHubController<V> implements ReactiveController {
       host: unknown
     ) => readonly string[] | undefined,
     private readonly _select: (
-      hub: EntityStatesHub,
+      hub: EntityStatesHub | undefined,
       ids: readonly string[] | undefined,
       previous: V | undefined
     ) => V | undefined
@@ -107,19 +129,16 @@ class EntityStatesHubController<V> implements ReactiveController {
           return;
         }
         this._hub = hub;
-        if (hub) {
-          this._sync(true);
-        } else {
-          this._unsub?.();
-          this._unsub = undefined;
-          this._ids = undefined;
-          this._synced = false;
-          this._setValue(undefined);
-        }
+        this._sync(true);
       },
       true
     );
     _host.addController(this);
+  }
+
+  // Runs after the hub context request, so this only syncs without a hub
+  public hostConnected(): void {
+    this._sync(false);
   }
 
   public hostUpdate(): void {
@@ -135,8 +154,8 @@ class EntityStatesHubController<V> implements ReactiveController {
   }
 
   private _sync(force: boolean): void {
-    const hub = this._hub;
-    if (!hub) {
+    // Keep the last value while disconnected, the hub comes back on connect
+    if (!this._hub && !this._host.isConnected) {
       return;
     }
     const ids = this._resolveIds(this._host);
@@ -146,16 +165,17 @@ class EntityStatesHubController<V> implements ReactiveController {
     this._unsub?.();
     this._ids = ids;
     this._synced = true;
-    this._unsub = ids?.length
-      ? hub.subscribeEntities(ids, () => this._assign())
-      : undefined;
+    this._unsub =
+      this._hub && ids?.length
+        ? this._hub.subscribeEntities(ids, () => this._assign())
+        : undefined;
     this._assign();
   }
 
   private _assign(): void {
     const host = this._host as unknown as Record<PropertyKey, unknown>;
     const previous = host[this._propertyKey] as V | undefined;
-    this._setValue(this._select(this._hub!, this._ids, previous));
+    this._setValue(this._select(this._hub, this._ids, previous));
   }
 
   private _setValue(next: V | undefined): void {
@@ -176,33 +196,41 @@ const sameItems = (
   a === b ||
   (!!a && !!b && a.length === b.length && a.every((item, i) => item === b[i]));
 
-const addHubController =
-  <V>(
-    resolveIds: (host: unknown) => readonly string[] | undefined,
-    select: (
-      hub: EntityStatesHub,
-      ids: readonly string[] | undefined,
-      previous: V | undefined
-    ) => V | undefined
-  ) =>
-  (proto: object, propertyKey: string): void => {
+const addHubController = <V>(
+  resolveIds: (host: unknown) => readonly string[] | undefined,
+  select: (
+    hub: EntityStatesHub | undefined,
+    ids: readonly string[] | undefined,
+    previous: V | undefined
+  ) => V | undefined
+): EntityStatesDecorator<V> =>
+  ((proto: object, propertyKey: string): void => {
     (proto.constructor as typeof ReactiveElement).addInitializer((host) => {
       new EntityStatesHubController<V>(host, propertyKey, resolveIds, select);
     });
-  };
+  }) as EntityStatesDecorator<V>;
 
 /**
  * Consumes `entityStatesHubContext` and narrows it to the `HassEntityState`
  * for the entity ID found at `entityIdPath` on the host (e.g.
  * `["_config", "entity"]`). Only changes to that entity update the host.
+ *
+ * The field is `undefined` while the entity does not exist or there is no
+ * entity ID, and `null` while the states have not loaded yet. Its type must
+ * accept `null`.
  */
 export const consumeEntityState = (config: ConsumeEntryConfig) =>
-  addHubController<HassEntityState>(
+  addHubController<HassEntityState | null>(
     (host) => {
       const id = resolveAtPath(host, config.entityIdPath);
       return typeof id === "string" ? [id] : [];
     },
-    (hub, ids) => (ids?.length ? hub.get(ids[0]) : undefined)
+    (hub, ids) => {
+      if (!ids?.length) {
+        return undefined;
+      }
+      return hub?.ready ? hub.get(ids[0]) : null;
+    }
   );
 
 /**
@@ -211,9 +239,13 @@ export const consumeEntityState = (config: ConsumeEntryConfig) =>
  * Resolves to a record keyed by entity ID containing the currently-available
  * entities (missing entities and non-string IDs are filtered out). Returns the
  * previous record when none of the selected entities changed.
+ *
+ * The field is `undefined` while the path holds no ID or ID list, `{}` for an
+ * empty list, and `null` while the states of a non-empty list have not
+ * loaded yet. Its type must accept `null`.
  */
 export const consumeEntityStates = (config: ConsumeEntryConfig) =>
-  addHubController<Record<string, HassEntityState>>(
+  addHubController<Record<string, HassEntityState> | null>(
     (host) => {
       const ids = ensureArray(resolveAtPath(host, config.entityIdPath));
       return Array.isArray(ids)
@@ -221,15 +253,20 @@ export const consumeEntityStates = (config: ConsumeEntryConfig) =>
         : undefined;
     },
     (hub, ids, previous) => {
-      if (!ids || (ids.length > 0 && !hub.ready)) {
+      if (!ids) {
         return undefined;
+      }
+      if (ids.length > 0 && !hub?.ready) {
+        return null;
       }
       const result: Record<string, HassEntityState> = {};
       for (const id of ids) {
-        const stateObj = hub.get(id);
-        if (stateObj !== undefined) result[id] = stateObj;
+        const stateObj = hub?.get(id);
+        if (stateObj) {
+          result[id] = stateObj;
+        }
       }
-      return preserveUnchangedEntityStatesRecord(previous, result);
+      return preserveUnchangedEntityStatesRecord(previous ?? undefined, result);
     }
   );
 
