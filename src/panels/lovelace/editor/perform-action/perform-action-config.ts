@@ -1,4 +1,5 @@
 import type { HassServiceTarget } from "home-assistant-js-websocket";
+import { is } from "superstruct";
 import { hasTemplate } from "../../../../common/string/has-template";
 import { getAutomationActionType } from "../../../../data/action";
 import type { AutomationClipboard } from "../../../../data/automation";
@@ -6,6 +7,7 @@ import type { CallServiceActionConfig } from "../../../../data/lovelace/config/a
 import type { ServiceAction } from "../../../../data/script";
 import type { SingleHassServiceTarget } from "../../../../data/target";
 import type { ActionRelatedContext } from "../../components/hui-action-editor";
+import { actionConfigStructService } from "../structs/action-struct";
 
 /** Can be without a service, while none is picked yet. */
 export type PerformActionConfig = Omit<
@@ -54,6 +56,28 @@ export const serviceActionToPerformAction = (
     ...(action.data ? { data: action.data } : {}),
     ...(Object.keys(target).length ? { target } : {}),
   };
+};
+
+const isMappingOrEmpty = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "object" && !Array.isArray(value));
+
+/**
+ * Accepts what the card editors accept, so applying it can't push them into
+ * YAML mode. An empty `data` is left out when applied, so it may be `null`.
+ */
+export const isPerformActionConfig = (
+  value: unknown
+): value is PerformActionConfig => {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const { data, service_data, ...rest } = value as Record<string, unknown>;
+  return (
+    is(rest, actionConfigStructService) &&
+    [data, service_data].every(isMappingOrEmpty)
+  );
 };
 
 const TARGET_KEYS = [
