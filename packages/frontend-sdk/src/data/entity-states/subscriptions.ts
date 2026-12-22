@@ -42,7 +42,13 @@ export class EntityStateSubscription {
   ) {
     this._subscription = new KeyedSubscription(
       host,
-      { subscribe: subscribeEntityState },
+      {
+        subscribe: (subscriptionHost, entityId, onState) =>
+          subscribeEntityState(subscriptionHost, {
+            entityId,
+            callback: onState,
+          }),
+      },
       callback
     );
   }

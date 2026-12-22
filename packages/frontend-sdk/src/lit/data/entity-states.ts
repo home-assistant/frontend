@@ -48,7 +48,8 @@ export const consumeEntityState = (config: {
 }): ConsumeDecorator<HassEntityState | null> =>
   createConsumeDecorator<string, HassEntityState | null>({
     key: (host) => stringAtPath(host, config.entityIdPath),
-    subscribe: subscribeEntityState,
+    subscribe: (host, entityId, callback) =>
+      subscribeEntityState(host, { entityId, callback }),
   });
 
 /**
@@ -101,14 +102,16 @@ export const consumeAllEntityStates = (
   return createConsumeDecorator<true, EntityStates | null>({
     key: () => true,
     subscribe: (host, _key, callback) =>
-      subscribeAllEntityStates(host, (states, change) => {
-        // Only for `afterAssign`: a change can hold on to old states
-        changes.set(host, change);
-        try {
-          callback(states);
-        } finally {
-          changes.delete(host);
-        }
+      subscribeAllEntityStates(host, {
+        callback: (states, change) => {
+          // Only for `afterAssign`: a change can hold on to old states
+          changes.set(host, change);
+          try {
+            callback(states);
+          } finally {
+            changes.delete(host);
+          }
+        },
       }),
     afterAssign: (host, name, states, previousStates) => {
       const change = changes.get(host) ?? REPLACED;
