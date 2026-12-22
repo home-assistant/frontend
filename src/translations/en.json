@@ -12163,6 +12163,15 @@
               "sections": {
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::area::sections::display::name%]"
+                },
+                "colors": {
+                  "name": "Colors"
+                },
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 }
               },
               "data": {
