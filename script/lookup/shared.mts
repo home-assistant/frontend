@@ -130,6 +130,19 @@ export function listUntracked(root: string, scopePaths: string[]): string[] {
 
 export function resolveDiffBase(root: string, explicitBase?: string): string {
   if (explicitBase) {
+    try {
+      runGit(root, [
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        `${explicitBase}^{commit}`,
+      ]);
+    } catch {
+      return fail(
+        `Base "${explicitBase}" is not a commit, branch or tag here.`
+      );
+    }
+
     // Diff from the fork point, so commits that landed on the base since then
     // don't show up inverted. Unrelated or shallow history keeps the ref.
     try {
@@ -143,22 +156,48 @@ export function resolveDiffBase(root: string, explicitBase?: string): string {
   }
 
   // `git diff <merge-base>` compares with the working tree, so this covers
-  // both the branch's commits and uncommitted changes.
-  for (const ref of ["origin/dev", "dev"]) {
-    try {
-      const mergeBase = runGit(root, ["merge-base", "HEAD", ref]).trim();
+  // both the branch's commits and uncommitted changes. In a fork, `origin/dev`
+  // can be months behind `upstream/dev`, so the newest merge base wins.
+  let newest: string | undefined;
 
-      if (mergeBase) {
-        return mergeBase;
-      }
-    } catch {
-      // Try next fallback ref.
+  for (const ref of ["origin/dev", "upstream/dev"]) {
+    const mergeBase = findMergeBase(root, ref);
+
+    if (mergeBase && (!newest || isAncestor(root, newest, mergeBase))) {
+      newest = mergeBase;
     }
   }
 
-  return fail(
-    "Could not find the merge base with origin/dev or dev. Fetch more history (git fetch --deepen=200 origin dev) or pass a base."
+  // Local `dev` is only a fallback: with commits made directly on it, its merge
+  // base is HEAD, which would hide them.
+  return (
+    newest ??
+    findMergeBase(root, "dev") ??
+    fail(
+      'Could not find the merge base with origin/dev, upstream/dev or dev. Fetch more history (git fetch --deepen=200 origin dev "$(git rev-parse HEAD)") or pass a base.'
+    )
   );
+}
+
+function findMergeBase(root: string, ref: string): string | undefined {
+  try {
+    return runGit(root, ["merge-base", "HEAD", ref]).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isAncestor(
+  root: string,
+  ancestor: string,
+  descendant: string
+): boolean {
+  try {
+    runGit(root, ["merge-base", "--is-ancestor", ancestor, descendant]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function gitDiffUnified(
