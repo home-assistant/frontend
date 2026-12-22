@@ -1,33 +1,41 @@
 import { ReactiveElement } from "lit";
 import { customElement } from "lit/decorators";
+import type { LocalizeKeys } from "../../../common/translations/localize";
+import type { MeteredResourceType } from "../../../data/energy";
 import {
   DEFAULT_ENERGY_COLLECTION_KEY,
   getEnergyDataCollection,
   hasCombinableEnergySources,
 } from "../../../data/energy";
+import { getResourceDevices } from "../../../data/energy-resources";
 import type { LovelaceSectionConfig } from "../../../data/lovelace/config/section";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { HomeAssistant } from "../../../types";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
 import type { EnergyViewStrategyConfig } from "./energy-cards";
 import {
-  hasWaterDevices,
-  hasWaterSource,
+  hasResourceContent,
   isEnergyCardVisible,
+  RESOURCE_CARD_IDS,
 } from "./energy-cards";
 import { shouldShowFloorsAndAreas } from "./show-floors-and-areas";
 
-@customElement("water-view-strategy")
-export class WaterViewStrategy extends ReactiveElement {
+export interface EnergyResourceViewStrategyConfig extends EnergyViewStrategyConfig {
+  resource: MeteredResourceType;
+}
+
+@customElement("energy-resource-view-strategy")
+export class EnergyResourceViewStrategy extends ReactiveElement {
   static registryDependencies: readonly LovelaceStrategyDependency[] = [];
 
   static async generate(
-    _config: EnergyViewStrategyConfig,
+    config: EnergyResourceViewStrategyConfig,
     hass: HomeAssistant
   ): Promise<LovelaceViewConfig> {
+    const { resource } = config;
     const collectionKey =
-      _config.collection_key || DEFAULT_ENERGY_COLLECTION_KEY;
-    const hidden = _config.hidden_cards;
+      config.collection_key || DEFAULT_ENERGY_COLLECTION_KEY;
+    const hidden = config.hidden_cards;
 
     const view: LovelaceViewConfig = {
       type: "sections",
@@ -57,17 +65,18 @@ export class WaterViewStrategy extends ReactiveElement {
     }
     const prefs = energyCollection.prefs;
 
-    // No water sources or devices available
-    if (!prefs || (!hasWaterDevices(prefs) && !hasWaterSource(prefs))) {
+    if (!prefs || !hasResourceContent(prefs, resource)) {
       return view;
     }
 
-    if (hasCombinableEnergySources(prefs, ["water"])) {
+    if (hasCombinableEnergySources(prefs, [resource])) {
       view.footer!.card!.show_combine_sources = true;
       energyCollection.setDefaultCombineSources(false);
     }
 
     const section = view.sections![0] as LovelaceSectionConfig;
+    const isVisible = (cardId: string) =>
+      isEnergyCardVisible(resource, cardId, prefs, hidden);
 
     section.cards!.push({
       type: "energy-compare",
@@ -77,10 +86,13 @@ export class WaterViewStrategy extends ReactiveElement {
       },
     });
 
-    if (isEnergyCardVisible("water", "energy-water-graph", prefs, hidden)) {
+    if (isVisible(RESOURCE_CARD_IDS.graph(resource))) {
       section.cards!.push({
-        title: hass.localize("ui.panel.energy.cards.energy_water_graph_title"),
-        type: "energy-water-graph",
+        title: hass.localize(
+          `ui.panel.energy.cards.energy_${resource}_graph_title` as LocalizeKeys
+        ),
+        type: "energy-resource-graph",
+        resource,
         collection_key: collectionKey,
         grid_options: {
           columns: 24,
@@ -88,28 +100,27 @@ export class WaterViewStrategy extends ReactiveElement {
       });
     }
 
-    if (isEnergyCardVisible("water", "energy-sources-table", prefs, hidden)) {
+    if (isVisible(RESOURCE_CARD_IDS.sourcesTable)) {
       section.cards!.push({
         title: hass.localize(
           "ui.panel.energy.cards.energy_sources_table_title"
         ),
         type: "energy-sources-table",
         collection_key: collectionKey,
-        types: ["water"],
+        types: [resource],
         grid_options: {
           columns: 12,
         },
       });
     }
 
-    if (
-      isEnergyCardVisible("water", "water-devices-detail-graph", prefs, hidden)
-    ) {
+    if (isVisible(RESOURCE_CARD_IDS.devicesDetailGraph(resource))) {
       section.cards!.push({
         title: hass.localize(
           "ui.panel.energy.cards.energy_devices_detail_graph_title"
         ),
-        type: "water-devices-detail-graph",
+        type: "energy-devices-detail-graph",
+        resource,
         collection_key: collectionKey,
         grid_options: {
           columns: 36,
@@ -117,12 +128,13 @@ export class WaterViewStrategy extends ReactiveElement {
       });
     }
 
-    if (isEnergyCardVisible("water", "water-devices-graph", prefs, hidden)) {
+    if (isVisible(RESOURCE_CARD_IDS.devicesGraph(resource))) {
       section.cards!.push({
         title: hass.localize(
           "ui.panel.energy.cards.energy_devices_graph_title"
         ),
-        type: "water-devices-graph",
+        type: "energy-devices-graph",
+        resource,
         collection_key: collectionKey,
         grid_options: {
           columns: 12,
@@ -130,16 +142,18 @@ export class WaterViewStrategy extends ReactiveElement {
       });
     }
 
-    // Only include if we have at least 1 water device in the config.
-    if (isEnergyCardVisible("water", "water-sankey", prefs, hidden)) {
+    if (isVisible(RESOURCE_CARD_IDS.sankey(resource))) {
       const showFloorsAndAreas = shouldShowFloorsAndAreas(
-        prefs.device_consumption_water,
+        getResourceDevices(prefs, resource),
         hass,
         (d) => d.stat_consumption
       );
       section.cards!.push({
-        title: hass.localize("ui.panel.energy.cards.water_sankey_title"),
-        type: "water-sankey",
+        title: hass.localize(
+          `ui.panel.energy.cards.${resource}_sankey_title` as LocalizeKeys
+        ),
+        type: "energy-resource-sankey",
+        resource,
         collection_key: collectionKey,
         group_by_floor: showFloorsAndAreas,
         group_by_area: showFloorsAndAreas,
@@ -153,8 +167,33 @@ export class WaterViewStrategy extends ReactiveElement {
   }
 }
 
+// Saved views may still use the strategy types from before the generic view
+const resourceViewStrategy = (resource: MeteredResourceType) =>
+  class extends ReactiveElement {
+    static registryDependencies: readonly LovelaceStrategyDependency[] = [];
+
+    static generate(
+      config: EnergyViewStrategyConfig,
+      hass: HomeAssistant
+    ): Promise<LovelaceViewConfig> {
+      return EnergyResourceViewStrategy.generate({ ...config, resource }, hass);
+    }
+  };
+
+@customElement("gas-view-strategy")
+export class GasViewStrategy extends resourceViewStrategy("gas") {}
+
+@customElement("water-view-strategy")
+export class WaterViewStrategy extends resourceViewStrategy("water") {}
+
+@customElement("heat-view-strategy")
+export class HeatViewStrategy extends resourceViewStrategy("heat") {}
+
 declare global {
   interface HTMLElementTagNameMap {
+    "energy-resource-view-strategy": EnergyResourceViewStrategy;
+    "gas-view-strategy": GasViewStrategy;
     "water-view-strategy": WaterViewStrategy;
+    "heat-view-strategy": HeatViewStrategy;
   }
 }

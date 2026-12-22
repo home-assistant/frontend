@@ -18,8 +18,13 @@ import {
   internationalizationContext,
   uiContext,
 } from "./context";
-import type { EnergyCollection, EnergyData } from "./energy";
+import type {
+  EnergyCollection,
+  EnergyData,
+  EnergyResourceType,
+} from "./energy";
 import { getEnergyDataCollection, hasCombinableEnergySources } from "./energy";
+import { ENERGY_RESOURCES } from "./energy-resources";
 import type { FrontendLocaleData } from "./translation";
 import type { HomeAssistant } from "../types";
 import type { EntityStatesHub } from "../state/entity-states-hub";
@@ -168,8 +173,13 @@ export class EnergyCollectionController extends ContextController {
       },
       stats: {},
       statsMetadata: {},
-      waterUnit: "",
-      gasUnit: "",
+      // Without statistics, only fixed units are known yet
+      units: Object.fromEntries(
+        ENERGY_RESOURCES.map((resource) => [
+          resource.key,
+          resource.fixedUnit ?? "",
+        ])
+      ) as Record<EnergyResourceType, string>,
     };
 
     return this._placeholderData;

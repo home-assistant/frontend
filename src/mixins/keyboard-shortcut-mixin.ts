@@ -44,6 +44,19 @@ export const renderAddShortcutTooltip = (
     : nothing;
 
 export const KeyboardShortcutMixin = <T extends Constructor<ReactiveElement>>(
+const isInShadowTreeOf = (el: Node, host: HTMLElement): boolean => {
+  let node = el;
+  while (node !== host) {
+    const root = node.getRootNode();
+    if (!(root instanceof ShadowRoot)) {
+      return false;
+    }
+    node = root.host;
+  }
+  return true;
+};
+
+export const KeyboardShortcutMixin = <T extends Constructor<LitElement>>(
   superClass: T
 ) =>
   class extends superClass {
@@ -128,22 +141,13 @@ export const KeyboardShortcutMixin = <T extends Constructor<ReactiveElement>>(
 
       // Any other modal between the target and this editor is nested (for
       // example a picker) and keeps the shortcut to itself
-      return !path.slice(0, hostIndex).some((el) => {
-        if (!isModalBoundary(el)) {
-          return false;
-        }
-        if (!wrapper) {
-          return true;
-        }
-        const root = (el as HTMLElement).getRootNode();
-        return !(
-          el === wrapper ||
-          root === wrapper.shadowRoot ||
-          (root instanceof ShadowRoot &&
-            root.host.localName === "wa-dialog" &&
-            root.host.getRootNode() === wrapper.shadowRoot)
+      return !path
+        .slice(0, hostIndex)
+        .some(
+          (el) =>
+            isModalBoundary(el) &&
+            !(wrapper && isInShadowTreeOf(el as HTMLElement, wrapper))
         );
-      });
     }
 
     // Runs in the capture phase so inputs and code editors can't consume the

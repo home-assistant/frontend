@@ -150,21 +150,23 @@ describe("getPowerSensor", () => {
 
 describe("buildBatteryExcludeList", () => {
   const totals: BatterySourceTypeEnergyPreference = {
-    type: "battery",
+    resource: "electricity",
+    type: "storage",
     stat_energy_from: "sensor.totals_discharged",
     stat_energy_to: "sensor.totals_charged",
     stat_rate: "sensor.totals_net_power",
-    power_config: {
+    rate_config: {
       stat_rate_from: "sensor.totals_discharge_power",
       stat_rate_to: "sensor.totals_charge_power",
     },
   };
   const directions: BatterySourceTypeEnergyPreference = {
-    type: "battery",
+    resource: "electricity",
+    type: "storage",
     stat_energy_from_grid: "sensor.directions_from_grid",
     stat_energy_to_home: "sensor.directions_to_home",
     stat_rate: "sensor.directions_net_power",
-    power_config: { stat_rate_to_home: "sensor.directions_to_home_power" },
+    rate_config: { stat_rate_to_home: "sensor.directions_to_home_power" },
   };
 
   it("excludes every statistic of the other batteries in both modes", () => {

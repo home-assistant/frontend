@@ -15,14 +15,15 @@ import {
   internationalizationContext,
   registriesContext,
 } from "../../../../data/context";
-import type { EnergyData, WaterGasResource } from "../../../../data/energy";
+import type { EnergyData, MeteredResourceType } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
   formatFlowRateShort,
+  formatPowerShort,
   getFlowRateFromState,
   getFlowRateInUnit,
   getFlowRateUnit,
-  getWaterGasHeatDevices,
+  getPowerFromState,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -35,6 +36,7 @@ import type { LovelaceCard, LovelaceGridOptions } from "../../types";
 import type {
   EnergyCardSankeyConfig,
   GasFlowSankeyCardConfig,
+  ResourceFlowSankeyCardConfig,
   WaterFlowSankeyCardConfig,
 } from "../types";
 import "../../../../components/chart/ha-sankey-chart";
@@ -48,23 +50,41 @@ import {
   fireSankeyNodeMoreInfo,
   MIN_SANKEY_THRESHOLD_FACTOR,
   resolveSankeyParents,
-} from "../energy/common/sankey";
+} from "./common/sankey";
 import type { LocalizeKeys } from "../../../../common/translations/localize";
+import {
+  ENERGY_RESOURCE_MAP,
+  getResourceDevices,
+  isMeteredResource,
+} from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG = {
   group_by_floor: true,
   group_by_area: true,
 };
 
-abstract class HuiWaterGasFlowSankeyCard
+@customElement("hui-energy-resource-flow-sankey-card")
+export class HuiEnergyResourceFlowSankeyCard
   extends MobileAwareMixin(LitElement)
   implements LovelaceCard
 {
-  protected abstract readonly resource: WaterGasResource;
+  /** The resource of the legacy card types, which have none in their config */
+  protected readonly defaultResource?: MeteredResourceType;
+
+  @state() protected resource!: MeteredResourceType;
 
   public static async getConfigElement() {
     await import("../../editor/config-elements/hui-energy-sankey-card-editor");
     return document.createElement("hui-energy-sankey-card-editor");
+  }
+
+  public static getStubConfig(): ResourceFlowSankeyCardConfig {
+    return {
+      type: "energy-resource-flow-sankey",
+      resource: "water",
+      layout: "auto",
+      ...DEFAULT_CONFIG,
+    };
   }
 
   @property({ attribute: false }) public layout?: string;
@@ -84,10 +104,10 @@ abstract class HuiWaterGasFlowSankeyCard
       return [];
     }
     return [
-      ...prefs.energy_sources.map((source) =>
-        source.type === this.resource ? source.stat_rate : undefined
+      ...prefs.sources.map((source) =>
+        source.resource === this.resource ? source.stat_rate : undefined
       ),
-      ...getWaterGasHeatDevices(prefs, this.resource).map(
+      ...getResourceDevices(prefs, this.resource).map(
         (device) => device.stat_rate
       ),
     ];
@@ -131,7 +151,18 @@ abstract class HuiWaterGasFlowSankeyCard
     });
   }
 
-  public setConfig(config: EnergyCardSankeyConfig): void {
+  public setConfig(config: ResourceFlowSankeyCardConfig): void {
+    const resource =
+      ("resource" in config ? config.resource : undefined) ??
+      this.defaultResource;
+    if (
+      !resource ||
+      !isMeteredResource(resource) ||
+      !ENERGY_RESOURCE_MAP[resource].rateUnitClass
+    ) {
+      throw new Error(`Unsupported resource: ${resource}`);
+    }
+    this.resource = resource;
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
@@ -151,8 +182,15 @@ abstract class HuiWaterGasFlowSankeyCard
     };
   }
 
+  private get _isPower(): boolean {
+    return ENERGY_RESOURCE_MAP[this.resource].rateUnitClass === "power";
+  }
+
   private _getRateUnit(): string | undefined {
-    return this.resource === "water" || !this._data
+    if (this._isPower) {
+      return undefined;
+    }
+    return ENERGY_RESOURCE_MAP[this.resource].fixedRateUnit || !this._data
       ? undefined
       : getFlowRateUnit(this.resource, this._data.prefs, this._states);
   }
@@ -186,21 +224,23 @@ abstract class HuiWaterGasFlowSankeyCard
     }
 
     const resource = this.resource;
-    const isWater = resource === "water";
+    const integerRate = !!ENERGY_RESOURCE_MAP[resource].fixedRateUnit;
     const prefs = this._data.prefs;
-    // Gas shows the unit of its rate sensors (as the gas badge does); water keeps
-    // the fixed L/min or gal/min. Set at the start of every render.
+    // Shows the unit of the rate sensors (as the rate badge does), or the fixed
+    // L/min or gal/min of water. Set at the start of every render.
     const rateUnit = this._getRateUnit();
     const computedStyle = getComputedStyle(this);
 
-    const prefDevices = getWaterGasHeatDevices(prefs, resource);
+    const prefDevices = getResourceDevices(prefs, resource);
 
     // Collect sources with a live stat_rate
-    const sources = prefs.energy_sources.filter(
+    const sources = prefs.sources.filter(
       (source) =>
-        source.type === resource &&
+        source.resource === resource &&
         source.stat_rate &&
-        getFlowRateFromState(this._states[source.stat_rate]) !== undefined
+        (this._isPower
+          ? (getPowerFromState(this._states[source.stat_rate]) ?? 0) > 0
+          : getFlowRateFromState(this._states[source.stat_rate]) !== undefined)
     );
 
     // Devices whose parent has no flow move up to the nearest ancestor with flow
@@ -212,7 +252,7 @@ abstract class HuiWaterGasFlowSankeyCard
 
     let totalInflow = 0;
     sources.forEach((source) => {
-      if (source.type === resource && source.stat_rate) {
+      if (source.resource === resource && source.stat_rate) {
         const value = this._getCurrentFlowRate(source.stat_rate, rateUnit);
         if (value > 0) totalInflow += value;
       }
@@ -240,14 +280,14 @@ abstract class HuiWaterGasFlowSankeyCard
     // Calculate dynamic threshold
     const minFlowThreshold = effectiveTotalInflow * MIN_SANKEY_THRESHOLD_FACTOR;
 
-    // Fixed floor and ceil only suit integer L/min; gas values in m³/h or
+    // Fixed floor and ceil only suit integer L/min; values in m³/h or
     // similar are often below 1
-    const untrackedFloor = isWater ? 1 : minFlowThreshold;
+    const untrackedFloor = integerRate ? 1 : minFlowThreshold;
 
     const nodes: Node[] = [];
     const links: Link[] = [];
     const resourceColor = computedStyle
-      .getPropertyValue(`--energy-${resource}-color`)
+      .getPropertyValue(ENERGY_RESOURCE_MAP[resource].colorVar)
       .trim();
     const primaryColor = computedStyle
       .getPropertyValue("--primary-color")
@@ -271,7 +311,7 @@ abstract class HuiWaterGasFlowSankeyCard
     if (showHomeNode) {
       // Add source nodes and link to home
       sources.forEach((source) => {
-        if (source.type !== resource || !source.stat_rate) return;
+        if (source.resource !== resource || !source.stat_rate) return;
         const value = this._getCurrentFlowRate(source.stat_rate, rateUnit);
         if (value <= 0) return;
         const sourceNodeId = `${resource}_source_${source.stat_rate}`;
@@ -306,7 +346,7 @@ abstract class HuiWaterGasFlowSankeyCard
       rootNodeId = `${resource}_source`;
     } else {
       const source = sources[0];
-      if (source.type === resource && source.stat_rate) {
+      if (source.resource === resource && source.stat_rate) {
         const value = this._getCurrentFlowRate(source.stat_rate, rateUnit);
         nodes.push({
           id: source.stat_rate,
@@ -344,7 +384,7 @@ abstract class HuiWaterGasFlowSankeyCard
       maxDevices: this._config.max_devices ?? DEFAULT_MAX_SANKEY_DEVICES,
       untrackedFloor,
       showUntracked: this._config.show_untracked !== false,
-      ceilOtherValue: isWater,
+      ceilOtherValue: integerRate,
       initialUntracked: effectiveTotalInflow,
       getId: (device) => device.stat_rate,
       getValue: (id) => this._getCurrentFlowRate(id, rateUnit),
@@ -393,6 +433,9 @@ abstract class HuiWaterGasFlowSankeyCard
   }
 
   private _valueFormatter = (value: number) => {
+    if (this._isPower) {
+      return formatPowerShort(this._i18n.locale, value);
+    }
     const rateUnit = this._getRateUnit();
     return rateUnit
       ? formatNumberWithUnit(
@@ -414,6 +457,9 @@ abstract class HuiWaterGasFlowSankeyCard
 
   private _getCurrentFlowRate(entityId: string, rateUnit?: string): number {
     const stateObj = this._states[entityId];
+    if (this._isPower) {
+      return getPowerFromState(stateObj) ?? 0;
+    }
     return (
       (rateUnit
         ? getFlowRateInUnit(stateObj, rateUnit)
@@ -452,8 +498,8 @@ abstract class HuiWaterGasFlowSankeyCard
 }
 
 @customElement("hui-water-flow-sankey-card")
-class HuiWaterFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
-  protected readonly resource = "water";
+class HuiWaterFlowSankeyCard extends HuiEnergyResourceFlowSankeyCard {
+  protected readonly defaultResource = "water";
 
   public static getStubConfig(): WaterFlowSankeyCardConfig {
     return { type: "water-flow-sankey", layout: "auto", ...DEFAULT_CONFIG };
@@ -461,8 +507,8 @@ class HuiWaterFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
 }
 
 @customElement("hui-gas-flow-sankey-card")
-class HuiGasFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
-  protected readonly resource = "gas";
+class HuiGasFlowSankeyCard extends HuiEnergyResourceFlowSankeyCard {
+  protected readonly defaultResource = "gas";
 
   public static getStubConfig(): GasFlowSankeyCardConfig {
     return { type: "gas-flow-sankey", layout: "auto", ...DEFAULT_CONFIG };
@@ -471,6 +517,7 @@ class HuiGasFlowSankeyCard extends HuiWaterGasFlowSankeyCard {
 
 declare global {
   interface HTMLElementTagNameMap {
+    "hui-energy-resource-flow-sankey-card": HuiEnergyResourceFlowSankeyCard;
     "hui-water-flow-sankey-card": HuiWaterFlowSankeyCard;
     "hui-gas-flow-sankey-card": HuiGasFlowSankeyCard;
   }
