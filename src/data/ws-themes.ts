@@ -68,8 +68,14 @@ const CSS_VARIABLE_REGEX = /var\(\s*--([\w-]+)\s*(?:,[^()]*)?\)/g;
  * there is no theme, the theme is `default` or unknown, or the theme does not
  * define the variable: the variable then follows the theme of the place where
  * the color is shown. A resolved opaque color is returned in hex.
+ *
+ * This is a preview, so it does not resolve everything the browser does. A
+ * reference whose fallback contains parentheses, such as
+ * `var(--x, rgb(0, 170, 0))`, is left as is, and so are the `rgb-*`
+ * variables that `processTheme` generates from the theme's colors. Such a
+ * reference then follows the theme of the place where the color is shown.
  */
-export const resolveThemeColor = (
+export const resolveColorInTheme = (
   themes: Themes | undefined,
   themeName: string | undefined,
   color: string

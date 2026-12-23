@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Theme, Themes } from "../../src/data/ws-themes";
-import { resolveThemeColor } from "../../src/data/ws-themes";
+import { resolveColorInTheme } from "../../src/data/ws-themes";
 
 const themes = (
   definitions: Record<string, object>,
@@ -14,27 +14,27 @@ const themes = (
 
 const SUCCESS = "var(--success-color)";
 
-describe("resolveThemeColor", () => {
+describe("resolveColorInTheme", () => {
   it("keeps the color without a theme", () => {
     const value = themes({ ocean: { "success-color": "#00ff00" } });
-    expect(resolveThemeColor(value, undefined, SUCCESS)).toBe(SUCCESS);
-    expect(resolveThemeColor(undefined, "ocean", SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(value, undefined, SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(undefined, "ocean", SUCCESS)).toBe(SUCCESS);
   });
 
   it("keeps the color for the default or an unknown theme", () => {
     const value = themes({ ocean: { "success-color": "#00ff00" } });
-    expect(resolveThemeColor(value, "default", SUCCESS)).toBe(SUCCESS);
-    expect(resolveThemeColor(value, "missing", SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(value, "default", SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(value, "missing", SUCCESS)).toBe(SUCCESS);
   });
 
   it("keeps the color when the theme does not define it", () => {
     const value = themes({ ocean: { "primary-color": "#0000ff" } });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe(SUCCESS);
   });
 
   it("returns the theme value", () => {
     const value = themes({ ocean: { "success-color": " #00ff00 " } });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#00ff00");
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe("#00ff00");
   });
 
   it("uses the value of the current mode", () => {
@@ -44,12 +44,12 @@ describe("resolveThemeColor", () => {
         modes: { dark: { "success-color": "#008800" } },
       },
     };
-    expect(resolveThemeColor(themes(definitions), "ocean", SUCCESS)).toBe(
+    expect(resolveColorInTheme(themes(definitions), "ocean", SUCCESS)).toBe(
       "#00ff00"
     );
-    expect(resolveThemeColor(themes(definitions, true), "ocean", SUCCESS)).toBe(
-      "#008800"
-    );
+    expect(
+      resolveColorInTheme(themes(definitions, true), "ocean", SUCCESS)
+    ).toBe("#008800");
   });
 
   it("follows references the theme defines", () => {
@@ -60,7 +60,7 @@ describe("resolveThemeColor", () => {
         "ocean-base": "#00aa00",
       },
     });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#00aa00");
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe("#00aa00");
   });
 
   it("resolves references inside other values", () => {
@@ -74,8 +74,8 @@ describe("resolveThemeColor", () => {
         "ocean-dark": "#008800",
       },
     });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#00aa00");
-    expect(resolveThemeColor(value, "ocean", "var(--warning-color)")).toBe(
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe("#00aa00");
+    expect(resolveColorInTheme(value, "ocean", "var(--warning-color)")).toBe(
       "color-mix(in srgb, #008800 50%, var(--ocean-light, white))"
     );
   });
@@ -84,15 +84,15 @@ describe("resolveThemeColor", () => {
     const value = themes({
       ocean: { "success-color": "red", "error-color": "rgb(255 0 0 / 50%)" },
     });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#ff0000");
-    expect(resolveThemeColor(value, "ocean", "var(--error-color)")).toBe(
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe("#ff0000");
+    expect(resolveColorInTheme(value, "ocean", "var(--error-color)")).toBe(
       "rgb(255 0 0 / 50%)"
     );
   });
 
   it("stops at a reference the theme does not define", () => {
     const value = themes({ ocean: { "success-color": "var(--green-color)" } });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe(
       "var(--green-color)"
     );
   });
@@ -104,7 +104,7 @@ describe("resolveThemeColor", () => {
         "ocean-green": "var(--success-color)",
       },
     });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe(SUCCESS);
   });
 
   it("stops on a reference that keeps growing", () => {
@@ -114,11 +114,11 @@ describe("resolveThemeColor", () => {
         "ocean-green": "var(--ocean-green) var(--ocean-green)",
       },
     });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(SUCCESS);
+    expect(resolveColorInTheme(value, "ocean", SUCCESS)).toBe(SUCCESS);
   });
 
   it("keeps a color that is not a variable", () => {
     const value = themes({ ocean: { "success-color": "#00ff00" } });
-    expect(resolveThemeColor(value, "ocean", "#123456")).toBe("#123456");
+    expect(resolveColorInTheme(value, "ocean", "#123456")).toBe("#123456");
   });
 });

@@ -9,7 +9,7 @@ import {
   string,
 } from "superstruct";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../data/entity/entity_attributes";
-import { resolveThemeColor } from "../../../../data/ws-themes";
+import { resolveColorInTheme } from "../../../../data/ws-themes";
 import type { HomeAssistant } from "../../../../types";
 import {
   DEFAULT_MAX,
@@ -154,7 +154,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   ): LovelaceConfigEditorSchema {
     // The card applies its own theme, which the editor does not have.
     const themeColor = (color: string) =>
-      resolveThemeColor(hass.themes, data.theme, color);
+      resolveColorInTheme(hass.themes, data.theme, color);
 
     return {
       tabs: [
