@@ -115,8 +115,9 @@ export const parseTime = (
     : undefined;
 };
 
+// With the marks, because only a vowel sign tells AM from PM in Sinhala
 const letters = (text: string): string =>
-  text.toLocaleLowerCase().replace(/[^\p{L}]/gu, "");
+  text.toLocaleLowerCase().replace(/[^\p{L}\p{M}]/gu, "");
 
 /**
  * Reads a time someone pasted, like `14:30`, `2:30 PM`, `오후 2:30` or `1430`.

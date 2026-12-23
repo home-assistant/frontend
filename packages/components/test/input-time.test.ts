@@ -84,6 +84,13 @@ describe("time segments", () => {
       ...time(10, 15),
       dayPeriod: 1,
     });
+    // Sinhala, where only a vowel sign tells them apart
+    expect(
+      parsePastedTime("2:30 ප.ව.", {
+        hour12: false,
+        dayPeriods: ["පෙ.ව.", "ප.ව."],
+      })
+    ).toEqual(time(14, 30));
     // Could be both, so AM or PM stays as it is
     expect(parsePastedTime("2:30", us)).toEqual(time(2, 30));
     for (const text of ["25:00", "14:60", "14:30 o'clock", "2024-01-01", ""]) {
