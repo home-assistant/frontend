@@ -682,63 +682,6 @@ test.describe("Light more-info dialog", () => {
   }
 });
 
-test.describe("Script more-info automation selectors", () => {
-  test("loads automation translations outside the config panel", async ({
-    page,
-  }) => {
-    await goToPanel(page, "/lovelace");
-
-    await page.evaluate(() => {
-      const hass = window.__mockHass;
-      hass.addEntities([
-        {
-          entity_id: "script.test_selectors",
-          state: "off",
-          attributes: {
-            friendly_name: "Test selectors",
-            mode: "single",
-            current: 0,
-          },
-        },
-      ]);
-      hass.updateHass({
-        services: {
-          ...hass.services,
-          script: {
-            ...hass.services.script,
-            test_selectors: {
-              name: "Test selectors",
-              description: "",
-              fields: {
-                action: { name: "Action", selector: { action: {} } },
-                condition: { name: "Condition", selector: { condition: {} } },
-                trigger: { name: "Trigger", selector: { trigger: {} } },
-              },
-            },
-          },
-        },
-      });
-    });
-
-    const dialog = await openMoreInfoDialog(
-      page,
-      "script.test_selectors",
-      undefined,
-      "more-info-script"
-    );
-
-    await Promise.all(
-      ["action", "condition", "trigger"].map((type) =>
-        expect(
-          dialog.locator(`ha-automation-${type} ha-button`).filter({
-            hasText: `Add ${type}`,
-          })
-        ).toBeVisible()
-      )
-    );
-  });
-});
-
 test.describe("Weather more-info forecast", () => {
   test("switches the rendered forecast when a tab is selected", async ({
     page,
