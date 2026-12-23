@@ -86,7 +86,7 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
 
   @state()
   @consumeEntityState({ entityIdPath: ["_params", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state() private _summary = "";
 

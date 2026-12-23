@@ -89,7 +89,7 @@ class HuiGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })

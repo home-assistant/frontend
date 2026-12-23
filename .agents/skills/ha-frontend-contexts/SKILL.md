@@ -66,7 +66,7 @@ Use entity-scoped helpers when the component watches an entity ID held on the ho
 
 ```ts
 @state() @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-private _stateObj?: HassEntityState;
+private _stateObj?: HassEntityState | null;
 
 @state() @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
 private _entity?: EntityRegistryDisplayEntry;
@@ -75,11 +75,13 @@ private _entity?: EntityRegistryDisplayEntry;
 private _localize!: LocalizeFunc;
 ```
 
-Use `consumeEntityStates` when the host property contains one or more entity IDs. It filters missing entities and preserves the previous record when none of the selected entities changed.
+Like the frontend SDK, `consumeEntityState` sets `null` while the states have not loaded yet and `undefined` while the entity does not exist or there is no entity ID. The field type must accept `null`; for public fields the decorator fails the type check otherwise (private and protected fields cannot be checked). Test with `!stateObj` unless loading and missing need different output, never with `=== undefined`, and pass `stateObj ?? undefined` to helpers that only take `undefined`.
+
+Use `consumeEntityStates` when the host property contains one or more entity IDs. It filters missing entities and preserves the previous record when none of the selected entities changed. It is `null` while the states of a non-empty ID list have not loaded yet, `{}` for an empty list and `undefined` while the path holds no ID or ID list.
 
 ```ts
 @state() @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-private _stateObjs?: Record<string, HassEntityState>;
+private _stateObjs?: Record<string, HassEntityState> | null;
 ```
 
 Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. A state change runs `filter` only for the changed entities. While `when` returns false the component does not subscribe at all, for example while a dialog is closed or for a tile without a zone badge. List the host properties that `filter` or `when` read in `watch`; a change to one of them rescans all entities, and like `entityIdPath`, a custom `shouldUpdate` must let it through.

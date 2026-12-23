@@ -81,7 +81,7 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
   @consumeEntityState({
     entityIdPath: ["assistConfiguration", "pipeline_entity_id"],
   })
-  private _pipelineEntity?: HassEntityState;
+  private _pipelineEntity?: HassEntityState | null;
 
   @state()
   @consume({
@@ -111,7 +111,7 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
     }
     if (changedProperties.has("_pipelineEntity")) {
       const oldState = changedProperties.get("_pipelineEntity") as
-        HassEntityState | undefined;
+        HassEntityState | null | undefined;
       if (oldState && oldState.state !== this._pipelineEntity?.state) {
         this._setTtsSettings();
       }
@@ -120,7 +120,7 @@ export class HaVoiceAssistantSetupStepSuccess extends LitElement {
 
   protected override render() {
     const pipelineEntity = this._pipelineEntity as
-      InputSelectEntity | undefined;
+      InputSelectEntity | null | undefined;
 
     const device = this._device!;
 

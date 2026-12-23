@@ -25,7 +25,7 @@ export class MoreInfoHistoryAndLogbook extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   protected render() {
     if (!this._hassConfig) {
@@ -42,7 +42,10 @@ export class MoreInfoHistoryAndLogbook extends LitElement {
           : ""
       }
       ${
-        computeShowLogBookComponent(this._hassConfig, this._stateObj)
+        computeShowLogBookComponent(
+          this._hassConfig,
+          this._stateObj ?? undefined
+        )
           ? html`
               <ha-more-info-logbook
                 .entityId=${this.entityId}

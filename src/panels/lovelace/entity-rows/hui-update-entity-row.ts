@@ -25,7 +25,7 @@ class HuiUpdateEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: UpdateEntity;
+  private _stateObj?: UpdateEntity | null;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

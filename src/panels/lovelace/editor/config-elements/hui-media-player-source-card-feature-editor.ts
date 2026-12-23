@@ -33,7 +33,7 @@ export class HuiMediaPlayerSourceCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

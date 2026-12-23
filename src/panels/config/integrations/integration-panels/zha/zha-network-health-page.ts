@@ -142,7 +142,7 @@ class ZHANetworkHealthPage extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _states?: Record<string, HassEntityState>;
+  private _states?: Record<string, HassEntityState> | null;
 
   @state() private _updatedAt?: Date;
 

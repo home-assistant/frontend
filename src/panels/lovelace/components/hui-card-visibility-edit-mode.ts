@@ -28,7 +28,7 @@ export class HuiCardVisibilityEditMode extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["itemId"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntity | null;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })

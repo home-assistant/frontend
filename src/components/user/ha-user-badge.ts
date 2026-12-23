@@ -34,7 +34,7 @@ class UserBadge extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_personEntityIds"] })
-  private _personStates?: Record<string, HassEntityState>;
+  private _personStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     if (!this.user) {

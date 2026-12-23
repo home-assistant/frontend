@@ -139,7 +139,7 @@ class HuiPictureElementsCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "image_entity"] })
-  private _imageEntity?: HassEntityState;
+  private _imageEntity?: HassEntityState | null;
 
   @state()
   @consume({

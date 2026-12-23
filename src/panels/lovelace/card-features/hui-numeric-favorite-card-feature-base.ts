@@ -104,7 +104,7 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  protected _stateObj?: TEntity;
+  protected _stateObj?: TEntity | null;
 
   @state()
   @consumeLocalize()

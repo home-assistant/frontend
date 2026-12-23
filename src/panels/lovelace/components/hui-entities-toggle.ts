@@ -24,7 +24,7 @@ class HuiEntitiesToggle extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_toggleEntities"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
   @consumeLocalize()

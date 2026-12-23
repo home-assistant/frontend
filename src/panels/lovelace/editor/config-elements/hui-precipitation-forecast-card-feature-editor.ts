@@ -33,7 +33,7 @@ export class HuiPrecipitationForecastCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -122,8 +122,10 @@ export class HuiPrecipitationForecastCardFeatureEditor
     }
 
     const resolvedType =
-      resolveForecastResolution(this._stateObj, this._config.forecast_type) ||
-      "daily";
+      resolveForecastResolution(
+        this._stateObj ?? undefined,
+        this._config.forecast_type
+      ) || "daily";
     const isHourly = resolvedType === "hourly";
 
     const data: PrecipitationForecastCardFeatureConfig = {
@@ -135,7 +137,7 @@ export class HuiPrecipitationForecastCardFeatureEditor
         : { days_to_show: this._config.days_to_show ?? DEFAULT_DAYS_TO_SHOW }),
     };
 
-    const schema = this._schema(this._stateObj);
+    const schema = this._schema(this._stateObj ?? undefined);
 
     const translations = this._translations(this._localize);
 

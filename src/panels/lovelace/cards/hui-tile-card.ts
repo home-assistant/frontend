@@ -78,12 +78,12 @@ import { LovelaceConfigError } from "../common/lovelace-config-error";
 
 const needsZoneStates = (
   entityId: string | undefined,
-  stateObj: HassEntityState | undefined
+  stateObj: HassEntityState | null | undefined
 ) => {
   const domain = entityId ? computeDomain(entityId) : undefined;
   return (
     (domain === "person" || domain === "device_tracker") &&
-    stateObj !== undefined &&
+    !!stateObj &&
     stateObj.state !== "home" &&
     stateObj.state !== "not_home"
   );
@@ -157,7 +157,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeStates({
@@ -210,7 +210,7 @@ export class HuiTileCard extends LitElement implements LovelaceCard {
       return;
     }
     const oldStateObj = changedProps.get("_stateObj") as
-      HassEntityState | undefined;
+      HassEntityState | null | undefined;
     if (
       this._stateObj &&
       oldStateObj?.entity_id === this._stateObj.entity_id &&
