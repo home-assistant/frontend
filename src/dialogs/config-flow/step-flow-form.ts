@@ -1,5 +1,5 @@
 import type { ContextType } from "@lit/context";
-import { mdiBugPlay } from "@mdi/js";
+import { mdiBugPlay, mdiDownload } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -87,6 +87,9 @@ class StepFlowForm extends LitElement {
   @state() private _debugLogging?: boolean;
 
   @state() private _debugLoggingChanging = false;
+
+  // Set when downloading the log failed after debug logging was disabled
+  @state() private _debugLogReady = false;
 
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
@@ -202,6 +205,33 @@ class StepFlowForm extends LitElement {
     if (!this._offerDebugLogging || this._debugLogging === undefined) {
       return nothing;
     }
+    if (!this._debugLogging && this._debugLogReady) {
+      return html`<ha-alert
+        alert-type="info"
+        class="debug-logging"
+        dismissable
+        .narrow=${this.narrow}
+        .title=${this._i18n.localize(
+          "ui.panel.config.integrations.config_entry.debug_log_ready"
+        )}
+        @alert-dismissed-clicked=${this._dismissDebugLogReady}
+        @keydown=${stopKeydownEnterSpacePropagation}
+      >
+        ${this._i18n.localize(
+          "ui.panel.config.integrations.config_entry.debug_log_ready_description"
+        )}
+        <ha-button
+          slot="action"
+          size="s"
+          appearance="filled"
+          .loading=${this._debugLoggingChanging}
+          @click=${this._retryDownloadDebugLog}
+        >
+          <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
+          ${this._i18n.localize("ui.common.download")}
+        </ha-button>
+      </ha-alert>`;
+    }
     if (!this._debugLogging) {
       return html`<ha-alert
         alert-type="info"
@@ -273,8 +303,12 @@ class StepFlowForm extends LitElement {
         "once"
       );
       this._debugLogging = true;
+      this._debugLogReady = false;
     } catch (err: unknown) {
-      this._showDebugLoggingError(err);
+      this._showDebugLoggingError(
+        "ui.panel.config.integrations.config_flow.error_debug_logging",
+        err
+      );
     } finally {
       this._debugLoggingChanging = false;
     }
@@ -292,7 +326,10 @@ class StepFlowForm extends LitElement {
           "once"
         );
       } catch (err: unknown) {
-        this._showDebugLoggingError(err);
+        this._showDebugLoggingError(
+          "ui.panel.config.integrations.config_flow.error_debug_logging",
+          err
+        );
         return;
       }
       this._debugLogging = false;
@@ -303,23 +340,56 @@ class StepFlowForm extends LitElement {
           this._hassConfig.config
         )
       ) {
-        await downloadIntegrationDebugLog(
-          this._api.callWS,
-          this._hassConfig.config,
-          domain
-        );
+        await this._downloadDebugLog(domain);
       }
     } finally {
       this._debugLoggingChanging = false;
     }
   }
 
-  private _showDebugLoggingError(err: unknown) {
+  private async _retryDownloadDebugLog() {
+    this._debugLoggingChanging = true;
+    try {
+      await this._downloadDebugLog(this.domain!);
+    } finally {
+      this._debugLoggingChanging = false;
+    }
+  }
+
+  // On failure, keeps a download action so the log can be fetched again
+  private async _downloadDebugLog(domain: string) {
+    try {
+      await downloadIntegrationDebugLog(
+        this._api.callWS,
+        this._hassConfig.config,
+        domain
+      );
+      this._debugLogReady = false;
+    } catch (err: unknown) {
+      this._debugLogReady = true;
+      this._showDebugLoggingError(
+        "ui.panel.config.integrations.config_flow.error_downloading_debug_log",
+        err
+      );
+    }
+  }
+
+  private _dismissDebugLogReady() {
+    this._debugLogReady = false;
+  }
+
+  private _showDebugLoggingError(
+    key:
+      | "ui.panel.config.integrations.config_flow.error_debug_logging"
+      | "ui.panel.config.integrations.config_flow.error_downloading_debug_log",
+    err: unknown
+  ) {
     showAlertDialog(this, {
-      text: this._i18n.localize(
-        "ui.panel.config.integrations.config_flow.error_debug_logging",
-        { error: (err as { message?: string })?.message ?? "Unknown error" }
-      ),
+      text: this._i18n.localize(key, {
+        error:
+          (err as { message?: string })?.message ??
+          this._i18n.localize("ui.common.unknown_error"),
+      }),
     });
   }
 
