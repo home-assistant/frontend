@@ -86,11 +86,13 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
   private _escapePressed = false;
 
   private _handleShow = async (ev: Event) => {
+    // Ignore bubbled wa-show events from nested elements (e.g., a dropdown)
+    if (ev.eventPhase !== Event.AT_TARGET) {
+      return;
+    }
     this._drawerOpen = true;
     this.open = true;
-    if (ev.eventPhase === Event.AT_TARGET) {
-      setModalOpen(this._drawer, true);
-    }
+    setModalOpen(this._drawer, true);
     fireEvent(this, "opened");
 
     await this.updateComplete;

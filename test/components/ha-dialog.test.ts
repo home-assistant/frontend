@@ -79,4 +79,28 @@ describe.each(["ha-dialog", "ha-bottom-sheet"] as const)("%s", (tag) => {
       expect(document.activeElement).toBe(host!.querySelector("[autofocus]"))
     );
   });
+
+  it("keeps focus when something inside it opens", async () => {
+    const dialog = document.createElement(tag);
+    host = dialog;
+    host.innerHTML = "<input autofocus /><button></button>";
+    document.body.append(host);
+    await showDialog(dialog);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(host!.querySelector("[autofocus]"))
+    );
+
+    const button = host.querySelector("button")!;
+    button.focus();
+    // The show event of a dropdown bubbles up to the dialog
+    button.dispatchEvent(
+      new Event("wa-show", { bubbles: true, composed: true })
+    );
+    await dialog.updateComplete;
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+
+    expect(document.activeElement).toBe(button);
+  });
 });
