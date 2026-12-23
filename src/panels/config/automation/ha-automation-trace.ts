@@ -361,6 +361,11 @@ export class HaAutomationTrace extends LitElement {
                                     ? 100 - this._splitPosition
                                     : this._splitPosition
                                 }
+                                .defaultPosition=${
+                                  this._isRTL
+                                    ? 100 - DEFAULT_SPLIT_POSITION
+                                    : DEFAULT_SPLIT_POSITION
+                                }
                                 @wa-reposition=${this._splitRepositioned}
                               >
                                 ${this._renderPanes()}

@@ -1,9 +1,13 @@
-import type { HassConfig, HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  HassConfig,
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import "../../../../components/ha-card";
 import "../../../../components/ha-svg-icon";
 import {
@@ -11,7 +15,6 @@ import {
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
 import type {
@@ -31,6 +34,9 @@ import {
   getBatteryName,
   getBatteryPrimaryStat,
   getPowerFromState,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -60,6 +66,7 @@ import {
   fireSankeyNodeMoreInfo,
   MIN_SANKEY_THRESHOLD_FACTOR,
 } from "./common/sankey";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG: Partial<PowerSankeyCardConfig> = {
   group_by_floor: true,
@@ -121,42 +128,41 @@ class HuiPowerSankeyCard
   @state() private _data?: EnergyData;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiPowerSankeyCard, states) {
-      const tracked: HassEntityStates = {};
-      const prefs = this._data?.prefs;
-      if (states && prefs) {
-        [
-          ...prefs.energy_sources.flatMap((source) => {
-            if (source.type === "gas" || source.type === "water") {
-              return [];
-            }
-            if (source.type === "battery") {
-              const rates = getBatteryFlowPowerIds(source);
-              if (rates) {
-                return [
-                  ...Object.values(rates),
-                  // Names a battery that has no name of its own
-                  source.name ? undefined : getBatteryPrimaryStat(source),
-                ];
-              }
-            }
-            return [source.stat_rate];
-          }),
-          ...prefs.device_consumption.map((device) => device.stat_rate),
-        ].forEach((entityId) => {
-          if (entityId && states[entityId]) {
-            tracked[entityId] = states[entityId];
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _trackedStates?: Record<string, HassEntityState>;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): (string | null | undefined)[] {
+    const prefs = this._data?.prefs;
+    if (!prefs) {
+      return [];
+    }
+    return [
+      ...prefs.sources.flatMap((source) => {
+        if (source.resource !== "electricity") {
+          return [];
+        }
+        if (isBatterySource(source)) {
+          const rates = getBatteryFlowPowerIds(source);
+          if (rates) {
+            return [
+              ...Object.values(rates),
+              // Names a battery that has no name of its own
+              source.name ? undefined : getBatteryPrimaryStat(source),
+            ];
           }
-        });
-      }
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data"],
-  })
-  private _states: HassEntityStates = {};
+        }
+        return [source.stat_rate];
+      }),
+      ...getResourceDevices(prefs, "electricity").map(
+        (device) => device.stat_rate
+      ),
+    ];
+  }
+
+  private get _states(): HassEntityStates {
+    return this._trackedStates ?? {};
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -420,7 +426,7 @@ class HuiPowerSankeyCard
     const deviceLabels = computeEnergyDeviceLabels(
       this._states,
       this._formatEntityName,
-      prefs.device_consumption,
+      getResourceDevices(prefs, "electricity"),
       this._data.statsMetadata,
       "stat_rate"
     );
@@ -431,7 +437,7 @@ class HuiPowerSankeyCard
       links: deviceLinks,
       untrackedConsumption,
     } = buildSankeyDeviceNodes({
-      devices: prefs.device_consumption,
+      devices: getResourceDevices(prefs, "electricity"),
       computedStyle,
       localize: this._i18n.localize,
       rootNodeId: "home",
@@ -731,20 +737,18 @@ class HuiPowerSankeyCard
     let to_battery = 0;
 
     // Collect solar power
-    prefs.energy_sources
-      .filter((source) => source.type === "solar")
-      .forEach((source) => {
-        if (source.type === "solar" && source.stat_rate) {
-          const value = this._getCurrentPower(source.stat_rate);
-          if (value > 0) {
-            solar += value;
-          }
+    prefs.sources.filter(isSolarSource).forEach((source) => {
+      if (isSolarSource(source) && source.stat_rate) {
+        const value = this._getCurrentPower(source.stat_rate);
+        if (value > 0) {
+          solar += value;
         }
-      });
+      }
+    });
 
     // Collect grid power (positive = import, negative = export)
-    const gridValues = prefs.energy_sources.flatMap((source) =>
-      source.type === "grid" && source.stat_rate
+    const gridValues = prefs.sources.flatMap((source) =>
+      isGridSource(source) && source.stat_rate
         ? [this._getCurrentPower(source.stat_rate)]
         : []
     );
@@ -768,8 +772,8 @@ class HuiPowerSankeyCard
       battery_to_home: 0,
       battery_to_grid: 0,
     };
-    prefs.energy_sources.forEach((source) => {
-      if (source.type !== "battery") {
+    prefs.sources.forEach((source) => {
+      if (!isBatterySource(source)) {
         return;
       }
       const rates = getBatteryFlowPowerIds(source);
@@ -799,8 +803,8 @@ class HuiPowerSankeyCard
       : undefined;
 
     const hasGridPower = gridValues.length > 0;
-    const hasSolarPower = prefs.energy_sources.some(
-      (source) => source.type === "solar" && source.stat_rate
+    const hasSolarPower = prefs.sources.some(
+      (source) => isSolarSource(source) && source.stat_rate
     );
     const flows = computeConsumptionSingle(
       {

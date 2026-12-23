@@ -1,8 +1,11 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { statesContext } from "../../../../src/data/context";
 import "../../../../src/panels/lovelace/cards/hui-card";
 import type { HuiCard } from "../../../../src/panels/lovelace/cards/hui-card";
 import type { LovelaceCardConfig } from "../../../../src/data/lovelace/config/card";
 import type { LovelaceCard } from "../../../../src/panels/lovelace/types";
+import type { HomeAssistant } from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
 const { tryCreateCardElement } = vi.hoisted(() => ({
@@ -112,5 +115,54 @@ describe("hui-card visibility initialization", () => {
     expect(card.contains(child)).toBe(false);
     expect(card.hidden).toBe(true);
     expect(child.parentElement).toBeNull();
+  });
+
+  it("reconciles visibility when a custom card toggles hidden in its hass setter", () => {
+    const child = makeTestCard();
+    let hassCalls = 0;
+    Object.defineProperty(child, "hass", {
+      set(hass: HomeAssistant) {
+        hassCalls++;
+        child.hidden = hass.states["light.kitchen"]?.state === "off";
+      },
+      configurable: true,
+    });
+    tryCreateCardElement.mockReturnValue(child);
+
+    let deliver: ((states: HassEntityStates) => void) | undefined;
+    const container = document.createElement("div");
+    container.addEventListener("context-request", (ev: Event) => {
+      const contextEv = ev as Event & {
+        context: unknown;
+        callback: (value: HassEntityStates, unsub?: () => void) => void;
+      };
+      if (contextEv.context !== statesContext) {
+        return;
+      }
+      ev.stopPropagation();
+      deliver = (states) => contextEv.callback(states);
+      deliver({
+        "light.kitchen": createMockEntityState("light.kitchen", "off"),
+      });
+    });
+    document.body.appendChild(container);
+
+    const card = document.createElement("hui-card") as HuiCard;
+    card.hass = createMockHass({
+      "light.kitchen": createMockEntityState("light.kitchen", "off"),
+    });
+    card.config = { type: "custom:toggle-hidden" } as LovelaceCardConfig;
+    container.appendChild(card);
+
+    card.load();
+    expect(hassCalls).toBe(1);
+    expect(card.hidden).toBe(true);
+    expect(child.parentElement).toBeNull();
+
+    deliver!({
+      "light.kitchen": createMockEntityState("light.kitchen", "on"),
+    });
+    expect(card.hidden).toBe(false);
+    expect(child.parentElement).toBe(card.querySelector("ha-skeleton-overlay"));
   });
 });

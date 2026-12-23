@@ -39,6 +39,8 @@ import type {
   ParallelAction,
   RepeatAction,
   SequenceAction,
+  WaitAction,
+  WaitForTriggerAction,
 } from "../../data/script";
 import { getActionType } from "../../data/script";
 import { describeAction } from "../../data/script_i18n";
@@ -50,8 +52,13 @@ import type {
   IfActionTraceStep,
   TraceId,
   TriggerTraceStep,
+  WaitActionTraceStep,
 } from "../../data/trace";
-import { getDataFromPath, isTriggerPath } from "../../data/trace";
+import {
+  getDataFromPath,
+  isTriggerPath,
+  waitTakenSlot,
+} from "../../data/trace";
 import type { FrontendLocaleData } from "../../data/translation";
 import type { HomeAssistantFormatters } from "../../types";
 import "./ha-timeline";
@@ -318,6 +325,14 @@ class ActionRenderer {
       return this._handleIf(index);
     }
 
+    if (
+      (actionType === "wait_template" || actionType === "wait_for_trigger") &&
+      ((data as WaitAction | WaitForTriggerAction).on_complete ||
+        (data as WaitAction | WaitForTriggerAction).on_timeout)
+    ) {
+      return this._handleWait(index, actionType);
+    }
+
     if (actionType === "sequence") {
       return this._handleSequence(index);
     }
@@ -580,6 +595,50 @@ class ActionRenderer {
         parts[startLevel + 1] === "condition" ||
         parts.length < startLevel + 2
       ) {
+        continue;
+      }
+
+      i = this._renderItem(i, getActionType(this._getDataFromPath(path)));
+    }
+
+    return i;
+  }
+
+  private _handleWait(
+    index: number,
+    actionType: "wait_template" | "wait_for_trigger"
+  ): number {
+    const waitPath = this.keys[index];
+    const startLevel = waitPath.split("/").length;
+
+    const waitTrace = this._getItem(index)[0] as WaitActionTraceStep;
+    const waitConfig = this._getDataFromPath(waitPath) as
+      WaitAction | WaitForTriggerAction;
+    const name = waitConfig.alias || this.describeStep(waitConfig, actionType);
+    const choice = waitTakenSlot(waitConfig, waitTrace.result);
+
+    this._renderEntry(
+      waitPath,
+      choice
+        ? `${name}: ${this.localize(
+            `ui.panel.config.automation.editor.actions.type.${actionType}.${choice}`
+          )}`
+        : name,
+      undefined,
+      waitConfig.enabled === false
+    );
+
+    let i = index + 1;
+    while (i < this.keys.length) {
+      const path = this.keys[i];
+      const parts = path.split("/");
+
+      if (parts.length <= startLevel) {
+        return i;
+      }
+
+      if (!["on_complete", "on_timeout"].includes(parts[startLevel])) {
+        i++;
         continue;
       }
 

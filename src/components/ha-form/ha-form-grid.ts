@@ -14,7 +14,19 @@ import type {
 
 @customElement("ha-form-grid")
 export class HaFormGrid extends LitElement implements HaFormElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._forms?.forEach((form) => {
+      form.hass = hass;
+    });
+  }
 
   @property({ attribute: false }) public data!: HaFormDataContainer;
 
@@ -78,7 +90,7 @@ export class HaFormGrid extends LitElement implements HaFormElement {
         .map(
           (item) => html`
             <ha-form
-              .hass=${this.hass}
+              .hass=${this._hass}
               .data=${this.data}
               .schema=${[item]}
               .disabled=${this.disabled}

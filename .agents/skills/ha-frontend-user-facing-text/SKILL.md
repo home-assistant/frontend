@@ -7,6 +7,24 @@ description: Home Assistant frontend copy, localization, terminology, and user-f
 
 Use this skill for all user-facing text, translations, labels, buttons, dialog copy, errors, helper text, and review comments about wording.
 
+## Lookup Script
+
+`src/translations/en.json` is large and nested, so dotted keys cannot be grepped directly. Use the bundled script instead of reading or grepping `en.json` in chunks:
+
+```bash
+node script/lookup/translations.mts get <key|prefix>
+node script/lookup/translations.mts search <query> [--keys-only|--values-only] [--prefix <p>]
+node script/lookup/translations.mts where <new.dotted.key>
+node script/lookup/translations.mts refs <dotted.key>
+node script/lookup/translations.mts check-diff [base]
+```
+
+- Use `get` for exact line numbers, resolved `[%key:...%]` values, extracted `{placeholders}` (noting `NAME_PLACEHOLDERS`), and sibling keys.
+- Use `search` to find existing strings to reuse before adding new keys.
+- Use `where` before editing `src/translations/en.json` to get the deepest existing parent and its line range.
+- Use `refs` to check static references, `[%key:...%]` back-references, and dynamic lookup candidates across the codebase.
+- Use `check-diff` when reviewing or finishing a change to check added/removed/changed keys, orphaned keys, dynamic frontend keys, and placeholder names in one pass.
+
 ## Localization
 
 - All user-facing text must be translatable.
@@ -49,7 +67,7 @@ Sentence case examples:
 
 Use "integration" instead of "component" for user-facing product language unless referring to a frontend component in developer context.
 
-Technical product terms are lowercase in prose: automation, entity, device, service.
+Technical product terms are lowercase in prose: automation, entity, device, action.
 
 ## Delete, Remove, Create, Add
 

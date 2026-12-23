@@ -16,7 +16,7 @@ import { css, html, LitElement, nothing, svg } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import { batteryLevelIconPath } from "../../../../common/entity/battery_icon";
 import { shallowEqual } from "../../../../common/util/shallow-equal";
 import "../../../../components/ha-button";
@@ -25,11 +25,12 @@ import "../../../../components/ha-svg-icon";
 import {
   configContext,
   entitiesContext,
+  entityStatesHubContext,
   internationalizationContext,
   reducedMotionContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type { EnergyData } from "../../../../data/energy";
 import {
   computeConsumptionData,
@@ -112,48 +113,32 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
   private _hasEnergyPanel?: boolean;
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyDistrubutionCard, states) {
-      const next: Record<string, HassEntityState | undefined> = {};
-      const data = this._data;
-      if (data?.co2SignalEntity) {
-        next[data.co2SignalEntity] = states?.[data.co2SignalEntity];
-      }
-      if (data && periodIncludesNow(data)) {
-        for (const source of energySourcesByType(data.prefs).battery ?? []) {
-          if (source.stat_soc) {
-            next[source.stat_soc] = states?.[source.stat_soc];
-          }
-          if (source.entity_capacity) {
-            next[source.entity_capacity] = states?.[source.entity_capacity];
-          }
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(this._entityStates, next);
-    },
-    watch: ["_data"],
-  })
-  private _entityStates?: Record<string, HassEntityState | undefined>;
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _entityStates?: Record<string, HassEntityState>;
 
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiEnergyDistrubutionCard, states) {
-      const next: Record<string, string | undefined> = {};
-      if (this._data) {
-        for (const source of energySourcesByType(this._data.prefs).gas ?? []) {
-          next[source.stat_energy_from] =
-            states?.[source.stat_energy_from]?.attributes.unit_of_measurement;
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): string[] {
+    const ids: string[] = [];
+    const data = this._data;
+    if (data?.co2SignalEntity) {
+      ids.push(data.co2SignalEntity);
+    }
+    if (data && periodIncludesNow(data)) {
+      for (const source of energySourcesByType(data.prefs).battery ?? []) {
+        if (source.stat_soc) {
+          ids.push(source.stat_soc);
+        }
+        if (source.entity_capacity) {
+          ids.push(source.entity_capacity);
         }
       }
-      return shallowEqual(this._gasUnits, next) ? this._gasUnits : next;
-    },
-    watch: ["_data"],
-  })
-  private _gasUnits?: Record<string, string | undefined>;
+    }
+    return ids;
+  }
+
+  // Read on demand for gas units, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
 
   @state()
   @consume({
@@ -234,10 +219,12 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     const hasBattery = types.battery !== undefined;
     const hasGas = types.gas !== undefined;
     const hasWater = types.water !== undefined;
-    const gasUnit = this._data.gasUnit;
+    const gasUnit = this._data.units.gas;
     const gasDisplayPrecisions = types.gas
       ?.filter(
-        (source) => this._gasUnits?.[source.stat_energy_from] === gasUnit
+        (source) =>
+          this._hub?.get(source.stat_energy_from)?.attributes
+            .unit_of_measurement === gasUnit
       )
       .map((source) => this._gasDisplayPrecisions?.[source.stat_energy_from])
       .filter((precision): precision is number => precision !== undefined);
@@ -527,7 +514,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             ${formatConsumptionShort(
                               this._i18n.locale,
                               gasUsage,
-                              this._data.gasUnit,
+                              this._data.units.gas,
                               undefined,
                               gasDisplayPrecision
                             )}
@@ -558,7 +545,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                               ${formatConsumptionShort(
                                 this._i18n.locale,
                                 waterUsage,
-                                this._data.waterUnit
+                                this._data.units.water
                               )}
                             </div>
                             <div class="flow">
@@ -799,7 +786,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             ${formatConsumptionShort(
                               this._i18n.locale,
                               waterUsage,
-                              this._data.waterUnit
+                              this._data.units.water
                             )}
                           </div>
                           <span class="label"

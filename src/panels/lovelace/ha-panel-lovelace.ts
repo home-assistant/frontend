@@ -20,6 +20,7 @@ import {
   apiContext,
   connectionContext,
   internationalizationContext,
+  registriesContext,
 } from "../../data/context";
 import { domainToName } from "../../data/integration";
 import { subscribeLovelaceUpdates } from "../../data/lovelace";
@@ -50,10 +51,8 @@ import { showSaveDialog } from "./editor/show-save-config-dialog";
 import "./components/hui-dashboard-loading";
 import type { HuiDashboardLoading } from "./components/hui-dashboard-loading";
 import "./hui-root";
-import {
-  checkStrategyShouldRegenerate,
-  generateLovelaceDashboardStrategy,
-} from "./strategies/get-strategy";
+import { generateLovelaceDashboardStrategy } from "./strategies/get-strategy";
+import { StrategyDependenciesController } from "./strategies/strategy-dependencies-controller";
 import type { Lovelace } from "./types";
 import { generateDefaultView } from "./views/default-view";
 import { fetchDashboards } from "../../data/lovelace/dashboard";
@@ -79,7 +78,25 @@ export class LovelacePanel extends LitElement {
     LovelacePanelConfig | undefined
   >;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @query("hui-root") private _huiRoot?: HTMLElement & { hass?: HomeAssistant };
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    const oldHass = this._hass;
+    this._hass = hass;
+    if (this._huiRoot) {
+      this._huiRoot.hass = hass;
+    }
+    if (oldHass && hass) {
+      this._strategyDependencies.hassUpdated(oldHass, hass);
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -89,11 +106,25 @@ export class LovelacePanel extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
+  @state()
+  @consume({
+    context: registriesContext,
+    subscribe: true,
+    transform: ({ entities, devices, areas }) =>
+      Boolean(entities && devices && areas),
+  })
+  private _registriesReady = false;
+
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
+
+  private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
+    onRegenerate: () => this._debounceRegenerateStrategy(),
+  });
 
   @state() private _panelState: "loading" | "loaded" | "error" | "yaml-editor" =
     "loading";
@@ -202,8 +233,18 @@ export class LovelacePanel extends LitElement {
     `;
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>) {
+  protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
+    if (changedProps.has("lovelace")) {
+      if (this.lovelace && isStrategyDashboard(this.lovelace.rawConfig)) {
+        this._strategyDependencies.setStrategy(
+          "dashboard",
+          this.lovelace.rawConfig.strategy
+        );
+      } else {
+        this._strategyDependencies.clear();
+      }
+    }
     if (!this.lovelace && this._panelState !== "error" && !this._loading) {
       this._fetchConfig(false);
     }
@@ -213,31 +254,6 @@ export class LovelacePanel extends LitElement {
     super.firstUpdated(changedProps);
     if (!this._unsubUpdates) {
       this._subscribeUpdates();
-    }
-  }
-
-  protected updated(changedProperties: PropertyValues): void {
-    super.updated(changedProperties);
-    if (!changedProperties.has("hass")) {
-      return;
-    }
-
-    const oldHass = changedProperties.get("hass") as HomeAssistant | undefined;
-    if (
-      oldHass &&
-      this.hass &&
-      this.lovelace &&
-      isStrategyDashboard(this.lovelace.rawConfig) &&
-      this.hass.config.state === "RUNNING" &&
-      (oldHass.config.state !== "RUNNING" ||
-        checkStrategyShouldRegenerate(
-          "dashboard",
-          this.lovelace.rawConfig.strategy,
-          oldHass,
-          this.hass
-        ))
-    ) {
-      this._debounceRegenerateStrategy();
     }
   }
 
@@ -380,7 +396,7 @@ export class LovelacePanel extends LitElement {
 
       // If strategy defined, apply it here.
       if (isStrategyDashboard(rawConf)) {
-        if (!this.hass?.entities || !this.hass.devices || !this.hass.areas) {
+        if (!this._registriesReady) {
           // We need these to generate a dashboard, wait for them
           return;
         }

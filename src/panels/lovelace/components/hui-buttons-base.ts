@@ -4,14 +4,14 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import {
+  consumeEntityStates,
   consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
 } from "../../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/entity/state-badge";
-import { formattersContext, statesContext } from "../../../data/context";
+import { formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type { HomeAssistantFormatters } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
@@ -28,21 +28,8 @@ export class HuiButtonsBase extends LitElement {
   public configEntities?: EntitiesCardEntityConfig[];
 
   @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: HuiButtonsBase, states) {
-      const next: Record<string, HassEntityState | undefined> = {};
-      if (states) {
-        for (const entityConf of this.configEntities || []) {
-          next[entityConf.entity] = states[entityConf.entity];
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(this._entityStates, next);
-    },
-    watch: ["configEntities"],
-  })
-  private _entityStates: Record<string, HassEntityState | undefined> = {};
+  @consumeEntityStates({ entityIdPath: ["_entityIds"] })
+  private _entityStates?: Record<string, HassEntityState>;
 
   @state()
   @consumeLocalize()
@@ -56,6 +43,11 @@ export class HuiButtonsBase extends LitElement {
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
+  // Read by @consumeEntityStates
+  protected get _entityIds(): string[] | undefined {
+    return this.configEntities?.map((entityConf) => entityConf.entity);
+  }
+
   protected render() {
     if (!this._localize || !this._formatEntityName) {
       return nothing;
@@ -66,7 +58,7 @@ export class HuiButtonsBase extends LitElement {
     return html`
       <ha-chip-set class="ha-scrollbar">
         ${(this.configEntities || []).map((entityConf) => {
-          const stateObj = this._entityStates[entityConf.entity];
+          const stateObj = this._entityStates?.[entityConf.entity];
 
           const name =
             (entityConf.show_name && stateObj) ||

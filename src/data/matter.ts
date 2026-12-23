@@ -114,7 +114,7 @@ export interface MatterCommissioningParameters {
   setup_pin_code: number;
   setup_manual_code: string;
   setup_qr_code: string;
-  // Null when the Matter server does not report them, absent with an older Core.
+  // Null when the Matter server does not report them.
   discriminator?: number | null;
   vendor_id?: number | null;
   product_id?: number | null;

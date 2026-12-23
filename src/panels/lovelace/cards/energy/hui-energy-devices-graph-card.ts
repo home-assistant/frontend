@@ -1,9 +1,9 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { mdiChartDonut, mdiChartBar } from "@mdi/js";
 import { classMap } from "lit/directives/class-map";
+import { keyed } from "lit/directives/keyed";
 import memoizeOne from "memoize-one";
 import type { BarSeriesOption, PieSeriesOption } from "echarts/charts";
 import { PieChart } from "echarts/charts";
@@ -15,23 +15,20 @@ import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/chart/ha-chart-base";
 import "../../../../components/chart/ha-chart-tooltip-marker";
 import {
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
-import type {
-  DeviceConsumptionResource,
-  EnergyData,
-} from "../../../../data/energy";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
+import type { EnergyResourceType, EnergyData } from "../../../../data/energy";
 import {
   computeConsumptionData,
   computeEnergyDeviceLabels,
   computeEnergyStatisticArea,
   energySourcesByType,
   getSummedData,
-  getWaterGasHeatDevices,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -58,9 +55,17 @@ import "../../../../components/ha-card";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-icon-button";
-import { storage } from "../../../../common/decorators/storage";
+import {
+  loadResourceSetting,
+  saveResourceSetting,
+} from "./common/resource-storage";
 import { getEnergyColor } from "./common/color";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
+import { getResourceDevices } from "../../../../data/energy-resources";
+
+const CHART_TYPE_SETTING = "devices-graph-chart-type";
+const HIDDEN_STATS_SETTING = "devices-pie-hidden-stats";
+const EMPTY_HIDDEN_STATS: string[] = [];
 
 @customElement("hui-energy-devices-graph-card")
 export class HuiEnergyDevicesGraphCard
@@ -72,9 +77,12 @@ export class HuiEnergyDevicesGraphCard
     return document.createElement("hui-energy-devices-card-editor");
   }
 
-  protected readonly resource: DeviceConsumptionResource = "electricity";
+  /** The resource of the legacy card types, which have none in their config */
+  protected readonly defaultResource: EnergyResourceType = "electricity";
 
   @state() private _config?: EnergyCardDevicesGraphConfig;
+
+  @state() private _resource: EnergyResourceType = "electricity";
 
   public static getStubConfig(
     _hass: HomeAssistant,
@@ -92,21 +100,28 @@ export class HuiEnergyDevicesGraphCard
 
   @state() private _legendData: NonNullable<CustomLegendOption["data"]> = [];
 
-  @state()
-  @storage({
-    key: "energy-devices-graph-chart-type",
-    state: true,
-    subscribe: false,
-  })
-  protected _chartType?: "bar" | "pie";
+  private get _chartType(): "bar" | "pie" | undefined {
+    return loadResourceSetting(this._resource, CHART_TYPE_SETTING);
+  }
 
-  @state()
-  @storage({
-    key: "energy-devices-pie-hidden-stats",
-    state: true,
-    subscribe: false,
-  })
-  protected _hiddenStats: string[] = [];
+  private set _chartType(value: "bar" | "pie" | undefined) {
+    const oldValue = this._chartType;
+    saveResourceSetting(this._resource, CHART_TYPE_SETTING, value);
+    this.requestUpdate("_chartType", oldValue);
+  }
+
+  private get _hiddenStats(): string[] {
+    return (
+      loadResourceSetting<string[]>(this._resource, HIDDEN_STATS_SETTING) ??
+      EMPTY_HIDDEN_STATS
+    );
+  }
+
+  private set _hiddenStats(value: string[]) {
+    const oldValue = this._hiddenStats;
+    saveResourceSetting(this._resource, HIDDEN_STATS_SETTING, value);
+    this.requestUpdate("_hiddenStats", oldValue);
+  }
 
   private _compoundStats: string[] = [];
 
@@ -116,8 +131,9 @@ export class HuiEnergyDevicesGraphCard
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntityStates;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -147,18 +163,12 @@ export class HuiEnergyDevicesGraphCard
     if (config.collection_key) {
       validateEnergyCollectionKey(config.collection_key);
     }
+    this._resource = config.resource ?? this.defaultResource;
     this._config = config;
   }
 
   private _getUnit(): string {
-    if (this.resource === "electricity" || this.resource === "heat") {
-      return "kWh";
-    }
-    return (
-      (this.resource === "water"
-        ? this._data?.waterUnit
-        : this._data?.gasUnit) ?? ""
-    );
+    return this._data?.units[this._resource] ?? "";
   }
 
   private _getAllowedModes(): ("bar" | "pie")[] {
@@ -178,6 +188,9 @@ export class HuiEnergyDevicesGraphCard
       // If _chartType is not set or not in allowed modes, use first from config
       if (!this._chartType || !allowedModes.includes(this._chartType)) {
         this._chartType = allowedModes[0];
+      }
+      if (this._data) {
+        this._getStatistics(this._data);
       }
     }
   }
@@ -214,25 +227,28 @@ export class HuiEnergyDevicesGraphCard
             "has-header": !!this._config.title,
           })}"
         >
-          <ha-chart-base
-            .data=${this._chartData}
-            .options=${this._createOptions(
-              this._chartType,
-              this._legendData,
-              this._hiddenStats,
-              this._getUnit()
-            )}
-            .height=${`${Math.max(modes.includes("pie") ? 300 : 100, (this._legendData?.length || 0) * 28 + 50)}px`}
-            .sonificationLabelFormatter=${this._sonificationLabel}
-            .extraComponents=${[PieChart]}
-            .expandLegend=${this._config.expand_legend}
-            ?loading=${!this._data}
-            click-label-for-more-info
-            @chart-click=${this._handleChartClick}
-            @dataset-hidden=${this._datasetHidden}
-            @dataset-unhidden=${this._datasetUnhidden}
-            @legend-label-click=${this._handleLegendLabelClick}
-          ></ha-chart-base>
+          ${keyed(
+            this._resource,
+            html`<ha-chart-base
+              .data=${this._chartData}
+              .options=${this._createOptions(
+                this._chartType,
+                this._legendData,
+                this._hiddenStats,
+                this._getUnit()
+              )}
+              .height=${`${Math.max(modes.includes("pie") ? 300 : 100, (this._legendData?.length || 0) * 28 + 50)}px`}
+              .sonificationLabelFormatter=${this._sonificationLabel}
+              .extraComponents=${[PieChart]}
+              .expandLegend=${this._config.expand_legend}
+              ?loading=${!this._data}
+              click-label-for-more-info
+              @chart-click=${this._handleChartClick}
+              @dataset-hidden=${this._datasetHidden}
+              @dataset-unhidden=${this._datasetUnhidden}
+              @legend-label-click=${this._handleLegendLabelClick}
+            ></ha-chart-base>`
+          )}
         </div>
       </ha-card>
     `;
@@ -348,7 +364,7 @@ export class HuiEnergyDevicesGraphCard
       // The untracked slice is not a statistic, so it has no label.
       (this._deviceLabels[statisticId] ||
         getStatisticLabel(
-          this._states,
+          this._hub.states,
           this._formatters.formatEntityName,
           statisticId,
           this._data?.statsMetadata[statisticId]
@@ -360,7 +376,7 @@ export class HuiEnergyDevicesGraphCard
     const data = energyData.stats;
     const compareData = energyData.statsCompare;
     const unit = this._getUnit();
-    const isElectricity = this.resource === "electricity";
+    const isElectricity = this._resource === "electricity";
 
     const chartData: NonNullable<(BarSeriesOption | PieSeriesOption)["data"]> =
       [];
@@ -430,16 +446,16 @@ export class HuiEnergyDevicesGraphCard
     const computedStyle = getComputedStyle(this);
 
     const devices =
-      this.resource === "electricity"
-        ? energyData.prefs.device_consumption
-        : getWaterGasHeatDevices(energyData.prefs, this.resource);
+      this._resource === "electricity"
+        ? getResourceDevices(energyData.prefs, "electricity")
+        : getResourceDevices(energyData.prefs, this._resource);
 
     this._compoundStats = devices
       .map((d) => d.included_in_stat)
       .filter(Boolean) as string[];
 
     this._deviceLabels = computeEnergyDeviceLabels(
-      this._states,
+      this._hub.states,
       this._formatters.formatEntityName,
       devices,
       energyData.statsMetadata
@@ -519,7 +535,7 @@ export class HuiEnergyDevicesGraphCard
       let totalUsed: number;
       let compareTotalUsed: number;
       let showUntracked: boolean;
-      if (this.resource === "electricity") {
+      if (this._resource === "electricity") {
         const { summedData, compareSummedData } = getSummedData(energyData);
         const { consumption, compareConsumption } = computeConsumptionData(
           summedData,
@@ -534,7 +550,7 @@ export class HuiEnergyDevicesGraphCard
           "home" in summedData;
       } else {
         const sources =
-          energySourcesByType(energyData.prefs)[this.resource] ?? [];
+          energySourcesByType(energyData.prefs)[this._resource] ?? [];
         const sumSources = (stats: EnergyData["stats"]) =>
           sources.reduce(
             (acc, s) =>
@@ -646,7 +662,7 @@ export class HuiEnergyDevicesGraphCard
         noLabelClick:
           id === "untracked" ||
           isExternalStatistic(id) ||
-          !(id in this._states),
+          !this._hub.states.has(id),
       };
     });
     // filter out hidden stats in place
@@ -675,7 +691,7 @@ export class HuiEnergyDevicesGraphCard
       e.detail.event?.target?.type === "tspan" // label
     ) {
       const id = (e.detail.data as any).id as string;
-      if (id !== "untracked" && !isExternalStatistic(id) && this._states[id]) {
+      if (id !== "untracked" && !isExternalStatistic(id) && this._hub.get(id)) {
         fireEvent(this, "hass-more-info", {
           entityId: id,
         });
@@ -687,7 +703,7 @@ export class HuiEnergyDevicesGraphCard
     ev: HASSDomEvent<HASSDomEvents["legend-label-click"]>
   ) {
     const entityId = ev.detail.id;
-    if (isExternalStatistic(entityId) || !this._states[entityId]) {
+    if (isExternalStatistic(entityId) || !this._hub.get(entityId)) {
       return;
     }
     fireEvent(this, "hass-more-info", { entityId });
@@ -705,7 +721,10 @@ export class HuiEnergyDevicesGraphCard
   }
 
   private _datasetHidden(ev: CustomEvent<{ id: string }>) {
-    this._hiddenStats = [...this._hiddenStats, ev.detail.id];
+    const hiddenStats = this._hiddenStats;
+    if (!hiddenStats.includes(ev.detail.id)) {
+      this._hiddenStats = [...hiddenStats, ev.detail.id];
+    }
     this._getStatistics(this._data!);
   }
 
@@ -740,8 +759,38 @@ export class HuiEnergyDevicesGraphCard
   `;
 }
 
+@customElement("hui-water-devices-graph-card")
+class HuiWaterDevicesGraphCard extends HuiEnergyDevicesGraphCard {
+  protected readonly defaultResource = "water";
+
+  public static getStubConfig(): DevicesGraphCardConfig {
+    return { type: "water-devices-graph" };
+  }
+}
+
+@customElement("hui-gas-devices-graph-card")
+class HuiGasDevicesGraphCard extends HuiEnergyDevicesGraphCard {
+  protected readonly defaultResource = "gas";
+
+  public static getStubConfig(): DevicesGraphCardConfig {
+    return { type: "gas-devices-graph" };
+  }
+}
+
+@customElement("hui-heat-devices-graph-card")
+class HuiHeatDevicesGraphCard extends HuiEnergyDevicesGraphCard {
+  protected readonly defaultResource = "heat";
+
+  public static getStubConfig(): DevicesGraphCardConfig {
+    return { type: "heat-devices-graph" };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-energy-devices-graph-card": HuiEnergyDevicesGraphCard;
+    "hui-water-devices-graph-card": HuiWaterDevicesGraphCard;
+    "hui-gas-devices-graph-card": HuiGasDevicesGraphCard;
+    "hui-heat-devices-graph-card": HuiHeatDevicesGraphCard;
   }
 }

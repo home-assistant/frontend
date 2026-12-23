@@ -60,6 +60,7 @@ import type { LabelRegistryEntry } from "../../../data/label/label_registry";
 import {
   TARGET_SEPARATOR,
   getTargetComboBoxItemType,
+  isExistingTarget,
   type SingleHassServiceTarget,
 } from "../../../data/target";
 import { getTriggerDomain } from "../../../data/trigger";
@@ -288,15 +289,28 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   }
 
   private _initialize(type: AddElementType) {
-    const replacing = this.params!.replacingItemKey;
-    const queryTarget = replacing
-      ? undefined
-      : getAddAutomationElementTargetFromQuery(
-          this._states,
-          this._registries.devices,
-          this._registries.areas,
-          type
-        );
+    const { replacingItemKey: replacing, target } = this.params!;
+    const paramTarget =
+      !replacing &&
+      target &&
+      isExistingTarget(
+        target,
+        this._states,
+        this._registries.devices,
+        this._registries.areas,
+        this._registries.floors
+      )
+        ? target
+        : undefined;
+    const queryTarget =
+      replacing || target
+        ? undefined
+        : getAddAutomationElementTargetFromQuery(
+            this._states,
+            this._registries.devices,
+            this._registries.areas,
+            type
+          );
     this._openedFromQuery = !!queryTarget;
 
     if (replacing) {
@@ -342,8 +356,9 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       getConditionIcons(connection, config);
     }
 
-    if (queryTarget) {
-      this._selectedTarget = queryTarget;
+    const startTarget = queryTarget ?? paramTarget;
+    if (startTarget) {
+      this._selectedTarget = startTarget;
       this._tab = "targets";
       this._fetchTargetElements();
     }
@@ -486,7 +501,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       this._services,
       this._triggerDescriptions,
       this._conditionDescriptions,
-      this._manifests
+      this._manifests,
+      !!params.servicesOnly
     );
     const systemDomains = this._systemDomains;
 
@@ -558,7 +574,11 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
             ? html`<ha-button-toggle-group
                 variant="neutral"
                 active-variant="brand"
-                .buttons=${this._getTabButtons(type, localize)}
+                .buttons=${this._getTabButtons(
+                  type,
+                  localize,
+                  !!params.servicesOnly
+                )}
                 .active=${this._tab}
                 size="s"
                 full-width
@@ -585,6 +605,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
                 .addElementType=${type}
                 .replacingItemKey=${params.replacingItemKey}
                 .items=${this._getAllItems(sources)}
+                .hideBlocks=${!!params.servicesOnly}
                 @search-element-picked=${this._searchItemSelected}
               >
               </ha-automation-add-search>`
@@ -716,7 +737,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
                   slot="actionItems"
                   href=${documentationUrl(
                     this._hassConfig,
-                    DOCUMENTATION_PATHS[type]
+                    this.params!.documentationPath ?? DOCUMENTATION_PATHS[type]
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -805,7 +826,8 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       services: ElementSources["services"],
       triggerDescriptions: ElementSources["triggerDescriptions"],
       conditionDescriptions: ElementSources["conditionDescriptions"],
-      manifests: ElementSources["manifests"]
+      manifests: ElementSources["manifests"],
+      servicesOnly: boolean
     ): ElementSources => ({
       type,
       localize,
@@ -814,6 +836,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       triggerDescriptions,
       conditionDescriptions,
       manifests,
+      servicesOnly,
     })
   );
 
@@ -864,7 +887,11 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
   private _getTimeLocationGroups = memoizeOne(getTimeLocationGroups);
 
   private _getTabButtons = memoizeOne(
-    (type: AddElementType, localize: ElementSources["localize"]) => {
+    (
+      type: AddElementType,
+      localize: ElementSources["localize"],
+      servicesOnly: boolean
+    ) => {
       const tabButtons = [
         {
           label: localize("ui.panel.config.automation.editor.tabs.target"),
@@ -875,7 +902,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
           value: "groups",
         },
       ];
-      if (type !== "trigger") {
+      if (type !== "trigger" && !servicesOnly) {
         tabButtons.push({
           label: localize("ui.panel.config.automation.editor.blocks"),
           value: "blocks",
@@ -1232,8 +1259,9 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
       haStyleScrollbar,
       css`
         ha-bottom-sheet {
-          --ha-bottom-sheet-height: 90vh;
-          --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+          --ha-bottom-sheet-height: calc(
+            var(--ha-dynamic-viewport-height) - var(--ha-space-12)
+          );
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
           --ha-bottom-sheet-max-width: 888px;
           --ha-bottom-sheet-padding: 0;
@@ -1252,16 +1280,7 @@ class DialogAddAutomationElement extends DialogHistoryMixin<
           --ha-dialog-min-height: min(
             920px,
             calc(
-              100vh - max(
-                  var(--safe-area-inset-bottom),
-                  var(--ha-space-4)
-                ) - max(var(--safe-area-inset-top), var(--ha-space-4))
-            )
-          );
-          --ha-dialog-min-height: min(
-            920px,
-            calc(
-              100dvh - max(
+              var(--ha-dynamic-viewport-height) - max(
                   var(--safe-area-inset-bottom),
                   var(--ha-space-4)
                 ) - max(var(--safe-area-inset-top), var(--ha-space-4))

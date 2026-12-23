@@ -122,6 +122,8 @@ export interface LovelaceConfigEditorTab {
 export interface LovelaceConfigEditorAction {
   default?: UiAction;
   optional?: boolean;
+  /** Actions the user can pick. All actions when not set. */
+  actions?: UiAction[];
 }
 
 export type LovelaceConfigEditorActions = Record<
@@ -142,6 +144,7 @@ export interface LovelaceConfigEditor<
   configKeyOrder?: readonly string[];
   schemaDependencies?: readonly string[];
   assertConfig?(config: T): void;
+  normalizeConfig?(config: T, hass: HomeAssistant): T;
   configToData?(config: T): D;
   dataToConfig?(data: D): T;
   getSchema(

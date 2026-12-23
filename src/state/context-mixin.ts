@@ -1,4 +1,9 @@
 import { ContextProvider } from "@lit/context";
+import type { Connection } from "home-assistant-js-websocket";
+import {
+  entityStatesColl,
+  getEntityStatesStore,
+} from "home-assistant-js-websocket";
 import type { ConditionDescriptions } from "../data/condition";
 import { subscribeConditions } from "../data/condition";
 import {
@@ -18,6 +23,7 @@ import {
   connectionSingleContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   fullEntitiesContext,
@@ -56,6 +62,7 @@ import type {
 } from "../types";
 import { subscribeBrandsAccessToken } from "../util/brands-url";
 import type { HassBaseEl } from "./hass-base-mixin";
+import { EntityStatesHub } from "./entity-states-hub";
 import { LazyContextProvider } from "./lazy-context-provider";
 import { RelatedContextProvider } from "./related-context-provider";
 
@@ -113,10 +120,6 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
       string,
       ContextProvider<any> | undefined
     > = {
-      states: new ContextProvider(this, {
-        context: statesContext,
-        initialValue: this.hass ? this.hass.states : this._pendingHass.states,
-      }),
       services: new ContextProvider(this, {
         context: servicesContext,
         initialValue: this.hass
@@ -192,6 +195,17 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
     };
 
     private __lazyContextProviders = {
+      states: new LazyContextProvider(this, {
+        context: statesContext,
+        subscribeFn: (connection, setValue) => {
+          const coll = entityStatesColl(connection, { batchUpdates: true });
+          // Hand over the loaded states right away, so consumers don't render without them.
+          if (coll.state) {
+            setValue(coll.state);
+          }
+          return coll.subscribe(setValue);
+        },
+      }),
       labels: new LazyContextProvider(this, {
         context: labelsContext,
         subscribeFn: (connection, setValue) =>
@@ -250,6 +264,10 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     private __relatedContextProvider = new RelatedContextProvider(this);
 
+    private __entityStatesHubProvider = new ContextProvider(this, {
+      context: entityStatesHubContext,
+    });
+
     private __reducedMotionProvider = new ContextProvider(this, {
       context: reducedMotionContext,
       initialValue: false,
@@ -276,19 +294,25 @@ export const contextMixin = <T extends Constructor<HassBaseEl>>(
 
     protected hassConnected() {
       super.hassConnected();
-      for (const [key, value] of Object.entries(this.hass!)) {
-        if (key in this.__contextProviders) {
-          this.__contextProviders[key]!.setValue(value);
+      for (const [key, provider] of Object.entries(this.__contextProviders)) {
+        if (key in this.hass!) {
+          provider!.setValue(this.hass![key]);
         }
       }
 
-      // Provide connection to lazy providers so they can subscribe on demand
-      const connection = this.hass!.connection!;
+      this._connectContextProviders(this.hass!.connection!);
+      this.__relatedContextProvider.connect();
+    }
+
+    protected _connectContextProviders(connection: Connection) {
+      this.__entityStatesHubProvider.setValue(
+        new EntityStatesHub(
+          getEntityStatesStore(connection, { batchUpdates: true })
+        )
+      );
       for (const provider of Object.values(this.__lazyContextProviders)) {
         provider.setConnection(connection);
       }
-
-      this.__relatedContextProvider.connect();
     }
 
     protected _updateHass(obj: Partial<HomeAssistant>) {

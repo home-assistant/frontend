@@ -54,17 +54,17 @@ export const getDefaultPanelUrlPath = (
   return defaultPanel;
 };
 
-export const getDefaultPanel = (hass: HomeAssistant): PanelInfo => {
-  const panel = getDefaultPanelUrlPath(
-    hass.userData,
-    hass.systemData,
-    hass.panels
-  );
+export const getDefaultPanel = (
+  userData: HomeAssistant["userData"],
+  systemData: HomeAssistant["systemData"],
+  panels: Panels
+): PanelInfo => {
+  const panel = getDefaultPanelUrlPath(userData, systemData, panels);
 
   return (
-    (panel ? hass.panels[panel] : undefined) ??
-    hass.panels[DEFAULT_PANEL] ??
-    hass.panels[NOT_FOUND_PANEL]
+    (panel ? panels[panel] : undefined) ??
+    panels[DEFAULT_PANEL] ??
+    panels[NOT_FOUND_PANEL]
   );
 };
 

@@ -1,12 +1,21 @@
 import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
 import { customElement, property } from "lit/decorators";
-import { consume } from "../../common/decorators/consume";
+import {
+  consume,
+  ContextSubscriptionController,
+} from "../../common/decorators/consume";
 import type { NavigateOptions } from "../../common/navigate";
 import { navigate } from "../../common/navigate";
+import { callSafely } from "../../common/util/call-safely";
 import { deepEqual } from "../../common/util/deep-equal";
-import { internationalizationContext } from "../../data/context";
+import {
+  entityStatesHubContext,
+  internationalizationContext,
+} from "../../data/context";
 import type { CustomPanelInfo } from "../../data/panel_custom";
+import type { EntityStatesHub } from "../../state/entity-states-hub";
+import { LegacyHassStatesController } from "../../state/legacy-hass-states";
 import type {
   HomeAssistant,
   HomeAssistantInternationalization,
@@ -44,12 +53,33 @@ export class HaPanelCustom extends ReactiveElement {
 
   private _setProperties?: (props: Record<string, unknown>) => void;
 
+  private _entityStatesHub?: EntityStatesHub;
+
+  // Context requests don't leave the iframe document, so embedded panels get
+  // the hub through the iframe entrypoint.
+  private _setIframeEntityStatesHub?: (hub?: EntityStatesHub) => void;
+
   private _wasDisconnected = false;
+
+  // Custom panels expect a new `hass` on every state change.
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => this._setProperties?.({ hass }),
+  });
 
   // Set for embedded-iframe panels that opt out of the container padding via
   // `handle_safe_area`; we then inject the resolved insets into the (same
   // origin) iframe document so the panel can consume `--safe-area-inset-*`.
   private _syncSafeArea = false;
+
+  constructor() {
+    super();
+    this._legacyHassStates.setActive(true);
+    new ContextSubscriptionController(this, entityStatesHubContext, (hub) => {
+      this._entityStatesHub = hub;
+      callSafely(() => this._setIframeEntityStatesHub?.(hub));
+    });
+  }
 
   protected createRenderRoot() {
     return this;
@@ -61,9 +91,15 @@ export class HaPanelCustom extends ReactiveElement {
   public navigate = (path: string, options?: NavigateOptions) =>
     navigate(path, options);
 
-  public registerIframe(initialize, setProperties) {
+  public registerIframe(
+    initialize,
+    setProperties,
+    setEntityStatesHub: (hub?: EntityStatesHub) => void
+  ) {
+    this._setIframeEntityStatesHub = setEntityStatesHub;
+    setEntityStatesHub(this._entityStatesHub);
     initialize(this.panel, {
-      hass: this.hass,
+      hass: this._legacyHassStates.apply(this.hass),
       narrow: this.narrow,
       route: this.route,
     });
@@ -153,7 +189,8 @@ export class HaPanelCustom extends ReactiveElement {
     const props = {};
     // @ts-ignore
     for (const key of changedProps.keys()) {
-      props[key] = this[key];
+      props[key] =
+        key === "hass" ? this._legacyHassStates.apply(this.hass) : this[key];
     }
     this._setProperties(props);
   }
@@ -161,6 +198,7 @@ export class HaPanelCustom extends ReactiveElement {
   private _cleanupPanel() {
     delete window.customPanel;
     this._setProperties = undefined;
+    this._setIframeEntityStatesHub = undefined;
     this._syncSafeArea = false;
     while (this.lastChild) {
       this.removeChild(this.lastChild);
@@ -238,7 +276,7 @@ export class HaPanelCustom extends ReactiveElement {
             setCustomPanelProperties(element, props);
           setCustomPanelProperties(element, {
             panel,
-            hass: this.hass,
+            hass: this._legacyHassStates.apply(this.hass),
             narrow: this.narrow,
             route: this.route,
           });

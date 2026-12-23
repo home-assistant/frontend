@@ -42,6 +42,8 @@ export class ContextSubscriptionController<
 > implements ReactiveController {
   private _unsubscribe?: () => void;
 
+  private _disposed = false;
+
   constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
     private readonly _context: Context<unknown, ValueType>,
@@ -52,6 +54,9 @@ export class ContextSubscriptionController<
   }
 
   public hostConnected(): void {
+    if (this._disposed) {
+      return;
+    }
     this._host.dispatchEvent(
       new ContextEvent(
         this._context,
@@ -67,12 +72,29 @@ export class ContextSubscriptionController<
     this._unsubscribe = undefined;
   }
 
+  /**
+   * Permanently tear down the subscription, detach from the host, and reject
+   * any delayed deliveries (such as buffered `LazyContextProvider` callbacks).
+   */
+  public dispose(): void {
+    if (this._disposed) {
+      return;
+    }
+    this._disposed = true;
+    this.hostDisconnected();
+    this._host.removeController(this);
+  }
+
   // Class field arrow function so the identity is stable per instance, which the
   // provider's subscription bookkeeping and `ContextRoot` deduping rely on.
   private readonly _callback: ContextCallback<ValueType> = (
     value,
     unsubscribe
   ) => {
+    if (this._disposed) {
+      unsubscribe?.();
+      return;
+    }
     // A different provider answered (e.g. re-parenting); drop the stale one.
     if (this._unsubscribe && this._unsubscribe !== unsubscribe) {
       this._unsubscribe();

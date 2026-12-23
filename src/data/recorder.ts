@@ -1,5 +1,7 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { DEFAULT_ENTITY_NAME } from "../common/entity/entity_name_config";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import { getEntityState } from "../common/entity/entity_state_lookup";
 import type { HaDurationData } from "../components/ha-duration-input";
 import type { HomeAssistant } from "../types";
 import { firstWeekday } from "../common/datetime/first_weekday";
@@ -116,6 +118,17 @@ export interface StatisticsValidationResultMeanTypeChanged {
 
 export const VOLUME_UNITS = ["L", "gal", "ft³", "m³", "CCF", "MCF"] as const;
 
+export const MASS_UNITS = [
+  "g",
+  "kg",
+  "lb",
+  "mg",
+  "oz",
+  "st",
+  "t",
+  "µg",
+] as const;
+
 export const ENERGY_UNITS = [
   "J",
   "kJ",
@@ -141,6 +154,7 @@ export interface StatisticsUnitConfiguration {
     "Pa" | "hPa" | "kPa" | "bar" | "cbar" | "mbar" | "inHg" | "psi" | "mmHg";
   temperature?: "°C" | "°F" | "K";
   volume?: (typeof VOLUME_UNITS)[number];
+  mass?: (typeof MASS_UNITS)[number];
 }
 
 const _statisticTypes = [
@@ -414,12 +428,12 @@ export const adjustStatisticsSum = (
 };
 
 export const getStatisticLabel = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   statisticsId: string,
   statisticsMetaData: StatisticsMetaData | undefined
 ): string => {
-  const entity = states[statisticsId];
+  const entity = getEntityState(states, statisticsId);
   if (entity) {
     return formatEntityName(entity, DEFAULT_ENTITY_NAME);
   }
@@ -428,13 +442,13 @@ export const getStatisticLabel = (
 };
 
 export const getDisplayUnit = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   statisticsId: string | undefined,
   statisticsMetaData: StatisticsMetaData | undefined
 ): string | null | undefined => {
   let unit: string | undefined;
   if (statisticsId) {
-    unit = states[statisticsId]?.attributes.unit_of_measurement;
+    unit = getEntityState(states, statisticsId)?.attributes.unit_of_measurement;
   }
   return unit === undefined
     ? statisticsMetaData?.statistics_unit_of_measurement

@@ -1,7 +1,6 @@
 import type {
   Connection,
   HassConfig,
-  HassEntityStates,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { ReactiveControllerHost } from "lit";
@@ -15,14 +14,20 @@ import {
   configContext,
   connectionContext,
   entitiesContext,
+  entityStatesHubContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "./context";
-import type { EnergyCollection, EnergyData } from "./energy";
+import type {
+  EnergyCollection,
+  EnergyData,
+  EnergyResourceType,
+} from "./energy";
 import { getEnergyDataCollection, hasCombinableEnergySources } from "./energy";
+import { ENERGY_RESOURCES } from "./energy-resources";
 import type { FrontendLocaleData } from "./translation";
 import type { HomeAssistant } from "../types";
+import type { EntityStatesHub } from "../state/entity-states-hub";
 
 export interface EnergyCollectionControllerOptions {
   /** Subscribed only while this returns a config. */
@@ -64,8 +69,10 @@ export class EnergyCollectionController extends ContextController {
   @consumeContext({ context: entitiesContext, subscribe: true })
   private _entities?: HomeAssistant["entities"];
 
-  @consumeContext({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates;
+  @consumeContext({ context: entityStatesHubContext, subscribe: true })
+  private _hub?: EntityStatesHub;
+
+  private _unsubHubReady?: UnsubscribeFunc;
 
   @consumeContext({
     context: internationalizationContext,
@@ -166,8 +173,13 @@ export class EnergyCollectionController extends ContextController {
       },
       stats: {},
       statsMetadata: {},
-      waterUnit: "",
-      gasUnit: "",
+      // Without statistics, only fixed units are known yet
+      units: Object.fromEntries(
+        ENERGY_RESOURCES.map((resource) => [
+          resource.key,
+          resource.fixedUnit ?? "",
+        ])
+      ) as Record<EnergyResourceType, string>,
     };
 
     return this._placeholderData;
@@ -185,12 +197,35 @@ export class EnergyCollectionController extends ContextController {
   hostDisconnected(): void {
     this._connected = false;
     this._unsubscribe();
+    this._stopWaitingForHub();
   }
 
   protected contextUpdated(): void {
     if (!this._unsub) {
+      this._stopWaitingForHub();
       this._subscribe();
     }
+  }
+
+  // The collection reads states once to pick units and the CO2 sensor, so
+  // it has to wait for the first states to come.
+  private _hubReady(hub: EntityStatesHub): boolean {
+    if (hub.ready) {
+      this._stopWaitingForHub();
+      return true;
+    }
+    this._unsubHubReady ??= hub.subscribe(() => {
+      if (hub.ready) {
+        this._stopWaitingForHub();
+        this._subscribe();
+      }
+    });
+    return false;
+  }
+
+  private _stopWaitingForHub(): void {
+    this._unsubHubReady?.();
+    this._unsubHubReady = undefined;
   }
 
   private _subscribe(): void {
@@ -199,7 +234,7 @@ export class EnergyCollectionController extends ContextController {
       !this._connection ||
       !this._callWS ||
       !this._entities ||
-      !this._states ||
+      !this._hub ||
       !this._locale ||
       !this._hassConfig
     ) {
@@ -214,6 +249,9 @@ export class EnergyCollectionController extends ContextController {
     if (this._unsub && key === this._key) {
       return;
     }
+    if (!this._hubReady(this._hub)) {
+      return;
+    }
     this._unsubscribe();
     this._key = key;
     this._hasData = false;
@@ -221,7 +259,7 @@ export class EnergyCollectionController extends ContextController {
     this._collection = getEnergyDataCollection(this._connection, {
       callWS: this._callWS,
       entities: this._entities,
-      states: this._states,
+      states: this._hub.states,
       locale: this._locale,
       config: this._hassConfig,
       panelUrl: this._panelUrl ?? "",

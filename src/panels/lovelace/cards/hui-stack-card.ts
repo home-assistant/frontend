@@ -26,7 +26,19 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
     return { cards: [] };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._cards?.forEach((card) => {
+      card.hass = hass;
+    });
+  }
 
   @property({ type: Boolean }) public preview = false;
 
@@ -76,19 +88,12 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
   protected update(changedProperties: PropertyValues<this>) {
     super.update(changedProperties);
 
-    if (this._cards) {
-      if (changedProperties.has("hass")) {
-        this._cards.forEach((card) => {
-          card.hass = this.hass;
-        });
-      }
-      if (changedProperties.has("preview")) {
-        this._cards.forEach((card) => {
-          card.preview = this.preview;
-        });
-        if (this._errorCard) {
-          this._errorCard.preview = this.preview;
-        }
+    if (this._cards && changedProperties.has("preview")) {
+      this._cards.forEach((card) => {
+        card.preview = this.preview;
+      });
+      if (this._errorCard) {
+        this._errorCard.preview = this.preview;
       }
     }
 
@@ -99,7 +104,7 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
 
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
-    element.hass = this.hass;
+    element.hass = this._hass;
     element.preview = this.preview;
     element.config = cardConfig;
     element.load();

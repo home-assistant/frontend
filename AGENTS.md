@@ -20,7 +20,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - The frontend uses custom elements built with Lit and TypeScript strict mode.
 - Components communicate with the backend through the Home Assistant WebSocket API.
 - Use `ha-` for Home Assistant components, `hui-` for Lovelace UI components, and `dialog-` for dialogs.
-- Prefer `ha-*` components and current Web Awesome wrappers. Avoid adding new legacy `mwc-*` usage.
+- Prefer `ha-*` components and current Web Awesome wrappers.
 - Leaf components should consume narrow Lit contexts instead of taking the broad `hass` object unless they are containers that own and provide `hass`.
 
 ## Development Standards
@@ -34,7 +34,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 - Scope styles to components, use theme custom properties, and keep layouts mobile-first and RTL-safe.
 - All user-facing text must be localized through the translation system.
 - Do not write tests just because you changed some code. Write a test when there is real logic that could break without anyone noticing, and explain what the test protects.
-- Before changing or adding a component in `src/components/`, read its `.record.md` file. When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
+- Before changing or adding a component in `src/components/`, read its `.record.md` file. Find it with `node script/lookup/records.mts find <tag>`, or run `check-diff` for a whole branch. When a change needs a design decision, add it to the record as an `[open]` statement and follow `ha-frontend-ux-readiness`.
 
 ## Project Skills
 
@@ -53,6 +53,7 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 - `ha-frontend-user-facing-text`: localization, terminology, sentence case, and Home Assistant text style.
 - `ha-frontend-review`: PR template use, documentation needed in other repositories, existing review feedback, review checklist, recurring issues, screenshots for visible changes, and UI/UX evidence including gallery specifications.
 - `ha-frontend-ux-readiness`: UI/UX routing that complements frontend review for new user experiences.
+- `ha-frontend-pull-requests`: which kind of change it is, whether it goes to a pull request, a UX discussion, a feature request or an architecture discussion, and the title, body, checklist and follow-up of a pull request.
 - `ha-frontend-gallery`: gallery pages, demos, sidebar structure, content, and verification.
 - `ha-frontend-demo`: standalone demo structure, configurations, navigation, shared stubs, the embed other sites use, and verification.
 - `ha-frontend-browser-checks`: checking a change in a browser at real device sizes, in light and dark mode, right to left (RTL) and with long translations, and screenshots and recorded demos for pull requests.
@@ -61,7 +62,7 @@ Keep skills current with the code they describe. When a change makes a skill wro
 
 ## Pull Requests
 
-When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the PR body. Preserve template sections, check only the appropriate type-of-change boxes, and do not check checklist items on behalf of the user. If the PR includes UI changes, add screenshots or a short video, taken as `ha-frontend-browser-checks` describes. Only ask the user to add them when you can't take them yourself.
+Before opening or updating a pull request, load `ha-frontend-pull-requests` and use `.github/PULL_REQUEST_TEMPLATE.md` as the body.
 
 ## AI policy
 

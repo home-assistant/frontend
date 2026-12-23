@@ -167,8 +167,10 @@ export interface DelayAction extends BaseAction {
 
 export interface WaitAction extends BaseAction {
   wait_template: string;
-  timeout?: number;
+  timeout?: number | Partial<WaitForTriggerActionParts> | string;
   continue_on_timeout?: boolean;
+  on_complete?: Action | Action[];
+  on_timeout?: Action | Action[];
 }
 
 export interface WaitForTriggerActionParts extends BaseAction {
@@ -183,6 +185,8 @@ export interface WaitForTriggerAction extends BaseAction {
   wait_for_trigger: Trigger | Trigger[];
   timeout?: number | Partial<WaitForTriggerActionParts> | string;
   continue_on_timeout?: boolean;
+  on_complete?: Action | Action[];
+  on_timeout?: Action | Action[];
 }
 
 export interface RepeatAction extends BaseAction {
@@ -545,8 +549,20 @@ export const migrateAutomationAction = (
   }
 
   if (actionType === "wait_for_trigger") {
-    const _action = action as WaitForTriggerAction;
-    migrateAutomationTrigger(_action.wait_for_trigger, report);
+    migrateAutomationTrigger(
+      (action as WaitForTriggerAction).wait_for_trigger,
+      report
+    );
+  }
+
+  if (actionType === "wait_template" || actionType === "wait_for_trigger") {
+    const _action = action as WaitAction | WaitForTriggerAction;
+    if (_action.on_complete) {
+      migrateAutomationAction(_action.on_complete, report);
+    }
+    if (_action.on_timeout) {
+      migrateAutomationAction(_action.on_timeout, report);
+    }
   }
 
   return action;

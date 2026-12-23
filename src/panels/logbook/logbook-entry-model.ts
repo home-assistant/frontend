@@ -1,10 +1,9 @@
 import { isSameDay } from "date-fns";
-import type {
-  HassEntityStates,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeEntityNameParts } from "../../common/entity/compute_entity_name_display";
+import type { EntityStatesLookup } from "../../common/entity/entity_state_lookup";
+import { getEntityState } from "../../common/entity/entity_state_lookup";
 import { stateColorCss } from "../../common/entity/state_color";
 import type {
   LocalizeFunc,
@@ -213,7 +212,7 @@ export const computeUserCause = (
 };
 
 export const computeContextCause = (
-  states: HassEntityStates,
+  states: EntityStatesLookup,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   item: LogbookEntry
@@ -224,7 +223,10 @@ export const computeContextCause = (
   ) {
     const name =
       (item.context_entity_id
-        ? entityPrimaryName(states[item.context_entity_id], registries)
+        ? entityPrimaryName(
+            getEntityState(states, item.context_entity_id),
+            registries
+          )
         : undefined) ?? item.context_name;
     if (name) {
       return {
@@ -248,8 +250,10 @@ export const computeContextCause = (
 
   if (item.context_state && item.context_entity_id) {
     const name =
-      entityPrimaryName(states[item.context_entity_id], registries) ??
-      item.context_entity_id_name;
+      entityPrimaryName(
+        getEntityState(states, item.context_entity_id),
+        registries
+      ) ?? item.context_entity_id_name;
     if (name) {
       return { type: "state", name, entityId: item.context_entity_id };
     }
@@ -264,7 +268,8 @@ export const computeContextCause = (
     const { platform, entityId } = parseTriggerSource(item.source);
     if (platform === "state" || platform === "numeric_state") {
       const name = entityId
-        ? (entityPrimaryName(states[entityId], registries) ?? entityId)
+        ? (entityPrimaryName(getEntityState(states, entityId), registries) ??
+          entityId)
         : localize(
             `ui.components.logbook.trigger_type.${platform}` as LocalizeKeys
           ) || platform;
@@ -309,7 +314,7 @@ export const computeContextCause = (
 };
 
 export const computeLogbookCause = (
-  states: HassEntityStates,
+  states: EntityStatesLookup,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   item: LogbookEntry,
@@ -358,7 +363,7 @@ export const isRunCause = (cause?: LogbookCause): boolean =>
 
 // A row shows the run over the user who started it; the dialog shows both.
 export const computeRowCause = (
-  states: HassEntityStates,
+  states: EntityStatesLookup,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   item: LogbookEntry,
@@ -495,7 +500,7 @@ export interface BuildLogbookItemOptions {
 }
 
 export const computeLogbookItem = (
-  states: HassEntityStates,
+  states: EntityStatesLookup,
   registries: HomeAssistantRegistries,
   localize: LocalizeFunc,
   formatters: LogbookStateFormatters,
@@ -506,7 +511,9 @@ export const computeLogbookItem = (
   const domain = entry.entity_id
     ? computeDomain(entry.entity_id)
     : entry.domain;
-  const currentStateObj = entry.entity_id ? states[entry.entity_id] : undefined;
+  const currentStateObj = entry.entity_id
+    ? getEntityState(states, entry.entity_id)
+    : undefined;
   const historicStateObj = currentStateObj
     ? createHistoricState(currentStateObj, entry.state)
     : undefined;

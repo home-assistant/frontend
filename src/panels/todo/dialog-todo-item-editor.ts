@@ -125,7 +125,21 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
       this._checked = false;
       this._due = undefined;
     }
-    this._initDirtyTracking({ type: "deep" }, this._currentState());
+    // A new item is compared with an empty form, so one that comes filled in
+    // can be added straight away.
+    this._initDirtyTracking(
+      { type: "deep" },
+      params.item && "uid" in params.item
+        ? this._currentState()
+        : {
+            summary: "",
+            description: "",
+            due: undefined,
+            checked: false,
+            hasTime: false,
+          }
+    );
+    this._updateDirtyState(this._currentState());
   }
 
   // Dates are manipulated and displayed in the browser timezone
@@ -199,6 +213,19 @@ class DialogTodoItemEditor extends DirtyStateProviderMixin<TodoItemFormState>()(
             this._error
               ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
               : ""
+          }
+          ${
+            this._params.rejectedList
+              ? html`<ha-alert alert-type="info">
+                  ${this._i18n.localize(
+                    "ui.components.todo.item.list_rejected",
+                    {
+                      requested: this._params.rejectedList,
+                      selected: listName,
+                    }
+                  )}
+                </ha-alert>`
+              : nothing
           }
 
           <div class="flex">

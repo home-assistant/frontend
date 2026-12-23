@@ -10,7 +10,7 @@ import {
 import { floorDefaultIcon } from "../../../../components/ha-floor-icon";
 import type { AreaRegistryEntry } from "../../../../data/area/area_registry";
 import type { EnergyPreferences } from "../../../../data/energy";
-import { getEnergyPreferences } from "../../../../data/energy";
+import { getEnergyPreferences, isGridSource } from "../../../../data/energy";
 import { getHomeBatteryStateOfChargeEntities } from "../../../../data/energy-battery";
 import type { SecurityAlertEntityConfig } from "../../../../data/frontend";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
@@ -46,7 +46,6 @@ import { findMaintenanceEntities } from "../../../maintenance/strategies/mainten
 import {
   computeDefaultSecurityAlertVisibility,
   filterSecurityAlertEntities,
-  resolveSecurityAlertSeverity,
 } from "../../../security/strategies/security-alerts";
 import { findSecurityEntities } from "../../../security/strategies/security-view-strategy";
 import {
@@ -135,28 +134,6 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
     "floors",
     "panels",
   ];
-
-  static shouldRegenerate(
-    config: HomeOverviewViewStrategyConfig,
-    oldHass: HomeAssistant,
-    newHass: HomeAssistant
-  ) {
-    return (
-      this.registryDependencies.some((key) => oldHass[key] !== newHass[key]) ||
-      (config.alert_entities?.some(
-        (alertEntity) =>
-          resolveSecurityAlertSeverity(
-            alertEntity,
-            oldHass.states[alertEntity.entity]
-          ) !==
-          resolveSecurityAlertSeverity(
-            alertEntity,
-            newHass.states[alertEntity.entity]
-          )
-      ) ??
-        false)
-    );
-  }
 
   static async generate(
     config: HomeOverviewViewStrategyConfig,
@@ -388,8 +365,11 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       ).length > 0;
 
     const alertEntities = config.alert_entities ?? [];
+    const potentialAlertEntities = alertEntities.filter(
+      (alertEntity) => alertEntity.severity !== "warning"
+    );
     const alertSeverityEntities = filterSecurityAlertEntities(
-      alertEntities,
+      potentialAlertEntities,
       hass,
       "alert"
     );
@@ -416,8 +396,8 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
 
     const hasEnergy =
       hass.panels.energy &&
-      (energyPrefs?.energy_sources.some(
-        (source) => source.type === "grid" && !!source.stat_energy_from
+      (energyPrefs?.sources.some(
+        (source) => isGridSource(source) && !!source.stat_energy_from
       ) ??
         false);
 
@@ -593,23 +573,19 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       heading_style: "title",
     };
 
-    const alertsCard: HomeSummaryCard | undefined = alertSeverityEntities.length
-      ? ({
-          type: "home-summary",
-          summary: "alerts",
-          alert_entities: alertSeverityEntities,
-          tap_action: {
-            action: "navigate",
-            navigation_path: "/security?historyBack=1",
-          },
-          visibility: [
-            {
-              condition: "or",
-              conditions: alertActiveConditions,
+    const alertsCard: HomeSummaryCard | undefined =
+      potentialAlertEntities.length
+        ? ({
+            type: "home-summary",
+            summary: "alerts",
+            alert_entities: potentialAlertEntities,
+            hide_empty: true,
+            tap_action: {
+              action: "navigate",
+              navigation_path: "/security?historyBack=1",
             },
-          ],
-        } satisfies HomeSummaryCard)
-      : undefined;
+          } satisfies HomeSummaryCard)
+        : undefined;
 
     const mobileAlertsSection: LovelaceSectionConfig | undefined = alertsCard
       ? {
@@ -706,27 +682,29 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
       floorsSections.length === 0 &&
       !favoritesSection &&
       !hasVisibleSummaryCards &&
-      alertSeverityEntities.length
+      alertsCard
         ? {
             type: "grid",
             column_span: maxColumns,
-            cards: [
-              {
-                type: "conditional",
-                conditions: [
+            cards: alertActiveConditions.length
+              ? [
                   {
-                    condition: "not",
+                    type: "conditional",
                     conditions: [
                       {
-                        condition: "or",
-                        conditions: alertActiveConditions,
+                        condition: "not",
+                        conditions: [
+                          {
+                            condition: "or",
+                            conditions: alertActiveConditions,
+                          },
+                        ],
                       },
                     ],
-                  },
-                ],
-                card: emptyStateCard,
-              } satisfies ConditionalCardConfig,
-            ],
+                    card: emptyStateCard,
+                  } satisfies ConditionalCardConfig,
+                ]
+              : [emptyStateCard],
           }
         : undefined;
 

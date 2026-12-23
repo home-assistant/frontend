@@ -6,12 +6,14 @@ import { isNavigationClick } from "../common/dom/is-navigation-click";
 import { navigate } from "../common/navigate";
 import {
   configContext,
+  entityStatesHubContext,
   internationalizationContext,
   uiContext,
 } from "../data/context";
 import { updateHassGroups } from "../data/context/updateContext";
 import type { CustomPanelInfo } from "../data/panel_custom";
 import { baseEntrypointStyles } from "../resources/styles";
+import type { EntityStatesHub } from "../state/entity-states-hub";
 import type { HomeAssistant } from "../types";
 import { createCustomPanelElement } from "../util/custom-panel/create-custom-panel-element";
 import { dropRealmCollections } from "../util/custom-panel/drop-realm-collections";
@@ -23,6 +25,8 @@ let initialized = false;
 // Kept so we can clean up after ourselves on pagehide without depending on
 // `window.parent.customPanel`, which `_cleanupPanel()` may already have deleted.
 let connection: Connection | undefined;
+let entityStatesHubProvider:
+  ContextProvider<typeof entityStatesHubContext> | undefined;
 
 function setProperties(properties) {
   if (properties.hass?.connection) {
@@ -32,6 +36,18 @@ function setProperties(properties) {
     return;
   }
   setCustomPanelProperties(panelEl, properties);
+}
+
+// The hub comes from the parent window's realm, so consumers must duck type it.
+function setEntityStatesHub(hub?: EntityStatesHub) {
+  if (!entityStatesHubProvider) {
+    entityStatesHubProvider = new ContextProvider(document.documentElement, {
+      context: entityStatesHubContext,
+    });
+  }
+  if (hub) {
+    entityStatesHubProvider.setValue(hub);
+  }
 }
 
 function initialize(
@@ -124,7 +140,11 @@ function initialize(
 function handleReady() {
   if (initialized) return;
   initialized = true;
-  window.parent.customPanel!.registerIframe(initialize, setProperties);
+  window.parent.customPanel!.registerIframe(
+    initialize,
+    setProperties,
+    setEntityStatesHub
+  );
 }
 
 // Initial load

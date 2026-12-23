@@ -11,7 +11,9 @@ import {
 } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import memoizeOne from "memoize-one";
+import "@home-assistant/components/info-button";
 import { refine } from "superstruct";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
@@ -21,23 +23,20 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../components/ha-form/types";
-import "../../../components/ha-help-tooltip";
 import "../../../components/ha-navigation-picker";
 import type { HaSelectSelectEvent } from "../../../components/ha-select";
-import "../../../components/ha-service-control";
 import "../../../components/input/ha-input";
 import type { HaInput } from "../../../components/input/ha-input";
 import { servicesContext, statesContext } from "../../../data/context";
 import type {
   ActionConfig,
-  CallServiceActionConfig,
   NavigateActionConfig,
   UrlActionConfig,
 } from "../../../data/lovelace/config/action";
-import type { ServiceAction } from "../../../data/script";
 import { canToggleState } from "../../../common/entity/can_toggle_state";
 import { canToggleDomain } from "../../../common/entity/can_toggle_domain";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import "../editor/perform-action/hui-perform-action-editor";
 
 export type UiAction = Exclude<ActionConfig["action"], "fire-dom-event">;
 
@@ -137,21 +136,6 @@ export class HuiActionEditor extends LitElement {
     return config?.url_path || "";
   }
 
-  get _service(): string {
-    const config = this.config as CallServiceActionConfig;
-    return config?.perform_action || config?.service || "";
-  }
-
-  private _serviceAction = memoizeOne(
-    (config: CallServiceActionConfig): ServiceAction => ({
-      action: this._service,
-      ...(config.data || config.service_data
-        ? { data: config.data ?? config.service_data }
-        : null),
-      target: config.target,
-    })
-  );
-
   private _navigateSchema = memoizeOne(
     (
       relatedEntityId?: string,
@@ -217,33 +201,52 @@ export class HuiActionEditor extends LitElement {
       }`,
     };
 
+    const placeholder = action ? undefined : this.label;
+
     return html`
-      <div class="dropdown">
-        <ha-select
-          .label=${this.label}
-          .configValue=${"action"}
-          @selected=${this._actionPicked}
-          .value=${action}
-          .options=${[
-            ...(this.required ? [] : [defaultOption]),
-            ...actions.map((actn) => ({
-              value: actn,
-              iconPath: ACTION_ICONS[actn],
-              label: this._localize(
-                `ui.panel.lovelace.editor.action-editor.actions.${actn}`
-              ),
-            })),
-          ]}
-        >
-        </ha-select>
-        ${
-          this.tooltipText
-            ? html`
-                <ha-help-tooltip .label=${this.tooltipText}></ha-help-tooltip>
-              `
-            : nothing
-        }
-      </div>
+      ${
+        this.label || this.tooltipText
+          ? html`
+              <div class="header">
+                ${this.label ? html`<span>${this.label}</span>` : nothing}
+                ${
+                  this.tooltipText
+                    ? html`<hac-info-button
+                        placement="bottom-start"
+                        .accessibleLabel=${
+                          this.label
+                            ? this._localize(
+                                "ui.panel.lovelace.editor.action-editor.about",
+                                { name: this.label }
+                              )
+                            : undefined
+                        }
+                        >${this.tooltipText}</hac-info-button
+                      >`
+                    : nothing
+                }
+              </div>
+            `
+          : nothing
+      }
+      <ha-select
+        aria-label=${ifDefined(this.label)}
+        .label=${placeholder}
+        .configValue=${"action"}
+        @selected=${this._actionPicked}
+        .value=${action}
+        .options=${[
+          ...(this.required ? [] : [defaultOption]),
+          ...actions.map((actn) => ({
+            value: actn,
+            iconPath: ACTION_ICONS[actn],
+            label: this._localize(
+              `ui.panel.lovelace.editor.action-editor.actions.${actn}`
+            ),
+          })),
+        ]}
+      >
+      </ha-select>
       ${
         this.config?.action === "navigate"
           ? html`
@@ -278,11 +281,12 @@ export class HuiActionEditor extends LitElement {
         this.config?.action === "call-service" ||
         this.config?.action === "perform-action"
           ? html`
-              <ha-service-control
-                .value=${this._serviceAction(this.config)}
-                narrow
-                @value-changed=${this._serviceValueChanged}
-              ></ha-service-control>
+              <hui-perform-action-editor
+                .config=${this.config}
+                .context=${this.context}
+                .label=${this.label}
+                @value-changed=${this._formValueChanged}
+              ></hui-perform-action-editor>
             `
           : nothing
       }
@@ -326,10 +330,6 @@ export class HuiActionEditor extends LitElement {
         data = { url_path: this._url_path };
         break;
       }
-      case "perform-action": {
-        data = { perform_action: this._service };
-        break;
-      }
       case "navigate": {
         data = { navigation_path: this._navigation_path };
         break;
@@ -369,58 +369,26 @@ export class HuiActionEditor extends LitElement {
   private _computeFormLabel = (schema: SchemaUnion<typeof ASSIST_SCHEMA>) =>
     this._localize(`ui.panel.lovelace.editor.action-editor.${schema.name}`);
 
-  private _serviceValueChanged(ev: CustomEvent) {
-    ev.stopPropagation();
-    const value = {
-      ...this.config!,
-      action: "perform-action",
-      perform_action: ev.detail.value.action || "",
-      data: ev.detail.value.data,
-      target: ev.detail.value.target || {},
-    };
-    if (!ev.detail.value.data) {
-      delete value.data;
-    }
-    // "service_data" is allowed for backwards compatibility but replaced with "data" on write
-    if ("service_data" in value) {
-      delete value.service_data;
-    }
-    if ("service" in value) {
-      delete value.service;
-    }
-
-    fireEvent(this, "value-changed", { value });
-  }
-
   static styles = css`
-    .dropdown {
-      position: relative;
-    }
-    ha-help-tooltip {
-      position: absolute;
-      right: 40px;
-      top: 16px;
-      inset-inline-start: initial;
-      inset-inline-end: 40px;
-      direction: var(--direction);
+    .header {
+      display: flex;
+      align-items: center;
+      gap: var(--ha-space-1);
+      min-height: var(--ha-space-7);
+      margin-bottom: var(--ha-space-1);
     }
     ha-select,
     ha-input {
       width: 100%;
     }
-    ha-service-control,
     ha-navigation-picker,
     ha-form {
       display: block;
     }
     ha-input,
-    ha-service-control,
     ha-navigation-picker,
     ha-form {
       margin-top: 8px;
-    }
-    ha-service-control {
-      --service-control-padding: 0;
     }
   `;
 }

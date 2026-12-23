@@ -18,8 +18,8 @@ export interface ConnectionSubscriptionControllerOptions {
 
 /**
  * Subscribes the host to a websocket subscription while it is connected,
- * using the connection from context. Replaces `SubscribeMixin` for
- * components that no longer take `hass`.
+ * using the connection from context, for components that no longer take
+ * `hass`.
  */
 export class ConnectionSubscriptionController extends ContextController {
   @consumeContext({

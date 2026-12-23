@@ -72,6 +72,7 @@ Built on `LitElement`. Picks several entities with a stack of `ha-entity-picker`
 - `accessibility.1` Reordering only works by dragging the handle. There is no keyboard way to reorder.
 - `accessibility.2` Mismatch: the label is a `label` element that isn't linked to any field.
 - `accessibility.3` Mismatch: the drag handle is an icon with no accessible name.
+- `accessibility.4` After an entity is added, focus moves to its new field if focus is still in the add picker or has fallen to the page. Focus already moved elsewhere is left alone.
 
 **Integration**
 
