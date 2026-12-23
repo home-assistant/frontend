@@ -38,7 +38,7 @@ import { hasAction, hasAnyAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
-  LovelaceCardEditor,
+  LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
 import type { GaugeCardConfig } from "./types";
@@ -55,9 +55,10 @@ export const severityMap = {
 
 @customElement("hui-gauge-card")
 class HuiGaugeCard extends LitElement implements LovelaceCard {
-  public static async getConfigElement(): Promise<LovelaceCardEditor> {
-    await import("../editor/config-elements/hui-gauge-card-editor");
-    return document.createElement("hui-gauge-card-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-gauge-card-editor");
+    return new editor.GaugeCardEditor();
   }
 
   public static getStubConfig(
