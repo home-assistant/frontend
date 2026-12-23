@@ -1,12 +1,11 @@
+import { sameItems, sameRecord } from "../../common/compare";
 import {
   subscribeAllEntityStates,
   subscribeEntityState,
 } from "../../data/entity-states";
 import { REPLACED } from "../../data/entity-states/change";
-import {
-  sameEntityIds,
-  subscribeEntityStatesRecord,
-} from "../../data/entity-states/entity-states-record";
+import { subscribeEntityStatesRecord } from "../../data/entity-states/entity-states-record";
+import { subscribeFilteredEntityStates } from "../../data/entity-states/filtered-entity-states";
 import type {
   EntityStates,
   EntityStatesChange,
@@ -73,7 +72,7 @@ export const consumeEntityStates = (config: {
         (id): id is string => typeof id === "string"
       );
     },
-    sameKey: sameEntityIds,
+    sameKey: sameItems,
     subscribe: subscribeEntityStatesRecord,
   });
 
@@ -123,3 +122,51 @@ export const consumeAllEntityStates = (
     },
   });
 };
+
+/**
+ * Keeps the field set to a record of the entities that `filter` matches,
+ * keyed by entity ID, or `null` while the states have not loaded yet. The
+ * record stays the same object until a matching entity is added, removed or
+ * changed, so with `@state()` the host only updates for those.
+ *
+ * `filter` runs for every entity when the states load, and after that only
+ * for the entities that changed. While `when` returns `false`, there is no
+ * subscription and the field keeps its last value. List the host properties
+ * that `filter` or `when` read in `watch`: when one changes, `filter` runs
+ * again for all entities. They are checked before every update of the host,
+ * so they must update the host when they change.
+ *
+ * @example
+ * @state()
+ * @consumeFilteredEntityStates({
+ *   filter: (entityId, _stateObj, host: MyCard) =>
+ *     entityId.startsWith(`${host._config?.domain}.`),
+ *   watch: ["_config"],
+ * })
+ * private _entities?: Record<string, HassEntityState> | null;
+ */
+export const consumeFilteredEntityStates = <Host = unknown>(config: {
+  filter: (entityId: string, stateObj: HassEntityState, host: Host) => boolean;
+  when?: (host: Host) => boolean;
+  watch?: readonly PropertyKey[];
+}): ConsumeDecorator<Record<string, HassEntityState> | null> =>
+  createConsumeDecorator<
+    readonly unknown[],
+    Record<string, HassEntityState> | null
+  >({
+    key: (host) =>
+      config.when && !config.when(host as Host)
+        ? undefined
+        : (config.watch ?? []).map(
+            (name) => (host as Record<PropertyKey, unknown>)[name]
+          ),
+    sameKey: sameItems,
+    sameValue: sameRecord,
+    keepValueWithoutKey: true,
+    subscribe: (host, _watched, callback) =>
+      subscribeFilteredEntityStates(host, {
+        filter: (entityId, stateObj) =>
+          config.filter(entityId, stateObj, host as Host),
+        callback,
+      }),
+  });
