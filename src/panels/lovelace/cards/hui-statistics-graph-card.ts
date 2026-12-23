@@ -315,7 +315,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
     const autoMode = period === "auto";
     return this._energyStart && this._energyEnd && (!period || autoMode)
       ? getSuggestedPeriod(this._energyStart, this._energyEnd)
-      : autoMode
+      : autoMode || !period
         ? undefined
         : period;
   }
