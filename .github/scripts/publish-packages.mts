@@ -279,7 +279,7 @@ const main = async () => {
 
     if (plan.supersededBy && !publishedVersions.includes(plan.version)) {
       skip(
-        `Not released: a newer frontend release published ${plan.supersededBy} under ${plan.distTag} since this one, and ${plan.version} would move ${plan.distTag} back to older code`,
+        `Not released: ${plan.supersededBy} is on npm already, and ${plan.version} would move ${plan.distTag} back to older code`,
         "notice"
       );
       return;

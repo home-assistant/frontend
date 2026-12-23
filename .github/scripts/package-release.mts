@@ -400,9 +400,9 @@ export interface PlannedRelease {
   publish: boolean;
   // Why a stable frontend release publishes a beta instead
   heldBack?: string;
-  // The version a newer frontend release published under the same npm tag
-  // since this one. Publishing, or deploying Storybook, would go back to
-  // older code.
+  // A newer version on npm: a newer stable version, or what a newer frontend
+  // release published under the same npm tag. Publishing, or deploying
+  // Storybook, would go back to older code.
   supersededBy?: string;
 }
 
@@ -437,7 +437,9 @@ interface PlanReleaseOptions {
 //
 // A frontend release that runs again after a newer one published under the
 // same npm tag publishes nothing, like a beta release that is run again when
-// the next beta is out.
+// the next beta is out. Neither does a version older than the newest stable one:
+// dev keeps 1.2.0 when a breaking change made it 2.0.0 in rc, until it has
+// changes of its own to release.
 export const planRelease = (
   options: PlanReleaseOptions
 ): PlannedRelease | undefined => {
@@ -445,6 +447,12 @@ export const planRelease = (
 
   if (!plan) {
     return undefined;
+  }
+
+  const newest = newestStableVersion(options.publishedVersions);
+
+  if (newest && compareStableVersions(newest, options.version) > 0) {
+    return { ...plan, publish: false, supersededBy: newest };
   }
 
   // A release publishes one version of a package, so what came under the same

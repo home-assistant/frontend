@@ -460,6 +460,44 @@ describe("planRelease", () => {
     ).toEqual({ ...release, version: "0.3.1" });
   });
 
+  it("does not publish a version older than the newest stable one", () => {
+    // A breaking change in rc made 1.2.0 into 2.0.0, and dev still has 1.2.0
+    const publishedVersions = [
+      "1.1.0",
+      "1.2.0-beta.0",
+      "2.0.0-beta.0",
+      "2.0.0",
+    ];
+
+    expect(
+      planRelease({
+        version: "1.2.0",
+        publishedVersions,
+        prerelease: false,
+        changes,
+      })
+    ).toEqual({
+      version: "1.2.0",
+      distTag: "latest",
+      publish: false,
+      supersededBy: "2.0.0",
+    });
+    expect(
+      planRelease({
+        version: "1.2.0",
+        publishedVersions,
+        prerelease: true,
+        changes,
+        latestBetaChanges: "- Something else.",
+      })
+    ).toEqual({
+      version: "1.2.0-beta.1",
+      distTag: "beta",
+      publish: false,
+      supersededBy: "2.0.0",
+    });
+  });
+
   it("does not publish a beta of a stable version", () => {
     expect(
       planRelease({
