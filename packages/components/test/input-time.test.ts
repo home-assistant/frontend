@@ -279,6 +279,32 @@ describe("hac-input-time", () => {
     expect(events.slice(-1)).toEqual(["change:14:00"]);
   });
 
+  // A lone 1 would stand for 13 hours otherwise
+  it("shows the hour of the value when the format changes while typing", async () => {
+    const { field, type, texts, settle } = await mount(
+      `<hac-input-time label="Start" hour-format="12" locale="en" value="14:30"></hac-input-time>`
+    );
+    field.focus();
+    await type("1");
+    field.hourFormat = "24";
+    await settle();
+    expect(field.value).toBe("13:30");
+    expect(texts()).toEqual(["13", "30"]);
+    // The next digit starts over, like after any finished number
+    await type("0");
+    await type("9");
+    expect(field.value).toBe("09:30");
+
+    // The same number in both formats can still be typed to the end
+    field.focus();
+    await type("1");
+    field.hourFormat = "12";
+    await settle();
+    expect(texts()).toEqual(["1", "30", "AM"]);
+    await type("4");
+    expect(field.value).toBe("14:30");
+  });
+
   // The field must never show a complete time while its value is empty
   it("keeps the value in line when the format changes half way", async () => {
     const { field, type, texts, settle, events } = await mount(
