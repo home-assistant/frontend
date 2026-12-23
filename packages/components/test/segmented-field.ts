@@ -53,6 +53,15 @@ export const mountSegmentedField = async <T extends SegmentedFieldBase>(
         await settle();
       }
     },
+    // jsdom has no ClipboardEvent
+    paste: async (text: string) => {
+      root.activeElement!.dispatchEvent(
+        Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
+          clipboardData: { getData: () => text },
+        })
+      );
+      await settle();
+    },
     press: async (key: string) => {
       root.activeElement!.dispatchEvent(
         new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })

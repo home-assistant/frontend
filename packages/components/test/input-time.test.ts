@@ -210,15 +210,90 @@ describe("hac-input-time", () => {
     expect(texts()).toEqual(["", ""]);
   });
 
+  // The value was empty before too, so nothing else tells them apart
+  it("empties a half typed time when asked to while focused", async () => {
+    const { field, press, type, texts, settle } = await mount(
+      `<hac-input-time label="Start" hour-format="24"></hac-input-time><button></button>`
+    );
+    field.focus();
+    await type("14");
+    field.value = "";
+    await settle();
+    expect(texts()).toEqual(["", ""]);
+
+    // Also after leaving, when nobody took up the last input event
+    field.value = "14:30";
+    await settle();
+    field.focus();
+    await press("Backspace");
+    document.querySelector("button")!.focus();
+    field.value = "";
+    await settle();
+    expect(texts()).toEqual(["", ""]);
+  });
+
+  // A save on change would first save the time nobody wants anymore
+  it("fires change once when clearing", async () => {
+    const { field, press, settle, events } = await mount(
+      `<hac-input-time label="Start" hour-format="24" value="10:00" with-clear></hac-input-time>`
+    );
+    field.focus();
+    await press("ArrowUp");
+    const clear = field.shadowRoot!.querySelector<HTMLElement>(
+      '[part="clear-button"]'
+    )!;
+    clear.focus();
+    clear.click();
+    await settle();
+    expect(events).toEqual(["input:11:00", "input:", "change:"]);
+  });
+
+  // The language can load while someone already types
+  it("keeps what someone typed when the format changes", async () => {
+    const { field, type, texts, settle, events } = await mount(
+      `<hac-input-time label="Start" hour-format="24" value="10:00"></hac-input-time><button></button>`
+    );
+    field.focus();
+    await type("14");
+    field.hourFormat = "12";
+    field.locale = "en";
+    await settle();
+    expect(texts()).toEqual(["02", "00", "PM"]);
+    field.hourFormat = "24";
+    await settle();
+    expect(texts()).toEqual(["14", "00"]);
+    document.querySelector("button")!.focus();
+    expect(events.at(-1)).toBe("change:14:00");
+  });
+
+  // It would turn 2:30 PM into half past midnight
+  it("doesn't take a zero alone for midnight", async () => {
+    const { field, type, texts, settle } = await mount(
+      `<hac-input-time label="Start" hour-format="12" locale="en" value="14:30"></hac-input-time><button></button>`
+    );
+    field.focus();
+    await type("0");
+    document.querySelector("button")!.focus();
+    await settle();
+    expect(texts()).toEqual(["", "30", "PM"]);
+    field.focus();
+    await type("00");
+    expect(field.value).toBe("00:30");
+  });
+
   it("shows seconds when asked to, or when the value has some", async () => {
-    const { field, texts, settle } = await mount(
-      `<hac-input-time label="Start" hour-format="24" value="14:30:15"></hac-input-time>`
+    const { field, texts, settle, events } = await mount(
+      `<hac-input-time label="Start" hour-format="24" value="14:30:15"></hac-input-time><button></button>`
     );
     expect(texts()).toEqual(["14", "30", "15"]);
+    field.focus();
     field.seconds = "never";
     await settle();
     expect(texts()).toEqual(["14", "30"]);
     expect(field.value).toBe("14:30");
+    // Nobody changed the time
+    document.querySelector("button")!.focus();
+    expect(events).toEqual([]);
     field.seconds = "always";
     field.value = "09:00";
     await settle();

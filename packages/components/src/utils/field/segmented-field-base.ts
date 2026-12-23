@@ -9,6 +9,7 @@ import {
 import { property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { closePath } from "../../icons/close";
 import { renderIcon } from "../../icons/render-icon";
@@ -63,6 +64,8 @@ export abstract class SegmentedFieldBase<
 
   @query(".segments") private _container?: HTMLElement;
 
+  @query(".clear") private _clearButton?: HTMLElement;
+
   /** What the segments show, also while it isn't a complete value. */
   protected values: SegmentValues = {};
 
@@ -73,15 +76,18 @@ export abstract class SegmentedFieldBase<
   // The focus moved on by itself, so a colon typed out of habit is ignored
   private _movedOn = false;
 
-  private _focused = false;
-
   // The value was set from outside since the segments last read it
   private _outdated = true;
 
   // The value at the last change event
   private _committed = "";
 
+  // The value of the last input event, until a parent sets it back
+  private _announced?: string;
+
   private _selectAfterRender = false;
+
+  private _focusAfterRender = false;
 
   public get value(): string {
     return this.normalizeValue(super.value);
@@ -90,9 +96,11 @@ export abstract class SegmentedFieldBase<
   public set value(value: string | null | undefined) {
     // A parent that sets back what it got from the input event must not reset
     // what someone is typing
-    if (!this._focused || this.normalizeValue(value ?? "") !== this.value) {
+    const normal = this.normalizeValue(value ?? "");
+    if (normal !== this._announced || normal !== this.value) {
       this._outdated = true;
     }
+    this._announced = undefined;
     super.value = value;
   }
 
@@ -128,12 +136,24 @@ export abstract class SegmentedFieldBase<
   /** The segment values of a pasted text, if it can be read. */
   protected abstract segmentsFromText(text: string): SegmentValues | undefined;
 
+  /** Shows the value again after what can show changed, like the seconds. */
+  protected refreshSegments(): void {
+    const { value } = this;
+    this._typing = undefined;
+    this._committed = this.normalizeValue(this._committed);
+    // Without a value, someone may have filled in a part
+    if (value || this.isBlank()) {
+      this.values = this.segmentsFrom(value);
+    }
+    this.valuesLoaded(this.values);
+  }
+
   /** Called with values from outside or pasted, to show what they need. */
   protected valuesLoaded(_values: SegmentValues): void {
     // Subclasses can show more segments
   }
 
-  /** What a number typed into a segment changes. */
+  /** What a number typed into a segment changes. `done` with all digits. */
   protected valuesFromNumber(
     segment: NumberSegment,
     value: number,
@@ -169,8 +189,7 @@ export abstract class SegmentedFieldBase<
     );
   }
 
-  /** Reads the segments from the value again, like after a format change. */
-  protected loadSegments(): void {
+  private _loadSegments(): void {
     this._outdated = false;
     this._typing = undefined;
     const { value } = this;
@@ -212,12 +231,18 @@ export abstract class SegmentedFieldBase<
       this._outdated ||
       (changedProps.has("defaultValue") && this.currentValue === undefined)
     ) {
-      this.loadSegments();
+      this._loadSegments();
     }
+    this._focusAfterRender = this._isInside(this._activeElement);
   }
 
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
+    // The focused segment can go away, like the days when someone pastes a
+    // shorter duration. Without a focusout, the change would get lost.
+    if (this._focusAfterRender && !this._isInside(this._activeElement)) {
+      this._segmentElements()[0]?.focus();
+    }
     if (this._selectAfterRender) {
       this._selectAfterRender = false;
       const active = this._segmentElements().find((element) =>
@@ -238,16 +263,7 @@ export abstract class SegmentedFieldBase<
         @focusout=${this._handleFocusOut}
         @paste=${this._handlePaste}
       >
-        ${this.parts().map((part) => {
-          if (typeof part === "string") {
-            return html`<span class="literal" aria-hidden="true"
-              >${part}</span
-            >`;
-          }
-          return part.type === "number"
-            ? this._renderNumber(part)
-            : this._renderToggle(part);
-        })}
+        ${repeat(this.parts(), this._partKey, this._renderPart)}
       </div>
     </div>`;
   }
@@ -257,9 +273,11 @@ export abstract class SegmentedFieldBase<
       this._showClear
         ? html`<button
             part="clear-button"
-            class="icon-button"
+            class="icon-button clear"
             type="button"
             aria-label=${this.texts.clear}
+            @mousedown=${this._keepFocus}
+            @focusout=${this._handleFocusOut}
             @click=${this._handleClear}
           >
             ${renderIcon(closePath)}
@@ -267,6 +285,19 @@ export abstract class SegmentedFieldBase<
         : nothing
     }${super.renderEnd()}`;
   }
+
+  // Keeps the focused segment when others come or go
+  private _partKey = (part: SegmentPart, index: number): string =>
+    typeof part === "string" ? `text-${index}` : part.key;
+
+  private _renderPart = (part: SegmentPart): TemplateResult => {
+    if (typeof part === "string") {
+      return html`<span class="literal" aria-hidden="true">${part}</span>`;
+    }
+    return part.type === "number"
+      ? this._renderNumber(part)
+      : this._renderToggle(part);
+  };
 
   private _renderNumber(segment: NumberSegment): TemplateResult {
     const { unit } = segment;
@@ -347,6 +378,18 @@ export abstract class SegmentedFieldBase<
     return !this.isDisabled() && !this.readonly;
   }
 
+  private get _activeElement(): Element | null {
+    return (this.renderRoot as ShadowRoot).activeElement;
+  }
+
+  /** Whether focus there still counts as in the field. */
+  private _isInside(node: Node | null): boolean {
+    return (
+      node !== null &&
+      (node === this._clearButton || Boolean(this._container?.contains(node)))
+    );
+  }
+
   private get _showClear(): boolean {
     return this.withClear && this._editable && !this.isBlank();
   }
@@ -388,6 +431,7 @@ export abstract class SegmentedFieldBase<
     // Before the event reaches listeners outside, which may read the form
     this.syncValidity();
     if (this.value !== before) {
+      this._announced = this.value;
       this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     }
   }
@@ -479,9 +523,9 @@ export abstract class SegmentedFieldBase<
     if (this._typing?.key !== segment.key) {
       return;
     }
-    const value = Number(this._typing.digits);
+    // The value already has the digits
     this._typing = undefined;
-    this._change(this.valuesFromNumber(segment, value, true));
+    this.requestUpdate();
   }
 
   private _handleKeyDown(ev: KeyboardEvent): void {
@@ -598,7 +642,6 @@ export abstract class SegmentedFieldBase<
   }
 
   private _handleFocusIn(ev: FocusEvent): void {
-    this._focused = true;
     this._movedOn = false;
     if (ev.target instanceof HTMLInputElement) {
       ev.target.select();
@@ -623,15 +666,21 @@ export abstract class SegmentedFieldBase<
   }
 
   private _handleFocusOut(ev: FocusEvent): void {
-    if (this._container?.contains(ev.relatedTarget as Node | null)) {
+    if (this._isInside(ev.relatedTarget as Node | null)) {
       return;
     }
-    this._focused = false;
+    this._announced = undefined;
     this.settle();
     this.requestUpdate();
     this.handleBlur();
     this.syncValidity();
     this._commit();
+  }
+
+  // Safari doesn't focus buttons, so the press would leave the field first and
+  // send the change before the clear
+  private _keepFocus(ev: Event): void {
+    ev.preventDefault();
   }
 
   private _handleClear(): void {

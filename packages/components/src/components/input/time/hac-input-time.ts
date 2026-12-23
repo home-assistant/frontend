@@ -8,7 +8,7 @@ import type {
   NumberSegment,
   SegmentValues,
 } from "../../../utils/field/segments";
-import { resolveLocale } from "../../../utils/locale";
+import { resolveLocale } from "../../../utils/field/locale";
 import {
   formatTime,
   getTimeFormat,
@@ -104,6 +104,9 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
   /** Language tag, like `en-GB`. Defaults to the `lang` of the page. */
   @property() public locale?: string;
 
+  // Changes together with the values of the segments, in willUpdate
+  private _format: TimeFormat = getTimeFormat(undefined, "24");
+
   private _secondsShown = false;
 
   /** Always `time`, like the native input. */
@@ -122,14 +125,14 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
   }
 
   protected willUpdate(changedProps: PropertyValues<this>): void {
+    const format = getTimeFormat(resolveLocale(this.locale), this.hourFormat);
+    if (this.hasUpdated && format.hour12 !== this._format.hour12) {
+      this._convertHours(format.hour12);
+    }
+    this._format = format;
     super.willUpdate(changedProps);
-    if (
-      this.hasUpdated &&
-      (changedProps.has("seconds") ||
-        changedProps.has("hourFormat") ||
-        changedProps.has("locale"))
-    ) {
-      this.loadSegments();
+    if (this.hasUpdated && changedProps.has("seconds")) {
+      this.refreshSegments();
     }
   }
 
@@ -254,8 +257,21 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
     return value === 0 || value > 12 ? toHour12(value) : { hours: value };
   }
 
-  private get _format(): TimeFormat {
-    return getTimeFormat(resolveLocale(this.locale), this.hourFormat);
+  // Also for a time that is only partly filled in
+  private _convertHours(hour12: boolean): void {
+    const { hours, dayPeriod } = this.values;
+    if (hours === undefined) {
+      return;
+    }
+    this.values = {
+      ...this.values,
+      ...(hour12
+        ? toHour12(hours)
+        : {
+            hours: dayPeriod === undefined ? hours : toHour24(hours, dayPeriod),
+            dayPeriod: undefined,
+          }),
+    };
   }
 
   private _formatValue(hours: number, minutes: number, seconds: number) {
