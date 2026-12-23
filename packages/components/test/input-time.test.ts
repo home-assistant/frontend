@@ -175,7 +175,7 @@ describe("hac-input-time", () => {
     expect(events.filter((event) => event.startsWith("change"))).toEqual([]);
     button.focus();
     await settle();
-    expect(events.at(-1)).toBe("change:15:46");
+    expect(events.slice(-1)).toEqual(["change:15:46"]);
 
     events.length = 0;
     field.focus();
@@ -276,7 +276,7 @@ describe("hac-input-time", () => {
     await settle();
     expect(texts()).toEqual(["14", "00"]);
     document.querySelector("button")!.focus();
-    expect(events.at(-1)).toBe("change:14:00");
+    expect(events.slice(-1)).toEqual(["change:14:00"]);
   });
 
   // The field must never show a complete time while its value is empty
@@ -441,8 +441,9 @@ describe("hac-input-time", () => {
       `<hac-input-time label="Start" hour-format="12" locale="en" value="09:00"></hac-input-time>`
     );
     const keys: string[] = [];
-    const listener = (ev: KeyboardEvent) => keys.push(ev.key);
-    field.shadowRoot!.addEventListener("keydown", listener as EventListener);
+    field.shadowRoot!.addEventListener("keydown", (ev) =>
+      keys.push((ev as KeyboardEvent).key)
+    );
     segments()[2].focus();
     await press("p");
     await press("x");
