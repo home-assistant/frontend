@@ -14,18 +14,26 @@ import "../../../../components/ha-secure-connection-alert";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import type {
+  AssistRunRecording,
   PipelineRun,
   PipelineRunOptions,
 } from "../../../../data/assist_pipeline";
-import { runDebugAssistPipeline } from "../../../../data/assist_pipeline";
-import { connectionContext } from "../../../../data/context";
+import {
+  getAssistPipelineRun,
+  listAssistPipelineRuns,
+  runDebugAssistPipeline,
+} from "../../../../data/assist_pipeline";
+import { apiContext, connectionContext } from "../../../../data/context";
 import {
   showAlertDialog,
   showPromptDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistantConnection } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConnection,
+} from "../../../../types";
 import { AudioRecorder } from "../../../../util/audio-recorder";
 import { fileDownload } from "../../../../util/file_download";
 import "./assist-render-pipeline-run";
@@ -41,7 +49,18 @@ export class AssistPipelineRunDebug extends LitElement {
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: HomeAssistantConnection;
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   @state() private _pipelineRuns: PipelineRun[] = [];
+
+  // Recordings of finished runs, by the start time of the run
+  @state() private _runRecordings: Record<
+    number,
+    { runId: string; recordings: AssistRunRecording[] }
+  > = {};
+
+  private _recordingFetches = new Set<number>();
 
   @query("#continue-conversation")
   private _continueConversationCheckbox!: HaCheckbox;
@@ -200,6 +219,16 @@ export class AssistPipelineRunDebug extends LitElement {
                   <assist-render-pipeline-run
                     .pipelineRun=${run}
                     .chatLog=${this._chatLog}
+                    .pipelineId=${
+                      this._runRecordings[run.started.getTime()]
+                        ? run.run.pipeline
+                        : undefined
+                    }
+                    .runId=${this._runRecordings[run.started.getTime()]?.runId}
+                    .recordings=${
+                      this._runRecordings[run.started.getTime()]?.recordings ??
+                      []
+                    }
                   ></assist-render-pipeline-run>
                 `
           )}
@@ -463,6 +492,10 @@ export class AssistPipelineRunDebug extends LitElement {
           }
           callback(updatedRun);
 
+          if (updatedRun.finished) {
+            this._fetchRecordings(updatedRun);
+          }
+
           const conversationId = this.conversationId;
           if (
             !this._chatLog &&
@@ -525,8 +558,36 @@ export class AssistPipelineRunDebug extends LitElement {
     }
   }
 
+  private async _fetchRecordings(run: PipelineRun) {
+    const key = run.started.getTime();
+    if (this._recordingFetches.has(key)) {
+      return;
+    }
+    this._recordingFetches.add(key);
+    try {
+      // The run that just finished is the newest one of its pipeline
+      const runs = (
+        await listAssistPipelineRuns(this._api.callWS, run.run.pipeline)
+      ).pipeline_runs;
+      const runId = runs[runs.length - 1].pipeline_run_id;
+      const { recordings } = await getAssistPipelineRun(
+        this._api.callWS,
+        run.run.pipeline,
+        runId
+      );
+      this._runRecordings = {
+        ...this._runRecordings,
+        [key]: { runId, recordings },
+      };
+    } catch {
+      // Without the run details there is nothing to play back
+    }
+  }
+
   private _clearConversation() {
     this._pipelineRuns = [];
+    this._runRecordings = {};
+    this._recordingFetches.clear();
   }
 
   private _downloadConversation() {
