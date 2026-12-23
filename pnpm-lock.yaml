@@ -242,8 +242,8 @@ importers:
         specifier: 2.0.17
         version: 2.0.17
       '@formatjs/intl-datetimeformat':
-        specifier: 8.2.4
-        version: 8.2.4
+        specifier: 9.0.0
+        version: 9.0.0
       '@formatjs/intl-displaynames':
         specifier: 8.0.7
         version: 8.0.7
@@ -260,11 +260,11 @@ importers:
         specifier: 5.6.1
         version: 5.6.1
       '@formatjs/intl-numberformat':
-        specifier: 10.2.2
-        version: 10.2.2
+        specifier: 11.0.0
+        version: 11.0.0
       '@formatjs/intl-pluralrules':
-        specifier: 7.2.2
-        version: 7.2.2
+        specifier: 8.0.0
+        version: 8.0.0
       '@formatjs/intl-relativetimeformat':
         specifier: 13.0.7
         version: 13.0.7
@@ -380,8 +380,8 @@ importers:
         specifier: 6.3.0
         version: 6.3.0
       intl-messageformat:
-        specifier: 12.2.2
-        version: 12.2.2
+        specifier: 13.0.0
+        version: 13.0.0
       js-yaml:
         specifier: 5.6.1
         version: 5.6.1
@@ -618,8 +618,8 @@ importers:
         specifier: 0.13.11
         version: 0.13.11(supports-color@8.1.1)
       eslint-plugin-import-x:
-        specifier: 4.20.3
-        version: 4.20.3(@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
+        specifier: 4.20.4
+        version: 4.20.4(@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-lit:
         specifier: 2.4.0
         version: 2.4.0(eslint@10.17.0(supports-color@8.1.1))
@@ -2185,8 +2185,8 @@ packages:
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
 
-  '@formatjs/intl-datetimeformat@8.2.4':
-    resolution: {integrity: sha512-T/g8HoOcmN5XjBb2BD5B9RXLM//LRtV27tj8b/fL1dpo396cyYS9imj8U0JpzjwUsRZM/oUnrA1oO05Oodnvxg==}
+  '@formatjs/intl-datetimeformat@9.0.0':
+    resolution: {integrity: sha512-xPzAbzvm5/wb6yITWeTAjvlsf6sLAz8DxmX3EykgcS87isxc9h/bpGJkF/5DG4Diugq/w94YHZkVbwizWumVKA==}
 
   '@formatjs/intl-displaynames@8.0.7':
     resolution: {integrity: sha512-KiGsXTA/chwj7/yxi9vPdqcz0+Qwl8NcNe8zCY1sjTMbWnjf40BkeM6/u5Izv6vXcx544zeUxOHpRE5JcsbncA==}
@@ -2209,11 +2209,11 @@ packages:
   '@formatjs/intl-localematcher@0.6.1':
     resolution: {integrity: sha512-ePEgLgVCqi2BBFnTMWPfIghu6FkbZnnBVhO2sSxvLfrdFw7wCHAHiDoM2h4NRgjbaY7+B7HgOLZGkK187pZTZg==}
 
-  '@formatjs/intl-numberformat@10.2.2':
-    resolution: {integrity: sha512-r7IAoaAEqSg1YR4ppL7tD8ec+Qg02WXYC/Ll2hOtnCF5cfzGEhmOPQ3IPwnN8ypCJsTjKz+BIJ0BkglIzcEgAw==}
+  '@formatjs/intl-numberformat@11.0.0':
+    resolution: {integrity: sha512-UP6X1Vjfb5XFLxzFr3pFxb6P2X3y2gVM8U0FRuqMZduRQpPKGGFmxPOWJGxH3PChzYbn6wTwkvVKma8KCkNshQ==}
 
-  '@formatjs/intl-pluralrules@7.2.2':
-    resolution: {integrity: sha512-SCJEPgAfT9ytZjs+nWbODJ1Ui8h3YjdZtv4ed4ndgzLhD+FOLw2j8KaBucNpu46F0XuBaXvXHqQihkIWcrf2jQ==}
+  '@formatjs/intl-pluralrules@8.0.0':
+    resolution: {integrity: sha512-RlFkoGCjgD3QNb9KaTAH2hkmUYBTUUBnqG3bgFrJwqocS4Pcu9RQoeQ+Yho2ZLIJZ+VI2YHz+GCalO9VYUZuYw==}
 
   '@formatjs/intl-relativetimeformat@13.0.7':
     resolution: {integrity: sha512-swWfUhZ+uTyqJ7I1B6bk/hQek98Ty3uxMabMDOW7wfL/SpCePj4a6XNsPJmVobzXXzX7vUy0GjmOojThVhy3/g==}
@@ -5760,8 +5760,8 @@ packages:
     resolution: {integrity: sha512-yPDz7wqpg1/mmHLmS3tcfTfbw5f1eryXvyghYBffGdERwe+mV7ZcWzTR8LR17Kvqt3qfPurjlonmnq3MKXIOXw==}
     engines: {node: '>= 0.4'}
 
-  es-toolkit@1.50.0:
-    resolution: {integrity: sha512-OyZKhUVvEep9ITEiwHn8GKnMRQIVqoSIX7WnRbkWgJkllCujilqP2rD0u979tkl8wqyc8ICwlc1UBVv/Sl1G6w==}
+  es-toolkit@1.54.0:
+    resolution: {integrity: sha512-FJGi3boRWj37yPXkjLxSJnz0NZoDrBZbmWFz1EBu4bi57oeiOubUrucPwm4TEF4z5G4RIfD28utqMrXa/evTNQ==}
 
   esbuild@0.28.2:
     resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}
@@ -5802,8 +5802,8 @@ packages:
       eslint-plugin-import: '>=1.4.0'
       webpack: '>=1.11.0'
 
-  eslint-plugin-import-x@4.20.3:
-    resolution: {integrity: sha512-dxbjBU0dCHzJSFn6x5kaABeJNwuSACgu6P6kVLZSRPuIufHukNKFrxTJQjShvWMEWp3sYoeIkUV0KjzeOuwePg==}
+  eslint-plugin-import-x@4.20.4:
+    resolution: {integrity: sha512-yQKYwPDIe4S/F59sqE2x3nsQVEbOC3WcSH1rVnkgWs0M8cIRyBIbW9VgOwu2LtrXAvFZ7F3Cdk34gZYdkvN5DQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       '@typescript-eslint/parser': '*'
@@ -6415,8 +6415,8 @@ packages:
   intl-messageformat@10.7.16:
     resolution: {integrity: sha512-UmdmHUmp5CIKKjSoE10la5yfU+AYJAaiYLsodbjL4lji83JNvgOQUjGaGhGrpFCb0Uh7sl7qfP1IyILa8Z40ug==}
 
-  intl-messageformat@12.2.2:
-    resolution: {integrity: sha512-tDkCDsIeW9iuvFeowjsbwmGZbYUbnqVkanDlgkzUZl1H5Um7Tp7OJEHNeUpW5MQo5MxEM2XzPt8IZJ5TFv47YQ==}
+  intl-messageformat@13.0.0:
+    resolution: {integrity: sha512-vsGvnD+9LZNd069hpMX8kOQKFQLcoRoFhnO9bTtDUIG1oaBN1/zhk2XxmDZaEZKO0VTazCfB3MK3P6YL7B3Qrg==}
 
   ip-address@10.7.2:
     resolution: {integrity: sha512-7H/2gFSIitxc0hG3nOI1glS8QLo/EHBFFLk8vEUjXY/xu0AdL8jZ9U1IzO2PUm0d2D/ofQcAifb0g6OBkt8U7w==}
@@ -10718,7 +10718,7 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@formatjs/intl-datetimeformat@8.2.4':
+  '@formatjs/intl-datetimeformat@9.0.0':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.4
 
@@ -10750,12 +10750,12 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@formatjs/intl-numberformat@10.2.2':
+  '@formatjs/intl-numberformat@11.0.0':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
       '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-pluralrules@7.2.2':
+  '@formatjs/intl-pluralrules@8.0.0':
     dependencies:
       '@formatjs/bigdecimal': 0.2.12
       '@formatjs/intl-localematcher': 0.10.4
@@ -12086,7 +12086,7 @@ snapshots:
       '@rspack/resolver': 0.2.8(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       browserslist-load-config: 1.0.3
       enhanced-resolve: 5.26.0
-      es-toolkit: 1.50.0
+      es-toolkit: 1.54.0
       filesize: 11.0.22
       fs-extra: 11.4.1
       semver: 7.8.5
@@ -12105,7 +12105,7 @@ snapshots:
     dependencies:
       '@rsdoctor/types': 1.6.5(@rspack/core@2.3.7(@swc/helpers@0.5.24))
       '@rsdoctor/utils': 1.6.5(@rspack/core@2.3.7(@swc/helpers@0.5.24))
-      es-toolkit: 1.50.0
+      es-toolkit: 1.54.0
       path-browserify: 1.0.1
       source-map: 0.7.6
     transitivePeerDependencies:
@@ -14165,7 +14165,7 @@ snapshots:
       is-date-object: 1.1.0
       is-symbol: 1.1.1
 
-  es-toolkit@1.50.0: {}
+  es-toolkit@1.54.0: {}
 
   esbuild@0.28.2:
     optionalDependencies:
@@ -14228,7 +14228,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
+  eslint-plugin-import-x@4.20.4(@typescript-eslint/parser@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       cjs-module-lexer: 2.3.0
       comment-parser: 1.4.8
@@ -14943,7 +14943,7 @@ snapshots:
       '@formatjs/icu-messageformat-parser': 2.11.2
       tslib: 2.9.1
 
-  intl-messageformat@12.2.2:
+  intl-messageformat@13.0.0:
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23

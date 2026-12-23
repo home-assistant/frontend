@@ -89,6 +89,7 @@ The field, clear button, arrow, helper and the keys of the list are those of the
 
 - `accessibility.1` Integration logos have an empty `alt`, so they are skipped by screen readers.
 - `accessibility.11` The field is announced as a button, named by its label and the device in it.
+- `accessibility.12` Keyboard navigation announces the integration name shown in each option row when available.
 
 **Integration** `[review]`
 

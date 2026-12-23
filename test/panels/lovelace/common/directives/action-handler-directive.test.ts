@@ -245,6 +245,16 @@ describe("action-handler touch movement", () => {
     expect(actions).toEqual(["hold"]);
   });
 
+  it("leaves no hold indicator after a tap with two fingers", () => {
+    el.dispatchEvent(touch("touchstart"));
+    el.dispatchEvent(touch("touchstart", { x: 40, y: 10 }, 2));
+    el.dispatchEvent(touch("touchend", { x: 40, y: 10 }, 2));
+    el.dispatchEvent(touch("touchend"));
+    vi.advanceTimersByTime(1000);
+    const indicator = document.querySelector("action-handler") as HTMLElement;
+    expect(indicator.style.transform).toContain("scale(0)");
+  });
+
   it("drops the press once the finger moves past the slop", () => {
     el.dispatchEvent(touch("touchstart", { x: 10, y: 10 }));
     el.dispatchEvent(touch("touchmove", { x: 14, y: 17 }));

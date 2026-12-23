@@ -34,7 +34,10 @@ describe("@home-assistant/frontend-sdk contract", () => {
     });
 
     const callback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
     expect(callback).toHaveBeenCalledWith(state);
   });
 
@@ -49,8 +52,11 @@ describe("@home-assistant/frontend-sdk contract", () => {
 
     const callback = vi.fn();
     const allCallback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
-    subscribeAllEntityStates(card, allCallback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
+    subscribeAllEntityStates(card, { callback: allCallback });
     expect(callback).toHaveBeenCalledExactlyOnceWith(kitchen);
     expect(allCallback).toHaveBeenCalledExactlyOnceWith(
       store.states,
