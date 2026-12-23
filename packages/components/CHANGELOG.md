@@ -4,7 +4,8 @@
 
 - `hac-input-time`: field for a time of day with a segment each for hours,
   minutes, optional seconds and AM or PM, in 12 or 24 hours. Looks and
-  validates like `hac-input`.
+  validates like `hac-input`. On phones and tablets it opens the
+  time picker of the device.
 
 ## 0.1.0
 

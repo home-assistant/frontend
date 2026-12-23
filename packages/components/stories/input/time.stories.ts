@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import "../../src/components/input/time/global";
 import type { HacInputTime } from "../../src/components/input/time/hac-input-time";
+import { copyButton } from "../copy-button";
 import { getHelpers } from "../helpers";
 
 const { args, argTypes, template } = getHelpers<HacInputTime>("hac-input-time");
@@ -21,6 +22,11 @@ const showValue = (ev: Event) => {
     field.parentElement!.querySelectorAll("output")
   );
   (ev.type === "input" ? value : change).value = JSON.stringify(field.value);
+};
+
+const setValue = (ev: Event) => {
+  const button = ev.currentTarget as HTMLButtonElement;
+  button.closest("div")!.querySelector("hac-input-time")!.value = button.value;
 };
 
 const meta: Meta<typeof args> = {
@@ -69,6 +75,25 @@ export const Seconds: Story = {
         seconds="never"
         value="14:30:15"
       ></hac-input-time>
+    </div>`,
+};
+
+/**
+ * With `auto`, the default, the seconds come and go with the values set from
+ * outside. Typing never changes which segments show.
+ */
+export const Auto: Story = {
+  render: () =>
+    html`<div style="display: grid; gap: 16px; max-width: 400px">
+      <hac-input-time label="Start time" value="14:30"></hac-input-time>
+      <span>
+        ${["14:30", "14:30:15"].map(
+          (value) =>
+            html`<button type="button" value=${value} @click=${setValue}>
+              ${value}
+            </button> `
+        )}
+      </span>
     </div>`,
 };
 
@@ -134,8 +159,13 @@ export const Disabled: Story = {
   args: { disabled: true, value: "14:30" },
 };
 
+/** The button in the `end` slot copies `value`, not the text in the field. */
 export const Readonly: Story = {
   args: { readonly: true, value: "14:30" },
+  render: (storyArgs) =>
+    html`<div style="max-width: 400px">
+      ${template(storyArgs, copyButton("Copy"))}
+    </div>`,
 };
 
 /**

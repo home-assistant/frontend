@@ -1,5 +1,7 @@
-import { css, type PropertyValues } from "lit";
-import { property } from "lit/decorators.js";
+import { css, html, type PropertyValues, type TemplateResult } from "lit";
+import { property, state } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { live } from "lit/directives/live.js";
 import {
   SegmentedFieldBase,
   type SegmentPart,
@@ -9,6 +11,7 @@ import type {
   SegmentValues,
 } from "../../../utils/field/segments";
 import { resolveLocale } from "../../../utils/field/locale";
+import { hasTimePicker } from "./native-picker";
 import {
   formatTime,
   getTimeFormat,
@@ -52,6 +55,11 @@ export const TAG_NAME = "hac-input-time";
  * any of them. AM and PM switch with a press, Space, Enter or the up and down
  * arrow keys, or with A and P from any segment.
  *
+ * On phones and tablets, a tap opens the time picker of the device instead, except
+ * while the field shows seconds, which not every picker has. The field still
+ * shows the time in its own format, but the picker follows the settings of the
+ * device. There, `change` fires whenever the picker reports a time.
+ *
  * @element hac-input-time
  *
  * @summary
@@ -72,6 +80,8 @@ export const TAG_NAME = "hac-input-time";
  * @csspart input-wrapper - The box around the segments.
  * @csspart segments - The row of segments.
  * @csspart segment - A single segment, like the hours.
+ * @csspart text - The whole value as one text, in a readonly field or with the
+ *   picker of a phone or tablet.
  * @csspart clear-button - The clear button.
  * @csspart hint - The hint.
  * @csspart error - The error.
@@ -109,8 +119,28 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
 
   private _secondsShown = false;
 
+  @state() private _usePicker = false;
+
+  // Not in every test environment
+  private _touchQuery = window.matchMedia?.("(pointer: coarse)");
+
   /** Always `time`, like the native input. */
   public readonly type = "time";
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._updateTouch();
+    this._touchQuery?.addEventListener("change", this._updateTouch);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._touchQuery?.removeEventListener("change", this._updateTouch);
+  }
+
+  private _updateTouch = (): void => {
+    this._usePicker = Boolean(this._touchQuery?.matches) && hasTimePicker();
+  };
 
   protected defaultTranslations(): HacInputTimeTranslations {
     return {
@@ -134,6 +164,37 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
     if (this.hasUpdated && changedProps.has("seconds")) {
       this.refreshSegments();
     }
+  }
+
+  protected renderWhole(): TemplateResult | undefined {
+    if (this.readonly || !this._usePicker || this._secondsShown) {
+      return super.renderWhole();
+    }
+    // Over the text, because it would show the format of the device
+    return html`<div part="text" class="text" aria-hidden="true">
+        ${this.renderText()}
+      </div>
+      <input
+        class="whole picker"
+        type="time"
+        .value=${live(this.value)}
+        ?disabled=${this.isDisabled()}
+        ?required=${this.required}
+        aria-label=${ifDefined(this.accessibleLabel || undefined)}
+        aria-labelledby=${ifDefined(
+          this.accessibleLabel ? undefined : this.idFor("label")
+        )}
+        aria-invalid=${this.errorText() ? "true" : "false"}
+        @input=${this._handlePickerInput}
+        @change=${this.commit}
+      />`;
+  }
+
+  private _handlePickerInput(ev: Event): void {
+    ev.stopPropagation();
+    this.replaceValues(
+      this.segmentsFrom((ev.target as HTMLInputElement).value)
+    );
   }
 
   protected parts(): SegmentPart[] {
@@ -290,6 +351,33 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
     css`
       .segments {
         direction: ltr;
+      }
+
+      .picker {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        opacity: 0;
+        /* Keeps iOS from zooming in on focus */
+        font-size: 16px;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+
+      /* The device emulation of Chrome only opens it from the icon */
+      .picker::-webkit-calendar-picker-indicator {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
       }
     `,
   ];

@@ -64,6 +64,8 @@ export abstract class SegmentedFieldBase<
 
   @query(".segments") private _container?: HTMLElement;
 
+  @query(".whole") private _wholeElement?: HTMLElement;
+
   @query(".clear") private _clearButton?: HTMLElement;
 
   /** What the segments show, also while it isn't a complete value. */
@@ -222,7 +224,7 @@ export abstract class SegmentedFieldBase<
   protected validityAnchor(): HTMLElement | undefined {
     const elements = this._segmentElements();
     const empty = this.segments().findIndex((item) => this._isEmpty(item));
-    return elements[empty] ?? elements[0];
+    return elements[empty] ?? elements[0] ?? this._wholeElement;
   }
 
   protected hasEndButtons(): boolean {
@@ -247,9 +249,10 @@ export abstract class SegmentedFieldBase<
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
     // The focused segment can go away, like the days when someone pastes a
-    // shorter duration. Without a focusout, the change would get lost.
+    // shorter duration, or all of them in a readonly field. Without a focusout,
+    // the change would get lost.
     if (this._focusAfterRender && !this._isInside(this._activeElement)) {
-      this._segmentElements()[0]?.focus();
+      (this._segmentElements()[0] ?? this._wholeElement)?.focus();
     }
     if (this._selectAfterRender) {
       this._selectAfterRender = false;
@@ -271,7 +274,10 @@ export abstract class SegmentedFieldBase<
         @focusout=${this._handleFocusOut}
         @paste=${this._handlePaste}
       >
-        ${repeat(this.parts(), this._partKey, this._renderPart)}
+        ${
+          this.renderWhole() ??
+          repeat(this.parts(), this._partKey, this._renderPart)
+        }
       </div>
     </div>`;
   }
@@ -292,6 +298,89 @@ export abstract class SegmentedFieldBase<
           </button>`
         : nothing
     }${super.renderEnd()}`;
+  }
+
+  /**
+   * A single control instead of the segments, with the class `whole`. A
+   * readonly field shows one text to select and copy.
+   */
+  protected renderWhole(): TemplateResult | undefined {
+    if (!this.readonly) {
+      return undefined;
+    }
+    const disabled = this.isDisabled();
+    return html`<div
+      part="text"
+      class="whole text"
+      role="textbox"
+      tabindex=${ifDefined(disabled ? undefined : "0")}
+      aria-readonly="true"
+      aria-disabled=${disabled ? "true" : "false"}
+      aria-label=${ifDefined(this.accessibleLabel || undefined)}
+      aria-labelledby=${ifDefined(
+        this.accessibleLabel ? undefined : this.idFor("label")
+      )}
+      @keydown=${this._handleTextKeyDown}
+    >
+      ${this.renderText()}
+    </div>`;
+  }
+
+  // Selects only the text, like in a readonly input, instead of the page
+  private _handleTextKeyDown(ev: KeyboardEvent): void {
+    if (
+      (ev.ctrlKey || ev.metaKey) &&
+      !ev.shiftKey &&
+      !ev.altKey &&
+      ev.key.toLowerCase() === "a"
+    ) {
+      ev.preventDefault();
+      getSelection()?.selectAllChildren(ev.currentTarget as HTMLElement);
+    }
+  }
+
+  /** What the segments show, as one text. */
+  protected renderText(): unknown {
+    const content: unknown[] = [];
+    let previous: SegmentPart | undefined;
+    for (const part of this.parts()) {
+      if (typeof part === "string") {
+        content.push(part);
+      } else {
+        // Not after a colon or a sign
+        if (
+          previous &&
+          typeof previous !== "string" &&
+          !(previous.type === "toggle" && previous.default !== undefined)
+        ) {
+          content.push(" ");
+        }
+        content.push(this._segmentText(part));
+      }
+      previous = part;
+    }
+    return this.isBlank()
+      ? html`<span class="literal">${content}</span>`
+      : content;
+  }
+
+  private _segmentText(segment: Segment): unknown {
+    const value = this.values[segment.key];
+    if (segment.type === "toggle") {
+      return segment.texts[value ?? segment.default ?? -1] ?? EMPTY;
+    }
+    const text = this._padded(segment) || EMPTY;
+    const { unit } = segment;
+    if (!unit) {
+      return text;
+    }
+    const label = html`<span class="literal">${unit.text}</span>`;
+    return unit.before ? [label, " ", text] : [text, " ", label];
+  }
+
+  private _padded({ key, pad }: NumberSegment): string {
+    const value = this.values[key];
+    return value === undefined ? "" : String(value).padStart(pad, "0");
   }
 
   // Keeps the focused segment when others come or go
@@ -326,7 +415,7 @@ export abstract class SegmentedFieldBase<
   private _renderNumberInput(segment: NumberSegment): TemplateResult {
     const { key, label, min, max, pad } = segment;
     const value = this.values[key];
-    const padded = value === undefined ? "" : String(value).padStart(pad, "0");
+    const padded = this._padded(segment);
     const text = this._typing?.key === key ? this._typing.digits : padded;
     // A text input, so phones show their number pad
     return html`<input
@@ -342,7 +431,6 @@ export abstract class SegmentedFieldBase<
       style=${styleMap({ "--_digits": text ? Math.max(pad, text.length) : 2 })}
       .value=${live(text)}
       ?disabled=${this.isDisabled()}
-      ?readonly=${this.readonly}
       aria-label=${label}
       aria-valuemin=${min}
       aria-valuemax=${ifDefined(max)}
@@ -363,7 +451,7 @@ export abstract class SegmentedFieldBase<
     const disabled = this.isDisabled();
     return html`<div
       part="segment"
-      class="segment toggle"
+      class=${value === undefined ? "segment toggle empty" : "segment toggle"}
       role="spinbutton"
       tabindex=${ifDefined(disabled ? undefined : "0")}
       aria-label=${label}
@@ -374,7 +462,6 @@ export abstract class SegmentedFieldBase<
       aria-required=${this.required ? "true" : "false"}
       aria-invalid=${this.errorText() ? "true" : "false"}
       aria-disabled=${disabled ? "true" : "false"}
-      aria-readonly=${this.readonly ? "true" : "false"}
       @keydown=${this._handleKeyDown}
       @click=${this._handleToggleClick}
     >
@@ -444,7 +531,8 @@ export abstract class SegmentedFieldBase<
     }
   }
 
-  private _commit(): void {
+  /** Fires `change` when the value isn't the one from the last time. */
+  protected commit(): void {
     const { value } = this;
     if (value !== this.normalizeValue(this._committed)) {
       this._committed = value;
@@ -546,7 +634,7 @@ export abstract class SegmentedFieldBase<
       ev.preventDefault();
     } else if (segment.type === "number" && isPlainEnter(ev)) {
       this.finishTyping(segment.key);
-      this._commit();
+      this.commit();
       submitOnEnter(ev, () => this.form);
     }
   }
@@ -644,16 +732,17 @@ export abstract class SegmentedFieldBase<
     if (this._fillIn(text)) {
       return;
     }
-    const segment = this._segmentOf(ev);
-    if (/^\d{1,2}$/.test(text) && segment.type === "number") {
+    const segment: Segment | undefined = this._segmentOf(ev);
+    if (/^\d{1,2}$/.test(text) && segment?.type === "number") {
       this._typeDigits(segment, text);
     }
   }
 
   private _handleFocusIn(ev: FocusEvent): void {
     this._movedOn = false;
-    if (ev.target instanceof HTMLInputElement) {
-      ev.target.select();
+    const target = ev.target as Element;
+    if (target.matches("input.number")) {
+      (target as HTMLInputElement).select();
     }
   }
 
@@ -686,7 +775,7 @@ export abstract class SegmentedFieldBase<
     this.requestUpdate();
     this.handleBlur();
     this.syncValidity();
-    this._commit();
+    this.commit();
   }
 
   // Safari doesn't focus buttons, so the press would leave the field first and
@@ -696,28 +785,61 @@ export abstract class SegmentedFieldBase<
   }
 
   private _handleClear(): void {
+    this.replaceValues({});
+    this.commit();
+    if (this._segmentElements().length) {
+      // The button goes away with the value
+      this.focus();
+    } else if (!this._isInside(this._activeElement)) {
+      // Focusing a native picker would open it on iOS, so nobody leaves the
+      // field later
+      this.handleBlur();
+      this.syncValidity();
+    }
+  }
+
+  /** Takes over all values from someone, like from a native picker. */
+  protected replaceValues(values: SegmentValues): void {
     this._typing = undefined;
     const empty: SegmentValues = {};
     for (const key of Object.keys(this.values)) {
       empty[key] = undefined;
     }
-    this._change(empty);
-    this._commit();
-    // The button goes away with the value
-    this.focus();
+    this._change({ ...empty, ...values });
   }
 
   static styles: CSSResultGroup = [
     FormFieldBase.styles,
     css`
+      .field {
+        /* Next to the text of a segment, on each side */
+        --_segment-space: 4px;
+        --_segment-size: 28px;
+        --_segment-height: 36px;
+        /* Above and below the highlight, still part of the segment */
+        --_segment-inset: 4px;
+        --_segment-radius: var(--ha-border-radius-sm, 4px);
+      }
+
+      /* Room for a finger */
+      @media (pointer: coarse) {
+        .field {
+          --_segment-space: 13px;
+          --_segment-size: 44px;
+          --_segment-height: calc(var(--_min-height) - 2px);
+          --_segment-radius: var(--ha-border-radius-md, 8px);
+        }
+      }
+
       /* Apart from the segments, which can have another direction */
       .area {
+        position: relative;
         flex: 1;
+        align-self: stretch;
         display: flex;
         min-width: 0;
-        /* Lines up the text with the other fields, next to the padding of the
-           first segment */
-        margin-inline-start: -4px;
+        /* Lines up the text with the other fields */
+        margin-inline-start: calc(-1 * var(--_segment-space));
       }
 
       .segments {
@@ -732,28 +854,47 @@ export abstract class SegmentedFieldBase<
 
       .segment {
         box-sizing: border-box;
-        flex: none;
+        flex: 0 1 auto;
+        height: var(--_segment-height);
         margin: 0;
-        padding: 4px;
-        border: 0;
-        border-radius: var(--ha-border-radius-sm, 4px);
+        padding: 0;
+        border: 0 solid transparent;
+        border-block-width: var(--_segment-inset);
+        /* The border takes its height off the inner corners */
+        border-radius: var(--_segment-radius) /
+          calc(var(--_segment-radius) + var(--_segment-inset));
         outline: none;
         background: none;
+        background-clip: padding-box;
         color: inherit;
         font: inherit;
         font-variant-numeric: inherit;
         line-height: inherit;
         text-align: center;
         white-space: nowrap;
+        /* No zoom when tapping twice */
+        touch-action: manipulation;
+      }
+
+      .text {
+        padding-inline: var(--_segment-space);
+        outline: none;
+        overflow-wrap: anywhere;
       }
 
       .number {
-        width: calc(var(--_digits) * 1ch + 8px);
+        width: calc(var(--_digits) * 1ch + 2 * var(--_segment-space));
+        /* Gives way when all segments don't fit */
+        min-width: calc(var(--_digits) * 1ch + 4px);
       }
 
       .number::placeholder {
         color: var(--_secondary-color);
         opacity: 1;
+      }
+
+      .toggle.empty {
+        color: var(--_secondary-color);
       }
 
       /* The whole segment is highlighted instead */
@@ -762,15 +903,35 @@ export abstract class SegmentedFieldBase<
       }
 
       .toggle {
-        min-width: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--_segment-size);
+        min-width: max-content;
+        padding-inline: 4px;
         cursor: pointer;
         user-select: none;
         -webkit-user-select: none;
       }
 
-      .field.disabled .toggle,
-      .field.readonly .toggle {
+      .field.disabled .toggle {
         cursor: default;
+      }
+
+      @media (hover: hover) {
+        .field:not(.disabled) .segment:hover:not(:focus),
+        .field:not(.disabled) .with-unit:hover .segment:not(:focus) {
+          background-color: color-mix(in srgb, currentColor 10%, transparent);
+        }
+      }
+
+      /* Without hover, nothing else tells that a tap switches it. Some phones
+         claim to have hover. */
+      @media (hover: none), (pointer: coarse) {
+        .field:not(.disabled) .toggle:not(:focus) {
+          background-color: rgba(128, 128, 128, 0.15);
+          background-color: color-mix(in srgb, currentColor 10%, transparent);
+        }
       }
 
       .segment:focus {
@@ -789,6 +950,11 @@ export abstract class SegmentedFieldBase<
       }
 
       @media (forced-colors: active) {
+        /* Transparent would show there */
+        .segment {
+          border-color: Canvas;
+        }
+
         .segment:focus {
           outline: 2px solid Highlight;
         }
@@ -799,6 +965,16 @@ export abstract class SegmentedFieldBase<
         display: flex;
         align-items: center;
         margin-inline-end: var(--ha-space-1, 4px);
+      }
+
+      /* The unit is part of what a finger can hit */
+      @media (pointer: coarse) {
+        .with-unit {
+          --_segment-space: 8px;
+          min-height: var(--_segment-height);
+          padding-inline: 5px;
+          margin-inline-end: 0;
+        }
       }
 
       .literal {

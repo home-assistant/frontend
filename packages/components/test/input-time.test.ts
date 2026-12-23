@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/components/input/time/global";
 import type { HacInputTime } from "../src/components/input/time/hac-input-time";
 import {
@@ -13,6 +13,8 @@ const mount = (markup: string) =>
 
 afterEach(() => {
   document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("time segments", () => {
@@ -356,6 +358,68 @@ describe("hac-input-time", () => {
     await settle();
     expect(texts()).toEqual(["09", "00", "00"]);
     expect(field.value).toBe("09:00:00");
+  });
+
+  // The segments go away then, and the focus with them
+  it("still fires change when it turns readonly while focused", async () => {
+    const { field, type, settle, events } = await mount(
+      `<hac-input-time label="Start" hour-format="24" value="10:00"></hac-input-time><button></button>`
+    );
+    field.focus();
+    await type("14");
+    events.length = 0;
+    field.readonly = true;
+    await settle();
+    expect(events).toEqual([]);
+    document.querySelector("button")!.focus();
+    expect(events).toEqual(["change:14:00"]);
+  });
+
+  // The picker always gives a time in 24 hours, whatever the field shows
+  it("takes the time from the picker of a touch device", async () => {
+    vi.stubGlobal("matchMedia", () =>
+      Object.assign(new EventTarget(), { matches: true })
+    );
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+    const { field, settle, events, error, segments, type } = await mount(
+      `<hac-input-time label="Start" hour-format="12" locale="en" value="14:30" with-clear required></hac-input-time><button></button>`
+    );
+    const picker = () =>
+      field.shadowRoot!.querySelector<HTMLInputElement>('[type="time"]');
+    const pick = async (value: string) => {
+      picker()!.value = value;
+      picker()!.dispatchEvent(
+        new Event("input", { bubbles: true, composed: true })
+      );
+      picker()!.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle();
+    };
+    expect(picker()!.value).toBe("14:30");
+    field.focus();
+    await pick("02:30");
+    await pick("");
+    document.querySelector("button")!.focus();
+    expect(events).toEqual([
+      "input:02:30",
+      "change:02:30",
+      "input:",
+      "change:",
+    ]);
+
+    // Without the focus, there is no leaving that shows the error
+    field.formResetCallback();
+    await settle();
+    expect(error()).toBeUndefined();
+    field.shadowRoot!.querySelector<HTMLElement>(".clear")!.click();
+    await settle();
+    expect(error()).toBe("Enter a time.");
+
+    // Not every picker has seconds, so they would get lost
+    field.value = "14:30:15";
+    await settle();
+    segments()[2].focus();
+    await type("20");
+    expect(field.value).toBe("14:30:20");
   });
 
   it("goes back to the value attribute on a reset", async () => {
