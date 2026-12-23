@@ -219,6 +219,9 @@ class ActionHandler extends HTMLElement implements ActionHandlerType {
       const opts = options.resolve ? this.resolved!.options : options;
       if (opts.hasHold) {
         this.held = false;
+        // The timer is shared: replacing a running one would leave it to show
+        // an indicator that nothing removes.
+        clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
           this._startAnimation(x, y);
           this.held = true;

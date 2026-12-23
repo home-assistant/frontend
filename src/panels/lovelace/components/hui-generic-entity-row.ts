@@ -189,6 +189,7 @@ export class HuiGenericEntityRow extends LitElement {
                 </div>
               `
             : html`<slot
+                @touchstart=${stopPropagation}
                 @touchcancel=${stopPropagation}
                 @touchend=${stopPropagation}
                 @keydown=${stopPropagation}

@@ -297,6 +297,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
             "--accent-color":
               this._config.color && color ? "var(--state-color)" : undefined,
           })}
+          @touchstart=${stopPropagation}
           @touchcancel=${stopPropagation}
           @touchend=${stopPropagation}
           @keydown=${stopPropagation}
