@@ -64,7 +64,7 @@ class HuiHistoryChartCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({
@@ -104,7 +104,7 @@ class HuiHistoryChartCardFeature
       return (
         this._loading &&
         !this._error &&
-        stateObj !== undefined &&
+        !!stateObj &&
         supportsTrendGraphCardFeatureFromState(stateObj) &&
         hassConfig !== undefined &&
         isComponentLoaded(hassConfig, "history")

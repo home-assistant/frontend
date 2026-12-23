@@ -66,7 +66,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -175,7 +175,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
     if (customize_modes && !cfg[modeKey]) {
       cfg = {
         ...cfg,
-        [modeField]: getAvailableModesOrdered(this._stateObj),
+        [modeField]: getAvailableModesOrdered(this._stateObj ?? undefined),
       } as TConfig;
     }
     if (!customize_modes && cfg[modeKey] !== undefined) {

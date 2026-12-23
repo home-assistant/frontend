@@ -73,7 +73,7 @@ export class HuiPowerSourcesGraphCard
   @state()
   @consumeEntityStates({ entityIdPath: ["_statRateEntityIds"] })
   // @ts-ignore update trigger only, its value is never read
-  private _statRateStates?: Record<string, HassEntityState>;
+  private _statRateStates?: Record<string, HassEntityState> | null;
 
   // Read on demand, the legend refreshes through _statRateStates
   @consume({ context: entityStatesHubContext, subscribe: true })

@@ -67,7 +67,7 @@ export class HaStateContentPicker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -218,7 +218,7 @@ export class HaStateContentPicker extends LitElement {
   private _items() {
     return this._getItems(
       this.entityId,
-      this._stateObj,
+      this._stateObj ?? undefined,
       this.allowName,
       this.allowContext,
       this._localize,

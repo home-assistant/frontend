@@ -76,7 +76,7 @@ export class HuiGraphHeaderFooter
   @state() protected _config?: GraphHeaderFooterConfig;
 
   @consumeEntityStates({ entityIdPath: ["_config", "entity"] })
-  private _states?: HassEntityStates;
+  private _states?: HassEntityStates | null;
 
   @consume({
     context: connectionContext,

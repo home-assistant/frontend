@@ -3,6 +3,8 @@
 import fs from "fs";
 import util from "util";
 import child_process from "child_process";
+import process from "process";
+import { releasePackages } from "../.github/scripts/package-release.mts";
 
 const exec = util.promisify(child_process.exec);
 
@@ -65,6 +67,20 @@ async function main(args) {
   console.log("Current version:", version);
   console.log("New version:", newVersion);
 
+  // Nightlies are not released on npm. A new date starts a new release cycle,
+  // which gets a new minor (or major) version of the packages.
+  const packages =
+    method === methods.nightly
+      ? []
+      : await releasePackages({
+          root: ".",
+          newCycle: newVersion.split(".")[0] !== version.split(".")[0],
+        });
+
+  for (const { name, version: packageVersion } of packages) {
+    console.log(`New version of ${name}:`, packageVersion);
+  }
+
   fs.writeFileSync(
     "pyproject.toml",
     setup.replace(version, newVersion),
@@ -75,10 +91,18 @@ async function main(args) {
     return;
   }
 
+  const packageLines = packages
+    .map(
+      ({ name, version: packageVersion }) => ` -m "${name} ${packageVersion}"`
+    )
+    .join("");
   const { stdout } = await exec(
-    `git commit -am "Bumped version to ${newVersion}"`
+    `git commit -am "Bumped version to ${newVersion}"${packageLines}`
   );
   console.log(stdout);
 }
 
-main(process.argv.slice(2)).catch(console.error);
+main(process.argv.slice(2)).catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

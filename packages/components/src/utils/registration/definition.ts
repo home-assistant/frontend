@@ -7,4 +7,9 @@ export interface ElementDefinition<
 > {
   readonly tagName: string;
   readonly element: E;
+  /**
+   * Elements it renders into its light DOM, which use the registry of the
+   * tree it is in. They are registered along with it.
+   */
+  readonly dependencies?: readonly ElementDefinition[];
 }

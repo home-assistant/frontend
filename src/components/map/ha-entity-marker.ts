@@ -38,7 +38,7 @@ class HaEntityMarker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @property({ attribute: "entity-name" }) public entityName?: string;
 
