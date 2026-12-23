@@ -132,6 +132,21 @@ describe("hac-input-duration", () => {
     expect(events.slice(-1)).toEqual(["change:-02:00"]);
   });
 
+  // Typing takes as many digits, and a number cut to fit would be a wrong one
+  it("pastes a number into one segment when it fits", async () => {
+    const { field, paste, segments } = await mount(
+      `<hac-input-duration label="Delay" milliseconds="always" value="01:30:00"></hac-input-duration>`
+    );
+    segments()[3].focus();
+    await paste("500");
+    expect(field.value).toBe("01:30:00.500");
+    await paste("1200");
+    expect(field.value).toBe("01:30:00.500");
+    segments()[0].focus();
+    await paste("120");
+    expect(field.value).toBe("120:30:00.500");
+  });
+
   // Without focus somewhere in the field, leaving it can't send the change
   it("keeps the focus when the focused segment goes away", async () => {
     const { paste, segments, active, events } = await mount(
