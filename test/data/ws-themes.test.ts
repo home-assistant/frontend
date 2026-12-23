@@ -63,6 +63,23 @@ describe("resolveThemeColor", () => {
     expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#00aa00");
   });
 
+  it("resolves references inside other values", () => {
+    const value = themes({
+      ocean: {
+        "success-color": "rgb(var(--ocean-green))",
+        "ocean-green": "0, 170, 0",
+        "warning-color":
+          "color-mix(in srgb, var(--ocean-base) 50%, var(--ocean-light, white))",
+        "ocean-base": "var(--ocean-dark)",
+        "ocean-dark": "#008800",
+      },
+    });
+    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("rgb(0, 170, 0)");
+    expect(resolveThemeColor(value, "ocean", "var(--warning-color)")).toBe(
+      "color-mix(in srgb, #008800 50%, var(--ocean-light, white))"
+    );
+  });
+
   it("stops at a reference the theme does not define", () => {
     const value = themes({ ocean: { "success-color": "var(--green-color)" } });
     expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(
@@ -75,6 +92,16 @@ describe("resolveThemeColor", () => {
       ocean: {
         "success-color": "var(--ocean-green)",
         "ocean-green": "var(--success-color)",
+      },
+    });
+    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(SUCCESS);
+  });
+
+  it("stops on a reference that keeps growing", () => {
+    const value = themes({
+      ocean: {
+        "success-color": "var(--ocean-green)",
+        "ocean-green": "var(--ocean-green) var(--ocean-green)",
       },
     });
     expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe(SUCCESS);

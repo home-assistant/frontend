@@ -51,15 +51,19 @@ export const subscribeThemes = (
     onChange
   );
 
-const CSS_VARIABLE_REGEX = /^var\(\s*--([\w-]+)\s*\)$/;
+const MAX_REFERENCE_DEPTH = 10;
+
+// A `var()` reference, with an optional fallback without parentheses.
+const CSS_VARIABLE_REGEX = /var\(\s*--([\w-]+)\s*(?:,[^()]*)?\)/g;
 
 /**
  * Resolve a CSS color such as `var(--success-color)` against a theme that is
  * applied to a single element, such as a card's `theme`, for UI shown outside
  * that element, like an editor.
  *
- * Returns the theme's value for the variable in the current mode, following
- * `var()` references the theme also defines. Returns `color` unchanged when
+ * Replaces each `var()` reference the theme defines in the current mode with
+ * its value, also inside other values such as `rgb(var(--x))`, and follows
+ * the references these values contain. Returns `color` unchanged when
  * there is no theme, the theme is `default` or unknown, or the theme does not
  * define the variable: the variable then follows the theme of the place where
  * the color is shown.
@@ -77,17 +81,22 @@ export const resolveThemeColor = (
     return color;
   }
   const variables = getThemeVariables(theme, themes!.darkMode);
-  const seen = new Set<string>();
   let resolved = color;
-  let match = CSS_VARIABLE_REGEX.exec(resolved);
-  while (match && !seen.has(match[1])) {
-    seen.add(match[1]);
-    const value = variables[match[1]];
-    if (typeof value !== "string" || !value.trim()) {
+  // Bounded, so a theme whose references loop or grow can't hang the editor.
+  for (let depth = 0; ; depth++) {
+    const next = resolved.replace(CSS_VARIABLE_REGEX, (reference, name) => {
+      const value = variables[name];
+      return typeof value === "string" && value.trim()
+        ? value.trim()
+        : reference;
+    });
+    if (next === resolved) {
       break;
     }
-    resolved = value.trim();
-    match = CSS_VARIABLE_REGEX.exec(resolved);
+    if (depth === MAX_REFERENCE_DEPTH) {
+      return color;
+    }
+    resolved = next;
   }
   return resolved;
 };
