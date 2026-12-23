@@ -82,7 +82,7 @@ class HuiTargetTemperatureCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: WaterHeaterEntity | ClimateEntity;
+  private _stateObj?: WaterHeaterEntity | ClimateEntity | null;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
@@ -140,7 +140,7 @@ class HuiTargetTemperatureCardFeature
       return;
     }
     const oldStateObj = changedProp.get("_stateObj") as
-      HassEntityState | undefined;
+      HassEntityState | null | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._debouncedCallService.cancel();
       this._pendingSync.reset();

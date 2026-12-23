@@ -66,3 +66,9 @@ panels that keep working across Home Assistant releases:
 - **`@home-assistant/frontend-sdk`:** for plain custom elements and other
   frameworks. Subscriptions follow your element and call you back when the
   data changes. The types are exported from here too.
+
+## Custom panels in an iframe
+
+Custom panels with `embed_iframe: true` run in their own document. The SDK
+finds entity states there from Home Assistant 2027.1. On older versions it
+calls back with `null`.

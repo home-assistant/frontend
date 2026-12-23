@@ -75,7 +75,7 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
@@ -83,7 +83,7 @@ class HuiPlantStatusCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_sensorIds"] })
-  private _sensorStates?: Record<string, HassEntityState>;
+  private _sensorStates?: Record<string, HassEntityState> | null;
 
   @state()
   @consumeLocalize()

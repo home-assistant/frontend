@@ -38,7 +38,7 @@ const targetStructFields = {
   label_id: optional(union([string(), array(string())])),
 };
 
-const actionConfigStructService = object({
+export const actionConfigStructService = object({
   action: enums(["call-service", "perform-action"]),
   service: optional(string()),
   perform_action: optional(string()),

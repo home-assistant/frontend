@@ -7,6 +7,17 @@ First release.
 - Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
   all entity states as a `ReadonlyMap` and what changed as
   `EntityStatesChange`.
+- `subscribeEntityState` and `subscribeAllEntityStates` take an options
+  object after `host`, like `subscribeEntityState(host, { entityId, callback })`,
+  so every argument has a name and new options do not change the order.
+- Filtered entity states: `subscribeFilteredEntityStates`,
+  `FilteredEntityStatesSubscription` and the Lit decorator
+  `consumeFilteredEntityStates` give a record of the entities a filter
+  matches. The filter only runs again for the entities that changed, and the
+  record stays the same object until a matching entity changes. The decorator
+  takes `when`: while it returns `false` there is no subscription and the
+  field keeps its last value. `watch` filters all entities again when host
+  properties change.
 - `EntityStateSubscription` and `EntityStatesSubscription` for elements
   without Lit: they subscribe while the element is connected and follow
   changes to the entity IDs.

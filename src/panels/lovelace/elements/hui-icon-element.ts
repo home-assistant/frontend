@@ -42,7 +42,7 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -104,7 +104,7 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
           this._localize,
           this._formatEntityName,
           this._config,
-          this._stateObj
+          this._stateObj ?? undefined
         )}
         .actionHandler=${actionHandler({
           hasHold: hasAction(this._config!.hold_action),

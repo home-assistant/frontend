@@ -46,7 +46,7 @@ Lazy contexts subscribe on first consumer and tear down after the last consumer:
 
 The single-field contexts such as `localizeContext`, `themesContext`, and `userContext` are deprecated. Use grouped contexts instead.
 
-Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` and their values are a public API. Custom cards read the entity states hub (`entityStatesHubContext`) only through `@home-assistant/frontend-sdk` (`packages/frontend-sdk`), which falls back to `statesContext` on older frontends. `EntityStatesHub` implements the SDK's `EntityStatesHub` type, so changing the hub's public members fails the type check, and `test/data/context/sdk-contract.test.ts` checks that the SDK still reads both contexts. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
+Custom cards request contexts by key with a `context-request` event, as the custom card documentation on contributors.home-assistant.io describes, so the keys in `src/data/context/index.ts` and their values are a public API. Custom cards read the entity states hub (`entityStatesHubContext`) only through `@home-assistant/frontend-sdk` (`packages/frontend-sdk`), which falls back to `statesContext` on older frontends. `EntityStatesHub` implements the SDK's `EntityStatesHub` type, so changing the hub's public members fails the type check, and `test/data/context/sdk-contract.test.ts` checks that the SDK still reads both contexts. Custom panels with `embed_iframe: true` run in their own document, which context requests cannot leave: `ha-panel-custom` passes the hub through `registerIframe`, and the iframe entrypoint (`src/entrypoints/custom-panel.ts`) provides it on its document element. That is the only context the panel gets there. Renaming or removing a key, changing its value, or dropping a deprecated context breaks them. A change to how card, badge, or feature hosts pass data, such as no longer setting `hass` or offering a new context, changes what custom cards should do too. For both, follow "Documentation Elsewhere" in `ha-frontend-review`.
 
 ## Consumption Patterns
 
@@ -66,7 +66,7 @@ Use entity-scoped helpers when the component watches an entity ID held on the ho
 
 ```ts
 @state() @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-private _stateObj?: HassEntityState;
+private _stateObj?: HassEntityState | null;
 
 @state() @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
 private _entity?: EntityRegistryDisplayEntry;
@@ -75,11 +75,13 @@ private _entity?: EntityRegistryDisplayEntry;
 private _localize!: LocalizeFunc;
 ```
 
-Use `consumeEntityStates` when the host property contains one or more entity IDs. It filters missing entities and preserves the previous record when none of the selected entities changed.
+Like the frontend SDK, `consumeEntityState` sets `null` while the states have not loaded yet and `undefined` while the entity does not exist or there is no entity ID. The field type must accept `null`; for public fields the decorator fails the type check otherwise (private and protected fields cannot be checked). Test with `!stateObj` unless loading and missing need different output, never with `=== undefined`, and pass `stateObj ?? undefined` to helpers that only take `undefined`.
+
+Use `consumeEntityStates` when the host property contains one or more entity IDs. It filters missing entities and preserves the previous record when none of the selected entities changed. It is `null` while the states of a non-empty ID list have not loaded yet, `{}` for an empty list and `undefined` while the path holds no ID or ID list.
 
 ```ts
 @state() @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-private _stateObjs?: Record<string, HassEntityState>;
+private _stateObjs?: Record<string, HassEntityState> | null;
 ```
 
 Use `consumeStates` when the component needs every entity matching a predicate, such as all entities of one domain. A state change runs `filter` only for the changed entities. While `when` returns false the component does not subscribe at all, for example while a dialog is closed or for a tile without a zone badge. List the host properties that `filter` or `when` read in `watch`; a change to one of them rescans all entities, and like `entityIdPath`, a custom `shouldUpdate` must let it through.

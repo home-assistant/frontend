@@ -37,7 +37,10 @@ describe("from the states context", () => {
     });
     const callback = vi.fn();
 
-    const unsubscribe = subscribeEntityState(card, "light.kitchen", callback);
+    const unsubscribe = subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
     expect(callback).toHaveBeenLastCalledWith(light);
 
     provider.setValue({
@@ -63,7 +66,10 @@ describe("from the states context", () => {
       "light.kitchen": entity("light.kitchen", "on"),
     });
     const callback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
 
     const view = document.createElement("div");
     root.append(view);
@@ -85,7 +91,7 @@ describe("from the states context", () => {
     const light = entity("light.kitchen", "on");
     const { card } = mount({ "light.kitchen": light });
     const callback = vi.fn();
-    subscribeEntityState(card, "constructor", callback);
+    subscribeEntityState(card, { entityId: "constructor", callback });
     expect(callback).toHaveBeenLastCalledWith(undefined);
   });
 
@@ -98,7 +104,7 @@ describe("from the states context", () => {
     });
 
     const callback = vi.fn();
-    subscribeAllEntityStates(card, callback);
+    subscribeAllEntityStates(card, { callback });
     const states = callback.mock.lastCall![0];
     expect(states.size).toBe(2);
     expect(states.get("light.kitchen")).toBe(light);
@@ -133,7 +139,7 @@ describe("what changed, from the states context", () => {
       "sensor.power": sensor,
     });
     const callback = vi.fn();
-    subscribeAllEntityStates(card, callback);
+    subscribeAllEntityStates(card, { callback });
     expect(callback.mock.lastCall![1].replace).toBe(true);
 
     const fan = entity("fan.office", "on");
@@ -161,8 +167,8 @@ describe("what changed, from the states context", () => {
     });
     const first = vi.fn();
     const second = vi.fn();
-    subscribeAllEntityStates(card, first);
-    subscribeAllEntityStates(card, second);
+    subscribeAllEntityStates(card, { callback: first });
+    subscribeAllEntityStates(card, { callback: second });
 
     provider.setValue({ "light.kitchen": entity("light.kitchen", "off") });
     expect(first.mock.lastCall![1].changed).toBe(
@@ -181,7 +187,10 @@ describe("from the entity states hub", () => {
     new ContextProvider(root, { context: hubContext, initialValue: hub });
 
     const callback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
     expect(callback).toHaveBeenLastCalledWith(hub.get("light.kitchen"));
 
     provider.setValue({ "light.kitchen": entity("light.kitchen", "off") });
@@ -197,7 +206,7 @@ describe("from the entity states hub", () => {
     const hub = new FakeHub();
     new ContextProvider(root, { context: hubContext, initialValue: hub });
     const callback = vi.fn();
-    subscribeAllEntityStates(card, callback);
+    subscribeAllEntityStates(card, { callback });
     expect(callback.mock.lastCall![1].replace).toBe(true);
 
     const light = entity("light.kitchen", "on");
@@ -216,12 +225,18 @@ describe("from the entity states hub", () => {
     new ContextProvider(root, { context: hubContext, initialValue: hub });
     const second = vi.fn();
     let unsubscribeSecond: () => void = () => undefined;
-    subscribeEntityState(card, "light.kitchen", (state) => {
-      if (state !== null) {
-        unsubscribeSecond();
-      }
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback: (state) => {
+        if (state !== null) {
+          unsubscribeSecond();
+        }
+      },
     });
-    unsubscribeSecond = subscribeEntityState(card, "light.kitchen", second);
+    unsubscribeSecond = subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback: second,
+    });
 
     hub.load([entity("light.kitchen", "on")]);
     expect(second).toHaveBeenCalledExactlyOnceWith(null);
@@ -234,8 +249,11 @@ describe("from the entity states hub", () => {
     const hubProvider = new ContextProvider(root, { context: hubContext });
     const callback = vi.fn();
     const allCallback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
-    subscribeAllEntityStates(card, allCallback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
+    subscribeAllEntityStates(card, { callback: allCallback });
     expect(callback).toHaveBeenLastCalledWith(null);
     expect(allCallback.mock.lastCall![0]).toBeNull();
 
@@ -260,8 +278,11 @@ describe("from the entity states hub", () => {
     });
     const callback = vi.fn();
     const allCallback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
-    subscribeAllEntityStates(card, allCallback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
+    subscribeAllEntityStates(card, { callback: allCallback });
     expect(callback).toHaveBeenLastCalledWith(light);
     expect(allCallback.mock.lastCall![0].get("light.kitchen")).toBe(light);
   });
@@ -283,8 +304,14 @@ describe("when a callback throws", () => {
       }
     });
     const callback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", failing);
-    subscribeEntityState(card, "light.kitchen", callback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback: failing,
+    });
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
 
     const off = entity("light.kitchen", "off");
     provider.setValue({ "light.kitchen": off });
@@ -300,8 +327,11 @@ describe("while the states load", () => {
     const { card, provider } = mount(null as unknown as HassEntityStates);
     const callback = vi.fn();
     const allCallback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
-    subscribeAllEntityStates(card, allCallback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
+    subscribeAllEntityStates(card, { callback: allCallback });
     expect(callback).toHaveBeenLastCalledWith(null);
     expect(allCallback.mock.lastCall![0]).toBeNull();
 
@@ -332,8 +362,11 @@ describe("while the states load", () => {
     new ContextProvider(root, { context: hubContext, initialValue: hub });
     const callback = vi.fn();
     const allCallback = vi.fn();
-    subscribeEntityState(card, "light.kitchen", callback);
-    subscribeAllEntityStates(card, allCallback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
+    subscribeAllEntityStates(card, { callback: allCallback });
     expect(callback).toHaveBeenLastCalledWith(null);
     expect(allCallback.mock.lastCall![0]).toBeNull();
 
@@ -351,8 +384,11 @@ describe("without a provider", () => {
     const callback = vi.fn();
     const allCallback = vi.fn();
 
-    subscribeEntityState(card, "light.kitchen", callback);
-    subscribeAllEntityStates(card, allCallback);
+    subscribeEntityState(card, {
+      entityId: "light.kitchen",
+      callback,
+    });
+    subscribeAllEntityStates(card, { callback: allCallback });
 
     expect(callback).toHaveBeenCalledExactlyOnceWith(null);
     expect(allCallback).toHaveBeenCalledExactlyOnceWith(

@@ -27,11 +27,22 @@ import type {
  *
  * `host` must be connected to the document, and the subscription should be
  * stopped when it disconnects.
+ *
+ * @example
+ * const unsubscribe = subscribeEntityState(this, {
+ *   entityId: "light.kitchen",
+ *   callback: (stateObj) => this.#render(stateObj),
+ * });
  */
 export const subscribeEntityState = (
   host: Element,
-  entityId: string,
-  callback: (state: HassEntityState | null | undefined) => void
+  {
+    entityId,
+    callback,
+  }: {
+    entityId: string;
+    callback: (state: HassEntityState | null | undefined) => void;
+  }
 ): Unsubscribe => {
   const onState = isolateCallback(callback);
   return usesHub(host)
@@ -63,10 +74,23 @@ export const subscribeEntityState = (
  *
  * `host` must be connected to the document, and the subscription should be
  * stopped when it disconnects.
+ *
+ * @example
+ * const unsubscribe = subscribeAllEntityStates(this, {
+ *   callback: (states, change) => {
+ *     if (change.replace || change.changed.has("light.kitchen")) {
+ *       this.#render(states);
+ *     }
+ *   },
+ * });
  */
 export const subscribeAllEntityStates = (
   host: Element,
-  callback: (states: EntityStates | null, change: EntityStatesChange) => void
+  {
+    callback,
+  }: {
+    callback: (states: EntityStates | null, change: EntityStatesChange) => void;
+  }
 ): Unsubscribe => {
   const onStates = isolateCallback(callback);
   if (usesHub(host)) {

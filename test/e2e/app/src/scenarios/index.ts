@@ -516,13 +516,16 @@ const systemLogReportingScenario: Scenario = async (hass) => {
 // Heat-only preferences exercise the dashboard without electricity sources.
 const energyHeatScenario = (
   hass: MockHomeAssistant,
-  sources?: EnergyPreferences["energy_sources"]
+  sources?: EnergyPreferences["sources"],
+  devices: EnergyPreferences["devices"] = []
 ): void => {
   let prefs: EnergyPreferences = {
     ...EMPTY_PREFERENCES,
-    energy_sources: sources ?? [
+    devices,
+    sources: sources ?? [
       {
-        type: "heat",
+        resource: "heat",
+        type: "meter",
         stat_energy_from: "sensor.district_heat",
         number_energy_price: 0.12,
         entity_energy_price: null,
@@ -584,7 +587,7 @@ const energyHeatScenario = (
   });
   hass.mockWS("energy/get_prefs", () => prefs);
   hass.mockWS("energy/save_prefs", (msg) => {
-    prefs = { ...prefs, energy_sources: msg.energy_sources };
+    prefs = { ...prefs, sources: msg.sources };
     return prefs;
   });
   hass.mockWS("energy/info", () => ({
@@ -593,11 +596,8 @@ const energyHeatScenario = (
     solar_forecast_domains: [],
   }));
   hass.mockWS("energy/validate", () => ({
-    energy_sources: prefs.energy_sources.map(() => []),
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
-    device_consumption_heat: [],
+    sources: prefs.sources.map(() => []),
+    devices: [],
     fixed_costs: [],
   }));
   hass.mockWS("recorder/list_statistic_ids", () => metadata);
@@ -642,15 +642,67 @@ const energyHeatScenario = (
   );
 };
 
+const energyHeatNowScenario = (hass: MockHomeAssistant): void => {
+  energyHeatScenario(
+    hass,
+    [
+      {
+        resource: "heat",
+        type: "meter",
+        stat_energy_from: "sensor.district_heat",
+        stat_rate: "sensor.district_heat_power",
+      },
+    ],
+    [
+      {
+        resource: "heat",
+        stat_consumption: "sensor.space_heating_energy",
+        stat_rate: "sensor.space_heating_power",
+        name: "Space heating",
+      },
+      {
+        resource: "heat",
+        stat_consumption: "sensor.hot_water_energy",
+        stat_rate: "sensor.hot_water_power",
+        name: "Hot water",
+      },
+    ]
+  );
+  hass.addEntities([
+    {
+      entity_id: "sensor.space_heating_power",
+      state: "2500",
+      attributes: {
+        friendly_name: "Space heating",
+        device_class: "power",
+        state_class: "measurement",
+        unit_of_measurement: "W",
+      },
+    },
+    {
+      entity_id: "sensor.hot_water_power",
+      state: "0.5",
+      attributes: {
+        friendly_name: "Hot water",
+        device_class: "power",
+        state_class: "measurement",
+        unit_of_measurement: "kW",
+      },
+    },
+  ]);
+};
+
 // ── Registry ──────────────────────────────────────────────────────────────
 
 export const scenarios: Record<string, Scenario> = {
   default: defaultScenario,
   "energy-heat": energyHeatScenario,
+  "energy-heat-now": energyHeatNowScenario,
   "energy-heat-external": (hass) =>
     energyHeatScenario(hass, [
       {
-        type: "heat",
+        resource: "heat",
+        type: "meter",
         stat_energy_from: "district:heat",
         stat_cost: "district:cost",
         entity_energy_price: "sensor.heat_price",

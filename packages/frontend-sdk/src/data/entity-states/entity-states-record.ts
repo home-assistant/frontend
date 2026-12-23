@@ -1,3 +1,4 @@
+import { sameRecord } from "../../common/compare";
 import { getOwn } from "../../common/get-own";
 import { isolateCallback } from "../../common/isolate-callback";
 import type { HassEntityState, Unsubscribe } from "../../types";
@@ -20,25 +21,6 @@ const buildRecord = (
   return record;
 };
 
-const isSameRecord = (
-  a: EntityStatesRecord | null,
-  b: EntityStatesRecord | null
-): boolean => {
-  if (!a || !b) {
-    return a === b;
-  }
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((entityId) => a[entityId] === b[entityId])
-  );
-};
-
-export const sameEntityIds = (
-  a: readonly string[],
-  b: readonly string[]
-): boolean => a.length === b.length && a.every((id, index) => id === b[index]);
-
 export const subscribeEntityStatesRecord = (
   host: Element,
   entityIds: readonly string[],
@@ -50,7 +32,7 @@ export const subscribeEntityStatesRecord = (
   let last: EntityStatesRecord | null = null;
   const emit = (read: ReadEntityState | null) => {
     const next = read ? buildRecord(ids, read) : null;
-    if (initialized && isSameRecord(last, next)) {
+    if (initialized && sameRecord(last, next)) {
       return;
     }
     initialized = true;

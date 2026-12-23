@@ -65,9 +65,10 @@ import { actionHandler } from "../common/directives/action-handler-directive";
 import { hasAction } from "../common/has-action";
 import type {
   LovelaceCard,
-  LovelaceCardEditor,
+  LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
+import { migrateAreaCardConfig } from "./area/area-card-helpers";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { AreaCardConfig } from "./types";
 
@@ -144,7 +145,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_areaSensorEntityIds"] })
-  private _areaSensorStates?: Record<string, HassEntityState>;
+  private _areaSensorStates?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -174,28 +175,21 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     h: number;
   } | null = null;
 
-  public static async getConfigElement(): Promise<LovelaceCardEditor> {
-    await import("../editor/config-elements/hui-area-card-editor");
-    return document.createElement("hui-area-card-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-area-card-editor");
+    return new editor.AreaCardEditor();
   }
 
-  public setConfig(config: AreaCardConfig): void {
-    if (!config.area) {
+  public setConfig(rawConfig: AreaCardConfig): void {
+    if (!rawConfig.area) {
       throw new Error("Specify an area");
     }
 
-    const displayType =
-      config.display_type || (config.show_camera ? "camera" : "picture");
-    const vertical = displayType === "compact" ? config.vertical : false;
+    const config = migrateAreaCardConfig(rawConfig);
 
-    // Backwards compatibility: convert navigation_path to tap_action
-    let tapAction = config.tap_action;
-    if (config.navigation_path && !tapAction) {
-      tapAction = {
-        action: "navigate",
-        navigation_path: config.navigation_path,
-      };
-    }
+    const displayType = config.display_type || "picture";
+    const vertical = displayType === "compact" ? config.vertical : false;
 
     // Set smart default for image_tap_action only for camera display type
     let imageTapAction = config.image_tap_action;
@@ -207,7 +201,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
       ...config,
       vertical,
       display_type: displayType,
-      tap_action: tapAction || { action: "none" },
+      tap_action: config.tap_action || { action: "none" },
       image_tap_action: imageTapAction,
     };
 

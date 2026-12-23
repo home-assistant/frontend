@@ -84,11 +84,11 @@ export class HuiImage extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeEntityState({ entityIdPath: ["cameraImage"] })
-  private _cameraObj?: CameraEntity;
+  private _cameraObj?: CameraEntity | null;
 
   @state()
   @consume({ context: connectionContext, subscribe: true })
@@ -190,8 +190,8 @@ export class HuiImage extends LitElement {
     }
     if (
       changedProps.has("_cameraObj") &&
-      (changedProps.get("_cameraObj") as CameraEntity | undefined)?.state ===
-        UNAVAILABLE &&
+      (changedProps.get("_cameraObj") as CameraEntity | null | undefined)
+        ?.state === UNAVAILABLE &&
       !this._cameraUnavailable() &&
       this._imageVisible &&
       this.cameraView !== "live"
@@ -275,7 +275,7 @@ export class HuiImage extends LitElement {
 
     if (this.cameraImage) {
       if (this.cameraView === "live") {
-        cameraObj = this._cameraObj;
+        cameraObj = this._cameraObj ?? undefined;
       } else {
         imageSrc = this._cameraImageSrc;
       }
