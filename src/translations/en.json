@@ -5998,6 +5998,28 @@
             "older_run": "Older run",
             "newer_run": "Newer run",
             "start_debug_run": "Start debug run",
+            "recording": {
+              "start": "Record audio",
+              "stop": "Stop recording audio. Recording ends at {time}, or when Home Assistant restarts.",
+              "yaml": "Audio is always recorded, because debug_recording_dir is set in your configuration.yaml file.",
+              "active": "Recording audio for debugging",
+              "error": "Failed to change audio recording",
+              "dialog": {
+                "title": "Record audio for debugging",
+                "description": "The audio this assistant receives is saved as WAV files in temporary storage on your Home Assistant server. You can play the recordings back on this page. The oldest recordings are deleted when they take up too much space.",
+                "duration": "Record for",
+                "restart_warning": "Recording ends and all recordings are deleted when Home Assistant restarts, even if the time you chose hasn't passed.",
+                "start": "Start recording",
+                "durations": {
+                  "15m": "15 minutes",
+                  "30m": "30 minutes",
+                  "1h": "1 hour",
+                  "4h": "4 hours",
+                  "1d": "1 day",
+                  "7d": "7 days"
+                }
+              }
+            },
             "error": {
               "code": "Error code",
               "fetch_events": "Failed to fetch events",

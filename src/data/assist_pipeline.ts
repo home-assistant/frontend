@@ -400,6 +400,31 @@ export const listAssistPipelineRuns = (
     pipeline_id,
   });
 
+export interface AssistDebugRecording {
+  configured_in_yaml: boolean;
+  directory: string;
+  // Pipeline ID to the time its recording stops
+  pipelines: Record<string, string>;
+}
+
+export const getAssistDebugRecording = (callWS: HomeAssistant["callWS"]) =>
+  callWS<AssistDebugRecording>({
+    type: "assist_pipeline/debug_recording/get",
+  });
+
+export const setAssistDebugRecording = (
+  callWS: HomeAssistant["callWS"],
+  pipeline_id: string,
+  enabled: boolean,
+  minutes?: number
+) =>
+  callWS<AssistDebugRecording>({
+    type: "assist_pipeline/debug_recording/set",
+    pipeline_id,
+    enabled,
+    minutes,
+  });
+
 export interface AssistRunRecording {
   name: string;
   stage: "wake_word" | "stt";

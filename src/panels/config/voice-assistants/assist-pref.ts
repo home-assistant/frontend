@@ -6,6 +6,7 @@ import {
   mdiDotsVertical,
   mdiHelpCircleOutline,
   mdiPlus,
+  mdiRecord,
   mdiStar,
   mdiTrashCan,
 } from "@mdi/js";
@@ -72,6 +73,7 @@ import type {
   HomeAssistantInternationalization,
 } from "../../../types";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
+import { AssistDebugRecordingController } from "./assist-debug-recording-controller";
 import { showVoiceAssistantPipelineDetailDialog } from "./show-dialog-voice-assistant-pipeline-detail";
 
 interface AssistPrefCounts {
@@ -91,6 +93,11 @@ export class AssistPref extends LitElement {
   @state() private _pipelines: AssistPipeline[] = [];
 
   @state() private _preferred: string | null = null;
+
+  private _debugRecording = new AssistDebugRecordingController(
+    this,
+    () => this._api.callWS
+  );
 
   @state() private _exposeNew?: boolean;
 
@@ -161,6 +168,8 @@ export class AssistPref extends LitElement {
         this._i18n.loadBackendTranslation("title");
       }
     });
+
+    this._debugRecording.refresh();
   }
 
   protected render() {
@@ -199,6 +208,17 @@ export class AssistPref extends LitElement {
                     this._preferred === pipeline.id
                       ? html`<ha-svg-icon .path=${mdiStar}></ha-svg-icon>`
                       : ""
+                  }
+                  ${
+                    this._debugRecording.isRecording(pipeline.id)
+                      ? html`<ha-svg-icon
+                          class="recording"
+                          .path=${mdiRecord}
+                          title=${this._i18n.localize(
+                            "ui.panel.config.voice_assistants.debug.recording.active"
+                          )}
+                        ></ha-svg-icon>`
+                      : nothing
                   }
                 </span>
                 <span slot="supporting-text">
@@ -542,6 +562,9 @@ export class AssistPref extends LitElement {
     ha-list-item-button span ha-svg-icon {
       color: currentColor;
       width: 16px;
+    }
+    ha-list-item-button span ha-svg-icon.recording {
+      color: var(--error-color);
     }
 
     .add {
