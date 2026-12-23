@@ -178,6 +178,11 @@ jobs:
     needs: release
     if: github.repository == 'home-assistant/frontend'
     runs-on: ubuntu-latest
+    # One at a time over all releases, so each run sees on npm what the one
+    # before it published and doesn't move an npm tag back to an older version
+    concurrency:
+      group: publish-packages
+      cancel-in-progress: false
     # npm trusted publishing is set up for this workflow and environment
     environment: npm
     permissions:
