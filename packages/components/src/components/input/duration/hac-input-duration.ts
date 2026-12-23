@@ -8,7 +8,7 @@ import type {
   NumberSegment,
   SegmentValues,
 } from "../../../utils/field/segments";
-import { resolveLocale } from "../../../utils/locale";
+import { resolveLocale } from "../../../utils/field/locale";
 import {
   type DurationUnit,
   type DurationValues,
@@ -145,7 +145,7 @@ export class HacInputDuration extends SegmentedFieldBase<HacInputDurationTransla
         changedProps.has("milliseconds") ||
         changedProps.has("sign"))
     ) {
-      this.loadSegments();
+      this.refreshSegments();
     }
   }
 
@@ -216,9 +216,15 @@ export class HacInputDuration extends SegmentedFieldBase<HacInputDurationTransla
 
   protected segmentsFromText(text: string): SegmentValues | undefined {
     const total = text.includes(":") ? parseDuration(text) : undefined;
-    return total === undefined
-      ? undefined
-      : this.segmentsFrom(this._format(total));
+    if (total === undefined) {
+      return undefined;
+    }
+    // Also empties units that don't show anymore
+    const values: SegmentValues = {};
+    for (const [unit] of UNITS) {
+      values[unit] = undefined;
+    }
+    return { ...values, ...this.segmentsFrom(this._format(total)) };
   }
 
   // Up from 59 minutes goes on with the next hour, down stops at 0
@@ -296,6 +302,11 @@ export class HacInputDuration extends SegmentedFieldBase<HacInputDurationTransla
       /* Like a time, in every language */
       :host([format="colons"]) .segments {
         direction: ltr;
+      }
+
+      /* Several units with long names don't fit next to each other on phones */
+      :host(:not([format="colons"])) .segments {
+        flex-wrap: wrap;
       }
     `,
   ];

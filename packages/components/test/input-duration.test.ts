@@ -115,6 +115,35 @@ describe("hac-input-duration", () => {
     expect(texts()).toEqual(["1", "30"]);
   });
 
+  it("replaces all units when pasting, also the ones that go away", async () => {
+    const { field, active, paste, texts, segments, events } = await mount(
+      `<hac-input-duration label="Delay" days="auto" seconds="auto" value="26:30"></hac-input-duration><button></button>`
+    );
+    segments()[2].focus();
+    await paste("01:15");
+    expect(texts()).toEqual(["1", "15"]);
+    expect(field.value).toBe("01:15");
+    expect(active()).toBe(1);
+    // The minutes keep the focus, wherever they are now
+    await paste("-02:00");
+    expect(texts()).toEqual(["−", "2", "0"]);
+    expect(active()).toBe(2);
+    document.querySelector("button")!.focus();
+    expect(events.at(-1)).toBe("change:-02:00");
+  });
+
+  // Without focus somewhere in the field, leaving it can't send the change
+  it("keeps the focus when the focused segment goes away", async () => {
+    const { paste, segments, active, events } = await mount(
+      `<hac-input-duration label="Delay" days="auto" value="26:30:00"></hac-input-duration><button></button>`
+    );
+    segments()[0].focus();
+    await paste("01:15");
+    expect(active()).toBe(0);
+    document.querySelector("button")!.focus();
+    expect(events.at(-1)).toBe("change:01:15:00");
+  });
+
   // A sign alone isn't a duration, so a required field stays empty
   it("switches the sign from any segment", async () => {
     const { field, type, press, texts, segments, settle } = await mount(
