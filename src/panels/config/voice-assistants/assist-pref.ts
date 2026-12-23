@@ -33,17 +33,12 @@ import "../../../components/item/ha-list-item-switch";
 import type { HaListItemSwitch } from "../../../components/item/ha-list-item-switch";
 import "../../../components/list/ha-list-base";
 import "../../../components/voice-assistant-brand-icon";
-import type {
-  AssistDebugRecording,
-  AssistPipeline,
-} from "../../../data/assist_pipeline";
+import type { AssistPipeline } from "../../../data/assist_pipeline";
 import {
   createAssistPipeline,
   deleteAssistPipeline,
-  getAssistDebugRecording,
   isConversationEntityPipeline,
   listAssistPipelines,
-  setAssistDebugRecording,
   setAssistPipelinePreferred,
   updateAssistPipeline,
 } from "../../../data/assist_pipeline";
@@ -78,9 +73,8 @@ import type {
   HomeAssistantInternationalization,
 } from "../../../types";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
+import { AssistDebugRecordingController } from "./assist-debug-recording-controller";
 import { showVoiceAssistantPipelineDetailDialog } from "./show-dialog-voice-assistant-pipeline-detail";
-
-const DEBUG_RECORDING_MINUTES = 30;
 
 interface AssistPrefCounts {
   exposed: number;
@@ -100,9 +94,10 @@ export class AssistPref extends LitElement {
 
   @state() private _preferred: string | null = null;
 
-  @state() private _debugRecording?: AssistDebugRecording;
-
-  private _recordingExpiryTimer?: number;
+  private _debugRecording = new AssistDebugRecordingController(
+    this,
+    () => this._api.callWS
+  );
 
   @state() private _exposeNew?: boolean;
 
@@ -174,68 +169,7 @@ export class AssistPref extends LitElement {
       }
     });
 
-    getAssistDebugRecording(this._api.callWS).then((recording) => {
-      this._setDebugRecording(recording);
-    });
-  }
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.clearTimeout(this._recordingExpiryTimer);
-  }
-
-  private _isRecording(pipelineId: string): boolean {
-    if (!this._debugRecording) {
-      return false;
-    }
-    const expires = this._debugRecording.pipelines[pipelineId];
-    return (
-      this._debugRecording.configured_in_yaml ||
-      (expires !== undefined && Date.parse(expires) > Date.now())
-    );
-  }
-
-  private _setDebugRecording(recording: AssistDebugRecording) {
-    this._debugRecording = recording;
-    this._scheduleRecordingRerender();
-  }
-
-  private _scheduleRecordingRerender() {
-    window.clearTimeout(this._recordingExpiryTimer);
-    const next = Object.values(this._debugRecording?.pipelines ?? {})
-      .map((expires) => Date.parse(expires))
-      .filter((expires) => expires > Date.now())
-      .sort((a, b) => a - b)[0];
-    if (next === undefined) {
-      return;
-    }
-    // Rerender when the earliest recording stops
-    this._recordingExpiryTimer = window.setTimeout(
-      () => {
-        this.requestUpdate();
-        this._scheduleRecordingRerender();
-      },
-      next - Date.now() + 1000
-    );
-  }
-
-  private async _toggleRecording(pipelineId: string) {
-    try {
-      this._setDebugRecording(
-        await setAssistDebugRecording(
-          this._api.callWS,
-          pipelineId,
-          !this._isRecording(pipelineId),
-          DEBUG_RECORDING_MINUTES
-        )
-      );
-    } catch {
-      showAlertDialog(this, {
-        text: this._i18n.localize(
-          "ui.panel.config.voice_assistants.assistants.pipeline.recording.error"
-        ),
-      });
-    }
+    this._debugRecording.refresh();
   }
 
   protected render() {
@@ -276,12 +210,12 @@ export class AssistPref extends LitElement {
                       : ""
                   }
                   ${
-                    this._isRecording(pipeline.id)
+                    this._debugRecording.isRecording(pipeline.id)
                       ? html`<ha-svg-icon
                           class="recording"
                           .path=${mdiRecord}
                           title=${this._i18n.localize(
-                            "ui.panel.config.voice_assistants.assistants.pipeline.recording.active"
+                            "ui.panel.config.voice_assistants.debug.recording.active"
                           )}
                         ></ha-svg-icon>`
                       : nothing
@@ -339,26 +273,6 @@ export class AssistPref extends LitElement {
                       "ui.panel.config.voice_assistants.assistants.pipeline.detail.debug"
                     )}
                     <ha-svg-icon slot="icon" .path=${mdiBug}></ha-svg-icon>
-                  </ha-dropdown-item>
-                  <ha-dropdown-item
-                    value="recording"
-                    .data=${pipeline.id}
-                    .disabled=${
-                      !this._debugRecording ||
-                      this._debugRecording.configured_in_yaml
-                    }
-                  >
-                    ${
-                      this._isRecording(pipeline.id)
-                        ? this._i18n.localize(
-                            "ui.panel.config.voice_assistants.assistants.pipeline.recording.stop"
-                          )
-                        : this._i18n.localize(
-                            "ui.panel.config.voice_assistants.assistants.pipeline.recording.start",
-                            { minutes: DEBUG_RECORDING_MINUTES }
-                          )
-                    }
-                    <ha-svg-icon slot="icon" .path=${mdiRecord}></ha-svg-icon>
                   </ha-dropdown-item>
                   ${
                     isConversationEntityPipeline(pipeline)
@@ -482,9 +396,6 @@ export class AssistPref extends LitElement {
         break;
       case "debug":
         this._debugPipeline(id);
-        break;
-      case "recording":
-        this._toggleRecording(id);
         break;
       case "duplicate":
         this._duplicatePipeline(id);

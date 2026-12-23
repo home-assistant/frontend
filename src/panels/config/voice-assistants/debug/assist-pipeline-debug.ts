@@ -2,14 +2,19 @@ import {
   mdiMicrophoneMessage,
   mdiRayEndArrow,
   mdiRayStartArrow,
+  mdiRecord,
+  mdiRecordCircleOutline,
 } from "@mdi/js";
 import type { PropertyValues } from "lit";
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import type { HassConfig, UnsubscribeFunc } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { formatDateTimeWithSeconds } from "../../../../common/datetime/format_date_time";
+import {
+  formatDateTime,
+  formatDateTimeWithSeconds,
+} from "../../../../common/datetime/format_date_time";
 import "../../../../components/ha-control-select-menu";
 import type { SelectOption } from "../../../../components/ha-control-select-menu";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
@@ -37,6 +42,8 @@ import type {
   HomeAssistantInternationalization,
   Route,
 } from "../../../../types";
+import { AssistDebugRecordingController } from "../assist-debug-recording-controller";
+import { showAssistDebugRecordingDialog } from "../show-dialog-assist-debug-recording";
 import "./assist-render-pipeline-events";
 import type { ChatLog } from "../../../../data/chat_log";
 import { subscribeChatLog } from "../../../../data/chat_log";
@@ -56,6 +63,11 @@ export class AssistPipelineDebug extends LitElement {
   @state() private _events?: PipelineRunEvent[];
 
   @state() private _chatLog?: ChatLog;
+
+  private _debugRecording = new AssistDebugRecordingController(
+    this,
+    () => this._api.callWS
+  );
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -87,6 +99,7 @@ export class AssistPipelineDebug extends LitElement {
         "ui.panel.config.voice_assistants.debug.header"
       )}
     >
+      ${this._renderRecordingButton()}
       <ha-icon-button
         .path=${mdiMicrophoneMessage}
         .label=${this._i18n.localize(
@@ -158,6 +171,68 @@ export class AssistPipelineDebug extends LitElement {
     </hass-subpage>`;
   }
 
+  private _renderRecordingButton() {
+    if (!this._debugRecording.state) {
+      return nothing;
+    }
+    const recording = this._debugRecording;
+    const expires = recording.expiresAt(this.pipelineId);
+    const isRecording = recording.isRecording(this.pipelineId);
+    let label: string;
+    if (recording.configuredInYaml) {
+      label = this._i18n.localize(
+        "ui.panel.config.voice_assistants.debug.recording.yaml"
+      );
+    } else if (expires) {
+      label = this._i18n.localize(
+        "ui.panel.config.voice_assistants.debug.recording.stop",
+        {
+          time: formatDateTime(expires, this._i18n.locale, this._config),
+        }
+      );
+    } else {
+      label = this._i18n.localize(
+        "ui.panel.config.voice_assistants.debug.recording.start"
+      );
+    }
+    return html`<ha-icon-button
+      slot="toolbar-icon"
+      class=${isRecording ? "recording" : ""}
+      .path=${isRecording ? mdiRecord : mdiRecordCircleOutline}
+      .label=${label}
+      .disabled=${recording.configuredInYaml}
+      @click=${this._toggleRecording}
+    ></ha-icon-button>`;
+  }
+
+  private async _toggleRecording() {
+    if (this._debugRecording.isRecording(this.pipelineId)) {
+      await this._changeRecording(() =>
+        this._debugRecording.stop(this.pipelineId)
+      );
+      return;
+    }
+    showAssistDebugRecordingDialog(this, {
+      directory: this._debugRecording.state!.directory,
+      startRecording: (minutes) =>
+        this._changeRecording(() =>
+          this._debugRecording.start(this.pipelineId, minutes)
+        ),
+    });
+  }
+
+  private async _changeRecording(change: () => Promise<void>) {
+    try {
+      await change();
+    } catch {
+      showAlertDialog(this, {
+        text: this._i18n.localize(
+          "ui.panel.config.voice_assistants.debug.recording.error"
+        ),
+      });
+    }
+  }
+
   protected willUpdate(changedProperties: PropertyValues) {
     let clearRefresh = false;
 
@@ -177,6 +252,11 @@ export class AssistPipelineDebug extends LitElement {
       clearTimeout(this._unsubRefreshEventsID);
       this._unsubRefreshEventsID = undefined;
     }
+  }
+
+  protected firstUpdated(changedProps: PropertyValues<this>) {
+    super.firstUpdated(changedProps);
+    this._debugRecording.refresh();
   }
 
   public disconnectedCallback(): void {
@@ -314,6 +394,9 @@ export class AssistPipelineDebug extends LitElement {
   static styles = [
     haStyle,
     css`
+      ha-icon-button.recording {
+        color: var(--error-color);
+      }
       .toolbar {
         display: flex;
         align-items: center;
