@@ -4,19 +4,45 @@ An easy, standard way to build stable custom cards, badges, features and panels
 for Home Assistant.
 
 > [!WARNING]
-> **This package is in alpha. Its API can still change in any release, without
-> notice or a major version bump.** Pin an exact version and read the
-> [changelog](CHANGELOG.md) before you update.
+> **The API isn't stable before version 1.0.0.** The SDK is new, so expect
+> breaking changes in new minor versions, like `0.3.0`. They are listed under
+> Breaking changes in the [changelog](CHANGELOG.md). Patch versions, like
+> `0.2.1`, have no breaking changes.
 
 ## Installation
 
 ```bash
-npm install --save-exact @home-assistant/frontend-sdk@alpha
+npm install @home-assistant/frontend-sdk
 ```
+
+npm saves a range like `^0.2.0`, which before 1.0.0 only updates to patch
+versions: you move to a new minor version yourself, after reading its breaking
+changes.
 
 `lit` is an optional peer dependency, needed only for
 `@home-assistant/frontend-sdk/lit`. The package is published as ES2021, like
 Lit 3.
+
+## Releases
+
+The SDK is released with the Home Assistant frontend, when it has changes. The
+npm tag says which Home Assistant release a version comes with. The version
+number says how stable its API is.
+
+- **`latest`:** versions like `0.2.0`, which come with a Home Assistant
+  release. Fixes after the release come out as patch versions, like `0.2.1`.
+- **`beta`:** versions like `0.3.0-beta.0`, which come with the Home Assistant
+  beta, so you can try your cards against the beta before it's released. Fixes
+  during the beta come out as the next beta, like `0.3.0-beta.1`. Between
+  betas, `beta` stays on the last one, which can be older than `latest`.
+  Install it with `npm install @home-assistant/frontend-sdk@beta`.
+
+Each version has a
+[GitHub release](https://github.com/home-assistant/frontend/releases) and a
+section in the [changelog](CHANGELOG.md). Changes to the SDK add an entry
+under `## Unreleased` in the changelog: those decide the next version. The
+[components package](https://github.com/home-assistant/frontend/tree/dev/packages/components#changelog-and-versions)
+describes how.
 
 ## Why
 
@@ -45,4 +71,4 @@ panels that keep working across Home Assistant releases:
 
 Custom panels with `embed_iframe: true` run in their own document. The SDK
 finds entity states there from Home Assistant 2027.1. On older versions it
-calls back with `null`.
+calls back with `null`. The entity registry is not available there yet.

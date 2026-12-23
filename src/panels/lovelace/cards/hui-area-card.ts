@@ -145,7 +145,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_areaSensorEntityIds"] })
-  private _areaSensorStates?: Record<string, HassEntityState>;
+  private _areaSensorStates?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

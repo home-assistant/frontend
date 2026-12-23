@@ -35,7 +35,7 @@ export class HaColorTempSelector extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["context", "filter_entity"] })
-  private _filterEntityStates?: Record<string, HassEntityState>;
+  private _filterEntityStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     const { min, max } = this._bounds();
@@ -67,7 +67,9 @@ export class HaColorTempSelector extends LitElement {
     switch (this.selector.color_temp?.unit) {
       case "kelvin":
         return (
-          kelvinRangeFromEntityStates(this._filterEntityStates) ?? {
+          kelvinRangeFromEntityStates(
+            this._filterEntityStates ?? undefined
+          ) ?? {
             min: this.selector.color_temp?.min ?? DEFAULT_MIN_KELVIN,
             max: this.selector.color_temp?.max ?? DEFAULT_MAX_KELVIN,
           }

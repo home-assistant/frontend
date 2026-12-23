@@ -60,7 +60,7 @@ class HuiHumidifierToggleCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HumidifierEntity;
+  private _stateObj?: HumidifierEntity | null;
 
   @state()
   @consumeLocalize()

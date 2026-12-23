@@ -61,7 +61,7 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_data", "co2SignalEntity"] })
-  private _co2State?: HassEntityState;
+  private _co2State?: HassEntityState | null;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -81,7 +81,7 @@ class HuiEnergyCarbonGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_co2SignalEntityIds"] })
-  private _co2SignalStates?: Record<string, HassEntityState>;
+  private _co2SignalStates?: Record<string, HassEntityState> | null;
 
   /* Only needed until the data comes, so the registry isn't scanned and
      the sensors aren't followed after that. */

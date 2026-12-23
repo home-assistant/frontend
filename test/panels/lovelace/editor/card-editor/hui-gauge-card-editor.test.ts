@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { orderProperties } from "../../../../../src/common/util/order-properties";
 import type { GaugeCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import type { GaugeCardFormData } from "../../../../../src/panels/lovelace/editor/config-elements/hui-gauge-card-editor";
 import { GaugeCardEditor } from "../../../../../src/panels/lovelace/editor/config-elements/hui-gauge-card-editor";
@@ -118,9 +119,14 @@ describe("GaugeCardEditor.dataToConfig", () => {
     ).toEqual([]);
   });
 
-  it("keeps needle as the switch sets it", () => {
+  // The card shows no needle without the key. Writing needle: false would
+  // only add a line to the YAML.
+  it("writes needle only when the switch is on", () => {
     expect(editor.dataToConfig(formData({ needle: true })).needle).toBe(true);
-    expect(editor.dataToConfig(formData({ needle: false })).needle).toBe(false);
+    expect(editor.dataToConfig(formData({ needle: false }))).not.toHaveProperty(
+      "needle"
+    );
+    expect(editor.dataToConfig(formData({}))).not.toHaveProperty("needle");
   });
 });
 
@@ -171,7 +177,6 @@ describe("GaugeCardEditor round trip", () => {
         theme: "dark",
       },
     ],
-    ["needle: false", { type: "gauge", entity: "sensor.power", needle: false }],
     ["severity", { type: "gauge", entity: "sensor.power", severity: SEVERITY }],
     [
       "sorted segments",
@@ -193,6 +198,49 @@ describe("GaugeCardEditor round trip", () => {
     ],
   ])("keeps %s as it is", (_name, config) => {
     expect(roundTrip(config)).toEqual(config);
+  });
+
+  // An existing needle: false shows as no needle, and goes away on the first
+  // change.
+  it("drops needle: false", () => {
+    const config: GaugeCardConfig = {
+      type: "gauge",
+      entity: "sensor.power",
+      needle: false,
+    };
+    expect(editor.configToData(config).needle).toBe(false);
+    expect(roundTrip(config)).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+    });
+  });
+});
+
+// The config editor saves the keys in this order. The struct order decides
+// it, so moving a field in the struct would silently reorder every saved
+// gauge YAML.
+describe("GaugeCardEditor.configKeyOrder", () => {
+  it("saves the entity first, like the tile card", () => {
+    const config = {
+      tap_action: { action: "none" },
+      needle: true,
+      severity: SEVERITY,
+      grid_options: { columns: 6, rows: 3 },
+      name: "Power",
+      entity: "sensor.power",
+      type: "gauge",
+    };
+    expect(Object.keys(orderProperties(config, editor.configKeyOrder))).toEqual(
+      [
+        "type",
+        "grid_options",
+        "entity",
+        "name",
+        "severity",
+        "needle",
+        "tap_action",
+      ]
+    );
   });
 });
 

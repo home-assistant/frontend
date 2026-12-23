@@ -1,30 +1,16 @@
-import {
-  subscribeAllEntityStates,
-  subscribeEntityState,
-} from "../../data/entity-states";
-import { REPLACED } from "../../data/entity-states/change";
-import {
-  sameEntityIds,
-  subscribeEntityStatesRecord,
-} from "../../data/entity-states/entity-states-record";
+import { ENTITY_STATES } from "../../data/entity-states/hub";
 import type {
   EntityStates,
   EntityStatesChange,
   HassEntityState,
 } from "../../types";
 import {
-  type ConsumeDecorator,
-  createConsumeDecorator,
-  resolveAtPath,
-} from "./consume";
-
-const stringAtPath = (
-  host: object,
-  path: readonly string[]
-): string | undefined => {
-  const value = resolveAtPath(host, path);
-  return typeof value === "string" ? value : undefined;
-};
+  consumeAll,
+  consumeEntries,
+  consumeEntry,
+  consumeFiltered,
+} from "./collection";
+import type { ConsumeDecorator } from "./consume";
 
 /**
  * Keeps the field set to the state of the entity whose ID is at
@@ -46,11 +32,7 @@ const stringAtPath = (
 export const consumeEntityState = (config: {
   entityIdPath: readonly string[];
 }): ConsumeDecorator<HassEntityState | null> =>
-  createConsumeDecorator<string, HassEntityState | null>({
-    key: (host) => stringAtPath(host, config.entityIdPath),
-    subscribe: (host, entityId, callback) =>
-      subscribeEntityState(host, { entityId, callback }),
-  });
+  consumeEntry(ENTITY_STATES, config.entityIdPath);
 
 /**
  * Like {@link consumeEntityState}, for one or more entity IDs at
@@ -60,22 +42,7 @@ export const consumeEntityState = (config: {
 export const consumeEntityStates = (config: {
   entityIdPath: readonly string[];
 }): ConsumeDecorator<Record<string, HassEntityState> | null> =>
-  createConsumeDecorator<
-    readonly string[],
-    Record<string, HassEntityState> | null
-  >({
-    key: (host) => {
-      const value = resolveAtPath(host, config.entityIdPath);
-      if (value === undefined || value === null) {
-        return undefined;
-      }
-      return (Array.isArray(value) ? value : [value]).filter(
-        (id): id is string => typeof id === "string"
-      );
-    },
-    sameKey: sameEntityIds,
-    subscribe: subscribeEntityStatesRecord,
-  });
+  consumeEntries(ENTITY_STATES, config.entityIdPath);
 
 /**
  * Keeps the field set to all entity states, or `null` while they have not
@@ -85,7 +52,8 @@ export const consumeEntityStates = (config: {
  * `shouldUpdate` gets the states and the change: the entities that changed,
  * mapped to their previous state, or `replace` when all states are new.
  * Return `false` to skip an update, for example when none of the entities
- * your element shows changed.
+ * your element shows changed. With `@state()` on the field, the host can update
+ * anyway.
  *
  * Prefer {@link consumeEntityState} or {@link consumeEntityStates} when you
  * only need a few entities: they update the host far less often.
@@ -97,29 +65,34 @@ export const consumeAllEntityStates = (
       change: EntityStatesChange
     ) => boolean;
   } = {}
-): ConsumeDecorator<EntityStates | null> => {
-  const changes = new WeakMap<object, EntityStatesChange>();
-  return createConsumeDecorator<true, EntityStates | null>({
-    key: () => true,
-    subscribe: (host, _key, callback) =>
-      subscribeAllEntityStates(host, {
-        callback: (states, change) => {
-          // Only for `afterAssign`: a change can hold on to old states
-          changes.set(host, change);
-          try {
-            callback(states);
-          } finally {
-            changes.delete(host);
-          }
-        },
-      }),
-    afterAssign: (host, name, states, previousStates) => {
-      const change = changes.get(host) ?? REPLACED;
-      if (config.shouldUpdate?.(states ?? null, change) ?? true) {
-        // Lit compares against the field, which can be the same map, already
-        // `null` or a private field it cannot read
-        host.requestUpdate(name, previousStates, { hasChanged: () => true });
-      }
-    },
-  });
-};
+): ConsumeDecorator<EntityStates | null> =>
+  consumeAll(ENTITY_STATES, config.shouldUpdate);
+
+/**
+ * Keeps the field set to a record of the entities that `filter` matches,
+ * keyed by entity ID, or `null` while the states have not loaded yet. The
+ * record stays the same object until a matching entity is added, removed or
+ * changed, so with `@state()` the host only updates for those.
+ *
+ * `filter` runs for every entity when the states load, and after that only
+ * for the entities that changed. While `when` returns `false`, there is no
+ * subscription and the field keeps its last value. List the host properties
+ * that `filter` or `when` read in `watch`: when one changes, `filter` runs
+ * again for all entities. They are checked before every update of the host,
+ * so they must update the host when they change.
+ *
+ * @example
+ * @state()
+ * @consumeFilteredEntityStates({
+ *   filter: (entityId, _stateObj, host: MyCard) =>
+ *     entityId.startsWith(`${host._config?.domain}.`),
+ *   watch: ["_config"],
+ * })
+ * private _entities?: Record<string, HassEntityState> | null;
+ */
+export const consumeFilteredEntityStates = <Host = unknown>(config: {
+  filter: (entityId: string, stateObj: HassEntityState, host: Host) => boolean;
+  when?: (host: Host) => boolean;
+  watch?: readonly PropertyKey[];
+}): ConsumeDecorator<Record<string, HassEntityState> | null> =>
+  consumeFiltered(ENTITY_STATES, config);

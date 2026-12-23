@@ -90,7 +90,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()

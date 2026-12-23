@@ -28,7 +28,7 @@ export class HaSelectorAttribute extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["context", "filter_entity"] })
-  private _filterEntityStates?: Record<string, HassEntityState>;
+  private _filterEntityStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     return html`
