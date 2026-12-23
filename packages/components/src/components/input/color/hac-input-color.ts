@@ -12,7 +12,7 @@ import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { closePath } from "../../../icons/close";
 import { renderIcon } from "../../../icons/render-icon";
-import { submitImplicitly } from "../../../utils/element/form";
+import { isPlainEnter, submitOnEnter } from "../../../utils/element/form";
 import {
   type FieldValidityKey,
   FormFieldBase,
@@ -130,6 +130,14 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
   /** Adds a button that empties the field, while it has a value. */
   @property({ type: Boolean, attribute: "with-clear" }) public withClear =
     false;
+
+  /**
+   * `text` while the hex can be typed, else `color`, like the native input
+   * it stands for. Enter submits a form only with a single text field.
+   */
+  public get type(): "text" | "color" {
+    return this._swatchIsControl ? "color" : "text";
+  }
 
   @query(".control") private _input?: HTMLInputElement;
 
@@ -501,7 +509,14 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
       return;
     }
     if (color) {
+      // A short color like `f0a` only becomes the value now
+      const changed = color !== this.value;
       this._setValue(color);
+      if (changed) {
+        this.dispatchEvent(
+          new Event("input", { bubbles: true, composed: true })
+        );
+      }
     }
     const value = this.value;
     // Undefined while nothing was edited since the last reset
@@ -514,27 +529,10 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
   }
 
   private _handleKeyDown(ev: KeyboardEvent): void {
-    if (
-      ev.key !== "Enter" ||
-      ev.isComposing ||
-      // Safari sends the Enter that confirms an IME entry after composing ends
-      ev.keyCode === 229 ||
-      ev.shiftKey ||
-      ev.ctrlKey ||
-      ev.metaKey ||
-      ev.altKey
-    ) {
-      return;
+    if (isPlainEnter(ev)) {
+      this._commit();
+      submitOnEnter(ev, () => this.form);
     }
-    this._commit();
-    // Submits like a native input, unless a listener further out handled it
-    setTimeout(() => {
-      const form = this.form;
-      if (ev.defaultPrevented || !form) {
-        return;
-      }
-      submitImplicitly(form);
-    });
   }
 
   private _handlePaste(ev: ClipboardEvent): void {

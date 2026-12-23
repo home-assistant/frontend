@@ -87,11 +87,17 @@ describe("hac-input-color", () => {
     await settle();
     expect(input().value).toBe("12a456");
 
+    events.length = 0;
     type(input(), "f0a");
     leave(input());
     await settle();
     expect(field.value).toBe("#ff00aa");
     expect(input().value).toBe("ff00aa");
+    expect(events).toEqual([
+      "input #12a456",
+      "input #ff00aa",
+      "change #ff00aa",
+    ]);
 
     type(input(), "f0a9f");
     leave(input());
@@ -100,7 +106,6 @@ describe("hac-input-color", () => {
     expect(field.checkValidity()).toBe(false);
 
     expect(events.filter((ev) => ev.startsWith("change"))).toEqual([
-      "change #12a456",
       "change #ff00aa",
     ]);
   });
@@ -160,6 +165,8 @@ describe("hac-input-color", () => {
         `<hac-input-color label="Color" required ${attributes}></hac-input-color>`
       );
       expect(field.checkValidity()).toBe(false);
+      // Counts for Enter like a text field only while the hex can be typed
+      expect(field.type).toBe(attributes === "hide-hex" ? "color" : "text");
       field.value = "#03a9f4";
       // eslint-disable-next-line no-await-in-loop
       await field.updateComplete;
