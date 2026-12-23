@@ -8,6 +8,10 @@
   time picker of the device.
 - `hac-input-duration`: field for a length of time with a segment for each
   unit, with optional days, seconds, milliseconds and sign.
+- `hac-input-color`: color field with a swatch that opens the browser's color
+  picker and the hex value to type or paste, like `hac-input`. Unlike the
+  native color input, it can be empty. With `appearance="swatch"`, it is only
+  the round swatch.
 
 ## 0.1.0
 
