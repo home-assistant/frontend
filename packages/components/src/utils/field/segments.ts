@@ -17,6 +17,8 @@ export interface NumberSegment extends SegmentBase {
   end?: number;
   /** Shows zeros in front up to this many digits. */
   pad: number;
+  /** Text next to the number, like "h". */
+  unit?: { text: string; before: boolean };
 }
 
 /** A segment that switches between two texts, like AM and PM. */

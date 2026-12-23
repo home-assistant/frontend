@@ -230,21 +230,25 @@ export abstract class SegmentedFieldBase<
   }
 
   protected renderControl(): TemplateResult {
-    return html`<div
-      part="segments"
-      class="segments"
-      @focusin=${this._handleFocusIn}
-      @focusout=${this._handleFocusOut}
-      @paste=${this._handlePaste}
-    >
-      ${this.parts().map((part) => {
-        if (typeof part === "string") {
-          return html`<span class="literal" aria-hidden="true">${part}</span>`;
-        }
-        return part.type === "number"
-          ? this._renderNumber(part)
-          : this._renderToggle(part);
-      })}
+    return html`<div class="area">
+      <div
+        part="segments"
+        class="segments"
+        @focusin=${this._handleFocusIn}
+        @focusout=${this._handleFocusOut}
+        @paste=${this._handlePaste}
+      >
+        ${this.parts().map((part) => {
+          if (typeof part === "string") {
+            return html`<span class="literal" aria-hidden="true"
+              >${part}</span
+            >`;
+          }
+          return part.type === "number"
+            ? this._renderNumber(part)
+            : this._renderToggle(part);
+        })}
+      </div>
     </div>`;
   }
 
@@ -265,6 +269,22 @@ export abstract class SegmentedFieldBase<
   }
 
   private _renderNumber(segment: NumberSegment): TemplateResult {
+    const { unit } = segment;
+    const input = this._renderNumberInput(segment);
+    if (!unit) {
+      return input;
+    }
+    const text = html`<span class="literal" aria-hidden="true"
+      >${unit.text}</span
+    >`;
+    return html`<span
+      class="with-unit"
+      @pointerdown=${this._handleUnitPointerDown}
+      >${unit.before ? [text, input] : [input, text]}</span
+    >`;
+  }
+
+  private _renderNumberInput(segment: NumberSegment): TemplateResult {
     const { key, label, min, max, pad } = segment;
     const value = this.values[key];
     const padded = value === undefined ? "" : String(value).padStart(pad, "0");
@@ -280,7 +300,7 @@ export abstract class SegmentedFieldBase<
       autocorrect="off"
       spellcheck="false"
       placeholder=${EMPTY}
-      style=${styleMap({ "--_digits": Math.max(2, pad, text.length) })}
+      style=${styleMap({ "--_digits": text ? Math.max(pad, text.length) : 2 })}
       .value=${live(text)}
       ?disabled=${this.isDisabled()}
       ?readonly=${this.readonly}
@@ -585,6 +605,16 @@ export abstract class SegmentedFieldBase<
     }
   }
 
+  // Focuses the number next to the unit, instead of the first segment
+  private _handleUnitPointerDown(ev: Event): void {
+    const input = (ev.currentTarget as HTMLElement).querySelector("input")!;
+    if (ev.target !== input && !this.isDisabled()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      input.focus();
+    }
+  }
+
   // The click after the focus puts the caret where it was
   private _handleNumberClick(ev: Event): void {
     if (!this._typing) {
@@ -619,9 +649,17 @@ export abstract class SegmentedFieldBase<
   static styles: CSSResultGroup = [
     FormFieldBase.styles,
     css`
-      .segments {
+      /* Apart from the segments, which can have another direction */
+      .area {
         flex: 1;
-        align-self: stretch;
+        display: flex;
+        min-width: 0;
+        /* Lines up the text with the other fields, next to the padding of the
+           first segment */
+        margin-inline-start: -4px;
+      }
+
+      .segments {
         display: flex;
         align-items: center;
         min-width: 0;
@@ -629,9 +667,6 @@ export abstract class SegmentedFieldBase<
         font-size: var(--ha-font-size-l, 16px);
         font-variant-numeric: tabular-nums;
         line-height: 20px;
-        /* Lines up the text with the other fields, next to the padding of the
-           first segment */
-        margin-inline-start: -4px;
       }
 
       .segment {
@@ -666,7 +701,7 @@ export abstract class SegmentedFieldBase<
       }
 
       .toggle {
-        min-width: 28px;
+        min-width: 24px;
         cursor: pointer;
         user-select: none;
         -webkit-user-select: none;
@@ -696,6 +731,13 @@ export abstract class SegmentedFieldBase<
         .segment:focus {
           outline: 2px solid Highlight;
         }
+      }
+
+      .with-unit {
+        flex: none;
+        display: flex;
+        align-items: center;
+        margin-inline-end: var(--ha-space-1, 4px);
       }
 
       .literal {
