@@ -274,7 +274,7 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
     } else {
       // Without AM or PM, it could be either hour
       this.values = { ...this.values, hours: undefined };
-      this.refreshSegments();
+      this.finishTyping("hours");
     }
   }
 

@@ -283,9 +283,11 @@ describe("hac-input-time", () => {
       `<hac-input-time label="Start" hour-format="12" locale="en"></hac-input-time><button></button>`
     );
     field.focus();
-    await type("230");
+    await type("23");
     field.hourFormat = "24";
     await settle();
+    // The minutes go on where they were
+    await type("0");
     expect(texts()).toEqual(["", "30"]);
     expect(field.checkValidity()).toBe(false);
 

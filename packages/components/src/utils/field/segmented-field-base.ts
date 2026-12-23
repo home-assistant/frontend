@@ -520,15 +520,16 @@ export abstract class SegmentedFieldBase<
   }
 
   private _handleNumberBlur(ev: Event): void {
-    this._finishTyping(this._segmentOf(ev) as NumberSegment);
+    this.finishTyping(this._segmentOf(ev).key);
   }
 
   private _handleToggleClick(ev: Event): void {
     this._toggle(this._segmentOf(ev) as ToggleSegment);
   }
 
-  private _finishTyping(segment: NumberSegment): void {
-    if (this._typing?.key !== segment.key) {
+  /** Shows the value of a segment instead of the digits typed so far. */
+  protected finishTyping(key: string): void {
+    if (this._typing?.key !== key) {
       return;
     }
     // The value already has the digits
@@ -544,7 +545,7 @@ export abstract class SegmentedFieldBase<
     if (this._handleKey(ev, segment)) {
       ev.preventDefault();
     } else if (segment.type === "number" && isPlainEnter(ev)) {
-      this._finishTyping(segment);
+      this.finishTyping(segment.key);
       this._commit();
       submitOnEnter(ev, () => this.form);
     }
