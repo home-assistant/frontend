@@ -48,7 +48,7 @@ export interface Neighbor {
   depth: string;
   relationship: string;
   device_type?: string;
-  /** "On" for a device that always listens, which means mains power. */
+  /** "On" for a device that always listens, "Off" for a sleepy one. */
   rx_on_when_idle?: string;
 }
 

@@ -391,6 +391,23 @@ describe("staleChildCount", () => {
     ]);
     expect(servedDevices({ ...router, available: false }, devices)).toEqual([]);
   });
+
+  it("does not count a router listed as a child", () => {
+    const router = device({
+      ieee: "router",
+      device_type: ZHADeviceType.Router,
+      neighbors: [child("sensor"), child("other-router")],
+    });
+    const devices = [
+      router,
+      device({ ieee: "sensor" }),
+      device({ ieee: "other-router", device_type: ZHADeviceType.Router }),
+    ];
+
+    expect(servedDevices(router, devices).map((d) => d.ieee)).toEqual([
+      "sensor",
+    ]);
+  });
 });
 
 describe("findings for routers", () => {

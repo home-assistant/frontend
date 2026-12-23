@@ -668,7 +668,10 @@ class ZHANetworkHealthPage extends LitElement {
     ].filter(Boolean);
 
     return html`
-      <ha-list-item-button href=${`/config/zha/device/${device.ieee}`}>
+      <ha-list-item-button
+        href=${`/config/zha/device/${device.ieee}`}
+        ?wrap-supporting-text=${key === "stale_children"}
+      >
         <ha-svg-icon
           slot="start"
           class=${iconClass}
@@ -684,7 +687,7 @@ class ZHANetworkHealthPage extends LitElement {
 
   /**
    * The departed devices a router still holds. They are gone from the
-   * network, so only the start of their address and their power source are
+   * network, so only the start of their address and whether they sleep are
    * known; the address start often names the maker.
    */
   private _departedList(router: ZHADevice): string {
@@ -693,17 +696,17 @@ class ZHANetworkHealthPage extends LitElement {
       (neighbor) => {
         const address = `${neighbor.ieee.split(":").slice(0, 3).join(":")}…`;
         // The table says "Unknown" when the router never learned it.
-        const power =
+        const listening =
           neighbor.rx_on_when_idle === "On"
-            ? "mains"
+            ? "listening"
             : neighbor.rx_on_when_idle === "Off"
-              ? "battery"
+              ? "sleepy"
               : undefined;
-        return power
+        return listening
           ? localize("ui.panel.config.zha.network_health.departed_entry", {
               address,
-              power: localize(
-                `ui.panel.config.zha.network_health.departed_${power}`
+              listening: localize(
+                `ui.panel.config.zha.network_health.departed_${listening}`
               ),
             })
           : address;

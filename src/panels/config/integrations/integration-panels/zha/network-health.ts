@@ -273,7 +273,13 @@ export const servedDevices = (
       .filter((neighbor) => neighbor.relationship === "Child")
       .map((neighbor) => neighbor.ieee)
   );
-  const served = devices.filter((device) => children.has(device.ieee));
+  // A router can be listed as another router's child while it routes
+  // through the wider mesh; it does not depend on that parent.
+  const served = devices.filter(
+    (device) =>
+      device.device_type === ZHADeviceType.EndDevice &&
+      children.has(device.ieee)
+  );
   return [
     ...served.filter((device) => powerSource(device) === "battery"),
     ...served.filter((device) => powerSource(device) !== "battery"),
