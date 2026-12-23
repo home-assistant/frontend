@@ -40,6 +40,7 @@ Built on `LitElement`. The field `ha-form` renders for a `grid` schema.
 `[review]`
 
 1. **cell**: one nested `ha-form` for each visible field.
+2. **helper**: optional helper text below the cells.
 
 ### Statements
 
@@ -65,9 +66,13 @@ Built on `LitElement`. The field `ha-form` renders for a `grid` schema.
 
 `[open]`
 
+- `content.1` `[open]` When the form gives the grid a helper text, it shows below all cells, across the full width, in the same style as the helper text of other form fields. It sits a little further from the cells than a field's own helper, so it does not read as the helper of the last field. Without one, nothing shows and no space is kept. Precedent: an expandable shows its description above its fields.
+
 **Accessibility**
 
 `[open]`
+
+- `accessibility.1` `[open]` The helper text is plain text after the cells. It is not linked to the fields as their description, so a screen reader reads it in reading order only.
 
 **Integration** `[review]`
 
@@ -86,7 +91,7 @@ Built on `LitElement`. The field `ha-form` renders for a `grid` schema.
 
 `[review]`
 
-- A `LitElement` that renders one `ha-form` per field in a CSS grid and delegates focus.
+- A `LitElement` that renders one `ha-form` per field in a CSS grid and delegates focus. The helper text uses `ha-input-helper-text` below the grid.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
