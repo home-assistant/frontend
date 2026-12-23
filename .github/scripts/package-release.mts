@@ -156,30 +156,37 @@ const parseBlocks = (body: string) => {
   return blocks;
 };
 
-// Removes the list items in a set from a changelog section, and a "### "
-// heading that has nothing left under it
+// The level of a heading in a changelog section, like 3 for "### Fixes"
+const headingLevel = (line: string) => line.match(/^(#{3,6}) /)?.[1].length;
+
+// Removes the list items in a set from a changelog section, and a heading that
+// has nothing left under it. A heading with other text under it stays, like a
+// breaking change that is written as a paragraph.
 const removeItems = (body: string, remove: Set<string>) => {
-  const blocks = parseBlocks(body);
+  const kept: Block[] = [];
+  // The next line with text that is kept
+  let next: string | undefined;
 
-  const kept = blocks.filter(
-    (block) => !block.item || !remove.has(normalizeItem(block.lines))
-  );
+  // From the end, so a heading with only empty headings under it goes too
+  for (const block of parseBlocks(body).reverse()) {
+    const [line] = block.lines;
+    const level = headingLevel(line);
 
-  // A heading is empty when the next heading or the end comes before an item
-  const withoutEmptyHeadings = kept.filter((block, index) => {
-    if (!block.lines[0].startsWith("### ")) {
-      return true;
+    if (
+      (block.item && remove.has(normalizeItem(block.lines))) ||
+      (level && (!next || (headingLevel(next) ?? Infinity) <= level))
+    ) {
+      continue;
     }
 
-    const rest = kept.slice(index + 1);
-    const next = rest.findIndex(
-      (other) => other.item || other.lines[0].startsWith("#")
-    );
+    if (line.trim()) {
+      next = line;
+    }
 
-    return next !== -1 && rest[next].item;
-  });
+    kept.unshift(block);
+  }
 
-  return withoutEmptyHeadings
+  return kept
     .flatMap((block) => block.lines)
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")

@@ -163,6 +163,29 @@ describe("syncReleasedChangelog", () => {
     expect(syncReleasedChangelog(local, released)).toBe(local);
   });
 
+  // Without its heading, a breaking change would go in a patch version
+  it.each([
+    ["a paragraph", "`open` is now `opened`."],
+    ["a numbered list", "1. `open` is now `opened`."],
+    ["a smaller heading", "#### `hac-popover`\n\n- `open` is now `opened`."],
+  ])("keeps a heading with %s under it", (_, change) => {
+    const local = `# Changelog\n\n## Unreleased\n\n### Breaking changes\n\n${change}\n\n### Fixes\n\n- Fix.\n\n## 0.2.0\n\n- Old.\n`;
+    const released = "# Changelog\n\n## Unreleased\n\n## 0.2.0\n\n- Old.\n";
+
+    expect(syncReleasedChangelog(local, released)).toBe(local);
+  });
+
+  it("removes headings that have nothing left under them", () => {
+    const local =
+      "# Changelog\n\n## Unreleased\n\n### Breaking changes\n\n#### `hac-popover`\n\n- `open` is now `opened`.\n\n### Fixes\n\n- Fix.\n";
+    const released =
+      "# Changelog\n\n## Unreleased\n\n## 0.3.0\n\n- `open` is now `opened`.\n";
+
+    expect(syncReleasedChangelog(local, released)).toBe(
+      "# Changelog\n\n## Unreleased\n\n### Fixes\n\n- Fix.\n\n## 0.3.0\n\n- `open` is now `opened`.\n"
+    );
+  });
+
   it("keeps a new entry with the same text as an older one", () => {
     const local =
       "# Changelog\n\n## Unreleased\n\n- Bugs fixed.\n\n## 0.2.0\n\n- Bugs fixed.\n";
