@@ -6006,7 +6006,7 @@
               "error": "Failed to change audio recording",
               "dialog": {
                 "title": "Record audio for debugging",
-                "description": "The audio this assistant receives is saved as WAV files in temporary storage on your Home Assistant server. You can play the recordings back on this page. The oldest recordings are deleted when they take up too much space.",
+                "description": "The audio this assistant receives is saved as WAV files in temporary storage on your Home Assistant server. You can play the recordings back on this page. Old recordings are deleted automatically.",
                 "duration": "Record for",
                 "restart_warning": "Recording ends and all recordings are deleted when Home Assistant restarts, even if the time you chose hasn't passed.",
                 "start": "Start recording",
