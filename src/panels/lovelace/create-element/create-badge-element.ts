@@ -18,6 +18,7 @@ const LAZY_LOAD_TYPES = {
     import("../badges/energy/hui-energy-rate-total-badge"),
   "gas-total": () => import("../badges/energy/hui-energy-rate-total-badge"),
   "water-total": () => import("../badges/energy/hui-energy-rate-total-badge"),
+  "zigbee-health": () => import("../badges/hui-zigbee-health-badge"),
 };
 
 // This will not return an error card but will throw the error

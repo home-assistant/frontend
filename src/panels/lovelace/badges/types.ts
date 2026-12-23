@@ -107,3 +107,7 @@ export interface GasTotalBadgeConfig extends EnergyTotalBadgeConfig {
 
 export type RateTotalBadgeConfig =
   EnergyRateTotalBadgeConfig | WaterTotalBadgeConfig | GasTotalBadgeConfig;
+
+export interface ZigbeeHealthBadgeConfig extends LovelaceBadgeConfig {
+  type: "zigbee-health";
+}
