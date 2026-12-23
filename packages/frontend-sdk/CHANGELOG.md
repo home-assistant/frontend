@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 First release.
 
 - Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
