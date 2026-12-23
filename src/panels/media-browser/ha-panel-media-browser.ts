@@ -69,6 +69,7 @@ import {
   prefersNativeAudio,
   supportsNativeAudio,
 } from "../../external_app/native_audio";
+import type { NativeAudioPreferenceChangeDetail } from "../../external_app/external_messaging";
 import type { ResolvedMediaSource } from "../../data/media_source";
 import { resolveMediaSource } from "../../data/media_source";
 import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
@@ -81,6 +82,7 @@ import { haStyle } from "../../resources/styles";
 import type {
   HomeAssistantApi,
   HomeAssistantConnection,
+  HomeAssistantConfig,
   Route,
 } from "../../types";
 import "./ha-bar-media-player";
@@ -117,6 +119,9 @@ class PanelMediaBrowser extends LitElement {
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
   @consume({ context: statesContext, subscribe: true })
   private _states?: HassEntityStates;
 
@@ -138,22 +143,9 @@ class PanelMediaBrowser extends LitElement {
   })
   private _nativeAudioAvailable = false;
 
-  @state()
-  @consume({
-    context: configContext,
-    subscribe: true,
-    transform: (config) => !!config && prefersNativeAudio(config.auth),
-  })
-  private _preferNativePlayer = false;
+  @state() private _preferNativePlayer = false;
 
-  @state()
-  @consume({
-    context: configContext,
-    subscribe: true,
-    transform: (config) =>
-      !!config && allowsHomeAssistantPlaybackControl(config.auth),
-  })
-  private _allowRemoteControl = false;
+  @state() private _allowRemoteControl = false;
 
   private _nativeAudioPreferenceApplied = false;
 
@@ -192,6 +184,7 @@ class PanelMediaBrowser extends LitElement {
       "companion-native-audio-preference-change",
       this._handleNativeAudioPreferenceChanged
     );
+    this._nativeAudioPreferenceApplied = false;
     super.disconnectedCallback();
     this._collectionUpdates?.then(
       (unsubscribe) => unsubscribe(),
@@ -209,12 +202,8 @@ class PanelMediaBrowser extends LitElement {
   }
 
   private _handleNativeAudioPreferenceChanged = (event: Event) => {
-    const detail = (
-      event as CustomEvent<{
-        preferNativePlayer?: boolean;
-        allowRemoteControl?: boolean;
-      }>
-    ).detail;
+    const detail = (event as CustomEvent<NativeAudioPreferenceChangeDetail>)
+      .detail;
     if (typeof detail?.preferNativePlayer === "boolean") {
       this._preferNativePlayer =
         this._nativeAudioAvailable && detail.preferNativePlayer;
@@ -540,6 +529,10 @@ class PanelMediaBrowser extends LitElement {
 
     if (!this._nativeAudioPreferenceApplied && this._nativeAudioAvailable) {
       this._nativeAudioPreferenceApplied = true;
+      this._preferNativePlayer = prefersNativeAudio(this._hassConfig.auth);
+      this._allowRemoteControl = allowsHomeAssistantPlaybackControl(
+        this._hassConfig.auth
+      );
       if (this._applyPreferredLocalPlayer()) {
         return;
       }

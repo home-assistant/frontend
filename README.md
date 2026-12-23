@@ -19,12 +19,16 @@ This is the repository for the official [Home Assistant](https://home-assistant.
 
 ### Companion native audio (proposed)
 
-The media browser offers **This device (app)** alongside the existing browser target
-when Companion advertises `nativeAudio: { version: 1, queue: true }` and injects
-`window.companionAudio`. Other clients keep their existing player choices.
-The **This device (app)** target is local to the page, not the server-side Companion
-`media_player` entity. Core exposes that separate entity for remote control through
-standard Home Assistant `media_player` services.
+The media browser keeps one local **This device** target. When Companion advertises
+`nativeAudio: { version: 1, queue: true }` and injects `window.companionAudio`, the
+Companion preference selects whether this target uses browser playback or the app's
+native player; native playback is not a separate picker entry. Companion hides remote
+Home Assistant media-player targets while native audio is available. Other clients
+keep their existing player choices.
+
+The local target is not the server-side Companion `media_player` entity. Core exposes
+that separate entity for remote control through standard Home Assistant `media_player`
+services.
 
 Browse and search use the same Media Source APIs as browser playback. Selecting audio
 resolves it through the existing common path and hands it to Companion. The media browser

@@ -476,6 +476,11 @@ export interface ExternalConfig {
   };
 }
 
+export interface NativeAudioPreferenceChangeDetail {
+  preferNativePlayer?: boolean;
+  allowRemoteControl?: boolean;
+}
+
 export interface ExternalEntityAddToAction {
   enabled: boolean;
   name: string; // Translated name of the action to be displayed in the UI
@@ -495,10 +500,21 @@ export class ExternalMessaging {
 
   public msgId = 0;
 
+  private _nativeAudioPreferences?: Partial<
+    Pick<
+      NativeAudioCapabilities,
+      "prefer_native_player" | "allow_remote_control"
+    >
+  >;
+
   private _commandHandler?: EMIncomingMessageHandler;
 
   public async attach() {
     window[CALLBACK_EXTERNAL_BUS] = (msg) => this.receiveMessage(msg);
+    window.addEventListener(
+      "companion-native-audio-preference-change",
+      this._handleNativeAudioPreferenceChanged
+    );
     window.addEventListener("connection-status", (ev) =>
       this.fireMessage({
         type: "connection-status",
@@ -508,6 +524,41 @@ export class ExternalMessaging {
     this.config = await this.sendMessage<"config/get">({
       type: "config/get",
     });
+    this._applyNativeAudioPreferences();
+  }
+
+  public updateNativeAudioPreferences(
+    preferences: NativeAudioPreferenceChangeDetail
+  ) {
+    const updated: Partial<
+      Pick<
+        NativeAudioCapabilities,
+        "prefer_native_player" | "allow_remote_control"
+      >
+    > = {};
+    if (typeof preferences.preferNativePlayer === "boolean") {
+      updated.prefer_native_player = preferences.preferNativePlayer;
+    }
+    if (typeof preferences.allowRemoteControl === "boolean") {
+      updated.allow_remote_control = preferences.allowRemoteControl;
+    }
+    this._nativeAudioPreferences = {
+      ...this._nativeAudioPreferences,
+      ...updated,
+    };
+    this._applyNativeAudioPreferences();
+  }
+
+  private _handleNativeAudioPreferenceChanged = (event: Event) => {
+    this.updateNativeAudioPreferences(
+      (event as CustomEvent<NativeAudioPreferenceChangeDetail>).detail ?? {}
+    );
+  };
+
+  private _applyNativeAudioPreferences() {
+    if (this.config?.nativeAudio && this._nativeAudioPreferences) {
+      Object.assign(this.config.nativeAudio, this._nativeAudioPreferences);
+    }
   }
 
   public addCommandHandler(handler: EMIncomingMessageHandler) {
