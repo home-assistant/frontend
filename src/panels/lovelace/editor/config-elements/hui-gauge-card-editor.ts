@@ -258,15 +258,33 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                   schema: [
                     {
                       name: "green",
-                      selector: { number: { mode: "box", step: "any" } },
+                      selector: {
+                        number: {
+                          mode: "box",
+                          step: "any",
+                          color_swatch: severityMap.green,
+                        },
+                      },
                     },
                     {
                       name: "yellow",
-                      selector: { number: { mode: "box", step: "any" } },
+                      selector: {
+                        number: {
+                          mode: "box",
+                          step: "any",
+                          color_swatch: severityMap.yellow,
+                        },
+                      },
                     },
                     {
                       name: "red",
-                      selector: { number: { mode: "box", step: "any" } },
+                      selector: {
+                        number: {
+                          mode: "box",
+                          step: "any",
+                          color_swatch: severityMap.red,
+                        },
+                      },
                     },
                   ],
                 },
