@@ -12,9 +12,7 @@
   rendered into its light DOM for password managers that can't fill in fields
   in a shadow root. Without a shadow root, it can't have slots or CSS parts.
 
-## 0.1.0-beta.0
-
-First beta release.
+## 0.1.0
 
 - `hac-card`: card that groups related content, with an optional header and
   footer.

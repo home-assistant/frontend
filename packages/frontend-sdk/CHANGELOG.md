@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+First release.
+
+- Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
+  all entity states as a `ReadonlyMap` and what changed as
+  `EntityStatesChange`.
 - `subscribeEntityState` and `subscribeAllEntityStates` take an options
   object after `host`, like `subscribeEntityState(host, { entityId, callback })`,
   so every argument has a name and new options do not change the order.
@@ -13,14 +18,6 @@
   takes `when`: while it returns `false` there is no subscription and the
   field keeps its last value. `watch` filters all entities again when host
   properties change.
-
-## 0.1.0-alpha.0
-
-First alpha release.
-
-- Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
-  all entity states as a `ReadonlyMap` and what changed as
-  `EntityStatesChange`.
 - `EntityStateSubscription` and `EntityStatesSubscription` for elements
   without Lit: they subscribe while the element is connected and follow
   changes to the entity IDs.
