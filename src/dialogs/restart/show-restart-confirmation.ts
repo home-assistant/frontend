@@ -143,7 +143,7 @@ export function showHostActionConfirmation(
           });
           showAlertDialog(element, {
             title: localize(`ui.dialogs.restart.${action}.failed`),
-            text: extractApiErrorMessage(err),
+            text: extractApiErrorMessage(err, localize),
           });
         }
       }

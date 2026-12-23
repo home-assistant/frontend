@@ -543,7 +543,7 @@ class HaConfigHardwareOverview extends LitElement {
         this._OSData = await fetchHassioHassOsInfo(this._api.callWS);
       }
     } catch (err: any) {
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._i18n.localize);
     }
   }
 

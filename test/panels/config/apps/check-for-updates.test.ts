@@ -15,11 +15,12 @@ const app = (slug: string, updateAvailable: boolean) =>
 
 const mockApi = (
   addons: HassioAddonInfo[],
-  failingEndpoint?: "/store/reload" | "/addons"
+  failingEndpoint?: "/store/reload" | "/addons",
+  error: unknown = { code: "unknown_error", message: "Repository is busy" }
 ) => {
   const callWS = vi.fn(async ({ endpoint }: { endpoint: string }) => {
     if (endpoint === failingEndpoint) {
-      throw { code: "unknown_error", message: "Repository is busy" };
+      throw error;
     }
     return endpoint === "/addons" ? { addons } : {};
   });
@@ -110,4 +111,14 @@ describe("checkForAppUpdates", () => {
       });
     }
   );
+
+  it("shows the localized fallback when the Supervisor gives no error message", async () => {
+    const { callWS, localize } = mockApi([], "/store/reload", {});
+    const { el } = element();
+
+    expect(await checkForAppUpdates(el, callWS, localize)).toBeUndefined();
+    expect(showAlertDialog).toHaveBeenCalledWith(el, {
+      text: "ui.errors.supervisor.unknown_error",
+    });
+  });
 });

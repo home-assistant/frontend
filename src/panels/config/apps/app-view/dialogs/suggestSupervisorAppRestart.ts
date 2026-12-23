@@ -33,7 +33,7 @@ export const suggestSupervisorAppRestart = async (
         title: localize("ui.panel.config.apps.dashboard.failed_to_restart", {
           name: addon.name,
         }),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, localize),
       });
     }
   }

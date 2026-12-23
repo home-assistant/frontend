@@ -219,7 +219,7 @@ export class HaConfigAppsRepositories extends LitElement {
           fireEvent(this, "apps-collection-refresh", { collection: "store" });
         } catch (err: any) {
           showAlertDialog(this, {
-            text: extractApiErrorMessage(err),
+            text: extractApiErrorMessage(err, this._i18n.localize),
           });
           throw err;
         }
@@ -248,7 +248,7 @@ export class HaConfigAppsRepositories extends LitElement {
           fireEvent(this, "apps-collection-refresh", { collection: "store" });
         } catch (err: any) {
           showAlertDialog(this, {
-            text: extractApiErrorMessage(err),
+            text: extractApiErrorMessage(err, this._i18n.localize),
           });
           throw err;
         }
@@ -265,7 +265,7 @@ export class HaConfigAppsRepositories extends LitElement {
       this._repositories = repositories;
       this._addon = addon;
     } catch (err: any) {
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._i18n.localize);
     }
   }
 

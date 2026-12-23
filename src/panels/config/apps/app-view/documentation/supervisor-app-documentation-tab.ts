@@ -93,7 +93,7 @@ class SupervisorAppDocumentationDashboard extends LitElement {
     } catch (err: any) {
       this._error = this._localize(
         "ui.panel.config.apps.documentation.get_documentation",
-        { error: extractApiErrorMessage(err) }
+        { error: extractApiErrorMessage(err, this._localize) }
       );
     }
   }

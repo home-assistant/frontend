@@ -135,7 +135,7 @@ class HaConfigHardwareAll extends LitElement {
     try {
       this._hardware = await fetchHassioHardwareInfo(this._api.callWS);
     } catch (err: any) {
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._localize);
     } finally {
       this._loading = false;
     }
