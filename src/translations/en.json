@@ -12207,6 +12207,11 @@
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               },
+              "data_description": {
+                "tap_action": "When you tap or click the card.",
+                "hold_action": "When you press and hold the card, or click and hold with a mouse.",
+                "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap."
+              },
               "selector": {
                 "color_mode": {
                   "options": {
