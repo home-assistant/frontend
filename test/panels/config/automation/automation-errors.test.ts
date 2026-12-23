@@ -3,6 +3,9 @@ import type { LocalizeFunc } from "../../../../src/common/translations/localize"
 import type { ConfigPath } from "../../../../src/common/util/config-path";
 import type { ConfigValidationError } from "../../../../src/data/config";
 import {
+  BLUEPRINT_PATH,
+  blueprintInputErrors,
+  blueprintInputOf,
   configErrorPath,
   errorMessage,
   errorOwner,
@@ -105,6 +108,70 @@ describe("automation errors", () => {
     expect(errorText(localize, errors[4])).toBe("triggers[2].for: other row");
   });
 
+  it.each<[ConfigPath, string | undefined]>([
+    [["use_blueprint", "input", "my_triggers", 1], "my_triggers"],
+    [["use_blueprint", "input", "first"], "first"],
+    [["use_blueprint"], undefined],
+    [[], undefined],
+    [["mode"], undefined],
+  ])("at %j are in blueprint input %s", (path, input) => {
+    expect(blueprintInputOf(validationError("e", path))).toBe(input);
+  });
+
+  it("of a blueprint are split by the inputs that are shown", () => {
+    const inList = validationError("bad trigger", [
+      "use_blueprint",
+      "input",
+      "my_triggers",
+      1,
+    ]);
+    const scalar = {
+      ...validationError("value must be one of ['a', 'b']", [
+        "use_blueprint",
+        "input",
+        "first",
+      ]),
+      translation_key: "value_one_of",
+      translation_placeholders: { values: ["a", "b"] },
+    };
+    const notShown = validationError("bad", [
+      "use_blueprint",
+      "input",
+      "hidden",
+    ]);
+    const blueprint = validationError("no input", ["use_blueprint"]);
+    const root = validationError("load failed", []);
+    const mode = validationError("bad mode", ["mode"]);
+
+    const { byInput, other } = blueprintInputErrors(
+      [inList, scalar, notShown, blueprint, root, mode],
+      new Set(["my_triggers", "first"])
+    );
+    expect([...byInput]).toEqual([
+      ["my_triggers", [inList]],
+      ["first", [scalar]],
+    ]);
+    expect(other).toEqual([notShown, blueprint, root, mode]);
+
+    // At the input, the path is relative to it
+    const inputPath = (name: string) => ["use_blueprint", "input", name];
+    expect(errorText(localize, inList, inputPath("my_triggers"))).toBe(
+      "[1]: bad trigger"
+    );
+    expect(errorText(localize, scalar, inputPath("first"))).toBe(
+      "Choose one of a, b."
+    );
+    // Above the card, it is relative to the blueprint
+    expect(
+      other.map((error) => errorText(localize, error, BLUEPRINT_PATH))
+    ).toEqual([
+      "input.hidden: bad",
+      "no input",
+      "load failed",
+      "mode: bad mode",
+    ]);
+  });
+
   it("are translated when the frontend knows their key", () => {
     const oneOf = {
       ...validationError("value must be one of ['single', 'queued']", ["mode"]),
@@ -154,6 +221,11 @@ describe("automation errors", () => {
         },
         { action: "light.turn_on", data: { default: { a: 1 } } },
         { repeat: { while: { condition: "template" }, sequence: [] } },
+        {
+          wait_for_trigger: [],
+          on_complete: { delay: "abc" },
+          on_timeout: [{ delay: 1 }, { delay: "abc" }],
+        },
       ],
     };
     expect(
@@ -168,6 +240,12 @@ describe("automation errors", () => {
     expect(
       configErrorPath(config, ["actions", 2, "repeat", "while", "value"])
     ).toEqual(["actions", 2, "repeat", "while", 0, "value"]);
+    expect(
+      configErrorPath(config, ["actions", 3, "on_complete", "delay"])
+    ).toEqual(["actions", 3, "on_complete", 0, "delay"]);
+    expect(
+      configErrorPath(config, ["actions", 3, "on_timeout", 1, "delay"])
+    ).toEqual(["actions", 3, "on_timeout", 1, "delay"]);
     // Keys inside fields are not blocks
     expect(
       configErrorPath(config, ["actions", 1, "data", "default", "a"])
@@ -259,6 +337,24 @@ describe("automation errors", () => {
       rowPathsShifted(
         { actions: [{ if: [], then: [delay], else: [light] }] },
         { actions: [{ if: [], then: [light], else: [delay] }] }
+      )
+    ).toBe(true);
+    // Rows reordered within or swapped between wait slots
+    const wait = { wait_for_trigger: [], on_complete: [delay, light] };
+    expect(
+      rowPathsShifted(
+        { actions: [wait] },
+        { actions: [{ ...wait, on_complete: [light, delay] }] }
+      )
+    ).toBe(true);
+    expect(
+      rowPathsShifted(
+        { actions: [{ ...wait, on_timeout: [choose] }] },
+        {
+          actions: [
+            { ...wait, on_complete: [choose], on_timeout: [delay, light] },
+          ],
+        }
       )
     ).toBe(true);
     // Parsed from YAML again, every row is a new object

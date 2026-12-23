@@ -20,8 +20,9 @@ runs:
   steps:
     - name: Build ${{ inputs.target }}
       shell: bash
-      run: ./node_modules/.bin/gulp ${{ inputs.target }}
+      run: ./node_modules/.bin/gulp "$TARGET"
       env:
+        TARGET: ${{ inputs.target }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
         IS_TEST: ${{ inputs.is-test }}
         RSPACK_CACHE: ${{ inputs.rspack-cache }}

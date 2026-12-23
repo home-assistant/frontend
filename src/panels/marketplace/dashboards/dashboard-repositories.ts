@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { dataTableQueryParamConfig } from "../../../common/url/data-table-query-params";
@@ -90,7 +90,7 @@ export const skippedUpdateRepositories = (
   entityIds: string[],
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
-  states: HassEntities
+  states: HassEntityStates
 ): string[] =>
   entityIds
     .flatMap((entityId) => {

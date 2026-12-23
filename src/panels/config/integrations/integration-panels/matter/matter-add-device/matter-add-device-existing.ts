@@ -1,25 +1,24 @@
 import { mdiHomeAutomation } from "@mdi/js";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-icon-next";
 import "../../../../../../components/item/ha-list-item-button";
 import "../../../../../../components/list/ha-list-base";
-import type { HomeAssistant } from "../../../../../../types";
 import type { MatterAddDeviceStep } from "../dialog-matter-add-device";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 
 @customElement("matter-add-device-existing")
 class MatterAddDeviceExisting extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   render() {
     return html`
       <div class="content">
         <p>
-          ${this.hass.localize(
-            `ui.dialogs.matter-add-device.existing.question`
-          )}
+          ${this._localize(`ui.dialogs.matter-add-device.existing.question`)}
         </p>
       </div>
 
@@ -32,7 +31,7 @@ class MatterAddDeviceExisting extends LitElement {
             slot="start"
           />
           <span slot="headline">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.existing.answer_google_home`
             )}
           </span>
@@ -46,7 +45,7 @@ class MatterAddDeviceExisting extends LitElement {
             slot="start"
           />
           <span slot="headline">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.existing.answer_apple_home`
             )}
           </span>
@@ -59,7 +58,7 @@ class MatterAddDeviceExisting extends LitElement {
             .path=${mdiHomeAutomation}
           ></ha-svg-icon>
           <span slot="headline">
-            ${this.hass.localize(
+            ${this._localize(
               `ui.dialogs.matter-add-device.existing.answer_generic`
             )}
           </span>

@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
@@ -6,7 +6,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
 import { supportsFeature } from "../../../common/entity/supports-feature";
@@ -27,7 +26,6 @@ import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantFormatters,
-  HomeAssistantInternationalization,
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
@@ -41,7 +39,7 @@ import type {
 } from "./types";
 
 const supportsMediaPlayerVolumeSliderCardFeatureFromState = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
@@ -70,7 +68,7 @@ class HuiMediaPlayerVolumeSliderCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state()
   @consumeLocalize()
@@ -85,9 +83,10 @@ class HuiMediaPlayerVolumeSliderCardFeature
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 

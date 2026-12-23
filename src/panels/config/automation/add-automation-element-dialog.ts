@@ -8,7 +8,6 @@ import memoizeOne from "memoize-one";
 import { addRecent } from "../../../common/array/add-recent";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
@@ -20,7 +19,6 @@ import type { LocalizeKeys } from "../../../common/translations/localize";
 import { constructUrlCurrentPath } from "../../../common/url/construct-url";
 import { debounce } from "../../../common/util/debounce";
 import { deepEqual } from "../../../common/util/deep-equal";
-import { uid } from "../../../common/util/uid";
 import { ADAPTIVE_DIALOG_MEDIA_QUERY } from "../../../components/ha-adaptive-dialog";
 import "../../../components/ha-bottom-sheet";
 import "../../../components/ha-button-toggle-group";
@@ -62,14 +60,15 @@ import type { LabelRegistryEntry } from "../../../data/label/label_registry";
 import {
   TARGET_SEPARATOR,
   getTargetComboBoxItemType,
+  isExistingTarget,
   type SingleHassServiceTarget,
 } from "../../../data/target";
 import { getTriggerDomain } from "../../../data/trigger";
 import type { TriggerDescriptions } from "../../../data/trigger";
-import { DialogMixin } from "../../../dialogs/dialog-mixin";
+import { DialogHistoryMixin } from "../../../dialogs/dialog-history-mixin";
 import { KeyboardShortcutMixin } from "../../../mixins/keyboard-shortcut-mixin";
 import { haStyleScrollbar } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 import {
@@ -136,9 +135,10 @@ const DOCUMENTATION_PATHS: Record<AddElementType, string> = {
 };
 
 @customElement("add-automation-element-dialog")
-class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogParams>(
-  KeyboardShortcutMixin(LitElement)
-) {
+class DialogAddAutomationElement extends DialogHistoryMixin<
+  AddAutomationElementDialogParams,
+  AddElementHistoryData
+>(KeyboardShortcutMixin(LitElement)) {
   // #region context
 
   @state()
@@ -154,9 +154,10 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
   private _states!: ContextType<typeof statesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HomeAssistant["states"], Set<string>>({
-    transformer: function (this: DialogAddAutomationElement, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: DialogAddAutomationElement, states) {
       const entityIds = new Set(Object.keys(states));
       // keep the previous set, so a state change doesn't rerender the dialog
       return deepEqual(entityIds, this._entityIds)
@@ -260,16 +261,6 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
 
   private _openedFromQuery = false;
 
-  private _closing = false;
-
-  private readonly _historyId = uid();
-
-  private _hasManagerHistoryEntry = false;
-
-  private _historyPending = false;
-
-  private _closedWhileHistoryPending = false;
-
   private _unsubNarrow?: () => void;
 
   // #endregion variables
@@ -295,22 +286,31 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
     super.disconnectedCallback();
     this._unsubNarrow?.();
     this._unsubNarrow = undefined;
-    mainWindow.removeEventListener("popstate", this._historyUnwound);
   }
 
   private _initialize(type: AddElementType) {
-    this._hasManagerHistoryEntry =
-      mainWindow.history.state?.dialog === this.localName;
-
-    const replacing = this.params!.replacingItemKey;
-    const queryTarget = replacing
-      ? undefined
-      : getAddAutomationElementTargetFromQuery(
-          this._states,
-          this._registries.devices,
-          this._registries.areas,
-          type
-        );
+    const { replacingItemKey: replacing, target } = this.params!;
+    const paramTarget =
+      !replacing &&
+      target &&
+      isExistingTarget(
+        target,
+        this._states,
+        this._registries.devices,
+        this._registries.areas,
+        this._registries.floors
+      )
+        ? target
+        : undefined;
+    const queryTarget =
+      replacing || target
+        ? undefined
+        : getAddAutomationElementTargetFromQuery(
+            this._states,
+            this._registries.devices,
+            this._registries.areas,
+            type
+          );
     this._openedFromQuery = !!queryTarget;
 
     if (replacing) {
@@ -333,10 +333,10 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
       );
     } else {
       // add initial dialog view state to history
-      this._pushHistory({});
+      this.pushHistoryLevel({});
       // Same state as selecting the group, so back returns to the groups.
       if (this._selectedGroup) {
-        this._pushHistory({
+        this.pushHistoryLevel({
           group: this._selectedGroup,
           collectionIndex: this._selectedCollectionIndex,
         });
@@ -356,60 +356,43 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
       getConditionIcons(connection, config);
     }
 
-    if (queryTarget) {
-      this._selectedTarget = queryTarget;
+    const startTarget = queryTarget ?? paramTarget;
+    if (startTarget) {
+      this._selectedTarget = startTarget;
       this._tab = "targets";
       this._fetchTargetElements();
     }
   }
 
-  public closeDialog(historyState?: any) {
-    if (!this.isConnected) {
+  protected restoreHistoryLevel(level: AddElementHistoryData | undefined) {
+    if (!this._selectedTarget && !this._selectedGroup) {
+      return false;
+    }
+    if (level?.target) {
+      this._selectedGroup = undefined;
+      this._selectedCollectionIndex = undefined;
+      this._selectedTarget = level.target;
+      this._fetchTargetElements();
+      this._tab = "targets";
+      return true;
+    }
+    if (level?.group) {
+      this._selectedTarget = undefined;
+      this._targetElementKeys = undefined;
+      this._loadItemsError = false;
+      this._selectedCollectionIndex = level.collectionIndex;
+      this._selectedGroup = level.group;
+      this._tab = level.tab ?? "groups";
       return true;
     }
 
-    // Navigating back in history goes back a level instead of closing
-    if (
-      !this._closing &&
-      historyState &&
-      (this._selectedTarget || this._selectedGroup)
-    ) {
-      const dialogData = this._ownHistoryData(historyState);
-      if (dialogData?.target) {
-        this._selectedGroup = undefined;
-        this._selectedCollectionIndex = undefined;
-        this._selectedTarget = dialogData.target;
-        this._fetchTargetElements();
-        this._tab = "targets";
-        return false;
-      }
-      if (dialogData?.group) {
-        this._selectedTarget = undefined;
-        this._targetElementKeys = undefined;
-        this._loadItemsError = false;
-        this._selectedCollectionIndex = dialogData.collectionIndex;
-        this._selectedGroup = dialogData.group;
-        this._tab = dialogData.tab ?? "groups";
-        return false;
-      }
-
-      // return to home on mobile
-      if (this._narrow) {
-        this._selectedTarget = undefined;
-        this._selectedGroup = undefined;
-        return false;
-      }
+    // return to home on mobile
+    if (this._narrow) {
+      this._selectedTarget = undefined;
+      this._selectedGroup = undefined;
+      return true;
     }
-
-    if (!this._closing) {
-      this._closing = true;
-      if (this._unwindHistory() && historyState) {
-        // stay on the dialog stack until the history is back at the opener
-        super.closeDialog(historyState);
-        return false;
-      }
-    }
-    return super.closeDialog(historyState);
+    return false;
   }
 
   private _getReplacingView(
@@ -473,52 +456,6 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
 
   // #endregion lifecycle
 
-  // #region history
-
-  // Entries pushed by an earlier dialog, like before a page reload, are ignored
-  private _ownHistoryData(
-    historyState: { dialogData?: AddElementHistoryData } | null | undefined
-  ): AddElementHistoryData | undefined {
-    const dialogData = historyState?.dialogData;
-    return dialogData?.dialogId === this._historyId ? dialogData : undefined;
-  }
-
-  private _pushHistory(
-    data: Omit<AddElementHistoryData, "dialogId" | "depth">
-  ) {
-    const depth =
-      (this._ownHistoryData(mainWindow.history.state)?.depth ?? 0) + 1;
-    mainWindow.history.pushState(
-      { dialogData: { ...data, dialogId: this._historyId, depth } },
-      ""
-    );
-  }
-
-  // Goes back to the opener entry, where the dialog manager closes this
-  // dialog as the top one, so a dialog below it stays open.
-  private _unwindHistory(): boolean {
-    const depth = this._ownHistoryData(mainWindow.history.state)?.depth;
-    if (!depth) {
-      return false;
-    }
-    this._historyPending = true;
-    mainWindow.addEventListener("popstate", this._historyUnwound, {
-      once: true,
-    });
-    mainWindow.history.go(-(depth + (this._hasManagerHistoryEntry ? 1 : 0)));
-    return true;
-  }
-
-  private _historyUnwound = () => {
-    this._historyPending = false;
-    if (this._closedWhileHistoryPending) {
-      // let DialogMixin remove the dialog now
-      this.dispatchEvent(new Event("closed"));
-    }
-  };
-
-  // #endregion history
-
   // #region render
 
   protected render() {
@@ -533,7 +470,6 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
         <ha-bottom-sheet
           open
           .accessibleLabel=${title}
-          @closed=${this._handleClosed}
           @after-show=${this._handleAfterShow}
           flexcontent
         >
@@ -547,7 +483,6 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
         width="large"
         open
         .accessibleLabel=${title}
-        @closed=${this._handleClosed}
         @after-show=${this._handleAfterShow}
         flexcontent
       >
@@ -566,7 +501,8 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
       this._services,
       this._triggerDescriptions,
       this._conditionDescriptions,
-      this._manifests
+      this._manifests,
+      !!params.servicesOnly
     );
     const systemDomains = this._systemDomains;
 
@@ -638,7 +574,11 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
             ? html`<ha-button-toggle-group
                 variant="neutral"
                 active-variant="brand"
-                .buttons=${this._getTabButtons(type, localize)}
+                .buttons=${this._getTabButtons(
+                  type,
+                  localize,
+                  !!params.servicesOnly
+                )}
                 .active=${this._tab}
                 size="s"
                 full-width
@@ -665,6 +605,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
                 .addElementType=${type}
                 .replacingItemKey=${params.replacingItemKey}
                 .items=${this._getAllItems(sources)}
+                .hideBlocks=${!!params.servicesOnly}
                 @search-element-picked=${this._searchItemSelected}
               >
               </ha-automation-add-search>`
@@ -796,7 +737,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
                   slot="actionItems"
                   href=${documentationUrl(
                     this._hassConfig,
-                    DOCUMENTATION_PATHS[type]
+                    this.params!.documentationPath ?? DOCUMENTATION_PATHS[type]
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -808,7 +749,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
           narrowDetails && !this._openedFromQuery
             ? html`<ha-icon-button-prev
                 slot="navigationIcon"
-                @click=${this._back}
+                @click=${this.historyBack}
               ></ha-icon-button-prev>`
             : html`<ha-icon-button
                 .path=${mdiClose}
@@ -885,7 +826,8 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
       services: ElementSources["services"],
       triggerDescriptions: ElementSources["triggerDescriptions"],
       conditionDescriptions: ElementSources["conditionDescriptions"],
-      manifests: ElementSources["manifests"]
+      manifests: ElementSources["manifests"],
+      servicesOnly: boolean
     ): ElementSources => ({
       type,
       localize,
@@ -894,6 +836,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
       triggerDescriptions,
       conditionDescriptions,
       manifests,
+      servicesOnly,
     })
   );
 
@@ -944,7 +887,11 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
   private _getTimeLocationGroups = memoizeOne(getTimeLocationGroups);
 
   private _getTabButtons = memoizeOne(
-    (type: AddElementType, localize: ElementSources["localize"]) => {
+    (
+      type: AddElementType,
+      localize: ElementSources["localize"],
+      servicesOnly: boolean
+    ) => {
       const tabButtons = [
         {
           label: localize("ui.panel.config.automation.editor.tabs.target"),
@@ -955,7 +902,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
           value: "groups",
         },
       ];
-      if (type !== "trigger") {
+      if (type !== "trigger" && !servicesOnly) {
         tabButtons.push({
           label: localize("ui.panel.config.automation.editor.blocks"),
           value: "blocks",
@@ -1127,23 +1074,6 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
     this.closeDialog();
   }
 
-  private _back() {
-    mainWindow.history.back();
-  }
-
-  private _handleClosed(ev: Event) {
-    // Closed by the dialog itself, like with escape or a click on the scrim
-    if (!this._closing) {
-      this._closing = true;
-      this._unwindHistory();
-    }
-    if (this._historyPending) {
-      // DialogMixin removes the dialog on this event
-      ev.stopPropagation();
-      this._closedWhileHistoryPending = true;
-    }
-  }
-
   // The content renders before the dialog is shown, so the group and item
   // being replaced can only be scrolled to now.
   private _handleAfterShow() {
@@ -1186,7 +1116,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
     }
     this._selectedGroup = group;
     this._selectedCollectionIndex = collectionIndex;
-    this._pushHistory({ group, collectionIndex });
+    this.pushHistoryLevel({ group, collectionIndex });
     this._scrollToTop(false);
   }
 
@@ -1196,7 +1126,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
     this._selectedGroup = undefined;
     this._selectedCollectionIndex = undefined;
     this._selectedTarget = ev.detail.value;
-    this._pushHistory({ target: this._selectedTarget });
+    this.pushHistoryLevel({ target: this._selectedTarget });
     this._scrollToTop(this._narrow);
     this._fetchTargetElements();
   }
@@ -1209,7 +1139,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
     this._selectedTarget = undefined;
     this._selectedGroup = ev.detail.value;
     this._selectedCollectionIndex = 0;
-    this._pushHistory({
+    this.pushHistoryLevel({
       group: this._selectedGroup,
       collectionIndex: this._selectedCollectionIndex,
       tab: "targets",
@@ -1329,8 +1259,9 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
       haStyleScrollbar,
       css`
         ha-bottom-sheet {
-          --ha-bottom-sheet-height: 90vh;
-          --ha-bottom-sheet-height: calc(100dvh - var(--ha-space-12));
+          --ha-bottom-sheet-height: calc(
+            var(--ha-dynamic-viewport-height) - var(--ha-space-12)
+          );
           --ha-bottom-sheet-max-height: var(--ha-bottom-sheet-height);
           --ha-bottom-sheet-max-width: 888px;
           --ha-bottom-sheet-padding: 0;
@@ -1349,16 +1280,7 @@ class DialogAddAutomationElement extends DialogMixin<AddAutomationElementDialogP
           --ha-dialog-min-height: min(
             920px,
             calc(
-              100vh - max(
-                  var(--safe-area-inset-bottom),
-                  var(--ha-space-4)
-                ) - max(var(--safe-area-inset-top), var(--ha-space-4))
-            )
-          );
-          --ha-dialog-min-height: min(
-            920px,
-            calc(
-              100dvh - max(
+              var(--ha-dynamic-viewport-height) - max(
                   var(--safe-area-inset-bottom),
                   var(--ha-space-4)
                 ) - max(var(--safe-area-inset-top), var(--ha-space-4))

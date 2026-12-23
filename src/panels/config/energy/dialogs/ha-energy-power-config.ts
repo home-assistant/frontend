@@ -12,7 +12,7 @@ import "../../../../components/entity/ha-statistic-picker";
 import "../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../components/ha-select";
 import { apiContext } from "../../../../data/context";
-import type { PowerConfig } from "../../../../data/energy";
+import type { RateConfig } from "../../../../data/energy";
 import { getSensorDeviceClassConvertibleUnits } from "../../../../data/sensor";
 import { buttonLinkStyle } from "../../../../resources/styles";
 import type { HomeAssistantApi, ValueChangedEvent } from "../../../../types";
@@ -22,7 +22,7 @@ const powerUnitClasses = ["power"];
 
 declare global {
   interface HASSDomEvents {
-    "power-config-changed": { powerType: PowerType; powerConfig: PowerConfig };
+    "power-config-changed": { powerType: PowerType; powerConfig: RateConfig };
   }
 }
 
@@ -30,7 +30,7 @@ declare global {
 export class HaEnergyPowerConfig extends LitElement {
   @property({ attribute: false }) public powerType: PowerType = "none";
 
-  @property({ attribute: false }) public powerConfig: PowerConfig = {};
+  @property({ attribute: false }) public powerConfig: RateConfig = {};
 
   @property({ attribute: false }) public excludeList?: string[];
 
@@ -137,6 +137,7 @@ export class HaEnergyPowerConfig extends LitElement {
           ? html`
               <ha-statistic-picker
                 .disabled=${this.disabled}
+                entities-only
                 .includeUnitClass=${powerUnitClasses}
                 .value=${this.powerConfig.stat_rate_inverted}
                 .label=${this._localize(
@@ -161,6 +162,7 @@ export class HaEnergyPowerConfig extends LitElement {
           ? html`
               <ha-statistic-picker
                 .disabled=${this.disabled}
+                entities-only
                 .includeUnitClass=${powerUnitClasses}
                 .value=${this.powerConfig.stat_rate_from}
                 .label=${this._localize(
@@ -176,6 +178,7 @@ export class HaEnergyPowerConfig extends LitElement {
               ></ha-statistic-picker>
               <ha-statistic-picker
                 .disabled=${this.disabled}
+                entities-only
                 .includeUnitClass=${powerUnitClasses}
                 .value=${this.powerConfig.stat_rate_to}
                 .label=${this._localize(

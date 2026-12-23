@@ -1,5 +1,5 @@
 import { assert, describe, it } from "vitest";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 
 import {
   formatNumber,
@@ -62,6 +62,35 @@ describe("formatNumber", () => {
 
   it("Test empty string input for format 'language'", () => {
     assert.strictEqual(formatNumber("", defaultLocale), "0");
+  });
+
+  it("Drops the minus sign when a negative number rounds to zero", () => {
+    const noDecimals = { maximumFractionDigits: 0 };
+    assert.strictEqual(formatNumber(-0.4, defaultLocale, noDecimals), "0");
+    assert.strictEqual(formatNumber("-0.4", defaultLocale, noDecimals), "0");
+    assert.strictEqual(formatNumber(-0, defaultLocale), "0");
+    assert.strictEqual(
+      formatNumber(-0.04, defaultLocale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+      "0.0"
+    );
+    assert.strictEqual(
+      formatNumber(
+        -0.4,
+        { ...defaultLocale, number_format: NumberFormat.none },
+        noDecimals
+      ),
+      "0"
+    );
+  });
+
+  it("Keeps the minus sign when a negative number does not round to zero", () => {
+    const noDecimals = { maximumFractionDigits: 0 };
+    assert.strictEqual(formatNumber(-0.6, defaultLocale, noDecimals), "-1");
+    assert.strictEqual(formatNumber(-0.04, defaultLocale), "-0.04");
+    assert.strictEqual(formatNumber(-1234.5, defaultLocale), "-1,234.5");
   });
 
   it("Returns consistent results for interleaved calls with different options (formatter cache)", () => {
@@ -177,7 +206,7 @@ describe("formatNumber", () => {
       getNumberFormatOptions({
         state: "3.0",
         attributes: { step: 1 },
-      } as unknown as HassEntity),
+      } as unknown as HassEntityState),
       {
         maximumFractionDigits: 0,
       }
@@ -189,21 +218,21 @@ describe("formatNumber", () => {
       getNumberFormatOptions({
         state: "3.0",
         attributes: { step: 0.5 },
-      } as unknown as HassEntity),
+      } as unknown as HassEntityState),
       undefined
     );
   });
 
   it("Does not set any Intl.NumberFormatOptions when the state value is not an integer", () => {
     assert.strictEqual(
-      getNumberFormatOptions({ state: "3.5" } as unknown as HassEntity),
+      getNumberFormatOptions({ state: "3.5" } as unknown as HassEntityState),
       undefined
     );
   });
 
   it("Does not set any Intl.NumberFormatOptions when there is no step attribute", () => {
     assert.strictEqual(
-      getNumberFormatOptions({ state: "3.0" } as unknown as HassEntity),
+      getNumberFormatOptions({ state: "3.0" } as unknown as HassEntityState),
       undefined
     );
   });

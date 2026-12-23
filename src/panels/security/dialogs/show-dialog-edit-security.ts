@@ -1,7 +1,10 @@
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { SecurityFrontendSystemData } from "../../../data/frontend";
 
+export type EditSecuritySection = "favorites" | "alerts";
+
 export interface EditSecurityDialogParams {
+  section: EditSecuritySection;
   config: SecurityFrontendSystemData;
   saveConfig: (config: SecurityFrontendSystemData) => Promise<void>;
 }

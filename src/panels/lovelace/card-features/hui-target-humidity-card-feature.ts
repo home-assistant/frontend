@@ -1,10 +1,9 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { supportsFeature } from "../../../common/entity/supports-feature";
@@ -25,7 +24,6 @@ import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantFormatters,
-  HomeAssistantInternationalization,
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
@@ -36,7 +34,9 @@ import type {
 import "../../../components/ha-control-button-group";
 import "../../../components/ha-control-number-buttons";
 
-const supportsTargetHumidityCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsTargetHumidityCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "humidifier" ||
@@ -65,7 +65,7 @@ class HuiTargetHumidityCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HumidifierEntity | ClimateEntity;
+  private _stateObj?: HumidifierEntity | ClimateEntity | null;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
@@ -76,9 +76,10 @@ class HuiTargetHumidityCardFeature
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
@@ -112,7 +113,8 @@ class HuiTargetHumidityCardFeature
     if (!changedProp.has("_stateObj")) {
       return;
     }
-    const oldStateObj = changedProp.get("_stateObj") as HassEntity | undefined;
+    const oldStateObj = changedProp.get("_stateObj") as
+      HassEntityState | null | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._pendingSync.reset();
       this._syncTargetHumidity();

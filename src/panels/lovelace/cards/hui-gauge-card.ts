@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -11,7 +11,6 @@ import {
   consumeEntityRegistryEntry,
   consumeEntityState,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { valueFromParts } from "../../../common/entity/value_parts";
@@ -30,10 +29,8 @@ import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
@@ -41,7 +38,7 @@ import { hasAction, hasAnyAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type {
   LovelaceCard,
-  LovelaceCardEditor,
+  LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
 import type { GaugeCardConfig } from "./types";
@@ -58,9 +55,10 @@ export const severityMap = {
 
 @customElement("hui-gauge-card")
 class HuiGaugeCard extends LitElement implements LovelaceCard {
-  public static async getConfigElement(): Promise<LovelaceCardEditor> {
-    await import("../editor/config-elements/hui-gauge-card-editor");
-    return document.createElement("hui-gauge-card-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-gauge-card-editor");
+    return new editor.GaugeCardEditor();
   }
 
   public static getStubConfig(
@@ -70,7 +68,7 @@ class HuiGaugeCard extends LitElement implements LovelaceCard {
   ): GaugeCardConfig {
     const includeDomains = ["counter", "input_number", "number", "sensor"];
     const maxEntities = 1;
-    const entityFilter = (stateObj: HassEntity): boolean =>
+    const entityFilter = (stateObj: HassEntityState): boolean =>
       !isNaN(Number(stateObj.state));
 
     const foundEntities = findEntities(
@@ -91,7 +89,7 @@ class HuiGaugeCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
@@ -106,16 +104,18 @@ class HuiGaugeCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 

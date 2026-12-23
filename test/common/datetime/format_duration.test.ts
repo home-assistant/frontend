@@ -1,14 +1,12 @@
 import "@formatjs/intl-durationformat/polyfill-force";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  DURATION_UNITS,
   formatDuration,
   formatDurationDigital,
   formatDurationLong,
   formatDurationNarrow,
   formatNumericDuration,
 } from "../../../src/common/datetime/format_duration";
-import type { HaDurationData } from "../../../src/components/ha-duration-input";
 import type { FrontendLocaleData } from "../../../src/data/translation";
 import {
   DateFormat,
@@ -55,6 +53,26 @@ describe("formatDuration", () => {
     expect(formatDuration(LOCALE, "4.35", "h")).toBe("4h 21m");
     expect(formatDuration(LOCALE, "2.05", "min")).toBe("2m 3s");
     expect(formatDuration(LOCALE, "1.999", "h")).toBe("1h 59m");
+  });
+
+  it("formats negative durations", () => {
+    expect(formatDuration(LOCALE, "-5", "h")).toBe("-5h");
+    expect(formatDuration(LOCALE, "-1.25", "h")).toBe("-1h 15m");
+    expect(formatDuration(LOCALE, "-0.5", "h")).toBe("-0h 30m");
+    expect(formatDuration(LOCALE, "-1.15", "h")).toBe("-1h 9m");
+    expect(formatDuration(LOCALE, "-1.999", "h")).toBe("-1h 59m");
+    expect(formatDuration(LOCALE, "-0.001", "h")).toBe("0h");
+    expect(formatDuration(LOCALE, "-0.25", "min")).toBe("-0m 15s");
+    expect(formatDuration(LOCALE, "-1.5", "d")).toBe("-1d 12h");
+  });
+
+  it("does not pre-round decimal places before splitting sub-units", () => {
+    expect(formatDuration(LOCALE, String(2 / 60), "h", 2)).toBe("0h 2m");
+    expect(formatDuration(LOCALE, String(2 / 60), "h", 6)).toBe("0h 2m");
+    expect(formatDuration(LOCALE, String(10 / 60), "h", 1)).toBe("0h 10m");
+    expect(formatDuration(LOCALE, String(2 / 60), "min", 2)).toBe("0m 2s");
+    expect(formatDuration(LOCALE, String(1 / 24), "d", 2)).toBe("0d 1h");
+    expect(formatDuration(LOCALE, "95.75", "d", 1)).toBe("95d 18h");
   });
 
   it("throws error for invalid duration unit", () => {
@@ -135,69 +153,4 @@ describe("formatNumericDuration", () => {
     };
     expect(formatNumericDuration(LOCALE, duration)).toBe(null);
   });
-});
-
-describe("without Intl.DurationFormat", () => {
-  // Legacy browsers without BigInt cannot load the polyfill
-  const DURATIONS: HaDurationData[] = [
-    { hours: 0, minutes: 0, seconds: 0 },
-    { seconds: 45 },
-    { hours: 1, minutes: 30 },
-    { days: 1, hours: 2, minutes: 3, seconds: 4 },
-    { hours: 0, minutes: 2, seconds: 3 },
-    { hours: 25, minutes: 0, seconds: 0 },
-    { hours: -1, minutes: -30, seconds: 0 },
-    { seconds: 1, milliseconds: 500 },
-    { milliseconds: 250 },
-    { days: 2, hours: 0, minutes: 0, seconds: 7 },
-    // Rejected by Intl.DurationFormat
-    { hours: 1, minutes: -30 },
-    { seconds: 1.5 },
-    { hours: NaN, minutes: 5 },
-  ];
-
-  const attempt = (format: () => string) => {
-    try {
-      return format();
-    } catch (err) {
-      return (err as Error).name;
-    }
-  };
-
-  const formatAll = (locale: FrontendLocaleData) => [
-    ...DURATIONS.flatMap((duration) => [
-      attempt(() => formatDurationLong(locale, duration)),
-      attempt(() => formatDurationNarrow(locale, duration)),
-      attempt(() => formatDurationDigital(locale, duration)),
-    ]),
-    ...["0", "0.25", "1", "95.5", "-1", "-0.5", "-1.25"].flatMap((value) =>
-      DURATION_UNITS.map((unit) =>
-        attempt(() => formatDuration(locale, value, unit))
-      )
-    ),
-  ];
-
-  const descriptor = Object.getOwnPropertyDescriptor(Intl, "DurationFormat")!;
-  const expected = Object.fromEntries(
-    ["en", "de", "nl"].map((language) => [
-      language,
-      formatAll({ ...LOCALE, language }),
-    ])
-  );
-
-  beforeAll(() => {
-    Reflect.deleteProperty(Intl, "DurationFormat");
-  });
-
-  afterAll(() => {
-    Object.defineProperty(Intl, "DurationFormat", descriptor);
-  });
-
-  it.each(["en", "de", "nl"])(
-    "matches Intl.DurationFormat in %s",
-    (language) => {
-      expect("DurationFormat" in Intl).toBe(false);
-      expect(formatAll({ ...LOCALE, language })).toEqual(expected[language]);
-    }
-  );
 });

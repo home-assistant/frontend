@@ -10,7 +10,6 @@ import {
   consumeEntityRegistryEntry,
   consumeEntityState,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -35,10 +34,8 @@ import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
@@ -76,7 +73,7 @@ export class HuiLightCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: LightEntity;
+  private _stateObj?: LightEntity | null;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
@@ -91,16 +88,18 @@ export class HuiLightCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 

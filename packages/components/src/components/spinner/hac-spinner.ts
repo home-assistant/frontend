@@ -1,6 +1,9 @@
 import { css, html, LitElement, nothing } from "lit";
 import { property } from "lit/decorators.js";
 
+/** Tag name of the element. */
+export const TAG_NAME = "hac-spinner";
+
 /**
  * @element hac-spinner
  *
@@ -14,13 +17,11 @@ import { property } from "lit/decorators.js";
  * parent's name.
  *
  * @csspart spinner - The `svg` element.
- * @csspart base - Same as `spinner`, kept for styles written for `ha-spinner`.
- * Temporary, like the legacy variables.
  *
- * @cssprop --hac-spinner-size - Diameter of the spinner. Overrides `size`.
- * @cssprop --hac-spinner-indicator-color - Color of the moving arc.
- * @cssprop --hac-spinner-track-color - Color of the track.
- * @cssprop --hac-spinner-track-width - Stroke width of the track and arc.
+ * @cssprop {<length>} --hac-spinner-size - Diameter of the spinner. Overrides `size`.
+ * @cssprop {<color>} --hac-spinner-indicator-color - Color of the moving arc.
+ * @cssprop {<color>} --hac-spinner-track-color - Color of the track.
+ * @cssprop {<length>} [--hac-spinner-track-width=4px] - Stroke width of the track and arc.
  */
 export class HacSpinner extends LitElement {
   /** Preset diameter: 16, 28, 48 or 68 pixels. Defaults to 48 pixels. */
@@ -57,7 +58,7 @@ export class HacSpinner extends LitElement {
   protected render() {
     return html`
       <svg
-        part="spinner base"
+        part="spinner"
         role="progressbar"
         aria-label=${this.accessibleLabel || this.defaultLabel()}
         aria-hidden=${this.getAttribute("aria-hidden") ?? nothing}

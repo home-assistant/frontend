@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { STATES_OFF } from "../../../../common/const";
 import { computeStateDomain } from "../../../../common/entity/compute_state_domain";
 import { getToggleAction } from "../../../../common/entity/get_toggle_action";
@@ -6,7 +6,7 @@ import type { HomeAssistantApi } from "../../../../types";
 
 export const turnOnOffEntities = (
   callService: HomeAssistantApi["callService"],
-  stateObjs: HassEntity[],
+  stateObjs: HassEntityState[],
   turnOn = true
 ): void => {
   const domainsToCall = {};

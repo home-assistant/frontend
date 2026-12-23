@@ -59,7 +59,7 @@ import {
   mdiWhiteBalanceSunny,
   mdiWindowClosed,
 } from "@mdi/js";
-import type { Connection, HassEntity } from "home-assistant-js-websocket";
+import type { Connection, HassEntityState } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
 import { atLeastVersion } from "../common/config/version";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -292,7 +292,9 @@ export const getPlatformIcons = async (
   }
   if (
     !isComponentLoaded(hassConfig, integration) ||
-    !atLeastVersion(connection.haVersion, 2024, 2)
+    // Only the Cast receiver can meet a Core before 2024.2, which has no
+    // frontend/get_icons
+    (__BACKWARDS_COMPAT__ && !atLeastVersion(connection.haVersion, 2024, 2))
   ) {
     return undefined;
   }
@@ -309,7 +311,8 @@ export const getComponentIcons = async (
   domain: string,
   force = false
 ): Promise<ComponentIcons | undefined> => {
-  // For Cast, old instances can connect to it.
+  // Only the Cast receiver can meet a Core before 2024.2, which has no
+  // frontend/get_icons, so it uses the icons bundled with the frontend
   if (__BACKWARDS_COMPAT__ && !atLeastVersion(connection.haVersion, 2024, 2)) {
     return import("../fake_data/entity_component_icons")
       .then((mod) => mod.ENTITY_COMPONENT_ICONS)
@@ -479,7 +482,7 @@ export const entityIcon = async (
   entities: HomeAssistant["entities"],
   hassConfig: HomeAssistant["config"],
   hassConnection: Connection,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ) => {
   const entry = entities?.[stateObj.entity_id] as
@@ -500,17 +503,18 @@ export const entityIcon = async (
 };
 
 export const entryIcon = async (
-  hass: HomeAssistant,
-  entry: EntityRegistryEntry | EntityRegistryDisplayEntry
+  hassConfig: HomeAssistant["config"],
+  hassConnection: Connection,
+  entry: EntityRegistryEntry | EntityRegistryDisplayEntry,
+  stateObj?: HassEntityState
 ) => {
   if (entry.icon) {
     return entry.icon;
   }
-  const stateObj = hass.states[entry.entity_id] as HassEntity | undefined;
   const domain = computeDomain(entry.entity_id);
   return getEntityIcon(
-    hass.config,
-    hass.connection,
+    hassConfig,
+    hassConnection,
     domain,
     stateObj,
     undefined,
@@ -522,7 +526,7 @@ const getEntityIcon = async (
   hassConfig: HomeAssistant["config"],
   hassConnection: Connection,
   domain: string,
-  stateObj?: HassEntity,
+  stateObj?: HassEntityState,
   stateValue?: string,
   entry?: EntityRegistryEntry | EntityRegistryDisplayEntry
 ) => {
@@ -570,7 +574,7 @@ export const attributeIcon = async (
   hassConfig: HomeAssistant["config"],
   hassConnection: HomeAssistant["connection"],
   entities: HomeAssistant["entities"],
-  state: HassEntity,
+  state: HassEntityState,
   attribute: string,
   attributeValue?: string
 ) => {

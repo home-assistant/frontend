@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { ContextType } from "@lit/context";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -6,7 +6,6 @@ import { classMap } from "lit/directives/class-map";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { consumeEntityStates } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { computeDomain } from "../../common/entity/compute_domain";
 import type { User } from "../../data/user";
 import { computeUserInitials } from "../../data/user";
@@ -23,9 +22,10 @@ class UserBadge extends LitElement {
 
   // Read by the @consumeEntityStates decorator below.
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<ContextType<typeof entitiesContext>, string[]>({
-    transformer: (entities) =>
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: (entities) =>
       Object.keys(entities ?? {}).filter(
         (entityId) => computeDomain(entityId) === "person"
       ),
@@ -34,7 +34,7 @@ class UserBadge extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_personEntityIds"] })
-  private _personStates?: Record<string, HassEntity>;
+  private _personStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     if (!this.user) {

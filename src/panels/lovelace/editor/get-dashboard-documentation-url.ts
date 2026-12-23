@@ -5,8 +5,7 @@ import {
   isCustomType,
   stripCustomPrefix,
 } from "../../../data/lovelace_custom_cards";
-import type { HomeAssistant } from "../../../types";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 
 const NON_STANDARD_CARD_URLS = {
   "energy-date-selection": "energy/#energy-date-picker",
@@ -14,6 +13,7 @@ const NON_STANDARD_CARD_URLS = {
   "energy-usage-graph": "energy/#energy-usage-graph",
   "energy-solar-graph": "energy/#solar-production-graph",
   "energy-gas-graph": "energy/#gas-consumption-graph",
+  "energy-heat-graph": "energy/#heat-consumption-graph",
   "energy-water-graph": "energy/#water-consumption-graph",
   "energy-distribution": "energy/#energy-distribution",
   "energy-sources-table": "energy/#energy-sources-table",
@@ -28,20 +28,30 @@ const NON_STANDARD_CARD_URLS = {
   "power-sankey": "energy/#power-flow-sankey-graph",
   "water-sankey": "energy/#water-sankey-graph",
   "water-flow-sankey": "energy/#water-flow-sankey-graph",
+  "water-devices-detail-graph": "energy/#water-devices-detail-graph",
+  "water-devices-graph": "energy/#water-devices-graph",
   "gas-devices-detail-graph": "energy/#gas-devices-detail-graph",
+  "gas-devices-graph": "energy/#gas-devices-graph",
   "gas-sankey": "energy/#gas-sankey-graph",
   "gas-flow-sankey": "energy/#gas-flow-sankey-graph",
+  "heat-devices-detail-graph": "energy/#heat-devices-detail-graph",
+  "heat-devices-graph": "energy/#heat-devices-graph",
+  "heat-sankey": "energy/#heat-sankey-graph",
   "power-sources-graph": "energy/#power-sources-graph",
+  "energy-resource-graph": "energy/",
+  "energy-resource-sankey": "energy/",
+  "energy-resource-flow-sankey": "energy/",
 };
 
 const NON_STANDARD_BADGE_URLS = {
   "power-total": "energy/#power-consumption-badge",
   "water-total": "energy/#water-flow-rate-badge",
   "gas-total": "energy/#gas-flow-rate-badge",
+  "energy-rate-total": "energy/",
 };
 
 export const getCardDocumentationURL = (
-  hass: HomeAssistant,
+  version: string,
   type: string
 ): string | undefined => {
   if (isCustomType(type)) {
@@ -50,11 +60,11 @@ export const getCardDocumentationURL = (
     );
   }
 
-  return `${documentationUrl(hass, "/dashboards/")}${NON_STANDARD_CARD_URLS[type] || type}`;
+  return `${documentationUrlForVersion(version, "/dashboards/")}${NON_STANDARD_CARD_URLS[type] || type}`;
 };
 
 export const getBadgeDocumentationURL = (
-  hass: HomeAssistant,
+  version: string,
   type: string
 ): string | undefined => {
   if (isCustomType(type)) {
@@ -63,5 +73,5 @@ export const getBadgeDocumentationURL = (
     );
   }
 
-  return `${documentationUrl(hass, "/dashboards/")}${NON_STANDARD_BADGE_URLS[type] || "badges"}`;
+  return `${documentationUrlForVersion(version, "/dashboards/")}${NON_STANDARD_BADGE_URLS[type] || "badges"}`;
 };

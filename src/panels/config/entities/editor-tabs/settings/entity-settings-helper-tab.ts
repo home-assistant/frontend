@@ -1,12 +1,20 @@
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
+import { consumeEntityState } from "../../../../../common/decorators/consume-context-entry";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
 import { dynamicElement } from "../../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeEntityEntryName } from "../../../../../common/entity/compute_entity_name_display";
 import "../../../../../components/ha-button";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -16,8 +24,8 @@ import { removeEntityRegistryEntry } from "../../../../../data/entity/entity_reg
 import { HELPERS_CRUD } from "../../../../../data/helpers_crud";
 import { showConfirmationDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
-import type { Helper } from "../../../helpers/const";
+import type { ValueChangedEvent } from "../../../../../types";
+import type { Helper, HelperFormElement } from "../../../helpers/const";
 import "../../../helpers/forms/ha-counter-form";
 import "../../../helpers/forms/ha-input_boolean-form";
 import "../../../helpers/forms/ha-input_button-form";
@@ -25,6 +33,7 @@ import "../../../helpers/forms/ha-input_datetime-form";
 import "../../../helpers/forms/ha-input_number-form";
 import "../../../helpers/forms/ha-input_select-form";
 import "../../../helpers/forms/ha-input_text-form";
+import "../../../helpers/forms/ha-schedule-form";
 import "../../../helpers/forms/ha-timer-form";
 import "../../entity-registry-settings-editor";
 import type { EntityRegistrySettingsEditor } from "../../entity-registry-settings-editor";
@@ -32,9 +41,33 @@ import { getDeleteConfirmationText } from "../../get-delete-confirmation-text";
 
 @customElement("entity-settings-helper-tab")
 export class EntitySettingsHelperTab extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public entry!: ExtEntityRegistryEntry;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["entry", "entity_id"] })
+  private _stateObj?: HassEntityState | null;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: function (this: EntitySettingsHelperTab, value) {
+      return (
+        !!value?.config &&
+        !!this.entry &&
+        isComponentLoaded(value.config, this.entry.platform)
+      );
+    },
+    watch: ["entry"],
+  })
+  private _componentLoaded?: boolean;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @consume({ context: dirtyStateContext, subscribe: true })
   @state()
@@ -46,18 +79,10 @@ export class EntitySettingsHelperTab extends LitElement {
 
   @state() private _submitting = false;
 
-  @state() private _componentLoaded?: boolean;
-
   @query("entity-registry-settings-editor")
   private _registryEditor?: EntityRegistrySettingsEditor;
 
-  protected firstUpdated(changedProperties: PropertyValues<this>) {
-    super.firstUpdated(changedProperties);
-    this._componentLoaded = isComponentLoaded(
-      this.hass.config,
-      this.entry.platform
-    );
-  }
+  @query(".helper-form > *") private _helperForm?: HelperFormElement;
 
   protected updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
@@ -74,7 +99,7 @@ export class EntitySettingsHelperTab extends LitElement {
     if (this._item === undefined) {
       return nothing;
     }
-    const stateObj = this.hass.states[this.entry.entity_id];
+    const stateObj = this._stateObj;
     return html`
       <div class="form">
         ${
@@ -85,7 +110,7 @@ export class EntitySettingsHelperTab extends LitElement {
         ${
           this._item === null
             ? html`<ha-alert alert-type="info"
-                >${this.hass.localize(
+                >${this._i18n.localize(
                   "ui.dialogs.helper_settings.yaml_not_editable"
                 )}</ha-alert
               >`
@@ -93,12 +118,12 @@ export class EntitySettingsHelperTab extends LitElement {
         }
         ${
           !this._componentLoaded
-            ? this.hass.localize(
+            ? this._i18n.localize(
                 "ui.dialogs.helper_settings.platform_not_loaded",
                 { platform: this.entry.platform }
               )
             : html`
-                <span @value-changed=${this._valueChanged}>
+                <span class="helper-form" @value-changed=${this._valueChanged}>
                   ${dynamicElement(`ha-${this.entry.platform}-form`, {
                     item: this._item,
                     entry: this.entry,
@@ -108,7 +133,6 @@ export class EntitySettingsHelperTab extends LitElement {
               `
         }
         <entity-registry-settings-editor
-          .hass=${this.hass}
           .entry=${this.entry}
           .disabled=${!!this._submitting}
           hide-name
@@ -124,7 +148,7 @@ export class EntitySettingsHelperTab extends LitElement {
             this._submitting || (!this._item && !stateObj?.attributes.restored)
           }
         >
-          ${this.hass.localize("ui.dialogs.entity_registry.editor.delete")}
+          ${this._i18n.localize("ui.dialogs.entity_registry.editor.delete")}
         </ha-button>
         <ha-button
           @click=${this._updateItem}
@@ -134,7 +158,7 @@ export class EntitySettingsHelperTab extends LitElement {
             !!(this._item && !this._item.name)
           }
         >
-          ${this.hass.localize("ui.dialogs.entity_registry.editor.update")}
+          ${this._i18n.localize("ui.dialogs.entity_registry.editor.update")}
         </ha-button>
       </div>
     `;
@@ -150,14 +174,9 @@ export class EntitySettingsHelperTab extends LitElement {
   }
 
   private async _getItem() {
-    const [items] = await Promise.all([
-      HELPERS_CRUD[this.entry.platform].fetch(this.hass!),
-      // Only schedules need FullCalendar, which some older browsers cannot
-      // load. The form renders with the item, so it must be defined by then.
-      this.entry.platform === "schedule"
-        ? import("../../../helpers/forms/ha-schedule-form")
-        : undefined,
-    ]);
+    const items = await HELPERS_CRUD[this.entry.platform].fetch(
+      this._api.callWS
+    );
     const item =
       items.find((helper) => helper.id === this.entry.unique_id) || null;
     this._item = item;
@@ -165,12 +184,16 @@ export class EntitySettingsHelperTab extends LitElement {
   }
 
   private async _updateItem(): Promise<void> {
+    // Updates `_item` through `value-changed`.
+    if ((await this._helperForm?.applyPendingChanges?.()) === false) {
+      return;
+    }
     this._submitting = true;
     this._error = undefined;
     try {
       if (this._componentLoaded && this._item) {
         await HELPERS_CRUD[this.entry.platform].update(
-          this.hass,
+          this._api.callWS,
           this._item.id,
           this._item
         );
@@ -193,19 +216,21 @@ export class EntitySettingsHelperTab extends LitElement {
   private async _confirmDeleteItem(): Promise<void> {
     const name = computeEntityEntryName(this.entry);
     const confirmationText = await getDeleteConfirmationText(
-      this.hass,
+      this._api,
+      this._i18n.localize,
+      this._i18n.locale,
       this.entry,
       name
     );
 
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.dialogs.entity_registry.editor.confirm_delete_title"
         ),
         text: confirmationText,
-        confirmText: this.hass.localize("ui.common.delete"),
-        dismissText: this.hass.localize("ui.common.cancel"),
+        confirmText: this._i18n.localize("ui.common.delete"),
+        dismissText: this._i18n.localize("ui.common.cancel"),
         destructive: true,
       }))
     ) {
@@ -217,15 +242,14 @@ export class EntitySettingsHelperTab extends LitElement {
     try {
       if (this._componentLoaded && this._item) {
         await HELPERS_CRUD[this.entry.platform].delete(
-          this.hass!,
+          this._api.callWS,
           this._item.id
         );
       } else {
-        const stateObj = this.hass.states[this.entry.entity_id];
-        if (!stateObj?.attributes.restored) {
+        if (!this._stateObj?.attributes.restored) {
           return;
         }
-        await removeEntityRegistryEntry(this.hass!, this.entry.entity_id);
+        await removeEntityRegistryEntry(this._api.callWS, this.entry.entity_id);
       }
       fireEvent(this, "close-dialog");
     } finally {

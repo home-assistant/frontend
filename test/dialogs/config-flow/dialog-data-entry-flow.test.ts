@@ -13,6 +13,7 @@ import type {
 import type { DeviceRegistryEntry } from "../../../src/data/device/device_registry";
 import "../../../src/dialogs/config-flow/dialog-data-entry-flow";
 import type { FlowConfig } from "../../../src/dialogs/config-flow/show-dialog-data-entry-flow";
+import { provideHass } from "../../../src/fake_data/provide_hass";
 import type { HomeAssistant } from "../../../src/types";
 
 vi.mock("../../../src/data/auth", () => ({
@@ -136,9 +137,10 @@ const flowConfig: FlowConfig = {
 
 const eventListeners: Record<string, (ev: unknown) => void> = {};
 
-const hass = {
+const hassOverrides = {
   localize: (key: string) => key,
   devices: {},
+  entities: {},
   callWS: vi.fn(),
   connection: {
     subscribeEvents: vi.fn(
@@ -148,7 +150,15 @@ const hass = {
       }
     ),
   },
-} as unknown as HomeAssistant;
+} as unknown as Partial<HomeAssistant>;
+
+// The dialog gets its hass pieces from the contexts the root element provides
+const contextHost = () => {
+  const host = document.createElement("div");
+  provideHass(host, hassOverrides);
+  document.body.append(host);
+  return host;
+};
 
 const fireFlowProgressed = (flowId = "test-flow") => {
   const event: DataEntryFlowProgressedEvent = {
@@ -166,9 +176,8 @@ const nextTask = () =>
 const openDialog = async (initialStep: DataEntryFlowStep = formStep) => {
   vi.mocked(flowConfig.createFlow).mockResolvedValueOnce(initialStep);
   const dialog = document.createElement("dialog-data-entry-flow");
-  dialog.hass = hass;
-  document.body.append(dialog);
-  await dialog.showDialog({
+  contextHost().append(dialog);
+  dialog.showDialog({
     startFlowHandler: "test",
     flowConfig,
   });
@@ -441,7 +450,7 @@ describe("dialog-data-entry-flow finish", () => {
 
   it("saves the device updates once when Finish is clicked twice", async () => {
     const pendingSaves: (() => void)[] = [];
-    vi.mocked(hass.callWS).mockImplementation((async (msg: {
+    vi.mocked(hassOverrides.callWS!).mockImplementation((async (msg: {
       type: string;
     }) => {
       if (msg.type === "config/device_registry/update") {
@@ -455,11 +464,10 @@ describe("dialog-data-entry-flow finish", () => {
       return [];
     }) as HomeAssistant["callWS"]);
     const step = document.createElement("step-flow-create-entry");
-    step.hass = { ...hass, entities: {} };
     step.flowConfig = flowConfig;
     step.step = createEntryStep;
     step.devices = [device];
-    document.body.append(step);
+    contextHost().append(step);
     await step.updateComplete;
     step
       .shadowRoot!.querySelector("ha-area-picker")!
@@ -479,7 +487,7 @@ describe("dialog-data-entry-flow finish", () => {
 
     expect(
       vi
-        .mocked(hass.callWS)
+        .mocked(hassOverrides.callWS!)
         .mock.calls.filter(
           ([msg]) => msg.type === "config/device_registry/update"
         )

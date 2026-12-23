@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -14,6 +15,8 @@ import {
   union,
   unknown,
 } from "superstruct";
+import { consume } from "../../../../../common/decorators/consume";
+import { internationalizationContext } from "../../../../../data/context";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import {
   sortWeekdays,
@@ -27,7 +30,6 @@ import "../../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { TimeTrigger } from "../../../../../data/automation";
 import type { FrontendLocaleData } from "../../../../../data/translation";
-import type { HomeAssistant } from "../../../../../types";
 import { baseTriggerStruct } from "../../structs";
 import type { TriggerElement } from "../ha-automation-trigger-row";
 import type { ConfigValidationError } from "../../../../../data/config";
@@ -60,7 +62,9 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
     inlineFields: ["at", "weekday"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
   @property({ attribute: false }) public trigger!: TimeTrigger;
 
@@ -156,7 +160,7 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
     if (!changedProperties.has("trigger")) {
       return true;
     }
-    const err = HaTimeTrigger.checkUiSupport(this.hass.localize, this.trigger);
+    const err = HaTimeTrigger.checkUiSupport(this._i18n.localize, this.trigger);
     if (err) {
       fireEvent(this, "ui-mode-not-available", err);
       return false;
@@ -224,10 +228,10 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
     return {
       ...fields,
       ...(atError
-        ? { [atField]: errorMessage(this.hass.localize, atError) }
+        ? { [atField]: errorMessage(this._i18n.localize, atError) }
         : {}),
       ...(offsetError
-        ? { offset: errorMessage(this.hass.localize, offsetError) }
+        ? { offset: errorMessage(this._i18n.localize, offsetError) }
         : {}),
     };
   }
@@ -241,8 +245,8 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
 
     const data = this._data(this._inputMode, at, this.trigger.weekday);
     const schema = this._schema(
-      this.hass.localize,
-      this.hass.locale,
+      this._i18n.localize,
+      this._i18n.locale,
       data.mode
     );
 
@@ -253,7 +257,6 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
           this._computeLabelCallback,
           this._formFieldError
         )}
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .disabled=${this.disabled}
@@ -291,7 +294,7 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
     // Only include weekday if it has a value
     if (weekday && weekday.length > 0) {
       triggerUpdate.weekday = sortWeekdays(
-        this.hass.locale,
+        this._i18n.locale,
         ensureArray(weekday)
       );
     } else {
@@ -308,15 +311,15 @@ export class HaTimeTrigger extends LitElement implements TriggerElement {
   ): string => {
     switch (schema.name) {
       case "time":
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.config.automation.editor.triggers.type.time.at`
         );
       case "weekday":
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.config.automation.editor.triggers.type.time.weekday`
         );
     }
-    return this.hass.localize(
+    return this._i18n.localize(
       `ui.panel.config.automation.editor.triggers.type.time.${schema.name}`
     );
   };

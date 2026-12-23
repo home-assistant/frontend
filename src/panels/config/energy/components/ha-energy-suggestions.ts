@@ -1,9 +1,9 @@
-import { mdiFire, mdiFlash, mdiLightbulbOnOutline, mdiWater } from "@mdi/js";
+import { mdiLightbulbOnOutline } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
@@ -28,7 +28,9 @@ import {
   formattersContext,
   internationalizationContext,
 } from "../../../../data/context";
+import type { LocalizeKeys } from "../../../../common/translations/localize";
 import type { EnergyPreferences } from "../../../../data/energy";
+import { ENERGY_RESOURCE_MAP } from "../../../../data/energy-resources";
 import type {
   EnergyMeterSuggestion,
   EnergySuggestionSlot,
@@ -36,7 +38,7 @@ import type {
 } from "../../../../data/energy_suggestions";
 import {
   computeEnergySuggestions,
-  ENERGY_SUGGESTION_EDITORS,
+  getSuggestionEditor,
   restoreDismissedSuggestion,
   updateDismissedSuggestions,
 } from "../../../../data/energy_suggestions";
@@ -51,12 +53,6 @@ import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
 import { energyCardStyles } from "./styles";
-
-const TAB_ICONS: Record<EnergySuggestionTab, string> = {
-  electricity: mdiFlash,
-  gas: mdiFire,
-  water: mdiWater,
-};
 
 const DISMISS_ALL_THRESHOLD = 3;
 
@@ -88,6 +84,11 @@ export class EnergySuggestions extends LitElement {
 
   @state() private _loadFailed = false;
 
+  @state() private _expanded = false;
+
+  @query(".items-container .suggestion:nth-child(4) button.link")
+  private _firstRevealedSuggestion?: HTMLButtonElement;
+
   // Read by the @consumeEntityStates decorator below.
   @state() protected _statisticIds: string[] = [];
 
@@ -104,7 +105,7 @@ export class EnergySuggestions extends LitElement {
   // Only the loaded statistics matter, so other state changes don't recompute.
   @state()
   @consumeEntityStates({ entityIdPath: ["_statisticIds"] })
-  private _states: HomeAssistant["states"] = {};
+  private _states: HomeAssistant["states"] | null = {};
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
@@ -126,12 +127,14 @@ export class EnergySuggestions extends LitElement {
     (
       statistics: StatisticsMetaData[],
       preferences: EnergyPreferences,
-      states: HomeAssistant["states"],
+      states: HomeAssistant["states"] | null,
       tab: EnergySuggestionTab
     ) =>
-      computeEnergySuggestions({ statistics, preferences, states }).filter(
-        (suggestion) => suggestion.tab === tab
-      )
+      computeEnergySuggestions({
+        statistics,
+        preferences,
+        states: states ?? {},
+      }).filter((suggestion) => suggestion.tab === tab)
   );
 
   private _splitSuggestions = memoizeOne(
@@ -217,6 +220,13 @@ export class EnergySuggestions extends LitElement {
     }
   }
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("tab")) {
+      this._expanded = false;
+    }
+  }
+
   protected render(): TemplateResult | typeof nothing {
     if (this._loadFailed) {
       return html`
@@ -241,6 +251,11 @@ export class EnergySuggestions extends LitElement {
     if (!suggestions.length && !showDismissed) {
       return nothing;
     }
+
+    const visibleSuggestions =
+      !this._expanded && suggestions.length >= 6
+        ? suggestions.slice(0, 3)
+        : suggestions;
 
     return html`
       <ha-card>
@@ -286,10 +301,26 @@ export class EnergySuggestions extends LitElement {
             suggestions.length
               ? html`<div class="items-container">
                   ${repeat(
-                    suggestions,
+                    visibleSuggestions,
                     (suggestion) => suggestion.statisticId,
                     (suggestion) => this._renderSuggestion(suggestion, false)
                   )}
+                  ${
+                    visibleSuggestions.length < suggestions.length
+                      ? html`<ha-button
+                          appearance="plain"
+                          @click=${this._showMore}
+                        >
+                          ${this._i18n.localize(
+                            "ui.panel.config.energy.suggestions.show_more",
+                            {
+                              count:
+                                suggestions.length - visibleSuggestions.length,
+                            }
+                          )}
+                        </ha-button>`
+                      : nothing
+                  }
                 </div>`
               : nothing
           }
@@ -318,13 +349,19 @@ export class EnergySuggestions extends LitElement {
     `;
   }
 
+  private async _showMore() {
+    this._expanded = true;
+    await this.updateComplete;
+    this._firstRevealedSuggestion?.focus();
+  }
+
   private _renderSuggestion(
     suggestion: EnergyMeterSuggestion,
     dismissed: boolean
   ) {
     const slot = this._slotFor(suggestion);
     const label = getStatisticLabel(
-      this._states,
+      this._states ?? {},
       this._formatters.formatEntityName,
       suggestion.statisticId,
       this._statistics!.find(
@@ -340,7 +377,9 @@ export class EnergySuggestions extends LitElement {
 
     return html`
       <div class="suggestion" role="group" aria-label=${label}>
-        <ha-svg-icon .path=${TAB_ICONS[suggestion.tab]}></ha-svg-icon>
+        <ha-svg-icon
+          .path=${ENERGY_RESOURCE_MAP[suggestion.tab].icon}
+        ></ha-svg-icon>
         <div class="content">
           <button
             class="link label"
@@ -368,7 +407,7 @@ export class EnergySuggestions extends LitElement {
                   .options=${suggestion.slots.map((value) => ({
                     value,
                     label: this._i18n.localize(
-                      `ui.panel.config.energy.suggestions.slots.${value}`
+                      `ui.panel.config.energy.suggestions.slots.${value}` as LocalizeKeys
                     ),
                   }))}
                   .suggestion=${suggestion}
@@ -421,7 +460,7 @@ export class EnergySuggestions extends LitElement {
     suggestion: EnergyMeterSuggestion,
     slot: EnergySuggestionSlot
   ) {
-    const { kind, stat } = ENERGY_SUGGESTION_EDITORS[slot];
+    const { kind, stat } = getSuggestionEditor(slot);
     return `${this.listPath}/${kind}/new?${createEnergyEditorQueryString({
       [stat]: suggestion.statisticId,
     })}`;

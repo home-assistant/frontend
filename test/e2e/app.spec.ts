@@ -7,6 +7,8 @@
 import { expect, test } from "@playwright/test";
 import { load } from "js-yaml";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { HaSankeyChart } from "../../src/components/chart/ha-sankey-chart";
 import {
   appSidebar,
   appSidebarConfig,
@@ -522,6 +524,24 @@ test.describe("Lovelace dashboard", () => {
     ).toBeAttached({ timeout: QUICK_TIMEOUT });
   });
 
+  test("can return to the previous tab after navigating to a hidden view", async ({
+    page,
+  }) => {
+    // The app's registry polyfill passes numeric attributes to Lit without stringifying them.
+    await page.addInitScript({
+      path: fileURLToPath(
+        import.meta.resolve("@webcomponents/scoped-custom-element-registry")
+      ),
+    });
+    await goToPanel(page, "/?scenario=hidden-view#/lovelace/home");
+    await page.getByText("Open cameras").click();
+    await expect(
+      page.getByRole("tab", { name: "Cameras", selected: true })
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Home" }).click();
+    await expect(page).toHaveURL(/#\/lovelace\/home$/);
+  });
+
   test("going back after leaving edit mode does not enter it again", async ({
     page,
   }) => {
@@ -994,4 +1014,190 @@ test.describe("Config panel", () => {
     connectivityLinks,
     getConnectivity
   );
+});
+
+test.describe("Heat energy", () => {
+  test("updates heat power in Now when the source state changes", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat-now#/energy/now");
+    const badge = page.locator("hui-energy-rate-total-badge");
+    await expect(badge).toContainText(/3.5\s*kW/, { timeout: PANEL_TIMEOUT });
+    const setSourcePower = async (state: string) => {
+      await page.evaluate((value) => {
+        window.__mockHass!.addEntities({
+          entity_id: "sensor.district_heat_power",
+          state: value,
+          attributes: {
+            device_class: "power",
+            state_class: "measurement",
+            unit_of_measurement: "W",
+            friendly_name: "District heating power",
+          },
+        });
+      }, state);
+    };
+    await setSourcePower("6000");
+    await expect(badge).toContainText(/6\s*kW/);
+    await setSourcePower("unavailable");
+    await expect(badge).toContainText(/0\s*W/);
+
+    const flow = page.locator(
+      "hui-energy-resource-flow-sankey-card ha-sankey-chart"
+    );
+    // Non-positive source readings must preserve the positive device flows.
+    const expectDeviceFallback = async (state: string) => {
+      await setSourcePower("6000");
+      await expect(badge).toContainText(/6\s*kW/);
+      await setSourcePower(state);
+      await expect
+        .poll(() =>
+          flow.evaluate(
+            (element) =>
+              (element as HaSankeyChart).data.nodes.find(
+                (node) => node.id === "home"
+              )?.value
+          )
+        )
+        .toBe(3000);
+      await expect(badge).toContainText(/0\s*W/);
+    };
+    await expectDeviceFallback("0");
+    await expectDeviceFallback("-1000");
+    expectNoPageErrors(errors);
+  });
+
+  test("compares heat consumption and costs with the previous period", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat#/energy/heat");
+    const totals = page.locator("hui-energy-sources-table-card");
+    await expect(totals).toBeVisible({ timeout: PANEL_TIMEOUT });
+    const selector = page.locator("hui-energy-period-selector");
+    await selector.getByRole("button", { name: "Overflow menu" }).click();
+    await selector
+      .locator("ha-dropdown-item")
+      .filter({ hasText: "Compare data" })
+      .click();
+    await expect(totals).toContainText("75 kWh");
+    await expect(totals).toContainText("$9.00");
+    expectNoPageErrors(errors);
+  });
+
+  test("saves a fixed heat price per kWh for a GJ meter", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat#/config/energy/heat");
+    await page.getByRole("link", { name: "District heating" }).click();
+    const editor = page.locator("ha-energy-resource-source-editor");
+    await expect(editor).toBeVisible();
+    await editor
+      .getByRole("textbox", { name: "Display name" })
+      .fill("City heat");
+    await editor.getByRole("spinbutton", { name: /USD\/kWh/ }).fill("0");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    await expect(page.getByRole("link", { name: "City heat" })).toBeVisible();
+    const prefs = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(prefs).toMatchObject({
+      sources: [
+        {
+          resource: "heat",
+          type: "meter",
+          name: "City heat",
+          number_energy_price: 0,
+          entity_energy_price: null,
+          stat_cost: null,
+        },
+      ],
+    });
+    expectNoPageErrors(errors);
+  });
+
+  test("saves and clears an optional heat power statistic", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat#/config/energy/heat");
+    await page
+      .getByRole("link", { name: "District heating", exact: true })
+      .click();
+    const power = page
+      .locator("ha-statistic-picker")
+      .filter({ has: page.getByRole("button", { name: /Heat power/ }) });
+    await power.getByRole("button", { name: /Heat power/ }).click();
+    await page.getByRole("option", { name: /District heating power/ }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const saved = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(saved).toMatchObject({
+      sources: [{ stat_rate: "sensor.district_heat_power" }],
+    });
+    await page
+      .getByRole("link", { name: "Add heat source", exact: true })
+      .click();
+    await power.getByRole("button", { name: /Heat power/ }).click();
+    await expect(
+      page.getByRole("option", { name: "Why is my entity not listed?" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /District heating power/ })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    await page
+      .getByRole("link", { name: "District heating", exact: true })
+      .click();
+    await power.getByRole("button", { name: "Clear", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const cleared = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(cleared.sources[0].stat_rate).toBeUndefined();
+    expectNoPageErrors(errors);
+  });
+
+  test("preserves configured external heat costs when editing the source", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(
+      page,
+      "/?scenario=energy-heat-external#/config/energy/heat"
+    );
+    await page
+      .getByRole("link", { name: "External heat", exact: true })
+      .click();
+    const editor = page.locator("ha-energy-resource-source-editor");
+    await expect(editor).toBeVisible();
+    await editor
+      .getByRole("textbox", { name: "Display name" })
+      .fill("External district heating");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page).toHaveURL(/#\/config\/energy\/heat$/);
+    const prefs = await page.evaluate(() =>
+      window.__mockHass!.callWS({ type: "energy/get_prefs" })
+    );
+    expect(prefs).toMatchObject({
+      sources: [
+        {
+          resource: "heat",
+          type: "meter",
+          stat_energy_from: "district:heat",
+          stat_cost: "district:cost",
+          entity_energy_price: null,
+          number_energy_price: null,
+          name: "External district heating",
+        },
+      ],
+    });
+    expectNoPageErrors(errors);
+  });
 });

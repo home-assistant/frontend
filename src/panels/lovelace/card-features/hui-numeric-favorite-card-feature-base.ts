@@ -1,7 +1,7 @@
 import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type {
   Connection,
-  HassEntity,
+  HassEntityState,
   UnsubscribeFunc,
 } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
@@ -14,7 +14,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateColorCss } from "../../../common/entity/state_color";
@@ -23,6 +22,7 @@ import type {
   LocalizeKeys,
 } from "../../../common/translations/localize";
 import "../../../components/ha-control-select";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import { apiContext, connectionContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
@@ -30,11 +30,7 @@ import {
   getExtendedEntityRegistryEntry,
   subscribeEntityRegistry,
 } from "../../../data/entity/entity_registry";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConnection,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type {
@@ -44,8 +40,8 @@ import type {
 
 const OPTION_MIN_WIDTH = 30;
 
-type NumericFavoriteEntity = HassEntity & {
-  attributes: HassEntity["attributes"] & {
+type NumericFavoriteEntity = HassEntityState & {
+  attributes: HassEntityState["attributes"] & {
     current_position?: number | null;
     current_tilt_position?: number | null;
   };
@@ -108,7 +104,7 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  protected _stateObj?: TEntity;
+  protected _stateObj?: TEntity | null;
 
   @state()
   @consumeLocalize()
@@ -119,9 +115,10 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
   protected _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   protected _connection?: Connection;
 
@@ -136,6 +133,12 @@ export abstract class HuiNumericFavoriteCardFeatureBase<
   private _subscribedEntityId?: string;
 
   private _subscribedConnection?: HomeAssistant["connection"];
+
+  // The favourites are read from the entity's settings
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => this._subscribedEntityId !== undefined && this._entry === undefined
+  );
 
   private _resizeController = new ResizeController<number | undefined>(this, {
     callback: (entries: { contentRect?: { width: number } }[]) => {

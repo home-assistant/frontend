@@ -33,6 +33,8 @@ export interface PromptDialogParams extends BaseDialogBoxParams {
   inputType?: string;
   defaultValue?: string;
   placeholder?: string;
+  /** Show a clear button in the input when it has a value. */
+  inputWithClear?: boolean;
   confirm?: (out?: string) => void;
   cancel?: () => void;
   inputMin?: number | string;

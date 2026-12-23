@@ -3,10 +3,12 @@ import {
   callService,
   ERR_CONNECTION_LOST,
   ERR_INVALID_AUTH,
+  entityStatesColl,
   subscribeConfig,
-  subscribeEntities,
   subscribeServices,
 } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
+import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
 import { promiseTimeout } from "../common/util/promise-timeout";
@@ -55,16 +57,37 @@ import {
 } from "../util/brands-url";
 import { getLocalLanguage } from "../util/common-translation";
 import { fetchWithAuth } from "../util/fetch-with-auth";
-import { getState } from "../util/ha-pref-storage";
+import { getState, storeState } from "../util/ha-pref-storage";
 import hassCallApi, { hassCallApiRaw } from "../util/hass-call-api";
 import { callWS, setDebugConnection } from "../util/websocket";
 import type { HassBaseEl } from "./hass-base-mixin";
+
+declare global {
+  interface HASSDomEvents {
+    "hass-debug-connection": { debugConnection: boolean };
+  }
+  interface HTMLElementEventMap {
+    "hass-debug-connection": HASSDomEvent<
+      HASSDomEvents["hass-debug-connection"]
+    >;
+  }
+}
 
 export const connectionMixin = <T extends Constructor<HassBaseEl>>(
   superClass: T
 ) =>
   class extends superClass {
     private __backendPingInterval?: ReturnType<typeof setInterval>;
+
+    protected firstUpdated(changedProps: PropertyValues<this>) {
+      super.firstUpdated(changedProps);
+      this.addEventListener("hass-debug-connection", (ev) => {
+        const debugConnection = ev.detail.debugConnection;
+        setDebugConnection(debugConnection);
+        this._updateHass({ debugConnection });
+        storeState(this.hass!);
+      });
+    }
 
     protected initializeHass(auth: Auth, conn: Connection) {
       const language = getLocalLanguage();
@@ -200,7 +223,6 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         },
         callApi: async (method, path, parameters, headers) =>
           hassCallApi(auth, method, path, parameters, headers),
-        // callApiRaw introduced in 2024.11
         callApiRaw: async (method, path, parameters, headers, signal) =>
           hassCallApiRaw(auth, method, path, parameters, headers, signal),
         fetchWithAuth: (
@@ -251,6 +273,15 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         ...this._pendingHass,
       };
 
+      // Built when read, so `hass` doesn't change on every state change.
+      // Consumers that need updates use statesContext.
+      const statesColl = entityStatesColl(conn, { batchUpdates: true });
+      Object.defineProperty(this.hass, "states", {
+        get: () => statesColl.state ?? null,
+        enumerable: true,
+        configurable: true,
+      });
+
       setDebugConnection(this.hass.debugConnection);
 
       this.hassConnected();
@@ -273,7 +304,6 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         }
       });
 
-      subscribeEntities(conn, (states) => this._updateHass({ states }));
       // A refetch returns new objects for every entry. Putting the unchanged
       // previous ones back into the store's list keeps one copy, shared with
       // `hass`.
@@ -406,26 +436,10 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
         );
         this._updateHass({ systemData: {} });
       });
-      clearInterval(this.__backendPingInterval);
 
       this._refreshBrandsAccessToken();
 
-      this.__backendPingInterval = setInterval(() => {
-        if (this.hass?.connected) {
-          // If the backend is busy, or the connection is latent,
-          // it can take more than 10 seconds for the ping to return.
-          // We give it a 15 second timeout to be safe.
-          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
-            if (!this.hass?.connected) {
-              return;
-            }
-
-            // eslint-disable-next-line no-console
-            console.log("Websocket died, forcing reconnect...");
-            this.hass?.connection.reconnect(true);
-          });
-        }
-      }, 30000);
+      this._startBackendPing();
     }
 
     protected hassReconnected() {
@@ -435,6 +449,8 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       broadcastConnectionStatus("connected");
 
       this._refreshBrandsAccessToken();
+
+      this._startBackendPing();
 
       // on reconnect always fetch config as we might miss an update while we were disconnected
       // @ts-ignore
@@ -454,6 +470,27 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
       broadcastConnectionStatus("disconnected");
       clearInterval(this.__backendPingInterval);
       clearBrandsTokenRefresh();
+    }
+
+    private _startBackendPing() {
+      clearInterval(this.__backendPingInterval);
+
+      this.__backendPingInterval = setInterval(() => {
+        if (this.hass?.connected) {
+          // If the backend is busy, or the connection is latent,
+          // it can take more than 10 seconds for the ping to return.
+          // We give it a 15 second timeout to be safe.
+          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
+            if (!this.hass?.connected) {
+              return;
+            }
+
+            // eslint-disable-next-line no-console
+            console.log("Websocket died, forcing reconnect...");
+            this.hass?.connection.reconnect(true);
+          });
+        }
+      }, 30000);
     }
 
     private async _refreshBrandsAccessToken() {

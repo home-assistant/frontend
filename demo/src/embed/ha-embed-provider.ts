@@ -1,5 +1,5 @@
 import { ContextProvider, provide } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators";
@@ -317,6 +317,6 @@ declare global {
     "ha-embed-provider": HaEmbedProvider;
   }
   interface HASSDomEvents {
-    "states-changed": { states: HassEntities };
+    "states-changed": { states: HassEntityStates };
   }
 }

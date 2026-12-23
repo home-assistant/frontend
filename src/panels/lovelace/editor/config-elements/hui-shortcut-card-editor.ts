@@ -1,19 +1,20 @@
 import { mdiGestureTap, mdiTextShort } from "@mdi/js";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { NavigationPathInfoController } from "../../../../data/navigation-path-controller";
 import { ServiceInfoController } from "../../../../data/service-info-controller";
-import type { HomeAssistant } from "../../../../types";
 import { getShortcutCardDefaults } from "../../cards/hui-shortcut-card-defaults";
 import type { ShortcutCardConfig } from "../../cards/types";
 import type { UiAction } from "../../components/hui-action-editor";
 import type { LovelaceCardEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { configElementStyle } from "./config-elements-style";
@@ -45,7 +46,7 @@ export class HuiShortcutCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: ShortcutCardConfig;
 
@@ -73,7 +74,7 @@ export class HuiShortcutCardEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, label: string, icon?: string) =>
+    (label: string, icon?: string) =>
       [
         {
           name: "tap_action",
@@ -133,10 +134,8 @@ export class HuiShortcutCardEditor
               selector: {
                 select: {
                   mode: "box",
+                  translation_key: "content_layout",
                   options: ["horizontal", "vertical"].map((value) => ({
-                    label: localize(
-                      `ui.panel.lovelace.editor.card.tile.content_layout_options.${value}`
-                    ),
                     value,
                     image: {
                       src: `/static/images/form/tile_content_layout_${value}.svg`,
@@ -182,17 +181,23 @@ export class HuiShortcutCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.shortcut")
+  );
+
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     const defaults = getShortcutCardDefaults(
-      this.hass.localize,
+      this._localize,
       this._config.tap_action,
       this._navInfo.info,
       this._serviceInfo.info
     );
+
+    const translations = this._translations(this._localize);
 
     const data = {
       ...this._config,
@@ -201,14 +206,11 @@ export class HuiShortcutCardEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
-        .schema=${this._schema(
-          this.hass.localize,
-          defaults.label,
-          defaults.icon
-        )}
-        .computeLabel=${this._computeLabelCallback}
+        .schema=${this._schema(defaults.label, defaults.icon)}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -216,7 +218,7 @@ export class HuiShortcutCardEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -231,25 +233,6 @@ export class HuiShortcutCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (schema: HaFormSchema) => {
-    switch (schema.name) {
-      case "label":
-      case "content_layout":
-      case "additional_interactions":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.shortcut.${schema.name}`
-        );
-      case "description":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.shortcut.card_description"
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   static styles = configElementStyle;
 }

@@ -1,31 +1,33 @@
-import type { PropertyValues, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
+import "../../components/ha-domain-icon";
 import "../../components/ha-icon-next";
 import "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
 import type { DataEntryFlowStepMenu } from "../../data/data_entry_flow";
-import type { HomeAssistant } from "../../types";
+import { apiContext, internationalizationContext } from "../../data/context";
+import type { HomeAssistantInternationalization } from "../../types";
 import type { FlowConfig } from "./show-dialog-data-entry-flow";
 import { configFlowContentStyles } from "./styles";
 import { stringCompare } from "../../common/string/compare";
 
+const DOMAIN_MENU_HANDLERS = ["group", "template"];
 @customElement("step-flow-menu")
 class StepFlowMenu extends LitElement {
   @property({ attribute: false }) public flowConfig!: FlowConfig;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public step!: DataEntryFlowStepMenu;
-
-  protected shouldUpdate(changedProps: PropertyValues<this>): boolean {
-    return (
-      changedProps.size > 1 ||
-      !changedProps.has("hass") ||
-      this.hass.localize !== changedProps.get("hass")?.localize
-    );
-  }
 
   protected render(): TemplateResult {
     let options: string[];
@@ -37,13 +39,13 @@ class StepFlowMenu extends LitElement {
       translations = {};
       for (const option of options) {
         translations[option] = this.flowConfig.renderMenuOption(
-          this.hass,
+          this._i18n.localize,
           this.step,
           option
         );
         optionDescriptions[option] =
           this.flowConfig.renderMenuOptionDescription(
-            this.hass,
+            this._i18n.localize,
             this.step,
             option
           );
@@ -55,7 +57,7 @@ class StepFlowMenu extends LitElement {
         options.map((key) => [
           key,
           this.flowConfig.renderMenuOptionDescription(
-            this.hass,
+            this._i18n.localize,
             this.step,
             key
           ),
@@ -68,21 +70,28 @@ class StepFlowMenu extends LitElement {
         stringCompare(
           translations[a]!,
           translations[b]!,
-          this.hass.locale.language
+          this._i18n.locale.language
         )
       );
     }
 
     const description = this.flowConfig.renderMenuDescription(
-      this.hass,
+      this._i18n.localize,
       this.step
     );
+
+    const showIcons =
+      this.step.step_id === "user" &&
+      DOMAIN_MENU_HANDLERS.includes(this.step.handler);
 
     return html`
       ${description ? html`<div class="content">${description}</div>` : nothing}
       <ha-list-base
         class="options"
-        aria-label=${this.flowConfig.renderMenuHeader(this.hass, this.step)}
+        aria-label=${this.flowConfig.renderMenuHeader(
+          this._i18n.localize,
+          this.step
+        )}
       >
         ${options.map((option) => {
           const optionDescription = optionDescriptions[option];
@@ -92,6 +101,14 @@ class StepFlowMenu extends LitElement {
               .step=${option}
               @click=${this._handleStep}
             >
+              ${
+                showIcons
+                  ? html`<ha-domain-icon
+                      slot="start"
+                      .domain=${option}
+                    ></ha-domain-icon>`
+                  : nothing
+              }
               ${
                 optionDescription
                   ? html`<span slot="supporting-text" class="description"
@@ -110,7 +127,8 @@ class StepFlowMenu extends LitElement {
   private _handleStep(ev) {
     fireEvent(this, "flow-update", {
       stepPromise: this.flowConfig.handleFlowStep(
-        this.hass,
+        this._api.callApi,
+        this._i18n.loadBackendTranslation,
         this.step.flow_id,
         {
           next_step_id: ev.currentTarget.step,
@@ -138,6 +156,7 @@ class StepFlowMenu extends LitElement {
       .description {
         white-space: normal;
       }
+      ha-domain-icon,
       ha-icon-next {
         color: var(--secondary-text-color);
       }

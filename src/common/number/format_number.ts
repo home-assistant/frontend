@@ -1,6 +1,6 @@
 import type {
-  HassEntity,
-  HassEntityAttributeBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
 } from "home-assistant-js-websocket";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
 import type { FrontendLocaleData } from "../../data/translation";
@@ -12,11 +12,11 @@ import { blankBeforeUnit } from "../translations/blank_before_unit";
  * Returns true if the entity is considered numeric based on the attributes it has
  * @param stateObj The entity state object
  */
-export const isNumericState = (stateObj: HassEntity): boolean =>
+export const isNumericState = (stateObj: HassEntityState): boolean =>
   isNumericFromAttributes(stateObj.attributes);
 
 export const isNumericFromAttributes = (
-  attributes: HassEntityAttributeBase
+  attributes: HassEntityStateAttributeBase
 ): boolean => !!attributes.unit_of_measurement || !!attributes.state_class;
 
 export const numberFormatToLocale = (
@@ -65,6 +65,19 @@ const getNumberFormatter = (
   }
   return formatter;
 };
+
+/**
+ * Formats a value to parts, without the minus sign Intl keeps when a negative
+ * value rounds to zero (-0.4 with no fraction digits gives "-0", not "0").
+ * `signDisplay: "negative"` would do the same, but throws in older browsers.
+ */
+const formatToParts = (
+  formatter: Intl.NumberFormat,
+  value: number
+): Intl.NumberFormatPart[] =>
+  formatter.formatToParts(
+    value <= 0 && formatter.format(-value) === formatter.format(0) ? 0 : value
+  );
 
 /**
  * Formats a number based on the user's preference with thousands separator(s) and decimal character for better legibility.
@@ -122,10 +135,10 @@ export const formatNumberToParts = (
     localeOptions?.number_format !== NumberFormat.none &&
     !Number.isNaN(Number(num))
   ) {
-    return getNumberFormatter(
-      locale,
-      getDefaultFormatOptions(num, options)
-    ).formatToParts(Number(num));
+    return formatToParts(
+      getNumberFormatter(locale, getDefaultFormatOptions(num, options)),
+      Number(num)
+    );
   }
 
   if (
@@ -134,13 +147,16 @@ export const formatNumberToParts = (
     localeOptions?.number_format === NumberFormat.none
   ) {
     // If NumberFormat is none, use en-US format without grouping.
-    return getNumberFormatter(
-      "en-US",
-      getDefaultFormatOptions(num, {
-        ...options,
-        useGrouping: false,
-      })
-    ).formatToParts(Number(num));
+    return formatToParts(
+      getNumberFormatter(
+        "en-US",
+        getDefaultFormatOptions(num, {
+          ...options,
+          useGrouping: false,
+        })
+      ),
+      Number(num)
+    );
   }
 
   return [{ type: "literal", value: num }];
@@ -152,7 +168,7 @@ export const formatNumberToParts = (
  * @returns An `Intl.NumberFormatOptions` object with `maximumFractionDigits` set to 0, or `undefined`
  */
 export const getNumberFormatOptions = (
-  entityState?: HassEntity,
+  entityState?: HassEntityState,
   entity?: EntityRegistryDisplayEntry
 ): Intl.NumberFormatOptions | undefined => {
   const precision = entity?.display_precision;

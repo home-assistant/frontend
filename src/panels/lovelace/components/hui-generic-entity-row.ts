@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import {
@@ -10,36 +10,37 @@ import {
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import memoizeOne from "memoize-one";
 import { DOMAINS_INPUT_ROW } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
-import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
+import {
+  consumeEntityState,
+  consumeLocalize,
+} from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { stopPropagation } from "../../../common/dom/stop_propagation";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import {
+  isEmptyEntityContent,
+  type EntityContent,
+} from "../../../common/entity/entity_content";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import "../../../components/entity/ha-entity-content";
 import "../../../components/entity/state-badge";
 import "../../../components/ha-relative-time";
 import "../../../components/ha-tooltip";
 import { configContext, formattersContext } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { HomeAssistantFormatters } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { actionHandler } from "../common/directives/action-handler-directive";
+import { secondaryInfoToContent } from "../common/entity-secondary-info-config";
 import { hasAction, hasAnyAction } from "../common/has-action";
 import { createEntityNotFoundWarning } from "./hui-warning";
-import "../../../state-display/state-display";
 
 @customElement("hui-generic-entity-row")
 export class HuiGenericEntityRow extends LitElement {
-  // Fallback for custom rows that pass `hass` instead of `stateObj`
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public config?: EntitiesCardEntityConfig;
 
@@ -60,9 +61,10 @@ export class HuiGenericEntityRow extends LitElement {
   private _localize?: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -70,9 +72,34 @@ export class HuiGenericEntityRow extends LitElement {
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: HomeAssistantFormatters;
 
+  // Custom rows may pass only `config`; built-in rows pass `stateObj`.
+  @state()
+  @consumeEntityState({ entityIdPath: ["_fallbackEntityId"] })
+  private _fallbackStateObj?: HassEntityState | null;
+
   @query(".row > slot") private _controlSlot?: HTMLSlotElement;
 
   private _pressedControl = false;
+
+  private _computeSecondary = memoizeOne(
+    (config: EntitiesCardEntityConfig): EntityContent | undefined => {
+      if (config.secondary !== undefined) {
+        return config.secondary;
+      }
+      return secondaryInfoToContent(config.secondary_info, config.name);
+    }
+  );
+
+  private get _hasSecondary(): boolean {
+    if (this.secondaryText) {
+      return true;
+    }
+    if (!this.config) {
+      return false;
+    }
+    const secondary = this._computeSecondary(this.config);
+    return secondary !== undefined && !isEmptyEntityContent(secondary);
+  }
 
   protected render() {
     if (
@@ -83,9 +110,7 @@ export class HuiGenericEntityRow extends LitElement {
     ) {
       return nothing;
     }
-    const stateObj =
-      this.stateObj ??
-      (this.config.entity ? this.hass?.states[this.config.entity] : undefined);
+    const stateObj = this.stateObj ?? this._fallbackStateObj;
 
     if (!stateObj) {
       return html`
@@ -101,7 +126,8 @@ export class HuiGenericEntityRow extends LitElement {
     // if the tap action is explicitly set to "none".
     const pointer = hasAnyAction(this.config);
 
-    const hasSecondary = this.secondaryText || this.config.secondary_info;
+    const hasSecondary = this._hasSecondary;
+    const secondary = this._computeSecondary(this.config);
     const name = this._formatters.formatEntityName(stateObj, this.config.name);
 
     return html`
@@ -140,14 +166,13 @@ export class HuiGenericEntityRow extends LitElement {
                         <div class="secondary">
                           ${
                             this.secondaryText ||
-                            html`<state-display
+                            html`<ha-entity-content
                               .stateObj=${stateObj}
-                              .content=${this.config.secondary_info}
+                              .content=${secondary}
                               .timeFormat=${this.config.time_format}
-                              .name=${name}
                               timestamp-tooltip
                             >
-                            </state-display>`
+                            </ha-entity-content>`
                           }
                         </div>
                       `
@@ -164,6 +189,7 @@ export class HuiGenericEntityRow extends LitElement {
                 </div>
               `
             : html`<slot
+                @touchstart=${stopPropagation}
                 @touchcancel=${stopPropagation}
                 @touchend=${stopPropagation}
                 @keydown=${stopPropagation}
@@ -175,12 +201,14 @@ export class HuiGenericEntityRow extends LitElement {
     `;
   }
 
+  // Read by @consumeEntityState
+  protected get _fallbackEntityId(): string | undefined {
+    return this.stateObj ? undefined : this.config?.entity;
+  }
+
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
-    this.toggleAttribute(
-      "no-secondary",
-      !this.secondaryText && !this.config?.secondary_info
-    );
+    this.toggleAttribute("no-secondary", !this._hasSecondary);
   }
 
   private _handlePointerDown(ev: PointerEvent) {

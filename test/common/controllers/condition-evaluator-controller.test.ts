@@ -1,9 +1,28 @@
-import type { ReactiveControllerHost } from "@lit/reactive-element/reactive-controller";
+import type { Context, ContextType } from "@lit/context";
+import { ContextProvider } from "@lit/context";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
+import { ReactiveElement } from "lit";
+import { customElement } from "lit/decorators";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConditionEvaluation } from "../../../src/common/controllers/condition-evaluator-controller";
-import { ConditionEvaluatorController } from "../../../src/common/controllers/condition-evaluator-controller";
+import {
+  ConditionEvaluator,
+  ConditionEvaluatorController,
+} from "../../../src/common/controllers/condition-evaluator-controller";
+import {
+  configContext,
+  connectionContext,
+  entityStatesHubContext,
+  internationalizationContext,
+  registriesContext,
+} from "../../../src/data/context";
 import type { VisibilityCondition } from "../../../src/panels/lovelace/common/validate-condition";
+import { EntityStatesHub } from "../../../src/state/entity-states-hub";
 import type { HomeAssistant } from "../../../src/types";
+import { createMockEntityStatesStore } from "../../state/mock-entity-states-store";
 
 const cond = (c: any): VisibilityCondition => c as VisibilityCondition;
 
@@ -24,13 +43,6 @@ interface CapturedSubscription {
 
 let subs: CapturedSubscription[];
 
-const createHost = (): ReactiveControllerHost => ({
-  addController: vi.fn(),
-  removeController: vi.fn(),
-  requestUpdate: vi.fn(),
-  updateComplete: Promise.resolve(true),
-});
-
 const createHass = (overrides: Partial<HomeAssistant> = {}): HomeAssistant =>
   ({
     connection: {
@@ -47,9 +59,17 @@ const createHass = (overrides: Partial<HomeAssistant> = {}): HomeAssistant =>
     ...overrides,
   }) as unknown as HomeAssistant;
 
+const observeWith = (
+  controller: ConditionEvaluator,
+  conditions: VisibilityCondition[] | undefined,
+  hass: HomeAssistant | undefined
+) => {
+  controller.setInputs(hass, hass?.connection, hass?.localize);
+  controller.observe(conditions);
+};
+
 interface Harness {
-  controller: ConditionEvaluatorController;
-  host: ReactiveControllerHost;
+  controller: ConditionEvaluator;
   results: { result: ConditionEvaluation; error?: string }[];
   last: () => { result: ConditionEvaluation; error?: string } | undefined;
 }
@@ -58,19 +78,18 @@ const setup = async (
   conditions: VisibilityCondition[],
   hass: HomeAssistant = createHass()
 ): Promise<Harness> => {
-  const host = createHost();
   const results: { result: ConditionEvaluation; error?: string }[] = [];
-  const controller = new ConditionEvaluatorController(host, {
+  const controller = new ConditionEvaluator({
     resubscribeDelay: 0,
     onResult: (result, error) => results.push({ result, error }),
   });
-  controller.hostConnected();
-  controller.observe(conditions, hass);
+  controller.connect();
+  observeWith(controller, conditions, hass);
   await tick();
-  return { controller, host, results, last: () => results[results.length - 1] };
+  return { controller, results, last: () => results[results.length - 1] };
 };
 
-describe("ConditionEvaluatorController", () => {
+describe("ConditionEvaluator", () => {
   beforeEach(() => {
     subs = [];
     global.matchMedia = vi.fn().mockImplementation((query) => ({
@@ -231,14 +250,14 @@ describe("ConditionEvaluatorController", () => {
 
   it("re-subscribes when the condition tree changes and tears the old one down", async () => {
     const hass = createHass();
-    const host = createHost();
-    const controller = new ConditionEvaluatorController(host, {
+    const controller = new ConditionEvaluator({
       resubscribeDelay: 0,
       onResult: () => undefined,
     });
-    controller.hostConnected();
+    controller.connect();
 
-    controller.observe(
+    observeWith(
+      controller,
       [cond({ condition: "state", entity: "light.a", state: "on" })],
       hass
     );
@@ -246,7 +265,8 @@ describe("ConditionEvaluatorController", () => {
     expect(subs).toHaveLength(1);
     const firstUnsub = subs[0].unsub;
 
-    controller.observe(
+    observeWith(
+      controller,
       [cond({ condition: "state", entity: "light.b", state: "off" })],
       hass
     );
@@ -265,15 +285,15 @@ describe("ConditionEvaluatorController", () => {
     vi.useFakeTimers();
     try {
       const hass = createHass();
-      const host = createHost();
       const results: ConditionEvaluation[] = [];
-      const controller = new ConditionEvaluatorController(host, {
+      const controller = new ConditionEvaluator({
         resubscribeDelay: 1000,
         onResult: (result) => results.push(result),
       });
-      controller.hostConnected();
+      controller.connect();
 
-      controller.observe(
+      observeWith(
+        controller,
         [cond({ condition: "state", entity: "light.a", state: "on" })],
         hass
       );
@@ -283,7 +303,8 @@ describe("ConditionEvaluatorController", () => {
       expect(controller.result).toBe("visible");
 
       // Drop the old subscription immediately; don't keep its result.
-      controller.observe(
+      observeWith(
+        controller,
         [cond({ condition: "state", entity: "light.a", state: "off" })],
         hass
       );
@@ -306,27 +327,34 @@ describe("ConditionEvaluatorController", () => {
 
   it("re-subscribes an all-client tree change immediately", async () => {
     const hass = createHass();
-    const host = createHost();
-    const controller = new ConditionEvaluatorController(host, {
+    const controller = new ConditionEvaluator({
       resubscribeDelay: 1000,
       onResult: () => undefined,
     });
-    controller.hostConnected();
-    controller.observe([cond({ condition: "user", users: ["user1"] })], hass);
+    controller.connect();
+    observeWith(
+      controller,
+      [cond({ condition: "user", users: ["user1"] })],
+      hass
+    );
     expect(controller.result).toBe("visible");
-    controller.observe([cond({ condition: "user", users: ["other"] })], hass);
+    observeWith(
+      controller,
+      [cond({ condition: "user", users: ["other"] })],
+      hass
+    );
     // no debounce for a tree with nothing to subscribe to
     expect(controller.result).toBe("hidden");
   });
 
   it("drops the subscription when observation is cleared, even under hass churn", async () => {
-    const host = createHost();
-    const controller = new ConditionEvaluatorController(host, {
+    const controller = new ConditionEvaluator({
       resubscribeDelay: 20,
       onResult: () => undefined,
     });
-    controller.hostConnected();
-    controller.observe(
+    controller.connect();
+    observeWith(
+      controller,
       [cond({ condition: "state", entity: "light.a", state: "on" })],
       createHass()
     );
@@ -336,9 +364,9 @@ describe("ConditionEvaluatorController", () => {
     expect(subs).toHaveLength(1);
 
     // Clearing used to keep rescheduling because `undefined` meant "nothing pending".
-    controller.observe(undefined, createHass());
-    controller.observe(undefined, createHass());
-    controller.observe(undefined, createHass());
+    observeWith(controller, undefined, createHass());
+    observeWith(controller, undefined, createHass());
+    observeWith(controller, undefined, createHass());
     await tick();
     expect(subs[0].unsub).toHaveBeenCalledTimes(1);
     expect(subs).toHaveLength(1);
@@ -346,8 +374,7 @@ describe("ConditionEvaluatorController", () => {
   });
 
   it("subscribes once hass arrives after the conditions were observed", async () => {
-    const host = createHost();
-    const controller = new ConditionEvaluatorController(host, {
+    const controller = new ConditionEvaluator({
       resubscribeDelay: 0,
       onResult: () => undefined,
     });
@@ -355,13 +382,13 @@ describe("ConditionEvaluatorController", () => {
       cond({ condition: "state", entity: "light.a", state: "on" }),
     ];
     // Host connected with its config set, hass not yet provided.
-    controller.hostConnected();
-    controller.observe(conditions, undefined);
+    controller.connect();
+    observeWith(controller, conditions, undefined);
     await tick();
     expect(subs).toHaveLength(0);
     expect(controller.result).toBe("unknown");
 
-    controller.observe(conditions, createHass());
+    observeWith(controller, conditions, createHass());
     await tick();
     expect(subs).toHaveLength(1);
     subs[0].push({ result: true });
@@ -383,7 +410,8 @@ describe("ConditionEvaluatorController", () => {
       hass
     );
     expect(subs).toHaveLength(1);
-    controller.observe(
+    observeWith(
+      controller,
       [
         cond({
           condition: "numeric_state",
@@ -408,7 +436,10 @@ describe("ConditionEvaluatorController", () => {
 
     // same conditions reference, new hass object on the same connection →
     // recompute only, no new subscription
-    controller.observe(conditions, { ...hass, states: {} } as HomeAssistant);
+    observeWith(controller, conditions, {
+      ...hass,
+      states: {},
+    } as HomeAssistant);
     await tick();
     expect(subs).toHaveLength(1);
   });
@@ -422,7 +453,7 @@ describe("ConditionEvaluatorController", () => {
     const firstUnsub = subs[0].unsub;
 
     // a replacement connection carries none of the old subscriptions
-    controller.observe(conditions, createHass());
+    observeWith(controller, conditions, createHass());
     await tick();
     expect(firstUnsub).toHaveBeenCalledTimes(1);
     expect(subs).toHaveLength(2);
@@ -433,7 +464,7 @@ describe("ConditionEvaluatorController", () => {
       cond({ condition: "state", entity: "light.a", state: "on" }),
     ]);
     const { unsub } = subs[0];
-    controller.hostDisconnected();
+    controller.disconnect();
     await tick();
     expect(unsub).toHaveBeenCalledTimes(1);
   });
@@ -443,7 +474,7 @@ describe("ConditionEvaluatorController", () => {
       cond({ condition: "state", entity: "light.a", state: "on" }),
     ]);
     const stale = subs[0];
-    controller.hostDisconnected();
+    controller.disconnect();
     await tick();
     stale.push({ result: true });
     // still unknown — the stale push from the torn-down subscription is ignored
@@ -460,7 +491,7 @@ describe("ConditionEvaluatorController", () => {
     expect(subs).toHaveLength(1);
     const firstUnsub = subs[0].unsub;
 
-    controller.observe(make(), { ...hass, states: {} } as HomeAssistant);
+    observeWith(controller, make(), { ...hass, states: {} } as HomeAssistant);
     await tick();
 
     expect(subs).toHaveLength(1);
@@ -474,7 +505,7 @@ describe("ConditionEvaluatorController", () => {
     subs[0].push({ result: true });
     expect(controller.result).toBe("visible");
 
-    controller.hostDisconnected();
+    controller.disconnect();
     await tick();
 
     expect(controller.result).toBe("unknown");
@@ -493,13 +524,250 @@ describe("ConditionEvaluatorController", () => {
     expect(results.length).toBe(countBefore + 1);
     expect(results[results.length - 1].result).toBe("visible");
   });
+});
 
-  it("requests a host update when the result changes", async () => {
-    const { host } = await setup([
+@customElement("test-condition-evaluator-host")
+class TestHost extends ReactiveElement {
+  public results: ConditionEvaluation[] = [];
+
+  public controller = new ConditionEvaluatorController(this, {
+    resubscribeDelay: 0,
+    onResult: (result) => this.results.push(result),
+  });
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "test-condition-evaluator-host": TestHost;
+  }
+}
+
+const makeEntity = (
+  entityId: string,
+  state: string,
+  attributes: Record<string, unknown> = {}
+): HassEntityState => ({ entity_id: entityId, state, attributes }) as any;
+
+describe("ConditionEvaluatorController", () => {
+  let container: HTMLElement | undefined;
+
+  beforeEach(() => {
+    subs = [];
+  });
+
+  afterEach(() => {
+    container?.remove();
+    container = undefined;
+  });
+
+  const mount = async (initialStates: HassEntityStates = {}) => {
+    const hass = createHass();
+    container = document.createElement("div");
+    const provide = <T>(context: Context<unknown, T>, value: T) =>
+      new ContextProvider(container!, { context, initialValue: value });
+    const store = createMockEntityStatesStore(initialStates);
+    const hub = new EntityStatesHub(store);
+    const unsubs: ReturnType<typeof vi.fn>[] = [];
+    const track = (unsub: () => void) => {
+      const spy = vi.fn(unsub);
+      unsubs.push(spy);
+      return spy;
+    };
+    const subscribe = vi.spyOn(hub, "subscribe");
+    const subscribeEntities = vi.spyOn(hub, "subscribeEntities");
+    const originalSubscribe = EntityStatesHub.prototype.subscribe;
+    const originalSubscribeEntities =
+      EntityStatesHub.prototype.subscribeEntities;
+    subscribe.mockImplementation((listener) =>
+      track(originalSubscribe.call(hub, listener))
+    );
+    subscribeEntities.mockImplementation((ids, cb) =>
+      track(originalSubscribeEntities.call(hub, ids, cb))
+    );
+    provide(entityStatesHubContext, hub);
+    const config = provide(configContext, {
+      config: hass.config,
+      user: hass.user,
+    } as ContextType<typeof configContext>);
+    provide(internationalizationContext, {
+      locale: hass.locale,
+      localize: (key: string) => key,
+    } as unknown as ContextType<typeof internationalizationContext>);
+    provide(registriesContext, {
+      entities: {},
+      devices: {},
+      areas: {},
+      floors: {},
+    });
+    const connection = provide(connectionContext, {
+      connection: hass.connection,
+    } as ContextType<typeof connectionContext>);
+
+    const host = document.createElement("test-condition-evaluator-host");
+    const requestUpdate = vi.spyOn(host, "requestUpdate");
+    container.appendChild(host);
+    document.body.appendChild(container);
+    await host.updateComplete;
+    const hubSubscriptions = () =>
+      subscribe.mock.calls.length + subscribeEntities.mock.calls.length;
+    return {
+      hass,
+      host,
+      store,
+      config,
+      connection,
+      requestUpdate,
+      subscribe,
+      subscribeEntities,
+      hubSubscriptions,
+      unsubs,
+    };
+  };
+
+  it("evaluates with inputs from context and follows their changes", async () => {
+    const { hass, host, config, connection, requestUpdate } = await mount();
+
+    host.controller.observe([
+      cond({ condition: "user", users: ["user1"] }),
       cond({ condition: "state", entity: "light.a", state: "on" }),
     ]);
-    (host.requestUpdate as ReturnType<typeof vi.fn>).mockClear();
+    await tick();
+    expect(subs).toHaveLength(1);
     subs[0].push({ result: true });
-    expect(host.requestUpdate).toHaveBeenCalled();
+    expect(host.controller.result).toBe("visible");
+    expect(requestUpdate).toHaveBeenCalled();
+
+    config.setValue({
+      config: hass.config,
+      user: { id: "other" },
+    } as ContextType<typeof configContext>);
+    expect(host.controller.result).toBe("hidden");
+
+    connection.setValue({
+      connection: createHass().connection,
+    } as ContextType<typeof connectionContext>);
+    await tick();
+    expect(subs[0].unsub).toHaveBeenCalledTimes(1);
+    expect(subs).toHaveLength(2);
+  });
+
+  it("evaluates client conditions before states and registries load", async () => {
+    const hass = createHass();
+    container = document.createElement("div");
+    const provide = <T>(context: Context<unknown, T>, value: T) =>
+      new ContextProvider(container!, { context, initialValue: value });
+    provide(configContext, {
+      config: hass.config,
+      user: hass.user,
+    } as ContextType<typeof configContext>);
+    provide(internationalizationContext, {
+      locale: hass.locale,
+    } as unknown as ContextType<typeof internationalizationContext>);
+    provide(registriesContext, {
+      entities: null,
+      devices: null,
+      areas: null,
+      floors: null,
+    } as unknown as ContextType<typeof registriesContext>);
+    provide(connectionContext, {
+      connection: hass.connection,
+    } as ContextType<typeof connectionContext>);
+
+    const host = document.createElement("test-condition-evaluator-host");
+    container.appendChild(host);
+    document.body.appendChild(container);
+    await host.updateComplete;
+
+    host.controller.observe([
+      cond({
+        condition: "or",
+        conditions: [
+          { condition: "user", users: ["user1"] },
+          { condition: "state", entity: "light.a", state: "on" },
+        ],
+      }),
+    ]);
+    await tick();
+    expect(host.controller.result).toBe("visible");
+  });
+
+  it("does not subscribe to states while nothing is observed", async () => {
+    const { store, hubSubscriptions } = await mount();
+    store.set(makeEntity("light.a", "on"));
+    expect(hubSubscriptions()).toBe(0);
+  });
+
+  it("does not subscribe to states for server or non-state client conditions", async () => {
+    const { host, hubSubscriptions } = await mount();
+    host.controller.observe([
+      cond({ condition: "state", entity: "light.a", state: "on" }),
+      cond({ condition: "user", users: ["user1"] }),
+      cond({ condition: "screen", media_query: "(min-width: 0px)" }),
+      cond({ condition: "time", after: "08:00" }),
+    ]);
+    await tick();
+    expect(hubSubscriptions()).toBe(0);
+  });
+
+  it("follows the states a lovelace state condition reads", async () => {
+    const { host, store, subscribeEntities, unsubs } = await mount({
+      "light.a": makeEntity("light.a", "on", { mode: "eco" }),
+    });
+    const conditions = [
+      cond({
+        condition: "state",
+        entity: "light.a",
+        attribute: "mode",
+        state: "eco",
+      }),
+    ];
+    host.controller.observe(conditions);
+    await tick();
+    expect(subs).toHaveLength(0);
+    expect(subscribeEntities).toHaveBeenCalledTimes(1);
+    expect([...subscribeEntities.mock.calls[0][0]]).toEqual(["light.a"]);
+    expect(host.controller.result).toBe("visible");
+
+    store.set(makeEntity("light.a", "on", { mode: "boost" }));
+    expect(host.controller.result).toBe("hidden");
+
+    // Observing the same tree again keeps the subscription.
+    host.controller.observe(conditions);
+    expect(subscribeEntities).toHaveBeenCalledTimes(1);
+
+    host.controller.observe(undefined);
+    expect(unsubs[0]).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the person and zones for a location condition", async () => {
+    const { host, store, subscribe } = await mount({
+      "person.me": makeEntity("person.me", "not_home", { user_id: "user1" }),
+    });
+    host.controller.observe([cond({ condition: "location", away: true })]);
+    await tick();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(host.controller.result).toBe("visible");
+
+    const results = host.results.length;
+    store.set(makeEntity("light.a", "on"));
+    expect(host.results).toHaveLength(results);
+
+    store.set(makeEntity("person.me", "home", { user_id: "user1" }));
+    expect(host.controller.result).toBe("hidden");
+  });
+
+  it("stops following states on disconnect", async () => {
+    const { host, store, unsubs } = await mount({
+      "person.me": makeEntity("person.me", "not_home", { user_id: "user1" }),
+    });
+    host.controller.observe([cond({ condition: "location", away: true })]);
+    await tick();
+    container!.remove();
+    expect(unsubs[0]).toHaveBeenCalledTimes(1);
+    store.set(makeEntity("person.me", "home", { user_id: "user1" }));
+    document.body.appendChild(container!);
+    await tick();
+    expect(unsubs).toHaveLength(2);
+    expect(host.controller.result).toBe("hidden");
   });
 });

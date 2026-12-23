@@ -247,14 +247,45 @@ describe("computeStateDisplay", () => {
     };
 
     it.each([
-      ["en", "November 18, 2017"],
-      ["de", "18. November 2017"],
+      ["en", "11/18/2017"],
+      ["de", "18.11.2017"],
     ])("Uses the language's date format: %s", (language, expected) => {
       localeData.language = language;
       assert.strictEqual(
         computeStateDisplay(localize, stateObj, localeData, demoConfig, {}),
         expected
       );
+    });
+
+    it.each([
+      [DateFormat.DMY, "18/11/2017"],
+      [DateFormat.MDY, "11/18/2017"],
+      [DateFormat.YMD, "2017/11/18"],
+    ])("Uses the selected date format %s", (dateFormat, expected) => {
+      localeData.date_format = dateFormat;
+      assert.strictEqual(
+        computeStateDisplay(localize, stateObj, localeData, demoConfig, {}),
+        expected
+      );
+    });
+
+    it("Uses the system date format independently of the language", () => {
+      const locale = { ...localeData, date_format: DateFormat.system };
+      const englishDisplay = computeStateDisplay(
+        localize,
+        stateObj,
+        { ...locale, language: "en" },
+        demoConfig,
+        {}
+      );
+      const germanDisplay = computeStateDisplay(
+        localize,
+        stateObj,
+        { ...locale, language: "de" },
+        demoConfig,
+        {}
+      );
+      assert.strictEqual(germanDisplay, englishDisplay);
     });
 
     it("Does not shift the calendar date to the server timezone", () => {
@@ -270,7 +301,7 @@ describe("computeStateDisplay", () => {
           },
           {}
         ),
-        "November 18, 2017"
+        "11/18/2017"
       );
     });
 
@@ -284,7 +315,7 @@ describe("computeStateDisplay", () => {
           {},
           "2021-07-04"
         ),
-        "July 4, 2021"
+        "7/4/2021"
       );
     });
 
@@ -312,7 +343,7 @@ describe("computeStateDisplay", () => {
           {},
           "2020-02-29"
         ),
-        "February 29, 2020"
+        "2/29/2020"
       );
     });
 
@@ -371,6 +402,7 @@ describe("computeStateDisplay", () => {
   });
 
   it.each(["date", "input_datetime"])("Localizes %s with date", (domain) => {
+    localeData.date_format = DateFormat.DMY;
     const stateObj: any = {
       entity_id: `${domain}.test`,
       state: "2017-11-18",
@@ -387,7 +419,7 @@ describe("computeStateDisplay", () => {
     };
     assert.strictEqual(
       computeStateDisplay(localize, stateObj, localeData, demoConfig, {}),
-      "November 18, 2017"
+      "18/11/2017"
     );
   });
 
@@ -490,7 +522,7 @@ describe("computeStateDisplay", () => {
         {},
         "2021-07-04"
       ),
-      "July 4, 2021"
+      "7/4/2021"
     );
   });
 

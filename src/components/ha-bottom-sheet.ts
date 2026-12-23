@@ -30,12 +30,18 @@ export const BOTTOM_SHEET_ANIMATION_DURATION_MS = 300;
  * @cssprop --ha-bottom-sheet-surface-backdrop-filter - Bottom sheet surface backdrop filter.
  * @cssprop --ha-bottom-sheet-scrim-backdrop-filter - Bottom sheet scrim backdrop filter.
  * @cssprop --ha-bottom-sheet-scrim-color - Bottom sheet scrim color.
+ * @cssprop --ha-bottom-sheet-padding - Padding of the bottom sheet surface.
+ * @cssprop --ha-bottom-sheet-content-padding - Padding of the bottom sheet content. Defaults to `0`; with `flexcontent`, falls back to `--ha-bottom-sheet-padding`, then to safe-area padding.
+ * @cssprop --ha-bottom-sheet-handle-color - Color of the drag handle. Defaults to `var(--divider-color)`.
  *
  * @cssprop --ha-dialog-surface-background - Bottom sheet background color fallback.
  * @cssprop --ha-dialog-surface-backdrop-filter - Bottom sheet surface backdrop filter fallback.
  * @cssprop --ha-dialog-scrim-backdrop-filter - Bottom sheet scrim backdrop filter fallback.
  * @cssprop --dialog-backdrop-filter - Bottom sheet scrim backdrop filter legacy fallback.
  * @cssprop --mdc-dialog-scrim-color - Bottom sheet scrim color legacy fallback.
+ * @cssprop --ha-dialog-border-radius - Top border radius fallback.
+ * @cssprop --dialog-transform - Transform of the bottom sheet.
+ * @cssprop --dialog-transition - Transition of the bottom sheet.
  */
 @customElement("ha-bottom-sheet")
 export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
@@ -409,12 +415,16 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
         }
         wa-drawer::part(dialog) {
           max-height: min(
-            var(--ha-bottom-sheet-max-height, 90vh),
-            calc(100vh - max(var(--safe-area-inset-top), 48px))
-          );
-          max-height: min(
-            var(--ha-bottom-sheet-max-height, 90dvh),
-            calc(100dvh - max(var(--safe-area-inset-top), 48px))
+            var(
+              --ha-bottom-sheet-max-height,
+              calc(0.9 * var(--ha-dynamic-viewport-height))
+            ),
+            calc(
+              var(--ha-dynamic-viewport-height) - max(
+                  var(--safe-area-inset-top),
+                  48px
+                )
+            )
           );
           align-items: center;
           transform: var(--dialog-transform);

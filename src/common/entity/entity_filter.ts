@@ -1,9 +1,10 @@
-import type { HassEntity } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
 import type { HomeAssistant } from "../../types";
 import { ensureArray } from "../array/ensure-array";
 import { computeDomain } from "./compute_domain";
 import { getEntityContext } from "./context/get_entity_context";
+import type { EntityStatesLookup } from "./entity_state_lookup";
+import { entityStateIds, getEntityState } from "./entity_state_lookup";
 import { getEntityIds } from "./get_entity_ids";
 
 type EntityCategory = "none" | "config" | "diagnostic";
@@ -24,8 +25,8 @@ export type EntityFilterFunc = (entityId: string) => boolean;
 
 export type EntityFilterSources = Pick<
   HomeAssistant,
-  "states" | "entities" | "devices" | "areas" | "floors"
->;
+  "entities" | "devices" | "areas" | "floors"
+> & { states: EntityStatesLookup };
 
 const normalizeFilterArray = <T>(
   value: T | null | T[] | (T | null)[] | undefined
@@ -40,7 +41,7 @@ const normalizeFilterArray = <T>(
 };
 
 export const generateEntityFilter = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   entities: HomeAssistant["entities"],
   devices: HomeAssistant["devices"],
   areas: HomeAssistant["areas"],
@@ -68,7 +69,7 @@ export const generateEntityFilter = (
     : undefined;
 
   return (entityId: string) => {
-    const stateObj = states[entityId] as HassEntity | undefined;
+    const stateObj = getEntityState(states, entityId);
     if (!stateObj) {
       return false;
     }
@@ -165,9 +166,21 @@ export const findEntities = (
   return results;
 };
 
+export const excludeEntities = (
+  entityIds: string[],
+  excludedEntityIds?: string[]
+): string[] => {
+  if (!excludedEntityIds?.length) {
+    return entityIds;
+  }
+  const excluded = new Set(excludedEntityIds);
+  return entityIds.filter((entityId) => !excluded.has(entityId));
+};
+
 export const findFilteredEntities = (
   sources: EntityFilterSources,
-  filters: EntityFilter[]
+  filters: EntityFilter[],
+  excludedEntityIds?: string[]
 ): string[] => {
   const filterFuncs = filters.map((filter) =>
     generateEntityFilter(
@@ -179,7 +192,10 @@ export const findFilteredEntities = (
       filter
     )
   );
-  return findEntities(Object.keys(sources.states), filterFuncs);
+  return excludeEntities(
+    findEntities([...entityStateIds(sources.states)], filterFuncs),
+    excludedEntityIds
+  );
 };
 
 export type EntityFinder = (

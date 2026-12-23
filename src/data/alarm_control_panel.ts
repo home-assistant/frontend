@@ -7,8 +7,8 @@ import {
   mdiShieldOff,
 } from "@mdi/js";
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -28,13 +28,13 @@ export enum AlarmControlPanelEntityFeature {
   ARM_VACATION = 32,
 }
 
-interface AlarmControlPanelEntityAttributes extends HassEntityAttributeBase {
+interface AlarmControlPanelEntityAttributes extends HassEntityStateAttributeBase {
   code_format?: "text" | "number";
   changed_by?: string | null;
   code_arm_required?: boolean;
 }
 
-export interface AlarmControlPanelEntity extends HassEntityBase {
+export interface AlarmControlPanelEntity extends HassEntityStateBase {
   attributes: AlarmControlPanelEntityAttributes;
 }
 

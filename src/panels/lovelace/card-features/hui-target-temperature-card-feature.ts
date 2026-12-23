@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,7 +7,6 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../common/decorators/consume";
 import { UNIT_F } from "../../../common/const";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
@@ -36,9 +35,7 @@ import { WaterHeaterEntityFeature } from "../../../data/water_heater";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
-  HomeAssistantInternationalization,
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
@@ -50,7 +47,7 @@ import type {
 type Target = "value" | "low" | "high";
 
 const supportsTargetTemperatureCardFeatureFromState = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
@@ -85,7 +82,7 @@ class HuiTargetTemperatureCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: WaterHeaterEntity | ClimateEntity;
+  private _stateObj?: WaterHeaterEntity | ClimateEntity | null;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
@@ -96,16 +93,18 @@ class HuiTargetTemperatureCardFeature
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -140,7 +139,8 @@ class HuiTargetTemperatureCardFeature
     if (!changedProp.has("_stateObj")) {
       return;
     }
-    const oldStateObj = changedProp.get("_stateObj") as HassEntity | undefined;
+    const oldStateObj = changedProp.get("_stateObj") as
+      HassEntityState | null | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._debouncedCallService.cancel();
       this._pendingSync.reset();

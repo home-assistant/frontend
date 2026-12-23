@@ -21,6 +21,7 @@ import type {
 } from "../../../../types";
 import type { LovelaceCard } from "../../types";
 import type { EnergyGridNeutralityGaugeCardConfig } from "../types";
+import { renderEnergyGaugeLoading } from "./common/gauge-loading";
 
 const LEVELS: LevelDefinition[] = [
   { level: -1, stroke: "var(--energy-grid-return-color)" },
@@ -79,7 +80,16 @@ class HuiEnergyGridGaugeCard extends LitElement implements LovelaceCard {
     }
 
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`<ha-card>
+        ${renderEnergyGaugeLoading(
+          this._i18n.locale,
+          // Which caption shows depends on the data, so the usual one holds
+          // its place
+          this._i18n.localize(
+            "ui.panel.lovelace.cards.energy.grid_neutrality_gauge.net_consumed_grid"
+          )
+        )}
+      </ha-card>`;
     }
     const { summedData, compareSummedData: _ } = getSummedData(this._data);
 
@@ -195,7 +205,7 @@ class HuiEnergyGridGaugeCard extends LitElement implements LovelaceCard {
       color: var(--secondary-text-color);
     }
 
-    ha-tooltip::part(base__popup) {
+    ha-tooltip::part(tooltip__popup) {
       margin-top: 4px;
     }
   `;

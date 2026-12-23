@@ -1,7 +1,9 @@
 import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { formatNumericDuration } from "../../common/datetime/format_duration";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-alert";
 import "../../components/ha-button";
@@ -9,6 +11,7 @@ import "../../components/ha-dialog-footer";
 import "../../components/ha-dialog";
 import "../../components/ha-svg-icon";
 import "../../components/ha-icon-arrow-next";
+import { apiContext, internationalizationContext } from "../../data/context";
 import type { HttpConfig } from "../../data/http";
 import {
   HTTP_CONFIG_FIELDS,
@@ -16,7 +19,10 @@ import {
   saveHttpConfig,
 } from "../../data/http";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../types";
 import type { HassDialog } from "../make-dialog-manager";
 import type { HttpPendingConfigDialogParams } from "./show-dialog-http-pending-config";
 
@@ -25,7 +31,12 @@ export class DialogHttpPendingConfig
   extends LitElement
   implements HassDialog<HttpPendingConfigDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _params?: HttpPendingConfigDialogParams;
 
@@ -55,10 +66,16 @@ export class DialogHttpPendingConfig
     this._reverted = false;
     this._resolved = false;
     this._startCountdown();
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
     // The field labels live in the config panel fragment, which is not loaded
     // yet when this dialog pops up on startup. Load it so the changed-field
-    // names resolve; the dialog re-renders once hass updates.
-    this.hass.loadFragmentTranslation("config");
+    // names resolve; the dialog re-renders once the translations update.
+    if (changedProps.has("_params") && this._params) {
+      this._i18n.loadFragmentTranslation("config");
+    }
   }
 
   public closeDialog(): boolean {
@@ -129,19 +146,19 @@ export class DialogHttpPendingConfig
 
   private _formatValue(key: keyof HttpConfig, value: unknown): string {
     if (value === undefined || value === null || value === "") {
-      return this.hass.localize("ui.dialogs.http_pending_config.not_set");
+      return this._i18n.localize("ui.dialogs.http_pending_config.not_set");
     }
     if (typeof value === "boolean") {
-      return this.hass.localize(value ? "ui.common.yes" : "ui.common.no");
+      return this._i18n.localize(value ? "ui.common.yes" : "ui.common.no");
     }
     if (Array.isArray(value)) {
       return value.length
         ? value.join(", ")
-        : this.hass.localize("ui.dialogs.http_pending_config.not_set");
+        : this._i18n.localize("ui.dialogs.http_pending_config.not_set");
     }
     if (key === "ssl_profile") {
       return (
-        this.hass.localize(
+        this._i18n.localize(
           `ui.panel.config.network.http.ssl_profile_${value}` as any
         ) || String(value)
       );
@@ -160,7 +177,7 @@ export class DialogHttpPendingConfig
     return html`
       <ha-dialog
         .open=${this._open}
-        .headerTitle=${this.hass.localize(
+        .headerTitle=${this._i18n.localize(
           "ui.dialogs.http_pending_config.title"
         )}
         prevent-scrim-close
@@ -173,14 +190,14 @@ export class DialogHttpPendingConfig
             this._reverted
               ? html`
                   <ha-alert alert-type="info">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.dialogs.http_pending_config.reverted"
                     )}
                   </ha-alert>
                 `
               : html`
                   <p>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.dialogs.http_pending_config.description"
                     )}
                   </p>
@@ -188,11 +205,11 @@ export class DialogHttpPendingConfig
                     this._secondsRemaining !== undefined
                       ? html`
                           <p class="countdown">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.dialogs.http_pending_config.auto_revert",
                               {
                                 time:
-                                  formatNumericDuration(this.hass.locale, {
+                                  formatNumericDuration(this._i18n.locale, {
                                     minutes: Math.floor(
                                       this._secondsRemaining / 60
                                     ),
@@ -210,7 +227,7 @@ export class DialogHttpPendingConfig
             changes.length
               ? html`
                   <p class="changes-label">
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.dialogs.http_pending_config.changes_label"
                     )}
                   </p>
@@ -219,7 +236,7 @@ export class DialogHttpPendingConfig
                       (key) => html`
                         <li>
                           <span class="field">
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               `ui.panel.config.network.http.fields.${key}` as any
                             )}
                           </span>
@@ -250,7 +267,7 @@ export class DialogHttpPendingConfig
             this._reverted
               ? html`
                   <ha-button slot="primaryAction" @click=${this._close}>
-                    ${this.hass.localize("ui.dialogs.http_pending_config.close")}
+                    ${this._i18n.localize("ui.dialogs.http_pending_config.close")}
                   </ha-button>
                 `
               : html`
@@ -261,7 +278,7 @@ export class DialogHttpPendingConfig
                     .disabled=${this._busy === "confirm"}
                     @click=${this._revert}
                   >
-                    ${this.hass.localize("ui.dialogs.http_pending_config.revert")}
+                    ${this._i18n.localize("ui.dialogs.http_pending_config.revert")}
                   </ha-button>
                   <ha-button
                     slot="primaryAction"
@@ -269,7 +286,7 @@ export class DialogHttpPendingConfig
                     .disabled=${this._busy === "revert"}
                     @click=${this._confirm}
                   >
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.dialogs.http_pending_config.confirm"
                     )}
                   </ha-button>
@@ -287,7 +304,7 @@ export class DialogHttpPendingConfig
     this._busy = "confirm";
     this._error = undefined;
     try {
-      await promoteHttpConfig(this.hass);
+      await promoteHttpConfig(this._api.callWS);
       this._notifyResolved();
       this._open = false;
     } catch (err: any) {
@@ -299,7 +316,7 @@ export class DialogHttpPendingConfig
         this._open = false;
         return;
       }
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.dialogs.http_pending_config.confirm_error",
         { error: err.message ?? "" }
       );
@@ -319,7 +336,7 @@ export class DialogHttpPendingConfig
     this._busy = "revert";
     this._error = undefined;
     try {
-      await saveHttpConfig(this.hass, null);
+      await saveHttpConfig(this._api.callWS, null);
       this._notifyResolved();
       this._open = false;
     } catch (err: any) {
@@ -330,7 +347,7 @@ export class DialogHttpPendingConfig
         this._open = false;
         return;
       }
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.dialogs.http_pending_config.revert_error",
         { error: err.message ?? "" }
       );

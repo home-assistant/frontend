@@ -1,5 +1,5 @@
 import { endOfToday, isToday, startOfToday } from "date-fns";
-import type { HassConfig, HassEntities } from "home-assistant-js-websocket";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -10,7 +10,6 @@ import type { TopLevelFormatterParams } from "echarts/types/dist/shared";
 import { getEnergyColor } from "./common/color";
 import { sumEnergyStatistics } from "./common/sum-statistics";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { formatNumber } from "../../../../common/number/format_number";
 import "../../../../components/chart/ha-chart-base";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
@@ -18,11 +17,12 @@ import "../../../../components/ha-card";
 import "./common/hui-energy-graph-chip";
 import {
   configContext,
+  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
-  statesContext,
   uiContext,
 } from "../../../../data/context";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
 import type {
   EnergyData,
   EnergySumData,
@@ -30,16 +30,18 @@ import type {
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  calculateFixedCostTotal,
-  calculateGridNetCost,
+  calculateResourceCost,
   computeConsumptionData,
   energySourcesByType,
-  fixedCostsByType,
   getBatteryEnergyStatIds,
   getBatteryFlowStatIds,
   getBatteryName,
   getSuggestedPeriod,
   getSummedData,
+  getSourceKind,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -48,7 +50,6 @@ import { getStatisticLabel } from "../../../../data/recorder";
 import type { FrontendLocaleData } from "../../../../data/translation";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantUI,
@@ -143,14 +144,16 @@ export class HuiEnergyUsageGraphCard
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  // Read on demand for labels, so state changes don't rerender the card
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _hub!: EntityStatesHub;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters!: HomeAssistantFormatters;
@@ -255,8 +258,10 @@ export class HuiEnergyUsageGraphCard
             )}
             chart-type="bar"
             .expandLegend=${this._config.expand_legend}
+            ?loading=${!this._data}
           ></ha-chart-base>
           ${
+            this._data &&
             !this._chartData.some((dataset) => dataset.data!.length)
               ? html`<div class="no-data">
                   ${
@@ -358,8 +363,8 @@ export class HuiEnergyUsageGraphCard
       (["grid", "battery"] as const).filter(
         (type) =>
           combine &&
-          energyData.prefs.energy_sources.filter(
-            (source) => source.type === type
+          energyData.prefs.sources.filter(
+            (source) => getSourceKind(source) === type
           ).length > 1
       )
     );
@@ -397,8 +402,8 @@ export class HuiEnergyUsageGraphCard
       combined: { to_battery: [], from_battery: [] },
     };
 
-    for (const source of energyData.prefs.energy_sources) {
-      if (source.type === "solar") {
+    for (const source of energyData.prefs.sources) {
+      if (isSolarSource(source)) {
         if (statIds.solar) {
           statIds.solar.push(source.stat_energy_from);
         } else {
@@ -407,7 +412,7 @@ export class HuiEnergyUsageGraphCard
         continue;
       }
 
-      if (source.type === "battery") {
+      if (isBatterySource(source)) {
         const { charge, discharge } = getBatteryEnergyStatIds(source);
         const chargeKey = charge[0];
         const dischargeKey = discharge[0];
@@ -428,7 +433,7 @@ export class HuiEnergyUsageGraphCard
             flows.battery_to_home ? [flows.battery_to_home] : [];
         }
         const name = getBatteryName(
-          this._states,
+          this._hub.states,
           this._formatters.formatEntityName,
           source,
           energyData.statsMetadata
@@ -446,7 +451,7 @@ export class HuiEnergyUsageGraphCard
         continue;
       }
 
-      if (source.type !== "grid") {
+      if (!isGridSource(source)) {
         continue;
       }
 
@@ -632,24 +637,12 @@ export class HuiEnergyUsageGraphCard
     this._chartData = datasets;
     this._legendData = this._getLegendData(datasets);
     this._total = this._processTotal(consumption);
-    const gridSources = energySourcesByType(energyData.prefs).grid ?? [];
-    const gridCost = calculateGridNetCost(
-      gridSources,
+    this._totalCost = calculateResourceCost(
+      "electricity",
+      energyData.prefs,
       energyData.info,
       energyData.stats
     );
-    // Like the sources table, fixed costs only count next to a grid source
-    const fixedCost = gridSources.length
-      ? calculateFixedCostTotal(
-          fixedCostsByType(energyData.prefs).grid ?? [],
-          energyData.info,
-          energyData.stats
-        )
-      : undefined;
-    this._totalCost =
-      gridCost === undefined && fixedCost === undefined
-        ? undefined
-        : (gridCost ?? 0) + (fixedCost ?? 0);
   }
 
   private _getLegendData(
@@ -910,7 +903,7 @@ export class HuiEnergyUsageGraphCard
               ? typeLabels[type]
               : statLabels[type]?.[statId] ||
                 getStatisticLabel(
-                  this._states,
+                  this._hub.states,
                   this._formatters.formatEntityName,
                   statId,
                   statisticsMetaData[statId]

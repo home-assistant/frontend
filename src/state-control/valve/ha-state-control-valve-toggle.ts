@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -27,7 +27,7 @@ export class HaStateControlValveToggle extends LitElement {
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   private _valueChanged(ev) {
     const checked = ev.target.checked as boolean;

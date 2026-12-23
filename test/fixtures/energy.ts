@@ -2,7 +2,7 @@
  * Deterministic fixtures for energy dashboard data processing
  * (getSummedData / computeConsumptionData in src/data/energy.ts).
  *
- * Only the fields those functions read (`prefs.energy_sources`, `stats`,
+ * Only the fields those functions read (`prefs.sources`, `stats`,
  * `statsCompare`) are populated with meaningful data.
  */
 import type {
@@ -10,7 +10,12 @@ import type {
   EnergyPreferences,
   EnergySource,
 } from "../../src/data/energy";
-import { getBatteryEnergyStatIds } from "../../src/data/energy";
+import {
+  getBatteryEnergyStatIds,
+  isBatterySource,
+  isGridSource,
+  isHomeSource,
+} from "../../src/data/energy";
 import { FIXED_EPOCH_MS } from "./history-states";
 import { generateStatistics } from "./statistics";
 
@@ -22,6 +27,7 @@ export interface EnergyPreferencesOptions {
   batteryDirections?: boolean;
   gas?: boolean;
   water?: boolean;
+  heat?: boolean;
 }
 
 export const generateEnergyPreferences = (
@@ -36,7 +42,8 @@ export const generateEnergyPreferences = (
   const sources: EnergySource[] = [];
   if (options.grid) {
     sources.push({
-      type: "grid",
+      resource: "electricity",
+      type: "meter",
       stat_energy_from: "sensor.grid_consumption",
       stat_energy_to: "sensor.grid_return",
       stat_cost: null,
@@ -49,21 +56,24 @@ export const generateEnergyPreferences = (
   }
   if (options.solar) {
     sources.push({
-      type: "solar",
+      resource: "electricity",
+      type: "production",
       stat_energy_from: "sensor.solar_production",
       config_entry_solar_forecast: null,
     });
   }
   if (options.battery) {
     sources.push({
-      type: "battery",
+      resource: "electricity",
+      type: "storage",
       stat_energy_from: "sensor.battery_discharge",
       stat_energy_to: "sensor.battery_charge",
     });
   }
   if (options.batteryDirections) {
     sources.push({
-      type: "battery",
+      resource: "electricity",
+      type: "storage",
       stat_energy_from_grid: "sensor.powerwall_from_grid",
       stat_energy_from_solar: "sensor.powerwall_from_solar",
       stat_energy_to_home: "sensor.powerwall_to_home",
@@ -72,7 +82,8 @@ export const generateEnergyPreferences = (
   }
   if (options.gas) {
     sources.push({
-      type: "gas",
+      resource: "gas",
+      type: "meter",
       stat_energy_from: "sensor.gas_consumption",
       stat_cost: null,
       entity_energy_price: null,
@@ -81,18 +92,24 @@ export const generateEnergyPreferences = (
   }
   if (options.water) {
     sources.push({
-      type: "water",
+      resource: "water",
+      type: "meter",
       stat_energy_from: "sensor.water_consumption",
       stat_cost: null,
       entity_energy_price: null,
       number_energy_price: null,
     });
   }
+  if (options.heat) {
+    sources.push({
+      resource: "heat",
+      type: "meter",
+      stat_energy_from: "sensor.heat_consumption",
+    });
+  }
   return {
-    energy_sources: sources,
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
+    sources: sources,
+    devices: [],
     fixed_costs: [],
   };
 };
@@ -108,14 +125,14 @@ export interface EnergyDataOptions {
 
 const statisticIdsForPrefs = (prefs: EnergyPreferences): string[] => {
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
-    if (source.type === "grid") {
+  for (const source of prefs.sources) {
+    if (isGridSource(source)) {
       if (source.stat_energy_from) ids.push(source.stat_energy_from);
       if (source.stat_energy_to) ids.push(source.stat_energy_to);
-    } else if (source.type === "battery") {
+    } else if (isBatterySource(source)) {
       const { charge, discharge } = getBatteryEnergyStatIds(source);
       ids.push(...discharge, ...charge);
-    } else if (source.type === "home") {
+    } else if (isHomeSource(source)) {
       ids.push(source.stat_energy_to);
     } else {
       ids.push(source.stat_energy_from);
@@ -168,7 +185,6 @@ export const generateEnergyData = (
     stats,
     statsMetadata: {},
     statsCompare,
-    waterUnit: "L",
-    gasUnit: "m³",
+    units: { electricity: "kWh", gas: "m³", water: "L", heat: "kWh" },
   } as EnergyData;
 };

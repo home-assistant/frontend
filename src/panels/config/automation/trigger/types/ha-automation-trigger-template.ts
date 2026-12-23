@@ -1,7 +1,8 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { TemplateTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import "../../../../../components/ha-form/ha-form";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -30,7 +31,7 @@ export class HaTemplateTrigger extends LitElement {
     inlineFields: ["value_template", "for"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: TemplateTrigger;
 
@@ -61,10 +62,9 @@ export class HaTemplateTrigger extends LitElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
-        .localizeValue=${this.hass.localize}
+        .localizeValue=${this._localize}
         @value-changed=${this._valueChanged}
         .computeLabel=${this._computeLabelCallback}
         .disabled=${this.disabled}
@@ -92,7 +92,7 @@ export class HaTemplateTrigger extends LitElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<typeof SCHEMA>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.triggers.type.template.${schema.name}`
     );
 }

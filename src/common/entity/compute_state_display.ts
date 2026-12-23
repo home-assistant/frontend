@@ -1,11 +1,11 @@
 import { parseISO } from "date-fns";
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import type { EntityRegistryDisplayEntry } from "../../data/entity/entity_registry";
 import type { FrontendLocaleData } from "../../data/translation";
 import { TimeZone } from "../../data/translation";
 import type { HomeAssistant, ValuePart } from "../../types";
-import { formatDate } from "../datetime/format_date";
+import { formatDateNumeric } from "../datetime/format_date";
 import { formatDateTime } from "../datetime/format_date_time";
 import { DURATION_UNITS, formatDuration } from "../datetime/format_duration";
 import { formatTime } from "../datetime/format_time";
@@ -44,7 +44,7 @@ const NUMERICAL_DOMAINS = ["counter", "input_number", "number"];
 
 export const computeStateDisplay = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   locale: FrontendLocaleData,
   config: HassConfig,
   entities: HomeAssistant["entities"],
@@ -146,7 +146,7 @@ const computeStateToPartsFromEntityAttributes = (
           minimumFractionDigits: 2,
           // Override monetary options with number format
           ...getNumberFormatOptions(
-            { state, attributes } as HassEntity,
+            { state, attributes } as HassEntityState,
             entity
           ),
         });
@@ -177,7 +177,7 @@ const computeStateToPartsFromEntityAttributes = (
     const value = formatNumber(
       state,
       locale,
-      getNumberFormatOptions({ state, attributes } as HassEntity, entity)
+      getNumberFormatOptions({ state, attributes } as HassEntityState, entity)
     );
 
     const unit =
@@ -226,7 +226,7 @@ const computeStateToPartsFromEntityAttributes = (
           return [
             {
               type: "value",
-              value: formatDate(
+              value: formatDateNumeric(
                 parseISO(`${state}T00:00:00Z`),
                 { ...locale, time_zone: TimeZone.server },
                 { ...config, time_zone: "UTC" }
@@ -298,7 +298,7 @@ const computeStateToPartsFromEntityAttributes = (
 
 export const computeStateToParts = (
   localize: LocalizeFunc,
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   locale: FrontendLocaleData,
   config: HassConfig,
   entities: HomeAssistant["entities"],

@@ -158,7 +158,7 @@ export const domainToName = (
 ) => localize(`component.${domain}.title`) || manifest?.name || domain;
 
 export const fetchIntegrationManifests = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   integrations?: string[]
 ) => {
   const params: any = {
@@ -167,9 +167,9 @@ export const fetchIntegrationManifests = (
   if (integrations) {
     params.integrations = integrations;
   }
-  return hass
-    .callWS<IntegrationManifest[]>(params)
-    .then((manifests) => manifests.map(sanitizeManifest));
+  return callWS<IntegrationManifest[]>(params).then((manifests) =>
+    manifests.map(sanitizeManifest)
+  );
 };
 
 export const fetchIntegrationManifestsCollection = async (
@@ -207,12 +207,12 @@ export const fetchIntegrationLogInfo = (conn) =>
   });
 
 export const setIntegrationLogLevel = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   integration: string,
   level: string,
   persistence: IntegrationLogPersistance
 ) =>
-  hass.callWS({
+  callWS({
     type: "logger/integration_log_level",
     integration,
     level,
@@ -244,8 +244,11 @@ export const subscribeLogInfo = (
     onChange
   );
 
-export const waitForIntegrationSetup = (hass: HomeAssistant, domain: string) =>
-  hass.callWS<{ integration_loaded: boolean }>({
+export const waitForIntegrationSetup = (
+  callWS: HomeAssistant["callWS"],
+  domain: string
+) =>
+  callWS<{ integration_loaded: boolean }>({
     type: "integration/wait",
     domain,
   });

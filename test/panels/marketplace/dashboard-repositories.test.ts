@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
 import type { DataTableRowData } from "../../../src/components/data-table/ha-data-table";
 import type { RepositoryBase } from "../../../src/data/marketplace/repository";
@@ -450,7 +453,7 @@ describe("skippedUpdateRepositories", () => {
     entityId: string,
     latest: string,
     skipped: string | null
-  ): HassEntity =>
+  ): HassEntityState =>
     mockStateObj({
       entity_id: entityId,
       state: "off",
@@ -458,7 +461,7 @@ describe("skippedUpdateRepositories", () => {
     });
 
   it("finds the repositories of Marketplace update entities whose latest version is skipped", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       "update.mushroom": update("update.mushroom", "v5.0.0", "v5.0.0"),
       // A newer release than the one skipped is an update again
       "update.older": update("update.older", "v2.0.0", "v1.0.0"),

@@ -1,5 +1,3 @@
-import type { HomeAssistant } from "../types";
-
 export interface OpenStreetMapPlace {
   place_id: number;
   licence: string;
@@ -91,13 +89,13 @@ export const searchPlaces = (
 
 export const reverseGeocode = (
   location: [number, number],
-  hass: HomeAssistant,
+  language: string,
   zoom?: number
 ): Promise<OpenStreetMapPlace> =>
   fetch(
     `https://nominatim.openstreetmap.org/reverse.php?lat=${location[0]}&lon=${
       location[1]
-    }&accept-language=${hass.locale.language}&zoom=${
+    }&accept-language=${language}&zoom=${
       zoom ?? 18
     }&format=jsonv2&email=abuse@home-assistant.io`
   ).then((res) => {

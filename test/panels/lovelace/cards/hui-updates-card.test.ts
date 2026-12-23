@@ -1,11 +1,13 @@
 import { ContextProvider } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   configContext,
+  entityStatesHubContext,
   internationalizationContext,
-  statesContext,
 } from "../../../../src/data/context";
+import { EntityStatesHub } from "../../../../src/state/entity-states-hub";
+import { createMockEntityStatesStore } from "../../../state/mock-entity-states-store";
 import "../../../../src/panels/lovelace/cards/hui-updates-card";
 import type { HuiUpdatesCard } from "../../../../src/panels/lovelace/cards/hui-updates-card";
 import type { UpdatesCardConfig } from "../../../../src/panels/lovelace/cards/types";
@@ -35,9 +37,12 @@ vi.mock("../../../../src/data/update", () => ({
   countInstallableUpdates,
 }));
 
+const makeEntity = (entityId: string, state: string): HassEntityState =>
+  ({ entity_id: entityId, state, attributes: {} }) as HassEntityState;
+
 interface Mounted {
   element: HuiUpdatesCard;
-  states: ContextProvider<typeof statesContext>;
+  store: ReturnType<typeof createMockEntityStatesStore>;
 }
 
 let hosts: HTMLElement[] = [];
@@ -57,9 +62,10 @@ const mount = async (
     context: configContext,
     initialValue: { user: { is_admin: true } } as HomeAssistantConfig,
   });
-  const states = new ContextProvider(host, {
-    context: statesContext,
-    initialValue: {} as HassEntities,
+  const store = createMockEntityStatesStore({});
+  new ContextProvider(host, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(store),
   });
 
   const element = document.createElement("hui-updates-card") as HuiUpdatesCard;
@@ -73,7 +79,7 @@ const mount = async (
   hosts.push(host);
   await element.updateComplete;
 
-  return { element, states };
+  return { element, store };
 };
 
 afterEach(() => {
@@ -83,27 +89,27 @@ afterEach(() => {
 });
 
 describe("hui-updates-card", () => {
-  // A changed count makes render() run, so a second call there would show.
-  it("counts updates once per states change", async () => {
-    const { element, states } = await mount();
+  it("counts updates once per update entity change and skips other entities", async () => {
+    const { element, store } = await mount();
 
     countInstallableUpdates.mockClear();
-    countInstallableUpdates.mockReturnValueOnce(1);
-
-    states.setValue({ ...states.value });
-
+    store.set(makeEntity("light.kitchen", "on"));
     await element.updateComplete;
+    expect(countInstallableUpdates).not.toHaveBeenCalled();
 
+    countInstallableUpdates.mockReturnValueOnce(1);
+    store.set(makeEntity("update.core", "on"));
+    await element.updateComplete;
     expect(countInstallableUpdates).toHaveBeenCalledTimes(1);
   });
 
   it("shows the card once an update is found", async () => {
-    const { element, states } = await mount({ hide_empty: true });
+    const { element, store } = await mount({ hide_empty: true });
 
     expect(element.hidden).toBe(true);
 
     countInstallableUpdates.mockReturnValueOnce(1);
-    states.setValue({ ...states.value });
+    store.set(makeEntity("update.core", "on"));
     await element.updateComplete;
 
     expect(element.hidden).toBe(false);
