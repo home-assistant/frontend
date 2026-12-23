@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import "../../src/components/input/duration/global";
 import type { HacInputDuration } from "../../src/components/input/duration/hac-input-duration";
+import { copyButton } from "../copy-button";
 import { getHelpers } from "../helpers";
 
 const { args, argTypes, template } =
@@ -22,6 +23,12 @@ const showValue = (ev: Event) => {
     field.parentElement!.querySelectorAll("output")
   );
   (ev.type === "input" ? value : change).value = JSON.stringify(field.value);
+};
+
+const setValue = (ev: Event) => {
+  const button = ev.currentTarget as HTMLButtonElement;
+  button.closest("div")!.querySelector("hac-input-duration")!.value =
+    button.value;
 };
 
 const meta: Meta<typeof args> = {
@@ -88,6 +95,29 @@ export const Parts: Story = {
     </div>`,
 };
 
+/**
+ * With `auto`, a part comes and goes with the values set from outside. It is
+ * the default for the sign and milliseconds. Typing never changes which parts show.
+ */
+export const Auto: Story = {
+  render: () =>
+    html`<div style="display: grid; gap: 16px; max-width: 400px">
+      <hac-input-duration
+        label="Duration"
+        days="auto"
+        value="00:05:00"
+      ></hac-input-duration>
+      <span>
+        ${["00:05:00", "-00:05:00", "00:00:00.5", "26:00:00"].map(
+          (value) =>
+            html`<button type="button" value=${value} @click=${setValue}>
+              ${value}
+            </button> `
+        )}
+      </span>
+    </div>`,
+};
+
 /** The units come from `locale`. */
 export const Languages: Story = {
   render: () =>
@@ -143,8 +173,13 @@ export const Disabled: Story = {
   args: { disabled: true, value: "01:30:00" },
 };
 
+/** The button in the `end` slot copies `value`, not the text in the field. */
 export const Readonly: Story = {
   args: { readonly: true, value: "01:30:00" },
+  render: (storyArgs) =>
+    html`<div style="max-width: 400px">
+      ${template(storyArgs, copyButton("Copy"))}
+    </div>`,
 };
 
 /** Submit without a duration to see the error. */

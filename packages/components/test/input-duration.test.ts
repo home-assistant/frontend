@@ -144,6 +144,17 @@ describe("hac-input-duration", () => {
     expect(events.at(-1)).toBe("change:01:15:00");
   });
 
+  // Otherwise nobody could type another negative duration
+  it("keeps the parts when clearing", async () => {
+    const { field, texts, settle } = await mount(
+      `<hac-input-duration label="Offset" days="auto" with-clear value="-26:00:00.500"></hac-input-duration>`
+    );
+    field.shadowRoot!.querySelector<HTMLElement>(".clear")!.click();
+    await settle();
+    expect(field.value).toBe("");
+    expect(texts()).toEqual(["+", "", "", "", "", ""]);
+  });
+
   // A sign alone isn't a duration, so a required field stays empty
   it("switches the sign from any segment", async () => {
     const { field, type, press, texts, segments, settle } = await mount(

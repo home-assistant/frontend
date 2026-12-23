@@ -79,6 +79,7 @@ const DAY = 86400000;
  * @csspart input-wrapper - The box around the segments.
  * @csspart segments - The row of segments.
  * @csspart segment - A single segment, like the hours.
+ * @csspart text - The whole value as one text, in a readonly field.
  * @csspart clear-button - The clear button.
  * @csspart hint - The hint.
  * @csspart error - The error.
