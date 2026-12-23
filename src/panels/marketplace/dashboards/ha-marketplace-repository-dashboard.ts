@@ -190,7 +190,7 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_repository", "update_entity_id"] })
-  private _updateEntity?: UpdateEntity;
+  private _updateEntity?: UpdateEntity | null;
 
   @state() private _repository?: RepositoryInfo;
 
@@ -789,8 +789,7 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
 
     // Installing and updating are the main actions, a reinstall stays in the menu
     const updateSkipped =
-      this._updateEntity !== undefined &&
-      latestVersionIsSkipped(this._updateEntity);
+      !!this._updateEntity && latestVersionIsSkipped(this._updateEntity);
 
     if (repository.pending_upgrade && !updateSkipped) {
       return {

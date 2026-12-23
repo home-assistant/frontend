@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+First release.
+
+- Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
+  all entity states as a `ReadonlyMap` and what changed as
+  `EntityStatesChange`.
 - `subscribeEntityState` and `subscribeAllEntityStates` take an options
   object after `host`, like `subscribeEntityState(host, { entityId, callback })`,
   so every argument has a name and new options do not change the order.
@@ -22,14 +27,6 @@
   `consumeAllEntityRegistryEntries` and `consumeFilteredEntityRegistryEntries`.
   They work like the ones for entity states. An entity without a unique ID has
   a state but no entry, so its entry is `undefined`.
-
-## 0.1.0-alpha.0
-
-First alpha release.
-
-- Entity states: `subscribeEntityState` and `subscribeAllEntityStates`, with
-  all entity states as a `ReadonlyMap` and what changed as
-  `EntityStatesChange`.
 - `EntityStateSubscription` and `EntityStatesSubscription` for elements
   without Lit: they subscribe while the element is connected and follow
   changes to the entity IDs.

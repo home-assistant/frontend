@@ -136,7 +136,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @consume({ context: entityStatesHubContext, subscribe: true })
   private _hub?: EntityStatesHub;
@@ -186,7 +186,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
   protected readonly _skeletonLoading = new SkeletonLoadingController(
     this,
     () =>
-      this._stateObj !== undefined &&
+      !!this._stateObj &&
       // An unavailable list may never send its items
       this._stateObj.state !== UNAVAILABLE &&
       this._stateObj.state !== UNKNOWN &&
@@ -452,7 +452,7 @@ export class HuiTodoListCard extends LitElement implements LovelaceCard {
   public willUpdate(changedProperties: PropertyValues): void {
     // A missing entity counts too, so its return is a way back
     const unavailable =
-      this._stateObj === undefined ||
+      !this._stateObj ||
       this._stateObj.state === UNAVAILABLE ||
       this._stateObj.state === UNKNOWN;
 

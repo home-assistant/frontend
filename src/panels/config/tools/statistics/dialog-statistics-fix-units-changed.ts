@@ -46,7 +46,7 @@ export class DialogStatisticsFixUnitsChanged extends LitElement {
   @consumeEntityStates({
     entityIdPath: ["_params", "issue", "data", "statistic_id"],
   })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;

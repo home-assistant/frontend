@@ -24,7 +24,7 @@ export class HaVoiceAssistantSetupStepCheck extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["assistEntityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({

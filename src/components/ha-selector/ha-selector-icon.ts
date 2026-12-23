@@ -37,7 +37,7 @@ export class HaIconSelector extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "icon_entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })

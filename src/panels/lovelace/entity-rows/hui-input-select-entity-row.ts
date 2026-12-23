@@ -30,7 +30,7 @@ class HuiInputSelectEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: InputSelectEntity;
+  private _stateObj?: InputSelectEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

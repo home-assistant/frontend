@@ -33,7 +33,7 @@ export class HuiVacuumFanSpeedCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: VacuumEntity;
+  private _stateObj?: VacuumEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

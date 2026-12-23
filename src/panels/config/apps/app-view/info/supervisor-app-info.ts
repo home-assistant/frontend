@@ -167,7 +167,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   @consumeEntityState({
     entityIdPath: ["_updateEntityId"],
   })
-  private _updateState?: HassEntityState;
+  private _updateState?: HassEntityState | null;
 
   // Supervisor sends an event each time a field of its events changes, so
   // the fields from the last events are never older than those of a response

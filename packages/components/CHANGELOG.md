@@ -8,10 +8,11 @@
   (i), and a hint or error below. Takes part in forms like a native input.
 - `hac-textarea`: text field for text over several lines, like `hac-input`.
   Can grow with the text up to a maximum height.
+- `hac-input-credential`: text field for login forms, like `hac-input`, but
+  rendered into its light DOM for password managers that can't fill in fields
+  in a shadow root. Without a shadow root, it can't have slots or CSS parts.
 
-## 0.1.0-beta.0
-
-First beta release.
+## 0.1.0
 
 - `hac-card`: card that groups related content, with an optional header and
   footer.

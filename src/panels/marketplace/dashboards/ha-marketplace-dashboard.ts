@@ -230,7 +230,7 @@ export class HaMarketplaceDashboard extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_marketplaceUpdateEntityIds"] })
-  private _states?: HassEntityStates;
+  private _states?: HassEntityStates | null;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
