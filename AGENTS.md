@@ -48,15 +48,15 @@ Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching
 - `ha-frontend-types`: backend data contracts, optional schemas, shared types, assertions, and lifecycle types.
 - `ha-frontend-lit`: reactive fields, DOM queries, lifecycle behavior, and render-derived state.
 - `ha-frontend-styling`: theme variables, spacing tokens, responsive layout, RTL, and view transitions.
-- `ha-frontend-testing`: lint, typecheck, Vitest, Playwright e2e dev servers, and benchmarks.
+- `ha-frontend-testing`: app, demo, and gallery dev servers, lint, type checks, Vitest, Playwright e2e tests, chart data benchmarks, and production builds for browser performance and bundle size comparisons.
 - `ha-frontend-query-params`: typed URL query params, `QueryParamsController`, data table URL sync, in-app links, and My Home Assistant redirect params.
 - `ha-frontend-user-facing-text`: localization, terminology, sentence case, and Home Assistant text style.
 - `ha-frontend-review`: PR template use, documentation needed in other repositories, existing review feedback, review checklist, recurring issues, screenshots for visible changes, and UI/UX evidence including gallery specifications.
 - `ha-frontend-ux-readiness`: UI/UX routing that complements frontend review for new user experiences.
 - `ha-frontend-pull-requests`: which kind of change it is, whether it goes to a pull request, a UX discussion, a feature request or an architecture discussion, and the title, body, checklist and follow-up of a pull request.
 - `ha-frontend-gallery`: gallery pages, demos, sidebar structure, content, and verification.
-- `ha-frontend-demo`: standalone demo structure, configurations, navigation, shared stubs, the embed other sites use, and verification.
-- `ha-frontend-browser-checks`: checking a change in a browser at real device sizes, in light and dark mode, right to left (RTL) and with long translations, and screenshots and recorded demos for pull requests.
+- `ha-frontend-demo`: testing frontend changes without a Home Assistant server, reproducing UI states with mock data, screenshots, performance comparisons, and work on the demo, shared stubs, or embed.
+- `ha-frontend-browser-checks`: checking UI behavior and layout at real device sizes, in light and dark modes, right to left (RTL), and with long translations. Capture before and after screenshots or video in the demo or a running instance.
 
 Keep skills current with the code they describe. When a change makes a skill wrong, or adds an area no skill covers yet, update or add the skill in the same pull request, or in one stacked on it. Change skills in a pull request of their own only for a large rework.
 
