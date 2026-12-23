@@ -421,6 +421,45 @@ describe("planRelease", () => {
     ).toEqual({ version: "0.3.0", distTag: "latest", publish: true });
   });
 
+  it("knows whether a version it published is still the newest", () => {
+    const release = {
+      version: "0.3.0",
+      distTag: "latest",
+      publish: false,
+    };
+
+    // Runs again on its own, like after a failed Storybook deploy
+    expect(
+      planRelease({
+        version: "0.3.0",
+        publishedVersions: ["0.3.0-beta.0", "0.3.0"],
+        publishedSinceRelease: ["0.3.0"],
+        prerelease: false,
+        changes,
+      })
+    ).toEqual(release);
+    // Runs again after the next patch release: Storybook must not go back
+    expect(
+      planRelease({
+        version: "0.3.0",
+        publishedVersions: ["0.3.0-beta.0", "0.3.0", "0.3.1", "0.4.0-beta.0"],
+        publishedSinceRelease: ["0.3.0", "0.3.1", "0.4.0-beta.0"],
+        prerelease: false,
+        changes,
+      })
+    ).toEqual({ ...release, supersededBy: "0.3.1" });
+    // The newer of the two releases runs again
+    expect(
+      planRelease({
+        version: "0.3.1",
+        publishedVersions: ["0.3.0", "0.3.1"],
+        publishedSinceRelease: ["0.3.0", "0.3.1"],
+        prerelease: false,
+        changes,
+      })
+    ).toEqual({ ...release, version: "0.3.1" });
+  });
+
   it("does not publish a beta of a stable version", () => {
     expect(
       planRelease({
@@ -433,22 +472,27 @@ describe("planRelease", () => {
   });
 });
 
-it("finds the versions published since a frontend release", () => {
+it("finds the versions published since a frontend release, oldest first", () => {
   const dist = { tarball: "" };
 
   expect(
     versionsPublishedSince(
       {
-        versions: { "0.2.0": { dist }, "0.3.0-beta.0": { dist } },
+        versions: {
+          "0.2.0": { dist },
+          "0.3.0-beta.0": { dist },
+          "0.2.1": { dist },
+        },
         time: {
           created: "2026-01-01T00:00:00.000Z",
           "0.2.0": "2026-11-25T18:00:00.000Z",
           "0.3.0-beta.0": "2026-12-02T18:05:00.000Z",
+          "0.2.1": "2026-12-02T18:03:00.000Z",
         },
       },
       "2026-12-02T18:00:00Z"
     )
-  ).toEqual(["0.3.0-beta.0"]);
+  ).toEqual(["0.2.1", "0.3.0-beta.0"]);
 });
 
 it("names a version as a Netlify deploy alias", () => {

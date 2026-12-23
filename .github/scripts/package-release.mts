@@ -401,7 +401,8 @@ export interface PlannedRelease {
   // Why a stable frontend release publishes a beta instead
   heldBack?: string;
   // The version a newer frontend release published under the same npm tag
-  // since this one, so publishing would move the tag back to older code
+  // since this one. Publishing, or deploying Storybook, would go back to
+  // older code.
   supersededBy?: string;
 }
 
@@ -411,8 +412,8 @@ interface PlanReleaseOptions {
   // Every version on npm
   publishedVersions: Iterable<string>;
   // The versions on npm that were published since the frontend release was
-  // published: by this release itself, like when it runs again, or by a newer
-  // frontend release
+  // published, oldest first: by this release itself, like when it runs again,
+  // or by a newer frontend release
   publishedSinceRelease?: Iterable<string>;
   // The frontend release is a pre-release (beta)
   prerelease: boolean;
@@ -442,15 +443,18 @@ export const planRelease = (
 ): PlannedRelease | undefined => {
   const plan = planVersion(options);
 
-  if (!plan?.publish) {
-    return plan;
+  if (!plan) {
+    return undefined;
   }
 
-  // What this release published itself makes publish false, so a version
-  // under the same tag since then came from a newer frontend release
-  const supersededBy = [...(options.publishedSinceRelease ?? [])].find(
-    (version) => isStableVersion(version) === (plan.distTag === "latest")
-  );
+  // A release publishes one version of a package, so what came under the same
+  // tag after it, or instead of it, is from a newer frontend release
+  const since = [...(options.publishedSinceRelease ?? [])];
+  const supersededBy = since
+    .slice(since.indexOf(plan.version) + 1)
+    .find(
+      (version) => isStableVersion(version) === (plan.distTag === "latest")
+    );
 
   return supersededBy ? { ...plan, publish: false, supersededBy } : plan;
 };
@@ -592,16 +596,18 @@ export interface Packument {
   time?: Record<string, string>;
 }
 
-// The versions on npm that were published at or after a date
+// The versions on npm that were published at or after a date, oldest first
 export const versionsPublishedSince = (
   packument: Packument | undefined,
   since: string
-) =>
-  Object.keys(packument?.versions ?? {}).filter((version) => {
-    const time = packument?.time?.[version];
+) => {
+  const publishedAt = (version: string) =>
+    Date.parse(packument?.time?.[version] ?? "");
 
-    return time !== undefined && Date.parse(time) >= Date.parse(since);
-  });
+  return Object.keys(packument?.versions ?? {})
+    .filter((version) => publishedAt(version) >= Date.parse(since))
+    .sort((a, b) => publishedAt(a) - publishedAt(b));
+};
 
 // The registry document of a package, or undefined when npm doesn't know it
 export const fetchPackument = async (
@@ -686,7 +692,8 @@ export const releasePackages = async ({
     let releasedChangelog: string | undefined;
 
     // Without npm the version can't be picked. The frontend release goes
-    // ahead, and the package's changes stay under Unreleased for the next one.
+    // ahead, and the package's changes stay under Unreleased for the next one:
+    // publish-packages.mts doesn't release a package that has any.
     try {
       // eslint-disable-next-line no-await-in-loop
       packument = await fetchPackument(pkg.name);

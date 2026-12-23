@@ -22,7 +22,8 @@
 // Safe to run again: a version npm already has is not published again, and
 // only its missing GitHub release is created, at the commit of this run. The
 // output still holds what this frontend release published in an earlier run,
-// so a deploy that failed then runs again.
+// so a deploy that failed then runs again, unless a newer frontend release
+// published the package since.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -39,6 +40,7 @@ import {
   fetchPackument,
   fetchPublishedChangelog,
   getChangelogSection,
+  getUnreleasedChanges,
   isStableVersion,
   latestBeta,
   listPackages,
@@ -88,6 +90,14 @@ const releaseExists = (repo: string, tag: string) =>
   spawnSync("gh", ["release", "view", tag, "--repo", repo, "--json", "id"], {
     stdio: "ignore",
   }).status === 0;
+
+// The commit of the tag of a package version, which its GitHub release made
+const tagCommit = (repo: string, tag: string) =>
+  execFileSync(
+    "gh",
+    ["api", `repos/${repo}/commits/${encodeURIComponent(tag)}`, "--jq", ".sha"],
+    { encoding: "utf8", stdio: "pipe" }
+  ).trim();
 
 // Builds and packs the package as this version, and publishes it. package.json
 // gets its version back afterwards, so a local dry run leaves no changes.
@@ -211,6 +221,18 @@ const main = async () => {
       return;
     }
 
+    // version_bump.js leaves changes here when it can't read the package from
+    // npm. The package has their code, so releasing it as this version would
+    // leave them out of the release notes, and could put breaking changes in a
+    // patch version.
+    if (pkg.changelog && getUnreleasedChanges(pkg.changelog)) {
+      skip(
+        "Not released: it has changes under Unreleased that script/version_bump.js gave no version. The next version bump does, and the frontend release after it releases them",
+        "warning"
+      );
+      return;
+    }
+
     const packument = await fetchPackument(pkg.name);
 
     // npm trusted publishing is set up per package, which has to exist first
@@ -255,7 +277,7 @@ const main = async () => {
     };
     const tag = releaseTag(pkg.name, plan.version);
 
-    if (plan.supersededBy) {
+    if (plan.supersededBy && !publishedVersions.includes(plan.version)) {
       skip(
         `Not released: a newer frontend release published ${plan.supersededBy} under ${plan.distTag} since this one, and ${plan.version} would move ${plan.distTag} back to older code`,
         "notice"
@@ -264,12 +286,14 @@ const main = async () => {
     }
 
     if (!plan.publish && releaseExists(repo, tag)) {
-      rows.push([pkg.name, plan.version, plan.distTag, "Already released"]);
-
-      // Published by this frontend release in an earlier run
-      if (publishedSinceRelease.includes(plan.version)) {
+      // Published by this frontend release in an earlier run, and still what
+      // the npm tag points at. When this release failed, a newer one can have
+      // published the same version with more changes, from another commit.
+      if (!plan.supersededBy && tagCommit(repo, tag) === sha) {
         released[pkg.name] = output;
       }
+
+      rows.push([pkg.name, plan.version, plan.distTag, "Already released"]);
       return;
     }
 
@@ -295,7 +319,9 @@ const main = async () => {
         prerelease: plan.distTag !== "latest",
       });
 
-      released[pkg.name] = output;
+      if (!plan.supersededBy) {
+        released[pkg.name] = output;
+      }
     }
 
     rows.push([
