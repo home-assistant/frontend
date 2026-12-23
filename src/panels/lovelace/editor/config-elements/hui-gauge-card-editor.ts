@@ -9,7 +9,7 @@ import {
   string,
 } from "superstruct";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../data/entity/entity_attributes";
-import { resolveColorInTheme } from "../../../../data/ws-themes";
+import { resolveColorInTheme } from "../../../../common/color/resolve-color-in-theme";
 import type { HomeAssistant } from "../../../../types";
 import {
   DEFAULT_MAX,

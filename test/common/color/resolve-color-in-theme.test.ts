@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Theme, Themes } from "../../src/data/ws-themes";
-import { resolveColorInTheme } from "../../src/data/ws-themes";
+import type { Theme, Themes } from "../../../src/data/ws-themes";
+import { resolveColorInTheme } from "../../../src/common/color/resolve-color-in-theme";
 
 const themes = (
   definitions: Record<string, object>,
