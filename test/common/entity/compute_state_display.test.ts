@@ -624,12 +624,12 @@ describe("computeStateDisplay", () => {
 });
 
 describe("computeStateDisplayFromEntityAttributes with numeric device classes", () => {
-  it("Should format duration sensor", () => {
+  it.each(["en", "pl"])("Should format duration sensor in %s", (language) => {
     const result = computeStateDisplayFromEntityAttributes(
       // eslint-disable-next-line @typescript-eslint/no-empty-function
       (() => {}) as any,
       {
-        language: "en",
+        language,
       } as FrontendLocaleData,
       {} as HassConfig,
       {
@@ -642,7 +642,7 @@ describe("computeStateDisplayFromEntityAttributes with numeric device classes", 
       },
       "12"
     );
-    expect(result).toBe("12m");
+    expect(result).toBe("12 min");
   });
   it("Should format duration sensor with seconds", () => {
     const result = computeStateDisplayFromEntityAttributes(

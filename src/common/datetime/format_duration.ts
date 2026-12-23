@@ -89,7 +89,7 @@ type DurationUnit = (typeof DURATION_UNITS)[number];
 const formatDurationDayMem = memoizeOne(
   (locale: FrontendLocaleData) =>
     new Intl.DurationFormat(locale.language, {
-      style: "narrow",
+      style: "short",
       daysDisplay: "always",
     })
 );
@@ -97,7 +97,7 @@ const formatDurationDayMem = memoizeOne(
 const formatDurationHourMem = memoizeOne(
   (locale: FrontendLocaleData) =>
     new Intl.DurationFormat(locale.language, {
-      style: "narrow",
+      style: "short",
       hoursDisplay: "always",
     })
 );
@@ -105,7 +105,7 @@ const formatDurationHourMem = memoizeOne(
 const formatDurationMinuteMem = memoizeOne(
   (locale: FrontendLocaleData) =>
     new Intl.DurationFormat(locale.language, {
-      style: "narrow",
+      style: "short",
       minutesDisplay: "always",
     })
 );

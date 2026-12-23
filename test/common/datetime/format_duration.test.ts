@@ -27,52 +27,62 @@ const LOCALE: FrontendLocaleData = {
 
 describe("formatDuration", () => {
   it("works", () => {
-    expect(formatDuration(LOCALE, "0.25", "min")).toBe("0m 15s");
-    expect(formatDuration(LOCALE, "0.5", "min")).toBe("0m 30s");
-    expect(formatDuration(LOCALE, "1", "min")).toBe("1m");
-    expect(formatDuration(LOCALE, "20", "min")).toBe("20m");
-    expect(formatDuration(LOCALE, "95.5", "min")).toBe("95m 30s");
+    expect(formatDuration(LOCALE, "0.25", "min")).toBe("0 min, 15 sec");
+    expect(formatDuration(LOCALE, "0.5", "min")).toBe("0 min, 30 sec");
+    expect(formatDuration(LOCALE, "1", "min")).toBe("1 min");
+    expect(formatDuration(LOCALE, "20", "min")).toBe("20 min");
+    expect(formatDuration(LOCALE, "95.5", "min")).toBe("95 min, 30 sec");
 
-    expect(formatDuration(LOCALE, "0.25", "h")).toBe("0h 15m");
-    expect(formatDuration(LOCALE, "0.5", "h")).toBe("0h 30m");
-    expect(formatDuration(LOCALE, "1", "h")).toBe("1h");
-    expect(formatDuration(LOCALE, "20", "h")).toBe("20h");
-    expect(formatDuration(LOCALE, "95.5", "h")).toBe("95h 30m");
+    expect(formatDuration(LOCALE, "0.25", "h")).toBe("0 hr, 15 min");
+    expect(formatDuration(LOCALE, "0.5", "h")).toBe("0 hr, 30 min");
+    expect(formatDuration(LOCALE, "1", "h")).toBe("1 hr");
+    expect(formatDuration(LOCALE, "20", "h")).toBe("20 hr");
+    expect(formatDuration(LOCALE, "95.5", "h")).toBe("95 hr, 30 min");
 
-    expect(formatDuration(LOCALE, "0", "d")).toBe("0d");
-    expect(formatDuration(LOCALE, "0.4", "d")).toBe("0d 9h");
-    expect(formatDuration(LOCALE, "1", "d")).toBe("1d");
-    expect(formatDuration(LOCALE, "20", "d")).toBe("20d");
-    expect(formatDuration(LOCALE, "95.5", "d")).toBe("95d 12h");
-    expect(formatDuration(LOCALE, "95.75", "d", 0)).toBe("96d");
-    expect(formatDuration(LOCALE, "95.75", "d", 2)).toBe("95d 18h");
+    expect(formatDuration(LOCALE, "0", "d")).toBe("0 days");
+    expect(formatDuration(LOCALE, "0.4", "d")).toBe("0 days, 9 hr");
+    expect(formatDuration(LOCALE, "1", "d")).toBe("1 day");
+    expect(formatDuration(LOCALE, "20", "d")).toBe("20 days");
+    expect(formatDuration(LOCALE, "95.5", "d")).toBe("95 days, 12 hr");
+    expect(formatDuration(LOCALE, "95.75", "d", 0)).toBe("96 days");
+    expect(formatDuration(LOCALE, "95.75", "d", 2)).toBe("95 days, 18 hr");
   });
 
   it("does not lose a sub-unit to floating point error", () => {
-    expect(formatDuration(LOCALE, "1.15", "h")).toBe("1h 9m");
-    expect(formatDuration(LOCALE, "4.35", "h")).toBe("4h 21m");
-    expect(formatDuration(LOCALE, "2.05", "min")).toBe("2m 3s");
-    expect(formatDuration(LOCALE, "1.999", "h")).toBe("1h 59m");
+    expect(formatDuration(LOCALE, "1.15", "h")).toBe("1 hr, 9 min");
+    expect(formatDuration(LOCALE, "4.35", "h")).toBe("4 hr, 21 min");
+    expect(formatDuration(LOCALE, "2.05", "min")).toBe("2 min, 3 sec");
+    expect(formatDuration(LOCALE, "1.999", "h")).toBe("1 hr, 59 min");
   });
 
   it("formats negative durations", () => {
-    expect(formatDuration(LOCALE, "-5", "h")).toBe("-5h");
-    expect(formatDuration(LOCALE, "-1.25", "h")).toBe("-1h 15m");
-    expect(formatDuration(LOCALE, "-0.5", "h")).toBe("-0h 30m");
-    expect(formatDuration(LOCALE, "-1.15", "h")).toBe("-1h 9m");
-    expect(formatDuration(LOCALE, "-1.999", "h")).toBe("-1h 59m");
-    expect(formatDuration(LOCALE, "-0.001", "h")).toBe("0h");
-    expect(formatDuration(LOCALE, "-0.25", "min")).toBe("-0m 15s");
-    expect(formatDuration(LOCALE, "-1.5", "d")).toBe("-1d 12h");
+    expect(formatDuration(LOCALE, "-5", "h")).toBe("-5 hr");
+    expect(formatDuration(LOCALE, "-1.25", "h")).toBe("-1 hr, 15 min");
+    expect(formatDuration(LOCALE, "-0.5", "h")).toBe("-0 hr, 30 min");
+    expect(formatDuration(LOCALE, "-1.15", "h")).toBe("-1 hr, 9 min");
+    expect(formatDuration(LOCALE, "-1.999", "h")).toBe("-1 hr, 59 min");
+    expect(formatDuration(LOCALE, "-0.001", "h")).toBe("0 hr");
+    expect(formatDuration(LOCALE, "-0.25", "min")).toBe("-0 min, 15 sec");
+    expect(formatDuration(LOCALE, "-1.5", "d")).toBe("-1 day, 12 hr");
   });
 
   it("does not pre-round decimal places before splitting sub-units", () => {
-    expect(formatDuration(LOCALE, String(2 / 60), "h", 2)).toBe("0h 2m");
-    expect(formatDuration(LOCALE, String(2 / 60), "h", 6)).toBe("0h 2m");
-    expect(formatDuration(LOCALE, String(10 / 60), "h", 1)).toBe("0h 10m");
-    expect(formatDuration(LOCALE, String(2 / 60), "min", 2)).toBe("0m 2s");
-    expect(formatDuration(LOCALE, String(1 / 24), "d", 2)).toBe("0d 1h");
-    expect(formatDuration(LOCALE, "95.75", "d", 1)).toBe("95d 18h");
+    expect(formatDuration(LOCALE, String(2 / 60), "h", 2)).toBe("0 hr, 2 min");
+    expect(formatDuration(LOCALE, String(2 / 60), "h", 6)).toBe("0 hr, 2 min");
+    expect(formatDuration(LOCALE, String(10 / 60), "h", 1)).toBe(
+      "0 hr, 10 min"
+    );
+    expect(formatDuration(LOCALE, String(2 / 60), "min", 2)).toBe(
+      "0 min, 2 sec"
+    );
+    expect(formatDuration(LOCALE, String(1 / 24), "d", 2)).toBe("0 days, 1 hr");
+    expect(formatDuration(LOCALE, "95.75", "d", 1)).toBe("95 days, 18 hr");
+  });
+
+  it("formats localized durations with short units", () => {
+    const locale = { ...LOCALE, language: "pl" };
+    expect(formatDuration(locale, "43", "min")).toBe("43 min");
+    expect(formatDuration(locale, "43.5", "min")).toBe("43 min i 30 sek.");
   });
 
   it("throws error for invalid duration unit", () => {
