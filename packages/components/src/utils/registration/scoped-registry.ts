@@ -65,3 +65,29 @@ export const scopedCreationScope = (
       )(node, { selfOnly: !deep, customElementRegistry: registry }),
   };
 };
+
+/**
+ * The creation scope of the shadow root an element is in, for content it
+ * renders into its light DOM, so custom elements in it come from that root's
+ * registry. `undefined` in the document or a root without its own registry.
+ */
+export const rootCreationScope = (root: Node): CreationScope | undefined => {
+  if (!(root instanceof ShadowRoot)) {
+    return undefined;
+  }
+  const registrySupport = scopedRegistrySupport();
+  if (registrySupport === "polyfill") {
+    return "importNode" in root
+      ? (root as unknown as CreationScope)
+      : undefined;
+  }
+  if (registrySupport === "native") {
+    const registry = (
+      root as ShadowRoot & { customElementRegistry?: CustomElementRegistry }
+    ).customElementRegistry;
+    return registry && registry !== customElements
+      ? scopedCreationScope(root, registry)
+      : undefined;
+  }
+  return undefined;
+};
