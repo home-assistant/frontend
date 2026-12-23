@@ -12,6 +12,7 @@ export interface TimeFormat {
   dayPeriodFirst: boolean;
 }
 
+// Any day works, only the time of day is read
 const MORNING = Date.UTC(2020, 0, 1, 9, 5);
 const AFTERNOON = Date.UTC(2020, 0, 1, 15, 5);
 
