@@ -113,7 +113,10 @@ export abstract class SegmentedFieldBase<
   }
 
   public blur(): void {
-    this._segmentElements().forEach((element) => element.blur());
+    const active = this._activeElement;
+    if (this._isInside(active)) {
+      (active as HTMLElement).blur();
+    }
   }
 
   public formResetCallback(): void {
@@ -140,12 +143,15 @@ export abstract class SegmentedFieldBase<
   protected refreshSegments(): void {
     const { value } = this;
     this._typing = undefined;
-    this._committed = this.normalizeValue(this._committed);
     // Without a value, someone may have filled in a part
     if (value || this.isBlank()) {
       this.values = this.segmentsFrom(value);
     }
     this.valuesLoaded(this.values);
+    if (!value && !this.isBlank()) {
+      // The part that was missing can be gone, like the seconds
+      this.currentValue = this.valueFrom(this.values);
+    }
   }
 
   /** Called with values from outside or pasted, to show what they need. */
@@ -193,7 +199,8 @@ export abstract class SegmentedFieldBase<
     this._outdated = false;
     this._typing = undefined;
     const { value } = this;
-    this._committed = value;
+    // As it was set, so showing other parts later doesn't count as a change
+    this._committed = this.currentValue ?? this.defaultValue;
     this.values = this.segmentsFrom(value);
     this.valuesLoaded(this.values);
   }
@@ -438,7 +445,7 @@ export abstract class SegmentedFieldBase<
 
   private _commit(): void {
     const { value } = this;
-    if (value !== this._committed) {
+    if (value !== this.normalizeValue(this._committed)) {
       this._committed = value;
       this.dispatchEvent(
         new Event("change", { bubbles: true, composed: true })
@@ -666,10 +673,13 @@ export abstract class SegmentedFieldBase<
   }
 
   private _handleFocusOut(ev: FocusEvent): void {
-    if (this._isInside(ev.relatedTarget as Node | null)) {
+    const next = ev.relatedTarget as Node | null;
+    if (!this._container?.contains(next)) {
+      this._announced = undefined;
+    }
+    if (this._isInside(next)) {
       return;
     }
-    this._announced = undefined;
     this.settle();
     this.requestUpdate();
     this.handleBlur();

@@ -268,7 +268,9 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
       ...(hour12
         ? toHour12(hours)
         : {
-            hours: dayPeriod === undefined ? hours : toHour24(hours, dayPeriod),
+            // Without AM or PM, it could be either hour
+            hours:
+              dayPeriod === undefined ? undefined : toHour24(hours, dayPeriod),
             dayPeriod: undefined,
           }),
     };
