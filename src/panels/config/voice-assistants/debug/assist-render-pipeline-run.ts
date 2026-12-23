@@ -9,6 +9,8 @@ import type {
 } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
+import type { HaButton } from "../../../../components/ha-button";
+import type { HASSDomCurrentTargetEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-card";
 import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-spinner";
@@ -681,8 +683,10 @@ export class AssistPipelineDebug extends LitElement {
     );
   }
 
-  private _playRecording = async (ev: Event): Promise<void> => {
-    const name = (ev.currentTarget as HTMLElement & { name: string }).name;
+  private async _playRecording(
+    ev: HASSDomCurrentTargetEvent<HaButton>
+  ): Promise<void> {
+    const name = ev.currentTarget.name;
     // The signed URL of a listed recording expires, so ask for a fresh one
     let url: string | undefined;
     try {
@@ -700,7 +704,7 @@ export class AssistPipelineDebug extends LitElement {
       return;
     }
     this._playAudio(name, this._connection.hassUrl(url));
-  };
+  }
 
   private _showPlayError(): void {
     showAlertDialog(this, {
@@ -737,7 +741,7 @@ export class AssistPipelineDebug extends LitElement {
     });
   }
 
-  private _stopAudio = (): void => {
+  private _stopAudio(): void {
     if (this._audioElement) {
       this._audioElement.pause();
       this._audioElement.currentTime = 0;
@@ -745,7 +749,7 @@ export class AssistPipelineDebug extends LitElement {
       this._playingKey = undefined;
       this.requestUpdate();
     }
-  };
+  }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
