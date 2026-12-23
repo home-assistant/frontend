@@ -3633,6 +3633,7 @@
             "log": "Log"
           },
           "dashboard": {
+            "error_loading_app": "[%key:ui::panel::app::error_loading_app%]",
             "cpu_usage": "CPU usage",
             "ram_usage": "RAM usage",
             "controls": "Controls",

@@ -185,9 +185,10 @@ class HaConfigAppDashboard extends LitElement {
           return;
         }
       }
-      this._error = this._localize("ui.panel.app.error_loading_app", {
-        error: extractApiErrorMessage(err, this._localize),
-      });
+      this._error = this._localize(
+        "ui.panel.config.apps.dashboard.error_loading_app",
+        { error: extractApiErrorMessage(err, this._localize) }
+      );
     }
   }
 
