@@ -39,7 +39,7 @@ export class HuiFanSpeedCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: FanEntity;
+  private _stateObj?: FanEntity | null;
 
   @state()
   @consumeLocalize()

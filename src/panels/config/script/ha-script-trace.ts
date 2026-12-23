@@ -90,7 +90,7 @@ export class HaScriptTrace extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;

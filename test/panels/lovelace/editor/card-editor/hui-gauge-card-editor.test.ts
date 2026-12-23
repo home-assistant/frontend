@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { orderProperties } from "../../../../../src/common/util/order-properties";
 import type { GaugeCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import type { GaugeCardFormData } from "../../../../../src/panels/lovelace/editor/config-elements/hui-gauge-card-editor";
 import { GaugeCardEditor } from "../../../../../src/panels/lovelace/editor/config-elements/hui-gauge-card-editor";
@@ -133,9 +134,9 @@ describe("GaugeCardEditor.dataToConfig", () => {
   });
 });
 
-// The display type writes needle as the switch did: the key keeps its place,
-// and Bar only writes needle: false when the config already had needle.
-describe("GaugeCardEditor needle", () => {
+// The card shows no needle without the key, so the display type only writes
+// needle: true. Writing needle: false would only add a line to the YAML.
+describe("GaugeCardEditor display type", () => {
   // The config editor recomputes the form data from the config after each
   // change.
   const change = (
@@ -145,32 +146,33 @@ describe("GaugeCardEditor needle", () => {
     editor.dataToConfig({ ...editor.configToData(config), ...values });
 
   it("adds no needle for a bar without needle", () => {
-    const config = change(
-      { type: "gauge", entity: "sensor.power", name: "Power" },
-      { name: "Grid" }
-    );
-    expect(Object.keys(config)).toEqual(["type", "entity", "name"]);
+    expect(
+      change(
+        { type: "gauge", entity: "sensor.power", name: "Power" },
+        { name: "Grid" }
+      )
+    ).toEqual({ type: "gauge", entity: "sensor.power", name: "Grid" });
   });
 
-  it.each([true, false])("keeps needle: %s in its place", (needle) => {
-    const config = change(
-      { type: "gauge", entity: "sensor.power", needle, name: "Power" },
-      { name: "Grid" }
-    );
-    expect(config.needle).toBe(needle);
-    expect(Object.keys(config)).toEqual(["type", "entity", "needle", "name"]);
+  it("keeps needle: true for the needle", () => {
+    expect(
+      change(
+        { type: "gauge", entity: "sensor.power", needle: true },
+        { name: "Grid" }
+      ).needle
+    ).toBe(true);
   });
 
-  it("writes needle: true in the place of needle: false", () => {
-    const config = change(
-      { type: "gauge", entity: "sensor.power", needle: false, name: "Power" },
-      { display_type: "needle" }
-    );
-    expect(config.needle).toBe(true);
-    expect(Object.keys(config)).toEqual(["type", "entity", "needle", "name"]);
+  it("writes needle: true in place of needle: false", () => {
+    expect(
+      change(
+        { type: "gauge", entity: "sensor.power", needle: false },
+        { display_type: "needle" }
+      ).needle
+    ).toBe(true);
   });
 
-  it("writes needle: true, then needle: false back to the bar", () => {
+  it("writes needle: true, then removes needle for the bar", () => {
     const toNeedle = change(
       { type: "gauge", entity: "sensor.power" },
       { display_type: "needle" }
@@ -183,7 +185,6 @@ describe("GaugeCardEditor needle", () => {
     expect(change(toNeedle, { display_type: "bar" })).toEqual({
       type: "gauge",
       entity: "sensor.power",
-      needle: false,
     });
   });
 });
@@ -256,6 +257,49 @@ describe("GaugeCardEditor round trip", () => {
     ],
   ])("keeps %s as it is", (_name, config) => {
     expect(roundTrip(config)).toEqual(config);
+  });
+
+  // An existing needle: false shows as no needle, and goes away on the first
+  // change.
+  it("drops needle: false", () => {
+    const config: GaugeCardConfig = {
+      type: "gauge",
+      entity: "sensor.power",
+      needle: false,
+    };
+    expect(editor.configToData(config).needle).toBe(false);
+    expect(roundTrip(config)).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+    });
+  });
+});
+
+// The config editor saves the keys in this order. The struct order decides
+// it, so moving a field in the struct would silently reorder every saved
+// gauge YAML.
+describe("GaugeCardEditor.configKeyOrder", () => {
+  it("saves the entity first, like the tile card", () => {
+    const config = {
+      tap_action: { action: "none" },
+      needle: true,
+      severity: SEVERITY,
+      grid_options: { columns: 6, rows: 3 },
+      name: "Power",
+      entity: "sensor.power",
+      type: "gauge",
+    };
+    expect(Object.keys(orderProperties(config, editor.configKeyOrder))).toEqual(
+      [
+        "type",
+        "grid_options",
+        "entity",
+        "name",
+        "severity",
+        "needle",
+        "tap_action",
+      ]
+    );
   });
 });
 

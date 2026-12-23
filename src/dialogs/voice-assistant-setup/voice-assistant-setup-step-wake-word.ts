@@ -44,11 +44,11 @@ export class HaVoiceAssistantSetupStepWakeWord extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["assistEntityId"] })
-  private _assistEntity?: HassEntityState;
+  private _assistEntity?: HassEntityState | null;
 
   @state()
   @consumeEntityState({ entityIdPath: ["_muteSwitchEntity"] })
-  private _muteSwitchState?: HassEntityState;
+  private _muteSwitchState?: HassEntityState | null;
 
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;

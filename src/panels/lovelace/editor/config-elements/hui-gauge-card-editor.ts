@@ -41,8 +41,7 @@ const TAP_ACTIONS: UiAction[] = [
 type GaugeDisplayType = "bar" | "needle";
 type GaugeColorMode = "color" | "severity" | "segments";
 
-// The form shows needle as display_type. needle stays as a hidden field, so
-// the saved config keeps the key and its place only when it had it.
+// The form shows needle as display_type.
 export interface GaugeCardFormData extends GaugeCardConfig {
   display_type: GaugeDisplayType;
   color_mode: GaugeColorMode;
@@ -57,8 +56,8 @@ const gaugeSegmentStruct = object({
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
   object({
-    name: optional(entityNameStruct),
     entity: optional(string()),
+    name: optional(entityNameStruct),
     attribute: optional(string()),
     unit: optional(string()),
     min: optional(number()),
@@ -94,6 +93,8 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   GaugeCardConfig,
   GaugeCardFormData
 > {
+  public configKeyOrder = Object.keys(cardConfigStruct.schema);
+
   public assertConfig(config: GaugeCardConfig): void {
     assert(config, cardConfigStruct);
   }
@@ -115,12 +116,12 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   public dataToConfig(data: GaugeCardFormData): GaugeCardConfig {
     const { display_type, color_mode, ...config } = data;
 
-    // Bar only writes needle: false when the config already had needle, as
-    // the switch did.
+    // The card shows no needle without the key, so the editor only writes
+    // needle: true, like vertical on the tile card.
     if (display_type === "needle") {
       config.needle = true;
-    } else if ("needle" in config) {
-      config.needle = false;
+    } else {
+      delete config.needle;
     }
 
     // The severity grid writes its values in severity. The card reads all

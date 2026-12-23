@@ -27,7 +27,7 @@ class DialogVoiceSettings extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_params", "entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({

@@ -7,6 +7,10 @@ export interface KeyedSubscriptionOptions<K, T> {
     callback: (value: T | undefined) => void
   ) => Unsubscribe;
   sameKey?: (a: K, b: K) => boolean;
+  /** Skips a value that is the same as the last one, and keeps the last one. */
+  sameValue?: (a: T, b: T) => boolean;
+  /** Keeps the last value while there is no key, instead of `undefined`. */
+  keepValueWithoutKey?: boolean;
 }
 
 /**
@@ -61,7 +65,7 @@ export class KeyedSubscription<K, T> {
     const generation = ++this._generation;
     const key = this._key;
     if (key === undefined) {
-      if (this._value !== undefined) {
+      if (this._value !== undefined && !this._options.keepValueWithoutKey) {
         this._set(undefined);
       }
       return;
@@ -89,6 +93,13 @@ export class KeyedSubscription<K, T> {
   }
 
   private _set(value: T | undefined): void {
+    if (
+      value !== undefined &&
+      this._value !== undefined &&
+      this._options.sameValue?.(this._value, value)
+    ) {
+      return;
+    }
     this._value = value;
     this._callback(value);
   }

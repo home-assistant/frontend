@@ -1,6 +1,6 @@
 {
   "name": "@home-assistant/components",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0",
   "description": "Home Assistant web components (hac-* elements) built with Lit",
   "keywords": [
     "home-assistant",

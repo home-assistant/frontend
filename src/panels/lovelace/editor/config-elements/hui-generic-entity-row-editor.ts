@@ -37,7 +37,7 @@ export class HuiGenericEntityRowEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -110,7 +110,11 @@ export class HuiGenericEntityRowEditor
           DOMAIN_TO_ELEMENT_TYPE["_domain_not_found"]) === "simple";
       const secondaryParts = entityContentToParts(this._config.secondary, []);
       const showTimeFormat =
-        entityContentHasTimestamp(entity, this._stateObj, secondaryParts) ||
+        entityContentHasTimestamp(
+          entity,
+          this._stateObj ?? undefined,
+          secondaryParts
+        ) ||
         (simpleEntity
           ? TIMESTAMP_STATE_DOMAINS.has(domain)
           : domain === "event" ||
@@ -120,7 +124,8 @@ export class HuiGenericEntityRowEditor
               )));
       // Only the sensor row shows a date as text, the other rows edit it
       const hasDate =
-        domain === "sensor" && stateContentHasDate(entity, this._stateObj);
+        domain === "sensor" &&
+        stateContentHasDate(entity, this._stateObj ?? undefined);
       schema = this._schema(
         showTimeFormat || hasDate,
         hasDate && !showTimeFormat

@@ -71,7 +71,7 @@ export class HuiAlertBadge extends LitElement implements LovelaceBadge {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })

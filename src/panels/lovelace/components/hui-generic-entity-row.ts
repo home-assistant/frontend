@@ -75,7 +75,7 @@ export class HuiGenericEntityRow extends LitElement {
   // Custom rows may pass only `config`; built-in rows pass `stateObj`.
   @state()
   @consumeEntityState({ entityIdPath: ["_fallbackEntityId"] })
-  private _fallbackStateObj?: HassEntityState;
+  private _fallbackStateObj?: HassEntityState | null;
 
   @query(".row > slot") private _controlSlot?: HTMLSlotElement;
 

@@ -106,7 +106,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({
@@ -315,7 +315,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
     const autoMode = period === "auto";
     return this._energyStart && this._energyEnd && (!period || autoMode)
       ? getSuggestedPeriod(this._energyStart, this._energyEnd)
-      : autoMode
+      : autoMode || !period
         ? undefined
         : period;
   }
@@ -377,7 +377,7 @@ export class HuiStatisticsGraphCard extends LitElement implements LovelaceCard {
             .statTypes=${this._statTypes!}
             .names=${this._computeNames(
               this._entities,
-              this._stateObjs,
+              this._stateObjs ?? undefined,
               this._formatEntityName,
               this._metadata
             )}

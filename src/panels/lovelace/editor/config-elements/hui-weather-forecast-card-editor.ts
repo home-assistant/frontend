@@ -59,7 +59,7 @@ export class HuiWeatherForecastCardEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: WeatherEntity;
+  private _stateObj?: WeatherEntity | null;
 
   @state() private _config?: WeatherForecastCardConfig;
 

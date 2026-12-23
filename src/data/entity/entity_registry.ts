@@ -1,3 +1,4 @@
+import type { EntityRegistryDisplayEntry as EntityRegistryDisplayEntryContract } from "@home-assistant/frontend-sdk";
 import type { Connection, HassEntityStates } from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
@@ -16,7 +17,11 @@ import type { Segment } from "../vacuum";
 
 export type EntityCategory = "config" | "diagnostic";
 
-export interface EntityRegistryDisplayEntry {
+/**
+ * Custom elements read these entries through `@home-assistant/frontend-sdk`,
+ * so this must stay compatible with the SDK's type.
+ */
+export interface EntityRegistryDisplayEntry extends EntityRegistryDisplayEntryContract {
   entity_id: string;
   name?: string;
   icon?: string;
