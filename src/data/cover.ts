@@ -114,7 +114,14 @@ export const coverCommandData = (
 };
 
 export function isFullyOpen(stateObj: CoverEntity) {
-  return stateObj.attributes.current_position === 100;
+  if (stateObj.attributes.current_position !== undefined) {
+    return stateObj.attributes.current_position === 100;
+  }
+  // A cover that was stopped partway also reports "open"
+  return (
+    !supportsFeature(stateObj, CoverEntityFeature.STOP) &&
+    stateObj.state === "open"
+  );
 }
 
 export function isFullyClosed(stateObj: CoverEntity) {
