@@ -5,6 +5,7 @@ import {
   formattersContext,
   internationalizationContext,
 } from "../../../../src/data/context";
+import type { EntitiesCardEntityConfig } from "../../../../src/panels/lovelace/cards/types";
 import "../../../../src/panels/lovelace/components/hui-generic-entity-row";
 import type {
   HomeAssistantConfig,
@@ -13,7 +14,10 @@ import type {
 } from "../../../../src/types";
 import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 
-const mountRow = async (catchInteraction = false) => {
+const mountRow = async (
+  catchInteraction = false,
+  config: Partial<EntitiesCardEntityConfig> = {}
+) => {
   const hass = createMockHass();
   const host = document.createElement("div");
   new ContextProvider(host, {
@@ -30,7 +34,7 @@ const mountRow = async (catchInteraction = false) => {
   });
   const row = document.createElement("hui-generic-entity-row");
   row.stateObj = createMockEntityState("input_boolean.porch", "off");
-  row.config = { entity: "input_boolean.porch" };
+  row.config = { entity: "input_boolean.porch", ...config };
   row.catchInteraction = catchInteraction;
   const control = document.createElement("button");
   row.append(control);
@@ -59,6 +63,7 @@ const click = (element: Element) =>
 
 describe("hui-generic-entity-row", () => {
   afterEach(() => {
+    vi.useRealTimers();
     document.body.innerHTML = "";
   });
 
@@ -109,5 +114,20 @@ describe("hui-generic-entity-row", () => {
     press(state);
     click(rowElement);
     expect(moreInfo).toHaveBeenCalledOnce();
+  });
+
+  // The control stops touchend, so a hold that the row starts from a touch on
+  // the control would never end and leave its indicator on the screen.
+  it("does not start a hold from a touch on the control", async () => {
+    const { control } = await mountRow(false, {
+      hold_action: { action: "more-info" },
+    });
+    const indicator = document.querySelector("action-handler") as HTMLElement;
+    vi.useFakeTimers();
+    control.dispatchEvent(
+      new Event("touchstart", { bubbles: true, composed: true })
+    );
+    vi.advanceTimersByTime(1000);
+    expect(indicator.style.transform).toContain("scale(0)");
   });
 });

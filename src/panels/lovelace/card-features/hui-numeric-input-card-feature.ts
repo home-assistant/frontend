@@ -52,7 +52,7 @@ class HuiNumericInputCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: apiContext, subscribe: true })

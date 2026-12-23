@@ -39,7 +39,7 @@ class DialogLightColorFavorite extends DirtyStateProviderMixin<LightColorFavorit
 
   @state()
   @consumeEntityState({ entityIdPath: ["_entry", "entity_id"] })
-  private _stateObj?: LightEntity;
+  private _stateObj?: LightEntity | null;
 
   @state() _dialogParams?: LightColorFavoriteDialogParams;
 

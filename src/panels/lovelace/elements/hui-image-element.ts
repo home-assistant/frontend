@@ -32,11 +32,11 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "image_entity"] })
-  private _imageStateObj?: ImageEntity;
+  private _imageStateObj?: ImageEntity | null;
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -103,7 +103,7 @@ export class HuiImageElement extends LitElement implements LovelaceElement {
             this._localize,
             this._formatEntityName,
             this._config,
-            this._stateObj
+            this._stateObj ?? undefined
           )}
           .aspectRatio=${this._config.aspect_ratio}
           .darkModeImage=${this._config.dark_mode_image}
