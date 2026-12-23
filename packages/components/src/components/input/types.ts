@@ -1,4 +1,4 @@
-import type { TextFieldTranslations } from "../../utils/field/text-field-base";
+import type { FormFieldTranslations } from "../../utils/field/form-field-base";
 
 export type HacInputType =
   | "date"
@@ -12,7 +12,7 @@ export type HacInputType =
   | "time"
   | "url";
 
-export interface HacInputTranslations extends TextFieldTranslations {
+export interface HacInputTranslations extends FormFieldTranslations {
   /** Name of the clear button. */
   clear: string;
   /** Name of the button that shows the password. */

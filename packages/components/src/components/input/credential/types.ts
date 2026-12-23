@@ -1,8 +1,8 @@
-import type { TextFieldTranslations } from "../../../utils/field/text-field-base";
+import type { FormFieldTranslations } from "../../../utils/field/form-field-base";
 
 export type HacInputCredentialType = "email" | "password" | "text";
 
-export interface HacInputCredentialTranslations extends TextFieldTranslations {
+export interface HacInputCredentialTranslations extends FormFieldTranslations {
   /** Name of the button that shows the password. */
   showPassword: string;
 }
