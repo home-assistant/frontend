@@ -6001,7 +6001,7 @@
             "recording": {
               "start": "Record audio",
               "stop": "Stop recording audio. Recording ends at {time}, or when Home Assistant restarts.",
-              "yaml": "Audio is always recorded, because debug_recording_dir is set in your configuration.yaml file.",
+              "yaml": "Audio is always recorded, because debug recording is enabled in your configuration.yaml file.",
               "active": "Recording audio for debugging",
               "error": "Failed to change audio recording",
               "dialog": {
@@ -6029,7 +6029,7 @@
               "title": "Error"
             },
             "no_events": "There were no events in this run.",
-            "no_recordings": "No audio was recorded for this run. To record audio, add debug_recording_dir to your configuration.yaml file and restart Home Assistant.",
+            "no_recordings": "No audio was recorded for this run. To record audio, select the record button in the toolbar of this page.",
             "play_audio": "Play audio",
             "raw": "Raw",
             "run": "Run",
