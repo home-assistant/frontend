@@ -74,9 +74,19 @@ describe("resolveThemeColor", () => {
         "ocean-dark": "#008800",
       },
     });
-    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("rgb(0, 170, 0)");
+    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#00aa00");
     expect(resolveThemeColor(value, "ocean", "var(--warning-color)")).toBe(
       "color-mix(in srgb, #008800 50%, var(--ocean-light, white))"
+    );
+  });
+
+  it("returns CSS color names as hex", () => {
+    const value = themes({
+      ocean: { "success-color": "red", "error-color": "rgb(255 0 0 / 50%)" },
+    });
+    expect(resolveThemeColor(value, "ocean", SUCCESS)).toBe("#ff0000");
+    expect(resolveThemeColor(value, "ocean", "var(--error-color)")).toBe(
+      "rgb(255 0 0 / 50%)"
     );
   });
 

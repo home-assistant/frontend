@@ -1,5 +1,6 @@
 import type { Connection } from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
+import { cssColorToHex } from "../common/color/hex";
 
 export interface ThemeVars {
   // Incomplete
@@ -66,7 +67,7 @@ const CSS_VARIABLE_REGEX = /var\(\s*--([\w-]+)\s*(?:,[^()]*)?\)/g;
  * the references these values contain. Returns `color` unchanged when
  * there is no theme, the theme is `default` or unknown, or the theme does not
  * define the variable: the variable then follows the theme of the place where
- * the color is shown.
+ * the color is shown. A resolved opaque color is returned in hex.
  */
 export const resolveThemeColor = (
   themes: Themes | undefined,
@@ -98,7 +99,13 @@ export const resolveThemeColor = (
     }
     resolved = next;
   }
-  return resolved;
+  if (resolved === color) {
+    return color;
+  }
+  // The card reads a name such as `red` as a CSS color, but color helpers
+  // like renderColorBadge read it as a Home Assistant color, so give them
+  // the color itself when it can be parsed.
+  return cssColorToHex(resolved) ?? resolved;
 };
 
 /** `none`: the theme has no modes and fixed colors, applied on the light base. */
