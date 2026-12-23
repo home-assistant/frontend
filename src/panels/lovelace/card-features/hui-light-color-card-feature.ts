@@ -323,6 +323,12 @@ class HuiLightColorCardFeature
           --control-slider-background-opacity: var(--gradient-opacity, 1);
           --control-slider-inset-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
         }
+        ha-control-slider:dir(rtl) {
+          --control-slider-background: linear-gradient(
+            to left,
+            var(--gradient)
+          );
+        }
         ha-control-button {
           width: 100%;
           height: 100%;
@@ -352,6 +358,9 @@ class HuiLightColorCardFeature
         }
         .saturation .preview {
           box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        .saturation .preview:dir(rtl) {
+          background: linear-gradient(to left, var(--gradient));
         }
         .inactive .axis {
           filter: saturate(0.5);
