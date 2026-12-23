@@ -1,14 +1,6 @@
-import { updateFilteredRecord } from "../../common/filtered-record";
-import { isolateCallback } from "../../common/isolate-callback";
-import type {
-  EntityStates,
-  EntityStatesChange,
-  HassEntityState,
-  Unsubscribe,
-} from "../../types";
-import { subscribeAllEntityStates } from "./index";
-
-type EntityStatesRecord = Record<string, HassEntityState>;
+import type { HassEntityState, Unsubscribe } from "../../types";
+import { subscribeFiltered } from "../collection/subscribe";
+import { ENTITY_STATES } from "./hub";
 
 /** Whether an entity belongs in the filtered entity states. */
 export type EntityStatesFilter = (
@@ -41,39 +33,6 @@ export const subscribeFilteredEntityStates = (
     callback,
   }: {
     filter: EntityStatesFilter;
-    callback: (states: EntityStatesRecord | null) => void;
+    callback: (states: Record<string, HassEntityState> | null) => void;
   }
-): Unsubscribe => {
-  const onStates = isolateCallback(callback);
-  let initialized = false;
-  let filtered = false;
-  let last: EntityStatesRecord | null = null;
-  const onChange = (
-    states: EntityStates | null,
-    change: EntityStatesChange
-  ): void => {
-    let next: EntityStatesRecord | null = null;
-    if (states) {
-      // After `filter` threw, the record can miss a change, so filter all
-      // entities again
-      const wasFiltered = filtered;
-      filtered = false;
-      next = updateFilteredRecord(
-        last,
-        states,
-        change.replace || !wasFiltered ? undefined : change.changed.keys(),
-        filter
-      );
-      filtered = true;
-    }
-    if (initialized && next === last) {
-      return;
-    }
-    initialized = true;
-    // A copy, so a card that changes its record does not change what the
-    // next update starts from
-    last = next && { ...next };
-    onStates(next);
-  };
-  return subscribeAllEntityStates(host, { callback: onChange });
-};
+): Unsubscribe => subscribeFiltered(ENTITY_STATES, host, filter, callback);

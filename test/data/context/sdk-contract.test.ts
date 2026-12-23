@@ -2,10 +2,12 @@ import { ContextProvider } from "@lit/context";
 import type { HassEntityState } from "@home-assistant/frontend-sdk";
 import {
   subscribeAllEntityStates,
+  subscribeEntityRegistryEntry,
   subscribeEntityState,
 } from "@home-assistant/frontend-sdk";
 import { describe, expect, it, vi } from "vitest";
 import {
+  entitiesContext,
   entityStatesHubContext,
   statesContext,
 } from "../../../src/data/context";
@@ -39,6 +41,19 @@ describe("@home-assistant/frontend-sdk contract", () => {
       callback,
     });
     expect(callback).toHaveBeenCalledWith(state);
+  });
+
+  it("reads the entities context", () => {
+    const { root, card } = createCard();
+    const entry = { entity_id: "light.kitchen", labels: [], platform: "hue" };
+    new ContextProvider(root, {
+      context: entitiesContext,
+      initialValue: { "light.kitchen": entry },
+    });
+
+    const callback = vi.fn();
+    subscribeEntityRegistryEntry(card, { entityId: "light.kitchen", callback });
+    expect(callback).toHaveBeenCalledWith(entry);
   });
 
   it("reads the entity states hub", () => {
