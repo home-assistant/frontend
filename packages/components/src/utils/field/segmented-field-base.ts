@@ -1,0 +1,708 @@
+import {
+  css,
+  type CSSResultGroup,
+  html,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
+import { property, query } from "lit/decorators.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
+import { closePath } from "../../icons/close";
+import { renderIcon } from "../../icons/render-icon";
+import { isPlainEnter, submitOnEnter } from "../element/form";
+import {
+  type FieldValidityKey,
+  FormFieldBase,
+  type FormFieldTranslations,
+} from "./form-field-base";
+import {
+  latinDigits,
+  type NumberSegment,
+  readDigits,
+  type Segment,
+  type SegmentValues,
+  stepNumber,
+  type ToggleSegment,
+} from "./segments";
+
+/** When a part of the value shows. `auto` shows it when the value needs it. */
+export type SegmentDisplay = "auto" | "always" | "never";
+
+export interface SegmentedFieldTranslations extends FormFieldTranslations {
+  /** Name of the clear button. */
+  clear: string;
+  /** What screen readers say for a segment without a value. */
+  empty: string;
+  /** Error of a required field without a value. */
+  valueMissing: string;
+}
+
+/** A segment, or text between segments like a colon. */
+export type SegmentPart = Segment | string;
+
+const EMPTY = "--";
+const SEPARATORS = /[:.,;\s]/;
+
+/**
+ * Base of the fields made of segments, like hours and minutes: typing with
+ * moving on to the next segment, the arrow keys, pasting, and the value they
+ * make together. Subclasses say which segments there are with `parts()`, and
+ * turn the text of the value into segment values and back.
+ */
+export abstract class SegmentedFieldBase<
+  T extends SegmentedFieldTranslations = SegmentedFieldTranslations,
+> extends FormFieldBase<T> {
+  protected static group = true;
+
+  /** Adds a button that empties the field, while something is filled in. */
+  @property({ type: Boolean, attribute: "with-clear" }) public withClear =
+    false;
+
+  @query(".segments") private _container?: HTMLElement;
+
+  /** What the segments show, also while it isn't a complete value. */
+  protected values: SegmentValues = {};
+
+  // The segment someone types in, with its digits so far. It keeps them as
+  // typed until they are done.
+  private _typing?: { key: string; digits: string };
+
+  // The focus moved on by itself, so a colon typed out of habit is ignored
+  private _movedOn = false;
+
+  private _focused = false;
+
+  // The value was set from outside since the segments last read it
+  private _outdated = true;
+
+  // The value at the last change event
+  private _committed = "";
+
+  private _selectAfterRender = false;
+
+  public get value(): string {
+    return this.normalizeValue(super.value);
+  }
+
+  public set value(value: string | null | undefined) {
+    // A parent that sets back what it got from the input event must not reset
+    // what someone is typing
+    if (!this._focused || this.normalizeValue(value ?? "") !== this.value) {
+      this._outdated = true;
+    }
+    super.value = value;
+  }
+
+  /** Counts like a native text field when Enter submits the form. */
+  public readonly type: string = "text";
+
+  /** Focuses the first empty segment, or else the first one. */
+  public focus(options?: FocusOptions): void {
+    this.validityAnchor()?.focus(options);
+  }
+
+  public blur(): void {
+    this._segmentElements().forEach((element) => element.blur());
+  }
+
+  public formResetCallback(): void {
+    super.formResetCallback();
+    this._outdated = true;
+  }
+
+  /** The segments in reading order, with the texts between them. */
+  protected abstract parts(): SegmentPart[];
+
+  /** `value` in its normal form, or empty if it isn't valid. */
+  protected abstract normalizeValue(value: string): string;
+
+  /** The segment values of a normal value, which can be empty. */
+  protected abstract segmentsFrom(value: string): SegmentValues;
+
+  /** The normal value the segments make, or empty if they aren't complete. */
+  protected abstract valueFrom(values: SegmentValues): string;
+
+  /** The segment values of a pasted text, if it can be read. */
+  protected abstract segmentsFromText(text: string): SegmentValues | undefined;
+
+  /** Called with values from outside or pasted, to show what they need. */
+  protected valuesLoaded(_values: SegmentValues): void {
+    // Subclasses can show more segments
+  }
+
+  /** What a number typed into a segment changes. */
+  protected valuesFromNumber(
+    segment: NumberSegment,
+    value: number,
+    _done: boolean
+  ): SegmentValues {
+    return { [segment.key]: value };
+  }
+
+  /** What an arrow key changes. */
+  protected valuesFromStep(
+    segment: NumberSegment,
+    direction: 1 | -1
+  ): SegmentValues {
+    return {
+      [segment.key]: stepNumber(segment, this.values[segment.key], direction),
+    };
+  }
+
+  /** Whether the segments are only partly filled in. */
+  protected isIncomplete(): boolean {
+    const segments = this.segments();
+    return !this.isBlank() && segments.some((item) => this._isEmpty(item));
+  }
+
+  /** Called when the focus leaves the field, to tidy up the segments. */
+  protected settle(): void {
+    // Subclasses can fill in or carry over
+  }
+
+  protected segments(): Segment[] {
+    return this.parts().filter(
+      (part): part is Segment => typeof part !== "string"
+    );
+  }
+
+  /** Reads the segments from the value again, like after a format change. */
+  protected loadSegments(): void {
+    this._outdated = false;
+    this._typing = undefined;
+    const { value } = this;
+    this._committed = value;
+    this.values = this.segmentsFrom(value);
+    this.valuesLoaded(this.values);
+  }
+
+  protected isBlank(): boolean {
+    return this.segments().every(
+      (segment) => this.values[segment.key] === undefined
+    );
+  }
+
+  protected readConstraints(): Partial<Record<FieldValidityKey, boolean>> {
+    return {
+      valueMissing: this.required && this.isBlank(),
+      badInput: this.isIncomplete(),
+    };
+  }
+
+  protected validityAnchor(): HTMLElement | undefined {
+    const elements = this._segmentElements();
+    const empty = this.segments().findIndex((item) => this._isEmpty(item));
+    return elements[empty] ?? elements[0];
+  }
+
+  protected hasEndButtons(): boolean {
+    return this._showClear || super.hasEndButtons();
+  }
+
+  protected defaultTranslations(): T {
+    return { ...super.defaultTranslations(), clear: "Clear", empty: "Empty" };
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (
+      this._outdated ||
+      (changedProps.has("defaultValue") && this.currentValue === undefined)
+    ) {
+      this.loadSegments();
+    }
+  }
+
+  protected updated(changedProps: PropertyValues<this>): void {
+    super.updated(changedProps);
+    if (this._selectAfterRender) {
+      this._selectAfterRender = false;
+      const active = this._segmentElements().find((element) =>
+        element.matches(":focus")
+      );
+      if (active instanceof HTMLInputElement) {
+        active.select();
+      }
+    }
+  }
+
+  protected renderControl(): TemplateResult {
+    return html`<div
+      part="segments"
+      class="segments"
+      @focusin=${this._handleFocusIn}
+      @focusout=${this._handleFocusOut}
+      @paste=${this._handlePaste}
+    >
+      ${this.parts().map((part) => {
+        if (typeof part === "string") {
+          return html`<span class="literal" aria-hidden="true">${part}</span>`;
+        }
+        return part.type === "number"
+          ? this._renderNumber(part)
+          : this._renderToggle(part);
+      })}
+    </div>`;
+  }
+
+  protected renderEnd(): unknown {
+    return html`${
+      this._showClear
+        ? html`<button
+            part="clear-button"
+            class="icon-button"
+            type="button"
+            aria-label=${this.texts.clear}
+            @click=${this._handleClear}
+          >
+            ${renderIcon(closePath)}
+          </button>`
+        : nothing
+    }${super.renderEnd()}`;
+  }
+
+  private _renderNumber(segment: NumberSegment): TemplateResult {
+    const { key, label, min, max, pad } = segment;
+    const value = this.values[key];
+    const padded = value === undefined ? "" : String(value).padStart(pad, "0");
+    const text = this._typing?.key === key ? this._typing.digits : padded;
+    // A text input, so phones show their number pad
+    return html`<input
+      part="segment"
+      class="segment number"
+      type="text"
+      role="spinbutton"
+      inputmode="numeric"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+      placeholder=${EMPTY}
+      style=${styleMap({ "--_digits": Math.max(2, pad, text.length) })}
+      .value=${live(text)}
+      ?disabled=${this.isDisabled()}
+      ?readonly=${this.readonly}
+      aria-label=${label}
+      aria-valuemin=${min}
+      aria-valuemax=${ifDefined(max)}
+      aria-valuenow=${ifDefined(value)}
+      aria-valuetext=${padded || this.texts.empty}
+      aria-required=${this.required ? "true" : "false"}
+      aria-invalid=${this.errorText() ? "true" : "false"}
+      @input=${this._handleInput}
+      @keydown=${this._handleKeyDown}
+      @click=${this._handleNumberClick}
+      @blur=${this._handleNumberBlur}
+    />`;
+  }
+
+  private _renderToggle(segment: ToggleSegment): TemplateResult {
+    const { key, label, texts, names = texts } = segment;
+    const value = this.values[key] ?? segment.default;
+    const disabled = this.isDisabled();
+    return html`<div
+      part="segment"
+      class="segment toggle"
+      role="spinbutton"
+      tabindex=${ifDefined(disabled ? undefined : "0")}
+      aria-label=${label}
+      aria-valuemin="0"
+      aria-valuemax="1"
+      aria-valuenow=${ifDefined(value)}
+      aria-valuetext=${value === undefined ? this.texts.empty : names[value]}
+      aria-required=${this.required ? "true" : "false"}
+      aria-invalid=${this.errorText() ? "true" : "false"}
+      aria-disabled=${disabled ? "true" : "false"}
+      aria-readonly=${this.readonly ? "true" : "false"}
+      @keydown=${this._handleKeyDown}
+      @click=${this._handleToggleClick}
+    >
+      ${value === undefined ? EMPTY : texts[value]}
+    </div>`;
+  }
+
+  private get _editable(): boolean {
+    return !this.isDisabled() && !this.readonly;
+  }
+
+  private get _showClear(): boolean {
+    return this.withClear && this._editable && !this.isBlank();
+  }
+
+  private _isEmpty(segment: Segment): boolean {
+    return (
+      this.values[segment.key] === undefined &&
+      (segment.type === "number" || segment.default === undefined)
+    );
+  }
+
+  private _segmentElements(): HTMLElement[] {
+    return Array.from(
+      this._container?.querySelectorAll<HTMLElement>(".segment") ?? []
+    );
+  }
+
+  private _segmentOf(ev: Event): Segment {
+    return this.segments()[
+      this._segmentElements().indexOf(ev.target as HTMLElement)
+    ];
+  }
+
+  /** Focuses the segment next to `segment`, if there is one. */
+  private _move(segment: Segment, direction: 1 | -1): boolean {
+    const index = this.segments().findIndex(({ key }) => key === segment.key);
+    const element = this._segmentElements()[index + direction];
+    element?.focus();
+    return Boolean(element);
+  }
+
+  /** Takes over what someone changed, and announces a new value. */
+  private _change(changes: SegmentValues): void {
+    const before = this.value;
+    this.values = { ...this.values, ...changes };
+    this.currentValue = this.valueFrom(this.values);
+    this.dirty = true;
+    this.requestUpdate("value");
+    // Before the event reaches listeners outside, which may read the form
+    this.syncValidity();
+    if (this.value !== before) {
+      this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    }
+  }
+
+  private _commit(): void {
+    const { value } = this;
+    if (value !== this._committed) {
+      this._committed = value;
+      this.dispatchEvent(
+        new Event("change", { bubbles: true, composed: true })
+      );
+    }
+  }
+
+  private _toggle(segment: ToggleSegment, value?: 0 | 1): void {
+    if (!this._editable) {
+      return;
+    }
+    const current = this.values[segment.key] ?? segment.default;
+    this._change({ [segment.key]: value ?? (current === 0 ? 1 : 0) });
+  }
+
+  /** Sets the toggle a character belongs to, like PM for "p". */
+  private _toggleByKey(char: string): boolean {
+    const typed = char.toLocaleLowerCase();
+    for (const segment of this.segments()) {
+      if (segment.type === "toggle") {
+        const value = segment.keys.findIndex((keys) => keys.includes(typed));
+        if (value !== -1) {
+          this._toggle(segment, value as 0 | 1);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Reads the input instead of the keys, because the keyboards of Android
+  // don't say which key it was
+  private _handleInput(ev: Event): void {
+    ev.stopPropagation();
+    const segment = this._segmentOf(ev) as NumberSegment;
+    const text = latinDigits((ev.target as HTMLInputElement).value);
+    const digits = text.replace(/\D/g, "");
+    const other = text.replace(/\d/g, "");
+    // Dictation can fill in the whole value at once
+    if (other && digits.length > 2 && this._fillIn(text)) {
+      return;
+    }
+    // Rendering brings back what a character that isn't a digit replaced
+    this.requestUpdate();
+    this._selectAfterRender = !this._typing;
+    if (!other) {
+      this._typeDigits(segment, digits);
+      return;
+    }
+    const movedOn = this._movedOn;
+    this._movedOn = false;
+    if (!this._toggleByKey(other) && SEPARATORS.test(other) && !movedOn) {
+      this._move(segment, 1);
+    }
+  }
+
+  private _typeDigits(segment: NumberSegment, typed: string): void {
+    this._movedOn = false;
+    if (!typed) {
+      this._typing = undefined;
+      this._change({ [segment.key]: undefined });
+      return;
+    }
+    const { digits, value, done } = readDigits(typed, segment);
+    this._typing = done ? undefined : { key: segment.key, digits };
+    this._selectAfterRender = done;
+    this._change(this.valuesFromNumber(segment, value, done));
+    if (done) {
+      this._movedOn = this._move(segment, 1);
+    }
+  }
+
+  private _handleNumberBlur(ev: Event): void {
+    this._finishTyping(this._segmentOf(ev) as NumberSegment);
+  }
+
+  private _handleToggleClick(ev: Event): void {
+    this._toggle(this._segmentOf(ev) as ToggleSegment);
+  }
+
+  private _finishTyping(segment: NumberSegment): void {
+    if (this._typing?.key !== segment.key) {
+      return;
+    }
+    const value = Number(this._typing.digits);
+    this._typing = undefined;
+    this._change(this.valuesFromNumber(segment, value, true));
+  }
+
+  private _handleKeyDown(ev: KeyboardEvent): void {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) {
+      return;
+    }
+    const segment = this._segmentOf(ev);
+    if (this._handleKey(ev, segment)) {
+      ev.preventDefault();
+    } else if (segment.type === "number" && isPlainEnter(ev)) {
+      this._finishTyping(segment);
+      this._commit();
+      submitOnEnter(ev, () => this.form);
+    }
+  }
+
+  private _handleKey(ev: KeyboardEvent, segment: Segment): boolean {
+    const isNumber = segment.type === "number";
+    switch (ev.key) {
+      case "ArrowLeft":
+      case "ArrowRight": {
+        const rtl = getComputedStyle(this._container!).direction === "rtl";
+        this._movedOn = false;
+        this._move(segment, (ev.key === "ArrowRight") === rtl ? -1 : 1);
+        return true;
+      }
+      case "ArrowUp":
+      case "ArrowDown":
+        if (!isNumber) {
+          this._toggle(segment);
+        } else {
+          this._setNumber(() =>
+            this.valuesFromStep(segment, ev.key === "ArrowUp" ? 1 : -1)
+          );
+        }
+        return true;
+      case "Home":
+      case "End": {
+        const value = isNumber
+          ? ev.key === "Home"
+            ? segment.min
+            : (segment.end ?? segment.max)
+          : undefined;
+        if (value !== undefined) {
+          this._setNumber(() => ({ [segment.key]: value }));
+        }
+        return isNumber;
+      }
+      case "Backspace":
+      case "Delete":
+        this._erase(segment, ev.key === "Backspace");
+        return true;
+      case "Enter":
+      case " ":
+        if (!isNumber) {
+          this._toggle(segment);
+        }
+        return !isNumber;
+      default:
+        if (!isNumber && ev.key.length === 1 && this._toggleByKey(ev.key)) {
+          // Not an input, so the app could take the key for a shortcut
+          ev.stopPropagation();
+          return true;
+        }
+        return false;
+    }
+  }
+
+  private _setNumber(changes: () => SegmentValues): void {
+    if (this._editable) {
+      this._movedOn = false;
+      this._typing = undefined;
+      this._selectAfterRender = true;
+      this._change(changes());
+    }
+  }
+
+  private _erase(segment: Segment, moveBack: boolean): void {
+    if (this._editable && this.values[segment.key] !== undefined) {
+      this._setNumber(() => ({ [segment.key]: undefined }));
+    } else if (this._typing) {
+      // A zero that isn't a value yet
+      this._typing = undefined;
+      this.requestUpdate();
+    } else if (moveBack) {
+      this._move(segment, -1);
+    }
+  }
+
+  /** Fills in all segments from a text, if it can be read. */
+  private _fillIn(text: string): boolean {
+    const values = this.segmentsFromText(text);
+    if (!values) {
+      return false;
+    }
+    this.valuesLoaded(values);
+    this._setNumber(() => values);
+    return true;
+  }
+
+  private _handlePaste(ev: ClipboardEvent): void {
+    ev.preventDefault();
+    if (!this._editable) {
+      return;
+    }
+    const text = latinDigits(ev.clipboardData?.getData("text") ?? "").trim();
+    if (this._fillIn(text)) {
+      return;
+    }
+    const segment = this._segmentOf(ev);
+    if (/^\d{1,2}$/.test(text) && segment.type === "number") {
+      this._typeDigits(segment, text);
+    }
+  }
+
+  private _handleFocusIn(ev: FocusEvent): void {
+    this._focused = true;
+    this._movedOn = false;
+    if (ev.target instanceof HTMLInputElement) {
+      ev.target.select();
+    }
+  }
+
+  // The click after the focus puts the caret where it was
+  private _handleNumberClick(ev: Event): void {
+    if (!this._typing) {
+      (ev.target as HTMLInputElement).select();
+    }
+  }
+
+  private _handleFocusOut(ev: FocusEvent): void {
+    if (this._container?.contains(ev.relatedTarget as Node | null)) {
+      return;
+    }
+    this._focused = false;
+    this.settle();
+    this.requestUpdate();
+    this.handleBlur();
+    this.syncValidity();
+    this._commit();
+  }
+
+  private _handleClear(): void {
+    this._typing = undefined;
+    const empty: SegmentValues = {};
+    for (const key of Object.keys(this.values)) {
+      empty[key] = undefined;
+    }
+    this._change(empty);
+    this._commit();
+    // The button goes away with the value
+    this.focus();
+  }
+
+  static styles: CSSResultGroup = [
+    FormFieldBase.styles,
+    css`
+      .segments {
+        flex: 1;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        /* 16px keeps iOS from zooming in on focus */
+        font-size: var(--ha-font-size-l, 16px);
+        font-variant-numeric: tabular-nums;
+        line-height: 20px;
+        /* Lines up the text with the other fields, next to the padding of the
+           first segment */
+        margin-inline-start: -4px;
+      }
+
+      .segment {
+        box-sizing: border-box;
+        flex: none;
+        margin: 0;
+        padding: 4px;
+        border: 0;
+        border-radius: var(--ha-border-radius-sm, 4px);
+        outline: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-variant-numeric: inherit;
+        line-height: inherit;
+        text-align: center;
+        white-space: nowrap;
+      }
+
+      .number {
+        width: calc(var(--_digits) * 1ch + 8px);
+      }
+
+      .number::placeholder {
+        color: var(--_secondary-color);
+        opacity: 1;
+      }
+
+      /* The whole segment is highlighted instead */
+      .number::selection {
+        background: transparent;
+      }
+
+      .toggle {
+        min-width: 28px;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .field.disabled .toggle,
+      .field.readonly .toggle {
+        cursor: default;
+      }
+
+      .segment:focus {
+        background-color: rgba(0, 154, 199, 0.2);
+        box-shadow: inset 0 -2px var(--_focus-color);
+      }
+
+      @supports (background: color-mix(in srgb, red, blue)) {
+        .segment:focus {
+          background-color: color-mix(
+            in srgb,
+            var(--_focus-color) 20%,
+            transparent
+          );
+        }
+      }
+
+      @media (forced-colors: active) {
+        .segment:focus {
+          outline: 2px solid Highlight;
+        }
+      }
+
+      .literal {
+        flex: none;
+        color: var(--_secondary-color);
+        white-space: pre;
+      }
+    `,
+  ];
+}

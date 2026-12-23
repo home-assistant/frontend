@@ -1,0 +1,282 @@
+import { css, type PropertyValues } from "lit";
+import { property } from "lit/decorators.js";
+import {
+  SegmentedFieldBase,
+  type SegmentPart,
+} from "../../../utils/field/segmented-field-base";
+import type {
+  NumberSegment,
+  SegmentValues,
+} from "../../../utils/field/segments";
+import { resolveLocale } from "../../../utils/locale";
+import {
+  formatTime,
+  getTimeFormat,
+  parsePastedTime,
+  parseTime,
+  type TimeFormat,
+  toHour12,
+  toHour24,
+} from "./time-format";
+import type {
+  HacInputTimeHourFormat,
+  HacInputTimeSeconds,
+  HacInputTimeTranslations,
+} from "./types";
+
+/** Tag name of the element. */
+export const TAG_NAME = "hac-input-time";
+
+/**
+ * For a time of day, with a segment each for hours, minutes, optional seconds
+ * and AM or PM. It takes part in forms like a native input, with its `name`,
+ * `value` and validation.
+ *
+ * - `value` is always in 24 hours, like `14:30` or `14:30:15`, whatever the
+ *   field shows. It has seconds with `seconds="always"`, or with
+ *   `seconds="auto"` when they aren't 0.
+ * - While only some segments are filled in, `value` is empty. Leaving the
+ *   field like that shows the error `translations.badInput`. AM or PM is
+ *   never picked for people, because the wrong one is easy to miss.
+ * - `hour-format` picks 12 or 24 hours. By default, the language decides, as
+ *   it does for the words for AM and PM and where they go.
+ * - The language is `locale`, else the `lang` of the page. Set `locale` when
+ *   the language can change while the field shows.
+ * - Always set `label`, also with `hide-label`: it names the group of
+ *   segments for screen readers.
+ * - Errors show like in `hac-input`: once someone changed the time and left
+ *   the field, or tried to submit the form.
+ *
+ * Typing moves on to the next segment by itself, `:` does too. The arrow keys
+ * change a segment or move between them, and a whole time can be pasted into
+ * any of them. AM and PM switch with a press, Space, Enter or the up and down
+ * arrow keys, or with A and P from any segment.
+ *
+ * @element hac-input-time
+ *
+ * @summary
+ * Field for a time of day, in 12 or 24 hours, with its label above the box,
+ * help text behind an (i), and a hint or error below.
+ *
+ * @slot label - The label, when it needs more than text. Overrides `label`.
+ * @slot description - Help text with links for the (i). Overrides `description`.
+ * @slot hint - The hint, when it needs more than text. Overrides `hint`.
+ * @slot start - Content before the time, like an icon.
+ * @slot end - Content after the time, like a button.
+ *
+ * @csspart form-control - The whole field.
+ * @csspart label-row - The row with the label, "Optional" and the (i).
+ * @csspart form-control-label - The `label` element.
+ * @csspart optional - The "Optional" marker.
+ * @csspart description-button - The `hac-info-button` that opens the description.
+ * @csspart input-wrapper - The box around the segments.
+ * @csspart segments - The row of segments.
+ * @csspart segment - A single segment, like the hours.
+ * @csspart clear-button - The clear button.
+ * @csspart hint - The hint.
+ * @csspart error - The error.
+ *
+ * @cssprop {<length>} [--hac-field-min-height=44px] - Minimum height of the box. The buttons in it are 8px smaller.
+ * @cssprop {<length>} [--hac-field-border-radius=16px] - Corner radius of the box.
+ * @cssprop {<color>} --hac-field-background - Background of the box.
+ * @cssprop {<color>} --hac-field-border-color - Border of the box.
+ * @cssprop {<color>} --hac-field-focus-color - Border of the box and highlight of the segment while focused.
+ * @cssprop {<color>} --hac-field-error-color - Border of the box and text of an error.
+ *
+ * @cssstate user-invalid - The field shows an error.
+ * @cssstate blank - Nothing is filled in.
+ *
+ * @fires input - `value` changed, also to empty when a segment is emptied.
+ * @fires change - The value was committed: someone left the field, cleared it
+ *   or pressed Enter after changing it.
+ */
+export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
+  /**
+   * When the seconds show: `auto` when a value set from outside has seconds
+   * other than 0, `always` or `never`, which drops them from the value.
+   */
+  @property() public seconds: HacInputTimeSeconds = "auto";
+
+  /** 12 or 24 hours. With `auto`, the language decides. */
+  @property({ attribute: "hour-format" })
+  public hourFormat: HacInputTimeHourFormat = "auto";
+
+  /** Language tag, like `en-GB`. Defaults to the `lang` of the page. */
+  @property() public locale?: string;
+
+  private _secondsShown = false;
+
+  /** Always `time`, like the native input. */
+  public readonly type = "time";
+
+  protected defaultTranslations(): HacInputTimeTranslations {
+    return {
+      ...super.defaultTranslations(),
+      hours: "Hours",
+      minutes: "Minutes",
+      seconds: "Seconds",
+      dayPeriod: "AM/PM",
+      valueMissing: "Enter a time.",
+      badInput: "Enter a complete time.",
+    };
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (
+      this.hasUpdated &&
+      (changedProps.has("seconds") ||
+        changedProps.has("hourFormat") ||
+        changedProps.has("locale"))
+    ) {
+      this.loadSegments();
+    }
+  }
+
+  protected parts(): SegmentPart[] {
+    const { texts } = this;
+    const { hour12, separator, dayPeriods, dayPeriodFirst } = this._format;
+    const parts: SegmentPart[] = [
+      {
+        type: "number",
+        key: "hours",
+        label: texts.hours,
+        // 13 to 19 are typed like in 24 hours, and become PM
+        ...(hour12 ? { min: 1, max: 12, typeMax: 19 } : { min: 0, max: 23 }),
+        pad: 2,
+      },
+      separator,
+      {
+        type: "number",
+        key: "minutes",
+        label: texts.minutes,
+        min: 0,
+        max: 59,
+        pad: 2,
+      },
+    ];
+    if (this._secondsShown) {
+      parts.push(separator, {
+        type: "number",
+        key: "seconds",
+        label: texts.seconds,
+        min: 0,
+        max: 59,
+        pad: 2,
+      });
+    }
+    if (hour12) {
+      const [am, pm] = dayPeriods.map((text) =>
+        text.charAt(0).toLocaleLowerCase()
+      );
+      const dayPeriod: SegmentPart = {
+        type: "toggle",
+        key: "dayPeriod",
+        label: texts.dayPeriod,
+        texts: dayPeriods,
+        // The same first letter, like in Korean, can't tell them apart
+        keys:
+          am === pm
+            ? [["a"], ["p"]]
+            : [
+                ["a", am],
+                ["p", pm],
+              ],
+      };
+      if (dayPeriodFirst) {
+        parts.unshift(dayPeriod);
+      } else {
+        parts.push(dayPeriod);
+      }
+    }
+    return parts;
+  }
+
+  protected normalizeValue(value: string): string {
+    const time = parseTime(value);
+    return time
+      ? this._formatValue(time.hours, time.minutes, time.seconds)
+      : "";
+  }
+
+  protected segmentsFrom(value: string): SegmentValues {
+    const time = parseTime(value);
+    if (!time) {
+      return {};
+    }
+    return this._format.hour12 ? { ...time, ...toHour12(time.hours) } : time;
+  }
+
+  protected valueFrom({
+    hours,
+    minutes,
+    seconds,
+    dayPeriod,
+  }: SegmentValues): string {
+    const { hour12 } = this._format;
+    if (
+      hours === undefined ||
+      minutes === undefined ||
+      (seconds === undefined && this._secondsShown) ||
+      (dayPeriod === undefined && hour12)
+    ) {
+      return "";
+    }
+    return this._formatValue(
+      hour12 ? toHour24(hours, dayPeriod!) : hours,
+      minutes,
+      seconds ?? 0
+    );
+  }
+
+  protected segmentsFromText(text: string): SegmentValues | undefined {
+    return parsePastedTime(text, this._format);
+  }
+
+  protected valuesLoaded({ seconds }: SegmentValues): void {
+    this._secondsShown =
+      this.seconds === "always" ||
+      (this.seconds !== "never" && Boolean(seconds));
+  }
+
+  protected valuesFromNumber(
+    segment: NumberSegment,
+    value: number,
+    done: boolean
+  ): SegmentValues {
+    if (segment.key !== "hours" || !this._format.hour12) {
+      return super.valuesFromNumber(segment, value, done);
+    }
+    if (value === 0 && !done) {
+      // Can still become 05
+      return { hours: undefined };
+    }
+    return value === 0 || value > 12 ? toHour12(value) : { hours: value };
+  }
+
+  private get _format(): TimeFormat {
+    return getTimeFormat(resolveLocale(this.locale), this.hourFormat);
+  }
+
+  private _formatValue(hours: number, minutes: number, seconds: number) {
+    const withSeconds =
+      this.seconds === "always" || (this.seconds !== "never" && seconds > 0);
+    return formatTime(hours, minutes, withSeconds ? seconds : undefined);
+  }
+
+  static styles = [
+    SegmentedFieldBase.styles,
+    // A time reads from left to right in every language
+    css`
+      .segments {
+        direction: ltr;
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "hac-input-time": HacInputTime;
+  }
+}

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `hac-input-time`: field for a time of day with a segment each for hours,
+  minutes, optional seconds and AM or PM, in 12 or 24 hours. Looks and
+  validates like `hac-input`.
+
 ## 0.1.0
 
 - `hac-info-button`: icon button that opens help text, which can contain
