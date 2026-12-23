@@ -168,10 +168,16 @@ describe("hac-input-color", () => {
   });
 
   it("empties the field for values that aren't colors", async () => {
-    const { field, settle } = await mount(
+    const { field, input, events, settle } = await mount(
       `<hac-input-color label="Color" value="#ABC"></hac-input-color>`
     );
     expect(field.value).toBe("#aabbcc");
+
+    // Before the render tidies it up, leaving without an edit is no change
+    field.setAttribute("value", "#DEF");
+    expect(field.value).toBe("#ddeeff");
+    input().dispatchEvent(new Event("blur"));
+    expect(events).toEqual([]);
 
     field.value = "red";
     expect(field.value).toBe("");
@@ -190,6 +196,7 @@ describe("hac-input-color", () => {
 
     type(input(), "123456");
     type(input(), "12345");
+    expect(field.value).toBe("#03a9f4");
     field.defaultValue = "#123456";
     leave(input());
     await settle();

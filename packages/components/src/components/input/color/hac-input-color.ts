@@ -179,9 +179,11 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
   }
 
   public formResetCallback(): void {
-    super.formResetCallback();
     this._draft = undefined;
     this._changedValue = undefined;
+    super.formResetCallback();
+    // The form data would keep a short color until the next render
+    this.syncValidity();
   }
 
   protected defaultTranslations(): HacInputColorTranslations {
@@ -473,16 +475,17 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
   private _handleInput(ev: Event): void {
     const text = (ev.target as HTMLInputElement).value;
     this.dirty = true;
-    this._changedValue ??= this.value;
+    const committed = (this._changedValue ??= this.value);
     if (!text) {
       this._setValue("");
       return;
     }
     this._draft = text;
-    if (FULL_HEX.test(text)) {
-      this.currentValue = `#${text.toLowerCase()}`;
-      this.requestUpdate("value");
-    }
+    // Back to the last committed color once the text isn't a full one
+    this.currentValue = FULL_HEX.test(text)
+      ? `#${text.toLowerCase()}`
+      : committed;
+    this.requestUpdate("value");
     this.syncValidity();
   }
 
@@ -501,7 +504,8 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
       this._setValue(color);
     }
     const value = this.value;
-    if (value !== (this._changedValue ?? this.defaultValue)) {
+    // Undefined while nothing was edited since the last reset
+    if (this._changedValue !== undefined && value !== this._changedValue) {
       this._changedValue = value;
       this.dispatchEvent(
         new Event("change", { bubbles: true, composed: true })
