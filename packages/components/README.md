@@ -29,7 +29,8 @@ Every element is imported on its own, in one of two ways:
 | `@home-assistant/components/<element>/scoped` | Your scoped registry | Custom cards and other code that runs inside Home Assistant |
 
 `<element>` is the tag name without the `hac-` prefix, like `card` for
-`hac-card`.
+`hac-card`. Variants of an element are nested under it, with `/` for the
+`-`: `input/credential` for `hac-input-credential`.
 
 Both use the copy bundled with your code. A scoped copy is isolated from the
 one Home Assistant registers globally, so a custom card keeps the version it
@@ -151,6 +152,12 @@ src/components/card/   <hac-card>  -> @home-assistant/components/card
   hac-card.ts          class and tag name, does not register itself
   global.ts            registers globally
   scoped.ts            element for a scoped registry  -> …/card/scoped
+```
+
+Variants of an element get a directory inside it:
+
+```
+src/components/input/credential/   <hac-input-credential>  -> @home-assistant/components/input/credential
 ```
 
 Shared code lives in `src/utils/`: `registration/` for defining elements

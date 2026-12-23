@@ -49,7 +49,7 @@ class StateCardContent extends LitElement {
   @consumeEntityStates({
     entityIdPath: ["stateObj", "attributes", "entity_id"],
   })
-  private _memberStates?: Record<string, HassEntityState>;
+  private _memberStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     let stateCard: string;

@@ -35,7 +35,7 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state()
   @consumeLocalize()
@@ -78,7 +78,7 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
     }
 
     const data = customizableListData(this._config, "controls");
-    const schema = this._schema(this._stateObj);
+    const schema = this._schema(this._stateObj ?? undefined);
 
     const translations = this._translations(this._localize);
 
@@ -95,7 +95,7 @@ export class HuiMediaPlayerPlaybackCardFeatureEditor
   }
 
   private _valueChanged(ev: CustomEvent): void {
-    const stateObj = this._stateObj;
+    const stateObj = this._stateObj ?? undefined;
     const defaults = getDefaultMediaPlayerControls(stateObj).filter(
       (control) =>
         stateObj && supportsMediaPlayerPlaybackControl(stateObj, control)

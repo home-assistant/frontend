@@ -29,7 +29,7 @@ export class HuiToggleGroupCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_config", "entities"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
   @consumeLocalize()

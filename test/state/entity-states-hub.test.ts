@@ -3,6 +3,11 @@ import type { HassEntityState } from "home-assistant-js-websocket";
 import { EntityStatesHub } from "../../src/state/entity-states-hub";
 import { createMockEntityStatesStore } from "./mock-entity-states-store";
 
+const nextTick = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve);
+  });
+
 const makeEntity = (entityId: string, state: string): HassEntityState =>
   ({ entity_id: entityId, state, attributes: {} }) as HassEntityState;
 
@@ -74,5 +79,89 @@ describe("EntityStatesHub", () => {
     unsub();
     store.set(makeEntity("light.a", "off"));
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not replay states to a listener that subscribes when ready", async () => {
+    const store = createMockEntityStatesStore({
+      "light.a": makeEntity("light.a", "on"),
+    });
+    // Like the real store, replay the states to new listeners on the next tick.
+    const storeSubscribe = store.subscribe;
+    store.subscribe = (listener) => {
+      const unsub = storeSubscribe(listener);
+      setTimeout(() =>
+        listener(store.states, { replace: true, changed: new Map() })
+      );
+      return unsub;
+    };
+    const hub = new EntityStatesHub(store);
+    await nextTick();
+
+    const listener = vi.fn();
+    hub.subscribe(listener);
+    await nextTick();
+    expect(listener).not.toHaveBeenCalled();
+
+    store.set(makeEntity("light.a", "off"));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips listeners removed during a dispatch", () => {
+    const store = createMockEntityStatesStore();
+    const hub = new EntityStatesHub(store);
+    let unsubSecond: () => void = () => undefined;
+    const first = vi.fn(() => {
+      unsubSecond();
+    });
+    const second = vi.fn();
+    hub.subscribe(first);
+    unsubSecond = hub.subscribe(second);
+
+    store.set(makeEntity("light.a", "on"));
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("does not call a listener added by an entity callback for the same change", () => {
+    const store = createMockEntityStatesStore();
+    const hub = new EntityStatesHub(store);
+    const listener = vi.fn();
+    hub.subscribeEntities(["light.a"], () => {
+      hub.subscribe(listener);
+    });
+
+    store.set(makeEntity("light.a", "on"));
+    expect(listener).not.toHaveBeenCalled();
+
+    store.set(makeEntity("light.b", "on"));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+  it("keeps calling listeners after one throws and reports the error", () => {
+    const store = createMockEntityStatesStore();
+    const hub = new EntityStatesHub(store);
+    const error = new Error("listener failed");
+    const fail = () => {
+      throw error;
+    };
+    const entityCb = vi.fn();
+    const listener = vi.fn();
+    hub.subscribeEntities(["light.a"], fail);
+    hub.subscribeEntities(["light.a"], entityCb);
+    hub.subscribe(fail);
+    hub.subscribe(listener);
+    const reported: unknown[] = [];
+    const reject = vi.spyOn(Promise, "reject").mockImplementation((reason) => {
+      reported.push(reason);
+      return Promise.resolve() as never;
+    });
+
+    try {
+      store.set(makeEntity("light.a", "on"));
+    } finally {
+      reject.mockRestore();
+    }
+    expect(entityCb).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual([error, error]);
   });
 });

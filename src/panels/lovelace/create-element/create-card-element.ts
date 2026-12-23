@@ -50,29 +50,39 @@ const LAZY_LOAD_TYPES = {
     import("../cards/energy/hui-energy-devices-detail-graph-card"),
   "energy-distribution": () =>
     import("../cards/energy/hui-energy-distribution-card"),
-  "energy-gas-graph": () => import("../cards/energy/hui-energy-gas-graph-card"),
+  "energy-resource-graph": () =>
+    import("../cards/energy/hui-energy-resource-graph-card"),
+  "energy-gas-graph": () =>
+    import("../cards/energy/hui-energy-resource-graph-card"),
   "energy-heat-graph": () =>
-    import("../cards/energy/hui-energy-heat-graph-card"),
-  "gas-devices-detail-graph": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
-  "water-devices-detail-graph": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
-  "gas-devices-graph": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
-  "water-devices-graph": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
-  "gas-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
-  "gas-flow-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-flow-sankey-card"),
-  "heat-devices-detail-graph": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-devices-detail-graph-card"),
-  "heat-devices-graph": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-devices-graph-card"),
-  "heat-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
+    import("../cards/energy/hui-energy-resource-graph-card"),
   "energy-water-graph": () =>
-    import("../cards/energy/hui-energy-water-graph-card"),
+    import("../cards/energy/hui-energy-resource-graph-card"),
+  "energy-resource-sankey": () =>
+    import("../cards/energy/hui-energy-resource-sankey-card"),
+  "gas-sankey": () => import("../cards/energy/hui-energy-resource-sankey-card"),
+  "heat-sankey": () =>
+    import("../cards/energy/hui-energy-resource-sankey-card"),
+  "water-sankey": () =>
+    import("../cards/energy/hui-energy-resource-sankey-card"),
+  "energy-resource-flow-sankey": () =>
+    import("../cards/energy/hui-energy-resource-flow-sankey-card"),
+  "gas-flow-sankey": () =>
+    import("../cards/energy/hui-energy-resource-flow-sankey-card"),
+  "water-flow-sankey": () =>
+    import("../cards/energy/hui-energy-resource-flow-sankey-card"),
+  "gas-devices-detail-graph": () =>
+    import("../cards/energy/hui-energy-devices-detail-graph-card"),
+  "heat-devices-detail-graph": () =>
+    import("../cards/energy/hui-energy-devices-detail-graph-card"),
+  "water-devices-detail-graph": () =>
+    import("../cards/energy/hui-energy-devices-detail-graph-card"),
+  "gas-devices-graph": () =>
+    import("../cards/energy/hui-energy-devices-graph-card"),
+  "heat-devices-graph": () =>
+    import("../cards/energy/hui-energy-devices-graph-card"),
+  "water-devices-graph": () =>
+    import("../cards/energy/hui-energy-devices-graph-card"),
   "energy-grid-neutrality-gauge": () =>
     import("../cards/energy/hui-energy-grid-neutrality-gauge-card"),
   "energy-grid-balance": () =>
@@ -88,10 +98,6 @@ const LAZY_LOAD_TYPES = {
   "energy-usage-graph": () =>
     import("../cards/energy/hui-energy-usage-graph-card"),
   "energy-sankey": () => import("../cards/energy/hui-energy-sankey-card"),
-  "water-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-heat-sankey-card"),
-  "water-flow-sankey": () =>
-    import("../cards/water-gas-heat/hui-water-gas-flow-sankey-card"),
   "power-sources-graph": () =>
     import("../cards/energy/hui-power-sources-graph-card"),
   "power-sankey": () => import("../cards/energy/hui-power-sankey-card"),

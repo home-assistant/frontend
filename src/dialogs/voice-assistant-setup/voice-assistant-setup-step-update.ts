@@ -30,7 +30,7 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["updateEntityId"] })
-  private _updateEntity?: HassEntityState;
+  private _updateEntity?: HassEntityState | null;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -49,7 +49,7 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
 
     if (this.hasUpdated && changedProperties.has("_updateEntity")) {
       const oldState = changedProperties.get("_updateEntity") as
-        HassEntityState | undefined;
+        HassEntityState | null | undefined;
       const newState = this._updateEntity;
       if (
         (oldState?.state === UNAVAILABLE && newState?.state !== UNAVAILABLE) ||
@@ -123,7 +123,7 @@ export class HaVoiceAssistantSetupStepUpdate extends LitElement {
     if (!this.updateEntityId) {
       return;
     }
-    const updateEntity = this._updateEntity as UpdateEntity | undefined;
+    const updateEntity = this._updateEntity as UpdateEntity | null | undefined;
     if (
       updateEntity &&
       updateEntity.state === ON &&

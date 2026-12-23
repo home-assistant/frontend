@@ -140,6 +140,7 @@ import type {
 } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
+import { areaGroupActions } from "../areas/area-group-actions";
 import { showAreaRegistryDetailDialog } from "../areas/show-dialog-area-registry-detail";
 import { showNewAutomationDialog } from "../automation/show-dialog-new-automation";
 import { showAssignCategoryDialog } from "../category/show-dialog-assign-category";
@@ -538,12 +539,14 @@ class HaScriptPicker extends LitElement {
         )}
         has-filters
         .initialGroupColumn=${this._tableSettings.grouping}
-        .renderGroupActions=${this._groupActions(
-          "script",
-          this._categories,
-          this._tableSettings.grouping,
-          this._categoryDeleted
-        )}
+        .renderGroupActions=${
+          this._groupActions(
+            "script",
+            this._categories,
+            this._tableSettings.grouping,
+            this._categoryDeleted
+          ) ?? this._areaGroupActions(this._tableSettings.grouping, this._areas)
+        }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -890,6 +893,8 @@ class HaScriptPicker extends LitElement {
   };
 
   private _groupActions = memoizeOne(categoryGroupActions);
+
+  private _areaGroupActions = memoizeOne(areaGroupActions);
 
   private _categoryDeleted = (categoryId: string) => {
     const value = listFilterValue(this._filters["ha-filter-categories"]?.value);

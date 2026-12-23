@@ -50,11 +50,11 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_nestedGroupIds"] })
-  private _nestedGroups?: Record<string, HassEntityState>;
+  private _nestedGroups?: Record<string, HassEntityState> | null;
 
   @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
@@ -122,7 +122,7 @@ class HuiGroupEntityRow extends LitElement implements LovelaceRow {
       <hui-generic-entity-row .stateObj=${stateObj} .config=${this._config}>
         ${
           computeCanToggle(
-            this._nestedGroups,
+            this._nestedGroups ?? undefined,
             stateObj.attributes.entity_id,
             new Set([stateObj.entity_id])
           )

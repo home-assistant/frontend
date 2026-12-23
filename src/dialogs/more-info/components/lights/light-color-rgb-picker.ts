@@ -272,9 +272,27 @@ class LightRgbColorPicker extends LitElement {
     this._throttleUpdateColor();
   }
 
-  private _throttleUpdateColor = throttle(() => this._updateColor(), 500);
+  private _throttleUpdateColor = throttle(
+    (pickedRgb?: [number, number, number]) => this._updateColor(pickedRgb),
+    500
+  );
 
-  private _updateColor() {
+  private _updateColor(pickedRgb?: [number, number, number]) {
+    // The color input picks a brightness too, which hue and saturation lose
+    if (pickedRgb) {
+      if (
+        lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW) ||
+        lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW)
+      ) {
+        this._setRgbWColor(pickedRgb);
+        return;
+      }
+      if (lightSupportsColorMode(this.stateObj!, LightColorMode.RGB)) {
+        this._applyColor({ rgb_color: pickedRgb });
+        return;
+      }
+    }
+
     const hs_color = [
       this._hsPickerValue![0],
       this._hsPickerValue![1] * 100,
@@ -310,13 +328,9 @@ class LightRgbColorPicker extends LitElement {
           });
           return;
         }
-        const ajustedRgbColor = this._adjustColorBrightness(
-          rgb_color,
-          this._brightnessAdjusted,
-          true
-        );
+        // rgb_color is already at full intensity, brightness_pct dims it
         this._applyColor(
-          { rgb_color: ajustedRgbColor },
+          { rgb_color },
           { brightness_pct: brightnessPercentage }
         );
       } else {
@@ -335,6 +349,7 @@ class LightRgbColorPicker extends LitElement {
     this._hsPickerValue = [hsv[0], hsv[1]];
 
     if (
+      lightSupportsColorMode(this.stateObj!, LightColorMode.RGB) ||
       lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW) ||
       lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW)
     ) {
@@ -342,7 +357,7 @@ class LightRgbColorPicker extends LitElement {
     }
 
     this._pendingSync.schedule();
-    this._throttleUpdateColor();
+    this._throttleUpdateColor(rgb);
   }
 
   private _hsColorChanged(ev: CustomEvent) {

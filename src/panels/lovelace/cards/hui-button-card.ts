@@ -114,7 +114,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({
@@ -177,7 +177,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
     if (!this._config) {
       return nothing;
     }
-    const stateObj = this._stateObj;
+    const stateObj = this._stateObj ?? undefined;
 
     if (this._config.entity && !stateObj) {
       return html`

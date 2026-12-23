@@ -22,7 +22,7 @@ class HuiCoverEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: CoverEntity;
+  private _stateObj?: CoverEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
