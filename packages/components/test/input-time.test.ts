@@ -289,6 +289,15 @@ describe("hac-input-time", () => {
     expect(texts()).toEqual(["", "30"]);
     expect(field.checkValidity()).toBe(false);
 
+    // Also while the hour is still being typed
+    field.hourFormat = "12";
+    await settle();
+    field.focus();
+    await type("1");
+    field.hourFormat = "24";
+    await settle();
+    expect(texts()).toEqual(["", "30"]);
+
     field.seconds = "always";
     await settle();
     field.focus();

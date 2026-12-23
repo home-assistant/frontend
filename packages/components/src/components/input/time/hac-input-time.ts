@@ -263,17 +263,19 @@ export class HacInputTime extends SegmentedFieldBase<HacInputTimeTranslations> {
     if (hours === undefined) {
       return;
     }
-    this.values = {
-      ...this.values,
-      ...(hour12
-        ? toHour12(hours)
-        : {
-            // Without AM or PM, it could be either hour
-            hours:
-              dayPeriod === undefined ? undefined : toHour24(hours, dayPeriod),
-            dayPeriod: undefined,
-          }),
-    };
+    if (hour12) {
+      this.values = { ...this.values, ...toHour12(hours) };
+    } else if (dayPeriod !== undefined) {
+      this.values = {
+        ...this.values,
+        hours: toHour24(hours, dayPeriod),
+        dayPeriod: undefined,
+      };
+    } else {
+      // Without AM or PM, it could be either hour
+      this.values = { ...this.values, hours: undefined };
+      this.refreshSegments();
+    }
   }
 
   private _formatValue(hours: number, minutes: number, seconds: number) {

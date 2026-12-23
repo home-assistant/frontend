@@ -113,7 +113,8 @@ export abstract class SegmentedFieldBase<
   }
 
   public blur(): void {
-    const active = this._activeElement;
+    // Can be called before the first render, like on a native input
+    const active = this.hasUpdated ? this._activeElement : null;
     if (this._isInside(active)) {
       (active as HTMLElement).blur();
     }
