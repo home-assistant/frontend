@@ -129,7 +129,7 @@ describe("hac-input-duration", () => {
     expect(texts()).toEqual(["−", "2", "0"]);
     expect(active()).toBe(2);
     document.querySelector("button")!.focus();
-    expect(events.at(-1)).toBe("change:-02:00");
+    expect(events.slice(-1)).toEqual(["change:-02:00"]);
   });
 
   // Without focus somewhere in the field, leaving it can't send the change
@@ -141,7 +141,7 @@ describe("hac-input-duration", () => {
     await paste("01:15");
     expect(active()).toBe(0);
     document.querySelector("button")!.focus();
-    expect(events.at(-1)).toBe("change:01:15:00");
+    expect(events.slice(-1)).toEqual(["change:01:15:00"]);
   });
 
   // Otherwise nobody could type another negative duration
