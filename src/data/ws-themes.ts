@@ -51,6 +51,47 @@ export const subscribeThemes = (
     onChange
   );
 
+const CSS_VARIABLE_REGEX = /^var\(\s*--([\w-]+)\s*\)$/;
+
+/**
+ * Resolve a CSS color such as `var(--success-color)` against a theme that is
+ * applied to a single element, such as a card's `theme`, for UI shown outside
+ * that element, like an editor.
+ *
+ * Returns the theme's value for the variable in the current mode, following
+ * `var()` references the theme also defines. Returns `color` unchanged when
+ * there is no theme, the theme is `default` or unknown, or the theme does not
+ * define the variable: the variable then follows the theme of the place where
+ * the color is shown.
+ */
+export const resolveThemeColor = (
+  themes: Themes | undefined,
+  themeName: string | undefined,
+  color: string
+): string => {
+  const theme =
+    themeName && themeName !== "default"
+      ? themes?.themes[themeName]
+      : undefined;
+  if (!theme) {
+    return color;
+  }
+  const variables = getThemeVariables(theme, themes!.darkMode);
+  const seen = new Set<string>();
+  let resolved = color;
+  let match = CSS_VARIABLE_REGEX.exec(resolved);
+  while (match && !seen.has(match[1])) {
+    seen.add(match[1]);
+    const value = variables[match[1]];
+    if (typeof value !== "string" || !value.trim()) {
+      break;
+    }
+    resolved = value.trim();
+    match = CSS_VARIABLE_REGEX.exec(resolved);
+  }
+  return resolved;
+};
+
 /** `none`: the theme has no modes and fixed colors, applied on the light base. */
 export type ThemeModeSupport = "both" | "light" | "dark" | "none";
 

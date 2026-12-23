@@ -9,6 +9,8 @@ import {
   string,
 } from "superstruct";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../data/entity/entity_attributes";
+import { resolveThemeColor } from "../../../../data/ws-themes";
+import type { HomeAssistant } from "../../../../types";
 import {
   DEFAULT_MAX,
   DEFAULT_MIN,
@@ -90,6 +92,9 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   GaugeCardConfig,
   GaugeCardFormData
 > {
+  // The swatches follow the card's theme.
+  public schemaDependencies = ["theme"];
+
   public assertConfig(config: GaugeCardConfig): void {
     assert(config, cardConfigStruct);
   }
@@ -135,7 +140,14 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
     return config;
   }
 
-  public getSchema(): LovelaceConfigEditorSchema {
+  public getSchema(
+    data: GaugeCardFormData,
+    hass: HomeAssistant
+  ): LovelaceConfigEditorSchema {
+    // The card applies its own theme, which the editor does not have.
+    const themeColor = (color: string) =>
+      resolveThemeColor(hass.themes, data.theme, color);
+
     return {
       tabs: [
         {
@@ -219,7 +231,10 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                       default_color: "default",
                       translation_key: "color",
                       extra_options: [
-                        { value: "default", display_color: severityMap.normal },
+                        {
+                          value: "default",
+                          display_color: themeColor(severityMap.normal),
+                        },
                       ],
                     },
                   },
@@ -262,7 +277,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                         number: {
                           mode: "box",
                           step: "any",
-                          color_swatch: severityMap.green,
+                          color_swatch: themeColor(severityMap.green),
                         },
                       },
                     },
@@ -272,7 +287,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                         number: {
                           mode: "box",
                           step: "any",
-                          color_swatch: severityMap.yellow,
+                          color_swatch: themeColor(severityMap.yellow),
                         },
                       },
                     },
@@ -282,7 +297,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
                         number: {
                           mode: "box",
                           step: "any",
-                          color_swatch: severityMap.red,
+                          color_swatch: themeColor(severityMap.red),
                         },
                       },
                     },
