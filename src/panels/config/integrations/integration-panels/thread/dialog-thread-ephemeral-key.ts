@@ -115,7 +115,7 @@ class DialogThreadEphemeralKey extends DialogMixin<DialogThreadEphemeralKeyParam
     return html`<p>
         ${this._i18n.localize("ui.panel.config.thread.share_credentials_text")}
       </p>
-      <p class="code">${key.replace(/(\d{3})(?=\d)/g, "$1 ")}</p>
+      <p class="code" dir="ltr">${key.replace(/(\d{3})(?=\d)/g, "$1 ")}</p>
       <ha-qr-code
         .data=${key}
         error-correction-level="quartile"
