@@ -210,7 +210,6 @@ class StepFlowForm extends LitElement {
         alert-type="info"
         class="debug-logging"
         dismissable
-        .narrow=${this.narrow}
         .title=${this._i18n.localize(
           "ui.panel.config.integrations.config_entry.debug_log_ready"
         )}
@@ -220,16 +219,17 @@ class StepFlowForm extends LitElement {
         ${this._i18n.localize(
           "ui.panel.config.integrations.config_entry.debug_log_ready_description"
         )}
-        <ha-button
-          slot="action"
-          size="s"
-          appearance="filled"
-          .loading=${this._debugLoggingChanging}
-          @click=${this._retryDownloadDebugLog}
-        >
-          <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
-          ${this._i18n.localize("ui.common.download")}
-        </ha-button>
+        <div class="debug-log-download">
+          <ha-button
+            size="s"
+            appearance="filled"
+            .loading=${this._debugLoggingChanging}
+            @click=${this._retryDownloadDebugLog}
+          >
+            <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
+            ${this._i18n.localize("ui.common.download")}
+          </ha-button>
+        </div>
       </ha-alert>`;
     }
     if (!this._debugLogging) {
@@ -624,6 +624,9 @@ class StepFlowForm extends LitElement {
 
         ha-alert.debug-logging ha-button::part(label) {
           white-space: nowrap;
+        }
+        .debug-log-download {
+          margin-top: var(--ha-space-2);
         }
       `,
     ];
