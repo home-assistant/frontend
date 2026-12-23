@@ -733,7 +733,11 @@ export abstract class SegmentedFieldBase<
       return;
     }
     const segment: Segment | undefined = this._segmentOf(ev);
-    if (/^\d{1,2}$/.test(text) && segment?.type === "number") {
+    if (segment?.type !== "number" || !/^\d{1,6}$/.test(text)) {
+      return;
+    }
+    const { max, typeMax = max } = segment;
+    if (typeMax === undefined || Number(text) <= typeMax) {
       this._typeDigits(segment, text);
     }
   }
