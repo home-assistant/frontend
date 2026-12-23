@@ -1,11 +1,12 @@
 import { sameItems, sameRecord } from "../../common/compare";
-import { KeyedSubscription } from "../../common/keyed-subscription";
 import type { HassEntityState } from "../../types";
-import { subscribeEntityStatesRecord } from "./entity-states-record";
+import { ElementSubscription } from "../collection/element-subscription";
+import { subscribeEntries } from "../collection/subscribe";
 import {
   type EntityStatesFilter,
   subscribeFilteredEntityStates,
 } from "./filtered-entity-states";
+import { ENTITY_STATES } from "./hub";
 import { subscribeEntityState } from "./index";
 
 /**
@@ -32,17 +33,15 @@ import { subscribeEntityState } from "./index";
  *   }
  * }
  */
-export class EntityStateSubscription {
-  private readonly _subscription: KeyedSubscription<
-    string,
-    HassEntityState | null
-  >;
-
+export class EntityStateSubscription extends ElementSubscription<
+  string,
+  HassEntityState | null
+> {
   public constructor(
     host: Element,
     callback: (state: HassEntityState | null | undefined) => void
   ) {
-    this._subscription = new KeyedSubscription(
+    super(
       host,
       {
         subscribe: (subscriptionHost, entityId, onState) =>
@@ -57,15 +56,7 @@ export class EntityStateSubscription {
 
   /** `undefined` stops the subscription, and `callback` gets `undefined`. */
   public setEntityId(entityId: string | undefined): void {
-    this._subscription.setKey(entityId);
-  }
-
-  public connect(): void {
-    this._subscription.connect();
-  }
-
-  public disconnect(): void {
-    this._subscription.disconnect();
+    this.setKey(entityId);
   }
 }
 
@@ -74,36 +65,35 @@ export class EntityStateSubscription {
  * a record of the entities that exist, keyed by entity ID, or `null` while
  * the states have not loaded yet.
  */
-export class EntityStatesSubscription {
-  private readonly _subscription: KeyedSubscription<
-    readonly string[],
-    Record<string, HassEntityState> | null
-  >;
-
+export class EntityStatesSubscription extends ElementSubscription<
+  readonly string[],
+  Record<string, HassEntityState> | null
+> {
   public constructor(
     host: Element,
     callback: (
       states: Record<string, HassEntityState> | null | undefined
     ) => void
   ) {
-    this._subscription = new KeyedSubscription(
+    super(
       host,
-      { subscribe: subscribeEntityStatesRecord, sameKey: sameItems },
+      {
+        subscribe: (subscriptionHost, entityIds, onStates) =>
+          subscribeEntries(
+            ENTITY_STATES,
+            subscriptionHost,
+            entityIds,
+            onStates
+          ),
+        sameKey: sameItems,
+      },
       callback
     );
   }
 
   public setEntityIds(entityIds: readonly string[] | undefined): void {
     // A copy, so changing the array later is not mistaken for the same IDs
-    this._subscription.setKey(entityIds && [...entityIds]);
-  }
-
-  public connect(): void {
-    this._subscription.connect();
-  }
-
-  public disconnect(): void {
-    this._subscription.disconnect();
+    this.setKey(entityIds && [...entityIds]);
   }
 }
 
@@ -134,19 +124,17 @@ export class EntityStatesSubscription {
  *   }
  * }
  */
-export class FilteredEntityStatesSubscription {
-  private readonly _subscription: KeyedSubscription<
-    EntityStatesFilter,
-    Record<string, HassEntityState> | null
-  >;
-
+export class FilteredEntityStatesSubscription extends ElementSubscription<
+  EntityStatesFilter,
+  Record<string, HassEntityState> | null
+> {
   public constructor(
     host: Element,
     callback: (
       states: Record<string, HassEntityState> | null | undefined
     ) => void
   ) {
-    this._subscription = new KeyedSubscription(
+    super(
       host,
       {
         subscribe: (subscriptionHost, filter, onStates) =>
@@ -166,14 +154,6 @@ export class FilteredEntityStatesSubscription {
    * `undefined`.
    */
   public setFilter(filter: EntityStatesFilter | undefined): void {
-    this._subscription.setKey(filter);
-  }
-
-  public connect(): void {
-    this._subscription.connect();
-  }
-
-  public disconnect(): void {
-    this._subscription.disconnect();
+    this.setKey(filter);
   }
 }

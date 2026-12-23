@@ -20,6 +20,15 @@ First release.
   takes `when`: while it returns `false` there is no subscription and the
   field keeps its last value. `watch` filters all entities again when host
   properties change.
+- Entity registry: `subscribeEntityRegistryEntry`,
+  `subscribeAllEntityRegistryEntries` and
+  `subscribeFilteredEntityRegistryEntries`, the classes
+  `EntityRegistryEntrySubscription`, `EntityRegistryEntriesSubscription` and
+  `FilteredEntityRegistryEntriesSubscription`, and the Lit decorators
+  `consumeEntityRegistryEntry`, `consumeEntityRegistryEntries`,
+  `consumeAllEntityRegistryEntries` and `consumeFilteredEntityRegistryEntries`.
+  They work like the ones for entity states. An entity without a unique ID has
+  a state but no entry, so its entry is `undefined`.
 - `EntityStateSubscription` and `EntityStatesSubscription` for elements
   without Lit: they subscribe while the element is connected and follow
   changes to the entity IDs.

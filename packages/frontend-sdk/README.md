@@ -71,4 +71,4 @@ panels that keep working across Home Assistant releases:
 
 Custom panels with `embed_iframe: true` run in their own document. The SDK
 finds entity states there from Home Assistant 2027.1. On older versions it
-calls back with `null`.
+calls back with `null`. The entity registry is not available there yet.
