@@ -252,15 +252,19 @@ class HuiLightColorCardFeature
 
   protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    if (!changedProps.has("_stateObj")) {
-      return;
-    }
-    const oldStateObj = changedProps.get("_stateObj") as
-      LightEntity | undefined;
-    if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
+    const oldContext = changedProps.get("context") as
+      LovelaceCardFeatureContext | undefined;
+    // The state of a new entity is only set after willUpdate
+    if (
+      changedProps.has("context") &&
+      oldContext?.entity_id !== this.context?.entity_id
+    ) {
       this._pendingSync.reset();
-    }
-    if (this._pendingSync.shouldSync()) {
+      this._pendingColor = undefined;
+    } else if (
+      changedProps.has("_stateObj") &&
+      this._pendingSync.shouldSync()
+    ) {
       this._pendingColor = undefined;
     }
   }
