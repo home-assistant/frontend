@@ -395,6 +395,9 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
         class=${classMap({ swatch: true, empty: !color })}
         type="button"
         ?disabled=${this.isDisabled()}
+        aria-disabled=${ifDefined(
+          this.readonly && !this.isDisabled() ? "true" : undefined
+        )}
         aria-label=${ifDefined(this._swatchLabel(isControl))}
         aria-labelledby=${ifDefined(
           isControl || this._swatchLabel(isControl)
@@ -687,6 +690,11 @@ export class HacInputColor extends FormFieldBase<HacInputColorTranslations> {
         /* Keeps colors like the background's apart from it */
         box-shadow: inset 0 0 0 1px
           color-mix(in srgb, var(--_text-color) 20%, transparent);
+      }
+
+      /* High contrast modes would show every color the same */
+      .swatch:not(.empty) .dot {
+        forced-color-adjust: none;
       }
 
       .swatch-only .dot {
