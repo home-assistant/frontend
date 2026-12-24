@@ -73,6 +73,8 @@ interface MediaPlayerEntityAttributes extends HassEntityStateAttributeBase {
   sound_mode?: string;
   sound_mode_list?: string[];
   group_members?: string[];
+  session_id?: string;
+  native_audio_state?: string;
 }
 
 export interface MediaPlayerEntity extends HassEntityStateBase {

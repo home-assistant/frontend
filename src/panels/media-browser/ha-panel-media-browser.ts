@@ -68,6 +68,7 @@ import {
   localMediaPlayerForPreference,
   prefersNativeAudio,
   supportsNativeAudio,
+  type NativeAudioState,
 } from "../../external_app/native_audio";
 import type { NativeAudioPreferenceChangeDetail } from "../../external_app/external_messaging";
 import type { ResolvedMediaSource } from "../../data/media_source";
@@ -147,7 +148,15 @@ class PanelMediaBrowser extends LitElement {
 
   @state() private _allowRemoteControl = false;
 
+  @state() private _nativeAudioSessionId?: string;
+
   private _nativeAudioPreferenceApplied = false;
+
+  private _nativeAudioStateUnsubscribe?: () => void;
+
+  private _nativeAudioStateRequested = false;
+
+  private _nativeAudioSequence = -1;
 
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: HomeAssistantConnection;
@@ -185,6 +194,8 @@ class PanelMediaBrowser extends LitElement {
       this._handleNativeAudioPreferenceChanged
     );
     this._nativeAudioPreferenceApplied = false;
+    this._nativeAudioStateUnsubscribe?.();
+    this._nativeAudioStateUnsubscribe = undefined;
     super.disconnectedCallback();
     this._collectionUpdates?.then(
       (unsubscribe) => unsubscribe(),
@@ -208,12 +219,69 @@ class PanelMediaBrowser extends LitElement {
       this._preferNativePlayer =
         this._nativeAudioAvailable && detail.preferNativePlayer;
       this._applyPreferredLocalPlayer();
+      this._refreshNativeAudioSession();
     }
     if (typeof detail?.allowRemoteControl === "boolean") {
       this._allowRemoteControl =
         this._nativeAudioAvailable && detail.allowRemoteControl;
+      this._refreshNativeAudioSession();
     }
   };
+
+  private _acceptNativeAudioState = (audioState: NativeAudioState) => {
+    if (audioState.sequence < this._nativeAudioSequence) {
+      return;
+    }
+    this._nativeAudioSequence = audioState.sequence;
+    this._nativeAudioSessionId =
+      this._preferNativePlayer && this._allowRemoteControl
+        ? (audioState.session_id ?? undefined)
+        : undefined;
+  };
+
+  private _refreshNativeAudioSession() {
+    const bridge = window.companionAudio;
+    if (
+      !this._nativeAudioAvailable ||
+      !this._preferNativePlayer ||
+      !this._allowRemoteControl ||
+      !bridge ||
+      this._nativeAudioStateRequested
+    ) {
+      if (!this._preferNativePlayer || !this._allowRemoteControl) {
+        this._nativeAudioSessionId = undefined;
+      }
+      return;
+    }
+    this._nativeAudioStateRequested = true;
+    void bridge
+      .request("state", {})
+      .then(this._acceptNativeAudioState)
+      .catch((error: unknown) => {
+        // eslint-disable-next-line no-console
+        console.warn(
+          "Unable to identify this device's native audio player",
+          error
+        );
+      })
+      .finally(() => {
+        this._nativeAudioStateRequested = false;
+      });
+  }
+
+  private _subscribeToNativeAudioState() {
+    if (!this._nativeAudioAvailable || this._nativeAudioStateUnsubscribe) {
+      return;
+    }
+    const bridge = window.companionAudio;
+    if (!bridge) {
+      return;
+    }
+    this._nativeAudioStateUnsubscribe = bridge.subscribe(
+      this._acceptNativeAudioState
+    );
+    this._refreshNativeAudioSession();
+  }
 
   private _applyPreferredLocalPlayer(): boolean {
     const segments = this.route.path
@@ -386,7 +454,8 @@ class PanelMediaBrowser extends LitElement {
           this._preferNativePlayer
         )}
         .allowRemoteControl=${this._allowRemoteControl}
-        .hideRemotePlayers=${this._nativeAudioAvailable}
+        .nativeAudioAvailable=${this._nativeAudioAvailable}
+        .nativeAudioSessionId=${this._nativeAudioSessionId}
         .narrow=${this.narrow}
         @player-picked=${this._playerPicked}
       ></ha-bar-media-player>
@@ -533,6 +602,7 @@ class PanelMediaBrowser extends LitElement {
       this._allowRemoteControl = allowsHomeAssistantPlaybackControl(
         this._hassConfig.auth
       );
+      this._subscribeToNativeAudioState();
       if (this._applyPreferredLocalPlayer()) {
         return;
       }
@@ -551,6 +621,10 @@ class PanelMediaBrowser extends LitElement {
     }
 
     if (!changedProps.has("route")) {
+      return;
+    }
+
+    if (this._nativeAudioAvailable && this._applyPreferredLocalPlayer()) {
       return;
     }
 
@@ -656,18 +730,8 @@ class PanelMediaBrowser extends LitElement {
 
     if (!isLocalMediaPlayer(playerId)) {
       this._player.showResolvingNewMediaPicked();
-      try {
-        await this._player.stopNativePlayback();
-        if (playerId !== this._entityId) return;
-      } catch {
-        showAlertDialog(this, {
-          text: this._localize(
-            "ui.components.media-browser.native_audio_error"
-          ),
-        });
-        this._player.hideResolvingNewMediaPicked();
-        return;
-      }
+      await this._player.stopNativePlayback();
+      if (playerId !== this._entityId) return;
       try {
         await mediaPlayerPlayMedia(
           this._api.callService,
@@ -733,15 +797,7 @@ class PanelMediaBrowser extends LitElement {
       return;
     }
 
-    try {
-      await this._player.stopNativePlayback();
-    } catch {
-      showAlertDialog(this, {
-        text: this._localize("ui.components.media-browser.native_audio_error"),
-      });
-      this._player.hideResolvingNewMediaPicked();
-      return;
-    }
+    await this._player.stopNativePlayback();
     if (playerId !== this._entityId) return;
     showWebBrowserPlayMediaDialog(this, {
       sourceUrl: resolvedUrl.url,

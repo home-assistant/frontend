@@ -66,8 +66,7 @@ export class HaMediaPlayerPicker extends LitElement {
   public localPlayer: typeof BROWSER_PLAYER | typeof NATIVE_PLAYER =
     BROWSER_PLAYER;
 
-  @property({ type: Boolean, attribute: false })
-  public hideRemotePlayers = false;
+  @property({ attribute: false }) public nativeAudioSessionId?: string;
 
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
@@ -136,7 +135,7 @@ export class HaMediaPlayerPicker extends LitElement {
       ...getRemoteMediaPlayers(
         Object.values(this._states),
         this._entities,
-        this.hideRemotePlayers
+        this.nativeAudioSessionId
       ).map<MediaPlayerComboBoxItem>((stateObj) => {
         const entityId = stateObj.entity_id;
         const domainName = domainToName(
@@ -275,15 +274,17 @@ declare global {
 export const getRemoteMediaPlayers = (
   states: HassEntityState[],
   entities: ContextType<typeof entitiesContext>,
-  hideRemotePlayers: boolean
+  nativeAudioSessionId?: string
 ): MediaPlayerEntity[] => {
-  if (hideRemotePlayers) {
-    return [];
-  }
   return states.filter(
     (entity): entity is MediaPlayerEntity =>
       computeStateDomain(entity) === "media_player" &&
       supportsFeature(entity, MediaPlayerEntityFeature.BROWSE_MEDIA) &&
-      !entities[entity.entity_id]?.hidden
+      !entities[entity.entity_id]?.hidden &&
+      !(
+        nativeAudioSessionId &&
+        entity.attributes.native_audio_state !== undefined &&
+        entity.attributes.session_id === nativeAudioSessionId
+      )
   );
 };

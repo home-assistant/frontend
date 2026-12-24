@@ -92,8 +92,10 @@ export class BarMediaPlayer extends LitElement {
   @property({ type: Boolean, attribute: false })
   public allowRemoteControl = false;
 
+  @property({ attribute: false }) public nativeAudioSessionId?: string;
+
   @property({ type: Boolean, attribute: false })
-  public hideRemotePlayers = false;
+  public nativeAudioAvailable = false;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
@@ -189,10 +191,33 @@ export class BarMediaPlayer extends LitElement {
 
   public async stopNativePlayback() {
     const bridge = window.companionAudio;
-    if (!bridge) return;
-    const snapshot = await bridge.request("state", {});
-    if (snapshot.session_id) {
-      await bridge.request("stop", { session_id: snapshot.session_id });
+    if (!this.nativeAudioAvailable || !bridge) return;
+
+    let timeout: number | undefined;
+    try {
+      await Promise.race([
+        (async () => {
+          const snapshot = await bridge.request("state", {});
+          if (snapshot.session_id) {
+            await bridge.request("stop", {
+              session_id: snapshot.session_id,
+            });
+          }
+        })(),
+        new Promise<never>((_, reject) => {
+          timeout = window.setTimeout(
+            () => reject(new Error("Native audio stop timed out")),
+            2000
+          );
+        }),
+      ]);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn("Unable to stop native audio before other playback", error);
+    } finally {
+      if (timeout !== undefined) {
+        window.clearTimeout(timeout);
+      }
     }
   }
 
@@ -481,7 +506,7 @@ export class BarMediaPlayer extends LitElement {
           <ha-media-player-picker
             class="player-menu"
             .localPlayer=${this.localPlayer}
-            .hideRemotePlayers=${this.hideRemotePlayers}
+            .nativeAudioSessionId=${this.nativeAudioSessionId}
             .value=${
               isLocalMediaPlayer(this.entityId)
                 ? this.localPlayer

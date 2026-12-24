@@ -62,9 +62,9 @@ Built on `LitElement`. Renders `ha-generic-picker` with this web browser and the
 - `behaviour.3` There is no clear button, and an empty value isn't passed on.
 - `behaviour.4` The local output is represented by one "This device" option;
   Companion uses its native output when that preference is enabled.
-- `behaviour.5` Companion callers hide remote Home Assistant players so the
-  phone is not offered back to itself as a remote target. Desktop callers keep
-  remote players available.
+- `behaviour.5` Companion callers hide the remote player for the current native
+  audio session, so the phone is not offered back to itself. Other remote
+  players remain available.
 
 **Content** `[review]`
 
