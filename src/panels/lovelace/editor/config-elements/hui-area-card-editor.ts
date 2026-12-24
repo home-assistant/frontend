@@ -215,10 +215,13 @@ export class AreaCardEditor implements LovelaceConfigEditor<
 
   public dataToConfig(data: AreaCardFormData): AreaCardConfig {
     const { content_layout, ...rest } = data;
-    const config: AreaCardConfig = {
-      ...rest,
-      vertical: content_layout === "vertical",
-    };
+    const config: AreaCardConfig = { ...rest };
+
+    // Only the compact type has a vertical layout, and the card turns
+    // `vertical` off for the other types, so it is only written in compact.
+    if (content_layout === "vertical" && config.display_type === "compact") {
+      config.vertical = true;
+    }
 
     if (!config.features) {
       delete config.features;
