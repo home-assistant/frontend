@@ -19,7 +19,7 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 - Do not report as a bug a behaviour that the description, a code comment or a test shows is intended, or that matches what the code next to it already does. If the choice looks wrong, ask about it once, as a question.
 - Report each problem once, on the first place it shows, and list the other places in the same comment. When the cause is in a shared component that the change only uses, report it once, not on every pull request that uses the component.
 - Flag a finding as pre-existing when the issue already exists on the base branch and the change only touches, moves or sits next to that code. Confirm against the base branch before flagging.
-- Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval. The one exception is the question in [Something New Without a Conversation](#something-new-without-a-conversation), which makes it "Needs a closer look". Nothing else does: not a comment there, and not a change that waits for UX.
+- Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval.
 - Read the description before asking for something it could hold, such as screenshots, a documentation link or the reason for a choice. Do not ask for what is already there.
 - When the [contributor docs](https://contributors.home-assistant.io/frontend/) explain what a finding is about, link the section, so the author can read the full version. The comment still says what is wrong and how to fix it. Only link a page or section that the skills link or that you have opened.
 - Needing a person to try the change on screen is true of every visible change. It is not a finding and does not change the overall assessment. `ha-frontend-ux-readiness` decides when further UI/UX input is needed.
@@ -45,24 +45,23 @@ Go by what the diff does, not by the selected box. When it adds, changes or remo
 
 If there is no such place, look for the conversation that led to the change, because a new feature or changed behavior [starts with one](https://contributors.home-assistant.io/frontend/development/plan-your-change/#talk-about-it-first). Open what the description links and read it to the end, replies included. Then take the first of these that fits:
 
-1. **Nothing is linked** that could be that conversation, such as only a backend or documentation pull request: leave a comment. This is never a question.
-2. **You read what is linked, and it is settled:** leave no comment. There is a decision, or a designer or frontend maintainer agrees with the proposal and no big questions are left open, as [Start with a design discussion](https://contributors.home-assistant.io/frontend/development/plan-your-change/#start-with-a-design-discussion) says. An approved design, a task that is ready, or an earlier pull request where maintainers agreed to this change settles it too.
-3. **You read it, and it is not settled:** leave a comment. Name the discussion and what is still undecided in it, and say that it has to be settled there, not in a new discussion. This is a comment, not a question, also when the description says it waits for UX. A quiet discussion is not a yes.
+1. **Nothing is linked** that could be that conversation, such as only a backend or documentation pull request: leave a comment.
+2. **You read what is linked, and it is settled:** leave no comment. There is a decision, or a designer or frontend maintainer agrees with the proposal and no big questions are left open, as [Start with a design discussion](https://contributors.home-assistant.io/frontend/development/plan-your-change/#start-with-a-design-discussion) says. An approved design settles it too, and so does a task or an earlier pull request whose conversation shows that maintainers agreed to this change.
+3. **You read it, and it is not settled:** leave a comment, also when the description says it waits for UX. Name the discussion and what is still undecided in it, and suggest asking for a decision there, not in a new discussion. A quiet discussion is not a yes.
 4. **A link does not open, or you read it and cannot tell how it ended:** ask a question. Say which link, and ask where it was agreed. Do not say that it was not agreed or not settled, and do not tell the author to start a conversation, also not in case it was not agreed.
 
 Leave one inline comment or question, not both, on the first changed line that affects what people see or use. Say what looks new and what the author can do next, link [Kinds of change](https://contributors.home-assistant.io/frontend/development/plan-your-change/#kinds-of-change), and keep other findings out of it. It is about where the change starts, not whether the idea is good.
 
 That line is the only place a comment is raised. The summary then does not mention the selected box or the missing link, and does not repeat it. A different question from the list above still goes in the summary.
 
-Sort a comment as a problem, also when the code is correct and does what the author meant: the limits in [Findings](#findings) are about bugs.
-
-Sort a question as a suggestion, never as a problem. The change waits for a decision that you cannot see, so the overall assessment is **Needs a closer look** (blue), unless a finding already makes it "request changes". Give the reason in the same sentence: which decision is open, and which link you could not open or could not find the outcome in. That it needs a further look is not a reason on its own.
+Sort it as a suggestion, never as a problem. Like the question about the kind of change, it does not change the overall assessment: a review with nothing else recommends approval.
 
 Leave neither when:
 
 - It is a bug fix, standards fix, maintenance or small technical change, as [Plan the Change](../ha-frontend-pull-requests/SKILL.md#plan-the-change) describes them.
 - It is an existing pattern, and you found where the interface already does this.
 - The description has the **UX review requested** section, and the diff marks the record statement `[open]`, as [`ha-frontend-ux-readiness`](../ha-frontend-ux-readiness/SKILL.md#before-building) asks. The question is already with UX.
+- The pull request has the **Needs UX** label. Reviewers already asked the design team.
 - The author is a member of the Home Assistant organization: `author_association` is `MEMBER` or `OWNER`, or the branch is in this repository instead of a fork. When you cannot tell, treat the author as not a member.
 - A member already answered it on the pull request.
 
