@@ -51,6 +51,7 @@ Built on `LitElement`. A framed avatar for an entity on `ha-map`, also used insi
 
 - `variant.1` Content: picture, state icon or text, in that order.
 - `variant.2` Floating: the frame hangs above a dot, with a tail between.
+- `variant.3` `[open]` Text: the frame widens to fit its label, up to three times its size. A longer label ends in an ellipsis.
 
 **States** `[review]`
 
