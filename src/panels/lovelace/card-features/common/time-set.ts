@@ -1,5 +1,5 @@
-import { TZDate } from "@date-fns/tz";
 import type { HassEntityState } from "home-assistant-js-websocket";
+import { toZonedDate } from "../../../../common/datetime/to-zoned-date";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { UNAVAILABLE, UNKNOWN } from "../../../../data/entity/entity";
 
@@ -17,23 +17,6 @@ export interface TimeWrite {
 }
 
 const TIME_REGEX = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/;
-
-// A datetime is shown in the time zone picked in the user's profile, like the
-// tile's state, so the time is read and changed in that time zone too.
-export const toZonedDate = (value: string, timeZone?: string): Date => {
-  const date = new Date(value);
-
-  if (!timeZone) {
-    return date;
-  }
-
-  const zoned = new TZDate(date, timeZone);
-
-  // TZDate is invalid where Intl lacks "longOffset": Chrome before 95, Samsung
-  // before 17. Safari (15.4) and Firefox (91) have it at their [legacy] floors.
-  // Remove when the [legacy] floors are Chrome 95 and Samsung 17.
-  return isNaN(zoned.getHours()) ? date : zoned;
-};
 
 export const parseTime = (
   stateObj: HassEntityState,
