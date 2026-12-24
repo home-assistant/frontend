@@ -289,7 +289,7 @@ class HaPanelApp extends LitElement {
         err?.code === "unauthorized"
           ? this._localize("ui.panel.app.error_app_unauthorized")
           : this._localize("ui.panel.app.error_loading_app", {
-              error: extractApiErrorMessage(err),
+              error: extractApiErrorMessage(err, this._localize),
             })
       );
       return;
@@ -375,7 +375,7 @@ class HaPanelApp extends LitElement {
       await this._showErrorAndNavigateHome(
         addon.name,
         this._localize("ui.panel.app.error_creating_session", {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this._localize),
         })
       );
       return;

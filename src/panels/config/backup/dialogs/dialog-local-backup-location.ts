@@ -158,7 +158,7 @@ class LocalBackupLocationDialog extends DirtyStateProviderMixin<LocalBackupLocat
     try {
       await changeMountOptions(this._api.callWS, this._data);
     } catch (err: any) {
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._localize);
       this._waiting = false;
       return;
     }

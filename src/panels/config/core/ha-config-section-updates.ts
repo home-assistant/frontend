@@ -548,7 +548,7 @@ class HaConfigSectionUpdates extends LitElement {
       await this._refreshSupervisorInfo();
     } catch (err: any) {
       showAlertDialog(this, {
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._i18n.localize),
       });
     }
   }
@@ -577,7 +577,7 @@ class HaConfigSectionUpdates extends LitElement {
     try {
       await installUpdates(this._api.callService, entityIds, false);
     } catch (err: any) {
-      let message = extractApiErrorMessage(err);
+      let message = extractApiErrorMessage(err, this._i18n.localize);
       // The backend error embeds the raw entity_id; swap in the update's name.
       for (const entityId of entityIds) {
         const stateObj = this._updateStates[entityId] as

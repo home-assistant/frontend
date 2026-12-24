@@ -3096,7 +3096,8 @@
         "ask": "Ask for help.",
         "reboot": "Try a reboot of the host.",
         "observer": "Check the observer.",
-        "system_health": "Check the system health."
+        "system_health": "Check the system health.",
+        "unknown_error": "Unknown error, see Supervisor logs"
       }
     },
     "login-form": {
@@ -3632,6 +3633,7 @@
             "log": "Log"
           },
           "dashboard": {
+            "error_loading_app": "[%key:ui::panel::app::error_loading_app%]",
             "cpu_usage": "CPU usage",
             "ram_usage": "RAM usage",
             "controls": "Controls",

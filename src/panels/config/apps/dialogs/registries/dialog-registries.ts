@@ -147,7 +147,7 @@ class AppsRegistriesDialog extends DirtyStateProviderMixin<RegistryInput>()(
     } catch (err: any) {
       showAlertDialog(this, {
         title: this._localize("ui.panel.config.apps.registries.failed_to_add"),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     } finally {
       this._submitting = false;

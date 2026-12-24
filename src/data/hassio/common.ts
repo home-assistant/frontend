@@ -1,3 +1,4 @@
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { resolveHassUrl } from "../../common/url/hass-url";
 import type { CallWS } from "../../types";
 
@@ -24,12 +25,21 @@ export interface HassioStats {
   online_cpus: number;
 }
 
-export const extractApiErrorMessage = (error: any): string =>
-  typeof error === "object"
-    ? typeof error.body === "object"
-      ? error.body.message || "Unknown error, see supervisor logs"
-      : error.body || error.message || "Unknown error, see supervisor logs"
-    : error;
+export const extractApiErrorMessage = (
+  error: any,
+  localize: LocalizeFunc
+): string => {
+  const message =
+    typeof error === "string"
+      ? error
+      : error?.body && typeof error.body === "object"
+        ? error.body.message
+        : error?.body || error?.message;
+
+  return typeof message === "string" && message
+    ? message
+    : localize("ui.errors.supervisor.unknown_error");
+};
 
 const ignoredStatusCodes = new Set([502, 503, 504]);
 

@@ -95,7 +95,7 @@ export class HassioHostname extends LitElement {
         title: this._localize(
           "ui.panel.config.network.supervisor.hostname.failed_to_set_hostname"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     } finally {
       this._processing = false;

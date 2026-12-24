@@ -495,7 +495,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
       this._error = this._i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_reset",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this._i18n.localize),
         }
       );
     }
@@ -546,7 +546,7 @@ class SupervisorAppConfig extends DirtyStateProviderMixin<
       this._error = this._i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this._i18n.localize),
         }
       );
       eventdata.success = false;
