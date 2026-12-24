@@ -59,12 +59,14 @@ A `LitElement` that renders `ha-generic-picker` with theme colours.
 
 **Content** `[review]`
 
-- `content.1` Each colour shows a colour circle. Extra options can show an icon or their own colour.
+- `content.1` `[open]` Each colour shows a rounded-square colour swatch, in the field and in the list, the same as in the label picker and in object selector items. Extra options can show an icon or their own colour.
 - `content.2` The labels fall back to English, like "Custom color", "Default", "None" and "State", when localisation isn't available. This is on purpose, see the decision log.
 
 **Accessibility**
 
 `[open]`
+
+- `accessibility.1` The colour swatch is hidden from assistive technology, because the field and each list row already name the colour.
 
 **Integration**
 
@@ -82,7 +84,7 @@ A `LitElement` that renders `ha-generic-picker` with theme colours.
 
 `[review]`
 
-A `LitElement` that renders `ha-generic-picker` with `ha-combo-box-item` rows. No custom properties of its own.
+A `LitElement` that renders `ha-generic-picker` with `ha-combo-box-item` rows. The colour swatch comes from `renderColorBadge` in `src/common/color/render-color-badge.ts`, shared with the label picker, the labels table and the object selector. No custom properties of its own.
 
 ## 4. Usage
 
@@ -90,6 +92,7 @@ A `LitElement` that renders `ha-generic-picker` with `ha-combo-box-item` rows. N
 
 ## 5. Decision log
 
-| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
-| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |
+| Date       | Decision                                                                                                                   | Reason                                                                                                                                                                                                                          | By                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose                                                                 | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten          |
+| 2026-12-24 | Show the same rounded-square colour swatch as the label picker and object selector items. Proposal, `content.1` still open | The same colour showed as a circle in the colour picker and as a rounded square in the label picker and object selector items                                                                                                   | proposal, PR to come |
