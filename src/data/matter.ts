@@ -265,11 +265,18 @@ export const redirectOnNewMatterDevice = (
     navigate(`/config/devices/device/${device.id}`);
   });
 
+// Core older than 2027.1 returns no result for the commission commands.
+export interface MatterCommissionResult {
+  node_id: number;
+  /** Null when core found no device for the node in time. */
+  device_id: string | null;
+}
+
 export const commissionMatterDevice = (
   callWS: HomeAssistant["callWS"],
   code: string,
   networkOnly: boolean
-): Promise<void> =>
+): Promise<MatterCommissionResult | null> =>
   callWS({
     type: "matter/commission",
     code,
@@ -279,7 +286,7 @@ export const commissionMatterDevice = (
 export const acceptSharedMatterDevice = (
   callWS: HomeAssistant["callWS"],
   pin: number
-): Promise<void> =>
+): Promise<MatterCommissionResult | null> =>
   callWS({
     type: "matter/commission_on_network",
     pin,
