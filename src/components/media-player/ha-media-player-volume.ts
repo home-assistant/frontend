@@ -164,7 +164,7 @@ export class HaMediaPlayerVolume extends LitElement {
                     labeled
                     id="input"
                     .accessibleLabel=${this.label ?? ""}
-                    .value=${volumeLevel * 100}
+                    .value=${(volumeLevel ?? 0) * 100}
                     .step=${VOLUME_STEP}
                     @input=${this._volumeController.handleInput}
                     @change=${this._volumeController.handleChange}
