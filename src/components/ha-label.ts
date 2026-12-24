@@ -6,6 +6,11 @@ import { getContrastedColorHex } from "../common/color/rgb";
 import { uid } from "../common/util/uid";
 import "./ha-tooltip";
 
+const MIN_WHITE_TEXT_CONTRAST = 4;
+
+const labelTextColor = (color: string) =>
+  getContrastedColorHex(color, MIN_WHITE_TEXT_CONTRAST);
+
 /**
  * Returns CSS styles for a label's background & icon/text
  * @param color Label color defined in HEX format
@@ -15,7 +20,7 @@ export const getLabelColorStyle = (labelColor: string | undefined | null) => {
   const color = labelColor ? computeCssColor(labelColor) : undefined;
   return color
     ? `--ha-label-background-color: ${color};
-       --primary-text-color: ${getContrastedColorHex(labelColor!)};`
+       --primary-text-color: ${labelTextColor(labelColor!)};`
     : `--ha-label-background-color: rgba(var(--rgb-primary-text-color), 0.15);`;
 };
 
@@ -40,7 +45,7 @@ class HaLabel extends LitElement {
       this.style.cssText = getLabelColorStyle(this.color);
       return;
     }
-    const contrast = getContrastedColorHex(this.color);
+    const contrast = labelTextColor(this.color);
     this.style.cssText = `--ha-label-background-color: ${computeCssColor(this.color)};
       --ha-label-text-color: ${contrast};
       --ha-label-icon-color: ${contrast};`;
