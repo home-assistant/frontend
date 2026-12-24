@@ -89,6 +89,14 @@ describe("Y-axis tick nudge", () => {
     );
   });
 
+  it("expands a constant series that differs only by floating-point noise", () => {
+    // Recorder's time-weighted mean can introduce ~1 ULP drift on a flat
+    // sensor, which otherwise collapses the axis to two identical labels.
+    expect(renderExtent([6.999999999999999, 7, 7], withGap())).toEqual(
+      renderExtent([7, 7, 7], { scale: true })
+    );
+  });
+
   it("does not round a percentage axis past 100", () => {
     const battery = [20, 100, 60, 20, 80];
     expect(renderExtent(battery, withGap())).toEqual([0, 120]);
