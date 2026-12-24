@@ -1288,8 +1288,8 @@
         "custom_color": "Custom color",
         "no_colors_found": "No matching colors found",
         "colors": {
-          "primary": "Primary",
-          "accent": "Accent",
+          "primary": "Primary color",
+          "accent": "Accent color",
           "primary-text": "Main text",
           "secondary-text": "Secondary text",
           "disabled": "Disabled",
