@@ -26,6 +26,7 @@ import {
   haStyleDialogFixedTop,
 } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
+import { getWsErrorMessage } from "../../../../util/ws-error";
 import "../../cards/hui-card";
 import type { DeviceSectionCategory } from "../../strategies/device/device-section-strategy";
 import {
@@ -277,13 +278,15 @@ export class HuiDialogAddDeviceCard
       );
       this._saving = false;
       this.closeDialog();
-    } catch (err: any) {
+    } catch (err) {
       this._saving = false;
       showAlertDialog(this, {
         text: this._localize(
           "ui.panel.lovelace.editor.add_device_card.saving_failed",
           {
-            error: err.message,
+            error:
+              getWsErrorMessage(err) ??
+              this._localize("ui.common.unknown_error"),
           }
         ),
       });

@@ -52,6 +52,7 @@ import type {
   HomeAssistantInternationalization,
 } from "../../../../types";
 import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
+import { getWsErrorMessage } from "../../../../util/ws-error";
 import "../../badges/hui-badge";
 import { getConfigEntityId } from "../../common/get-config-entity-id";
 import { getBadgeDefaultConfig } from "../get-badge-default-config";
@@ -468,13 +469,15 @@ export class HuiDialogEditBadge
       this._markDirtyStateClean();
       showSaveSuccessToast(this, this._i18n.localize);
       this.closeDialog();
-    } catch (err: any) {
+    } catch (err) {
       this._saving = false;
       showAlertDialog(this, {
         text: this._i18n.localize(
           "ui.panel.lovelace.editor.edit_badge.saving_failed",
           {
-            error: err.message,
+            error:
+              getWsErrorMessage(err) ??
+              this._i18n.localize("ui.common.unknown_error"),
           }
         ),
       });

@@ -12,6 +12,7 @@ import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
+import { getWsErrorMessage } from "../../../../util/ws-error";
 import "../../../lovelace/editor/dashboard-strategy-editor/hui-dashboard-strategy-element-editor";
 import type { LovelaceDashboardConfigureStrategyDialogParams } from "./show-dialog-lovelace-dashboard-configure-strategy";
 
@@ -105,13 +106,15 @@ export class DialogLovelaceDashboardConfigureStrategy extends DirtyStateProvider
       this._submitting = false;
       this._markDirtyStateClean();
       this.closeDialog();
-    } catch (err: any) {
+    } catch (err) {
       this._submitting = false;
       showAlertDialog(this, {
         text: this._localize(
           "ui.panel.config.lovelace.dashboards.configure_strategy_failed",
           {
-            error: err.message,
+            error:
+              getWsErrorMessage(err) ??
+              this._localize("ui.common.unknown_error"),
           }
         ),
       });
