@@ -490,6 +490,35 @@ describe("computeLogbookItem", () => {
     expect(model.cause).toBeUndefined();
   });
 
+  it("keeps the name of an entry logged for an entity (logbook.log)", () => {
+    const values = baseValues({
+      states: {
+        "sensor.kettle_status": mockStateObj({
+          entity_id: "sensor.kettle_status",
+          attributes: { friendly_name: "Status" },
+        }),
+      },
+      entities: {
+        "sensor.kettle_status": mockEntity({
+          entity_id: "sensor.kettle_status",
+          name: "Status",
+        }),
+      },
+    });
+    const model = itemOf(
+      values,
+      entry({
+        entity_id: "sensor.kettle_status",
+        domain: "sensor",
+        name: "Kettle",
+        message: "Water is hot.",
+      }),
+      {}
+    );
+    expect(model.name).toBe("Kettle");
+    expect(model.value).toEqual({ text: "Water is hot.", type: "message" });
+  });
+
   it("shows 'Ran' for a script started by something else (context, no source)", () => {
     const values = baseValues({
       localize: ((key: string) =>
