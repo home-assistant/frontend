@@ -90,8 +90,13 @@ const mount = async (
       (toggle) => toggle.entityId
     );
 
+  // Waits for the running call to finish
   const settle = async () => {
-    await vi.waitFor(() => expect(row(BEDROOM).disabled).toBe(false));
+    await vi.waitFor(() =>
+      expect(
+        dialog.shadowRoot!.querySelector(".content")!.getAttribute("aria-busy")
+      ).toBe("false")
+    );
     await dialog.updateComplete;
   };
 
@@ -264,6 +269,136 @@ describe("dialog-join-media-players", () => {
     expect(row(KITCHEN).checked).toBe(false);
   });
 
+  // The leader stays first in group_members until its state updates
+  it("joins through a remaining member after the leader left", async () => {
+    const { flip, settle, callService } = await mount();
+
+    await flip(ENTITY_ID, false);
+    await settle();
+    await flip(BEDROOM, true);
+    await settle();
+
+    expect(callService).toHaveBeenLastCalledWith(
+      "media_player",
+      "join",
+      { group_members: [BEDROOM] },
+      { entity_id: KITCHEN }
+    );
+  });
+
+  // Music Assistant's group players list only their members
+  it("leads the group when the player isn't in its own members", async () => {
+    const { flip, settle, row, rowOrder, callService } = await mount(
+      undefined,
+      [KITCHEN, OFFICE]
+    );
+
+    expect(rowOrder()).toEqual([ENTITY_ID, KITCHEN, OFFICE, BEDROOM]);
+    expect(row(ENTITY_ID).leader).toBe(true);
+    expect(row(ENTITY_ID).disabled).toBe(true);
+    expect(row(KITCHEN).checked).toBe(true);
+    expect(row(KITCHEN).disabled).toBe(false);
+
+    await flip(BEDROOM, true);
+    await settle();
+
+    expect(callService).toHaveBeenCalledExactlyOnceWith(
+      "media_player",
+      "join",
+      { group_members: [KITCHEN, OFFICE, BEDROOM] },
+      { entity_id: ENTITY_ID }
+    );
+  });
+
+  // Disabling the switch during the call would drop keyboard focus
+  it("ignores switches flipped during a call without disabling them", async () => {
+    let finish!: () => void;
+    const callService = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const { flip, settle, row } = await mount(callService as never);
+
+    await flip(BEDROOM, true);
+    expect(row(BEDROOM).disabled).toBe(false);
+    await flip(OFFICE, true);
+
+    expect(row(OFFICE).checked).toBe(false);
+    expect(row(OFFICE).disabled).toBe(false);
+    expect(callService).toHaveBeenCalledOnce();
+    finish();
+    await settle();
+  });
+
+  it("keeps focus on a row when the rows reorder", async () => {
+    const { dialog, row, rowOrder, setMembers } = await mount();
+    // Office joins and moves above Bedroom. Lit does that by moving Bedroom.
+    const bedroom = row(BEDROOM);
+    bedroom.tabIndex = 0;
+    bedroom.focus();
+
+    // Browsers drop focus from an element that is moved, jsdom doesn't
+    const insertBefore = Node.prototype.insertBefore;
+    const spy = vi
+      .spyOn(Node.prototype, "insertBefore")
+      .mockImplementation(function <T extends Node>(
+        this: Node,
+        node: T,
+        child: Node | null
+      ): T {
+        if (node instanceof HTMLElement && node.isConnected) {
+          node.blur();
+        }
+        return insertBefore.call(this, node, child) as T;
+      });
+    try {
+      await setMembers([ENTITY_ID, KITCHEN, OFFICE]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(rowOrder()).toEqual([ENTITY_ID, KITCHEN, OFFICE, BEDROOM]);
+    expect(dialog.shadowRoot!.activeElement).toBe(bedroom);
+  });
+
+  // Some integrations return without an error when nothing changed
+  it("goes back to the real group when a call changes nothing", async () => {
+    const { flip, settle, row } = await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await flip(BEDROOM, true);
+      await settle();
+      expect(row(BEDROOM).checked).toBe(true);
+
+      vi.advanceTimersByTime(5000);
+      await row(BEDROOM).updateComplete;
+      await settle();
+
+      expect(row(BEDROOM).checked).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the switches when the group changes after a call", async () => {
+    const { flip, settle, row, setMembers } = await mount();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await flip(BEDROOM, true);
+      await settle();
+      await setMembers([ENTITY_ID, KITCHEN, BEDROOM]);
+
+      vi.advanceTimersByTime(5000);
+      await settle();
+
+      expect(row(BEDROOM).checked).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("restores the real members and shows the error on failure", async () => {
     const callService = vi.fn().mockRejectedValue(new Error("Offline"));
     const { dialog, flip, settle, row } = await mount(callService);
@@ -278,7 +413,7 @@ describe("dialog-join-media-players", () => {
     );
   });
 
-  it("blocks changes until a call from a closed dialog finishes", async () => {
+  it("sends nothing until a call from a closed dialog finishes", async () => {
     let fail!: (err: Error) => void;
     const callService = vi.fn(
       () =>
@@ -296,7 +431,9 @@ describe("dialog-join-media-players", () => {
     dialog.showDialog({ entityId: ENTITY_ID });
     await dialog.updateComplete;
 
-    expect(row(BEDROOM).disabled).toBe(true);
+    await flip(OFFICE, true);
+    expect(row(OFFICE).checked).toBe(false);
+    expect(callService).toHaveBeenCalledOnce();
     fail(new Error("Offline"));
     await settle();
     expect(row(KITCHEN).checked).toBe(true);
