@@ -19,6 +19,7 @@ import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
 import { registriesContext } from "../../../../data/context";
 import { computeDeviceEntityCategory } from "../../../../data/device/device_entity_category";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
+import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import {
   haStyleDialog,
@@ -266,11 +267,27 @@ export class HuiDialogAddDeviceCard
       return;
     }
     this._saving = true;
-    await this._params.saveConfig(
-      addCards(this._params.lovelaceConfig, this._params.path, this._cardConfig)
-    );
-    this._saving = false;
-    this.closeDialog();
+    try {
+      await this._params.saveConfig(
+        addCards(
+          this._params.lovelaceConfig,
+          this._params.path,
+          this._cardConfig
+        )
+      );
+      this._saving = false;
+      this.closeDialog();
+    } catch (err: any) {
+      this._saving = false;
+      showAlertDialog(this, {
+        text: this._localize(
+          "ui.panel.lovelace.editor.add_device_card.saving_failed",
+          {
+            error: err.message,
+          }
+        ),
+      });
+    }
   }
 
   static get styles(): CSSResultGroup {

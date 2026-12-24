@@ -8,6 +8,7 @@ import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
 import type { LovelaceStrategyConfig } from "../../../../data/lovelace/config/strategy";
+import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
@@ -96,13 +97,25 @@ export class DialogLovelaceDashboardConfigureStrategy extends DirtyStateProvider
       return;
     }
     this._submitting = true;
-    await this._params!.saveConfig({
-      ...this._params!.config,
-      strategy: this._data,
-    });
-    this._submitting = false;
-    this._markDirtyStateClean();
-    this.closeDialog();
+    try {
+      await this._params!.saveConfig({
+        ...this._params!.config,
+        strategy: this._data,
+      });
+      this._submitting = false;
+      this._markDirtyStateClean();
+      this.closeDialog();
+    } catch (err: any) {
+      this._submitting = false;
+      showAlertDialog(this, {
+        text: this._localize(
+          "ui.panel.config.lovelace.dashboards.configure_strategy_failed",
+          {
+            error: err.message,
+          }
+        ),
+      });
+    }
   }
 
   static get styles(): CSSResultGroup {
