@@ -3,6 +3,7 @@ import { mdiSpeaker, mdiSpeakerPause, mdiSpeakerPlay } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { type CSSResultGroup, LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { live } from "lit/directives/live";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 
@@ -122,7 +123,7 @@ class HaMediaPlayerToggle extends LitElement {
       <ha-switch
         .accessibleLabel=${primary}
         .disabled=${this.disabled}
-        .checked=${this.checked}
+        .checked=${live(this.checked)}
         @change=${this._handleChange}
       ></ha-switch>
       ${

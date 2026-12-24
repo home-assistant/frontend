@@ -63,6 +63,7 @@ Built on `LitElement`. A row with a media player's icon, name and a switch, and 
 **Behaviour** `[review]`
 
 - `behaviour.1` Changing the switch updates checked and fires a change event.
+- `behaviour.2` Setting checked back during the change event also resets the switch.
 
 **Content**
 
