@@ -638,7 +638,7 @@ class ViewMountDialog extends DirtyStateProviderMixin<
       if (!this.isConnected) {
         return;
       }
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._i18n.localize);
       this._waiting = false;
       progressButton.actionError();
       if (this._data!.type === "cifs" && !this._showCIFSVersion) {
@@ -663,7 +663,7 @@ class ViewMountDialog extends DirtyStateProviderMixin<
       if (!this.isConnected) {
         return;
       }
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._i18n.localize);
       this._waiting = false;
       return;
     }

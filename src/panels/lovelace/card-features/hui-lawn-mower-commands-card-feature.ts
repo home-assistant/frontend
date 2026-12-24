@@ -127,7 +127,7 @@ class HuiLawnMowerCommandCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: LawnMowerEntity;
+  private _stateObj?: LawnMowerEntity | null;
 
   @state()
   @consumeLocalize()

@@ -1,6 +1,6 @@
 {
   "name": "@home-assistant/components",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0",
   "description": "Home Assistant web components (hac-* elements) built with Lit",
   "keywords": [
     "home-assistant",
@@ -56,7 +56,7 @@
     "build-storybook": "cem analyze && storybook build"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0"
+    "@floating-ui/dom": "^1.8.1"
   },
   "peerDependencies": {
     "lit": "^3.3.0"

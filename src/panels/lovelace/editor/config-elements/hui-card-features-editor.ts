@@ -368,7 +368,7 @@ export class HuiCardFeaturesEditor extends LitElement {
   // Rerenders on entity changes, as the supported feature types depend on it
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  protected _stateObj?: HassEntityState;
+  protected _stateObj?: HassEntityState | null;
 
   private _featuresKeys = new WeakMap<LovelaceCardFeatureConfig, string>();
 

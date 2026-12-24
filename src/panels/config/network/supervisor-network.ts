@@ -328,7 +328,7 @@ export class HassioNetwork extends LitElement {
     } catch (err: any) {
       showAlertDialog(this, {
         title: "Failed to scan for accesspoints",
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     } finally {
       this._scanning = false;
@@ -616,7 +616,7 @@ export class HassioNetwork extends LitElement {
         title: this._localize(
           "ui.panel.config.network.supervisor.failed_to_change"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     } finally {
       this._processing = false;

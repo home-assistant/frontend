@@ -137,10 +137,13 @@ class MoreInfoCover extends LitElement {
   private _stateText(): string {
     const stateObj = this.stateObj!;
     const stateDisplay = this._formatters.formatEntityState(stateObj);
-    const value = Math.round(
-      stateObj.attributes[coverModeAttribute(this._mode)] ?? 0
-    );
-    if (value === 0) {
+    const value = stateObj.attributes[coverModeAttribute(this._mode)];
+    // 0 adds nothing to "Closed", but the slats can be at 0 while the cover is open
+    if (
+      value == null ||
+      (Math.round(value) === 0 &&
+        (this._mode === "position" || stateObj.state === "closed"))
+    ) {
       return stateDisplay;
     }
     return `${stateDisplay} · ${this._formatValue(this._mode, value)}`;

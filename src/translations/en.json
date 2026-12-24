@@ -1863,6 +1863,8 @@
         "add": "Add interaction"
       },
       "combo-box": {
+        "active_option": "{option}, {index} of {count}",
+        "selected_option": "{option}, selected, {index} of {count}",
         "no_match": "No matching items found",
         "no_items": "No items available",
         "unknown_item": "Unknown item",
@@ -2725,12 +2727,37 @@
           "restore": "Restore state and time when Home Assistant starts"
         },
         "schedule": {
-          "delete": "Delete item?",
-          "confirm_delete": "Do you want to delete this item?",
-          "edit_schedule_block": "Edit schedule block",
+          "schedule": "[%key:ui::panel::config::helpers::types::schedule%]",
+          "new_block": "New time block",
+          "edit_block": "Edit time block",
           "start": "Start",
           "end": "End",
-          "data": "Additional data"
+          "days": "Days",
+          "data": "Additional data",
+          "data_description": "Shown as attributes of the schedule entity while this time block is active.",
+          "timeline_hint": "Drag on a day to create a time block. Select a time block to edit it.",
+          "readonly_yaml": "This schedule is set up in YAML, so its time blocks cannot be changed from the UI.",
+          "readonly_hint": "Select a time block to see its times.",
+          "keyboard_hint": "Press Enter to edit, the arrow keys to move, Shift and the arrow keys to change the end time, or Delete to delete.",
+          "block_label": "{day}, {from} to {to}",
+          "block_label_with_data": "{day}, {from} to {to}, with additional data",
+          "day_options": "Options for {day}",
+          "copy_day": "Copy to other days",
+          "clear_day": "Clear day",
+          "copy_day_title": "Copy {day}",
+          "copy_day_to": "Copy to",
+          "copy_day_replace": "Existing time blocks on the selected days will be replaced.",
+          "error_load": "Could not load this schedule.",
+          "discard_title": "Discard changes to this time block?",
+          "discard_copy_title": "Discard copying {day}?",
+          "discard_text": "Your changes haven't been applied to the schedule yet.",
+          "discard": "Discard",
+          "keep_editing": "Keep editing",
+          "error_invalid_time": "Enter a valid start and end time.",
+          "error_end_before_start": "The end time must be after the start time.",
+          "error_no_days": "Select at least one day.",
+          "error_overlap": "This time block overlaps with another one on {days}.",
+          "error_data": "Additional data must be valid YAML with text, numbers, or true and false as values."
         },
         "template": {
           "time": "[%key:ui::panel::config::tools::tabs::templates::time%]",
@@ -3070,7 +3097,8 @@
         "ask": "Ask for help.",
         "reboot": "Try a reboot of the host.",
         "observer": "Check the observer.",
-        "system_health": "Check the system health."
+        "system_health": "Check the system health.",
+        "unknown_error": "Unknown error, see Supervisor logs"
       }
     },
     "login-form": {
@@ -3360,7 +3388,7 @@
           },
           "bluetooth": {
             "main": "Bluetooth",
-            "secondary": "Local device connectivity"
+            "secondary": "Local adapters or network proxies for BLE devices"
           },
           "radio_frequency": {
             "main": "Radio frequency",
@@ -3606,6 +3634,7 @@
             "log": "Log"
           },
           "dashboard": {
+            "error_loading_app": "[%key:ui::panel::app::error_loading_app%]",
             "cpu_usage": "CPU usage",
             "ram_usage": "RAM usage",
             "controls": "Controls",
@@ -6191,6 +6220,18 @@
               "state": "State",
               "icon": "Icon"
             },
+            "group_actions": {
+              "enable_all": {
+                "button": "Enable all",
+                "confirm_title": "Enable automations?",
+                "confirm_text": "{count, plural,\n  one {The disabled automation in this group will be enabled.}\n  other {The {count} disabled automations in this group will be enabled.}\n}"
+              },
+              "disable_all": {
+                "button": "Disable all",
+                "confirm_title": "Disable automations?",
+                "confirm_text": "{count, plural,\n  one {The enabled automation in this group will be disabled.}\n  other {The {count} enabled automations in this group will be disabled.}\n}"
+              }
+            },
             "bulk_action": "Action",
             "bulk_actions": {
               "move_category": "Move to category",
@@ -7140,6 +7181,8 @@
                   "option_description_additional": " {numberOfAdditionalConditions, plural,\n one {and 1 more condition}\n other {and {numberOfAdditionalConditions} more conditions}}",
                   "conditions": "Conditions",
                   "no_conditions": "[%key:ui::panel::config::devices::automation::conditions::no_conditions%]",
+                  "no_actions": "[%key:ui::panel::config::devices::automation::actions::no_actions%]",
+                  "default_description_additional": " {numberOfAdditionalActions, plural,\n one {and 1 more action}\n other {and {numberOfAdditionalActions} more actions}}",
                   "sequence": "Actions",
                   "option_label": "Option",
                   "default_option_label": "Default actions",
@@ -8646,8 +8689,13 @@
             "not_all_required_fields": "Not all required fields are filled in.",
             "error_saving_device": "Error updating device: {error}",
             "error_saving_entity": "Error updating entity: {error}",
+            "error_debug_logging": "Error changing debug logging: {error}",
+            "error_downloading_debug_log": "Error downloading the debug log: {error}",
             "created_config": "Created configuration for {name}.",
             "helper_area": "This helper isn't part of a device, so you can add it to an area.",
+            "debug_logging_suggestion": "To find out what went wrong, enable debug logging and submit again.",
+            "debug_logging_on": "Submit again to write the details of the error to the log. When you are done, disable debug logging to download the log.",
+            "disable_and_download_log": "Disable and download log",
             "external_step": {
               "description": "This step requires you to visit an external website to be completed.",
               "open_site": "Open website"
@@ -9217,6 +9265,17 @@
             "low_battery_count": "{count, plural,\n  one {# device with a low battery}\n  other {# devices with a low battery}\n}",
             "low_battery_advice": "Replace the battery before the device goes offline.",
             "low_battery_tip": "Battery levels can drop suddenly. A weak signal drains them faster.",
+            "stale_children": "Routers holding departed devices",
+            "stale_children_count": "{count, plural,\n  one {# router still holds devices that left}\n  other {# routers still hold devices that left}\n}",
+            "stale_children_advice": "Devices nearby may fail to join it. Unplugging it briefly often helps.",
+            "stale_children_tip": "Some routers never forget devices that left the network. The places they keep for them are missing for devices nearby, which then connect to a router further away or drop out. Unplugging the router for 10 seconds often clears the list; if it does not, re-pair it. Once it has forgotten them, the router drops off this list.",
+            "stale_children_value": "{count, plural,\n  one {# departed}\n  other {# departed}\n}",
+            "departed_list": "Holds: {devices}",
+            "departed_entry": "{address} ({listening})",
+            "departed_listening": "always listening",
+            "departed_sleepy": "sleepy",
+            "served_list": "Serves: {devices}",
+            "served_more": "{devices} and {count} more",
             "show_map": "Show map"
           },
           "add_device_page": {
@@ -11011,13 +11070,9 @@
               "forecast": "Forecast {name}",
               "total_produced": "Total produced {num} kWh"
             },
-            "energy_gas_graph": {
+            "energy_resource_graph": {
               "total_consumed": "Total {num} {unit}",
               "total_cost": "Total cost {cost}"
-            },
-            "energy_water_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]",
-              "total_cost": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_cost%]"
             },
             "solar_consumed_gauge": {
               "card_indicates_solar_energy_used": "This card indicates how much of the solar energy you produced was used by your home instead of being exported to the grid.",
@@ -11072,7 +11127,7 @@
               "untracked": "untracked",
               "other": "Other",
               "other_devices": "{count, plural, one {# other device} other {# other devices}}",
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_resource_graph::total_consumed%]"
             },
             "carbon_consumed_gauge": {
               "card_indicates_energy_used": "This card indicates how much of the electricity consumed by your home was generated using non-fossil fuels like solar, wind, and nuclear. The higher, the better!",
@@ -11094,10 +11149,7 @@
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
             "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
-            "energy_heat_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]",
-              "total_cost": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_cost%]"
-            }
+            "heat_total_title": "[%key:ui::panel::config::energy::heat::dialog::heat_power%]"
           },
           "distribution": {
             "no_entities": "No entities specified",
@@ -11588,6 +11640,13 @@
             "url_path": "URL path",
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
+            "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
+            "run_action": "[%key:ui::panel::config::automation::editor::actions::run%]",
+            "run_action_success": "[%key:ui::panel::config::automation::editor::actions::run_action_success%]",
+            "copied_to_clipboard": "[%key:ui::panel::config::automation::editor::actions::copied_to_clipboard%]",
+            "edit_yaml": "[%key:ui::panel::config::automation::editor::edit_yaml%]",
+            "edit_ui": "[%key:ui::panel::config::automation::editor::edit_ui%]",
+            "yaml_not_perform_action": "This YAML isn't applied, as it isn't a valid perform action. Check that \"action\" is \"perform-action\", that \"target\" and \"data\" are mappings, and that no option is empty or unknown.",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",
@@ -11882,6 +11941,12 @@
                 },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "Display"
+                },
+                "structure": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::structure::name%]"
                 }
               },
               "data": {
@@ -11893,12 +11958,15 @@
                 "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
                 "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes%]",
                 "sensor_classes": "[%key:ui::panel::lovelace::editor::card::area::sensor_classes%]",
-                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action%]",
                 "image_tap_action": "[%key:ui::panel::lovelace::editor::card::area::image_tap_action%]",
+                "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]",
                 "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
               },
               "data_description": {
-                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]"
+                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]",
+                "tap_action": "When you tap or click the card anywhere except on a feature. This includes the image, unless the image has a tap behavior of its own.",
+                "image_tap_action": "When you tap or click the image above the name. By default, and when set to Nothing, this does what tapping the card does. With the camera feed display type, the default shows the details of the area's camera instead, if it has one."
               },
               "selector": {
                 "display_type": {
@@ -12130,6 +12198,15 @@
               "sections": {
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::area::sections::display::name%]"
+                },
+                "colors": {
+                  "name": "Colors"
+                },
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 }
               },
               "data": {
@@ -12150,6 +12227,11 @@
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "data_description": {
+                "tap_action": "When you tap or click the card.",
+                "hold_action": "When you press and hold the card, or click and hold with a mouse.",
+                "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap."
               },
               "selector": {
                 "color_mode": {
@@ -13799,7 +13881,32 @@
             },
             "energy-heat-graph": {
               "name": "Heat consumption graph",
-              "description": "This card shows the amount of heat consumed per source."
+              "description": "This card shows the amount of heat consumed per source.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
+            },
+            "energy-resource-graph": {
+              "name": "Consumption graph",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
+            },
+            "energy-resource-sankey": {
+              "name": "Consumption Sankey graph"
+            },
+            "energy-resource-flow-sankey": {
+              "name": "Flow Sankey graph"
             }
           },
           "elements": {
@@ -14027,6 +14134,9 @@
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               }
+            },
+            "energy-rate-total": {
+              "name": "Rate total"
             },
             "generic": {
               "manual": "Manual",
@@ -14330,6 +14440,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14353,6 +14467,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14376,6 +14494,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14399,6 +14521,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14408,7 +14534,9 @@
                 "style": "Style",
                 "style_list": {
                   "dropdown": "Dropdown",
-                  "icons": "Icons"
+                  "dropdown_description": "Pick a mode from a menu",
+                  "icons": "Icons",
+                  "icons_description": "Pick a mode from a row of icons"
                 },
                 "customize_modes": "Customize preset modes",
                 "preset_modes": "Preset modes",
@@ -14422,6 +14550,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14487,7 +14619,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]",
                 "style_list": {
                   "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
-                  "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                  "buttons_description": "Start the timer from a row of buttons",
+                  "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                  "dropdown_description": "Start the timer from a menu"
                 },
                 "data": {
                   "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
@@ -14497,6 +14631,10 @@
                     "options": {
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                    },
+                    "options_description": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::timer-presets::style_list::buttons_description%]",
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::timer-presets::style_list::dropdown_description%]"
                     }
                   }
                 }
@@ -14523,6 +14661,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14549,6 +14691,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14558,7 +14704,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
                 "style_list": {
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
-                  "buttons": "Buttons"
+                  "dropdown_description": "Pick an option from a menu",
+                  "buttons": "Buttons",
+                  "buttons_description": "Pick an option from a row of buttons"
                 },
                 "options": "Options",
                 "customize_options": "Customize options",
@@ -14572,6 +14720,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::dropdown_description%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons_description%]"
                     }
                   }
                 }
@@ -14673,6 +14825,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -15782,6 +15938,7 @@
           "water_flow_sankey_title": "Current water flow",
           "gas_flow_sankey_title": "Current gas flow",
           "heat_sankey_title": "Heat flow",
+          "heat_flow_sankey_title": "Current heat flow",
           "power_sources_graph_title": "Power profile",
           "energy_grid_balance_title": "Grid energy balance",
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",

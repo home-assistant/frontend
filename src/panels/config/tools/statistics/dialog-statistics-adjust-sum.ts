@@ -80,7 +80,7 @@ export class DialogStatisticsFixUnsupportedUnitMetadata extends DirtyStateProvid
   @consumeEntityStates({
     entityIdPath: ["_params", "statistic", "statistic_id"],
   })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
   @consumeEntityRegistryEntry({

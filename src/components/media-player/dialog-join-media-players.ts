@@ -297,7 +297,7 @@ class DialogJoinMediaPlayers extends LitElement {
       this._selectedEntities = this._groupMembers;
       // An error from before the dialog was reopened is about another opening
       if (openCount === this._openCount) {
-        this._error = extractApiErrorMessage(err);
+        this._error = extractApiErrorMessage(err, this._localize);
       }
     }
     this._submitting = false;

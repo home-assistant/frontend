@@ -21,7 +21,23 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 - Flag a finding as pre-existing when the issue already exists on the base branch and the change only touches, moves or sits next to that code. Confirm against the base branch before flagging.
 - Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval.
 - Read the description before asking for something it could hold, such as screenshots, a documentation link or the reason for a choice. Do not ask for what is already there.
+- When the [contributor docs](https://contributors.home-assistant.io/frontend/) explain what a finding is about, link the section, so the author can read the full version. The comment still says what is wrong and how to fix it. Only link a page or section that the skills link or that you have opened.
 - Needing a person to try the change on screen is true of every visible change. It is not a finding and does not change the overall assessment. `ha-frontend-ux-readiness` decides when further UI/UX input is needed.
+
+## Kind of Change
+
+Check that the diff does what the title and description say, and which [kind of change](../ha-frontend-pull-requests/SKILL.md#plan-the-change) it is. Refactors, dependency updates, tests and build changes are **Maintenance**.
+
+Say nothing when the description fits and the kind is clear. Otherwise, ask once in the review summary and link [Kinds of change](https://contributors.home-assistant.io/frontend/development/plan-your-change/#kinds-of-change). Ask when:
+
+- The diff does something the description does not say.
+- It is more than one kind, such as a bug fix that also adds an option. Suggest a pull request for each.
+- It looks like a different kind than the description gives, such as an option for something that should just work.
+- You cannot tell which kind it is.
+
+It is a question for the author, not a finding, and does not change the overall assessment. Do not ask again once it is answered. Members of the Home Assistant organization decide for their own area, so only ask them about the first one.
+
+The **Type of change** boxes in the template use the same names, so check the selected box too. A standards fix is a **Bug fix** there, and a refactor, dependency update, test or build change is **Maintenance**. An older pull request can still have the previous list, which is not a mismatch.
 
 ## Changes That Need the Backend
 
@@ -31,7 +47,7 @@ A linked task or epic shows the work is wanted, not that its design is settled: 
 
 ## Pull Request Body
 
-Follow [Pull Requests](../../../AGENTS.md#pull-requests) for the body, and explain what the change does for users, not only implementation details.
+Follow [`ha-frontend-pull-requests`](../ha-frontend-pull-requests/SKILL.md) for the body, and explain what the change does for users, not only implementation details.
 
 ## Documentation Elsewhere
 
@@ -71,6 +87,7 @@ Do not ask when:
 - Components handle loading, error, unavailable, and missing-entity states.
 - UI is accessible to screen readers and keyboard users.
 - Documentation the change needs in other repositories is linked.
+- A change to the source of a package in `packages/` adds an entry under `## Unreleased` in that package's `CHANGELOG.md`, which decides its next release. Changes people using the package won't notice get the `No changelog` label instead.
 - Visible changes have screenshots or a short video in the description, with before and after when something that exists changed.
 
 ## Recurring Review Issues
@@ -128,7 +145,7 @@ For user-facing changes, establish the existing design context as part of fronte
 
 - Treat an applicable gallery specification as the authoritative repository source for the documented component or interaction. Inspect its written guidance and demos when present.
 - Note relevant production designs, approved designs, and shared `ha-*` components so the implementation can also be compared with established frontend behaviour.
-- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records`.
+- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records` (`node script/lookup/records.mts check-diff` lists touched records, statuses, ruled-out items, and related links).
 - Require the applicable gallery documentation or demo to change when the implementation intentionally changes behaviour documented there.
 - Prefer an established input layout or appropriate shared component over a raw input or ad hoc control.
 - Treat explicit UI/UX approval, current repository guidance, and direct human or workflow instructions as stronger evidence than inference.

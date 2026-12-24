@@ -52,7 +52,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state() @consumeLocalize() private _localize?: LocalizeFunc;
 

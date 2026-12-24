@@ -28,7 +28,7 @@ class HuiScriptEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: ScriptEntity;
+  private _stateObj?: ScriptEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

@@ -765,7 +765,7 @@ class HaConfigBackupBackups extends LitElement {
         title: this._i18n.localize(
           "ui.panel.config.backup.dialogs.delete.failed"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._i18n.localize),
       });
       return;
     }
@@ -797,7 +797,7 @@ class HaConfigBackupBackups extends LitElement {
         title: this._i18n.localize(
           "ui.panel.config.backup.dialogs.delete_selected.failed"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._i18n.localize),
       });
       return;
     }

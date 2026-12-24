@@ -85,6 +85,7 @@ export default class HaAutomationCondition extends AutomationSortableListMixin<C
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
+    this._i18n.loadFragmentTranslation("config");
     this._i18n.loadBackendTranslation("conditions");
   }
 

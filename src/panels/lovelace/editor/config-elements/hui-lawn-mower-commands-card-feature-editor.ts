@@ -32,7 +32,7 @@ export class HuiLawnMowerCommandsCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -67,7 +67,7 @@ export class HuiLawnMowerCommandsCardFeatureEditor
     }
 
     const data = customizableListData(this._config, "commands");
-    const schema = this._schema(this._stateObj);
+    const schema = this._schema(this._stateObj ?? undefined);
 
     const translations = this._translations(this._localize);
 

@@ -73,7 +73,7 @@ export class HuiLightCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: LightEntity;
+  private _stateObj?: LightEntity | null;
 
   @state()
   @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })

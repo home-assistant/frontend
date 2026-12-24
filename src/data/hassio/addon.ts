@@ -4,7 +4,6 @@ import { supervisorApiCall } from "../supervisor/common";
 import type { StoreAddonDetails } from "../supervisor/store";
 import type { Supervisor, SupervisorArch } from "../supervisor/supervisor";
 import type { HassioResponse } from "./common";
-import { extractApiErrorMessage } from "./common";
 
 export type AddonCapability = Exclude<
   keyof TranslationDict["ui"]["panel"]["config"]["apps"]["dashboard"]["capability"],
@@ -196,7 +195,7 @@ export const setHassioAddonOption = async (
   });
 
   if (response.result === "error") {
-    throw Error(extractApiErrorMessage(response));
+    throw Error(response.message);
   }
   return response;
 };

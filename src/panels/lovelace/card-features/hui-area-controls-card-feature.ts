@@ -67,7 +67,8 @@ export const supportsAreaControlsCardFeature = (
   hass: HomeAssistant,
   context: LovelaceCardFeatureContext
 ) => {
-  const area = context.area_id ? hass.areas[context.area_id] : undefined;
+  // The areas are null until they arrive from the backend.
+  const area = context.area_id ? hass.areas?.[context.area_id] : undefined;
   return !!area;
 };
 

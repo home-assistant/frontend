@@ -46,7 +46,6 @@ import "../../../components/ha-icon-next";
 import "../../../components/item/ha-list-item-base";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
-import { getSignedPath } from "../../../data/auth";
 import type { ConfigEntry, SubEntry } from "../../../data/config_entries";
 import {
   ERROR_STATES,
@@ -61,10 +60,6 @@ import { fetchDiagnosticHandler } from "../../../data/diagnostics";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
 import { fetchEntitySourcesWithCache } from "../../../data/entity/entity_sources";
-import {
-  getCoreLogFileDownloadUnavailableReason,
-  getErrorLogDownloadUrl,
-} from "../../../data/error_log";
 import {
   apiContext,
   areasContext,
@@ -90,6 +85,10 @@ import {
   setIntegrationLogLevel,
   subscribeLogInfo,
 } from "../../../data/integration";
+import {
+  checkDebugLogDownloadAvailable,
+  downloadIntegrationDebugLog,
+} from "../../../data/integration_debug_log";
 import { QUALITY_SCALE_MAP } from "../../../data/integration_quality_scale";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { showSubConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-sub-config-flow";
@@ -101,7 +100,6 @@ import { haStyle } from "../../../resources/styles";
 import type { HomeAssistant, Panels } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrl } from "../../../util/documentation-url";
-import { fileDownload } from "../../../util/file_download";
 import { configSections } from "../config-sections";
 import "./ha-config-entry-row";
 import type { HaConfigEntryRow } from "./ha-config-entry-row";
@@ -1580,20 +1578,14 @@ class HaConfigIntegrationPage extends LitElement {
       LogSeverity[LogSeverity.NOTSET],
       "once"
     );
-    if (request !== this._debugLogRequest) {
-      return;
-    }
-    const logFileDownloadUnavailableReason =
-      getCoreLogFileDownloadUnavailableReason(this._hassConfig.config);
-    if (logFileDownloadUnavailableReason) {
-      showAlertDialog(this, {
-        title: this._i18n.localize(
-          "ui.panel.config.logs.log_file_disabled_title"
-        ),
-        text: this._i18n.localize(
-          `ui.panel.config.logs.log_file_disabled_debug_download.${logFileDownloadUnavailableReason}`
-        ),
-      });
+    if (
+      request !== this._debugLogRequest ||
+      !checkDebugLogDownloadAvailable(
+        this,
+        this._i18n.localize,
+        this._hassConfig.config
+      )
+    ) {
       return;
     }
     this._debugLogReady = true;
@@ -1605,15 +1597,12 @@ class HaConfigIntegrationPage extends LitElement {
     this._debugLogRequest++;
   }
 
-  private async _downloadDebugLog() {
-    const integration = this.domain;
-    const timeString = new Date().toISOString().replace(/:/g, "-");
-    const logFileName = `home-assistant_${integration}_${timeString}.log`;
-    const signedUrl = await getSignedPath(
+  private _downloadDebugLog() {
+    downloadIntegrationDebugLog(
       this._api.callWS,
-      getErrorLogDownloadUrl(this._hassConfig.config)
+      this._hassConfig.config,
+      this.domain
     );
-    fileDownload(signedUrl.path, logFileName);
   }
 
   private _getEntities = memoizeOne(

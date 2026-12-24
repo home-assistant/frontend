@@ -70,7 +70,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: HassEntityStates;
+  private _stateObjs?: HassEntityStates | null;
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entityRegistry?: ContextType<typeof entitiesContext>;
@@ -455,7 +455,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
                     ?split-device-classes=${this._config.split_device_classes}
                     .names=${this._computeNames(
                       this._entities,
-                      this._stateObjs,
+                      this._stateObjs ?? undefined,
                       this._formatters
                     )}
                     up-to-now

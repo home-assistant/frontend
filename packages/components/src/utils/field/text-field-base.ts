@@ -44,6 +44,9 @@ export class TextFieldBase<
 
   public set value(value: string | null | undefined) {
     this._value = value ?? "";
+    this._valueSet = true;
+    // Also for the same value, so the render clears the mark again
+    this.requestUpdate();
   }
 
   /** The initial value, which a form reset goes back to. */
@@ -101,6 +104,13 @@ export class TextFieldBase<
 
   private _value?: string;
 
+  // Set since the last render, also to the same value, which Lit doesn't count
+  // as a change
+  private _valueSet = false;
+
+  // Autofill taken over right before a render, announced after it
+  private _adoptedBeforeRender = false;
+
   private _checking = false;
 
   // The value the control got on the last render, to tell autofill apart
@@ -110,16 +120,21 @@ export class TextFieldBase<
 
   constructor() {
     super();
-    if (supportsFormInternals()) {
+    // A field in the light DOM leaves the form to its native control
+    if (
+      (this.constructor as typeof TextFieldBase).formAssociated &&
+      supportsFormInternals()
+    ) {
       this._internals = this.attachInternals();
     }
-    this.addEventListener("invalid", this._handleInvalid);
+    // Captured, since it doesn't bubble from a native control in the light DOM
+    this.addEventListener("invalid", this._handleInvalid, true);
     this.addEventListener("focusin", this.syncFromNativeControl);
   }
 
   /** The form the field belongs to. */
   public get form(): HTMLFormElement | null {
-    return this._internals?.form ?? null;
+    return this._internals?.form ?? this.control?.form ?? null;
   }
 
   public get validity(): ValidityState | undefined {
@@ -268,8 +283,22 @@ export class TextFieldBase<
     }
   }
 
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    // Rendering writes the value into the control, which would drop what
+    // autofill wrote without an event. A value set since the last render wins.
+    if (
+      this.hasUpdated &&
+      !changedProps.has("value") &&
+      this._adoptNativeValue()
+    ) {
+      this._adoptedBeforeRender = true;
+    }
+  }
+
   protected updated(changedProps: PropertyValues<this>): void {
     super.updated(changedProps);
+    this._valueSet = false;
     const control = this.control;
     // The browser sanitizes some values, like text in a number field
     if (control && control.value !== this.value) {
@@ -278,6 +307,12 @@ export class TextFieldBase<
     }
     this._renderedValue = control?.value ?? this.value;
     this.syncValidity();
+    // Once the control and validity are up to date, for listeners that read
+    // the form or check validity
+    if (this._adoptedBeforeRender) {
+      this._adoptedBeforeRender = false;
+      this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    }
   }
 
   protected syncValidity(): void {
@@ -334,20 +369,13 @@ export class TextFieldBase<
   // rendered: before, the control can still have an older or sanitized value,
   // which isn't autofill.
   protected syncFromNativeControl = (): void => {
-    const control = this.control;
-    if (
-      !control ||
-      this.value !== this._renderedValue ||
-      control.value === this._renderedValue
-    ) {
+    if (!this._adoptNativeValue()) {
       return;
     }
-    this._value = control.value;
-    this._renderedValue = control.value;
-    this.requestUpdate("value");
-    // Before the event reaches listeners outside, like in handleInput
-    this.syncValidity();
-    this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    // Rendered right away, with anything else pending, and announced after
+    // it, so listeners see the form and validity of the filled value
+    this._adoptedBeforeRender = true;
+    this.renderPending();
   };
 
   protected handleInput(ev: Event): void {
@@ -388,6 +416,23 @@ export class TextFieldBase<
     }
   }
 
+  /** Takes over a value the control got without an event, if any. */
+  private _adoptNativeValue(): boolean {
+    const control = this.control;
+    if (
+      !control ||
+      this._valueSet ||
+      this.value !== this._renderedValue ||
+      control.value === this._renderedValue
+    ) {
+      return false;
+    }
+    this._value = control.value;
+    this._renderedValue = control.value;
+    this.requestUpdate("value");
+    return true;
+  }
+
   /** The text for the failed constraint, if any. */
   private _constraintMessage(): string {
     const key = this._failedConstraint;
@@ -410,8 +455,8 @@ export class TextFieldBase<
   }
 
   // Fired by form submission and checkValidity(); only submission shows it
-  private _handleInvalid = (): void => {
-    if (!this._checking) {
+  private _handleInvalid = (ev: Event): void => {
+    if (!this._checking && (ev.target === this || ev.target === this.control)) {
       this._showError();
     }
   };
@@ -433,7 +478,10 @@ export class TextFieldBase<
         opacity: 1;
       }
 
-      /* Starts with autofill, which can fill in the value without an event */
+      /* Autofill can fill in the value without an input event. The browser marks
+         the field with :-webkit-autofill then, and the animation on it fires
+         animationstart, which handleAnimationStart takes as the signal. The
+         keyframes change nothing visible, but need a property to run. */
       .control:-webkit-autofill {
         animation: hac-autofill 1ms;
       }

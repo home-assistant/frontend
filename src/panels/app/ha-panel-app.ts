@@ -1,5 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiMenu } from "@mdi/js";
+import type { Connection } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -14,7 +15,7 @@ import { computeRouteTail } from "../../common/url/route";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import "../../components/ha-icon-button";
-import { apiContext, uiContext } from "../../data/context";
+import { apiContext, connectionContext, uiContext } from "../../data/context";
 import { startHassioAddon } from "../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../data/hassio/common";
 import type { IngressAppInfo } from "../../data/hassio/ingress";
@@ -68,6 +69,13 @@ class HaPanelApp extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
   @state() private _loadingMessage?: string;
 
   @state() private _kioskMode = false;
@@ -116,6 +124,9 @@ class HaPanelApp extends LitElement {
     window.addEventListener("resize", this._handleResize);
     document.addEventListener("visibilitychange", this._handleVisibility);
     document.addEventListener("resume", this._handleVisibility);
+    // The renewal on visibilitychange fails when the OS dropped the socket
+    // while the device slept. Renew again as soon as the connection is back.
+    this._connection?.addEventListener("ready", this._refreshSession);
   }
 
   public disconnectedCallback() {
@@ -124,6 +135,7 @@ class HaPanelApp extends LitElement {
     window.removeEventListener("resize", this._handleResize);
     document.removeEventListener("visibilitychange", this._handleVisibility);
     document.removeEventListener("resume", this._handleVisibility);
+    this._connection?.removeEventListener("ready", this._refreshSession);
 
     if (this._sessionKeepAlive) {
       clearInterval(this._sessionKeepAlive);
@@ -277,7 +289,7 @@ class HaPanelApp extends LitElement {
         err?.code === "unauthorized"
           ? this._localize("ui.panel.app.error_app_unauthorized")
           : this._localize("ui.panel.app.error_loading_app", {
-              error: extractApiErrorMessage(err),
+              error: extractApiErrorMessage(err, this._localize),
             })
       );
       return;
@@ -363,7 +375,7 @@ class HaPanelApp extends LitElement {
       await this._showErrorAndNavigateHome(
         addon.name,
         this._localize("ui.panel.app.error_creating_session", {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this._localize),
         })
       );
       return;
@@ -409,8 +421,17 @@ class HaPanelApp extends LitElement {
     )
       .then((session) => {
         // the panel may have switched to another app meanwhile
-        if (this._session === current) {
-          this._session = { slug: current.slug, session };
+        if (this._session !== current) {
+          return;
+        }
+        this._session = { slug: current.slug, session };
+        // Apps such as Frigate don't retry after the Supervisor's 401
+        const iframe = this._iframeRef.value;
+        if (
+          iframe?.contentDocument?.body?.textContent === "401: Unauthorized" &&
+          this._addon?.ingress_url
+        ) {
+          iframe.contentWindow?.location.replace(this._addon.ingress_url);
         }
       })
       .catch((_err: any) => {
