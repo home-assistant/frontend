@@ -29,7 +29,7 @@ let hosts: HTMLElement[] = [];
 const mount = async () => {
   const host = document.createElement("div");
   const provide = (context: unknown, initialValue: unknown) =>
-    new ContextProvider(host, { context: context as never, initialValue });
+    new ContextProvider(host, { context, initialValue } as never);
   provide(
     entityStatesHubContext,
     new EntityStatesHub(
