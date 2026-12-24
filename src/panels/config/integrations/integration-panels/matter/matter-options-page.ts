@@ -240,6 +240,9 @@ class MatterOptionsPage extends LitElement {
     commission: () => Promise<MatterCommissionResult | null>
   ): Promise<void> {
     this._error = undefined;
+    // Core reports the device it added, a watch left by the app's flow would
+    // redirect to whichever device shows up first.
+    this._stopRedirect();
     let result: MatterCommissionResult | null;
     try {
       result = await commission();
