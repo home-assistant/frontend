@@ -66,7 +66,10 @@ Built on `LitElement`. The field `ha-form` renders for a `grid` schema.
 
 `[open]`
 
-- `content.1` `[open]` When the form gives the grid a helper text, it shows below all cells, across the full width, in the same style as the helper text of other form fields. It sits a little further from the cells than a field's own helper, so it does not read as the helper of the last field. Without one, nothing shows and no space is kept. Precedent: an expandable shows its description above its fields.
+- `content.1` `[open]` When the form gives the grid a helper text, it shows below all cells, across the full width.
+- `content.2` `[open]` The helper text looks like the helper text of other form fields.
+- `content.3` `[open]` The helper text sits further from the cells than a field's own helper sits from its field.
+- `content.4` `[open]` Without a helper text, nothing shows and no space is kept.
 
 **Accessibility**
 
