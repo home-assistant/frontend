@@ -70,6 +70,8 @@ export enum CalendarEntityFeature {
 /** Type for date values that can come from REST API or subscription */
 type CalendarDateValue = string | { dateTime: string } | { date: string };
 
+const MIN_WHITE_TEXT_CONTRAST = 4;
+
 export const getCalendarColors = (
   color: string | null | undefined,
   index: number,
@@ -87,7 +89,7 @@ export const getCalendarColors = (
     backgroundColor: computeCssColor(resolved),
     // A background we cannot measure keeps the color fullcalendar picks itself
     textColor: isOpaqueColor(background)
-      ? getContrastedColorHex(background)
+      ? getContrastedColorHex(background, MIN_WHITE_TEXT_CONTRAST)
       : undefined,
   };
 };
