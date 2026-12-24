@@ -2985,6 +2985,15 @@
           "code_instructions": "Search for the sharing mode in the app of your controller, and activate it. You will get a setup code, enter that below.",
           "setup_code": "Setup code"
         },
+        "shared": {
+          "header": "[%key:ui::dialogs::matter-add-device::main::header%]",
+          "ready": "Your device is connected and ready to be added to Home Assistant.",
+          "ready_vendor": "Your device by {vendor} is connected and ready to be added to Home Assistant.",
+          "ready_name": "{name} is connected and ready to be added to Home Assistant.",
+          "ready_name_vendor": "{name} by {vendor} is connected and ready to be added to Home Assistant.",
+          "note": "This can take a moment.",
+          "expired": "The pairing code has expired. Close this dialog and share the device with Home Assistant again."
+        },
         "device_added": {
           "header": "Device added",
           "finish": "Finish",

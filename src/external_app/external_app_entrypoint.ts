@@ -10,13 +10,16 @@ import { fireEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
 import { navigate } from "../common/navigate";
 import { showAutomationEditor } from "../data/automation";
+import { getTopOpenDialogTag } from "../dialogs/make-dialog-manager";
 import type { HomeAssistantMain } from "../layouts/home-assistant-main";
+import { showMatterAddDeviceDialog } from "../panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
 import type {
   EMIncomingMessageBarCodeScanAborted,
   EMIncomingMessageBarCodeScanResult,
   EMIncomingMessageCommands,
   ImprovDiscoveredDevice,
   MatterCommissionFinish,
+  MatterSharedDevice,
   WebRtcStreamStopped,
 } from "./external_messaging";
 
@@ -25,6 +28,10 @@ const barCodeListeners = new Set<
     msg:
       EMIncomingMessageBarCodeScanResult | EMIncomingMessageBarCodeScanAborted
   ) => boolean
+>();
+
+const matterSharedDeviceListeners = new Set<
+  (device: MatterSharedDevice) => boolean
 >();
 
 export const attachExternalToApp = (hassMainEl: HomeAssistantMain) => {
@@ -49,6 +56,16 @@ export const addExternalBarCodeListener = (
   barCodeListeners.add(listener);
   return () => {
     barCodeListeners.delete(listener);
+  };
+};
+
+/** Lets the open Matter dialog take a shared device, by returning true. */
+export const addExternalMatterSharedDeviceListener = (
+  listener: (device: MatterSharedDevice) => boolean
+) => {
+  matterSharedDeviceListeners.add(listener);
+  return () => {
+    matterSharedDeviceListeners.delete(listener);
   };
 };
 
@@ -94,6 +111,24 @@ export const handleExternalMessage = (
     fireEvent(window, "improv-device-setup-done");
   } else if (msg.command === "matter/commission/finish") {
     fireEvent(window, "matter-commission-finish", msg.payload);
+  } else if (msg.command === "matter/add_device") {
+    const openDialog = getTopOpenDialogTag();
+    if (!openDialog) {
+      showMatterAddDeviceDialog(hassMainEl, { sharedDevice: msg.payload });
+    } else if (
+      openDialog !== "dialog-matter-add-device" ||
+      ![...matterSharedDeviceListeners].some((listener) =>
+        listener(msg.payload)
+      )
+    ) {
+      bus.fireMessage({
+        id: msg.id,
+        type: "result",
+        success: false,
+        error: { code: "not_allowed", message: "dialog open" },
+      });
+      return true;
+    }
   } else if (msg.command === "bar_code/scan_result") {
     barCodeListeners.forEach((listener) => listener(msg));
   } else if (msg.command === "bar_code/aborted") {

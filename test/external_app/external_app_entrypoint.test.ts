@@ -6,8 +6,11 @@ import { navigate } from "../../src/common/navigate";
 import {
   handleExternalMessage,
   addExternalBarCodeListener,
+  addExternalMatterSharedDeviceListener,
 } from "../../src/external_app/external_app_entrypoint";
 import { showAutomationEditor } from "../../src/data/automation";
+import { getTopOpenDialogTag } from "../../src/dialogs/make-dialog-manager";
+import { showMatterAddDeviceDialog } from "../../src/panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
 import type {
   EMIncomingMessageRestart,
   EMIncomingMessageNavigate,
@@ -20,6 +23,7 @@ import type {
   EMIncomingMessageBarCodeScanResult,
   EMIncomingMessageBarCodeScanAborted,
   EMIncomingMessageWebRtcStreamStopped,
+  EMIncomingMessageMatterAddDevice,
 } from "../../src/external_app/external_messaging";
 
 vi.mock("../../src/common/dom/fire_event", () => ({
@@ -31,6 +35,14 @@ vi.mock("../../src/common/navigate", () => ({
 vi.mock("../../src/data/automation", () => ({
   showAutomationEditor: vi.fn(),
 }));
+
+vi.mock("../../src/dialogs/make-dialog-manager", () => ({
+  getTopOpenDialogTag: vi.fn(),
+}));
+vi.mock(
+  "../../src/panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device",
+  () => ({ showMatterAddDeviceDialog: vi.fn() })
+);
 
 describe("handleExternalMessage", () => {
   let hassMainEl: any;
@@ -286,6 +298,45 @@ describe("handleExternalMessage", () => {
     });
     expect(result).toBe(true);
   });
+
+  // The app adds the device itself on an error, so the result has to match
+  // whether the frontend took the device.
+  it.each([
+    { dialog: undefined, takes: false, shows: true, success: true },
+    { dialog: "dialog-other", takes: true, shows: false, success: false },
+    {
+      dialog: "dialog-matter-add-device",
+      takes: true,
+      shows: false,
+      success: true,
+    },
+    {
+      dialog: "dialog-matter-add-device",
+      takes: false,
+      shows: false,
+      success: false,
+    },
+  ])(
+    "handles matter/add_device command with $dialog open that takes it: $takes",
+    ({ dialog, takes, shows, success }) => {
+      vi.mocked(getTopOpenDialogTag).mockReturnValue(dialog);
+      const unsub = addExternalMatterSharedDeviceListener(() => takes);
+      const msg: EMIncomingMessageMatterAddDevice = {
+        type: "command",
+        command: "matter/add_device",
+        id: 14,
+        payload: { code: "34970112332", remaining_seconds: 170 },
+      };
+      expect(handleExternalMessage(hassMainEl, msg)).toBe(true);
+      unsub();
+      expect(vi.mocked(showMatterAddDeviceDialog).mock.calls).toEqual(
+        shows ? [[hassMainEl, { sharedDevice: msg.payload }]] : []
+      );
+      expect(fireMessage).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 14, type: "result", success })
+      );
+    }
+  );
 
   it("handles webrtc/stream/stopped command", () => {
     const msg: EMIncomingMessageWebRtcStreamStopped = {

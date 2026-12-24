@@ -23,7 +23,11 @@ import {
   devicesContext,
   entitiesContext,
 } from "../../../../../data/context";
-import type { MatterCommissionFinish } from "../../../../../external_app/external_messaging";
+import { addExternalMatterSharedDeviceListener } from "../../../../../external_app/external_app_entrypoint";
+import type {
+  MatterCommissionFinish,
+  MatterSharedDevice,
+} from "../../../../../external_app/external_messaging";
 import type { MatterCommissionResult } from "../../../../../data/matter";
 import {
   commissionMatterDevice,
@@ -48,9 +52,11 @@ import "./matter-add-device/matter-add-device-google-home";
 import "./matter-add-device/matter-add-device-google-home-fallback";
 import "./matter-add-device/matter-add-device-main";
 import "./matter-add-device/matter-add-device-new";
+import "./matter-add-device/matter-add-device-shared";
 import "./matter-add-device/matter-add-device-commissioning";
 import "./matter-add-device/matter-add-device-device-added";
 import { showToast } from "../../../../../util/toast";
+import type { MatterAddDeviceDialogParams } from "./show-dialog-add-matter-device";
 
 export type MatterAddDeviceStep =
   | "main"
@@ -60,6 +66,7 @@ export type MatterAddDeviceStep =
   | "google_home_fallback"
   | "apple_home"
   | "generic"
+  | "shared"
   | "commissioning"
   | "device_added";
 
@@ -79,9 +86,17 @@ const BACK_STEP: Record<MatterAddDeviceStep, MatterAddDeviceStep | undefined> =
     google_home_fallback: "google_home",
     apple_home: "existing",
     generic: "existing",
+    shared: undefined,
     commissioning: undefined,
     device_added: undefined,
   };
+
+// Steps in which a device is being added, or was.
+const BUSY_STEPS: MatterAddDeviceStep[] = [
+  "new",
+  "commissioning",
+  "device_added",
+];
 
 @customElement("dialog-matter-add-device")
 class DialogMatterAddDevice extends LitElement {
@@ -120,6 +135,14 @@ class DialogMatterAddDevice extends LitElement {
 
   @state() private _commissioningFinished = false;
 
+  @state() private _codeExpired = false;
+
+  @state() private _vendorId?: number;
+
+  private _codeExpiryTimeout?: number;
+
+  private _unsubSharedDevice?: () => void;
+
   @state() private _deviceAddedState: {
     name: string;
     area: string | undefined;
@@ -150,15 +173,42 @@ class DialogMatterAddDevice extends LitElement {
 
   private _unsub?: UnsubscribeFunc;
 
-  public showDialog(): void {
+  public showDialog({ sharedDevice }: MatterAddDeviceDialogParams): void {
+    if (sharedDevice) {
+      this._confirmSharedDevice(sharedDevice);
+    }
     this._dialogOpen = true;
     this._open = true;
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    clearTimeout(this._codeExpiryTimeout);
     this._stopWatching();
   }
+
+  private _confirmSharedDevice(device: MatterSharedDevice): void {
+    clearTimeout(this._codeExpiryTimeout);
+    this._codeExpired = false;
+    this._step = "shared";
+    this._pairingCode = device.code;
+    this._proposedDeviceName = device.device_name ?? undefined;
+    this._vendorId = device.vendor_id ?? undefined;
+    if (device.remaining_seconds !== undefined) {
+      this._codeExpiryTimeout = window.setTimeout(() => {
+        this._codeExpired = true;
+      }, device.remaining_seconds * 1000);
+    }
+  }
+
+  // Following the Google Home steps shares the device while this is open.
+  private _takeSharedDevice = (device: MatterSharedDevice): boolean => {
+    if (BUSY_STEPS.includes(this._step)) {
+      return false;
+    }
+    this._confirmSharedDevice(device);
+    return true;
+  };
 
   private _startWatching(): void {
     if (this._unsub) {
@@ -167,6 +217,9 @@ class DialogMatterAddDevice extends LitElement {
     this._entityIdsAtOpen = new Set(Object.keys(this._entities ?? {}));
     this._deviceIdsAtOpen = new Set(Object.keys(this._devices ?? {}));
     this._watchRegistry();
+    this._unsubSharedDevice = addExternalMatterSharedDeviceListener(
+      this._takeSharedDevice
+    );
     if (this._waitForCommissioningFinish) {
       window.addEventListener(
         "matter-commission-finish",
@@ -210,6 +263,8 @@ class DialogMatterAddDevice extends LitElement {
 
   private _stopWatching(): void {
     this._stopWatchingRegistry();
+    this._unsubSharedDevice?.();
+    this._unsubSharedDevice = undefined;
     window.removeEventListener(
       "matter-commission-finish",
       this._handleCommissionFinish
@@ -340,6 +395,9 @@ class DialogMatterAddDevice extends LitElement {
     this._mainEntityFetched = false;
     this._proposedDeviceName = undefined;
     this._commissioningFinished = false;
+    clearTimeout(this._codeExpiryTimeout);
+    this._codeExpired = false;
+    this._vendorId = undefined;
     this._deviceAddedState = {
       name: "",
       area: undefined,
@@ -388,6 +446,8 @@ class DialogMatterAddDevice extends LitElement {
           {
             device: this._newDevice,
             mainEntity: this._mainEntity,
+            expired: this._codeExpired,
+            vendorId: this._vendorId,
             // The name typed in the app would rename an existing device.
             proposedName: this._deviceExisted
               ? undefined
@@ -520,13 +580,14 @@ class DialogMatterAddDevice extends LitElement {
     if (
       this._step === "apple_home" ||
       this._step === "google_home_fallback" ||
-      this._step === "generic"
+      this._step === "generic" ||
+      this._step === "shared"
     ) {
       return html`
         <ha-button
           slot="primaryAction"
           @click=${this._addDevice}
-          .disabled=${!this._pairingCode}
+          .disabled=${!this._pairingCode || this._codeExpired}
         >
           ${this._localize("ui.dialogs.matter-add-device.add_device")}
         </ha-button>

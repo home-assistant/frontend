@@ -169,4 +169,23 @@ describe("dialog-matter-add-device", () => {
     expect(internals()["_step"]).toBe("main");
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["google_home", true],
+    ["shared", true],
+    ["new", false],
+    ["commissioning", false],
+    ["device_added", false],
+  ])("on the %s step, takes a shared device: %s", (step, takes) => {
+    internals()["_step"] = step;
+    const take = internals()["_takeSharedDevice"] as (d: {
+      code: string;
+    }) => boolean;
+
+    expect(take({ code: "34970112332" })).toBe(takes);
+    expect(internals()["_step"]).toBe(takes ? "shared" : step);
+    expect(internals()["_pairingCode"]).toBe(
+      takes ? "34970112332" : "12345678"
+    );
+  });
 });
