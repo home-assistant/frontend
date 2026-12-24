@@ -81,6 +81,7 @@ Built on `ReactiveElement`, not `LitElement`. Draws entities, zones, history pat
 - `behaviour.13` On Leaflet, paths stay where they were first drawn, so after a move across the antimeridian a trail can be out of view while its entity marker shows.
 - `behaviour.14` A cluster bubble sits in the middle of its members, across the antimeridian too, whatever their order.
 - `behaviour.15` A location counts as in view when it shows on the map, also across the antimeridian.
+- `behaviour.16` `[open]` Cluster bubbles give each avatar the width of its label and wrap the avatars by those widths.
 
 **Content** `[review]`
 
@@ -114,6 +115,7 @@ Built on `ReactiveElement`, not `LitElement`. Draws entities, zones, history pat
 
 - A `ReactiveElement` that drives a map engine from `src/common/map/`. Each engine is a separate chunk.
 - Entity marker parts are exported on the host, both generically and per entity.
+- Text labels are measured with a hidden probe inside the map container, which has the markers' font, so the engines get each marker's width before placing it.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage
