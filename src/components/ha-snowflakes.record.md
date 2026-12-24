@@ -53,7 +53,7 @@ A `LitElement` overlay that draws falling snowflakes over the whole page.
 
 **Behaviour** `[review]`
 
-- `behaviour.1` Each snowflake gets a random position, size, speed, delay and rotation when the feature turns on.
+- `behaviour.1` Each generated snowflake randomizes its horizontal position (`0–100%`), size (`8–20px`), fall duration (`8–16s`), animation delay (`0–8s`), and starting rotation (`-360°` to `360°`). `[open]` Proposed: also randomize shape (`dendrite`, `crystal`, `spark`, `pellet`, with stroke rendering for `crystal`) and opacity (`0.45–0.8`).
 - `behaviour.2` With reduced motion, no snowflakes are shown.
 
 **Content**
