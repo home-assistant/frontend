@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent } from "../../src/common/dom/fire_event";
+import { navigate } from "../../src/common/navigate";
 import { nextRender } from "../../src/common/util/render-status";
 import {
   closeLastDialog,
@@ -33,11 +34,13 @@ it.each(["Close", "Back"])(
     const { history, location } = window;
     const originalUrl = location.href;
     const originalState = history.state;
+    const previousPage = "/lovelace/overview";
     const cameraUrl =
       "/lovelace/home?keep=1&more-info-entity-id=camera.front&more-info-view=info#section";
 
     try {
-      history.replaceState(null, "", "/lovelace/home?keep=1#section");
+      history.replaceState(null, "", previousPage);
+      await navigate("/lovelace/home?keep=1#section");
       document.body.append(host);
       await host.updateComplete;
       await vi.dynamicImportSettled();
@@ -67,8 +70,16 @@ it.each(["Close", "Back"])(
       await closeLastDialog();
       document.body.append(reload);
       await reload.updateComplete;
-      expect(history.state).toBeNull();
-      expect(location.href).toBe(location.origin + cameraUrl);
+      await vi.waitFor(() => {
+        expect(history.state).toEqual({
+          from: previousPage,
+          opensDialog: true,
+        });
+        expect(location.href).toBe(location.origin + cameraUrl);
+      });
+
+      history.back();
+      await vi.waitFor(() => expect(location.pathname).toBe(previousPage));
     } finally {
       host.remove();
       reload.remove();
