@@ -95,7 +95,7 @@ Built on `LitElement` with `ScrollableFadeMixin`. The app's main navigation.
 
 `[review]`
 
-A `LitElement` with `ScrollableFadeMixin`, built from `ha-list-nav` and `ha-list-item-button`. User data, repairs and system state use `ConnectionSubscriptionController`, with repairs and system state only for admins. Persistent notifications are resubscribed when the connection comes back. Context changes rerender only for the fields the sidebar shows, such as panels, user and localization. Also exports `computePanels`.
+A `LitElement` with `ScrollableFadeMixin`, built from `ha-list-nav` and `ha-list-item-button`. User data, repairs and system state use `ConnectionSubscriptionController`, with repairs and system state only for admins. The WebSocket connection, not the sidebar, resubscribes to persistent notifications after a reconnect, and the snapshot it then gets replaces the old list. Context changes rerender only for the fields the sidebar shows, such as panels, user and localization. Also exports `computePanels`.
 
 ## 4. Usage
 
