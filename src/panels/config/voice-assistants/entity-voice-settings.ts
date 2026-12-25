@@ -7,6 +7,8 @@ import type { HassConfig } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import { computeDomain } from "../../../common/entity/compute_domain";
+import { formatListWithAnds } from "../../../common/string/format-list";
 import { fireEvent } from "../../../common/dom/fire_event";
 import {
   computeEntityEntryNameParts,
@@ -34,10 +36,14 @@ import {
   fetchCloudStatus,
   updateCloudGoogleEntityConfig,
 } from "../../../data/cloud";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import {
   apiContext,
   configContext,
+  formattersContext,
+  internationalizationContext,
   registriesContext,
+  statesContext,
 } from "../../../data/context";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import {
@@ -45,13 +51,57 @@ import {
   updateEntityRegistryEntry,
 } from "../../../data/entity/entity_registry";
 import type { ExposeEntitySettings } from "../../../data/expose";
-import { exposeEntities, voiceAssistants } from "../../../data/expose";
+import {
+  exposeEntities,
+  sharingPlatforms,
+  voiceAssistants,
+} from "../../../data/expose";
 import type { GoogleEntity } from "../../../data/google_assistant";
 import { fetchCloudGoogleEntity } from "../../../data/google_assistant";
+import type { HomeKitEntityInfo, HomeKitOverview } from "../../../data/homekit";
+import {
+  fetchHomeKitEntities,
+  shareHomeKitEntity,
+  subscribeHomeKit,
+} from "../../../data/homekit";
+import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistantApi, HomeAssistantRegistries } from "../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+  HomeAssistantRegistries,
+} from "../../../types";
 import { documentationUrlForVersion } from "../../../util/documentation-url";
 import type { EntityRegistrySettings } from "../entities/entity-registry-settings";
+import { appleHomeErrorMessage } from "../smart-home-platforms/apple-home/apple-home-helpers";
+
+const appleHomeStatus = (
+  entityId: string,
+  info: HomeKitEntityInfo | null,
+  overview: HomeKitOverview | undefined
+) => {
+  if (info === null) {
+    return "not_shared";
+  }
+  // A switch, fan or valve kept as its own type is not shown differently
+  if (
+    info.kind === "bridge" &&
+    info.show_as &&
+    info.show_as !== computeDomain(entityId)
+  ) {
+    return "bridge_show_as";
+  }
+  if (info.kind === "accessory") {
+    return overview?.accessories.some(
+      (accessory) => accessory.entry_id === info.entry_id && accessory.paired
+    )
+      ? "accessory_paired"
+      : "accessory";
+  }
+  return info.kind;
+};
 
 @customElement("entity-voice-settings")
 export class EntityVoiceSettings extends LitElement {
@@ -88,7 +138,63 @@ export class EntityVoiceSettings extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => Boolean(value?.user?.is_admin),
+  })
+  private _isAdmin = false;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: HomeAssistant["states"];
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  /** `null` when Apple Home does not share the entity */
+  @state() private _homekit?: HomeKitEntityInfo | null;
+
+  @state() private _homekitError?: string;
+
+  // For what is paired, which turning sharing off removes
+  @state() private _homekitOverview?: HomeKitOverview;
+
+  // Apple Home's commands are for admins only
+  private get _appleHomeAvailable(): boolean {
+    return (
+      this._isAdmin &&
+      this._config !== undefined &&
+      isComponentLoaded(this._config, "homekit")
+    );
+  }
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => this._appleHomeAvailable,
+      subscribe: (connection) => {
+        // Names of what an entity is shown as
+        this._i18n.loadBackendTranslation("selector", "homekit");
+        return subscribeHomeKit(connection, (data) => {
+          this._homekitOverview = data.overview;
+        });
+      },
+    });
+  }
+
   protected willUpdate(changedProps: PropertyValues<this>) {
+    if (
+      changedProps.has("entityId") &&
+      this.entityId &&
+      this._appleHomeAvailable
+    ) {
+      this._fetchHomeKit();
+    }
     if (!isComponentLoaded(this._config, "cloud")) {
       return;
     }
@@ -99,6 +205,25 @@ export class EntityVoiceSettings extends LitElement {
       fetchCloudStatus(this._api.callWS).then((status) => {
         this._cloudStatus = status;
       });
+    }
+  }
+
+  private async _fetchHomeKit() {
+    const entityId = this.entityId;
+    this._homekit = undefined;
+    this._homekitError = undefined;
+    let entities: Record<string, HomeKitEntityInfo>;
+    try {
+      entities = await fetchHomeKitEntities(this._api, [entityId]);
+    } catch (err: any) {
+      if (this.entityId === entityId) {
+        this._homekitError = appleHomeErrorMessage(this._localize, err);
+      }
+      return;
+    }
+    // The dialog may show another entity by now
+    if (this.entityId === entityId) {
+      this._homekit = entities[entityId] ?? null;
     }
   }
 
@@ -153,7 +278,7 @@ export class EntityVoiceSettings extends LitElement {
       this._cloudStatus?.logged_in === true &&
       this._cloudStatus.prefs.alexa_enabled === true;
 
-    const showAssistants = [...Object.keys(voiceAssistants)];
+    const showAssistants = Object.keys(voiceAssistants);
     const uiAssistants = [...showAssistants];
 
     const alexaManual =
@@ -310,6 +435,7 @@ export class EntityVoiceSettings extends LitElement {
             })
           : nothing
       }
+      ${this._renderAppleHome()}
 
       <h3 class="header">
         ${this._localize("ui.dialogs.voice-settings.aliases_header")}
@@ -330,6 +456,10 @@ export class EntityVoiceSettings extends LitElement {
             (exposedToAlexa || exposedToGoogle) &&
             this._localize(
               "ui.dialogs.voice-settings.aliases_description_assist"
+            ),
+          this._homekit &&
+            this._localize(
+              "ui.dialogs.voice-settings.aliases_description_apple_home"
             ),
         ]
           .filter(Boolean)
@@ -378,6 +508,135 @@ export class EntityVoiceSettings extends LitElement {
             `
       }
     `;
+  }
+
+  private _renderAppleHome() {
+    if (this._homekit === undefined) {
+      return this._homekitError
+        ? html`<ha-alert alert-type="error">${this._homekitError}</ha-alert>`
+        : nothing;
+    }
+    const info = this._homekit;
+    const shared = info !== null;
+    const link =
+      shared && info.entry_id
+        ? `/config/apple-home/${info.kind === "accessory" ? "accessory" : "bridge"}/${info.entry_id}`
+        : "/config/apple-home";
+    return html`
+      <ha-row-item wrap-headline wrap-supporting-text>
+        <voice-assistant-brand-icon slot="start" .voiceAssistantId=${"homekit"}>
+        </voice-assistant-brand-icon>
+        <span slot="headline">${sharingPlatforms.homekit.name}</span>
+        <a slot="supporting-text" href=${link}>
+          ${this._localize(
+            `ui.dialogs.voice-settings.apple_home.${appleHomeStatus(
+              this.entityId,
+              info,
+              this._homekitOverview
+            )}`,
+            {
+              bridge:
+                this._homekitOverview?.bridges.find(
+                  (bridge) => bridge.entry_id === info?.entry_id
+                )?.title ?? "",
+              type: info?.show_as
+                ? this._localize(
+                    `component.homekit.selector.type.options.${info.show_as}` as any
+                  ) || info.show_as
+                : "",
+            }
+          )}
+        </a>
+        <ha-switch
+          slot="end"
+          .accessibleLabel=${sharingPlatforms.homekit.name}
+          .checked=${shared}
+          @change=${this._toggleAppleHome}
+        ></ha-switch>
+      </ha-row-item>
+      ${
+        this._homekitError
+          ? html`<ha-alert alert-type="error">${this._homekitError}</ha-alert>`
+          : nothing
+      }
+    `;
+  }
+
+  /** Confirms when turning sharing off removes it from the Apple Home app */
+  private async _confirmUnshare(info: HomeKitEntityInfo): Promise<boolean> {
+    const overview = this._homekitOverview;
+    const localize = this._localize;
+    const stateObj = this._states[this.entityId];
+    const name = stateObj
+      ? this._formatters.formatEntityName(stateObj)
+      : this.entityId;
+    let text: string | undefined;
+    if (info.kind === "accessory") {
+      if (
+        overview?.accessories.some(
+          (accessory) =>
+            accessory.entry_id === info.entry_id && accessory.paired
+        )
+      ) {
+        text = localize(
+          "ui.dialogs.voice-settings.apple_home.unshare_accessory_text",
+          { name }
+        );
+      }
+    } else if (info.kind === "bridge") {
+      const paired = (overview?.bridges ?? []).filter(
+        (bridge) => info.entry_ids.includes(bridge.entry_id) && bridge.paired
+      );
+      if (paired.length) {
+        text = localize(
+          "ui.dialogs.voice-settings.apple_home.unshare_bridge_text",
+          {
+            name,
+            bridges: formatListWithAnds(
+              this._i18n.locale,
+              paired.map((bridge) => bridge.title)
+            ),
+          }
+        );
+      }
+    }
+    if (!text) {
+      return true;
+    }
+    return showConfirmationDialog(this, {
+      title: localize("ui.dialogs.voice-settings.apple_home.unshare_title", {
+        name,
+      }),
+      text,
+      confirmText: localize(
+        "ui.dialogs.voice-settings.apple_home.unshare_confirm"
+      ),
+      destructive: true,
+    });
+  }
+
+  private async _toggleAppleHome(ev) {
+    const share: boolean = ev.target.checked;
+    this._homekitError = undefined;
+    if (
+      !share &&
+      this._homekit &&
+      !(await this._confirmUnshare(this._homekit))
+    ) {
+      ev.target.checked = true;
+      return;
+    }
+    try {
+      this._homekit = await shareHomeKitEntity(this._api, this.entityId, share);
+    } catch (err: any) {
+      ev.target.checked = !share;
+      this._homekitError = appleHomeErrorMessage(this._localize, err);
+      return;
+    }
+    if (!share) {
+      this._homekit = null;
+    }
+    fireEvent(this, "exposed-entities-changed");
   }
 
   // Same composition as the backend's computed name alias

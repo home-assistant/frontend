@@ -7,20 +7,25 @@ export function getAssistantsTableColumn<T>(
   localize: LocalizeFunc,
   availableAssistants: string[],
   entitiesToCheck?: any[],
-  supportedEntities?: Record<
-    "cloud.google_assistant" | "cloud.alexa" | "conversation",
-    string[] | undefined
+  supportedEntities?: Partial<
+    Record<
+      "cloud.google_assistant" | "cloud.alexa" | "conversation" | "homekit",
+      string[] | undefined
+    >
   >,
-  visible?: boolean
+  visible?: boolean,
+  title?: string
 ): DataTableColumnData<T> {
+  // 24px per icon, 4px between them and 32px of cell padding: 112px for three
+  const width = `${Math.max(availableAssistants.length, 3) * 28 + 28}px`;
   return {
-    title: localize("ui.panel.config.generic.headers.assistants"),
+    title: title ?? localize("ui.panel.config.generic.headers.assistants"),
     type: "flex",
     defaultHidden: !visible,
     sortable: true,
     showNarrow: true,
-    minWidth: "112px",
-    maxWidth: "112px",
+    minWidth: width,
+    maxWidth: width,
     valueColumn: "assistants_sortable_key",
     template: (entry: any) =>
       html`${
@@ -80,6 +85,7 @@ export const getAssistantsSortableKey = (
     "conversation",
     "cloud.alexa",
     "cloud.google_assistant",
+    "homekit",
   ];
   assistantsOrdered.forEach((vaId, index) => {
     if (entityAssistants.includes(vaId)) {

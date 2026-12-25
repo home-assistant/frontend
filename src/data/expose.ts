@@ -14,6 +14,21 @@ export const voiceAssistants = {
   },
 } as const;
 
+/**
+ * Everything an entity can be shared with: the voice assistants above, which
+ * use the expose system, and Apple Home, which shares through the HomeKit
+ * integration.
+ */
+export const sharingPlatforms = {
+  ...voiceAssistants,
+  homekit: {
+    domain: "homekit",
+    name: "Apple Home",
+  },
+} as const;
+
+export type SharingPlatformId = keyof typeof sharingPlatforms;
+
 export interface ExposeEntitySettings {
   conversation?: boolean;
   "cloud.alexa"?: boolean;

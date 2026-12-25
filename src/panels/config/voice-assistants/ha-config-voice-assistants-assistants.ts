@@ -3,15 +3,20 @@ import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import type { CloudStatus } from "../../../data/cloud";
-import { configContext } from "../../../data/context";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import type { ExposeEntitySettings } from "../../../data/expose";
+import "../../../components/ha-tip";
 import "../../../layouts/hass-tabs-subpage";
-import type { HomeAssistantConfig, Route } from "../../../types";
+import type {
+  HomeAssistantConfig,
+  HomeAssistantInternationalization,
+  Route,
+} from "../../../types";
 import "./assist-current-device-pref";
 import "./assist-pref";
-import "./cloud-alexa-pref";
-import "./cloud-discover";
-import "./cloud-google-pref";
 import { voiceAssistantTabs } from "./ha-config-voice-assistants";
 
 @customElement("ha-config-voice-assistants-assistants")
@@ -30,6 +35,10 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
   @state()
   @consume({ context: configContext, subscribe: true })
   private _hassConfig!: HomeAssistantConfig;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   protected render() {
     return html`
@@ -56,20 +65,18 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
                 `
               : nothing
           }
-          ${
-            this.cloudStatus?.logged_in
-              ? html`
-                  <cloud-alexa-pref
-                    .exposedEntities=${this.exposedEntities}
-                    .cloudStatus=${this.cloudStatus}
-                  ></cloud-alexa-pref>
-                  <cloud-google-pref
-                    .exposedEntities=${this.exposedEntities}
-                    .cloudStatus=${this.cloudStatus}
-                  ></cloud-google-pref>
-                `
-              : html`<cloud-discover></cloud-discover>`
-          }
+          <ha-tip>
+            ${this._i18n.localize(
+              "ui.panel.config.voice_assistants.assistants.moved_platforms",
+              {
+                link: html`<a href="/config/smart-home-platforms"
+                  >${this._i18n.localize(
+                    "ui.panel.config.dashboard.smart_home_platforms.main"
+                  )}</a
+                >`,
+              }
+            )}
+          </ha-tip>
         </div>
       </hass-tabs-subpage>
     `;
@@ -88,6 +95,9 @@ export class HaConfigVoiceAssistantsAssistants extends LitElement {
     a {
       text-decoration: none;
       color: inherit;
+    }
+    ha-tip a {
+      color: var(--primary-color);
     }
   `;
 }
