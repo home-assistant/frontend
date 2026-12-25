@@ -112,7 +112,10 @@ class DialogThreadEphemeralKey extends DialogMixin<DialogThreadEphemeralKeyParam
     }
 
     const key = this._key.ephemeral_key;
-    return html`<p>
+    return html`<ha-alert alert-type="warning">
+        ${this._i18n.localize("ui.panel.config.thread.share_credentials_warning")}
+      </ha-alert>
+      <p>
         ${this._i18n.localize("ui.panel.config.thread.share_credentials_text")}
       </p>
       <p class="code" dir="ltr">${key.replace(/(\d{3})(?=\d)/g, "$1 ")}</p>

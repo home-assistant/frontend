@@ -9133,6 +9133,7 @@
           "thread_network_send_credentials_phone_description": "Share your Thread network credentials with your phone, allowing it to directly commission new Thread devices onto your network.",
           "share_credentials": "Share network credentials",
           "share_credentials_text": "To add another border router to your Thread network, open that border router's app and choose to join an existing network. Then scan this QR code or enter the code below.",
+          "share_credentials_warning": "Anyone who uses this code gets administrative access to your Thread network. Only share it with a border router you trust.",
           "share_credentials_expiry": "This code can only be used once. It expires in {time} or as soon as you close this dialog.",
           "share_credentials_expired": "This code has expired. Close this dialog and share the credentials again to get a new one.",
           "share_credentials_failed": "Failed to share credentials",
