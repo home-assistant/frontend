@@ -71,6 +71,7 @@ import type {
   HomeAssistantApi,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
+  Route,
 } from "../../../types";
 import { showToast } from "../../../util/toast";
 import "../dashboard/ha-config-updates";
@@ -89,6 +90,8 @@ const APPS_KEY = "__apps__";
 @customElement("ha-config-section-updates")
 class HaConfigSectionUpdates extends LitElement {
   @property({ type: Boolean }) public narrow = false;
+
+  @property({ attribute: false }) public route?: Route;
 
   @state() private _showSkipped = false;
 
@@ -299,7 +302,23 @@ class HaConfigSectionUpdates extends LitElement {
     }
   }
 
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    if (changedProps.has("route") && this._upgradeCheckPage) {
+      import("./updates/ha-config-upgrade-check-page");
+    }
+  }
+
+  private get _upgradeCheckPage(): boolean {
+    return this.route?.path === "/upgrade-check";
+  }
+
   protected render(): TemplateResult {
+    if (this._upgradeCheckPage) {
+      return html`<ha-config-upgrade-check-page
+        .narrow=${this.narrow}
+      ></ha-config-upgrade-check-page>`;
+    }
     const installableUpdates = this._filterInstallableUpdateEntities(
       this._updateStates,
       this._formatEntityName
