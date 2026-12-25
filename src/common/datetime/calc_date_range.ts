@@ -91,7 +91,7 @@ export const calcDateRange = (
         calcDate(today, endOfYear, locale, hassConfig),
       ];
     case "last_week": {
-      const lastWeek = subWeeks(today, 1);
+      const lastWeek = calcDate(today, subWeeks, locale, hassConfig, 1);
       return [
         calcDate(lastWeek, startOfWeek, locale, hassConfig, {
           weekStartsOn,
@@ -102,14 +102,14 @@ export const calcDateRange = (
       ];
     }
     case "last_month": {
-      const lastMonth = subMonths(today, 1);
+      const lastMonth = calcDate(today, subMonths, locale, hassConfig, 1);
       return [
         calcDate(lastMonth, startOfMonth, locale, hassConfig),
         calcDate(lastMonth, endOfMonth, locale, hassConfig),
       ];
     }
     case "last_quarter": {
-      const lastQuarter = subQuarters(today, 1);
+      const lastQuarter = calcDate(today, subQuarters, locale, hassConfig, 1);
       return [
         calcDate(lastQuarter, startOfQuarter, locale, hassConfig),
         calcDate(lastQuarter, endOfQuarter, locale, hassConfig),
