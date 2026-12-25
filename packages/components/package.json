@@ -64,13 +64,13 @@
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "0.11.0",
     "@rslib/core": "1.1.3",
-    "@storybook/addon-a11y": "11.0.7",
-    "@storybook/addon-docs": "11.0.7",
-    "@storybook/web-components-vite": "11.0.7",
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/addon-docs": "11.1.0",
+    "@storybook/web-components-vite": "11.1.0",
     "@wc-toolkit/storybook-helpers": "10.7.7",
     "lit": "3.3.3",
     "prettier": "3.10.3",
-    "storybook": "11.0.7",
+    "storybook": "11.1.0",
     "typescript": "6.0.3",
     "vite": "8.4.5"
   }
