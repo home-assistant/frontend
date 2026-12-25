@@ -624,7 +624,7 @@
           "yaml_info": "Background image is set via YAML editor."
         },
         "duration": {
-          "duration": "Duration",
+          "duration": "Offset amount",
           "offset": {
             "none": "No offset",
             "before": "Before",
