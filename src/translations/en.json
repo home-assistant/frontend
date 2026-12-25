@@ -10242,7 +10242,9 @@
             "in_progress": "The device is being pinged. This may take some time.",
             "ping_failed": "The device ping failed. Additional information may be available in the logs.",
             "ping_complete": "Ping device complete.",
-            "no_ip_found": "The device ping failed. No IP addresses found for this device."
+            "no_ip_found": "The device ping failed. No IP addresses found for this device.",
+            "reachable": "Reachable",
+            "not_reachable": "Not reachable"
           },
           "open_commissioning_window": {
             "title": "Share device",
