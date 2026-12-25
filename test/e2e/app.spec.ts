@@ -96,7 +96,10 @@ test.describe("App shell", () => {
 
   test("sidebar leaves resubscribing to notifications to the connection", async ({
     page,
+    isMobile,
   }) => {
+    test.skip(isMobile, "The menu button also subscribes on mobile");
+
     await goToPanel(page, "/lovelace");
 
     // The badge shows once the sidebar has its first subscription
@@ -110,13 +113,13 @@ test.describe("App shell", () => {
     const extraSubscriptions = await sidebar.evaluate(async (element) => {
       const hass = window.__mockHass!;
       const { connection } = hass;
-      const subscribeMessage = connection.subscribeMessage;
+      const subscribeMessage = connection.subscribeMessage.bind(connection);
       let count = 0;
       connection.subscribeMessage = ((callback, message, options) => {
         if (message.type === "persistent_notification/subscribe") {
           count++;
         }
-        return subscribeMessage.call(connection, callback, message, options);
+        return subscribeMessage(callback, message, options);
       }) as typeof subscribeMessage;
 
       for (const connected of [false, true]) {
