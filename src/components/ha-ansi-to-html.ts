@@ -30,6 +30,11 @@ interface State {
 
 @customElement("ha-ansi-to-html")
 export class HaAnsiToHtml extends LitElement {
+  /**
+   * Text shown when the log first renders. It's only read on the first
+   * render: add lines with `parseLinesToColoredPre` or `parseTextToColoredPre`,
+   * and empty the log with `clear()`.
+   */
   @property() public content!: string;
 
   @property({ type: Boolean, attribute: "wrap-disabled" }) public wrapDisabled =
@@ -57,6 +62,10 @@ export class HaAnsiToHtml extends LitElement {
 
   // The hidden lines each expand row shows when clicked.
   private _expandGaps = new WeakMap<HTMLElement, HTMLDivElement[]>();
+
+  public get hasLines(): boolean {
+    return !!this._pre?.childElementCount;
+  }
 
   protected render(): TemplateResult {
     return html`<pre class=${classMap({ wrap: !this.wrapDisabled })}></pre>`;

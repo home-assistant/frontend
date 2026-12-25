@@ -12,11 +12,11 @@ export interface VoiceCommandDialogParams {
 
 export const showVoiceCommandDialog = (
   element: HTMLElement,
-  hass: HomeAssistant,
+  external: HomeAssistant["auth"]["external"],
   dialogParams: VoiceCommandDialogParams
 ): void => {
-  if (hass.auth.external?.config.hasAssist) {
-    hass.auth.external!.fireMessage({
+  if (external?.config.hasAssist) {
+    external.fireMessage({
       type: "assist/show",
       payload: {
         pipeline_id: dialogParams.pipeline_id,

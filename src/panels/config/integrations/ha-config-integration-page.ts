@@ -3,6 +3,7 @@ import {
   mdiBugPlay,
   mdiBugStop,
   mdiDotsVertical,
+  mdiDownload,
   mdiFileCodeOutline,
   mdiHelpCircleOutline,
   mdiOpenInNew,
@@ -11,21 +12,25 @@ import {
   mdiTextBoxOutline,
   mdiWeb,
 } from "@mdi/js";
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, queryAll, state } from "lit/decorators";
-import { until } from "lit/directives/until";
 import memoizeOne from "memoize-one";
+import { ensureArray } from "../../../common/array/ensure-array";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
+import { consume } from "../../../common/decorators/consume";
 import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../common/entity/compute_device_name";
 import {
   PROTOCOL_INTEGRATIONS,
   protocolIntegrationPicked,
 } from "../../../common/integrations/protocolIntegrationPicked";
-import { caseInsensitiveStringCompare } from "../../../common/string/compare";
+import {
+  caseInsensitiveStringCompare,
+  stringCompare,
+} from "../../../common/string/compare";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import {
   integrationQueryParamConfig,
@@ -37,9 +42,10 @@ import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
+import "../../../components/ha-icon-next";
 import "../../../components/item/ha-list-item-base";
+import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
-import { getSignedPath } from "../../../data/auth";
 import type { ConfigEntry, SubEntry } from "../../../data/config_entries";
 import {
   ERROR_STATES,
@@ -47,6 +53,7 @@ import {
   getSubEntries,
 } from "../../../data/config_entries";
 import { ATTENTION_SOURCES } from "../../../data/config_flow";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import type { DeviceRegistryEntry } from "../../../data/device/device_registry";
 import type { DiagnosticInfo } from "../../../data/diagnostics";
 import { fetchDiagnosticHandler } from "../../../data/diagnostics";
@@ -54,10 +61,18 @@ import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
 import { fetchEntitySourcesWithCache } from "../../../data/entity/entity_sources";
 import {
-  getCoreLogFileDownloadUnavailableReason,
-  getErrorLogDownloadUrl,
-} from "../../../data/error_log";
+  apiContext,
+  areasContext,
+  brandsAccessTokenContext,
+  configContext,
+  devicesContext,
+  internationalizationContext,
+  manifestsContext,
+  statesContext,
+  uiContext,
+} from "../../../data/context";
 import type {
+  DomainManifestLookup,
   IntegrationLogInfo,
   IntegrationManifest,
 } from "../../../data/integration";
@@ -65,23 +80,27 @@ import {
   LogSeverity,
   domainToName,
   fetchIntegrationManifest,
+  getConfigPanelPath,
   integrationIssuesUrl,
   setIntegrationLogLevel,
   subscribeLogInfo,
 } from "../../../data/integration";
+import {
+  checkDebugLogDownloadAvailable,
+  downloadIntegrationDebugLog,
+} from "../../../data/integration_debug_log";
 import { QUALITY_SCALE_MAP } from "../../../data/integration_quality_scale";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { showSubConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-sub-config-flow";
 import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import { showLiveLogDialog } from "./show-dialog-live-log";
 import "../../../layouts/hass-subpage";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
 import { multiTermSearch } from "../../../resources/fuseMultiTerm";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistant, Panels } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import { documentationUrl } from "../../../util/documentation-url";
-import { fileDownload } from "../../../util/file_download";
+import { configSections } from "../config-sections";
 import "./ha-config-entry-row";
 import type { HaConfigEntryRow } from "./ha-config-entry-row";
 import type { DataEntryFlowProgressExtended } from "./ha-config-integrations";
@@ -101,50 +120,20 @@ export interface ConfigEntryData {
   subEntries: SubEntryData[];
 }
 
-export const renderConfigEntryError = (
-  hass: HomeAssistant,
-  entry: ConfigEntry
-): TemplateResult => {
-  if (entry.reason) {
-    if (entry.error_reason_translation_key) {
-      // The error may be translated by another integration, e.g. one raised by
-      // a shared helper and owned by the homeassistant integration.
-      const translationDomain =
-        entry.error_reason_translation_domain || entry.domain;
-      const lokalisePromExc = hass
-        .loadBackendTranslation("exceptions", translationDomain)
-        .then(
-          (localize) =>
-            localize(
-              `component.${translationDomain}.exceptions.${entry.error_reason_translation_key}.message`,
-              entry.error_reason_translation_placeholders ?? undefined
-            ) || entry.reason
-        );
-      return html`${until(lokalisePromExc)}`;
-    }
-    const lokalisePromError = hass
-      .loadBackendTranslation("config", entry.domain)
-      .then(
-        (localize) =>
-          localize(`component.${entry.domain}.config.error.${entry.reason}`) ||
-          entry.reason
-      );
-    return html`${until(lokalisePromError, entry.reason)}`;
-  }
-  return html`
-    <br />
-    <a href=${`/config/logs?search=${encodeURIComponent(entry.domain)}`}>
-      ${hass.localize(
-        "ui.panel.config.integrations.config_entry.check_the_logs"
-      )}
-    </a>
-  `;
-};
+// The AI settings show how to connect to the MCP server and its APIs.
+const AI_SETTINGS_DOMAINS = ["mcp", "mcp_server"];
+
+interface UiParts {
+  panels: Panels;
+  darkMode?: boolean;
+}
+
+const pickUiParts = memoizeOne(
+  (panels: Panels, darkMode?: boolean): UiParts => ({ panels, darkMode })
+);
 
 @customElement("ha-config-integration-page")
-class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
+class HaConfigIntegrationPage extends LitElement {
   @property() public domain!: string;
 
   @property({ type: Boolean, reflect: true }) public narrow = false;
@@ -160,11 +149,22 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
   @state() private _manifest?: IntegrationManifest;
 
+  /** The manifests of all loaded integrations, to find the dependents. */
+  @consume({ context: manifestsContext, subscribe: true })
+  @state()
+  private _loadedManifests?: DomainManifestLookup;
+
   @state() private _extraConfigEntries?: ConfigEntry[];
 
   @state() private _diagnosticHandler?: DiagnosticInfo;
 
   @state() private _logInfo?: IntegrationLogInfo;
+
+  @state() private _logInfoLoaded = false;
+
+  @state() private _debugLogReady = false;
+
+  private _debugLogRequest = 0;
 
   @state() private _searchParms = new URLSearchParams(
     __DEMO__ ? window.location.search : window.location.hash.substring(1)
@@ -180,6 +180,41 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
   @queryAll("ha-config-entry-row")
   private _configEntryRows!: NodeListOf<HaConfigEntryRow>;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices!: ContextType<typeof devicesContext>;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ panels, themes }) => pickUiParts(panels, themes?.darkMode),
+  })
+  private _ui!: UiParts;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
 
   private _queryParams = new QueryParamsController(
     this,
@@ -222,29 +257,44 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("hashchange", this._handleHashChange);
+    this._resetDebugLogReady();
   }
 
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeEntityRegistry(this.hass.connection!, (entities) => {
-        this._entities = entities;
-      }),
-      subscribeLogInfo(this.hass.connection, (log_infos) => {
-        for (const log_info of log_infos) {
-          if (log_info.domain === this.domain) {
-            this._logInfo = log_info;
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeEntityRegistry(connection, (entities) => {
+          this._entities = entities;
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeLogInfo(connection, (log_infos) => {
+          // Core leaves out integrations that are not loaded and have no custom level
+          const logInfo = log_infos.find(
+            (log_info) => log_info.domain === this.domain
+          );
+          if (
+            logInfo?.level === LogSeverity.DEBUG &&
+            this._logInfo?.level !== LogSeverity.DEBUG
+          ) {
+            this._resetDebugLogReady();
           }
-        }
-      }),
-    ];
+          this._logInfo = logInfo;
+          this._logInfoLoaded = true;
+        }),
+    });
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
     if (changedProperties.has("domain")) {
-      this.hass.loadBackendTranslation("title", [this.domain]);
-      this.hass.loadBackendTranslation("config", [this.domain]);
-      this.hass.loadBackendTranslation("config_subentries", [this.domain]);
+      this._i18n.loadBackendTranslation("title", [this.domain]);
+      this._i18n.loadBackendTranslation("config", [this.domain]);
+      this._i18n.loadBackendTranslation("config_subentries", [this.domain]);
       this._extraConfigEntries = undefined;
+      this._manifest = undefined;
+      this._resetDebugLogReady();
       this._filter = "";
       this._subEntries = {};
       this._fetchManifest();
@@ -269,8 +319,8 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
   private async _fetchEntitySources() {
     const entitySources = await fetchEntitySourcesWithCache(
-      this.hass.callWS,
-      this.hass.states
+      this._api.callWS,
+      this._states ?? {}
     );
 
     const entitiesByDomain = {};
@@ -322,7 +372,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
     const discoveryFlows = this._discoveryFlows(
       configEntriesInProgress,
-      this.hass.locale.language
+      this._i18n.locale.language
     );
 
     const attentionFlows = this._attentionFlows(configEntriesInProgress);
@@ -331,27 +381,27 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
 
     const normalEntries = this._normalEntries(
       configEntries,
-      this.hass.locale.language
+      this._i18n.locale.language
     );
 
     const normalData = this._buildNormalEntryData(
       normalEntries,
-      this.hass.devices,
+      this._devices,
       this._subEntries,
-      this.hass.locale.language,
-      this.hass.localize
+      this._i18n.locale.language,
+      this._i18n.localize
     );
     const attentionData = this._buildAttentionEntryData(
       attentionEntries,
-      this.hass.devices,
+      this._devices,
       this._subEntries,
-      this.hass.locale.language,
-      this.hass.localize
+      this._i18n.locale.language,
+      this._i18n.localize
     );
     const filteredNormalData = this._filterNormalTree(
       normalData,
       this._filter,
-      this.hass.areas
+      this._areas
     );
     const filteredDiscoveryData = this._filterDiscoveryTree(
       discoveryFlows,
@@ -364,9 +414,9 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
     const filteredAttentionData = this._filterAttentionTree(
       attentionData,
       this._filter,
-      this.hass.areas
+      this._areas
     );
-    const devicesRegs = this._getDevices(configEntries, this.hass.devices);
+    const devicesRegs = this._getDevices(configEntries, this._devices);
     const entities = this._getEntities(configEntries, this._entities);
     let numberOfEntities = entities.length;
 
@@ -396,13 +446,56 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
       this.domain
     );
 
+    const dependents = this._getDependents(
+      this.domain,
+      this._loadedManifests,
+      this._i18n.localize,
+      this._i18n.locale.language
+    );
+    // Without the dependents, a dependency looks like a YAML integration.
+    const dependencyOnly =
+      normalEntries.length === 0 &&
+      dependents.length > 0 &&
+      !this._manifest?.config_flow;
+    // Deleting the last entry in use leaves the dependents without it.
+    const entriesInUse = configEntries.filter(
+      (entry) => entry.source !== "ignore" && !entry.disabled_by
+    );
+    const lastEntryId =
+      entriesInUse.length === 1 ? entriesInUse[0].entry_id : undefined;
+    // Hold back the YAML texts and "Add entry" until the manifest and the
+    // dependents are known. Entries do not wait, so a failed request cannot
+    // hide them.
+    const dependentsLoading =
+      normalEntries.length === 0 &&
+      (!this._manifest ||
+        (!this._manifest.config_flow && !this._loadedManifests));
+
+    const configPanel = isComponentLoaded(this._hassConfig.config, this.domain)
+      ? getConfigPanelPath(this.domain, this._ui.panels)
+      : undefined;
+    // Without a config flow, the panel is where the integration is set up.
+    const setUpInPanel = Boolean(
+      configPanel && this._manifest && !this._manifest.config_flow
+    );
+
+    const showAddEntry =
+      this._manifest?.integration_type !== "hardware" &&
+      !dependencyOnly &&
+      !dependentsLoading &&
+      !setUpInPanel &&
+      (!this._manifest?.single_config_entry ||
+        (normalData.length === 0 && attentionData.length === 0));
+
     const documentationLink = this._manifest?.is_built_in
-      ? documentationUrl(this.hass, `/integrations/${this._manifest.domain}`)
+      ? documentationUrl(
+          this._hassConfig,
+          `/integrations/${this._manifest.domain}`
+        )
       : this._manifest?.documentation;
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/integrations/dashboard"
       >
@@ -416,7 +509,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                   target="_blank"
                 >
                   <ha-icon-button
-                    .label=${this.hass.localize(
+                    .label=${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.documentation"
                     )}
                     .path=${mdiHelpCircleOutline}
@@ -426,11 +519,11 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
             : nothing
         }
         ${
-          this._manifest?.config_flow || this._logInfo
+          this._manifest || this._logInfo
             ? html`<ha-dropdown slot="toolbar-icon">
                 <ha-icon-button
                   slot="trigger"
-                  .label=${this.hass.localize("ui.common.menu")}
+                  .label=${this._i18n.localize("ui.common.menu")}
                   .path=${mdiDotsVertical}
                 ></ha-icon-button>
                 ${
@@ -447,7 +540,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                               slot="icon"
                               .path=${mdiBug}
                             ></ha-svg-icon>
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.panel.config.integrations.config_entry.known_issues"
                             )}
                             <ha-svg-icon
@@ -460,7 +553,8 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                     : nothing
                 }
                 ${
-                  this._logInfo
+                  // Integrations that are not set up are not listed in the log info yet
+                  this._logInfoLoaded && (this._logInfo || this._manifest)
                     ? html`<a
                           href=${`/config/logs?search=${encodeURIComponent(this.domain)}`}
                         >
@@ -469,36 +563,36 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                               slot="icon"
                               .path=${mdiTextBoxOutline}
                             ></ha-svg-icon>
-                            ${this.hass.localize("ui.panel.config.logs.caption")}
+                            ${this._i18n.localize("ui.panel.config.logs.caption")}
                             <ha-icon-next slot="details"></ha-icon-next>
                           </ha-dropdown-item>
                         </a>
                         <ha-dropdown-item
+                          .variant=${
+                            this._logInfo?.level === LogSeverity.DEBUG
+                              ? "danger"
+                              : "default"
+                          }
                           @click=${
-                            this._logInfo.level === LogSeverity.DEBUG
+                            this._logInfo?.level === LogSeverity.DEBUG
                               ? this._handleDisableDebugLogging
                               : this._handleEnableDebugLogging
                           }
                         >
                           <ha-svg-icon
                             slot="icon"
-                            .variant=${
-                              this._logInfo.level === LogSeverity.DEBUG
-                                ? "danger"
-                                : "default"
-                            }
                             .path=${
-                              this._logInfo.level === LogSeverity.DEBUG
+                              this._logInfo?.level === LogSeverity.DEBUG
                                 ? mdiBugStop
                                 : mdiBugPlay
                             }
                           ></ha-svg-icon>
                           ${
-                            this._logInfo.level === LogSeverity.DEBUG
-                              ? this.hass.localize(
+                            this._logInfo?.level === LogSeverity.DEBUG
+                              ? this._i18n.localize(
                                   "ui.panel.config.integrations.config_entry.disable_debug_logging"
                                 )
-                              : this.hass.localize(
+                              : this._i18n.localize(
                                   "ui.panel.config.integrations.config_entry.enable_debug_logging"
                                 )
                           }
@@ -514,14 +608,14 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
             <div class="title-container">
               <div class="logo-container">
                 <img
-                  alt=${domainToName(this.hass.localize, this.domain)}
+                  alt=${domainToName(this._i18n.localize, this.domain)}
                   src=${brandsUrl(
                     {
                       domain: this.domain,
                       type: "icon@2x",
-                      darkOptimized: this.hass.themes?.darkMode,
+                      darkOptimized: this._ui.darkMode,
                     },
-                    this.hass.auth.data.hassUrl
+                    this._hassConfig.auth.data.hassUrl
                   )}
                   crossorigin="anonymous"
                   referrerpolicy="no-referrer"
@@ -530,12 +624,12 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                 />
               </div>
               <div class="title">
-                <h1>${domainToName(this.hass.localize, this.domain)}</h1>
+                <h1>${domainToName(this._i18n.localize, this.domain)}</h1>
                 <div class="sub">
                   ${
                     this._manifest?.version != null
                       ? html`<span class="version"
-                          >${this.hass.localize(
+                          >${this._i18n.localize(
                             "ui.panel.config.integrations.config_entry.version",
                             { version: this._manifest.version }
                           )}</span
@@ -554,13 +648,13 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                           <ha-svg-icon path=${mdiPackageVariant}></ha-svg-icon>
                           <a
                             href=${documentationUrl(
-                              this.hass,
+                              this._hassConfig,
                               `/docs/quality_scale/#-custom`
                             )}
                             rel="noopener noreferrer"
                             target="_blank"
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               this._manifest.overwrites_built_in
                                 ? "ui.panel.config.integrations.config_entry.custom_overwrites_core"
                                 : "ui.panel.config.integrations.config_entry.custom_integration"
@@ -573,7 +667,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                     this._manifest?.iot_class?.startsWith("cloud_")
                       ? html`<div class="integration-info">
                           <ha-svg-icon .path=${mdiWeb}></ha-svg-icon>
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             "ui.panel.config.integrations.config_entry.depends_on_cloud"
                           )}
                         </div>`
@@ -581,14 +675,17 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                   }
                   ${
                     normalEntries.length === 0 &&
+                    !dependencyOnly &&
+                    !dependentsLoading &&
+                    !setUpInPanel &&
                     this._manifest &&
                     !this._manifest.config_flow &&
-                    this.hass.config.components.find(
+                    this._hassConfig.config.components.find(
                       (comp) => comp.split(".")[0] === this.domain
                     )
                       ? html`<div class="integration-info info">
                           <ha-svg-icon path=${mdiFileCodeOutline}></ha-svg-icon
-                          >${this.hass.localize(
+                          >${this._i18n.localize(
                             "ui.panel.config.integrations.config_entry.no_config_flow"
                           )}
                         </div>`
@@ -602,7 +699,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                           <div class="integration-info">
                             <a
                               href=${documentationUrl(
-                                this.hass,
+                                this._hassConfig,
                                 `/docs/quality_scale/#-${this._manifest.quality_scale}`
                               )}
                               rel="noopener noreferrer"
@@ -616,7 +713,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                                   ].icon
                                 }
                               ></ha-svg-icon>
-                              ${this.hass.localize(
+                              ${this._i18n.localize(
                                 QUALITY_SCALE_MAP[this._manifest.quality_scale]
                                   .translationKey
                               )}
@@ -641,7 +738,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                                 : `/config/devices/dashboard?historyBack=1&domain=${this.domain}&status=disabled`
                             }
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               `ui.panel.config.integrations.config_entry.devices`,
                               { count: devices.length }
                             )}
@@ -659,7 +756,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                               : `/config/devices/dashboard?historyBack=1&domain=${this.domain}&status=disabled`
                           }
                         >
-                          ${this.hass.localize(
+                          ${this._i18n.localize(
                             `ui.panel.config.integrations.config_entry.services`,
                             { count: services.length }
                           )}
@@ -677,7 +774,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                           <a
                             href=${`/config/entities?historyBack=1&domain=${this.domain}`}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               `ui.panel.config.integrations.config_entry.entities`,
                               { count: numberOfEntities }
                             )}
@@ -690,10 +787,47 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
             </div>
             <div class="actions">
               ${
+                configPanel
+                  ? html`<ha-button
+                      .appearance=${
+                        showAddEntry || canAddDevice ? "outlined" : "accent"
+                      }
+                      href=${`/${configPanel}`}
+                    >
+                      ${this._i18n.localize(
+                        "ui.panel.config.integrations.integration_page.open_config_panel",
+                        {
+                          name: this._configPanelName(this.domain, configPanel),
+                        }
+                      )}
+                    </ha-button>`
+                  : nothing
+              }
+              ${
+                AI_SETTINGS_DOMAINS.includes(this.domain)
+                  ? html`<ha-button
+                      .appearance=${showAddEntry ? "outlined" : "accent"}
+                      href=${
+                        // The demo routes with the hash, so it cannot link to a section.
+                        __DEMO__ ? "/config/ai" : "/config/ai#mcp"
+                      }
+                    >
+                      ${this._i18n.localize(
+                        "ui.panel.config.integrations.integration_page.open_config_panel",
+                        {
+                          name: this._i18n.localize(
+                            "ui.panel.config.ai.caption"
+                          ),
+                        }
+                      )}
+                    </ha-button>`
+                  : nothing
+              }
+              ${
                 canAddDevice
                   ? html`
                       <ha-button @click=${this._addDevice}>
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.integration_page.add_device"
                         )}
                       </ha-button>
@@ -701,22 +835,20 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                   : nothing
               }
               ${
-                this._manifest?.integration_type !== "hardware" &&
-                (!this._manifest?.single_config_entry ||
-                  (normalData.length === 0 && attentionData.length === 0))
+                showAddEntry
                   ? html`<ha-button
                       .appearance=${canAddDevice ? "filled" : "accent"}
                       @click=${this._addIntegration}
                     >
                       ${
-                        this.hass.localize(
+                        this._i18n.localize(
                           `component.${this.domain}.config.initiate_flow.user`
                         ) ||
                         (this._manifest?.integration_type
-                          ? this.hass.localize(
+                          ? this._i18n.localize(
                               `ui.panel.config.integrations.integration_page.add_${this._manifest.integration_type}`
                             )
-                          : this.hass.localize(
+                          : this._i18n.localize(
                               `ui.panel.config.integrations.integration_page.add_entry`
                             ))
                       }
@@ -732,7 +864,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                     .disabled=${!normalEntries.length}
                   >
                     <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       `component.${this.domain}.config_subentries.${flowType}.initiate_flow.user`
                     )}</ha-button
                   >`
@@ -756,12 +888,12 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                   <ha-alert
                     alert-type="warning"
                     .narrow=${this.narrow}
-                    .title=${this.hass.localize(
+                    .title=${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.debug_logging_enabled"
                     )}
                   >
                     <ha-svg-icon slot="icon" .path=${mdiBugPlay}></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._i18n.localize(
                       "ui.panel.config.integrations.config_entry.debug_logging_enabled_description"
                     )}
                     <div slot="action" class="debug-actions">
@@ -771,7 +903,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                         appearance="plain"
                         @click=${this._showLiveLog}
                       >
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.integrations.config_entry.show_logs"
                         )}
                       </ha-button>
@@ -781,19 +913,46 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                         appearance="filled"
                         @click=${this._handleDisableDebugLogging}
                       >
-                        ${this.hass.localize("ui.common.disable")}
+                        ${this._i18n.localize("ui.common.disable")}
                       </ha-button>
                     </div>
                   </ha-alert>
                 </div>`
-              : nothing
+              : this._debugLogReady
+                ? html`<div class="section">
+                    <ha-alert
+                      alert-type="info"
+                      dismissable
+                      .title=${this._i18n.localize(
+                        "ui.panel.config.integrations.config_entry.debug_log_ready"
+                      )}
+                      @alert-dismissed-clicked=${this._resetDebugLogReady}
+                    >
+                      ${this._i18n.localize(
+                        "ui.panel.config.integrations.config_entry.debug_log_ready_description"
+                      )}
+                      <br /><br />
+                      <ha-button
+                        size="s"
+                        appearance="filled"
+                        @click=${this._downloadDebugLog}
+                      >
+                        <ha-svg-icon
+                          slot="start"
+                          .path=${mdiDownload}
+                        ></ha-svg-icon>
+                        ${this._i18n.localize("ui.common.download")}
+                      </ha-button>
+                    </ha-alert>
+                  </div>`
+                : nothing
           }
           ${
             filteredDiscoveryData.length
               ? html`
                   <div class="section">
                     <h3 class="section-header">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.integrations.discovered"
                       )}
                     </h3>
@@ -809,7 +968,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                               .flow=${flow}
                               @click=${this._continueFlow}
                             >
-                              ${this.hass.localize("ui.common.add")}
+                              ${this._i18n.localize("ui.common.add")}
                             </ha-button>
                           </ha-list-item-base>`
                       )}
@@ -823,7 +982,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
               ? html`
                   <div class="section">
                     <h3 class="section-header">
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         `ui.panel.config.integrations.integration_page.attention_entries`
                       )}
                     </h3>
@@ -841,7 +1000,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                                   >${flow.localized_title}</span
                                 >
                                 <span slot="supporting-text"
-                                  >${this.hass.localize(
+                                  >${this._i18n.localize(
                                     `ui.panel.config.integrations.${
                                       attention ? "attention" : "discovered"
                                     }`
@@ -852,7 +1011,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                                   .flow=${flow}
                                   @click=${this._continueFlow}
                                   variant="warning"
-                                  >${this.hass.localize(
+                                  >${this._i18n.localize(
                                     `ui.panel.config.integrations.${
                                       attention ? "reconfigure" : "configure"
                                     }`
@@ -867,12 +1026,16 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                       (data) =>
                         html`<ha-config-entry-row
                           class="attention"
-                          .hass=${this.hass}
                           .narrow=${this.narrow}
                           .manifest=${this._manifest}
                           .diagnosticHandler=${this._diagnosticHandler}
                           .entities=${this._entities}
                           .data=${data}
+                          .dependents=${
+                            data.entry.entry_id === lastEntryId
+                              ? dependents
+                              : undefined
+                          }
                           data-entry-id=${data.entry.entry_id}
                         ></ha-config-entry-row>`
                     )}
@@ -880,59 +1043,135 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
                 `
               : nothing
           }
-
-          <div class="section">
-            <h3 class="section-header">
-              ${
-                this._manifest?.integration_type
-                  ? this.hass.localize(
-                      `ui.panel.config.integrations.integration_page.entries_${this._manifest.integration_type}`
-                    )
-                  : this.hass.localize(
-                      `ui.panel.config.integrations.integration_page.entries`
-                    )
-              }
-            </h3>
-            ${
-              filteredNormalData.length === 0
-                ? html`<div class="card-content no-entries">
+          ${
+            dependencyOnly ||
+            dependentsLoading ||
+            (setUpInPanel && normalEntries.length === 0)
+              ? nothing
+              : html`<div class="section">
+                  <h3 class="section-header">
                     ${
-                      this._filter
-                        ? this.hass.localize(
-                            "ui.panel.config.integrations.none_found"
+                      this._manifest?.integration_type
+                        ? this._i18n.localize(
+                            `ui.panel.config.integrations.integration_page.entries_${this._manifest.integration_type}`
                           )
-                        : this._manifest &&
-                            !this._manifest.config_flow &&
-                            this.hass.config.components.find(
-                              (comp) => comp.split(".")[0] === this.domain
-                            )
-                          ? this.hass.localize(
-                              "ui.panel.config.integrations.integration_page.yaml_entry"
-                            )
-                          : this.hass.localize(
-                              "ui.panel.config.integrations.integration_page.no_entries"
-                            )
+                        : this._i18n.localize(
+                            `ui.panel.config.integrations.integration_page.entries`
+                          )
                     }
-                  </div>`
-                : html`
-                    ${filteredNormalData.map(
-                      (data) =>
-                        html`<ha-config-entry-row
-                          .hass=${this.hass}
-                          .narrow=${this.narrow}
-                          .manifest=${this._manifest}
-                          .diagnosticHandler=${this._diagnosticHandler}
-                          .entities=${this._entities}
-                          .data=${data}
-                          data-entry-id=${data.entry.entry_id}
-                        ></ha-config-entry-row>`
+                  </h3>
+                  ${
+                    filteredNormalData.length === 0
+                      ? html`<div class="card-content no-entries">
+                          ${
+                            this._filter
+                              ? this._i18n.localize(
+                                  "ui.panel.config.integrations.none_found"
+                                )
+                              : this._manifest &&
+                                  !this._manifest.config_flow &&
+                                  this._hassConfig.config.components.find(
+                                    (comp) => comp.split(".")[0] === this.domain
+                                  )
+                                ? this._i18n.localize(
+                                    "ui.panel.config.integrations.integration_page.yaml_entry"
+                                  )
+                                : this._i18n.localize(
+                                    "ui.panel.config.integrations.integration_page.no_entries"
+                                  )
+                          }
+                        </div>`
+                      : html`
+                          ${filteredNormalData.map(
+                            (data) =>
+                              html`<ha-config-entry-row
+                                .narrow=${this.narrow}
+                                .manifest=${this._manifest}
+                                .diagnosticHandler=${this._diagnosticHandler}
+                                .entities=${this._entities}
+                                .data=${data}
+                                .dependents=${
+                                  data.entry.entry_id === lastEntryId
+                                    ? dependents
+                                    : undefined
+                                }
+                                data-entry-id=${data.entry.entry_id}
+                              ></ha-config-entry-row>`
+                          )}
+                        `
+                  }
+                </div>`
+          }
+          ${
+            dependents.length
+              ? html`<div class="section">
+                  <h3 class="section-header">
+                    ${this._i18n.localize(
+                      "ui.panel.config.integrations.integration_page.used_by"
                     )}
-                  `
-            }
-          </div>
+                  </h3>
+                  ${this._renderDependents(dependents)}
+                </div>`
+              : nothing
+          }
         </div>
       </hass-subpage>
     `;
+  }
+
+  private _getDependents = memoizeOne(
+    (
+      domain: string,
+      manifests: DomainManifestLookup | undefined,
+      localize: LocalizeFunc,
+      language: string
+    ) =>
+      Object.values(manifests ?? {})
+        .filter(
+          // System integrations, like Default Configuration, are not useful to list.
+          (manifest) =>
+            manifest.integration_type !== "system" &&
+            manifest.dependencies?.includes(domain)
+        )
+        // The manifests come in no fixed order.
+        .sort((a, b) =>
+          stringCompare(
+            domainToName(localize, a.domain, a),
+            domainToName(localize, b.domain, b),
+            language
+          )
+        )
+  );
+
+  private _renderDependents(dependents: IntegrationManifest[]) {
+    return html`<ha-list-base>
+      ${dependents.map(
+        (manifest) =>
+          html`<ha-list-item-button
+            class="dependent"
+            href=${`/config/integrations/integration/${manifest.domain}`}
+          >
+            <img
+              slot="start"
+              alt=""
+              src=${brandsUrl(
+                {
+                  domain: manifest.domain,
+                  type: "icon@2x",
+                  darkOptimized: this._ui.darkMode,
+                },
+                this._hassConfig.auth.data.hassUrl
+              )}
+              crossorigin="anonymous"
+              referrerpolicy="no-referrer"
+            />
+            <div slot="headline">
+              ${domainToName(this._i18n.localize, manifest.domain, manifest)}
+            </div>
+            <ha-icon-next slot="end"></ha-icon-next>
+          </ha-list-item-button>`
+      )}
+    </ha-list-base>`;
   }
 
   private _onImageLoad(ev) {
@@ -974,24 +1213,27 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
     if (!this.domain) {
       return;
     }
-    this._manifest = await fetchIntegrationManifest(this.hass, this.domain);
+    this._manifest = await fetchIntegrationManifest(this._api, this.domain);
     if (
       this._manifest.integration_type &&
       !["device", "hub", "service"].includes(this._manifest.integration_type)
     ) {
-      this._extraConfigEntries = await getConfigEntries(this.hass, {
+      this._extraConfigEntries = await getConfigEntries(this._api, {
         domain: this.domain,
       });
     }
   }
 
   private async _fetchDiagnostics() {
-    if (!this.domain || !isComponentLoaded(this.hass.config, "diagnostics")) {
+    if (
+      !this.domain ||
+      !isComponentLoaded(this._hassConfig.config, "diagnostics")
+    ) {
       return;
     }
     try {
       this._diagnosticHandler = await fetchDiagnosticHandler(
-        this.hass,
+        this._api.callWS,
         this.domain
       );
     } catch (_err: any) {
@@ -1011,12 +1253,12 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
       entriesWithSubs.map(async (entry) => {
         try {
           results[entry.entry_id] = (
-            await getSubEntries(this.hass.callWS, entry.entry_id)
+            await getSubEntries(this._api.callWS, entry.entry_id)
           ).sort((a, b) =>
             caseInsensitiveStringCompare(
               a.title,
               b.title,
-              this.hass.locale.language
+              this._i18n.locale.language
             )
           );
         } catch {
@@ -1161,6 +1403,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
         "name",
         "manufacturer",
         "model",
+        "model_id",
         "sw_version",
         "area",
       ];
@@ -1170,6 +1413,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
         name: device.name_by_user || device.name || "",
         manufacturer: device.manufacturer || "",
         model: device.model || "",
+        model_id: device.model_id || "",
         sw_version: device.sw_version || "",
         area: device.area_id ? areas[device.area_id]?.name || "" : "",
       });
@@ -1309,7 +1553,7 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
   private async _handleEnableDebugLogging() {
     const integration = this.domain;
     await setIntegrationLogLevel(
-      this.hass,
+      this._api.callWS,
       integration,
       LogSeverity[LogSeverity.DEBUG],
       "once"
@@ -1319,42 +1563,46 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
   private _showLiveLog() {
     showLiveLogDialog(this, {
       domain: this.domain,
-      name: domainToName(this.hass.localize, this.domain, this._manifest),
+      name: domainToName(this._i18n.localize, this.domain, this._manifest),
     });
   }
 
   private async _handleDisableDebugLogging(ev: Event) {
-    // Stop propagation since otherwise we end up here twice while we await the log level change
-    // and trigger two identical debug log downloads.
+    // Stop propagation since otherwise we end up here twice while we await the log level change.
     ev.stopPropagation();
     const integration = this.domain;
+    const request = this._debugLogRequest;
     await setIntegrationLogLevel(
-      this.hass,
+      this._api.callWS,
       integration,
       LogSeverity[LogSeverity.NOTSET],
       "once"
     );
-    const logFileDownloadUnavailableReason =
-      getCoreLogFileDownloadUnavailableReason(this.hass);
-    if (logFileDownloadUnavailableReason) {
-      showAlertDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.config.logs.log_file_disabled_title"
-        ),
-        text: this.hass.localize(
-          `ui.panel.config.logs.log_file_disabled_debug_download.${logFileDownloadUnavailableReason}`
-        ),
-      });
+    if (
+      request !== this._debugLogRequest ||
+      !checkDebugLogDownloadAvailable(
+        this,
+        this._i18n.localize,
+        this._hassConfig.config
+      )
+    ) {
       return;
     }
+    this._debugLogReady = true;
+  }
 
-    const timeString = new Date().toISOString().replace(/:/g, "-");
-    const logFileName = `home-assistant_${integration}_${timeString}.log`;
-    const signedUrl = await getSignedPath(
-      this.hass,
-      getErrorLogDownloadUrl(this.hass)
+  // Also invalidates pending disable requests so they can't restore the alert.
+  private _resetDebugLogReady() {
+    this._debugLogReady = false;
+    this._debugLogRequest++;
+  }
+
+  private _downloadDebugLog() {
+    downloadIntegrationDebugLog(
+      this._api.callWS,
+      this._hassConfig.config,
+      this.domain
     );
-    fileDownload(signedUrl.path, logFileName);
   }
 
   private _getEntities = memoizeOne(
@@ -1388,17 +1636,38 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
     }
   );
 
+  private _configPanelName(domain: string, configPanel: string): string {
+    // Use the name the Connectivity page shows, like "Zigbee" for ZHA.
+    const page = configSections.connectivity.find(
+      (section) =>
+        ensureArray(section.component)?.includes(domain) ||
+        section.path === `/${configPanel}`
+    );
+    return page
+      ? this._i18n.localize(
+          `ui.panel.config.dashboard.${page.translationKey}.main`
+        )
+      : domainToName(this._i18n.localize, domain, this._manifest);
+  }
+
   private _addDevice() {
-    protocolIntegrationPicked(this, this.hass, this.domain);
+    protocolIntegrationPicked(
+      this,
+      this._api.callWS,
+      this._i18n.localize,
+      this._i18n.loadBackendTranslation,
+      this._hassConfig.config,
+      this.domain
+    );
   }
 
   private async _addIntegration() {
     if (!this._manifest?.config_flow) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.integrations.config_flow.yaml_only_title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.integrations.config_flow.yaml_only"
         ),
       });
@@ -1456,8 +1725,8 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
           display: flex;
           flex-wrap: wrap;
           margin: auto;
-          max-width: 1000px;
-          padding: 32px;
+          max-width: var(--ha-content-width-wide);
+          padding: 32px var(--ha-content-gutter);
         }
         :host([narrow]) .container {
           padding: 16px;
@@ -1623,6 +1892,17 @@ class HaConfigIntegrationPage extends SubscribeMixin(LitElement) {
         }
         ha-list-item-base.discovered {
           --ha-row-item-min-height: 72px;
+        }
+        ha-list-item-button.dependent {
+          --ha-row-item-min-height: 72px;
+        }
+        ha-list-item-button.dependent + ha-list-item-button.dependent {
+          border-top: var(--ha-border-width-sm) solid var(--divider-color);
+        }
+        ha-list-item-button.dependent img {
+          width: 40px;
+          height: 40px;
+          object-fit: contain;
         }
         ha-list-item-base.config_entry {
           position: relative;

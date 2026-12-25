@@ -1,7 +1,7 @@
 import { mdiGestureTap } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   assert,
@@ -12,18 +12,16 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../types";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
 import { getEntityDefaultButtonAction } from "../../cards/hui-button-card";
 import type { ButtonCardConfig } from "../../cards/types";
 import type { LovelaceCardEditor } from "../../types";
 import { ACTION_RELATED_CONTEXT } from "../../components/hui-action-editor";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
@@ -54,7 +52,7 @@ export class HuiButtonCardEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: ButtonCardConfig;
 
@@ -77,7 +75,7 @@ export class HuiButtonCardEditor
   }
 
   private _schema = memoizeOne(
-    (localize: LocalizeFunc, entityId: string | undefined) =>
+    (contentIdHelper: string, entityId: string | undefined) =>
       [
         { name: "entity", selector: { entity: {} } },
         {
@@ -121,9 +119,7 @@ export class HuiButtonCardEditor
               accept: ["image/*"] as string[],
               image_upload: true,
               hide_content_type: true,
-              content_id_helper: localize(
-                "ui.panel.lovelace.editor.card.picture.content_id_helper"
-              ),
+              content_id_helper: contentIdHelper,
             },
           },
         },
@@ -182,41 +178,45 @@ export class HuiButtonCardEditor
       ] as const satisfies readonly HaFormSchema[]
   );
 
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.card.button")
+  );
+
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const schema = this._schema(this.hass.localize, this._config.entity);
+    const schema = this._schema(
+      this._localize("ui.panel.lovelace.editor.card.picture.content_id_helper"),
+      this._config.entity
+    );
+
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._processData(this._config)}
         .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
   }
 
-  private _processData = memoizeOne((config: ButtonCardConfig) => {
-    const data: any = {
-      show_name: true,
-      show_icon: true,
-      ...config,
-      ...(typeof config.image === "string"
-        ? { image: { media_content_id: config.image } }
-        : {}),
-    };
-
-    if (data.icon_height?.includes("px")) {
-      data.icon_height = String(parseFloat(data.icon_height));
-    }
-
-    return data;
-  });
+  private _processData = memoizeOne((config: ButtonCardConfig) => ({
+    show_name: true,
+    show_icon: true,
+    ...config,
+    ...(config.icon_height?.includes("px")
+      ? { icon_height: String(parseFloat(config.icon_height)) }
+      : {}),
+    ...(typeof config.image === "string"
+      ? { image: { media_content_id: config.image } }
+      : {}),
+  }));
 
   private _valueChanged(ev: CustomEvent): void {
     const config = { ...ev.detail.value };
@@ -235,39 +235,6 @@ export class HuiButtonCardEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "tap_action":
-      case "hold_action":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.button.default_action_help"
-        );
-      default:
-        return undefined;
-    }
-  };
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "theme":
-      case "tap_action":
-      case "hold_action":
-        return `${this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
 
   static styles: CSSResultGroup = configElementStyle;
 }

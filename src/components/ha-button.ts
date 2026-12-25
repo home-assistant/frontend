@@ -1,6 +1,6 @@
 import Button from "@home-assistant/webawesome/dist/components/button/button";
-import { css, type CSSResultGroup } from "lit";
-import { customElement } from "lit/decorators";
+import { css, type CSSResultGroup, type PropertyValues } from "lit";
+import { customElement, property } from "lit/decorators";
 
 export type Appearance = "accent" | "filled" | "outlined" | "plain";
 
@@ -21,21 +21,39 @@ export type Appearance = "accent" | "filled" | "outlined" | "plain";
  * @csspart start - The container that wraps the prefix.
  * @csspart label - The button's label.
  * @csspart end - The container that wraps the suffix.
- * @csspart caret - The button's caret icon, an `<sl-icon>` element.
+ * @csspart caret - The button's caret icon, a `<wa-icon>` element.
  * @csspart spinner - The spinner that shows when the button is in the loading state.
  *
  * @cssprop --ha-button-height - The height of the button.
  * @cssprop --ha-button-border-radius - The border radius of the button. defaults to `var(--ha-border-radius-pill)`.
+ * @cssprop --ha-button-box-shadow - The box shadow of the button.
+ * @cssprop --ha-button-label-overflow - Overflow of the label. Defaults to `hidden`.
+ * @cssprop --button-height - The height of the button. Deprecated, use `--ha-button-height`.
  *
- * @attr {("xs"|"s"|"m"|"l"|"xl")} size - Sets the button size.
- * @attr {("brand"|"neutral"|"danger"|"warning"|"success")} variant - Sets the button color variant. "primary" is default.
+ * @attr {("xs"|"s"|"m"|"l")} size - Sets the button size.
+ * @attr {("brand"|"neutral"|"danger"|"warning"|"success")} variant - Sets the button color variant. Defaults to "brand".
  * @attr {("accent"|"filled"|"outlined"|"plain")} appearance - Sets the button appearance.
  * @attr {boolean} loading - shows a loading indicator instead of the buttons label and disable buttons click.
  * @attr {boolean} disabled - Disables the button and prevents user interaction.
+ * @attr {("true"|"false")} aria-pressed - Makes the button a toggle button and sets its pressed state, propagated to the underlying `<button>` element.
  */
 @customElement("ha-button")
 export class HaButton extends Button {
   variant: "brand" | "neutral" | "success" | "warning" | "danger" = "brand";
+
+  @property({ attribute: "aria-pressed" })
+  public override ariaPressed!: string | null;
+
+  protected override updated(changedProperties: PropertyValues<this>): void {
+    super.updated(changedProperties);
+    // The inner element gets focus, so it carries the state. Set it on every
+    // update while pressed is in use, as the base class can render a new element.
+    if (this.ariaPressed != null) {
+      this.button.setAttribute("aria-pressed", this.ariaPressed);
+    } else if (changedProperties.has("ariaPressed")) {
+      this.button.removeAttribute("aria-pressed");
+    }
+  }
 
   static get styles(): CSSResultGroup {
     return [
@@ -253,7 +271,9 @@ export class HaButton extends Button {
           pointer-events: none;
         }
 
-        .button.disabled {
+        /* The disabled tokens above set the look, so undo Web Awesome's
+           dimming of the disabled host. */
+        :host([disabled]) {
           opacity: 1;
         }
 

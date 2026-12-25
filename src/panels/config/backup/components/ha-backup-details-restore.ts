@@ -10,13 +10,10 @@ import type {
   BackupContentExtended,
   BackupData,
 } from "../../../../data/backup";
-import type { HomeAssistant } from "../../../../types";
 import "./ha-backup-data-picker";
 
 @customElement("ha-backup-details-restore")
 class HaBackupDetailsRestore extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
@@ -54,7 +51,6 @@ class HaBackupDetailsRestore extends LitElement {
         <div class="card-content">
           <ha-backup-data-picker
             .translationKeyPanel=${this.translationKeyPanel}
-            .hass=${this.hass}
             .data=${this.backup}
             .value=${this._selectedData}
             @value-changed=${this._selectedBackupChanged}
@@ -106,7 +102,7 @@ class HaBackupDetailsRestore extends LitElement {
 
   static styles = css`
     :host {
-      max-width: 690px;
+      max-width: var(--ha-content-width-narrow);
       width: 100%;
       margin: 0 auto;
       gap: var(--ha-space-6);

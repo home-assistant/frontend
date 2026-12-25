@@ -4,6 +4,7 @@ import type {
   SankeyDeviceNode,
 } from "../../../../../../src/panels/lovelace/cards/energy/common/sankey";
 import {
+  addSplitSankeyLinks,
   buildSankeyDeviceNodes,
   buildSankeyLayout,
   DEFAULT_MAX_SANKEY_DEVICES,
@@ -11,14 +12,14 @@ import {
   getSankeyDeviceSections,
   groupSankeyDevicesByFloorAndArea,
 } from "../../../../../../src/panels/lovelace/cards/energy/common/sankey";
-import type { Node } from "../../../../../../src/components/chart/ha-sankey-chart";
+import type {
+  Link,
+  Node,
+} from "../../../../../../src/components/chart/ha-sankey-chart";
 import type { DeviceConsumptionEnergyPreference } from "../../../../../../src/data/energy";
 import type { HomeAssistantRegistries } from "../../../../../../src/types";
 import { createMockComputedStyle } from "../../../../../fixtures/computed-style";
-import {
-  createMockEntityState,
-  mockLocalize,
-} from "../../../../../fixtures/hass";
+import { mockLocalize } from "../../../../../fixtures/hass";
 
 const computedStyle = createMockComputedStyle();
 
@@ -100,6 +101,35 @@ describe("getSankeyDeviceSections", () => {
     );
     expect(sections).toEqual([[grandparent], [parent], [child]]);
   });
+
+  it("places each parent's untracked node right after its parent", () => {
+    const node = (id: string): Node => ({ id, value: 1, index: 4 });
+    const sections = getSankeyDeviceSections(
+      {
+        parent: "grandparent",
+        child: "parent",
+        untracked_grandparent: "grandparent",
+        untracked_parent: "parent",
+        child2: "parent2",
+        untracked_parent2: "parent2",
+      },
+      [
+        "grandparent",
+        "parent",
+        "child",
+        "untracked_grandparent",
+        "untracked_parent",
+        "parent2",
+        "child2",
+        "untracked_parent2",
+      ].map(node)
+    );
+    expect(sections.map((section) => section.map((n) => n.id))).toEqual([
+      ["grandparent", "parent2"],
+      ["parent", "untracked_grandparent", "untracked_parent2"],
+      ["child", "child2", "untracked_parent"],
+    ]);
+  });
 });
 
 describe("findDevicesOverCap", () => {
@@ -112,7 +142,11 @@ describe("findDevicesOverCap", () => {
     rendered = Object.keys(values)
   ) => {
     const list: DeviceConsumptionEnergyPreference[] = Object.keys(values).map(
-      (id) => ({ stat_consumption: id, included_in_stat: parents[id] })
+      (id) => ({
+        resource: "electricity",
+        stat_consumption: id,
+        included_in_stat: parents[id],
+      })
     );
     const renderedIds = new Set(rendered);
     return {
@@ -186,7 +220,10 @@ describe("buildSankeyDeviceNodes", () => {
   it("renders top-level devices and subtracts them from untracked", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
-        devices: devices({ stat_consumption: "a" }, { stat_consumption: "b" }),
+        devices: devices(
+          { resource: "electricity", stat_consumption: "a" },
+          { resource: "electricity", stat_consumption: "b" }
+        ),
         values: { a: 10, b: 5 },
         initialUntracked: 15,
       })
@@ -202,8 +239,8 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "a" },
-          { stat_consumption: "small" }
+          { resource: "electricity", stat_consumption: "a" },
+          { resource: "electricity", stat_consumption: "small" }
         ),
         values: { a: 10, small: 0.005 },
         initialUntracked: 10.005,
@@ -220,8 +257,8 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "s1" },
-          { stat_consumption: "s2" }
+          { resource: "electricity", stat_consumption: "s1" },
+          { resource: "electricity", stat_consumption: "s2" }
         ),
         values: { s1: 0.003, s2: 0.004 },
         initialUntracked: 0.007,
@@ -238,8 +275,8 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "s1" },
-          { stat_consumption: "s2" }
+          { resource: "electricity", stat_consumption: "s1" },
+          { resource: "electricity", stat_consumption: "s2" }
         ),
         values: { s1: 0.3, s2: 0.4 },
         minThreshold: 1,
@@ -256,8 +293,16 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "a", stat_rate: undefined },
-          { stat_consumption: "b", stat_rate: "sensor.b_rate" }
+          {
+            resource: "electricity",
+            stat_consumption: "a",
+            stat_rate: undefined,
+          },
+          {
+            resource: "electricity",
+            stat_consumption: "b",
+            stat_rate: "sensor.b_rate",
+          }
         ),
         values: { "sensor.b_rate": 10 },
         initialUntracked: 10,
@@ -274,8 +319,13 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "p", stat_rate: "sensor.p" },
           {
+            resource: "electricity",
+            stat_consumption: "p",
+            stat_rate: "sensor.p",
+          },
+          {
+            resource: "electricity",
             stat_consumption: "c",
             stat_rate: "sensor.c",
             included_in_stat: "p",
@@ -300,9 +350,18 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "p", stat_rate: "sensor.p" },
-          { stat_consumption: "middle", included_in_stat: "p" },
           {
+            resource: "electricity",
+            stat_consumption: "p",
+            stat_rate: "sensor.p",
+          },
+          {
+            resource: "electricity",
+            stat_consumption: "middle",
+            included_in_stat: "p",
+          },
+          {
+            resource: "electricity",
             stat_consumption: "c",
             stat_rate: "sensor.c",
             included_in_stat: "middle",
@@ -322,8 +381,12 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "parent" },
-          { stat_consumption: "child", included_in_stat: "parent" }
+          { resource: "electricity", stat_consumption: "parent" },
+          {
+            resource: "electricity",
+            stat_consumption: "child",
+            included_in_stat: "parent",
+          }
         ),
         values: { parent: 10, child: 4 },
         initialUntracked: 10,
@@ -334,6 +397,9 @@ describe("buildSankeyDeviceNodes", () => {
       n.id.startsWith("untracked_")
     );
     expect(residual?.id).toBe("untracked_parent");
+    expect(residual?.label).toBe(
+      "parent (ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked)"
+    );
     expect(residual?.value).toBe(6); // 10 - 4
     expect(result.untrackedConsumption).toBe(0); // parent (top-level) subtracted
   });
@@ -342,8 +408,12 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "parent" },
-          { stat_consumption: "child", included_in_stat: "parent" }
+          { resource: "electricity", stat_consumption: "parent" },
+          {
+            resource: "electricity",
+            stat_consumption: "child",
+            included_in_stat: "parent",
+          }
         ),
         values: { parent: 10, child: 9.5 },
         untrackedFloor: 1,
@@ -355,13 +425,46 @@ describe("buildSankeyDeviceNodes", () => {
     );
   });
 
+  it("omits the per-parent residual when showUntracked is false", () => {
+    const result = buildSankeyDeviceNodes(
+      cumulativeOpts({
+        devices: devices(
+          { resource: "electricity", stat_consumption: "parent" },
+          {
+            resource: "electricity",
+            stat_consumption: "child",
+            included_in_stat: "parent",
+          }
+        ),
+        values: { parent: 10, child: 4 },
+        initialUntracked: 10,
+        showUntracked: false,
+      })
+    );
+    expect(result.deviceNodes.some((n) => n.id.startsWith("untracked_"))).toBe(
+      false
+    );
+    expect(result.parentLinks).toEqual({ child: "parent" });
+    expect(result.links.some((l) => l.target.startsWith("untracked_"))).toBe(
+      false
+    );
+  });
+
   it("groups a small-device cluster under its rendered parent, not into untracked", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "parent" },
-          { stat_consumption: "s1", included_in_stat: "parent" },
-          { stat_consumption: "s2", included_in_stat: "parent" }
+          { resource: "electricity", stat_consumption: "parent" },
+          {
+            resource: "electricity",
+            stat_consumption: "s1",
+            included_in_stat: "parent",
+          },
+          {
+            resource: "electricity",
+            stat_consumption: "s2",
+            included_in_stat: "parent",
+          }
         ),
         values: { parent: 10, s1: 0.003, s2: 0.004 },
         initialUntracked: 10,
@@ -384,8 +487,12 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "parent" },
-          { stat_consumption: "child", included_in_stat: "parent" }
+          { resource: "electricity", stat_consumption: "parent" },
+          {
+            resource: "electricity",
+            stat_consumption: "child",
+            included_in_stat: "parent",
+          }
         ),
         values: { parent: 0.008, child: 0.006 },
         initialUntracked: 10,
@@ -401,9 +508,13 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "parent" },
-          { stat_consumption: "child", included_in_stat: "parent" },
-          { stat_consumption: "unrelated" }
+          { resource: "electricity", stat_consumption: "parent" },
+          {
+            resource: "electricity",
+            stat_consumption: "child",
+            included_in_stat: "parent",
+          },
+          { resource: "electricity", stat_consumption: "unrelated" }
         ),
         values: { parent: 0.004, child: 0.003, unrelated: 0.002 },
         initialUntracked: 10,
@@ -419,9 +530,17 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "grandparent" },
-          { stat_consumption: "parent", included_in_stat: "grandparent" },
-          { stat_consumption: "child", included_in_stat: "parent" }
+          { resource: "electricity", stat_consumption: "grandparent" },
+          {
+            resource: "electricity",
+            stat_consumption: "parent",
+            included_in_stat: "grandparent",
+          },
+          {
+            resource: "electricity",
+            stat_consumption: "child",
+            included_in_stat: "parent",
+          }
         ),
         values: { grandparent: 0.005, parent: 0.004, child: 0.003 },
         initialUntracked: 10,
@@ -438,9 +557,17 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "heater_group" },
-          { stat_consumption: "outlet", included_in_stat: "heater_group" },
-          { stat_consumption: "plug", included_in_stat: "outlet" }
+          { resource: "electricity", stat_consumption: "heater_group" },
+          {
+            resource: "electricity",
+            stat_consumption: "outlet",
+            included_in_stat: "heater_group",
+          },
+          {
+            resource: "electricity",
+            stat_consumption: "plug",
+            included_in_stat: "outlet",
+          }
         ),
         values: { heater_group: 0.008, plug: 0.005 },
         initialUntracked: 10,
@@ -458,9 +585,13 @@ describe("buildSankeyDeviceNodes", () => {
     // big(rendered) > b(small) > c(small): c is inside b's value, so only b
     // may be attributed under big.
     const devs = devices(
-      { stat_consumption: "big" },
-      { stat_consumption: "b", included_in_stat: "big" },
-      { stat_consumption: "c", included_in_stat: "b" }
+      { resource: "electricity", stat_consumption: "big" },
+      {
+        resource: "electricity",
+        stat_consumption: "b",
+        included_in_stat: "big",
+      },
+      { resource: "electricity", stat_consumption: "c", included_in_stat: "b" }
     );
     const values = { big: 10, b: 0.004, c: 0.003 };
     const result = buildSankeyDeviceNodes(
@@ -487,9 +618,9 @@ describe("buildSankeyDeviceNodes", () => {
     // g(small) > a(rendered) > c(small): c hangs off rendered a, so it never
     // touches untracked and cannot be double-counted through g.
     const devs = devices(
-      { stat_consumption: "g" },
-      { stat_consumption: "a", included_in_stat: "g" },
-      { stat_consumption: "c", included_in_stat: "a" }
+      { resource: "electricity", stat_consumption: "g" },
+      { resource: "electricity", stat_consumption: "a", included_in_stat: "g" },
+      { resource: "electricity", stat_consumption: "c", included_in_stat: "a" }
     );
     const values = { g: 0.0005, a: 0.5, c: 0.0004 };
     const result = buildSankeyDeviceNodes(
@@ -514,8 +645,16 @@ describe("buildSankeyDeviceNodes", () => {
     const result = buildSankeyDeviceNodes(
       cumulativeOpts({
         devices: devices(
-          { stat_consumption: "a", included_in_stat: "b" },
-          { stat_consumption: "b", included_in_stat: "a" }
+          {
+            resource: "electricity",
+            stat_consumption: "a",
+            included_in_stat: "b",
+          },
+          {
+            resource: "electricity",
+            stat_consumption: "b",
+            included_in_stat: "a",
+          }
         ),
         values: { a: 0.003, b: 0.004 },
         initialUntracked: 10,
@@ -530,11 +669,11 @@ describe("buildSankeyDeviceNodes", () => {
     // can group any of them.
     const fiveDevices = () =>
       devices(
-        { stat_consumption: "a" },
-        { stat_consumption: "b" },
-        { stat_consumption: "c" },
-        { stat_consumption: "d" },
-        { stat_consumption: "e" }
+        { resource: "electricity", stat_consumption: "a" },
+        { resource: "electricity", stat_consumption: "b" },
+        { resource: "electricity", stat_consumption: "c" },
+        { resource: "electricity", stat_consumption: "d" },
+        { resource: "electricity", stat_consumption: "e" }
       );
     const fiveValues = { a: 50, b: 40, c: 30, d: 20, e: 10 };
 
@@ -564,9 +703,9 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "a" },
-            { stat_consumption: "b" },
-            { stat_consumption: "c" }
+            { resource: "electricity", stat_consumption: "a" },
+            { resource: "electricity", stat_consumption: "b" },
+            { resource: "electricity", stat_consumption: "c" }
           ),
           values: { a: 50, b: 40, c: 30 },
           maxDevices: 3,
@@ -599,10 +738,10 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "a" },
-            { stat_consumption: "b" },
-            { stat_consumption: "c" },
-            { stat_consumption: "d" }
+            { resource: "electricity", stat_consumption: "a" },
+            { resource: "electricity", stat_consumption: "b" },
+            { resource: "electricity", stat_consumption: "c" },
+            { resource: "electricity", stat_consumption: "d" }
           ),
           values: { a: 40, b: 30, c: 20, d: 10 },
           maxDevices: 3,
@@ -619,13 +758,37 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "g" },
-            { stat_consumption: "a", included_in_stat: "g" },
-            { stat_consumption: "c", included_in_stat: "a" },
-            { stat_consumption: "b1", included_in_stat: "g" },
-            { stat_consumption: "b2", included_in_stat: "g" },
-            { stat_consumption: "b3", included_in_stat: "g" },
-            { stat_consumption: "b4", included_in_stat: "g" }
+            { resource: "electricity", stat_consumption: "g" },
+            {
+              resource: "electricity",
+              stat_consumption: "a",
+              included_in_stat: "g",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c",
+              included_in_stat: "a",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "b1",
+              included_in_stat: "g",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "b2",
+              included_in_stat: "g",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "b3",
+              included_in_stat: "g",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "b4",
+              included_in_stat: "g",
+            }
           ),
           values: { g: 100, a: 10, c: 9, b1: 30, b2: 25, b3: 20, b4: 8 },
           maxDevices: 3,
@@ -653,11 +816,15 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "d" },
-            { stat_consumption: "e", included_in_stat: "d" },
-            { stat_consumption: "f" },
-            { stat_consumption: "h" },
-            { stat_consumption: "i" }
+            { resource: "electricity", stat_consumption: "d" },
+            {
+              resource: "electricity",
+              stat_consumption: "e",
+              included_in_stat: "d",
+            },
+            { resource: "electricity", stat_consumption: "f" },
+            { resource: "electricity", stat_consumption: "h" },
+            { resource: "electricity", stat_consumption: "i" }
           ),
           values: { d: 50, e: 45, f: 10, h: 40, i: 30 },
           maxDevices: 3,
@@ -683,14 +850,34 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "p" },
-            { stat_consumption: "c1", included_in_stat: "p" },
-            { stat_consumption: "c2", included_in_stat: "p" },
-            { stat_consumption: "c3", included_in_stat: "p" },
-            { stat_consumption: "c4", included_in_stat: "p" },
-            { stat_consumption: "c5", included_in_stat: "p" },
-            { stat_consumption: "r1" },
-            { stat_consumption: "r2" }
+            { resource: "electricity", stat_consumption: "p" },
+            {
+              resource: "electricity",
+              stat_consumption: "c1",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c2",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c3",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c4",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c5",
+              included_in_stat: "p",
+            },
+            { resource: "electricity", stat_consumption: "r1" },
+            { resource: "electricity", stat_consumption: "r2" }
           ),
           values: {
             p: 100,
@@ -720,13 +907,37 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "p" },
-            { stat_consumption: "c1", included_in_stat: "p" },
-            { stat_consumption: "c2", included_in_stat: "p" },
-            { stat_consumption: "c3", included_in_stat: "p" },
-            { stat_consumption: "s1", included_in_stat: "p" },
-            { stat_consumption: "s2", included_in_stat: "p" },
-            { stat_consumption: "s3", included_in_stat: "p" }
+            { resource: "electricity", stat_consumption: "p" },
+            {
+              resource: "electricity",
+              stat_consumption: "c1",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c2",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "c3",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "s1",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "s2",
+              included_in_stat: "p",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "s3",
+              included_in_stat: "p",
+            }
           ),
           values: {
             p: 100,
@@ -751,8 +962,16 @@ describe("buildSankeyDeviceNodes", () => {
       const cyclic = () =>
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "a", included_in_stat: "b" },
-            { stat_consumption: "b", included_in_stat: "a" }
+            {
+              resource: "electricity",
+              stat_consumption: "a",
+              included_in_stat: "b",
+            },
+            {
+              resource: "electricity",
+              stat_consumption: "b",
+              included_in_stat: "a",
+            }
           ),
           values: { a: 5, b: 4 },
           initialUntracked: 10,
@@ -782,10 +1001,10 @@ describe("buildSankeyDeviceNodes", () => {
       const result = buildSankeyDeviceNodes(
         cumulativeOpts({
           devices: devices(
-            { stat_consumption: "a", stat_rate: "ra" },
-            { stat_consumption: "b", stat_rate: "rb" },
-            { stat_consumption: "c", stat_rate: "rc" },
-            { stat_consumption: "d" }
+            { resource: "electricity", stat_consumption: "a", stat_rate: "ra" },
+            { resource: "electricity", stat_consumption: "b", stat_rate: "rb" },
+            { resource: "electricity", stat_consumption: "c", stat_rate: "rc" },
+            { resource: "electricity", stat_consumption: "d" }
           ),
           values: { ra: 30, rb: 25, rc: 20 },
           getId: (device) => device.stat_rate,
@@ -840,6 +1059,7 @@ describe("buildSankeyDeviceNodes", () => {
       "with %i devices at the default cap renders %i named nodes (grouped: %s)",
       (deviceCount, expectedNamed, expectOther) => {
         const list = Array.from({ length: deviceCount }, (_, i) => ({
+          resource: "electricity" as const,
           stat_consumption: `d${i}`,
         }));
         const values = Object.fromEntries(
@@ -865,6 +1085,7 @@ describe("buildSankeyDeviceNodes", () => {
 
     it("keeps 32 circuit clamps readable at the default cap", () => {
       const clamps = Array.from({ length: 32 }, (_, i) => ({
+        resource: "electricity" as const,
         stat_consumption: `clamp_${i}`,
       }));
       const values = Object.fromEntries(
@@ -886,7 +1107,6 @@ describe("buildSankeyDeviceNodes", () => {
 
       // flow conservation: every device node plus untracked accounts for home
       const { nodes } = buildSankeyLayout({
-        states: {},
         registries: emptyRegistries,
         computedStyle,
         localize: mockLocalize,
@@ -907,18 +1127,12 @@ describe("buildSankeyDeviceNodes", () => {
 });
 
 describe("groupSankeyDevicesByFloorAndArea", () => {
-  const states = {
-    "sensor.a": createMockEntityState("sensor.a", "1"),
-    "sensor.b": createMockEntityState("sensor.b", "2"),
-  };
-
-  it("buckets devices by their entity's area and floor, unknown ones under no_area", () => {
+  it("buckets historical device nodes using registry entries alone", () => {
     const nodes: Node[] = [
       { id: "sensor.a", value: 3, index: 4 },
       { id: "sensor.b", value: 2, index: 4 },
     ];
     const { areas, floors } = groupSankeyDevicesByFloorAndArea(
-      states,
       kitchenRegistries,
       nodes
     );
@@ -935,7 +1149,6 @@ describe("buildSankeyLayout", () => {
   it("links top-level devices to the root and emits the untracked node above the floor", () => {
     const deviceNodes: SankeyDeviceNode[] = [{ id: "a", value: 10, index: 4 }];
     const { nodes, links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -957,9 +1170,26 @@ describe("buildSankeyLayout", () => {
     });
   });
 
+  it("omits the untracked node when showUntracked is false", () => {
+    const { nodes, links } = buildSankeyLayout({
+      registries: emptyRegistries,
+      computedStyle,
+      localize: mockLocalize,
+      deviceNodes: [{ id: "a", value: 10, index: 4 }],
+      parentLinks: {},
+      rootNodeId: "home",
+      groupByFloor: false,
+      groupByArea: false,
+      untrackedConsumption: 2,
+      untrackedFloor: 0,
+      showUntracked: false,
+    });
+    expect(nodes.some((n) => n.id === "untracked")).toBe(false);
+    expect(links.some((l) => l.target === "untracked")).toBe(false);
+  });
+
   it("suppresses the untracked node at or below the floor", () => {
     const { nodes } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -976,7 +1206,6 @@ describe("buildSankeyLayout", () => {
 
   it("honors a non-home root node id (single-source water-flow case)", () => {
     const { links } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -997,7 +1226,6 @@ describe("buildSankeyLayout", () => {
 
   it("numbers device sections and the untracked node by section depth", () => {
     const { nodes } = buildSankeyLayout({
-      states: {},
       registries: emptyRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1021,10 +1249,6 @@ describe("buildSankeyLayout", () => {
 
   it("builds floor and area nodes and links devices through them", () => {
     const { nodes, links } = buildSankeyLayout({
-      states: {
-        "sensor.a": createMockEntityState("sensor.a", "3"),
-        "sensor.b": createMockEntityState("sensor.b", "2"),
-      },
       registries: kitchenRegistries,
       computedStyle,
       localize: mockLocalize,
@@ -1064,5 +1288,32 @@ describe("buildSankeyLayout", () => {
       target: "sensor.b",
       value: 2,
     });
+  });
+});
+
+describe("addSplitSankeyLinks", () => {
+  it("splits a flow by the shares on both ends and accumulates repeated calls", () => {
+    const links = new Map<string, Link & { value: number }>();
+    addSplitSankeyLinks(
+      links,
+      10,
+      [
+        ["solar:a", 3],
+        ["solar:b", 1],
+        ["solar:c", -2],
+      ],
+      [
+        ["battery_in:x", 1],
+        ["battery_in:y", 1],
+      ]
+    );
+    addSplitSankeyLinks(links, 4, [["solar:b", 5]], [["battery_in:y", 2]]);
+
+    expect([...links.values()]).toEqual([
+      { source: "solar:a", target: "battery_in:x", value: 3.75 },
+      { source: "solar:a", target: "battery_in:y", value: 3.75 },
+      { source: "solar:b", target: "battery_in:x", value: 1.25 },
+      { source: "solar:b", target: "battery_in:y", value: 5.25 },
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiAccount,
   mdiFile,
@@ -8,19 +9,21 @@ import {
 import Fuse from "fuse.js";
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import type { HASSDomTargetEvent } from "../../../common/dom/fire_event";
-import { fireEvent } from "../../../common/dom/fire_event";
-import { shouldHandleRequestSelectedEvent } from "../../../common/mwc/handle-request-selected-event";
+import { consume } from "../../../common/decorators/consume";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomTargetEvent,
+} from "../../../common/dom/fire_event";
 import { stringCompare } from "../../../common/string/compare";
 import "../../../components/ha-adaptive-dialog";
 import "../../../components/ha-icon-next";
-import "../../../components/ha-list";
-import "../../../components/ha-list-item";
 import "../../../components/ha-spinner";
 import "../../../components/ha-tip";
 import "../../../components/input/ha-input-search";
+import "../../../components/item/ha-list-item-button";
+import "../../../components/list/ha-list-base";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
 import { showAutomationEditor } from "../../../data/automation";
 import type {
@@ -33,14 +36,19 @@ import {
   fetchBlueprints,
   getBlueprintSourceType,
 } from "../../../data/blueprint";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
 import { showScriptEditor } from "../../../data/script";
+import { DialogMixin } from "../../../dialogs/dialog-mixin";
 import {
   type FuseWeightedKey,
   multiTermSearch,
 } from "../../../resources/fuseMultiTerm";
 import { mdiHomeAssistant } from "../../../resources/home-assistant-logo-svg";
 import { haStyle, haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { NewAutomationDialogParams } from "./show-dialog-new-automation";
 
@@ -58,12 +66,19 @@ const BLUEPRINT_SEARCH_KEYS: FuseWeightedKey[] = [
 ];
 
 @customElement("ha-dialog-new-automation")
-class DialogNewAutomation extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class DialogNewAutomation extends DialogMixin<NewAutomationDialogParams>(
+  LitElement
+) {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
 
-  @state() private _open = false;
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
 
-  @state() private _params?: NewAutomationDialogParams;
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _mode: BlueprintDomain = "automation";
 
@@ -73,33 +88,18 @@ class DialogNewAutomation extends LitElement {
 
   @state() private _filter = "";
 
-  public showDialog(params: NewAutomationDialogParams): void {
-    this._params = params;
-    this._open = true;
-    this._mode = params?.mode || "automation";
-    this._filter = "";
-    this.blueprints = undefined;
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._mode = this.params?.mode || "automation";
     this._loadingBlueprints = true;
 
-    fetchBlueprints(this.hass!.callWS, this._mode)
+    fetchBlueprints(this._api.callWS, this._mode)
       .then((blueprints) => {
         this.blueprints = blueprints;
       })
       .finally(() => {
         this._loadingBlueprints = false;
       });
-  }
-
-  public closeDialog(): void {
-    this._open = false;
-  }
-
-  private _dialogClosed(): void {
-    this._params = undefined;
-    this.blueprints = undefined;
-    this._loadingBlueprints = false;
-    this._filter = "";
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
   private _processedBlueprints = memoizeOne((blueprints?: Blueprints) => {
@@ -118,7 +118,7 @@ class DialogNewAutomation extends LitElement {
         };
       });
     return result.sort((a, b) =>
-      stringCompare(a.name, b.name, this.hass!.locale.language)
+      stringCompare(a.name, b.name, this._i18n.locale.language)
     );
   });
 
@@ -141,7 +141,7 @@ class DialogNewAutomation extends LitElement {
   );
 
   protected render() {
-    if (!this._params) {
+    if (!this.params) {
       return nothing;
     }
 
@@ -153,12 +153,11 @@ class DialogNewAutomation extends LitElement {
 
     return html`
       <ha-adaptive-dialog
-        .open=${this._open}
+        open
         flexcontent
-        header-title=${this.hass.localize(
+        header-title=${this._i18n.localize(
           `ui.panel.config.${this._mode}.dialog_new.header`
         )}
-        @closed=${this._dialogClosed}
       >
         <div class="content-wrapper">
           ${
@@ -167,33 +166,25 @@ class DialogNewAutomation extends LitElement {
                   appearance="outlined"
                   autofocus
                   .value=${this._filter}
-                  .placeholder=${this.hass.localize("ui.common.search")}
+                  .placeholder=${this._i18n.localize("ui.common.search")}
                   @input=${this._handleSearchChange}
                 ></ha-input-search>`
               : nothing
           }
-          <ha-list>
-            <ha-list-item
-              hasmeta
-              twoline
-              graphic="icon"
-              @request-selected=${this._blank}
-            >
-              <ha-svg-icon
-                slot="graphic"
-                .path=${mdiPencilOutline}
-              ></ha-svg-icon>
-              ${this.hass.localize(
+          <ha-list-base>
+            <ha-list-item-button
+              .headline=${this._i18n.localize(
                 `ui.panel.config.${this._mode}.dialog_new.create_empty`
               )}
-              <span slot="secondary">
-                ${this.hass.localize(
-                  `ui.panel.config.${this._mode}.dialog_new.create_empty_description`
-                )}
-              </span>
-              <ha-icon-next slot="meta"></ha-icon-next>
-            </ha-list-item>
-          </ha-list>
+              .supportingText=${this._i18n.localize(
+                `ui.panel.config.${this._mode}.dialog_new.create_empty_description`
+              )}
+              @click=${this._blank}
+            >
+              <ha-svg-icon slot="start" .path=${mdiPencilOutline}></ha-svg-icon>
+              <ha-icon-next slot="end"></ha-icon-next>
+            </ha-list-item-button>
+          </ha-list-base>
           <div class="blueprints-container">
             <div class="blueprints-list ha-scrollbar">
               ${
@@ -202,79 +193,71 @@ class DialogNewAutomation extends LitElement {
                       <ha-spinner></ha-spinner>
                     </div>`
                   : html`
-                      <ha-list>
+                      <ha-list-base>
                         ${filteredBlueprints.map(
                           (blueprint) => html`
-                            <ha-list-item
-                              hasmeta
-                              twoline
-                              graphic="icon"
-                              @request-selected=${this._blueprint}
-                              .path=${blueprint.path}
+                            <ha-list-item-button
+                              .headline=${blueprint.name}
+                              .supportingText=${
+                                blueprint.author
+                                  ? this._i18n.localize(
+                                      `ui.panel.config.${this._mode}.dialog_new.blueprint_source.author`,
+                                      { author: blueprint.author }
+                                    )
+                                  : this._i18n.localize(
+                                      `ui.panel.config.${this._mode}.dialog_new.blueprint_source.${blueprint.sourceType}`
+                                    )
+                              }
+                              data-path=${blueprint.path}
+                              @click=${this._blueprint}
                             >
                               <ha-svg-icon
-                                slot="graphic"
+                                slot="start"
                                 .path=${SOURCE_TYPE_ICONS[blueprint.sourceType]}
                               ></ha-svg-icon>
-                              ${blueprint.name}
-                              <span slot="secondary">
-                                ${
-                                  blueprint.author
-                                    ? this.hass.localize(
-                                        `ui.panel.config.${this._mode}.dialog_new.blueprint_source.author`,
-                                        { author: blueprint.author }
-                                      )
-                                    : this.hass.localize(
-                                        `ui.panel.config.${this._mode}.dialog_new.blueprint_source.${blueprint.sourceType}`
-                                      )
-                                }
-                              </span>
-                              <ha-icon-next slot="meta"></ha-icon-next>
-                            </ha-list-item>
+                              <ha-icon-next slot="end"></ha-icon-next>
+                            </ha-list-item-button>
                           `
                         )}
-                      </ha-list>
-                      ${
-                        processedBlueprints.length === 0
-                          ? html`
-                              <a
-                                href=${documentationUrl(
-                                  this.hass,
+                        ${
+                          processedBlueprints.length === 0
+                            ? html`<ha-list-item-button
+                                .href=${documentationUrl(
+                                  this._config,
                                   "/get-blueprints"
                                 )}
                                 target="_blank"
                                 rel="noreferrer noopener"
-                                class="item"
+                                .headline=${this._i18n.localize(
+                                  `ui.panel.config.${this._mode}.dialog_new.create_blueprint`
+                                )}
+                                .supportingText=${this._i18n.localize(
+                                  `ui.panel.config.${this._mode}.dialog_new.create_blueprint_description`
+                                )}
                               >
-                                <ha-list-item hasmeta twoline graphic="icon">
-                                  <ha-svg-icon
-                                    slot="graphic"
-                                    .path=${mdiWeb}
-                                  ></ha-svg-icon>
-                                  ${this.hass.localize(
-                                    `ui.panel.config.${this._mode}.dialog_new.create_blueprint`
-                                  )}
-                                  <span slot="secondary">
-                                    ${this.hass.localize(
-                                      `ui.panel.config.${this._mode}.dialog_new.create_blueprint_description`
-                                    )}
-                                  </span>
-                                  <ha-svg-icon
-                                    slot="meta"
-                                    path=${mdiOpenInNew}
-                                  ></ha-svg-icon>
-                                </ha-list-item>
-                              </a>
-                            `
-                          : filteredBlueprints.length === 0
-                            ? html`
-                                <div class="empty-search">
-                                  ${this.hass.localize(
-                                    `ui.panel.config.${this._mode}.dialog_new.no_blueprints_match_search`
-                                  )}
-                                </div>
-                              `
+                                <ha-svg-icon
+                                  slot="start"
+                                  .path=${mdiWeb}
+                                ></ha-svg-icon>
+                                <ha-svg-icon
+                                  slot="end"
+                                  .path=${mdiOpenInNew}
+                                ></ha-svg-icon>
+                              </ha-list-item-button>`
                             : nothing
+                        }
+                      </ha-list-base>
+                      ${
+                        processedBlueprints.length > 0 &&
+                        filteredBlueprints.length === 0
+                          ? html`
+                              <div class="empty-search">
+                                ${this._i18n.localize(
+                                  `ui.panel.config.${this._mode}.dialog_new.no_blueprints_match_search`
+                                )}
+                              </div>
+                            `
+                          : nothing
                       }
                       ${
                         processedBlueprints.length > 0
@@ -282,13 +265,13 @@ class DialogNewAutomation extends LitElement {
                               <ha-tip>
                                 <a
                                   href=${documentationUrl(
-                                    this.hass,
+                                    this._config,
                                     "/get-blueprints"
                                   )}
                                   target="_blank"
                                   rel="noreferrer noopener"
                                 >
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     `ui.panel.config.${this._mode}.dialog_new.discover_blueprint_tip`
                                   )}
                                 </a>
@@ -309,11 +292,8 @@ class DialogNewAutomation extends LitElement {
     this._filter = ev.target.value ?? "";
   }
 
-  private async _blueprint(ev) {
-    if (!shouldHandleRequestSelectedEvent(ev)) {
-      return;
-    }
-    const path = (ev.currentTarget! as any).path;
+  private _blueprint(ev: HASSDomCurrentTargetEvent<HTMLElement>) {
+    const path = ev.currentTarget.dataset.path!;
     if (this._mode === "script") {
       showScriptEditor({ use_blueprint: { path } });
     } else {
@@ -321,10 +301,7 @@ class DialogNewAutomation extends LitElement {
     }
   }
 
-  private async _blank(ev) {
-    if (!shouldHandleRequestSelectedEvent(ev)) {
-      return;
-    }
+  private _blank() {
     if (this._mode === "script") {
       showScriptEditor();
     } else {
@@ -342,7 +319,7 @@ class DialogNewAutomation extends LitElement {
           --ha-dialog-min-height: min(
             720px,
             calc(
-              100dvh - max(
+              var(--ha-dynamic-viewport-height) - max(
                   var(--safe-area-inset-bottom),
                   var(--ha-space-4)
                 ) - max(var(--safe-area-inset-top), var(--ha-space-4))
@@ -351,8 +328,12 @@ class DialogNewAutomation extends LitElement {
           --ha-dialog-max-height: var(--ha-dialog-min-height);
         }
         :host {
-          --ha-bottom-sheet-height: min(85vh, 85dvh);
-          --ha-bottom-sheet-max-height: min(85vh, 85dvh);
+          --ha-bottom-sheet-height: calc(
+            0.85 * var(--ha-dynamic-viewport-height)
+          );
+          --ha-bottom-sheet-max-height: calc(
+            0.85 * var(--ha-dynamic-viewport-height)
+          );
         }
         @media all and (min-width: 550px) {
           ha-adaptive-dialog {
@@ -385,8 +366,12 @@ class DialogNewAutomation extends LitElement {
           justify-content: center;
           padding: var(--ha-space-8) 0;
         }
-        ha-icon-next {
-          width: 24px;
+        ha-list-base {
+          --ha-list-padding: var(--ha-space-2) 0;
+        }
+        ha-list-item-button ha-icon-next,
+        ha-list-item-button ha-svg-icon {
+          color: var(--secondary-text-color);
         }
         ha-tip {
           margin: var(--ha-space-2) var(--ha-space-4);
@@ -394,9 +379,6 @@ class DialogNewAutomation extends LitElement {
         .empty-search {
           color: var(--secondary-text-color);
           padding: var(--ha-space-4);
-        }
-        a.item {
-          text-decoration: unset;
         }
       `,
     ];

@@ -1,10 +1,12 @@
 import { html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { TemplateCondition } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import "../../../../../components/ha-form/ha-form";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import { AutomationFieldErrorsController } from "../../automation-field-errors";
 
 const SCHEMA = [
   { name: "value_template", required: true, selector: { template: {} } },
@@ -12,7 +14,11 @@ const SCHEMA = [
 
 @customElement("ha-automation-condition-template")
 export class HaTemplateCondition extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
+    inlineFields: ["value_template"],
+  });
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public condition!: TemplateCondition;
 
@@ -25,7 +31,8 @@ export class HaTemplateCondition extends LitElement {
   protected render() {
     return html`
       <ha-form
-        .hass=${this.hass}
+        .error=${this._fieldErrors.fields}
+        .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
         .data=${this.condition}
         .schema=${SCHEMA}
         @value-changed=${this._valueChanged}
@@ -44,7 +51,7 @@ export class HaTemplateCondition extends LitElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<typeof SCHEMA>
   ): string =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.automation.editor.conditions.type.template.${schema.name}`
     );
 }

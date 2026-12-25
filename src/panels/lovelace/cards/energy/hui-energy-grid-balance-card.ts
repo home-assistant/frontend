@@ -77,8 +77,30 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
       return nothing;
     }
 
+    const title =
+      this._config.title ||
+      this._i18n.localize("ui.panel.lovelace.cards.energy.grid_balance.title");
+
     if (!this._data) {
-      return html`${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}`;
+      return html`
+        <ha-card>
+          <div class="content">
+            <ha-tile-icon>
+              <ha-svg-icon
+                slot="icon"
+                .path=${mdiTransmissionTower}
+              ></ha-svg-icon>
+            </ha-tile-icon>
+            <ha-tile-info>
+              <span slot="primary">${title}</span>
+              <span slot="secondary">
+                ${this._i18n.localize("ui.panel.lovelace.cards.energy.loading")}
+              </span>
+            </ha-tile-info>
+          </div>
+          <div class="bar loading" data-skeleton="block"></div>
+        </ha-card>
+      `;
     }
 
     const { summedData } = getSummedData(this._data);
@@ -117,19 +139,16 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
             ></ha-svg-icon>
           </ha-tile-icon>
           <ha-tile-info>
-            <span slot="primary">
-              ${
-                this._config.title ||
-                this._i18n.localize(
-                  "ui.panel.lovelace.cards.energy.grid_balance.title"
-                )
-              }
-            </span>
+            <span slot="primary">${title}</span>
             <span slot="secondary" class="equation">
               <span class="imported" id="eq-imported">
                 ${fmtEnergy(imported)}
               </span>
-              <ha-tooltip for="eq-imported" placement="top">
+              <ha-tooltip
+                trigger="hover focus click"
+                for="eq-imported"
+                placement="top"
+              >
                 ${this._i18n.localize(
                   "ui.panel.lovelace.cards.energy.grid_balance.imported",
                   { value: fmt(imported) }
@@ -139,7 +158,11 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
               <span class="exported" id="eq-exported">
                 ${fmtEnergy(exported)}
               </span>
-              <ha-tooltip for="eq-exported" placement="top">
+              <ha-tooltip
+                trigger="hover focus click"
+                for="eq-exported"
+                placement="top"
+              >
                 ${this._i18n.localize(
                   "ui.panel.lovelace.cards.energy.grid_balance.exported",
                   { value: fmt(exported) }
@@ -152,7 +175,11 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
               >
                 ${fmtEnergy(net)}
               </span>
-              <ha-tooltip for="eq-net" placement="top">
+              <ha-tooltip
+                trigger="hover focus click"
+                for="eq-net"
+                placement="top"
+              >
                 ${this._i18n.localize(
                   `ui.panel.lovelace.cards.energy.grid_balance.net_${isConsumption ? "import" : "export"}`,
                   { value: fmt(Math.abs(net)) }
@@ -168,7 +195,11 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
               class="bar-fill return"
               style="width: ${leftPercent}%"
             ></div>
-            <ha-tooltip for="bar-exported" placement="top">
+            <ha-tooltip
+              trigger="hover focus click"
+              for="bar-exported"
+              placement="top"
+            >
               ${this._i18n.localize(
                 "ui.panel.lovelace.cards.energy.grid_balance.exported",
                 { value: fmt(exported) }
@@ -181,7 +212,11 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
                       class="bar-net return"
                       style="width: ${netBarWidth}%"
                     ></div>
-                    <ha-tooltip for="bar-net-left" placement="top">
+                    <ha-tooltip
+                      trigger="hover focus click"
+                      for="bar-net-left"
+                      placement="top"
+                    >
                       ${this._i18n.localize(
                         "ui.panel.lovelace.cards.energy.grid_balance.net_export",
                         {
@@ -199,7 +234,11 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
               class="bar-fill consumption"
               style="width: ${rightPercent}%"
             ></div>
-            <ha-tooltip for="bar-imported" placement="top">
+            <ha-tooltip
+              trigger="hover focus click"
+              for="bar-imported"
+              placement="top"
+            >
               ${this._i18n.localize(
                 "ui.panel.lovelace.cards.energy.grid_balance.imported",
                 { value: fmt(imported) }
@@ -212,7 +251,11 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
                       class="bar-net consumption"
                       style="width: ${netBarWidth}%"
                     ></div>
-                    <ha-tooltip for="bar-net-right" placement="top">
+                    <ha-tooltip
+                      trigger="hover focus click"
+                      for="bar-net-right"
+                      placement="top"
+                    >
                       ${this._i18n.localize(
                         "ui.panel.lovelace.cards.energy.grid_balance.net_import",
                         {
@@ -280,6 +323,10 @@ class HuiEnergyGridBalanceCard extends LitElement implements LovelaceCard {
       height: 42px;
       margin: 0 var(--ha-space-3) var(--ha-space-4);
       overflow: visible;
+    }
+
+    .bar.loading {
+      border-radius: var(--ha-border-radius-lg);
     }
 
     .bar-half {

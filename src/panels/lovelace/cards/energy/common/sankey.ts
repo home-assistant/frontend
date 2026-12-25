@@ -1,6 +1,6 @@
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { getGraphColorByIndex } from "../../../../../common/color/colors";
-import { getEntityContext } from "../../../../../common/entity/context/get_entity_context";
+import { getEntityEntryContext } from "../../../../../common/entity/context/get_entity_context";
 import type {
   Link,
   Node,
@@ -36,6 +36,8 @@ const OTHER_LABEL_KEY =
   "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.other";
 const UNTRACKED_LABEL_KEY =
   "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked_consumption";
+const UNTRACKED_SUFFIX_KEY =
+  "ui.panel.lovelace.cards.energy.energy_devices_detail_graph.untracked";
 
 /** Open more-info for a clicked sankey node that maps to an entity. */
 export const fireSankeyNodeMoreInfo = (el: HTMLElement, node: Node): void => {
@@ -141,6 +143,36 @@ export const findDevicesOverCap = ({
   return grouped;
 };
 
+/**
+ * Re-parent each device to its nearest ancestor that has data, so a device
+ * whose parent has no usable value is not orphaned or double-counted.
+ */
+export const resolveSankeyParents = (
+  devices: DeviceConsumptionEnergyPreference[],
+  isUsable: (device: DeviceConsumptionEnergyPreference) => boolean
+): DeviceConsumptionEnergyPreference[] => {
+  const usable = new Set(
+    devices.filter(isUsable).map((d) => d.stat_consumption)
+  );
+  const parentByStat = new Map(
+    devices.map((d) => [d.stat_consumption, d.included_in_stat])
+  );
+  return devices.map((d) => {
+    const seen = new Set([d.stat_consumption]);
+    let parent = d.included_in_stat;
+    while (parent && !usable.has(parent) && !seen.has(parent)) {
+      seen.add(parent);
+      parent = parentByStat.get(parent);
+    }
+    if (parent && !usable.has(parent)) {
+      parent = undefined;
+    }
+    return parent === d.included_in_stat
+      ? d
+      : { ...d, included_in_stat: parent };
+  });
+};
+
 export interface BuildSankeyDeviceNodesOptions {
   devices: DeviceConsumptionEnergyPreference[];
   computedStyle: CSSStyleDeclaration;
@@ -157,6 +189,8 @@ export interface BuildSankeyDeviceNodesOptions {
   maxDevices?: number;
   /** Per-parent untracked residual only shown when above this value. */
   untrackedFloor: number;
+  /** Show per-parent untracked nodes. Defaults to true. */
+  showUntracked?: boolean;
   /** Round the "Other" node value up (instantaneous cards only). */
   ceilOtherValue: boolean;
   /** Starting untracked total (the home/root value). */
@@ -189,6 +223,7 @@ export const buildSankeyDeviceNodes = (
     minThreshold,
     maxDevices,
     untrackedFloor,
+    showUntracked = true,
     ceilOtherValue,
     initialUntracked,
     getId,
@@ -393,11 +428,13 @@ export const buildSankeyDeviceNodes = (
       0
     );
     const untracked = parentNode.value - childrenSum;
-    if (untracked > untrackedFloor) {
+    if (showUntracked && untracked > untrackedFloor) {
       const untrackedNodeId = `untracked_${parentId}`;
       deviceNodes.push({
         id: untrackedNodeId,
-        label: localize(UNTRACKED_LABEL_KEY),
+        label: parentNode.label
+          ? `${parentNode.label} (${localize(UNTRACKED_SUFFIX_KEY)})`
+          : localize(UNTRACKED_LABEL_KEY),
         value: untracked,
         color: unavailableColor,
         index: 4,
@@ -416,7 +453,6 @@ export const buildSankeyDeviceNodes = (
 
 /** Bucket device nodes by their entity's area and floor. */
 export const groupSankeyDevicesByFloorAndArea = (
-  states: HomeAssistant["states"],
   registries: HomeAssistantRegistries,
   deviceNodes: Node[]
 ): {
@@ -436,9 +472,9 @@ export const groupSankeyDevicesByFloorAndArea = (
     },
   };
   deviceNodes.forEach((deviceNode) => {
-    const entity = states[deviceNode.id];
+    const entity = registries.entities[deviceNode.id];
     const { area, floor } = entity
-      ? getEntityContext(
+      ? getEntityEntryContext(
           entity,
           registries.entities,
           registries.devices,
@@ -483,11 +519,7 @@ export const groupSankeyDevicesByFloorAndArea = (
   return { areas, floors };
 };
 
-/**
- * Organize device nodes into hierarchical sections based on parent-child
- * relationships (top-level parents first, then their children, recursively).
- */
-export const getSankeyDeviceSections = (
+const getDeviceSections = (
   parentLinks: Record<string, string>,
   deviceNodes: Node[]
 ): Node[][] => {
@@ -516,18 +548,46 @@ export const getSankeyDeviceSections = (
 
   if (parentSection.length > 0) {
     // Recursively process child section with remaining links
-    return [
-      parentSection,
-      ...getSankeyDeviceSections(remainingLinks, childSection),
-    ];
+    return [parentSection, ...getDeviceSections(remainingLinks, childSection)];
   }
 
   // Base case: no more parent-child relationships to process
   return [deviceNodes];
 };
 
+/**
+ * Organize device nodes into hierarchical sections based on parent-child
+ * relationships (top-level parents first, then their children, recursively).
+ * A parent's untracked node goes in the section right after its parent.
+ */
+export const getSankeyDeviceSections = (
+  parentLinks: Record<string, string>,
+  deviceNodes: Node[]
+): Node[][] => {
+  const isUntracked = (id: string) =>
+    id in parentLinks && id === `untracked_${parentLinks[id]}`;
+  const untrackedNodes = deviceNodes.filter((node) => isUntracked(node.id));
+  const links = Object.fromEntries(
+    Object.entries(parentLinks).filter(([child]) => !isUntracked(child))
+  );
+  const sections = getDeviceSections(
+    links,
+    deviceNodes.filter((node) => !isUntracked(node.id))
+  );
+  untrackedNodes.forEach((node) => {
+    const parentIndex = sections.findIndex((section) =>
+      section.some((n) => n.id === parentLinks[node.id])
+    );
+    const index = parentIndex + 1;
+    if (index >= sections.length) {
+      sections.push([]);
+    }
+    sections[index].push(node);
+  });
+  return sections;
+};
+
 export interface BuildSankeyLayoutOptions {
-  states: HomeAssistant["states"];
   registries: HomeAssistantRegistries;
   computedStyle: CSSStyleDeclaration;
   localize: HomeAssistant["localize"];
@@ -538,6 +598,8 @@ export interface BuildSankeyLayoutOptions {
   groupByArea: boolean;
   untrackedConsumption: number;
   untrackedFloor: number;
+  /** Show the top-level untracked node. Defaults to true. */
+  showUntracked?: boolean;
 }
 
 /**
@@ -548,7 +610,6 @@ export const buildSankeyLayout = (
   options: BuildSankeyLayoutOptions
 ): { nodes: Node[]; links: Link[] } => {
   const {
-    states,
     registries,
     computedStyle,
     localize,
@@ -559,6 +620,7 @@ export const buildSankeyLayout = (
     groupByArea,
     untrackedConsumption,
     untrackedFloor,
+    showUntracked = true,
   } = options;
 
   const nodes: Node[] = [];
@@ -571,7 +633,6 @@ export const buildSankeyLayout = (
 
   if (groupByArea || groupByFloor) {
     const { areas, floors } = groupSankeyDevicesByFloorAndArea(
-      states,
       registries,
       devicesWithoutParent
     );
@@ -652,7 +713,7 @@ export const buildSankeyLayout = (
   });
 
   // untracked consumption
-  if (untrackedConsumption > untrackedFloor) {
+  if (showUntracked && untrackedConsumption > untrackedFloor) {
     nodes.push({
       id: "untracked",
       label: localize(UNTRACKED_LABEL_KEY),
@@ -668,4 +729,45 @@ export const buildSankeyLayout = (
   }
 
   return { nodes, links };
+};
+
+/** Node id and weight of one side of a split flow; non-positive weights get no share. */
+export type SankeyFlowShare = [id: string, weight: number];
+
+/**
+ * Split `value` across every source/target pair by their shares on both ends
+ * and add the parts to `links`, keyed by pair so repeated calls accumulate.
+ */
+export const addSplitSankeyLinks = (
+  links: Map<string, Link & { value: number }>,
+  value: number,
+  sources: SankeyFlowShare[],
+  targets: SankeyFlowShare[]
+): void => {
+  const sumShares = (shares: SankeyFlowShare[]) =>
+    shares.reduce((sum, [, weight]) => sum + Math.max(weight, 0), 0);
+  const sourceTotal = sumShares(sources);
+  const targetTotal = sumShares(targets);
+  if (!(value > 0) || sourceTotal <= 0 || targetTotal <= 0) {
+    return;
+  }
+  for (const [source, sourceWeight] of sources) {
+    if (sourceWeight <= 0) {
+      continue;
+    }
+    for (const [target, targetWeight] of targets) {
+      if (targetWeight <= 0) {
+        continue;
+      }
+      const part =
+        (value * sourceWeight * targetWeight) / (sourceTotal * targetTotal);
+      const key = `${source}\n${target}`;
+      const link = links.get(key);
+      if (link) {
+        link.value += part;
+      } else {
+        links.set(key, { source, target, value: part });
+      }
+    }
+  }
 };

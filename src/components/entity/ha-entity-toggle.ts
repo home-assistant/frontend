@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiFlash, mdiFlashOff } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -16,7 +16,7 @@ import "../ha-switch";
 import { getToggleAction } from "../../common/entity/get_toggle_action";
 import type { LocalizeFunc } from "../../common/translations/localize";
 
-const isOn = (stateObj?: HassEntity) =>
+const isOn = (stateObj?: HassEntityState) =>
   stateObj !== undefined &&
   !STATES_OFF.includes(stateObj.state) &&
   stateObj.state !== UNAVAILABLE &&
@@ -43,7 +43,7 @@ export class HaEntityToggle extends LitElement {
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property() public label?: string;
 

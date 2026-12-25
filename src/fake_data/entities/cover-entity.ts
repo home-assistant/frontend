@@ -9,6 +9,8 @@ const POSITION_STEP = 10;
 export class MockCoverEntity extends MockBaseEntity {
   private _positionTimer?: ReturnType<typeof setInterval>;
 
+  private _lastMoveOpened = true;
+
   public async handleService(
     domain: string,
     service: string,
@@ -29,10 +31,22 @@ export class MockCoverEntity extends MockBaseEntity {
     }
 
     if (service === "toggle") {
-      if (this.state === "open" || this.state === "opening") {
+      // Same order as core's CoverEntity._get_toggle_function
+      const moving = this.state === "opening" || this.state === "closing";
+      if (
+        moving &&
+        supportsFeatureFromAttributes(this.attributes, CoverEntityFeature.STOP)
+      ) {
+        this._stopTransition();
+      } else if (this.state === "closed" || this.state === "closing") {
+        this._startTransition(100);
+      } else if (
+        this.attributes.current_position === 100 ||
+        this.state === "opening"
+      ) {
         this._startTransition(0);
       } else {
-        this._startTransition(100);
+        this._startTransition(this._lastMoveOpened ? 0 : 100);
       }
       return;
     }
@@ -99,6 +113,7 @@ export class MockCoverEntity extends MockBaseEntity {
 
     const direction = targetPosition > currentPosition ? 1 : -1;
     const transitionState = direction > 0 ? "opening" : "closing";
+    this._lastMoveOpened = direction > 0;
 
     this.update({ state: transitionState });
 

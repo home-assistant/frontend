@@ -8,7 +8,7 @@ describe("getPowerHelperEntityId", () => {
       getPowerHelperEntityId(
         {
           stat_rate: "sensor.battery_power_inverted",
-          power_config: powerConfig,
+          rate_config: powerConfig,
         },
         { ...powerConfig }
       ),
@@ -25,7 +25,7 @@ describe("getPowerHelperEntityId", () => {
       getPowerHelperEntityId(
         {
           stat_rate: "sensor.energy_battery_discharge_charge_net_power",
-          power_config: powerConfig,
+          rate_config: powerConfig,
         },
         { ...powerConfig }
       ),
@@ -33,17 +33,37 @@ describe("getPowerHelperEntityId", () => {
     );
   });
 
+  it("returns the helper for a battery direction config", () => {
+    const powerConfig = {
+      stat_rate_from_solar: "sensor.solar_charge",
+      stat_rate_to_home: "sensor.home_discharge",
+    };
+    const source = {
+      stat_rate: "sensor.energy_battery_solar_charge_home_discharge_net_power",
+      rate_config: powerConfig,
+    };
+    assert.strictEqual(
+      getPowerHelperEntityId(source, { ...powerConfig }),
+      "sensor.energy_battery_solar_charge_home_discharge_net_power"
+    );
+    assert.isUndefined(
+      getPowerHelperEntityId(source, {
+        stat_rate_from_solar: "sensor.solar_charge",
+      })
+    );
+  });
+
   it("returns nothing for a standard config, as no helper is created", () => {
     const powerConfig = { stat_rate: "sensor.battery_power" };
     assert.isUndefined(
       getPowerHelperEntityId(
-        { stat_rate: "sensor.battery_power", power_config: powerConfig },
+        { stat_rate: "sensor.battery_power", rate_config: powerConfig },
         { ...powerConfig }
       )
     );
   });
 
-  it("returns nothing for a legacy config without power_config", () => {
+  it("returns nothing for a legacy config without rate_config", () => {
     assert.isUndefined(
       getPowerHelperEntityId({ stat_rate: "sensor.battery_power" }, {})
     );
@@ -54,7 +74,7 @@ describe("getPowerHelperEntityId", () => {
       getPowerHelperEntityId(
         {
           stat_rate: "sensor.battery_power_inverted",
-          power_config: { stat_rate_inverted: "sensor.battery_power" },
+          rate_config: { stat_rate_inverted: "sensor.battery_power" },
         },
         { stat_rate_inverted: "sensor.other_battery_power" }
       )

@@ -49,8 +49,8 @@ The launcher application will be accessible at [http://localhost:8080](http://lo
 
 ### Developing cast widgets in HA ui
 
-If your work involves interaction with the Cast parts from the normal Home Assistant UI, you will need to have that development script running too (`script/develop`).
+If your work involves interaction with the Cast parts from the normal Home Assistant UI, you will need to have that development script running too (`pnpm dev`).
 
 ### Developing the cast demo
 
-The cast demo is triggered from the Home Assistant demo. To work on that, you will also need to run the development script for the demo (`script/develop_demo`).
+The cast demo is triggered from the Home Assistant demo. To work on that, you will also need to run the development script for the demo (`pnpm dev:demo`).

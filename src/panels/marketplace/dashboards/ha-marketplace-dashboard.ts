@@ -1,14 +1,17 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import {
   mdiCheckAll,
   mdiCheckCircleOutline,
+  mdiCloudDownloadOutline,
   mdiCompassOutline,
   mdiDotsVertical,
-  mdiDownload,
+  mdiDownloadMultiple,
+  mdiHelpCircleOutline,
   mdiLinkPlus,
   mdiOpenInNew,
+  mdiSourceRepositoryMultiple,
   mdiStar,
   mdiStore,
   mdiViewGridOutline,
@@ -25,7 +28,6 @@ import type {
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
-import { transform } from "../../../common/decorators/transform";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { QueryParamsController } from "../../../common/controllers/query-params-controller";
 import { navigate } from "../../../common/navigate";
@@ -35,9 +37,9 @@ import {
   sortedMarketplaceFilterQueryString,
 } from "../../../common/url/marketplace-query-params";
 import { shallowEqual } from "../../../common/util/shallow-equal";
-import { groupActionsSlot } from "../../../components/data-table/ha-data-table";
 import type {
   DataTableColumnContainer,
+  DataTableGroupActions,
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
 import "../../../layouts/hass-tabs-subpage";
@@ -59,7 +61,7 @@ import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-svg-icon";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import type { HaTabsSubpageDataTable } from "../../../layouts/hass-tabs-subpage-data-table";
-import type { HomeAssistantUI, Route } from "../../../types";
+import type { Route } from "../../../types";
 import { showMarketplaceAddFromLink } from "../tools/add-from-link";
 import "../components/ha-marketplace-discover";
 import type { MarketplaceRepositoryMenuItem } from "../components/ha-marketplace-repository-overflow-menu";
@@ -77,6 +79,7 @@ import {
   apiContext,
   brandsAccessTokenContext,
   configContext,
+  connectionContext,
   devicesContext,
   entitiesContext,
   internationalizationContext,
@@ -95,9 +98,12 @@ import { haStyle } from "../../../resources/styles";
 import {
   applySkippedUpdates,
   browseLinkFromUrl,
+  CONNECTIVITY_FILTER,
+  INTEGRATION_CATEGORY_FILTER,
   filterRepositories,
   filtersOfTab,
   marketplaceUpdateEntityIds,
+  paneFilterOfTab,
   skippedUpdateRepositories,
   SOURCE_FILTER,
   SOURCE_ORDER,
@@ -113,10 +119,27 @@ import type {
 } from "./dashboard-repositories";
 import { documentationUrl } from "../../../util/documentation-url";
 import { renderRepositoryIcon } from "../tools/repository-icon";
+import type {
+  IntegrationCategoryIcons,
+  IntegrationConnectivityIcons,
+} from "../../../data/icons";
+import {
+  getIntegrationCategoryIcons,
+  getIntegrationConnectivityIcons,
+} from "../../../data/icons";
+import {
+  integrationCategoryIcon,
+  integrationCategoryName,
+} from "../../../data/integration_category";
+import {
+  integrationConnectivityIcon,
+  integrationConnectivityName,
+} from "../../../data/integration_connectivity";
 import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
+import { showOptionsFlowDialog } from "../../../dialogs/config-flow/show-dialog-options-flow";
 
 const defaultKeyData = {
   title: "",
@@ -180,9 +203,10 @@ export class HaMarketplaceDashboard extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -197,9 +221,16 @@ export class HaMarketplaceDashboard extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state() private _integrationCategoryIcons?: IntegrationCategoryIcons;
+
+  @state() private _connectivityIcons?: IntegrationConnectivityIcons;
+
   @state()
   @consumeEntityStates({ entityIdPath: ["_marketplaceUpdateEntityIds"] })
-  private _states?: HassEntities;
+  private _states?: HassEntityStates | null;
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
@@ -283,6 +314,14 @@ export class HaMarketplaceDashboard extends LitElement {
     if (!this.hasUpdated) {
       this._filters = this._storageFilters;
       this._applyLink();
+      getIntegrationCategoryIcons(this._connection.connection).then((icons) => {
+        this._integrationCategoryIcons = icons;
+      });
+      getIntegrationConnectivityIcons(this._connection.connection).then(
+        (icons) => {
+          this._connectivityIcons = icons;
+        }
+      );
     }
 
     // The states of these are only selected after this runs, so the skipped
@@ -328,15 +367,7 @@ export class HaMarketplaceDashboard extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const marketplaceRepositories = this._applySkippedUpdates(
-      this.marketplace.repositories,
-      this._skippedUpdateRepositories(
-        this._marketplaceUpdateEntityIds,
-        this._entities,
-        this._devices,
-        this._states ?? {}
-      )
-    );
+    const marketplaceRepositories = this._marketplaceRepositories();
     const tabs = this._tabs(
       this._i18n.localize,
       marketplaceRepositories.filter((repository) => repository.pending_upgrade)
@@ -357,9 +388,20 @@ export class HaMarketplaceDashboard extends LitElement {
       </hass-tabs-subpage>`;
     }
 
-    const filters = this._filtersOfTab(this._filters, this.tab);
+    const tabRepositories = this._repositoriesOfTab(
+      marketplaceRepositories,
+      this.tab
+    );
+    const integrationCategoryStates = this._tabIntegrationCategoryStates();
+    const connectivityStates = this._tabConnectivityStates();
+    const filters = this._filtersOfTab(
+      this._filters,
+      this.tab,
+      this._stateValues(integrationCategoryStates),
+      this._connectivityStateValues(connectivityStates)
+    );
     const repositories = this._filterRepositories(
-      this._repositoriesOfTab(marketplaceRepositories, this.tab),
+      tabRepositories,
       this._i18n.localize,
       filters
     );
@@ -399,6 +441,7 @@ export class HaMarketplaceDashboard extends LitElement {
           this._tableSettings.grouping,
           this._i18n.localize
         )}
+        .renderGroupActions=${this._renderGroupActions}
         .columnOrder=${this._orderTableColumns}
         .hiddenColumns=${this._hiddenTableColumns}
         @columns-changed=${this._handleColumnsChanged}
@@ -413,20 +456,12 @@ export class HaMarketplaceDashboard extends LitElement {
         @sorting-changed=${this._tableSettings.sortingChanged}
       >
         ${this._renderToolbar()}
-        <ha-icon-button
-          slot=${groupActionsSlot(
-            this._i18n.localize("ui.panel.marketplace.repository_status.new")
-          )}
-          .label=${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
-          .path=${mdiCheckAll}
-          @click=${this._dismissNew}
-        ></ha-icon-button>
         ${
           this.tab === "installed"
             ? html`<ha-assist-chip
                 slot="selection-bar"
                 .label=${this._i18n.localize(
-                  "ui.panel.marketplace.dashboard.uninstall_selected"
+                  "ui.panel.marketplace.common.uninstall"
                 )}
                 .disabled=${!this._selected.length || this._checkingSelection}
                 @click=${this._uninstallSelected}
@@ -483,6 +518,34 @@ export class HaMarketplaceDashboard extends LitElement {
           .narrow=${this.narrow}
           @data-table-filter-changed=${this._sourceFilterChanged}
         ></ha-filter-states>
+        ${
+          integrationCategoryStates.length
+            ? html`<ha-filter-states
+                slot="filter-pane"
+                .label=${this._i18n.localize(
+                  "ui.panel.marketplace.filters.integration_category"
+                )}
+                .value=${filters[INTEGRATION_CATEGORY_FILTER]}
+                .states=${integrationCategoryStates}
+                .narrow=${this.narrow}
+                @data-table-filter-changed=${this._integrationCategoryFilterChanged}
+              ></ha-filter-states>`
+            : nothing
+        }
+        ${
+          connectivityStates.length
+            ? html`<ha-filter-states
+                slot="filter-pane"
+                .label=${this._i18n.localize(
+                  "ui.panel.marketplace.filters.connectivity"
+                )}
+                .value=${filters[CONNECTIVITY_FILTER]}
+                .states=${connectivityStates}
+                .narrow=${this.narrow}
+                @data-table-filter-changed=${this._connectivityFilterChanged}
+              ></ha-filter-states>`
+            : nothing
+        }
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="repository-overflow-menu"
@@ -539,24 +602,52 @@ export class HaMarketplaceDashboard extends LitElement {
           .label=${this._i18n.localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
-        <ha-dropdown-item value="documentation">
-          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
-        </ha-dropdown-item>
-        <ha-dropdown-item value="custom_repositories">
-          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
-        </ha-dropdown-item>
         ${
           repositoriesContainsNew
             ? html`<ha-dropdown-item value="dismiss_new">
-                ${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
-              </ha-dropdown-item>`
+                  <ha-svg-icon slot="icon" .path=${mdiCheckAll}></ha-svg-icon>
+                  ${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
+                </ha-dropdown-item>
+                <wa-divider></wa-divider>`
             : nothing
         }
+        <ha-dropdown-item value="custom_repositories">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiSourceRepositoryMultiple}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.custom_repositories")}
+        </ha-dropdown-item>
+        <ha-dropdown-item value="download_source">
+          <ha-svg-icon
+            slot="icon"
+            .path=${mdiCloudDownloadOutline}
+          ></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.download_source")}
+        </ha-dropdown-item>
+        <wa-divider></wa-divider>
+        <ha-dropdown-item value="documentation">
+          <ha-svg-icon slot="icon" .path=${mdiHelpCircleOutline}></ha-svg-icon>
+          ${this._i18n.localize("ui.panel.marketplace.menu.documentation")}
+          <ha-svg-icon slot="details" .path=${mdiOpenInNew}></ha-svg-icon>
+        </ha-dropdown-item>
       </ha-dropdown>
     </div>`;
   }
 
   private _tabs = memoize(marketplaceTabs);
+
+  private _marketplaceRepositories(): MarketplaceRepository[] {
+    return this._applySkippedUpdates(
+      this.marketplace.repositories,
+      this._skippedUpdateRepositories(
+        this._marketplaceUpdateEntityIds,
+        this._entities,
+        this._devices,
+        this._states ?? {}
+      )
+    );
+  }
 
   private _repositoriesOfTab = memoize(repositoriesOfTab);
 
@@ -573,6 +664,15 @@ export class HaMarketplaceDashboard extends LitElement {
   private _filterRepositories = memoize(filterRepositories);
 
   private _filtersOfTab = memoize(filtersOfTab);
+
+  private _stateValues = memoize((options: { value: string }[]) =>
+    options.map((option) => option.value)
+  );
+
+  // Its own cache, so the integration category values stay the same array
+  private _connectivityStateValues = memoize((options: { value: string }[]) =>
+    options.map((option) => option.value)
+  );
 
   private _columns = memoize(
     (
@@ -629,7 +729,7 @@ export class HaMarketplaceDashboard extends LitElement {
 
           return html`${
             narrow
-              ? html`<ha-svg-icon .path=${mdiDownload}></ha-svg-icon>`
+              ? html`<ha-svg-icon .path=${mdiDownloadMultiple}></ha-svg-icon>`
               : nothing
           }${formatNumber(repository.downloads, this._i18n.locale, compact)}`;
         },
@@ -712,6 +812,22 @@ export class HaMarketplaceDashboard extends LitElement {
         sortable: true,
         groupable: true,
         urlName: "source",
+        hidden: false,
+        defaultHidden: true,
+      },
+      // Few custom integrations set their categories yet, so it starts hidden
+      translated_integration_categories: {
+        ...defaultKeyData,
+        title: localizeFunc(
+          "ui.panel.marketplace.column.integration_categories"
+        ),
+        hidden: false,
+        defaultHidden: true,
+      },
+      // Few custom integrations set their connectivity yet, so it starts hidden
+      translated_connectivity: {
+        ...defaultKeyData,
+        title: localizeFunc("ui.panel.marketplace.column.connectivity"),
         hidden: false,
         defaultHidden: true,
       },
@@ -911,6 +1027,9 @@ export class HaMarketplaceDashboard extends LitElement {
       case "custom_repositories":
         navigate("/marketplace/repositories");
         break;
+      case "download_source":
+        this._openDownloadSource();
+        break;
       case "dismiss_new":
         this._dismissNew();
         break;
@@ -948,6 +1067,23 @@ export class HaMarketplaceDashboard extends LitElement {
     this._repositoryOverflowMenu.anchorElement = undefined;
   };
 
+  private async _openDownloadSource() {
+    let entries: ConfigEntry[];
+    try {
+      entries = await getConfigEntries(this._api, { domain: "marketplace" });
+    } catch (err: unknown) {
+      showAlertDialog(this, {
+        title: this._i18n.localize("ui.panel.marketplace.dialog.error.title"),
+        text: marketplaceErrorMessage(err, this._i18n.localize),
+      });
+      return;
+    }
+
+    if (entries.length) {
+      showOptionsFlowDialog(this, entries[0]);
+    }
+  }
+
   private _openDocumentation() {
     window.open(
       documentationUrl(this._config, "/integrations/marketplace"),
@@ -960,7 +1096,16 @@ export class HaMarketplaceDashboard extends LitElement {
     showMarketplaceAddFromLink(this, this._i18n.localize, this.marketplace);
   }
 
-  private _dismissNew() {
+  private _renderGroupActions: DataTableGroupActions = (group) =>
+    group === this._i18n.localize("ui.panel.marketplace.repository_status.new")
+      ? html`<ha-icon-button
+          .label=${this._i18n.localize("ui.panel.marketplace.menu.dismiss")}
+          .path=${mdiCheckAll}
+          @click=${this._dismissNew}
+        ></ha-icon-button>`
+      : nothing;
+
+  private _dismissNew = () => {
     showConfirmationDialog(this, {
       title: this._i18n.localize(
         "ui.panel.marketplace.dialog.dismiss_new.title"
@@ -997,7 +1142,7 @@ export class HaMarketplaceDashboard extends LitElement {
         }
       },
     });
-  }
+  };
 
   private _statusStates = memoize(
     (localize: LocalizeFunc, tab: MarketplaceTab) =>
@@ -1014,6 +1159,81 @@ export class HaMarketplaceDashboard extends LitElement {
         label: localize(`ui.panel.marketplace.common.type.${type}`),
       }))
   );
+
+  // The categories the repositories are in, each subcategory after its
+  // category. Only what can be found, the list of all of them is long.
+  private _integrationCategoryStates = memoize(
+    (
+      repositories: RepositoryBase[],
+      localize: LocalizeFunc,
+      icons: IntegrationCategoryIcons | undefined
+    ) => {
+      const slugs = new Set<string>();
+      repositories.forEach((repository) =>
+        repository.integration_categories?.forEach((slug) => {
+          slugs.add(slug.split(".")[0]);
+          slugs.add(slug);
+        })
+      );
+
+      const options = [...slugs]
+        .map((slug) => ({
+          value: slug,
+          label: integrationCategoryName(localize, slug),
+          icon: integrationCategoryIcon(icons, slug),
+          category: integrationCategoryName(localize, slug.split(".")[0]),
+        }))
+        // Ones this Home Assistant doesn't know are left out
+        .filter((option) => option.label && option.category);
+
+      return options
+        .sort(
+          (a, b) =>
+            a.category.localeCompare(b.category) ||
+            Number(a.value.includes(".")) - Number(b.value.includes(".")) ||
+            a.label.localeCompare(b.label)
+        )
+        .map(({ value, label, icon }) => ({ value, label, icon }));
+    }
+  );
+
+  private _tabIntegrationCategoryStates() {
+    return this._integrationCategoryStates(
+      this._repositoriesOfTab(this._marketplaceRepositories(), this.tab),
+      this._i18n.localize,
+      this._integrationCategoryIcons
+    );
+  }
+
+  // Only what the repositories have, the list of all of them is long
+  private _connectivityStates = memoize(
+    (
+      repositories: RepositoryBase[],
+      localize: LocalizeFunc,
+      icons: IntegrationConnectivityIcons | undefined
+    ) =>
+      [
+        ...new Set(
+          repositories.flatMap((repository) => repository.connectivity ?? [])
+        ),
+      ]
+        .map((slug) => ({
+          value: slug,
+          label: integrationConnectivityName(localize, slug),
+          icon: integrationConnectivityIcon(icons, slug),
+        }))
+        // Ones this Home Assistant doesn't know are left out
+        .filter((option) => option.label)
+        .sort((a, b) => a.label.localeCompare(b.label))
+  );
+
+  private _tabConnectivityStates() {
+    return this._connectivityStates(
+      this._repositoriesOfTab(this._marketplaceRepositories(), this.tab),
+      this._i18n.localize,
+      this._connectivityIcons
+    );
+  }
 
   private _sourceStates = memoize((localize: LocalizeFunc) =>
     SOURCE_ORDER.map((source) => ({
@@ -1101,6 +1321,60 @@ export class HaMarketplaceDashboard extends LitElement {
       this._storageFilters = {
         ...this._storageFilters,
         [SOURCE_FILTER]: ev.detail.value,
+      };
+    }
+
+    this._filters = filters;
+    this._writeFilters();
+  }
+
+  private _integrationCategoryFilterChanged(
+    ev: CustomEvent<{ value: string[] }>
+  ) {
+    const listed = this._stateValues(this._tabIntegrationCategoryStates());
+    const filters = {
+      ...this._filters,
+      [INTEGRATION_CATEGORY_FILTER]: paneFilterOfTab(
+        this._filters[INTEGRATION_CATEGORY_FILTER],
+        listed,
+        ev.detail.value
+      ),
+    };
+
+    if (this._isUserChange(filters)) {
+      this._storageFilters = {
+        ...this._storageFilters,
+        [INTEGRATION_CATEGORY_FILTER]: paneFilterOfTab(
+          this._storageFilters[INTEGRATION_CATEGORY_FILTER],
+          listed,
+          ev.detail.value
+        ),
+      };
+    }
+
+    this._filters = filters;
+    this._writeFilters();
+  }
+
+  private _connectivityFilterChanged(ev: CustomEvent<{ value: string[] }>) {
+    const listed = this._connectivityStateValues(this._tabConnectivityStates());
+    const filters = {
+      ...this._filters,
+      [CONNECTIVITY_FILTER]: paneFilterOfTab(
+        this._filters[CONNECTIVITY_FILTER],
+        listed,
+        ev.detail.value
+      ),
+    };
+
+    if (this._isUserChange(filters)) {
+      this._storageFilters = {
+        ...this._storageFilters,
+        [CONNECTIVITY_FILTER]: paneFilterOfTab(
+          this._storageFilters[CONNECTIVITY_FILTER],
+          listed,
+          ev.detail.value
+        ),
       };
     }
 

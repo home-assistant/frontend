@@ -1,7 +1,3 @@
-import { mdiGestureTap } from "@mdi/js";
-import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import memoizeOne from "memoize-one";
 import {
   array,
   assert,
@@ -12,23 +8,27 @@ import {
   optional,
   string,
 } from "superstruct";
-import { fireEvent } from "../../../../common/dom/fire_event";
-import "../../../../components/ha-form/ha-form";
-import type { SchemaUnion } from "../../../../components/ha-form/types";
 import { NON_NUMERIC_ATTRIBUTES } from "../../../../data/entity/entity_attributes";
-import type { HomeAssistant } from "../../../../types";
-import { DEFAULT_MAX, DEFAULT_MIN } from "../../cards/hui-gauge-card";
-import type { GaugeCardConfig } from "../../cards/types";
 import {
-  ACTION_RELATED_CONTEXT,
+  DEFAULT_MAX,
+  DEFAULT_MIN,
+  severityMap,
+} from "../../cards/hui-gauge-card";
+import type { GaugeCardConfig, GaugeSegment } from "../../cards/types";
+import {
   type UiAction,
   supportedActions,
 } from "../../components/hui-action-editor";
-import type { LovelaceCardEditor } from "../../types";
+import type {
+  LovelaceConfigEditor,
+  LovelaceConfigEditorActions,
+  LovelaceConfigEditorSchema,
+} from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
 
+// The gauge card has no toggle action.
 const TAP_ACTIONS: UiAction[] = [
   "more-info",
   "navigate",
@@ -37,6 +37,12 @@ const TAP_ACTIONS: UiAction[] = [
   "assist",
   "none",
 ];
+
+type GaugeColorMode = "color" | "severity" | "segments";
+
+export interface GaugeCardFormData extends GaugeCardConfig {
+  color_mode: GaugeColorMode;
+}
 
 const gaugeSegmentStruct = object({
   from: number(),
@@ -47,13 +53,14 @@ const gaugeSegmentStruct = object({
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
   object({
-    name: optional(entityNameStruct),
     entity: optional(string()),
+    name: optional(entityNameStruct),
     attribute: optional(string()),
     unit: optional(string()),
     min: optional(number()),
     max: optional(number()),
     severity: optional(object()),
+    color: optional(string()),
     theme: optional(string()),
     needle: optional(boolean()),
     segments: optional(array(gaugeSegmentStruct)),
@@ -65,243 +72,232 @@ const cardConfigStruct = assign(
   })
 );
 
-@customElement("hui-gauge-card-editor")
-export class HuiGaugeCardEditor
-  extends LitElement
-  implements LovelaceCardEditor
-{
-  @property({ attribute: false }) public hass?: HomeAssistant;
+const sortSegments = (segments: GaugeSegment[]): GaugeSegment[] =>
+  [...segments].sort((a, b) => a.from - b.from);
 
-  @state() private _config?: GaugeCardConfig;
+// Segments win over severity, as on the card.
+const colorMode = (config: GaugeCardConfig): GaugeColorMode => {
+  if (config.segments) {
+    return "segments";
+  }
+  if (config.severity) {
+    return "severity";
+  }
+  return "color";
+};
 
-  public setConfig(config: GaugeCardConfig): void {
+export class GaugeCardEditor implements LovelaceConfigEditor<
+  GaugeCardConfig,
+  GaugeCardFormData
+> {
+  public configKeyOrder = Object.keys(cardConfigStruct.schema);
+
+  public assertConfig(config: GaugeCardConfig): void {
     assert(config, cardConfigStruct);
-    this._config = config;
   }
 
-  private _schema = memoizeOne(
-    (entityId?: string) =>
-      [
-        {
-          name: "entity",
-          selector: {
-            entity: {
-              domain: ["counter", "input_number", "number", "sensor"],
-            },
-          },
-        },
-        {
-          name: "attribute",
-          selector: {
-            attribute: {
-              entity_id: entityId,
-              hide_attributes: NON_NUMERIC_ATTRIBUTES,
-            },
-          },
-        },
-        {
-          name: "name",
-          selector: {
-            entity_name: {},
-          },
-          context: { entity: "entity" },
-        },
-        { name: "unit", selector: { text: {} } },
-        { name: "theme", selector: { theme: {} } },
-        {
-          name: "",
-          type: "grid",
-          schema: [
-            {
-              name: "min",
-              default: DEFAULT_MIN,
-              selector: { number: { mode: "box", step: "any" } },
-            },
-            {
-              name: "max",
-              default: DEFAULT_MAX,
-              selector: { number: { mode: "box", step: "any" } },
-            },
-          ],
-        },
-        {
-          name: "",
-          type: "grid",
-          schema: [
-            { name: "needle", selector: { boolean: {} } },
-            { name: "show_severity", selector: { boolean: {} } },
-          ],
-        },
-        {
-          name: "severity",
-          type: "grid",
-          visible: { field: "show_severity", value: true },
-          schema: [
-            {
-              name: "green",
-              selector: { number: { mode: "box", step: "any" } },
-            },
-            {
-              name: "yellow",
-              selector: { number: { mode: "box", step: "any" } },
-            },
-            {
-              name: "red",
-              selector: { number: { mode: "box", step: "any" } },
-            },
-          ],
-        },
-        {
-          name: "interactions",
-          type: "expandable",
-          flatten: true,
-          iconPath: mdiGestureTap,
-          schema: [
-            {
-              name: "tap_action",
-              selector: {
-                ui_action: {
-                  actions: TAP_ACTIONS,
-                  default_action: "more-info",
-                },
-              },
-              context: ACTION_RELATED_CONTEXT,
-            },
-            {
-              name: "",
-              type: "optional_actions",
-              flatten: true,
-              schema: (["hold_action", "double_tap_action"] as const).map(
-                (action) => ({
-                  name: action,
-                  selector: {
-                    ui_action: {
-                      actions: TAP_ACTIONS,
-                      default_action: "none" as const,
-                    },
-                  },
-                  context: ACTION_RELATED_CONTEXT,
-                })
-              ),
-            },
-          ],
-        },
-      ] as const
-  );
-
-  protected render() {
-    if (!this.hass || !this._config) {
-      return nothing;
-    }
-
-    const schema = this._schema(this._config!.entity);
-    const data = {
-      show_severity: this._config!.severity !== undefined,
-      ...this._config,
+  public configToData(config: GaugeCardConfig): GaugeCardFormData {
+    const data: GaugeCardFormData = {
+      ...config,
+      color_mode: colorMode(config),
     };
 
-    return html`
-      <ha-form
-        .hass=${this.hass}
-        .data=${data}
-        .schema=${schema}
-        .computeLabel=${this._computeLabelCallback}
-        @value-changed=${this._valueChanged}
-      ></ha-form>
-    `;
+    if (data.segments) {
+      data.segments = sortSegments(data.segments);
+    }
+
+    return data;
   }
 
-  private _valueChanged(ev: CustomEvent): void {
-    let config = ev.detail.value;
+  public dataToConfig(data: GaugeCardFormData): GaugeCardConfig {
+    const { color_mode, ...config } = data;
 
-    if (config.show_severity) {
-      config = {
-        ...config,
-        severity: {
-          green: config.green || config.severity?.green || 0,
-          yellow: config.yellow || config.severity?.yellow || 0,
-          red: config.red || config.severity?.red || 0,
-        },
+    // The card shows no needle without the key, so the editor only writes
+    // needle: true, like vertical on the tile card.
+    if (!config.needle) {
+      delete config.needle;
+    }
+
+    // The severity grid writes its values in severity. The card reads all
+    // three levels.
+    if (color_mode === "severity") {
+      config.severity = {
+        green: config.severity?.green || 0,
+        yellow: config.severity?.yellow || 0,
+        red: config.severity?.red || 0,
       };
-    } else if (!config.show_severity && config.severity) {
+    } else {
       delete config.severity;
     }
 
-    delete config.show_severity;
-    delete config.green;
-    delete config.yellow;
-    delete config.red;
+    if (color_mode === "segments") {
+      config.segments = sortSegments(config.segments ?? []);
+    } else {
+      delete config.segments;
+    }
 
-    fireEvent(this, "config-changed", { config });
+    if (color_mode !== "color") {
+      delete config.color;
+    }
+
+    return config;
   }
 
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "name":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.name"
-        );
-      case "entity":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.entity"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.required"
-        )})`;
-      case "max":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.maximum"
-        );
-      case "min":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.minimum"
-        );
-      case "show_severity":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.gauge.severity.define"
-        );
-      case "needle":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.gauge.needle_gauge"
-        );
-      case "theme":
-        return `${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.theme"
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "unit":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.unit"
-        );
-      case "interactions":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.interactions"
-        );
-      case "tap_action":
-      case "hold_action":
-      case "double_tap_action":
-        return `${this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        )} (${this.hass!.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
-      case "attribute":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.generic.attribute"
-        );
-      default:
-        // "green" | "yellow" | "red"
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.gauge.severity.${schema.name}`
-        );
-    }
-  };
-}
+  public getSchema(): LovelaceConfigEditorSchema {
+    return {
+      tabs: [
+        {
+          name: "essentials",
+          schema: [
+            {
+              name: "entity",
+              selector: {
+                entity: {
+                  domain: ["counter", "input_number", "number", "sensor"],
+                },
+              },
+            },
+            {
+              name: "attribute",
+              selector: {
+                attribute: {
+                  hide_attributes: NON_NUMERIC_ATTRIBUTES,
+                },
+              },
+              context: { filter_entity: "entity" },
+            },
+            {
+              name: "name",
+              selector: {
+                entity_name: {},
+              },
+              context: { entity: "entity" },
+            },
+            { name: "unit", selector: { text: {} } },
+            {
+              name: "",
+              type: "grid",
+              schema: [
+                {
+                  name: "min",
+                  default: DEFAULT_MIN,
+                  selector: { number: { mode: "box", step: "any" } },
+                },
+                {
+                  name: "max",
+                  default: DEFAULT_MAX,
+                  selector: { number: { mode: "box", step: "any" } },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          name: "appearance",
+          schema: [
+            {
+              name: "display",
+              type: "expandable",
+              expanded: true,
+              flatten: true,
+              schema: [{ name: "needle", selector: { boolean: {} } }],
+            },
+            {
+              name: "colors",
+              type: "expandable",
+              expanded: true,
+              flatten: true,
+              schema: [
+                {
+                  name: "color_mode",
+                  required: true,
+                  selector: {
+                    select: {
+                      mode: "dropdown",
+                      translation_key: "color_mode",
+                      options: ["color", "severity", "segments"],
+                    },
+                  },
+                },
+                {
+                  name: "color",
+                  visible: { field: "color_mode", value: "color" },
+                  selector: {
+                    ui_color: {
+                      default_color: "default",
+                      translation_key: "color",
+                      extra_options: [
+                        { value: "default", display_color: severityMap.normal },
+                      ],
+                    },
+                  },
+                },
+                {
+                  name: "segments",
+                  visible: { field: "color_mode", value: "segments" },
+                  selector: {
+                    object: {
+                      multiple: true,
+                      reorder: false,
+                      translation_key: "segments",
+                      color_field: "color",
+                      fields: {
+                        from: {
+                          required: true,
+                          selector: { number: { mode: "box", step: "any" } },
+                        },
+                        color: {
+                          required: true,
+                          selector: { ui_color: {} },
+                        },
+                        label: {
+                          selector: { text: {} },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  // Without flatten, the grid reads and writes its values in
+                  // severity.
+                  name: "severity",
+                  type: "grid",
+                  visible: { field: "color_mode", value: "severity" },
+                  schema: [
+                    {
+                      name: "green",
+                      selector: { number: { mode: "box", step: "any" } },
+                    },
+                    {
+                      name: "yellow",
+                      selector: { number: { mode: "box", step: "any" } },
+                    },
+                    {
+                      name: "red",
+                      selector: { number: { mode: "box", step: "any" } },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              name: "more",
+              type: "expandable",
+              expanded: true,
+              flatten: true,
+              schema: [{ name: "theme", selector: { theme: {} } }],
+            },
+          ],
+        },
+      ],
+    };
+  }
 
-declare global {
-  interface HTMLElementTagNameMap {
-    "hui-gauge-card-editor": HuiGaugeCardEditor;
+  public getActions(): LovelaceConfigEditorActions {
+    return {
+      tap_action: { default: "more-info", actions: TAP_ACTIONS },
+      hold_action: { optional: true, actions: TAP_ACTIONS },
+      double_tap_action: { optional: true, actions: TAP_ACTIONS },
+    };
   }
 }

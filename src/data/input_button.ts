@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../types";
+import type { HomeAssistantApi } from "../types";
 
 export interface InputButton {
   id: string;
@@ -11,31 +11,34 @@ export interface InputButtonMutableParams {
   icon: string;
 }
 
-export const fetchInputButton = (hass: HomeAssistant) =>
-  hass.callWS<InputButton[]>({ type: "input_button/list" });
+export const fetchInputButton = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<InputButton[]>({ type: "input_button/list" });
 
 export const createInputButton = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   values: InputButtonMutableParams
 ) =>
-  hass.callWS<InputButton>({
+  callWS<InputButton>({
     type: "input_button/create",
     ...values,
   });
 
 export const updateInputButton = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<InputButtonMutableParams>
 ) =>
-  hass.callWS<InputButton>({
+  callWS<InputButton>({
     type: "input_button/update",
     input_button_id: id,
     ...updates,
   });
 
-export const deleteInputButton = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteInputButton = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "input_button/delete",
     input_button_id: id,
   });

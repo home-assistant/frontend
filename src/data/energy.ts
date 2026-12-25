@@ -14,7 +14,7 @@ import {
 import type {
   Collection,
   Connection,
-  HassEntity,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import { createStore, getCollection } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
@@ -29,9 +29,12 @@ import { calcDateRange } from "../common/datetime/calc_date_range";
 import { computeAreaName } from "../common/entity/compute_area_name";
 import { getEntityAreaId } from "../common/entity/context/get_entity_context";
 import type { EntityNameItem } from "../common/entity/entity_name_config";
+import type { EntityStatesLookup } from "../common/entity/entity_state_lookup";
+import { getEntityState } from "../common/entity/entity_state_lookup";
 import { formatNumberWithUnit } from "../common/number/format_number";
 import { normalizeValueBySIPrefix } from "../common/number/normalize-by-si-prefix";
 import { groupBy } from "../common/util/group-by";
+import { generateUuidV4 } from "../common/util/uuid";
 import type { HomeAssistant, HomeAssistantRegistries } from "../types";
 import { fileDownload } from "../util/file_download";
 import type {
@@ -42,13 +45,26 @@ import type {
   StatisticValue,
 } from "./recorder";
 import {
+  calculateStatisticSumGrowth,
   fetchStatistics,
   getDisplayUnit,
   getStatisticLabel,
   getStatisticMetadata,
   ENERGY_UNITS,
+  MASS_UNITS,
   VOLUME_UNITS,
 } from "./recorder";
+import type { EnergyUsageUnitClass } from "./energy-resources";
+import {
+  ENERGY_RESOURCE_MAP,
+  ENERGY_RESOURCES,
+  getResourceDevices,
+  getResourceRateStatIds,
+  getResourceSources,
+  getResourceUsageStatIds,
+  isMeterSource,
+  METERED_RESOURCES,
+} from "./energy-resources";
 
 export const ENERGY_COLLECTION_KEY_PREFIX = "energy_";
 
@@ -72,7 +88,8 @@ export function validateEnergyCollectionKey(key: string | undefined) {
 
 export const emptyGridSourceEnergyPreference =
   (): GridSourceTypeEnergyPreference => ({
-    type: "grid",
+    resource: "electricity",
+    type: "meter",
     stat_energy_from: null,
     stat_energy_to: null,
     stat_cost: null,
@@ -81,52 +98,46 @@ export const emptyGridSourceEnergyPreference =
     number_energy_price: null,
     entity_energy_price_export: null,
     number_energy_price_export: null,
-    cost_adjustment_day: 0,
   });
 
 export const emptySolarEnergyPreference =
   (): SolarSourceTypeEnergyPreference => ({
-    type: "solar",
+    resource: "electricity",
+    type: "production",
     stat_energy_from: "",
     config_entry_solar_forecast: null,
   });
 
 export const emptyHomeEnergyPreference =
   (): HomeSourceTypeEnergyPreference => ({
+    resource: "electricity",
     type: "home",
     stat_energy_to: "",
   });
 
-export const emptyBatteryEnergyPreference =
-  (): BatterySourceTypeEnergyPreference => ({
-    type: "battery",
-    stat_energy_from: "",
-    stat_energy_to: "",
-  });
-
-export const emptyGasEnergyPreference = (): GasSourceTypeEnergyPreference => ({
-  type: "gas",
+export const emptyMeterEnergyPreference = <T extends MeteredResourceType>(
+  resource: T
+): MeterSourceTypeEnergyPreference<T> => ({
+  resource,
+  type: "meter",
   stat_energy_from: "",
   stat_cost: null,
   entity_energy_price: null,
   number_energy_price: null,
 });
 
-export const emptyWaterEnergyPreference =
-  (): WaterSourceTypeEnergyPreference => ({
-    type: "water",
-    stat_energy_from: "",
-    stat_cost: null,
-    entity_energy_price: null,
-    number_energy_price: null,
-  });
-
 interface EnergySolarForecast {
   wh_hours: Record<string, number>;
 }
 export type EnergySolarForecasts = Record<string, EnergySolarForecast>;
 
+export type EnergyResourceType = "electricity" | "gas" | "water" | "heat";
+
+/** Resources measured by meters only */
+export type MeteredResourceType = Exclude<EnergyResourceType, "electricity">;
+
 export interface DeviceConsumptionEnergyPreference {
+  resource: EnergyResourceType;
   // This is an ever increasing value
   stat_consumption: string;
   stat_rate?: string;
@@ -134,7 +145,7 @@ export interface DeviceConsumptionEnergyPreference {
   included_in_stat?: string;
 }
 
-export interface PowerConfig {
+export interface RateConfig {
   stat_rate?: string; // Standard single sensor
   stat_rate_inverted?: string; // Inverted single sensor
   stat_rate_from?: string; // Battery: discharge / Grid: consumption
@@ -147,7 +158,8 @@ export interface PowerConfig {
  * Multiple grid sources are allowed.
  */
 export interface GridSourceTypeEnergyPreference {
-  type: "grid";
+  resource: "electricity";
+  type: "meter";
 
   // Import meter
   stat_energy_from: string | null;
@@ -166,15 +178,15 @@ export interface GridSourceTypeEnergyPreference {
   number_energy_price_export: number | null;
 
   // Power measurement
-  stat_rate?: string; // always available if power_config is set
-  power_config?: PowerConfig;
+  stat_rate?: string; // always available if rate_config is set
+  rate_config?: RateConfig;
 
-  cost_adjustment_day: number;
   name?: string;
 }
 
 export interface SolarSourceTypeEnergyPreference {
-  type: "solar";
+  resource: "electricity";
+  type: "production";
 
   stat_energy_from: string;
   stat_rate?: string;
@@ -183,6 +195,7 @@ export interface SolarSourceTypeEnergyPreference {
 }
 
 export interface HomeSourceTypeEnergyPreference {
+  resource: "electricity";
   type: "home";
 
   stat_energy_to: string;
@@ -190,55 +203,182 @@ export interface HomeSourceTypeEnergyPreference {
   name?: string;
 }
 
-export interface BatterySourceTypeEnergyPreference {
-  type: "battery";
-  stat_energy_from: string;
-  stat_energy_to: string;
-  stat_rate?: string; // always available if power_config is set
-  power_config?: PowerConfig;
+export interface BatteryTotalsSourceTypeEnergyPreference {
+  resource: "electricity";
+  type: "storage";
+  stat_energy_from: string; // out of the battery
+  stat_energy_to: string; // into the battery
+  stat_rate?: string; // always available if rate_config is set
+  rate_config?: RateConfig;
   stat_soc?: string;
   capacity?: number; // usable capacity in kWh, used to weight the combined SOC
+  entity_capacity?: string; // sensor reporting usable capacity in an energy unit
   name?: string;
 }
-export interface GasSourceTypeEnergyPreference {
-  type: "gas";
 
-  // kWh/volume meter
+// Non-negative power sensors, any subset
+export interface BatteryDirectionsRateConfig {
+  stat_rate_from_grid?: string; // grid → battery
+  stat_rate_from_solar?: string; // solar → battery
+  stat_rate_to_home?: string; // battery → home
+  stat_rate_to_grid?: string; // battery → grid
+}
+
+// A missing direction is 0. At least one charge and one discharge direction is
+// required, so getBatteryEnergyStatIds never returns an empty list.
+export interface BatteryDirectionsSourceTypeEnergyPreference {
+  resource: "electricity";
+  type: "storage";
+  stat_energy_from?: undefined;
+  stat_energy_to?: undefined;
+  stat_energy_from_grid?: string; // grid → battery
+  stat_energy_from_solar?: string; // solar → battery
+  stat_energy_to_home?: string; // battery → home
+  stat_energy_to_grid?: string; // battery → grid
+  // Net power generated from rate_config, + discharge and − charge
+  stat_rate?: string;
+  rate_config?: BatteryDirectionsRateConfig;
+  stat_soc?: string;
+  capacity?: number;
+  entity_capacity?: string;
+  name?: string;
+}
+
+export type BatterySourceTypeEnergyPreference =
+  | BatteryTotalsSourceTypeEnergyPreference
+  | BatteryDirectionsSourceTypeEnergyPreference;
+
+export interface BatteryFlowStatIds {
+  grid_to_battery?: string;
+  solar_to_battery?: string;
+  battery_to_home?: string;
+  battery_to_grid?: string;
+}
+
+export const BATTERY_FLOW_KEYS = [
+  "grid_to_battery",
+  "solar_to_battery",
+  "battery_to_home",
+  "battery_to_grid",
+] as const satisfies readonly (keyof BatteryFlowStatIds)[];
+
+export const isBatteryDirections = (
+  source: BatterySourceTypeEnergyPreference
+): source is BatteryDirectionsSourceTypeEnergyPreference => {
+  const directions = source as BatteryDirectionsSourceTypeEnergyPreference;
+  return !!(
+    directions.stat_energy_from_grid ||
+    directions.stat_energy_from_solar ||
+    directions.stat_energy_to_home ||
+    directions.stat_energy_to_grid
+  );
+};
+
+/** The direction statistics, or undefined for a battery configured with totals. */
+export const getBatteryFlowStatIds = (
+  source: BatterySourceTypeEnergyPreference
+): BatteryFlowStatIds | undefined =>
+  isBatteryDirections(source)
+    ? {
+        grid_to_battery: source.stat_energy_from_grid || undefined,
+        solar_to_battery: source.stat_energy_from_solar || undefined,
+        battery_to_home: source.stat_energy_to_home || undefined,
+        battery_to_grid: source.stat_energy_to_grid || undefined,
+      }
+    : undefined;
+
+/** The direction power sensors, or undefined for a battery configured with totals. */
+export const getBatteryFlowPowerIds = (
+  source: BatterySourceTypeEnergyPreference
+): BatteryFlowStatIds | undefined =>
+  isBatteryDirections(source)
+    ? {
+        grid_to_battery: source.rate_config?.stat_rate_from_grid || undefined,
+        solar_to_battery: source.rate_config?.stat_rate_from_solar || undefined,
+        battery_to_home: source.rate_config?.stat_rate_to_home || undefined,
+        battery_to_grid: source.rate_config?.stat_rate_to_grid || undefined,
+      }
+    : undefined;
+
+/** Statistics whose sum is the energy going into and coming out of the battery. */
+export const getBatteryEnergyStatIds = (
+  source: BatterySourceTypeEnergyPreference
+): { charge: string[]; discharge: string[] } => {
+  if (!isBatteryDirections(source)) {
+    return {
+      charge: [source.stat_energy_to],
+      discharge: [source.stat_energy_from],
+    };
+  }
+  const ids = (...stats: (string | undefined)[]) =>
+    stats.filter((id): id is string => !!id);
+  return {
+    charge: ids(source.stat_energy_from_grid, source.stat_energy_from_solar),
+    discharge: ids(source.stat_energy_to_home, source.stat_energy_to_grid),
+  };
+};
+
+/** Identifies a battery in page keys and lookups. */
+export const getBatteryPrimaryStat = (
+  source: BatterySourceTypeEnergyPreference
+): string => {
+  const { charge, discharge } = getBatteryEnergyStatIds(source);
+  return discharge[0] ?? charge[0] ?? "";
+};
+export interface MeterSourceTypeEnergyPreference<
+  T extends MeteredResourceType = MeteredResourceType,
+> {
+  resource: T;
+  type: "meter";
+
+  // Usage meter, in a unit of one of the resource's unit classes
   stat_energy_from: string;
 
-  // Flow rate (m³/h, L/min, etc.)
+  // Rate, like power or flow rate
   stat_rate?: string;
 
   // $ meter
-  stat_cost: string | null;
+  stat_cost?: string | null;
 
   // Can be used to generate costs if stat_cost omitted
-  entity_energy_price: string | null;
-  number_energy_price: number | null;
+  entity_energy_price?: string | null;
+  number_energy_price?: number | null;
   unit_of_measurement?: string | null;
 
   name?: string;
 }
 
-export interface WaterSourceTypeEnergyPreference {
-  type: "water";
+export type GasSourceTypeEnergyPreference =
+  MeterSourceTypeEnergyPreference<"gas">;
 
-  // volume meter
-  stat_energy_from: string;
+export type WaterSourceTypeEnergyPreference =
+  MeterSourceTypeEnergyPreference<"water">;
 
-  // Flow rate (L/min, gal/min, m³/h, etc.)
-  stat_rate?: string;
+export type HeatSourceTypeEnergyPreference =
+  MeterSourceTypeEnergyPreference<"heat">;
 
-  // $ meter
-  stat_cost: string | null;
+export type FixedCostPeriod = "day" | "month" | "year";
 
-  // Can be used to generate costs if stat_cost omitted
-  entity_energy_price: string | null;
-  number_energy_price: number | null;
-  unit_of_measurement?: string | null;
-
-  name?: string;
+export interface FixedCostEnergyPreference {
+  id: string;
+  resource: EnergyResourceType;
+  name: string;
+  // Charged at the start of each period, exactly one of these is set
+  number_amount: number | null;
+  entity_amount: string | null;
+  period: FixedCostPeriod;
 }
+
+export const emptyFixedCostEnergyPreference = (
+  resource: EnergyResourceType
+): FixedCostEnergyPreference => ({
+  id: generateUuidV4(),
+  resource,
+  name: "",
+  number_amount: null,
+  entity_amount: null,
+  period: "day",
+});
 
 export type EnergySource =
   | SolarSourceTypeEnergyPreference
@@ -246,22 +386,25 @@ export type EnergySource =
   | GridSourceTypeEnergyPreference
   | BatterySourceTypeEnergyPreference
   | GasSourceTypeEnergyPreference
-  | WaterSourceTypeEnergyPreference;
+  | WaterSourceTypeEnergyPreference
+  | HeatSourceTypeEnergyPreference;
 
 export interface EnergyPreferences {
-  energy_sources: EnergySource[];
-  device_consumption: DeviceConsumptionEnergyPreference[];
-  device_consumption_water: DeviceConsumptionEnergyPreference[];
+  sources: EnergySource[];
+  devices: DeviceConsumptionEnergyPreference[];
+  fixed_costs: FixedCostEnergyPreference[];
 }
 
 export const EMPTY_PREFERENCES: EnergyPreferences = {
-  energy_sources: [],
-  device_consumption: [],
-  device_consumption_water: [],
+  sources: [],
+  devices: [],
+  fixed_costs: [],
 };
 
 export interface EnergyInfo {
   cost_sensors: Record<string, string>;
+  // Fixed cost id to the entity ID of its cost sensor
+  fixed_cost_sensors: Record<string, string>;
   solar_forecast_domains: string[];
 }
 
@@ -272,9 +415,9 @@ export interface EnergyValidationIssue {
 }
 
 export interface EnergyPreferencesValidation {
-  energy_sources: EnergyValidationIssue[][];
-  device_consumption: EnergyValidationIssue[][];
-  device_consumption_water: EnergyValidationIssue[][];
+  sources: EnergyValidationIssue[][];
+  devices: EnergyValidationIssue[][];
+  fixed_costs: EnergyValidationIssue[][];
 }
 
 export const getEnergyInfo = (callWS: HomeAssistant["callWS"]) =>
@@ -282,9 +425,12 @@ export const getEnergyInfo = (callWS: HomeAssistant["callWS"]) =>
     type: "energy/info",
   });
 
-export const getEnergyPreferenceValidation = async (hass: HomeAssistant) => {
-  await hass.loadBackendTranslation("issues", "energy");
-  return hass.callWS<EnergyPreferencesValidation>({
+export const getEnergyPreferenceValidation = async (
+  callWS: HomeAssistant["callWS"],
+  loadBackendTranslation: HomeAssistant["loadBackendTranslation"]
+) => {
+  await loadBackendTranslation("issues", "energy");
+  return callWS<EnergyPreferencesValidation>({
     type: "energy/validate",
   });
 };
@@ -295,14 +441,30 @@ export const getEnergyPreferences = (callWS: HomeAssistant["callWS"]) =>
   });
 
 export const saveEnergyPreferences = async (
-  hass: HomeAssistant,
-  prefs: Partial<EnergyPreferences>
+  callWS: HomeAssistant["callWS"],
+  connection: Connection,
+  panelUrl: string,
+  { sources, devices, fixed_costs }: Partial<EnergyPreferences>
 ) => {
-  const newPrefs = hass.callWS<EnergyPreferences>({
+  // The preferences also hold the legacy keys, only the current ones are saved
+  const newPrefs = callWS<EnergyPreferences>({
     type: "energy/save_prefs",
-    ...prefs,
+    ...(sources !== undefined && { sources }),
+    ...(devices !== undefined && { devices }),
+    ...(fixed_costs !== undefined && {
+      fixed_costs: fixed_costs.map(
+        ({ id, resource, name, number_amount, entity_amount, period }) => ({
+          id,
+          resource,
+          name,
+          number_amount,
+          entity_amount,
+          period,
+        })
+      ),
+    }),
   });
-  clearEnergyCollectionPreferences(hass.connection, hass.panelUrl);
+  clearEnergyCollectionPreferences(connection, panelUrl);
   return newPrefs;
 };
 
@@ -332,14 +494,168 @@ export interface EnergySourceByType {
   battery?: BatterySourceTypeEnergyPreference[];
   gas?: GasSourceTypeEnergyPreference[];
   water?: WaterSourceTypeEnergyPreference[];
+  heat?: HeatSourceTypeEnergyPreference[];
 }
 
+export const isGridSource = (
+  source: EnergySource
+): source is GridSourceTypeEnergyPreference =>
+  source.resource === "electricity" && source.type === "meter";
+
+export const isSolarSource = (
+  source: EnergySource
+): source is SolarSourceTypeEnergyPreference => source.type === "production";
+
+export const isBatterySource = (
+  source: EnergySource
+): source is BatterySourceTypeEnergyPreference => source.type === "storage";
+
+export const isHomeSource = (
+  source: EnergySource
+): source is HomeSourceTypeEnergyPreference => source.type === "home";
+
+/** The source kinds of the v1 preferences, still used in card configs and editor routes */
+export type EnergySourceKind = keyof EnergySourceByType;
+
+const ELECTRICITY_SOURCE_KINDS = {
+  meter: "grid",
+  production: "solar",
+  storage: "battery",
+  home: "home",
+} as const satisfies Record<EnergySource["type"], EnergySourceKind>;
+
+export const getSourceKind = (source: EnergySource): EnergySourceKind =>
+  source.resource === "electricity"
+    ? ELECTRICITY_SOURCE_KINDS[source.type]
+    : source.resource;
+
 export const energySourcesByType = (prefs: EnergyPreferences) =>
-  groupBy(prefs.energy_sources, (item) => item.type) as EnergySourceByType;
+  groupBy(prefs.sources, getSourceKind) as EnergySourceByType;
+
+export type FixedCostsByResource = Partial<
+  Record<EnergyResourceType, FixedCostEnergyPreference[]>
+>;
+
+export const fixedCostsByResource = (prefs: EnergyPreferences) =>
+  groupBy(prefs.fixed_costs, (item) => item.resource) as FixedCostsByResource;
+
+/** Sum of the fixed costs, or undefined without cost data. */
+export const calculateFixedCostTotal = (
+  fixedCosts: FixedCostEnergyPreference[],
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  let total: number | undefined;
+  for (const fixedCost of fixedCosts) {
+    const statId = info.fixed_cost_sensors[fixedCost.id];
+    const cost = statId ? calculateStatisticSumGrowth(stats[statId]) : null;
+    if (cost !== null) {
+      total = (total ?? 0) + cost;
+    }
+  }
+  return total;
+};
+
+/** Cost of one metered flow, or undefined without cost data. */
+const calculateFlowCost = (
+  energyStatId: string | null,
+  costStatId: string | null | undefined,
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  if (!energyStatId) {
+    return undefined;
+  }
+  const statId = costStatId || info.cost_sensors[energyStatId];
+  if (!statId) {
+    return undefined;
+  }
+  const cost = calculateStatisticSumGrowth(stats[statId]);
+  if (calculateStatisticSumGrowth(stats[energyStatId]) === null && !cost) {
+    return undefined;
+  }
+  return cost ?? 0;
+};
+
+/** Import cost minus export compensation, or undefined without cost data. */
+export const calculateGridNetCost = (
+  sources: GridSourceTypeEnergyPreference[],
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  let total: number | undefined;
+  for (const source of sources) {
+    const cost = calculateFlowCost(
+      source.stat_energy_from,
+      source.stat_cost,
+      info,
+      stats
+    );
+    const compensation = calculateFlowCost(
+      source.stat_energy_to,
+      source.stat_compensation,
+      info,
+      stats
+    );
+    if (cost !== undefined || compensation !== undefined) {
+      total = (total ?? 0) + (cost ?? 0) - (compensation ?? 0);
+    }
+  }
+  return total;
+};
+
+/**
+ * Cost of a resource plus its fixed costs, or undefined without cost data.
+ * Electricity is the grid cost net of export compensation.
+ */
+export const calculateResourceCost = (
+  resource: EnergyResourceType,
+  prefs: EnergyPreferences,
+  info: EnergyInfo,
+  stats: Statistics
+): number | undefined => {
+  const sources = energySourcesByType(prefs);
+  const costSources =
+    resource === "electricity" ? sources.grid : sources[resource];
+  // Like the sources table, fixed costs only count next to a source
+  if (!costSources?.length) {
+    return undefined;
+  }
+  let total: number | undefined;
+  if (resource === "electricity") {
+    total = calculateGridNetCost(sources.grid!, info, stats);
+  } else {
+    for (const source of sources[resource]!) {
+      const cost = calculateFlowCost(
+        source.stat_energy_from,
+        source.stat_cost,
+        info,
+        stats
+      );
+      if (cost !== undefined) {
+        total = (total ?? 0) + cost;
+      }
+    }
+  }
+  const fixedCost = calculateFixedCostTotal(
+    fixedCostsByResource(prefs)[resource] ?? [],
+    info,
+    stats
+  );
+  return total === undefined && fixedCost === undefined
+    ? undefined
+    : (total ?? 0) + (fixedCost ?? 0);
+};
 
 const ENERGY_DEVICE_NAME = [
   { type: "parent_device" },
   { type: "device" },
+] satisfies EntityNameItem[];
+
+const ENERGY_DEVICE_ENTITY_NAME = [
+  { type: "parent_device" },
+  { type: "device" },
+  { type: "entity" },
 ] satisfies EntityNameItem[];
 
 /**
@@ -347,20 +663,30 @@ const ENERGY_DEVICE_NAME = [
  * otherwise the device is named like an entity without the entity part, so
  * the energy and power sensors of one device share a name. Entities without a
  * device and statistics without an entity keep the statistic label.
+ *
+ * `includeEntityName` adds the entity name back for devices that would
+ * otherwise share a name with another device in the same list, see
+ * `computeAmbiguousEnergyDevices`.
  */
 export const computeEnergyLabel = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   statisticId: string,
   statisticsMetaData?: StatisticsMetaData,
-  customName?: string
+  customName?: string,
+  includeEntityName = false
 ): string => {
   if (customName) {
     return customName;
   }
 
-  const entity = states[statisticId];
-  const deviceName = entity && formatEntityName(entity, ENERGY_DEVICE_NAME);
+  const entity = getEntityState(states, statisticId);
+  const deviceName =
+    entity &&
+    formatEntityName(
+      entity,
+      includeEntityName ? ENERGY_DEVICE_ENTITY_NAME : ENERGY_DEVICE_NAME
+    );
   if (deviceName) {
     return deviceName;
   }
@@ -370,6 +696,28 @@ export const computeEnergyLabel = (
     formatEntityName,
     statisticId,
     statisticsMetaData
+  );
+};
+
+/**
+ * Name that cards show as "<name> charged" and "<name> discharged". Unnamed
+ * batteries configured with totals are labelled by each statistic instead.
+ */
+export const getBatteryName = (
+  states: EntityStatesLookup,
+  formatEntityName: HomeAssistant["formatEntityName"],
+  source: BatterySourceTypeEnergyPreference,
+  statsMetadata?: Record<string, StatisticsMetaData>
+): string | undefined => {
+  if (source.name || !isBatteryDirections(source)) {
+    return source.name;
+  }
+  const primary = getBatteryPrimaryStat(source);
+  return computeEnergyLabel(
+    states,
+    formatEntityName,
+    primary,
+    statsMetadata?.[primary]
   );
 };
 
@@ -387,18 +735,90 @@ export const computeEnergyStatisticArea = (
 };
 
 /**
+ * Statistic ids of the devices that would share their label with another
+ * device in the same list, which happens when one device has several meters of
+ * the same type. Those are named with the entity name as well, so they stay
+ * apart in the charts. Lists hold one type of device, so an energy meter and a
+ * water meter of one device never collide. Separate devices that only share
+ * a name keep their label when their entity names match too, since adding
+ * those would not tell them apart, unless a custom name takes the same label.
+ */
+export const computeAmbiguousEnergyDevices = (
+  states: EntityStatesLookup,
+  formatEntityName: HomeAssistant["formatEntityName"],
+  devices: Partial<DeviceConsumptionEnergyPreference>[],
+  statisticKey: "stat_consumption" | "stat_rate" = "stat_consumption"
+): Set<string> => {
+  const statisticIdsByLabel = new Map<string, Set<string>>();
+  const named = new Set<string>();
+
+  for (const device of devices) {
+    const statisticId = device[statisticKey];
+    if (!statisticId) {
+      continue;
+    }
+    const entity = getEntityState(states, statisticId);
+    // A name set by the user is the label, so it counts towards a collision,
+    // but it is never the one that gives way. Statistics named after their
+    // entity or their metadata are distinct enough already.
+    const label =
+      device.name || (entity && formatEntityName(entity, ENERGY_DEVICE_NAME));
+    if (!label) {
+      continue;
+    }
+    if (device.name) {
+      named.add(statisticId);
+    }
+    const statisticIds = statisticIdsByLabel.get(label);
+    if (statisticIds) {
+      statisticIds.add(statisticId);
+    } else {
+      statisticIdsByLabel.set(label, new Set([statisticId]));
+    }
+  }
+
+  const ambiguous = new Set<string>();
+  for (const statisticIds of statisticIdsByLabel.values()) {
+    if (statisticIds.size > 1) {
+      const unnamed = [...statisticIds].filter((id) => !named.has(id));
+      const entityLabels = new Set(
+        unnamed.map((statisticId) =>
+          formatEntityName(
+            getEntityState(states, statisticId)!,
+            ENERGY_DEVICE_ENTITY_NAME
+          )
+        )
+      );
+      if (unnamed.length < statisticIds.size || entityLabels.size > 1) {
+        for (const statisticId of unnamed) {
+          ambiguous.add(statisticId);
+        }
+      }
+    }
+  }
+
+  return ambiguous;
+};
+
+/**
  * Device labels keyed by statistic id. Cards that show live power or flow
  * key their nodes by `stat_rate` instead of `stat_consumption`; devices
  * without the requested statistic are left out.
  */
 export const computeEnergyDeviceLabels = (
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   formatEntityName: HomeAssistant["formatEntityName"],
   devices: DeviceConsumptionEnergyPreference[],
   statsMetadata?: Record<string, StatisticsMetaData>,
   statisticKey: "stat_consumption" | "stat_rate" = "stat_consumption"
 ): Record<string, string> => {
   const labels: Record<string, string> = {};
+  const ambiguous = computeAmbiguousEnergyDevices(
+    states,
+    formatEntityName,
+    devices,
+    statisticKey
+  );
 
   for (const device of devices) {
     const statisticId = device[statisticKey];
@@ -408,7 +828,8 @@ export const computeEnergyDeviceLabels = (
         formatEntityName,
         statisticId,
         statsMetadata?.[statisticId],
-        device.name
+        device.name,
+        ambiguous.has(statisticId)
       );
     }
   }
@@ -422,89 +843,70 @@ export interface EnergyData {
   startCompare?: Date;
   endCompare?: Date;
   compareMode?: CompareMode;
+  combineSources?: boolean;
   prefs: EnergyPreferences;
   info: EnergyInfo;
   stats: Statistics;
   statsMetadata: Record<string, StatisticsMetaData>;
-  statsCompare: Statistics;
+  // Only while comparing with an earlier period
+  statsCompare?: Statistics;
   co2SignalEntity?: string;
   fossilEnergyConsumption?: FossilEnergyConsumption;
   fossilEnergyConsumptionCompare?: FossilEnergyConsumption;
-  waterUnit: string;
-  gasUnit: string;
+  // The unit each resource is shown in
+  units: Record<EnergyResourceType, string>;
 }
 
+/**
+ * Statistics of the energy, gas, water and heat usage and their costs, of all
+ * resources or only the given ones.
+ */
 export const getReferencedStatisticIds = (
   prefs: EnergyPreferences,
   info: EnergyInfo,
-  includeTypes?: string[]
+  resources?: EnergyResourceType[]
 ): string[] => {
   const statIDs: string[] = [];
+  const included = (resource: EnergyResourceType) =>
+    !resources || resources.includes(resource);
+  const pushWithCost = (statId: string, costStatId?: string | null) => {
+    statIDs.push(statId);
+    if (costStatId) {
+      statIDs.push(costStatId);
+    }
+    const generatedCostStatId = info.cost_sensors[statId];
+    if (generatedCostStatId) {
+      statIDs.push(generatedCostStatId);
+    }
+  };
 
-  for (const source of prefs.energy_sources) {
-    if (includeTypes && !includeTypes.includes(source.type)) {
+  for (const source of prefs.sources) {
+    if (!included(source.resource)) {
       continue;
     }
-
-    if (source.type === "solar") {
-      statIDs.push(source.stat_energy_from);
-      continue;
-    }
-
-    if (source.type === "home") {
-      statIDs.push(source.stat_energy_to);
-      continue;
-    }
-
-    if (source.type === "gas" || source.type === "water") {
-      statIDs.push(source.stat_energy_from);
-
-      if (source.stat_cost) {
-        statIDs.push(source.stat_cost);
+    if (isGridSource(source)) {
+      if (source.stat_energy_from) {
+        pushWithCost(source.stat_energy_from, source.stat_cost);
       }
-      const costStatId = info.cost_sensors[source.stat_energy_from];
-      if (costStatId) {
-        statIDs.push(costStatId);
+      if (source.stat_energy_to) {
+        pushWithCost(source.stat_energy_to, source.stat_compensation);
       }
-      continue;
-    }
-
-    if (source.type === "battery") {
-      statIDs.push(source.stat_energy_from);
-      statIDs.push(source.stat_energy_to);
-      continue;
-    }
-
-    // grid source
-    if (source.stat_energy_from) {
-      statIDs.push(source.stat_energy_from);
-      if (source.stat_cost) {
-        statIDs.push(source.stat_cost);
-      }
-      const importCostStatId = info.cost_sensors[source.stat_energy_from];
-      if (importCostStatId) {
-        statIDs.push(importCostStatId);
-      }
-    }
-
-    if (source.stat_energy_to) {
-      statIDs.push(source.stat_energy_to);
-      if (source.stat_compensation) {
-        statIDs.push(source.stat_compensation);
-      }
-      const exportCostStatId = info.cost_sensors[source.stat_energy_to];
-      if (exportCostStatId) {
-        statIDs.push(exportCostStatId);
-      }
+    } else if (isMeterSource(source)) {
+      pushWithCost(source.stat_energy_from, source.stat_cost);
+    } else {
+      statIDs.push(...ENERGY_RESOURCE_MAP.electricity.getSourceStatIds(source));
     }
   }
-  if (!(includeTypes && !includeTypes.includes("device"))) {
-    statIDs.push(...prefs.device_consumption.map((d) => d.stat_consumption));
+  for (const device of prefs.devices) {
+    if (included(device.resource)) {
+      statIDs.push(device.stat_consumption);
+    }
   }
-  if (!(includeTypes && !includeTypes.includes("water"))) {
-    statIDs.push(
-      ...prefs.device_consumption_water.map((d) => d.stat_consumption)
-    );
+  for (const fixedCost of prefs.fixed_costs) {
+    const costStatId = info.fixed_cost_sensors[fixedCost.id];
+    if (costStatId && included(fixedCost.resource)) {
+      statIDs.push(costStatId);
+    }
   }
 
   return statIDs;
@@ -513,37 +915,16 @@ export const getReferencedStatisticIds = (
 export const getReferencedStatisticIdsPower = (
   prefs: EnergyPreferences
 ): string[] => {
-  const statIDs: (string | undefined)[] = [];
-
-  for (const source of prefs.energy_sources) {
-    if (source.type === "gas" || source.type === "water") {
-      if (source.stat_rate) {
-        statIDs.push(source.stat_rate);
-      }
-      continue;
-    }
-
-    if (source.type === "solar" || source.type === "home") {
-      statIDs.push(source.stat_rate);
-      continue;
-    }
-
-    if (source.type === "battery") {
-      if (source.stat_rate) {
-        statIDs.push(source.stat_rate);
-      }
-      continue;
-    }
-
-    // grid source
-    if (source.stat_rate) {
-      statIDs.push(source.stat_rate);
-    }
-  }
-  statIDs.push(...prefs.device_consumption.map((d) => d.stat_rate));
-  statIDs.push(...prefs.device_consumption_water.map((d) => d.stat_rate));
-
-  return statIDs.filter(Boolean) as string[];
+  const fetched = (resource: EnergyResourceType) =>
+    ENERGY_RESOURCE_MAP[resource].fetchRates;
+  return [
+    ...prefs.sources
+      .filter((source) => fetched(source.resource))
+      .map((source) => source.stat_rate),
+    ...prefs.devices
+      .filter((device) => fetched(device.resource))
+      .map((device) => device.stat_rate),
+  ].filter((id): id is string => !!id);
 };
 
 export const enum CompareMode {
@@ -568,6 +949,130 @@ const getStatisticsRange = (
         end && shiftToServerTimeZone(end, locale, config),
       ];
 
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+const expandHourlyPowerStat = (
+  stat: StatisticValue,
+  maxEnd = stat.end
+): StatisticValue[] => {
+  const limit = Math.min(stat.end, maxEnd);
+  const buckets: StatisticValue[] = [];
+  for (
+    let bucketStart = stat.start;
+    bucketStart < limit;
+    bucketStart += FIVE_MINUTES_MS
+  ) {
+    buckets.push({
+      ...stat,
+      start: bucketStart,
+      end: Math.min(bucketStart + FIVE_MINUTES_MS, limit),
+    });
+  }
+  return buckets;
+};
+
+/**
+ * Back-fill missing 5-minute power statistics with hourly long-term statistics.
+ * When at least one power sensor has 5-minute buckets, hourly entries are split
+ * into 5-minute intervals so every series shares aligned bucket midpoints.
+ */
+export const backfillPowerStatsFromHourly = (
+  powerStatIds: string[],
+  powerStats: Statistics,
+  powerStatsHour: Statistics
+): void => {
+  if (!Object.keys(powerStatsHour).length) {
+    return;
+  }
+
+  const hasFiveMinuteStats = powerStatIds.some(
+    (powerId) => (powerStats[powerId]?.length ?? 0) > 0
+  );
+
+  for (const powerId of powerStatIds) {
+    if (!(powerId in powerStatsHour)) {
+      continue;
+    }
+
+    const powerStatHour = powerStatsHour[powerId];
+    const existing = powerStats[powerId];
+
+    if (existing?.length) {
+      const firstStart = existing[0].start;
+      const backfilled: StatisticValue[] = [];
+      for (const powerStat of powerStatHour) {
+        if (powerStat.start >= firstStart) {
+          break;
+        }
+        backfilled.push(...expandHourlyPowerStat(powerStat, firstStart));
+      }
+      powerStats[powerId] = [...backfilled, ...existing];
+    } else {
+      powerStats[powerId] = hasFiveMinuteStats
+        ? powerStatHour.flatMap((stat) => expandHourlyPowerStat(stat))
+        : powerStatHour;
+    }
+  }
+};
+
+const unitConfiguration = (unit: string): StatisticsUnitConfiguration => {
+  if ((ENERGY_UNITS as readonly string[]).includes(unit)) {
+    return { energy: unit as (typeof ENERGY_UNITS)[number] };
+  }
+  if ((VOLUME_UNITS as readonly string[]).includes(unit)) {
+    return { volume: unit as (typeof VOLUME_UNITS)[number] };
+  }
+  if ((MASS_UNITS as readonly string[]).includes(unit)) {
+    return { mass: unit as (typeof MASS_UNITS)[number] };
+  }
+  return {};
+};
+
+export interface EnergyStatisticsBatch {
+  statIds: string[];
+  units: StatisticsUnitConfiguration;
+}
+
+/**
+ * Groups the usage statistics of the resources into as few fetches as
+ * possible. Resources that convert a unit class to different units, like
+ * water in L and gas in m³, are fetched separately.
+ */
+export const getEnergyStatisticsBatches = (
+  prefs: EnergyPreferences,
+  info: EnergyInfo,
+  units: Partial<Record<EnergyResourceType, string>>
+): EnergyStatisticsBatch[] => {
+  const batches: {
+    statIds: Set<string>;
+    units: StatisticsUnitConfiguration;
+  }[] = [];
+  for (const resource of ENERGY_RESOURCES) {
+    const statIds = getReferencedStatisticIds(prefs, info, [resource.key]);
+    if (!statIds.length) {
+      continue;
+    }
+    const resourceUnits = unitConfiguration(units[resource.key] ?? "");
+    const batch = batches.find((other) =>
+      Object.entries(resourceUnits).every(
+        ([unitClass, unit]) =>
+          other.units[unitClass] === undefined ||
+          other.units[unitClass] === unit
+      )
+    );
+    if (batch) {
+      Object.assign(batch.units, resourceUnits);
+      statIds.forEach((statId) => batch.statIds.add(statId));
+    } else {
+      batches.push({ statIds: new Set(statIds), units: resourceUnits });
+    }
+  }
+  return batches.map((batch) => ({
+    statIds: [...batch.statIds],
+    units: batch.units,
+  }));
+};
+
 const getEnergyData = async (
   options: EnergyCollectionOptions,
   prefs: EnergyPreferences,
@@ -578,40 +1083,10 @@ const getEnergyData = async (
   const { callWS, entities, states, locale, config } = options;
   const info = await getEnergyInfo(callWS);
 
-  let co2SignalEntity: string | undefined;
-  for (const entity of Object.values(entities)) {
-    if (entity.platform !== "co2signal") {
-      continue;
-    }
-
-    // The integration offers 2 entities. We want the % one.
-    const co2State = states[entity.entity_id];
-    if (!co2State || co2State.attributes.unit_of_measurement !== "%") {
-      continue;
-    }
-
-    co2SignalEntity = co2State.entity_id;
-    break;
-  }
-
-  const consumptionStatIDs: string[] = [];
-  for (const source of prefs.energy_sources) {
-    if (source.type === "grid" && source.stat_energy_from) {
-      consumptionStatIDs.push(source.stat_energy_from);
-    }
-  }
-  const energyStatIds = getReferencedStatisticIds(prefs, info, [
-    "grid",
-    "solar",
-    "home",
-    "battery",
-    "gas",
-    "device",
-  ]);
+  const energyStatIds = getReferencedStatisticIds(prefs, info);
   const powerStatIds = getReferencedStatisticIdsPower(prefs);
-  const waterStatIds = getReferencedStatisticIds(prefs, info, ["water"]);
 
-  const allStatIDs = [...energyStatIds, ...waterStatIds, ...powerStatIds];
+  const allStatIDs = [...energyStatIds, ...powerStatIds];
 
   const dayDifference = differenceInDays(end || new Date(), start);
 
@@ -643,60 +1118,34 @@ const getEnergyData = async (
     });
   }
 
-  const gasUnit = getEnergyGasUnit(states, config, prefs, statsMetadata);
-  const gasIsVolume = VOLUME_UNITS.includes(gasUnit as any);
-  // Everything else on the dashboard is kWh, so gas in another energy unit is
-  // fetched separately.
-  const gasIsOtherEnergy =
-    ENERGY_UNITS.includes(gasUnit as any) && gasUnit !== "kWh";
-  const gasEnergyStatIds = gasIsOtherEnergy
-    ? (energySourcesByType(prefs).gas ?? []).map(
-        (source) => source.stat_energy_from
-      )
-    : [];
-  const gasEnergyUnits: StatisticsUnitConfiguration = {
-    energy: gasIsOtherEnergy
-      ? (gasUnit as (typeof ENERGY_UNITS)[number])
-      : undefined,
-  };
+  const units = Object.fromEntries(
+    ENERGY_RESOURCES.map((resource) => [
+      resource.key,
+      getResourceUnit(resource.key, states, config, prefs, statsMetadata),
+    ])
+  ) as Record<EnergyResourceType, string>;
+  const batches = getEnergyStatisticsBatches(prefs, info, units);
 
-  const energyUnits: StatisticsUnitConfiguration = {
-    energy: "kWh",
-    volume: gasIsVolume
-      ? (gasUnit as (typeof VOLUME_UNITS)[number])
-      : undefined,
-  };
   const powerUnits: StatisticsUnitConfiguration = {
     power: "kW",
   };
-  const waterUnit = getEnergyWaterUnit(states, config, prefs, statsMetadata);
-  const waterUnits: StatisticsUnitConfiguration = {
-    volume: waterUnit,
-  };
 
-  const _energyStats: Statistics | Promise<Statistics> = energyStatIds.length
-    ? fetchStatistics(
-        callWS,
-        periodStart,
-        periodEnd,
-        energyStatIds,
-        period,
-        energyUnits,
-        ["change"]
-      )
-    : {};
-  const _gasEnergyStats: Statistics | Promise<Statistics> =
-    gasEnergyStatIds.length
-      ? fetchStatistics(
+  const fetchBatches = (batchStart: Date, batchEnd?: Date) =>
+    Promise.all(
+      batches.map((batch) =>
+        fetchStatistics(
           callWS,
-          periodStart,
-          periodEnd,
-          gasEnergyStatIds,
+          batchStart,
+          batchEnd,
+          batch.statIds,
           period,
-          gasEnergyUnits,
+          batch.units,
           ["change"]
         )
-      : {};
+      )
+    ).then((results) => Object.assign({}, ...results) as Statistics);
+
+  const _energyStats = fetchBatches(periodStart, periodEnd);
   const _powerStats: Statistics | Promise<Statistics> = powerStatIds.length
     ? fetchStatistics(
         callWS,
@@ -718,26 +1167,12 @@ const getEnergyData = async (
         ])
       : {};
 
-  const _waterStats: Statistics | Promise<Statistics> = waterStatIds.length
-    ? fetchStatistics(
-        callWS,
-        periodStart,
-        periodEnd,
-        waterStatIds,
-        period,
-        waterUnits,
-        ["change"]
-      )
-    : {};
-
   let statsCompare;
   let startCompare;
   let endCompare;
   let periodStartCompare;
   let periodEndCompare;
   let _energyStatsCompare: Statistics | Promise<Statistics> = {};
-  let _waterStatsCompare: Statistics | Promise<Statistics> = {};
-  let _gasEnergyStatsCompare: Statistics | Promise<Statistics> = {};
   if (compare) {
     if (compare === CompareMode.PREVIOUS) {
       if (
@@ -789,131 +1224,40 @@ const getEnergyData = async (
       startCompare,
       endCompare
     );
-    if (energyStatIds.length) {
-      _energyStatsCompare = fetchStatistics(
-        callWS,
-        periodStartCompare,
-        periodEndCompare,
-        energyStatIds,
-        period,
-        energyUnits,
-        ["change"]
-      );
-    }
-    if (gasEnergyStatIds.length) {
-      _gasEnergyStatsCompare = fetchStatistics(
-        callWS,
-        periodStartCompare,
-        periodEndCompare,
-        gasEnergyStatIds,
-        period,
-        gasEnergyUnits,
-        ["change"]
-      );
-    }
-    if (waterStatIds.length) {
-      _waterStatsCompare = fetchStatistics(
-        callWS,
-        periodStartCompare,
-        periodEndCompare,
-        waterStatIds,
-        period,
-        waterUnits,
-        ["change"]
-      );
-    }
+    _energyStatsCompare = fetchBatches(periodStartCompare, periodEndCompare);
   }
 
-  let _fossilEnergyConsumption: undefined | Promise<FossilEnergyConsumption>;
-  let _fossilEnergyConsumptionCompare:
-    undefined | Promise<FossilEnergyConsumption>;
-  if (co2SignalEntity !== undefined) {
-    _fossilEnergyConsumption = getFossilEnergyConsumption(
-      callWS,
-      periodStart,
-      consumptionStatIDs,
-      co2SignalEntity,
-      periodEnd,
-      period
-    );
-    if (compare) {
-      _fossilEnergyConsumptionCompare = getFossilEnergyConsumption(
+  const _extraData = Promise.all(
+    ENERGY_RESOURCES.map((resource) =>
+      resource.fetchExtraData?.({
         callWS,
-        periodStartCompare,
-        consumptionStatIDs,
-        co2SignalEntity,
-        periodEndCompare,
-        period
-      );
-    }
-  }
+        entities,
+        states,
+        prefs,
+        info,
+        period,
+        start: periodStart,
+        end: periodEnd,
+        startCompare: periodStartCompare,
+        endCompare: periodEndCompare,
+      })
+    )
+  );
 
-  const [
-    energyStats,
-    gasEnergyStats,
-    powerStats,
-    powerStatsHour,
-    waterStats,
-    energyStatsCompare,
-    gasEnergyStatsCompare,
-    waterStatsCompare,
-    fossilEnergyConsumption,
-    fossilEnergyConsumptionCompare,
-  ] = await Promise.all([
-    _energyStats,
-    _gasEnergyStats,
-    _powerStats,
-    _powerStatsHour,
-    _waterStats,
-    _energyStatsCompare,
-    _gasEnergyStatsCompare,
-    _waterStatsCompare,
-    _fossilEnergyConsumption,
-    _fossilEnergyConsumptionCompare,
-  ]);
+  const [energyStats, powerStats, powerStatsHour, energyStatsCompare, extra] =
+    await Promise.all([
+      _energyStats,
+      _powerStats,
+      _powerStatsHour,
+      _energyStatsCompare,
+      _extraData,
+    ]);
 
   // Back-fill any missing power statistics from hourly data if present
-  if (Object.keys(powerStatsHour).length) {
-    powerStatIds.forEach((powerId) => {
-      if (powerId in powerStatsHour) {
-        // If we have extra hourly power statistics for an ID, we may need to
-        // insert data into statistics
-        if (powerId in powerStats && powerStats[powerId].length) {
-          // We have 5-minute data. Only insert hourly values for time periods
-          // before the first 5-minute value.
-          const powerStatFirst = powerStats[powerId][0];
-          const powerStatHour = powerStatsHour[powerId];
-          let powerStatHourLast = 0;
-          for (const powerStat of powerStatHour) {
-            if (powerStat.end > powerStatFirst.start) {
-              break;
-            }
-            powerStatHourLast++;
-          }
-          powerStats[powerId] = [
-            ...powerStatHour.slice(0, powerStatHourLast),
-            ...powerStats[powerId],
-          ];
-        } else {
-          // There was no 5-minute data, so simply insert full hourly data
-          powerStats[powerId] = powerStatsHour[powerId];
-        }
-      }
-    });
-  }
+  backfillPowerStatsFromHourly(powerStatIds, powerStats, powerStatsHour);
 
-  const stats = {
-    ...energyStats,
-    ...gasEnergyStats,
-    ...waterStats,
-    ...powerStats,
-  };
   if (compare) {
-    statsCompare = {
-      ...energyStatsCompare,
-      ...gasEnergyStatsCompare,
-      ...waterStatsCompare,
-    };
+    statsCompare = energyStatsCompare;
   }
 
   const data: EnergyData = {
@@ -924,14 +1268,11 @@ const getEnergyData = async (
     compareMode: compare,
     info,
     prefs,
-    stats,
+    stats: { ...energyStats, ...powerStats },
     statsMetadata,
     statsCompare,
-    co2SignalEntity,
-    fossilEnergyConsumption,
-    fossilEnergyConsumptionCompare,
-    waterUnit,
-    gasUnit,
+    ...Object.assign({}, ...extra),
+    units,
   };
 
   return data;
@@ -945,10 +1286,17 @@ export interface EnergyCollection extends Omit<
   start: Date;
   end?: Date;
   compare?: CompareMode;
+  combineSources?: boolean;
   prefs?: EnergyPreferences;
+  /** Calls back each time the preferences are fetched, before their data. */
+  subscribePrefs(listener: () => void): () => void;
+  /** Calls back when the current load fails, so nothing waits on it. */
+  subscribeErrors(listener: () => void): () => void;
   clearPrefs(): void;
   setPeriod(newStart: Date, newEnd?: Date): void;
   setCompare(compare: CompareMode): void;
+  setCombineSources(combine: boolean): void;
+  setDefaultCombineSources(combine: boolean): void;
   isActive(): boolean;
   _refreshTimeout?: number;
   _updatePeriodTimeout?: number;
@@ -1034,6 +1382,25 @@ export const getEnergyDefaultPeriodStorageKey = (
 ): string => {
   const [key] = convertCollectionKeyToConnection(panelUrl, collectionKey);
   return `energy-default-period-${key}`;
+};
+
+export const getEnergyCombineSourcesStorageKey = (
+  panelUrl: string,
+  collectionKey?: string
+): string => {
+  const [key] = convertCollectionKeyToConnection(panelUrl, collectionKey);
+  return `energy-combine-sources-${key}`;
+};
+
+export const hasCombinableEnergySources = (
+  prefs: EnergyPreferences,
+  kinds?: EnergySourceKind[]
+): boolean => {
+  const sourceKinds = prefs.sources.map(getSourceKind);
+  const included = kinds
+    ? sourceKinds.filter((kind) => kinds.includes(kind))
+    : sourceKinds;
+  return new Set(included).size < included.length;
 };
 
 // When today's first hourly statistic becomes available (01:00 in the
@@ -1127,7 +1494,7 @@ export const getNextEnergyPeriodStart = (
 export interface EnergyCollectionOptions {
   callWS: HomeAssistant["callWS"];
   entities: HomeAssistant["entities"];
-  states: HomeAssistant["states"];
+  states: EntityStatesLookup;
   locale: HomeAssistant["locale"];
   config: HomeAssistant["config"];
   // Picks the default collection when `key` is not set.
@@ -1180,6 +1547,11 @@ export const getEnergyDataCollection = (
       : preferredPeriod;
 
   const [initialStart, initialEnd] = calcDateRange(locale, config, period);
+  const combineSourcesStorageKey = getEnergyCombineSourcesStorageKey(
+    panelUrl,
+    options.key
+  );
+  const storedCombineSources = localStorage.getItem(combineSourcesStorageKey);
   // True while tracking today (or hour-0 yesterday), rather than a custom range.
   let followLiveDay = preferredPeriod === "today";
 
@@ -1189,6 +1561,8 @@ export const getEnergyDataCollection = (
   let publishedSelectionRevision: number | undefined;
   let subscriptionId = 0;
   let store = createStore<EnergyData>();
+  const prefsListeners = new Set<() => void>();
+  const errorListeners = new Set<() => void>();
 
   const refresh = async (): Promise<void> => {
     const requestRevision = ++revision;
@@ -1204,6 +1578,7 @@ export const getEnergyDataCollection = (
           prefs = await getEnergyPreferences(callWS);
           // Preferences are independent of the selected period and comparison.
           collection.prefs = prefs;
+          prefsListeners.forEach((listener) => listener());
         } catch (err: any) {
           if (err.code !== "not_found") {
             throw err;
@@ -1221,6 +1596,7 @@ export const getEnergyDataCollection = (
         : await getEnergyData(options, prefs, start, end, compare);
     } catch (err) {
       if (requestRevision === revision) {
+        errorListeners.forEach((listener) => listener());
         throw err;
       }
       return;
@@ -1234,7 +1610,7 @@ export const getEnergyDataCollection = (
       return;
     }
     publishedSelectionRevision = requestSelectionRevision;
-    store.setState(data, true);
+    store.setState(withCombineSources(data), true);
   };
 
   // Use the collection's subscription lifecycle, but publish explicitly so an
@@ -1354,6 +1730,23 @@ export const getEnergyDataCollection = (
     };
   };
 
+  // The setting only applies while a source type is configured twice, so it
+  // cannot leave cards split once there is nothing left to combine.
+  const withCombineSources = (data: EnergyData): EnergyData => ({
+    ...data,
+    combineSources: hasCombinableEnergySources(data.prefs)
+      ? collection.combineSources
+      : undefined,
+  });
+
+  // Display-only: re-publish the current data instead of fetching it again.
+  const applyCombineSources = (combine: boolean) => {
+    collection.combineSources = combine;
+    if (store.state) {
+      store.setState(withCombineSources(store.state), true);
+    }
+  };
+
   const collection: EnergyCollection = {
     get state() {
       return store.state;
@@ -1362,9 +1755,29 @@ export const getEnergyDataCollection = (
     subscribe,
     start: calcDate(initialStart, startOfDay, locale, config),
     end: calcDate(initialEnd, endOfDay, locale, config),
+    combineSources:
+      storedCombineSources === "true"
+        ? true
+        : storedCombineSources === "false"
+          ? false
+          : undefined,
     prefs: options.prefs,
     _active: 0,
     isActive: () => !!collection._active,
+    subscribePrefs(listener) {
+      prefsListeners.add(listener);
+
+      return () => {
+        prefsListeners.delete(listener);
+      };
+    },
+    subscribeErrors(listener) {
+      errorListeners.add(listener);
+
+      return () => {
+        errorListeners.delete(listener);
+      };
+    },
     clearPrefs() {
       revision++;
       selectionRevision++;
@@ -1398,6 +1811,15 @@ export const getEnergyDataCollection = (
         collection.compare = compare;
       }
     },
+    setCombineSources(combine: boolean) {
+      applyCombineSources(combine);
+      localStorage.setItem(combineSourcesStorageKey, String(combine));
+    },
+    setDefaultCombineSources(combine: boolean) {
+      if (collection.combineSources === undefined) {
+        applyCombineSources(combine);
+      }
+    },
   };
   // Custom cards also access the Energy collection directly on the connection.
   (connection as any)[key] = collection;
@@ -1409,127 +1831,96 @@ export const getEnergySolarForecasts = (callWS: HomeAssistant["callWS"]) =>
     type: "energy/solar_forecast",
   });
 
-const energyGasUnitClass = ["volume", "energy"] as const;
-export type EnergyGasUnitClass = (typeof energyGasUnitClass)[number];
-
-export const getEnergyGasUnitClass = (
+/**
+ * The unit class of the configured statistics of a resource, which all of its
+ * sources and devices share. `exclude` leaves out the statistic being edited.
+ */
+export const getResourceUnitClass = (
+  resource: EnergyResourceType,
   prefs: EnergyPreferences,
-  excludeSource?: string,
-  statisticsMetaData: Record<string, StatisticsMetaData> = {}
-): EnergyGasUnitClass | undefined => {
-  for (const source of prefs.energy_sources) {
-    if (source.type !== "gas") {
-      continue;
-    }
-    if (excludeSource && excludeSource === source.stat_energy_from) {
-      continue;
-    }
-    const statisticIdWithMeta = statisticsMetaData[source.stat_energy_from];
-    if (
-      energyGasUnitClass.includes(
-        statisticIdWithMeta?.unit_class as EnergyGasUnitClass
+  statisticsMetaData: Record<string, StatisticsMetaData> = {},
+  exclude?: { statId?: string; from: "source" | "device" }
+): EnergyUsageUnitClass | undefined => {
+  const { usageUnitClasses, getSourceStatIds } = ENERGY_RESOURCE_MAP[resource];
+  const statIds = [
+    ...getResourceSources(prefs, resource).flatMap((source) =>
+      getSourceStatIds(source).filter(
+        (id) => !(exclude?.from === "source" && id === exclude.statId)
       )
-    ) {
-      return statisticIdWithMeta.unit_class as EnergyGasUnitClass;
+    ),
+    ...getResourceDevices(prefs, resource)
+      .map((device) => device.stat_consumption)
+      .filter((id) => !(exclude?.from === "device" && id === exclude.statId)),
+  ];
+  for (const statId of statIds) {
+    const unitClass = statisticsMetaData[statId]?.unit_class;
+    if (usageUnitClasses.includes(unitClass as EnergyUsageUnitClass)) {
+      return unitClass as EnergyUsageUnitClass;
     }
   }
   return undefined;
 };
 
-const getEnergyGasUnit = (
-  states: HomeAssistant["states"],
+/**
+ * The unit a resource is shown in: the unit its statistics share, or the
+ * default unit of their unit class.
+ */
+export const getResourceUnit = (
+  resource: EnergyResourceType,
+  states: EntityStatesLookup,
   config: HomeAssistant["config"],
   prefs: EnergyPreferences,
   statisticsMetaData: Record<string, StatisticsMetaData> = {}
 ): string => {
-  const units = prefs.energy_sources
-    .filter((s) => s.type === "gas")
-    .map((s) =>
-      getDisplayUnit(
-        states,
-        s.stat_energy_from,
-        statisticsMetaData[s.stat_energy_from]
-      )
-    );
+  const definition = ENERGY_RESOURCE_MAP[resource];
+  if (definition.fixedUnit) {
+    return definition.fixedUnit;
+  }
+  const isMetric = config.unit_system.length === "km";
+  const unitClass =
+    getResourceUnitClass(resource, prefs, statisticsMetaData) ??
+    definition.usageUnitClasses[0];
+  const defaultUnit = definition.defaultUnit(unitClass, isMetric);
 
-  const unitClass = getEnergyGasUnitClass(prefs, undefined, statisticsMetaData);
-  if (unitClass === "energy") {
-    // A gas statistic that is also a grid, solar, battery or device statistic
-    // is read by those charts in kWh, so keep kWh to not mislabel the values.
-    const kWhStatIds = new Set([
-      ...prefs.device_consumption.map((device) => device.stat_consumption),
-      ...prefs.energy_sources.flatMap((source) => {
-        if (source.type === "solar") {
-          return [source.stat_energy_from];
-        }
-        if (source.type === "home") {
-          return [source.stat_energy_to];
-        }
-        if (source.type === "battery") {
-          return [source.stat_energy_from, source.stat_energy_to];
-        }
-        if (source.type === "grid") {
-          return [source.stat_energy_from, source.stat_energy_to].filter(
-            (id): id is string => id !== null
-          );
-        }
-        return [];
-      }),
-    ]);
-    const isSharedWithKWh = prefs.energy_sources.some(
-      (source) =>
-        source.type === "gas" && kWhStatIds.has(source.stat_energy_from)
-    );
-    const first = units[0];
-    if (
-      !isSharedWithKWh &&
-      ENERGY_UNITS.includes(first as any) &&
-      units.every((u) => u === first)
-    ) {
-      return first as (typeof ENERGY_UNITS)[number];
-    }
-    return "kWh";
+  const statIds = getResourceUsageStatIds(prefs, resource);
+  // Resources sharing a statistic must fetch it in the same unit, so they all
+  // use the unit of the first resource showing it.
+  const otherStatIds = new Set(
+    ENERGY_RESOURCES.filter((other) => other.key !== resource).flatMap(
+      (other) => getResourceUsageStatIds(prefs, other.key)
+    )
+  );
+  const sharedStatIds = statIds.filter((id) => otherStatIds.has(id));
+  if (sharedStatIds.length) {
+    const owner =
+      ENERGY_RESOURCES.find(
+        (other) =>
+          other.usageUnitClasses.includes(unitClass) &&
+          getResourceUsageStatIds(prefs, other.key).some((id) =>
+            sharedStatIds.includes(id)
+          )
+      ) ?? definition;
+    return owner.fixedUnit ?? owner.defaultUnit(unitClass, isMetric);
   }
 
-  if (units.length) {
-    const first = units[0];
-    if (
-      VOLUME_UNITS.includes(first as any) &&
-      units.every((u) => u === first)
-    ) {
-      return first as (typeof VOLUME_UNITS)[number];
-    }
+  const unitsOfClass: readonly string[] =
+    unitClass === "energy"
+      ? ENERGY_UNITS
+      : unitClass === "volume"
+        ? VOLUME_UNITS
+        : MASS_UNITS;
+  const units = statIds.map((id) =>
+    getDisplayUnit(states, id, statisticsMetaData[id])
+  );
+  const first = units[0];
+  if (
+    first &&
+    unitsOfClass.includes(first) &&
+    units.every((unit) => unit === first)
+  ) {
+    return first;
   }
-
-  return config.unit_system.length === "km" ? "m³" : "ft³";
-};
-
-const getEnergyWaterUnit = (
-  states: HomeAssistant["states"],
-  config: HomeAssistant["config"],
-  prefs: EnergyPreferences,
-  statisticsMetaData: Record<string, StatisticsMetaData>
-): (typeof VOLUME_UNITS)[number] => {
-  const units = prefs.energy_sources
-    .filter((s) => s.type === "water")
-    .map((s) =>
-      getDisplayUnit(
-        states,
-        s.stat_energy_from,
-        statisticsMetaData[s.stat_energy_from]
-      )
-    );
-  if (units.length) {
-    const first = units[0];
-    if (
-      VOLUME_UNITS.includes(first as any) &&
-      units.every((u) => u === first)
-    ) {
-      return first as (typeof VOLUME_UNITS)[number];
-    }
-  }
-
-  return config.unit_system.length === "km" ? "L" : "gal";
+  return defaultUnit;
 };
 
 export const energyStatisticHelpUrl =
@@ -1542,6 +1933,14 @@ export interface EnergySumData {
   from_battery?: Record<number, number>;
   solar?: Record<number, number>;
   home?: Record<number, number>;
+  // Set together, only when a battery has direction statistics
+  grid_to_battery?: Record<number, number>;
+  solar_to_battery?: Record<number, number>;
+  battery_to_home?: Record<number, number>;
+  battery_to_grid?: Record<number, number>;
+  // Charge and discharge of the batteries configured with totals
+  to_battery_totals?: Record<number, number>;
+  from_battery_totals?: Record<number, number>;
   total: {
     to_grid?: number;
     from_grid?: number;
@@ -1549,6 +1948,12 @@ export interface EnergySumData {
     from_battery?: number;
     solar?: number;
     home?: number;
+    grid_to_battery?: number;
+    solar_to_battery?: number;
+    battery_to_home?: number;
+    battery_to_grid?: number;
+    to_battery_totals?: number;
+    from_battery_totals?: number;
   };
   timestamps: number[];
 }
@@ -1590,17 +1995,13 @@ const getSummedDataPartial = (
   data: EnergyData,
   compare?: boolean
 ): EnergySumData => {
-  const statIds: {
-    to_grid?: string[];
-    from_grid?: string[];
-    solar?: string[];
-    to_battery?: string[];
-    from_battery?: string[];
-    home?: string[];
-  } = {};
+  const statIds: Partial<
+    Record<Exclude<keyof EnergySumData, "total" | "timestamps">, string[]>
+  > = {};
+  const batteries: BatterySourceTypeEnergyPreference[] = [];
 
-  for (const source of data.prefs.energy_sources) {
-    if (source.type === "solar") {
+  for (const source of data.prefs.sources) {
+    if (isSolarSource(source)) {
       if (statIds.solar) {
         statIds.solar.push(source.stat_energy_from);
       } else {
@@ -1609,23 +2010,25 @@ const getSummedDataPartial = (
       continue;
     }
 
-    if (source.type === "home") {
+    if (isHomeSource(source)) {
       statIds.home = [source.stat_energy_to];
       continue;
     }
 
-    if (source.type === "battery") {
+    if (isBatterySource(source)) {
+      batteries.push(source);
+      const { charge, discharge } = getBatteryEnergyStatIds(source);
       if (statIds.to_battery) {
-        statIds.to_battery.push(source.stat_energy_to);
-        statIds.from_battery!.push(source.stat_energy_from);
+        statIds.to_battery.push(...charge);
+        statIds.from_battery!.push(...discharge);
       } else {
-        statIds.to_battery = [source.stat_energy_to];
-        statIds.from_battery = [source.stat_energy_from];
+        statIds.to_battery = [...charge];
+        statIds.from_battery = [...discharge];
       }
       continue;
     }
 
-    if (source.type !== "grid") {
+    if (!isGridSource(source)) {
       continue;
     }
 
@@ -1646,13 +2049,30 @@ const getSummedDataPartial = (
     }
   }
 
+  if (batteries.some(isBatteryDirections)) {
+    for (const key of BATTERY_FLOW_KEYS) {
+      statIds[key] = batteries.flatMap(
+        (battery) => getBatteryFlowStatIds(battery)?.[key] ?? []
+      );
+    }
+    const totalsBatteries = batteries.filter(
+      (battery) => !isBatteryDirections(battery)
+    );
+    statIds.to_battery_totals = totalsBatteries.flatMap(
+      (battery) => getBatteryEnergyStatIds(battery).charge
+    );
+    statIds.from_battery_totals = totalsBatteries.flatMap(
+      (battery) => getBatteryEnergyStatIds(battery).discharge
+    );
+  }
+
   const summedData: EnergySumData = { total: {}, timestamps: [] };
   const timestamps = new Set<number>();
   Object.entries(statIds).forEach(([key, subStatIds]) => {
     const totalStats: Record<number, number> = {};
     let sum = 0;
     subStatIds!.forEach((id) => {
-      const stats = compare ? data.statsCompare[id] : data.stats[id];
+      const stats = compare ? data.statsCompare?.[id] : data.stats[id];
       if (!stats) {
         return;
       }
@@ -1716,11 +2136,12 @@ const computeConsumptionDataPartial = (
     },
   };
 
+  const measured = BATTERY_FLOW_KEYS.some((key) => data[key]);
   const fromGrid = data.from_grid;
   const toGrid = data.to_grid;
   const solarData = data.solar;
-  const toBattery = data.to_battery;
-  const fromBattery = data.from_battery;
+  const toBattery = measured ? data.to_battery_totals : data.to_battery;
+  const fromBattery = measured ? data.from_battery_totals : data.from_battery;
   const total = outData.total;
 
   data.timestamps.forEach((t) => {
@@ -1735,13 +2156,25 @@ const computeConsumptionDataPartial = (
       used_total,
       solar_to_battery,
       solar_to_grid,
-    } = computeConsumptionSingle({
-      from_grid: fromGrid && (fromGrid[t] ?? 0),
-      to_grid: toGrid && (toGrid[t] ?? 0),
-      solar: solarData && (solarData[t] ?? 0),
-      to_battery: toBattery && (toBattery[t] ?? 0),
-      from_battery: fromBattery && (fromBattery[t] ?? 0),
-    });
+    } = computeConsumptionSingle(
+      {
+        from_grid: fromGrid && (fromGrid[t] ?? 0),
+        to_grid: toGrid && (toGrid[t] ?? 0),
+        solar: solarData && (solarData[t] ?? 0),
+        to_battery: toBattery && (toBattery[t] ?? 0),
+        from_battery: fromBattery && (fromBattery[t] ?? 0),
+      },
+      measured
+        ? {
+            measured: {
+              grid_to_battery: data.grid_to_battery?.[t] ?? 0,
+              solar_to_battery: data.solar_to_battery?.[t] ?? 0,
+              battery_to_home: data.battery_to_home?.[t] ?? 0,
+              battery_to_grid: data.battery_to_grid?.[t] ?? 0,
+            },
+          }
+        : undefined
+    );
 
     const usedTotal = hasHome ? Math.max(homeUsed, 0) : used_total;
     outData.used_total[t] = usedTotal;
@@ -1765,13 +2198,15 @@ const computeConsumptionDataPartial = (
   return outData;
 };
 
-export const computeConsumptionSingle = (data: {
+interface ConsumptionInput {
   from_grid: number | undefined;
   to_grid: number | undefined;
   solar: number | undefined;
   to_battery: number | undefined;
   from_battery: number | undefined;
-}): {
+}
+
+interface ConsumptionResult {
   grid_to_battery: number;
   battery_to_grid: number;
   solar_to_battery: number;
@@ -1780,7 +2215,12 @@ export const computeConsumptionSingle = (data: {
   used_grid: number;
   used_battery: number;
   used_total: number;
-} => {
+}
+
+const inferConsumption = (
+  data: ConsumptionInput,
+  usedTotal?: number
+): ConsumptionResult => {
   let to_grid = Math.max(data.to_grid || 0, 0);
   let to_battery = Math.max(data.to_battery || 0, 0);
   let solar = Math.max(data.solar || 0, 0);
@@ -1788,11 +2228,12 @@ export const computeConsumptionSingle = (data: {
   let from_battery = Math.max(data.from_battery || 0, 0);
 
   const used_total =
+    usedTotal ??
     (from_grid || 0) +
-    (solar || 0) +
-    (from_battery || 0) -
-    (to_grid || 0) -
-    (to_battery || 0);
+      (solar || 0) +
+      (from_battery || 0) -
+      (to_grid || 0) -
+      (to_battery || 0);
 
   let grid_to_battery = 0;
 
@@ -1857,6 +2298,70 @@ export const computeConsumptionSingle = (data: {
     battery_to_grid,
     solar_to_battery,
     solar_to_grid,
+  };
+};
+
+export type MeasuredBatteryFlows = Record<
+  (typeof BATTERY_FLOW_KEYS)[number],
+  number | undefined
+>;
+
+/**
+ * Splits the energy or power of one period into flows. Batteries with
+ * direction statistics pass them in `measured`, and `to_battery` and
+ * `from_battery` then only hold the batteries configured with totals.
+ * Measured flows are kept as they are; only the rest is estimated. Leave a
+ * meter undefined when it isn't configured, rather than 0.
+ */
+export const computeConsumptionSingle = (
+  data: ConsumptionInput,
+  options?: { measured?: MeasuredBatteryFlows; used_total?: number }
+): ConsumptionResult => {
+  const measured = options?.measured;
+  if (!measured) {
+    return inferConsumption(data, options?.used_total);
+  }
+  const clamp = (value: number | undefined) => Math.max(value || 0, 0);
+  const gridToBattery = clamp(measured.grid_to_battery);
+  const solarToBattery = clamp(measured.solar_to_battery);
+  const batteryToHome = clamp(measured.battery_to_home);
+  const batteryToGrid = clamp(measured.battery_to_grid);
+  const fromGrid = clamp(data.from_grid);
+  const toGrid = clamp(data.to_grid);
+  const solar = clamp(data.solar);
+  // A flow without a configured meter never passed one, so it stays out of
+  // the home load
+  const metered = (meter: number | undefined, flow: number) =>
+    meter === undefined ? 0 : flow;
+  const toBattery =
+    clamp(data.to_battery) +
+    metered(data.from_grid, gridToBattery) +
+    metered(data.solar, solarToBattery);
+  const fromBattery =
+    clamp(data.from_battery) +
+    batteryToHome +
+    metered(data.to_grid, batteryToGrid);
+  const usedTotal =
+    options.used_total ?? fromGrid + solar + fromBattery - toGrid - toBattery;
+
+  // Only what the measured flows leave over is estimated
+  const inferred = inferConsumption(
+    {
+      from_grid: Math.max(fromGrid - gridToBattery, 0),
+      to_grid: Math.max(toGrid - batteryToGrid, 0),
+      solar: Math.max(solar - solarToBattery, 0),
+      to_battery: data.to_battery,
+      from_battery: data.from_battery,
+    },
+    Math.max(usedTotal - batteryToHome, 0)
+  );
+  return {
+    ...inferred,
+    grid_to_battery: inferred.grid_to_battery + gridToBattery,
+    solar_to_battery: inferred.solar_to_battery + solarToBattery,
+    battery_to_grid: inferred.battery_to_grid + batteryToGrid,
+    used_battery: inferred.used_battery + batteryToHome,
+    used_total: usedTotal,
   };
 };
 
@@ -2039,7 +2544,7 @@ export const FLOW_RATE_TO_LMIN: Record<string, number> = {
  * @returns Flow rate in L/min, or undefined if unavailable/invalid.
  */
 export const getFlowRateFromState = (
-  stateObj?: HassEntity
+  stateObj?: HassEntityState
 ): number | undefined => {
   if (!stateObj) {
     return undefined;
@@ -2062,19 +2567,19 @@ export const getFlowRateFromState = (
  * Used by gas and water total badges.
  */
 export const computeTotalFlowRate = (
-  sourceType: "gas" | "water",
+  resource: MeteredResourceType,
   prefs: EnergyPreferences,
-  states: HomeAssistant["states"]
+  states: EntityStatesLookup
 ): { value: number; unit: string } => {
   let targetUnit: string | undefined;
   let totalFlow = 0;
 
-  prefs.energy_sources.forEach((source) => {
-    if (source.type !== sourceType || !source.stat_rate) {
+  getResourceSources(prefs, resource).forEach((source) => {
+    if (!source.stat_rate) {
       return;
     }
 
-    const stateObj = states[source.stat_rate];
+    const stateObj = getEntityState(states, source.stat_rate);
     if (!stateObj) {
       return;
     }
@@ -2141,12 +2646,39 @@ export const formatFlowRateShort = (
   });
 };
 
+export const getFlowRateUnit = (
+  resource: EnergyResourceType,
+  prefs: EnergyPreferences,
+  states: EntityStatesLookup
+): string | undefined => {
+  for (const id of getResourceRateStatIds(prefs, resource)) {
+    const unit = getEntityState(states, id)?.attributes.unit_of_measurement;
+    if (unit) {
+      return unit;
+    }
+  }
+  return undefined;
+};
+
+export const getFlowRateInUnit = (
+  stateObj: HassEntityState | undefined,
+  unit: string
+): number | undefined => {
+  const value = getFlowRateFromState(stateObj);
+  const factor = FLOW_RATE_TO_LMIN[unit];
+  return value === undefined || factor === undefined ? value : value / factor;
+};
+
+const BTU_PER_HOUR_TO_WATTS = 0.29307107;
+
 /**
  * Get current power value from entity state, normalized to watts (W)
  * @param stateObj - The entity state object to get power value from
  * @returns Power value in W (watts), or undefined if entity not found or invalid
  */
-export const getPowerFromState = (stateObj: HassEntity): number | undefined => {
+export const getPowerFromState = (
+  stateObj: HassEntityState | undefined
+): number | undefined => {
   if (!stateObj) {
     return undefined;
   }
@@ -2155,11 +2687,31 @@ export const getPowerFromState = (stateObj: HassEntity): number | undefined => {
     return undefined;
   }
 
-  return normalizeValueBySIPrefix(
-    value,
-    stateObj.attributes.unit_of_measurement
-  );
+  const unit = stateObj.attributes.unit_of_measurement;
+  if (unit === "BTU/h") {
+    return value * BTU_PER_HOUR_TO_WATTS;
+  }
+
+  return normalizeValueBySIPrefix(value, unit);
 };
+
+export const computeTotalPower = (
+  resource: MeteredResourceType,
+  prefs: EnergyPreferences,
+  states: EntityStatesLookup
+): number =>
+  getResourceSources(prefs, resource).reduce((total, source) => {
+    if (!source.stat_rate) {
+      return total;
+    }
+    return (
+      total +
+      Math.max(
+        0,
+        getPowerFromState(getEntityState(states, source.stat_rate)) ?? 0
+      )
+    );
+  }, 0);
 
 /**
  * Format power value in watts (W) to a short string with the appropriate unit
@@ -2215,12 +2767,10 @@ export const downloadEnergyData = (
     return;
   }
 
-  const gasUnit = state.gasUnit;
-  const electricUnit = "kWh";
+  const prefs = energyData.prefs;
+  const electricUnit = state.units.electricity;
 
-  const energy_sources = energyData.prefs.energy_sources;
-  const device_consumption = energyData.prefs.device_consumption;
-  const device_consumption_water = energyData.prefs.device_consumption_water;
+  const sources = prefs.sources;
   const stats = state.stats;
 
   interface CsvRow {
@@ -2267,29 +2817,26 @@ export const downloadEnergyData = (
   const grid_productions: string[] = [];
   const grid_consumptions_cost: string[] = [];
   const grid_productions_cost: string[] = [];
-  energy_sources
-    .filter((s) => s.type === "grid")
-    .forEach((source) => {
-      const gridSource = source as GridSourceTypeEnergyPreference;
-      if (gridSource.stat_energy_from) {
-        grid_consumptions.push(gridSource.stat_energy_from);
-        const importCostId =
-          gridSource.stat_cost ||
-          state.info.cost_sensors[gridSource.stat_energy_from];
-        if (importCostId) {
-          grid_consumptions_cost.push(importCostId);
-        }
+  sources.filter(isGridSource).forEach((gridSource) => {
+    if (gridSource.stat_energy_from) {
+      grid_consumptions.push(gridSource.stat_energy_from);
+      const importCostId =
+        gridSource.stat_cost ||
+        state.info.cost_sensors[gridSource.stat_energy_from];
+      if (importCostId) {
+        grid_consumptions_cost.push(importCostId);
       }
-      if (gridSource.stat_energy_to) {
-        grid_productions.push(gridSource.stat_energy_to);
-        const exportCostId =
-          gridSource.stat_compensation ||
-          state.info.cost_sensors[gridSource.stat_energy_to];
-        if (exportCostId) {
-          grid_productions_cost.push(exportCostId);
-        }
+    }
+    if (gridSource.stat_energy_to) {
+      grid_productions.push(gridSource.stat_energy_to);
+      const exportCostId =
+        gridSource.stat_compensation ||
+        state.info.cost_sensors[gridSource.stat_energy_to];
+      if (exportCostId) {
+        grid_productions_cost.push(exportCostId);
       }
-    });
+    }
+  });
 
   printCategory(
     "grid_consumption",
@@ -2306,100 +2853,109 @@ export const downloadEnergyData = (
     grid_productions_cost
   );
 
+  const batteries = sources.filter(isBatterySource);
   const battery_ins: string[] = [];
   const battery_outs: string[] = [];
-  energy_sources
-    .filter((s) => s.type === "battery")
-    .forEach((source) => {
-      source = source as BatterySourceTypeEnergyPreference;
-      battery_ins.push(source.stat_energy_to);
-      battery_outs.push(source.stat_energy_from);
+  const battery_flows: Record<keyof BatteryFlowStatIds, string[]> = {
+    grid_to_battery: [],
+    solar_to_battery: [],
+    battery_to_home: [],
+    battery_to_grid: [],
+  };
+  batteries.forEach((source) => {
+    const flows = getBatteryFlowStatIds(source);
+    if (!flows) {
+      const { charge, discharge } = getBatteryEnergyStatIds(source);
+      battery_ins.push(...charge);
+      battery_outs.push(...discharge);
+      return;
+    }
+    BATTERY_FLOW_KEYS.forEach((key) => {
+      if (flows[key]) {
+        battery_flows[key].push(flows[key]);
+      }
     });
+  });
 
   printCategory("battery_in", battery_ins, electricUnit);
   printCategory("battery_out", battery_outs, electricUnit);
+  printCategory(
+    "battery_in_from_grid",
+    battery_flows.grid_to_battery,
+    electricUnit
+  );
+  printCategory(
+    "battery_in_from_solar",
+    battery_flows.solar_to_battery,
+    electricUnit
+  );
+  printCategory(
+    "battery_out_to_home",
+    battery_flows.battery_to_home,
+    electricUnit
+  );
+  printCategory(
+    "battery_out_to_grid",
+    battery_flows.battery_to_grid,
+    electricUnit
+  );
 
   const solar_productions: string[] = [];
-  energy_sources
-    .filter((s) => s.type === "solar")
-    .forEach((source) => {
-      source = source as SolarSourceTypeEnergyPreference;
-      solar_productions.push(source.stat_energy_from);
-    });
+  sources.filter(isSolarSource).forEach((source) => {
+    solar_productions.push(source.stat_energy_from);
+  });
 
   printCategory("solar_production", solar_productions, electricUnit);
 
   const home_consumptions: string[] = [];
-  energy_sources
-    .filter((s) => s.type === "home")
-    .forEach((source) => {
-      source = source as HomeSourceTypeEnergyPreference;
-      home_consumptions.push(source.stat_energy_to);
-    });
+  sources.filter(isHomeSource).forEach((source) => {
+    home_consumptions.push(source.stat_energy_to);
+  });
 
   printCategory("home_consumption", home_consumptions, electricUnit);
 
-  const gas_consumptions: string[] = [];
-  const gas_consumptions_cost: string[] = [];
-  energy_sources
-    .filter((s) => s.type === "gas")
-    .forEach((source) => {
-      source = source as GasSourceTypeEnergyPreference;
+  for (const resource of METERED_RESOURCES) {
+    const consumptions: string[] = [];
+    const consumptionsCost: string[] = [];
+    getResourceSources(prefs, resource.key).forEach((source) => {
       const statId = source.stat_energy_from;
-      gas_consumptions.push(statId);
+      consumptions.push(statId);
       const costId = source.stat_cost || state.info.cost_sensors[statId];
       if (costId) {
-        gas_consumptions_cost.push(costId);
+        consumptionsCost.push(costId);
       }
     });
-
-  printCategory(
-    "gas_consumption",
-    gas_consumptions,
-    gasUnit,
-    "gas_consumption_cost",
-    gas_consumptions_cost
-  );
-
-  const water_consumptions: string[] = [];
-  const water_consumptions_cost: string[] = [];
-  energy_sources
-    .filter((s) => s.type === "water")
-    .forEach((source) => {
-      source = source as WaterSourceTypeEnergyPreference;
-      const statId = source.stat_energy_from;
-      water_consumptions.push(statId);
-      const costId = source.stat_cost || state.info.cost_sensors[statId];
-      if (costId) {
-        water_consumptions_cost.push(costId);
-      }
-    });
-
-  printCategory(
-    "water_consumption",
-    water_consumptions,
-    state.waterUnit,
-    "water_consumption_cost",
-    water_consumptions_cost
-  );
-
-  const devices: string[] = [];
-  device_consumption.forEach((source) => {
-    source = source as DeviceConsumptionEnergyPreference;
-    devices.push(source.stat_consumption);
-  });
-
-  printCategory("device_consumption", devices, electricUnit);
-
-  if (device_consumption_water) {
-    const waterDevices: string[] = [];
-    device_consumption_water.forEach((source) => {
-      source = source as DeviceConsumptionEnergyPreference;
-      waterDevices.push(source.stat_consumption);
-    });
-
-    printCategory("device_consumption_water", waterDevices, state.waterUnit);
+    printCategory(
+      `${resource.key}_consumption`,
+      consumptions,
+      state.units[resource.key],
+      `${resource.key}_consumption_cost`,
+      consumptionsCost
+    );
   }
+
+  for (const resource of ENERGY_RESOURCES) {
+    printCategory(
+      resource.key === "electricity"
+        ? "device_consumption"
+        : `device_consumption_${resource.key}`,
+      getResourceDevices(prefs, resource.key).map(
+        (device) => device.stat_consumption
+      ),
+      state.units[resource.key]
+    );
+  }
+
+  energyData.prefs.fixed_costs.forEach((fixedCost) => {
+    const costId = state.info.fixed_cost_sensors[fixedCost.id];
+    if (costId) {
+      processStat(
+        costId,
+        `${fixedCost.resource === "electricity" ? "grid" : fixedCost.resource}_fixed_cost`,
+        currency
+      );
+    }
+  });
 
   const { summedData } = getSummedData(state);
   const { consumption } = computeConsumptionData(summedData, undefined);
@@ -2424,7 +2980,7 @@ export const downloadEnergyData = (
 
   const hasSolar = !!solar_productions.length;
   const hasHome = !!home_consumptions.length;
-  const hasBattery = !!battery_ins.length;
+  const hasBattery = batteries.length > 0;
   const hasGridReturn = !!grid_productions.length;
   const hasGridSource = !!grid_consumptions.length;
 

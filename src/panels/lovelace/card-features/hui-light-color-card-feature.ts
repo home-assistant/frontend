@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -9,7 +9,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -24,11 +23,7 @@ import {
   type LightEntity,
 } from "../../../data/light";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import {
@@ -44,7 +39,9 @@ const HUE_GRADIENT = Array.from(
   (_, i) => `hsl(${i * 60} 100% 50%)`
 ).join(", ");
 
-const supportsLightColorCardFeatureFromState = (stateObj: HassEntity) => {
+export const supportsLightColorCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "light" && lightSupportsColor(stateObj);
 };
@@ -69,7 +66,7 @@ class HuiLightColorCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: LightEntity;
+  private _stateObj?: LightEntity | null;
 
   @state()
   @consumeLocalize()
@@ -80,9 +77,10 @@ class HuiLightColorCardFeature
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
@@ -325,6 +323,12 @@ class HuiLightColorCardFeature
           --control-slider-background-opacity: var(--gradient-opacity, 1);
           --control-slider-inset-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
         }
+        ha-control-slider:dir(rtl) {
+          --control-slider-background: linear-gradient(
+            to left,
+            var(--gradient)
+          );
+        }
         ha-control-button {
           width: 100%;
           height: 100%;
@@ -354,6 +358,9 @@ class HuiLightColorCardFeature
         }
         .saturation .preview {
           box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        .saturation .preview:dir(rtl) {
+          background: linear-gradient(to left, var(--gradient));
         }
         .inactive .axis {
           filter: saturate(0.5);

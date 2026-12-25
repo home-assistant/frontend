@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,7 +7,6 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../common/decorators/consume";
 import { UNIT_F } from "../../../common/const";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
@@ -19,7 +18,10 @@ import "../../../components/ha-control-button-group";
 import "../../../components/ha-control-number-buttons";
 import "../../../components/ha-control-slider";
 import type { ClimateEntity } from "../../../data/climate";
-import { ClimateEntityFeature } from "../../../data/climate";
+import {
+  ClimateEntityFeature,
+  pushTargetTemperature,
+} from "../../../data/climate";
 import {
   apiContext,
   configContext,
@@ -33,9 +35,7 @@ import { WaterHeaterEntityFeature } from "../../../data/water_heater";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
-  HomeAssistantInternationalization,
 } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
@@ -47,7 +47,7 @@ import type {
 type Target = "value" | "low" | "high";
 
 const supportsTargetTemperatureCardFeatureFromState = (
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
@@ -82,7 +82,7 @@ class HuiTargetTemperatureCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: WaterHeaterEntity | ClimateEntity;
+  private _stateObj?: WaterHeaterEntity | ClimateEntity | null;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
@@ -93,16 +93,18 @@ class HuiTargetTemperatureCardFeature
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 
@@ -137,7 +139,8 @@ class HuiTargetTemperatureCardFeature
     if (!changedProp.has("_stateObj")) {
       return;
     }
-    const oldStateObj = changedProp.get("_stateObj") as HassEntity | undefined;
+    const oldStateObj = changedProp.get("_stateObj") as
+      HassEntityState | null | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._debouncedCallService.cancel();
       this._pendingSync.reset();
@@ -187,17 +190,9 @@ class HuiTargetTemperatureCardFeature
     const target =
       (ev.currentTarget as HTMLElement & { target?: Target }).target ?? "value";
 
-    // Sliders span the full range, so keep low and high from crossing
-    let newValue = value;
-
-    if (target === "low") {
-      newValue = Math.min(value, this._targetTemperature.high ?? value);
-    } else if (target === "high") {
-      newValue = Math.max(value, this._targetTemperature.low ?? value);
-    }
     this._targetTemperature = {
       ...this._targetTemperature,
-      [target]: newValue,
+      ...pushTargetTemperature(this._targetTemperature, target, value),
     };
     this._pendingSync.schedule();
     this._debouncedCallService(target);
@@ -380,10 +375,7 @@ class HuiTargetTemperatureCardFeature
             .value=${this._targetTemperature.low}
             .unit=${this._hassConfig?.unit_system.temperature}
             .min=${this._min}
-            .max=${Math.min(
-              this._max,
-              this._targetTemperature.high ?? this._max
-            )}
+            .max=${this._max}
             .step=${this._step}
             @value-changed=${this._valueChanged}
             .label=${this._formatters.formatEntityAttributeName(
@@ -402,10 +394,7 @@ class HuiTargetTemperatureCardFeature
             .target=${"high"}
             .value=${this._targetTemperature.high}
             .unit=${this._hassConfig?.unit_system.temperature}
-            .min=${Math.max(
-              this._min,
-              this._targetTemperature.low ?? this._min
-            )}
+            .min=${this._min}
             .max=${this._max}
             .step=${this._step}
             @value-changed=${this._valueChanged}

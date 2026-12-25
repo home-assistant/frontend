@@ -15,7 +15,11 @@ import { repeat } from "lit/directives/repeat";
 import memoizeOne from "memoize-one";
 import { tinykeys } from "tinykeys";
 import { findSectionTitle } from "./list/find-section-title";
-import { searchResultsStatus } from "./list/search-results-status";
+import { initialOptionIndex } from "./list/initial-option-index";
+import {
+  activeOptionStatus,
+  searchResultsStatus,
+} from "./list/search-results-status";
 import { consume } from "../common/decorators/consume";
 import {
   fireEvent,
@@ -146,6 +150,15 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
   @property() public label?: string;
 
+  /** Accessible name for the search field and option list. */
+  @property({ attribute: "accessible-label" })
+  public accessibleLabel: string | null = null;
+
+  @property({ attribute: false })
+  public getOptionAnnouncementDetail?: (
+    item: PickerComboBoxItem
+  ) => string | undefined;
+
   @property() public value?: string;
 
   @property({ attribute: false })
@@ -201,6 +214,9 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
   @property({ type: Boolean, attribute: "no-sort" }) public noSort = false;
 
+  @property({ attribute: "pin-block" })
+  public pinBlock?: "start" | "center" | "end" | "nearest";
+
   @query(".list") private _list?: HaListBase;
 
   @query("ha-input-search") private _searchFieldElement?: HaInputSearch;
@@ -219,6 +235,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     if (this._searchFieldElement) {
       this._searchFieldElement.value = value;
     }
+    this._applySearch(value);
   }
 
   protected get scrollableElement(): HTMLElement | null {
@@ -359,6 +376,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     return html`<ha-input-search
         appearance="outlined"
         .placeholder=${searchLabel}
+        .accessibleLabel=${this._listLabel}
         @blur=${this._resetSelectedItem}
         @input=${this._filterChanged}
       >
@@ -394,6 +412,15 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
       </div>`;
   }
 
+  private get _listLabel() {
+    return (
+      this.accessibleLabel ||
+      this.label ||
+      this.i18n?.localize?.("ui.common.search") ||
+      "Search"
+    );
+  }
+
   // DOM focus stays in the search field, so screen readers hear nothing when
   // the list changes. Announce how many items match instead, once typing
   // pauses, so the count doesn't compete with each typed character.
@@ -413,6 +440,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
   private _renderPlainList() {
     return html`
       <ha-list-selectable
+        aria-label=${this._listLabel}
         class=${classMap({
           list: true,
           "plain-list": true,
@@ -421,6 +449,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
         virtual-focus
         controlled
         tabindex="0"
+        @mousedown=${this._preventBlur}
         @focus=${this._focusList}
         @blur=${this._resetSelectedItem}
       >
@@ -437,6 +466,7 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     }
     return html`
       <ha-list-selectable-virtualized
+        aria-label=${this._listLabel}
         class=${classMap({
           list: true,
           scrolled: this._contentScrolled,
@@ -451,6 +481,8 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
           this.value
         )}
         .pinIndex=${this.value ? this._getInitialSelectedIndex() : undefined}
+        .pinBlock=${this.pinBlock ?? "center"}
+        @mousedown=${this._preventBlur}
         @focus=${this._focusList}
         @blur=${this._resetSelectedItem}
         @ha-list-visibility-changed=${this._visibilityChanged}
@@ -475,6 +507,12 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
                 .section-id=${section.id}
                 .selected=${this._selectedSection === section.id}
                 .label=${section.label}
+                aria-label=${
+                  this.i18n?.localize?.(
+                    "ui.components.combo-box.filter_by_section",
+                    { section: section.label }
+                  ) || section.label
+                }
               >
               </ha-filter-chip>`
         )}
@@ -676,6 +714,11 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     fireEvent(this, "index-selected", { index, item, newTab });
   }
 
+  // Fuse indexes every row as text when the first one is a section title
+  private _searchableItems = memoizeOne((items: PickerComboBoxItem[]) =>
+    items.filter((item) => typeof item !== "string")
+  );
+
   private _fuseIndex = memoizeOne(
     (states: PickerComboBoxItem[], searchKeys?: FuseWeightedKey[]) =>
       Fuse.createIndex(searchKeys || DEFAULT_SEARCH_KEYS, states)
@@ -683,7 +726,11 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
   private _filterChanged = (ev: InputEvent) => {
     const textfield = ev.target as HaInputSearch;
-    const searchString = (textfield.value ?? "").trim();
+    this._applySearch(textfield.value ?? "");
+  };
+
+  private _applySearch(value: string) {
+    const searchString = value.trim();
     this._search = searchString;
 
     if (this.sections?.length) {
@@ -695,10 +742,11 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
         return;
       }
 
-      const index = this._fuseIndex(this._allItems, this.searchKeys);
+      const searchableItems = this._searchableItems(this._allItems);
+      const index = this._fuseIndex(searchableItems, this.searchKeys);
 
       let filteredItems = multiTermSortedSearch<PickerComboBoxItem>(
-        this._allItems,
+        searchableItems,
         searchString,
         (item) => item.id,
         index
@@ -728,8 +776,10 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
     this._resetSelectedItem();
     this._resetListScroll();
-  };
+  }
 
+  // Keep focus in the search field, so a focus change doesn't scroll the
+  // list to the active row and make the click miss.
   private _preventBlur(ev: Event) {
     ev.preventDefault();
   }
@@ -781,9 +831,32 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
   }
 
   private _focusList() {
-    if (this._list?.getActiveItemIndex() === -1) {
-      this._initializeSelectedIndex();
+    if (
+      this._list?.getActiveItemIndex() === -1 &&
+      this._initializeSelectedIndex()
+    ) {
+      this._announceActiveItem();
     }
+  }
+
+  // The native input is inside wa-input's shadow root. Virtualized options
+  // are in the list's shadow root, outside the input's ARIA reference scope.
+  // Announce the active row here for both list modes.
+  private _announceActiveItem() {
+    const status = activeOptionStatus(
+      this._items,
+      this._list?.getActiveItemIndex() ?? -1,
+      (item) => this._isOption(item) && !item.disabled,
+      this.value,
+      this.i18n?.localize,
+      this.getOptionAnnouncementDetail
+    );
+    // Keep the pending or current result count when there is no option to announce.
+    if (status === undefined) {
+      return;
+    }
+    this._updateStatus.cancel();
+    this._status = status;
   }
 
   /**
@@ -791,20 +864,27 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
    * or fall back to the first item when searching.
    * Returns whether a row was made active.
    */
-  private _initializeSelectedIndex(): boolean {
+  private _initializeSelectedIndex(direction?: "next" | "previous"): boolean {
     if (!this._list || !this._items.length) {
       return false;
     }
-    const index = this._getInitialSelectedIndex();
-    // Only initialize to first item if searching, otherwise require a selected value
-    if (index === 0 && !this._search) {
-      return false;
-    }
+    const index = initialOptionIndex(
+      this._items,
+      (item) => this._isOption(item) && !item.disabled,
+      !direction && this._search ? undefined : this.value,
+      direction ?? "next"
+    );
     const item = this._items[index];
-    if (!this._search && (!this._isOption(item) || item.disabled)) {
+    // Without a navigation key, only highlight a selected value or search match.
+    if (
+      index === -1 ||
+      (!direction &&
+        !this._search &&
+        (!this._isOption(item) || item.id !== this.value))
+    ) {
       return false;
     }
-    // Skips section titles and placeholder rows, and scrolls the row into view.
+    // Scroll the selected, first or last enabled option into view.
     this._list.setActiveItemIndex(index, true);
     return this._list.getActiveItemIndex() !== -1;
   }
@@ -821,40 +901,54 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
     // If no item is selected yet, start from the currently selected value
     if (
       this._list.getActiveItemIndex() === -1 &&
-      this._initializeSelectedIndex()
+      this._initializeSelectedIndex("next")
     ) {
+      this._announceActiveItem();
       return;
     }
 
     this._list.moveActiveItem("next");
+    this._announceActiveItem();
   };
 
   private _selectPreviousItem = (ev: KeyboardEvent) => {
     ev.stopPropagation();
     ev.preventDefault();
+    if (
+      this._list?.getActiveItemIndex() === -1 &&
+      this._initializeSelectedIndex("previous")
+    ) {
+      this._announceActiveItem();
+      return;
+    }
     this._list?.moveActiveItem("previous");
+    this._announceActiveItem();
   };
 
   private _selectFirstItem = (ev: KeyboardEvent) => {
     ev.stopPropagation();
     this._list?.moveActiveItem("first");
+    this._announceActiveItem();
   };
 
   private _selectLastItem = (ev: KeyboardEvent) => {
     ev.stopPropagation();
     this._list?.moveActiveItem("last");
+    this._announceActiveItem();
   };
 
   private _selectNextPage = (ev: KeyboardEvent) => {
     ev.stopPropagation();
     ev.preventDefault();
     this._list?.moveActiveItem("next-page");
+    this._announceActiveItem();
   };
 
   private _selectPreviousPage = (ev: KeyboardEvent) => {
     ev.stopPropagation();
     ev.preventDefault();
     this._list?.moveActiveItem("previous-page");
+    this._announceActiveItem();
   };
 
   private _pickSelectedItem = (ev: KeyboardEvent) => {
@@ -898,6 +992,8 @@ export class HaPickerComboBox extends ScrollableFadeMixin(LitElement) {
 
   private _resetSelectedItem() {
     this._list?.clearActiveItem();
+    // So the same row is read out again when navigation starts over.
+    this._status = undefined;
   }
 
   private _keyFunction = (item: PickerComboBoxItem | string) =>

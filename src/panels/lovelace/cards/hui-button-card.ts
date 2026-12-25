@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
@@ -13,7 +13,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeDomain } from "../../../common/entity/compute_domain";
@@ -47,10 +46,8 @@ import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
-  HomeAssistantUI,
 } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
@@ -76,7 +73,7 @@ const EMPTY_STATE_OBJ = {
   },
   last_changed: "",
   last_updated: "",
-} satisfies HassEntity;
+} satisfies HassEntityState;
 
 export const getEntityDefaultButtonAction = (entityId?: string) =>
   entityId && DOMAINS_TOGGLE.has(computeDomain(entityId))
@@ -119,9 +116,10 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -129,12 +127,13 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState | null;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -143,9 +142,10 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
   _entity?: EntityRegistryDisplayEntry;
 
   @state()
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, HomeAssistantConnection["hassUrl"]>({
-    transformer: ({ hassUrl }) => hassUrl,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
   })
   private _hassUrl?: HomeAssistantConnection["hassUrl"];
 
@@ -245,7 +245,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
         this._resolvingImage = image;
         this._resolvedImage = undefined;
         const requestId = ++this._imageRequestId;
-        resolveMediaSource(this._api, image).then(
+        resolveMediaSource(this._api.callWS, image).then(
           (result) => {
             if (this._imageRequestId === requestId) {
               this._resolvedImage = result.url;
@@ -269,7 +269,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
     if (!this._config) {
       return nothing;
     }
-    const stateObj = this._stateObj;
+    const stateObj = this._stateObj ?? undefined;
 
     if (this._config.entity && !stateObj) {
       return html`
@@ -475,7 +475,7 @@ export class HuiButtonCard extends LitElement implements LovelaceCard {
   }
 
   private _computeColor(
-    stateObj: HassEntity | undefined,
+    stateObj: HassEntityState | undefined,
     config: ButtonCardConfig
   ): string | undefined {
     if (config.color) {

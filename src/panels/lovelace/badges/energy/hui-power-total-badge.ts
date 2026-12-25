@@ -1,19 +1,21 @@
 import { mdiHomeLightningBolt } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
+import { consumeEntityStates } from "../../../../common/decorators/consume-context-entry";
 import { formatNumberWithUnit } from "../../../../common/number/format_number";
 import "../../../../components/ha-badge";
 import "../../../../components/ha-svg-icon";
-import {
-  internationalizationContext,
-  statesContext,
-} from "../../../../data/context";
+import { internationalizationContext } from "../../../../data/context";
 import type { EnergyData, EnergyPreferences } from "../../../../data/energy";
-import { getPowerFromState } from "../../../../data/energy";
+import {
+  getPowerFromState,
+  isBatterySource,
+  isGridSource,
+  isHomeSource,
+  isSolarSource,
+} from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
 import type { HomeAssistantInternationalization } from "../../../../types";
 import type { LovelaceBadge } from "../../types";
@@ -22,27 +24,17 @@ import type { PowerTotalBadgeConfig } from "../types";
 @customElement("hui-power-total-badge")
 export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (this: HuiPowerTotalBadge, states) {
-      const tracked: HassEntities = {};
-      this._data?.prefs.energy_sources.forEach((source) => {
-        if (
-          (source.type === "solar" ||
-            source.type === "home" ||
-            source.type === "grid" ||
-            source.type === "battery") &&
-          source.stat_rate &&
-          states?.[source.stat_rate]
-        ) {
-          tracked[source.stat_rate] = states[source.stat_rate];
-        }
-      });
-      return preserveUnchangedEntityStatesRecord(this._states, tracked);
-    },
-    watch: ["_data"],
-  })
-  private _states: HassEntities = {};
+  @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
+  private _states?: Record<string, HassEntityState> | null;
+
+  // Read by @consumeEntityStates
+  protected get _trackedEntityIds(): string[] | undefined {
+    return this._data?.prefs.sources.flatMap((source) =>
+      source.resource === "electricity" && source.stat_rate
+        ? [source.stat_rate]
+        : []
+    );
+  }
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -67,15 +59,15 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
   }
 
   private _getCurrentPower(entityId: string): number {
-    return getPowerFromState(this._states[entityId]) ?? 0;
+    return getPowerFromState(this._states?.[entityId]) ?? 0;
   }
 
   private _computeTotalPower(prefs: EnergyPreferences): number {
-    const homeSource = prefs.energy_sources.find(
-      (source) => source.type === "home" && source.stat_rate
+    const homeSource = prefs.sources.find(
+      (source) => isHomeSource(source) && source.stat_rate
     );
     if (homeSource?.type === "home" && homeSource.stat_rate) {
-      const home = getPowerFromState(this._states[homeSource.stat_rate]);
+      const home = getPowerFromState(this._states?.[homeSource.stat_rate]);
       if (home !== undefined) {
         return Math.max(0, home);
       }
@@ -86,15 +78,15 @@ export class HuiPowerTotalBadge extends LitElement implements LovelaceBadge {
     let fromBattery = 0;
     let toBattery = 0;
 
-    prefs.energy_sources.forEach((source) => {
-      if (source.type === "solar" && source.stat_rate) {
+    prefs.sources.forEach((source) => {
+      if (isSolarSource(source) && source.stat_rate) {
         const value = this._getCurrentPower(source.stat_rate);
         if (value > 0) solar += value;
-      } else if (source.type === "grid" && source.stat_rate) {
+      } else if (isGridSource(source) && source.stat_rate) {
         const value = this._getCurrentPower(source.stat_rate);
         if (value > 0) fromGrid += value;
         else if (value < 0) toGrid += Math.abs(value);
-      } else if (source.type === "battery" && source.stat_rate) {
+      } else if (isBatterySource(source) && source.stat_rate) {
         const value = this._getCurrentPower(source.stat_rate);
         if (value > 0) fromBattery += value;
         else if (value < 0) toBattery += Math.abs(value);

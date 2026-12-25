@@ -1,7 +1,7 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
-import type { HassConfig } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import {
   customElement,
   eventOptions,
@@ -9,11 +9,14 @@ import {
   queryAll,
   state,
 } from "lit/decorators";
+import { styleMap } from "lit/directives/style-map";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import {
+  consumeEntityStates,
+  consumeLocalize,
+} from "../../common/decorators/consume-context-entry";
 import { restoreScroll } from "../../common/decorators/restore-scroll";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type {
   HASSDomEvent,
@@ -26,12 +29,17 @@ import type {
   LineChartUnit,
   TimelineEntity,
 } from "../../data/history";
+import { expectedHistoryCharts } from "../../data/history";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type { HomeAssistantConfig } from "../../types";
+import { SkeletonLoadingController } from "../skeleton/skeleton-loading-controller";
+import { chartPlaceholderStyles } from "./chart-placeholder";
 import "./state-history-chart-line";
 import type { StateHistoryChartLine } from "./state-history-chart-line";
 import "./state-history-chart-timeline";
-import type { StateHistoryChartTimeline } from "./state-history-chart-timeline";
+import {
+  timelineHeight,
+  type StateHistoryChartTimeline,
+} from "./state-history-chart-timeline";
 
 const CANVAS_TIMELINE_ROWS_CHUNK = 10; // Split up the canvases to avoid hitting the render limit
 
@@ -93,6 +101,21 @@ export class StateHistoryCharts extends LitElement {
   @property({ attribute: "is-loading-data", type: Boolean })
   public isLoadingData = false;
 
+  /** The entities being loaded, so their charts' space can be held */
+  @property({ attribute: false }) public loadingEntityIds?: string[];
+
+  /** Whether those entities' charts are split by device class */
+  @property({ attribute: "split-device-classes", type: Boolean })
+  public splitDeviceClasses = false;
+
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () =>
+      isComponentLoaded(this._hassConfig, "history") &&
+      this.isLoadingData &&
+      !this.historyData
+  );
+
   @property({ attribute: "logarithmic-scale", type: Boolean })
   public logarithmicScale = false;
 
@@ -123,11 +146,25 @@ export class StateHistoryCharts extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
+
+  /* The states only shape the placeholders shown while loading, so they are
+     only followed then, rather than on every state change once charts are drawn */
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_placeholderEntityIds"] })
+  private _placeholderStates?: Record<string, HassEntityState> | null;
+
+  // Read by @consumeEntityStates
+  protected get _placeholderEntityIds(): string[] | undefined {
+    return this.isLoadingData && !this.historyData
+      ? this.loadingEntityIds
+      : undefined;
+  }
 
   @queryAll("state-history-chart-line, state-history-chart-timeline")
   private _chartComponents!: NodeListOf<
@@ -147,9 +184,7 @@ export class StateHistoryCharts extends LitElement {
     }
 
     if (this.isLoadingData && !this.historyData) {
-      return html`<div class="info">
-        ${this._localize("ui.components.history_charts.loading_history")}
-      </div>`;
+      return this._renderLoading();
     }
 
     if (this._isHistoryEmpty()) {
@@ -187,6 +222,80 @@ export class StateHistoryCharts extends LitElement {
             )}`
       }
     `;
+  }
+
+  /* Takes the space the charts will, so nothing moves when they arrive */
+  private _renderLoading() {
+    const label = this._localize(
+      "ui.components.history_charts.loading_history"
+    );
+
+    const expected =
+      this.loadingEntityIds &&
+      this._placeholderStates &&
+      !this.height &&
+      !this.virtualize
+        ? expectedHistoryCharts(
+            this.loadingEntityIds,
+            this._placeholderStates,
+            this._hassConfig.unit_system.temperature,
+            this.splitDeviceClasses
+          )
+        : undefined;
+
+    if (!expected || (!expected.lines && !expected.timelineRows)) {
+      // A chart given a height holds its space already, and its skeleton
+      // fills it
+      return html`<div
+        class="info"
+        data-skeleton="block"
+        style=${styleMap({
+          height: this.virtualize ? undefined : this.height,
+        })}
+      >
+        ${label}
+      </div>`;
+    }
+
+    // Only the first chart says what's happening, for where no skeleton is
+    // drawn
+    const timeline = expected.timelineRows
+      ? html`<div class="entry-container timeline">
+          <div
+            class="info"
+            data-skeleton="block"
+            style=${styleMap({
+              height: `${timelineHeight(
+                expected.timelineRows,
+                this.insideLabels && this.showNames
+              )}px`,
+            })}
+          >
+            ${label}
+          </div>
+        </div>`
+      : nothing;
+
+    const lines = Array.from(
+      { length: expected.lines },
+      (_, index) =>
+        html`<div class="entry-container line placeholder-container">
+          <div class="info placeholder" data-skeleton="block">
+            ${index === 0 && !expected.timelineRows ? label : nothing}
+          </div>
+          ${
+            // The loaded chart only has a legend when it shows names
+            this.showNames
+              ? html`<div
+                  class="legend-placeholder"
+                  data-skeleton="text"
+                ></div>`
+              : nothing
+          }
+        </div>`
+    );
+
+    return html`${timeline}${lines}`;
   }
 
   private _renderHistoryItem: RenderItemFunction<
@@ -472,6 +581,8 @@ export class StateHistoryCharts extends LitElement {
     state-history-chart-line {
       width: 100%;
     }
+
+    ${chartPlaceholderStyles}
   `;
 }
 

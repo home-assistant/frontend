@@ -3,7 +3,7 @@ import {
   ERR_CONNECTION_LOST,
   type UnsubscribeFunc,
 } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { mdiCircle, mdiWrap, mdiWrapDisabled } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
@@ -19,6 +19,11 @@ import type { HaLogViewer } from "../../../components/ha-log-viewer";
 import "../../../components/ha-svg-icon";
 import "../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../components/input/ha-input-search";
+import "../../../components/skeleton/ha-skeleton-log";
+import {
+  fadeInArrival,
+  skeletonOr,
+} from "../../../components/skeleton/skeleton-arrival";
 import {
   connectionContext,
   internationalizationContext,
@@ -51,6 +56,9 @@ class DialogLiveLog extends DialogMixin<LiveLogDialogParams>(LitElement) {
 
   @state() private _live = false;
 
+  // The backend answers the subscription once it has read the backlog
+  @state() private _loading = false;
+
   @state() private _search = "";
 
   @state() private _wrapLines = true;
@@ -60,6 +68,38 @@ class DialogLiveLog extends DialogMixin<LiveLogDialogParams>(LitElement) {
   private _unsub?: Promise<UnsubscribeFunc>;
 
   private _resubscribeOnReady = false;
+
+  // Whether the skeleton showed and no lines have come since, so the log
+  // fades in once its first lines take its place, even when the waiting
+  // message showed in between
+  private _awaitingLines = false;
+
+  private _linesArriving = false;
+
+  protected willUpdate(changedProps: PropertyValues<this>) {
+    super.willUpdate(changedProps);
+    const showSkeleton = !this._lineCount && this._loading;
+
+    if (showSkeleton) {
+      this._awaitingLines = true;
+    }
+
+    this._linesArriving =
+      this._awaitingLines && !showSkeleton && this._lineCount > 0;
+
+    if (this._lineCount > 0) {
+      this._awaitingLines = false;
+    }
+  }
+
+  protected updated(changedProps: PropertyValues<this>) {
+    super.updated(changedProps);
+
+    if (this._linesArriving && this._logViewer) {
+      this._linesArriving = false;
+      fadeInArrival(this._logViewer);
+    }
+  }
 
   connectedCallback() {
     super.connectedCallback();
@@ -84,9 +124,11 @@ class DialogLiveLog extends DialogMixin<LiveLogDialogParams>(LitElement) {
       (lines) => this._addLines(lines)
     );
     this._unsub = unsub;
+    this._loading = true;
     unsub.then(
       () => {
         if (this._unsub === unsub) {
+          this._loading = false;
           this._live = true;
         }
       },
@@ -95,6 +137,7 @@ class DialogLiveLog extends DialogMixin<LiveLogDialogParams>(LitElement) {
           return;
         }
         this._unsub = undefined;
+        this._loading = false;
         if (err?.code === ERR_UNKNOWN_COMMAND) {
           this._unsupported = true;
         } else if (
@@ -130,6 +173,7 @@ class DialogLiveLog extends DialogMixin<LiveLogDialogParams>(LitElement) {
     // _subscribe reports subscription errors, so only ignore them here
     this._unsub?.then((unsub) => unsub()).catch(() => undefined);
     this._unsub = undefined;
+    this._loading = false;
     this._live = false;
   }
 
@@ -209,12 +253,21 @@ class DialogLiveLog extends DialogMixin<LiveLogDialogParams>(LitElement) {
                     ${
                       this._lineCount
                         ? nothing
-                        : html`<div class="waiting">
-                            ${this._i18n.localize(
-                              "ui.panel.config.integrations.config_entry.live_log.waiting",
-                              { integration: this.params.name }
-                            )}
-                          </div>`
+                        : skeletonOr(
+                            this._loading,
+                            html`<ha-skeleton-log
+                              .label=${this._i18n.localize(
+                                "ui.panel.config.logs.loading_log"
+                              )}
+                            ></ha-skeleton-log>`,
+                            () =>
+                              html`<div class="waiting">
+                                ${this._i18n.localize(
+                                  "ui.panel.config.integrations.config_entry.live_log.waiting",
+                                  { integration: this.params!.name }
+                                )}
+                              </div>`
+                          )
                     }
                   </ha-log-viewer>
                   ${

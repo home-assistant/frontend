@@ -1,17 +1,23 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-alert";
 import "../../components/ha-card";
-import "../../components/ha-switch";
-import "../../components/item/ha-row-item";
+import "../../components/item/ha-list-item-switch";
+import { connectionContext } from "../../data/context";
 import type { CoreFrontendUserData } from "../../data/frontend";
 import { saveFrontendUserData } from "../../data/frontend";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantConnection } from "../../types";
 
 @customElement("ha-entity-id-picker-row")
 class EntityIdPickerRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @property({ attribute: false }) public coreUserData?: CoreFrontendUserData;
 
@@ -23,32 +29,28 @@ class EntityIdPickerRow extends LitElement {
           ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
           : nothing
       }
-      <ha-row-item>
+      <ha-list-item-switch
+        haptic
+        .checked=${
+          !!this.coreUserData && !!this.coreUserData.showEntityIdPicker
+        }
+        .disabled=${this.coreUserData === undefined}
+        @change=${this._toggled}
+      >
         <span slot="headline"
-          >${this.hass.localize(
-            "ui.panel.profile.entity_id_picker.title"
-          )}</span
+          >${this._localize("ui.panel.profile.entity_id_picker.title")}</span
         >
         <span slot="supporting-text"
-          >${this.hass.localize(
+          >${this._localize(
             "ui.panel.profile.entity_id_picker.description"
           )}</span
         >
-        <ha-switch
-          slot="end"
-          haptic
-          .checked=${
-            !!this.coreUserData && !!this.coreUserData.showEntityIdPicker
-          }
-          .disabled=${this.coreUserData === undefined}
-          @change=${this._toggled}
-        ></ha-switch>
-      </ha-row-item>`;
+      </ha-list-item-switch>`;
   }
 
   private async _toggled(ev) {
     try {
-      saveFrontendUserData(this.hass.connection, "core", {
+      saveFrontendUserData(this._connection.connection, "core", {
         ...this.coreUserData,
         showEntityIdPicker: ev.currentTarget.checked,
       });

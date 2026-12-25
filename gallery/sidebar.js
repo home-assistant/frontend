@@ -42,6 +42,7 @@ export default [
           "ha-input",
           "ha-textarea",
           "ha-picker-combo-box",
+          "ha-schedule-timeline",
         ],
       },
       {
@@ -80,6 +81,10 @@ export default [
       {
         header: "Feedback and status",
         pages: ["ha-alert", "ha-spinner", "ha-tip", "ha-bar", "ha-gauge"],
+      },
+      {
+        header: "Charts",
+        pages: ["state-history-charts", "statistics-chart"],
       },
       {
         header: "Labels and text",
@@ -140,6 +145,7 @@ export default [
           "iframe-card",
           "markdown-card",
           "todo-list-card",
+          "timer-list-card",
         ],
       },
     ],
@@ -167,7 +173,7 @@ export default [
       },
       {
         header: "Inputs and values",
-        pages: ["input-number", "input-text", "number", "timer"],
+        pages: ["input-number", "input-text", "number", "timer", "timer-list"],
       },
       {
         header: "Time and schedules",

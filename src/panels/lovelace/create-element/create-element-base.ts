@@ -38,6 +38,19 @@ import type { ErrorBadgeConfig } from "../badges/types";
 
 const TIMEOUT = 2000;
 
+/* Elements still waiting for their code, with when they'll have something
+   to show */
+const pendingElements = new WeakMap<HTMLElement, Promise<void>>();
+
+/**
+ * For an element made here that is still waiting for its code, a promise for
+ * when it has something to show: once its code has loaded, or once a custom
+ * one gives up and shows its error. Undefined when it already has.
+ */
+export const lovelaceElementPending = (
+  element: HTMLElement
+): Promise<void> | undefined => pendingElements.get(element);
+
 interface CreateElementConfigTypes {
   card: {
     config: LovelaceCardConfig;
@@ -92,10 +105,13 @@ export const createErrorCardElement = (config: ErrorCardConfig) => {
     el.setConfig(config);
   } else {
     import("../cards/hui-error-card");
-    customElements.whenDefined("hui-error-card").then(() => {
-      customElements.upgrade(el);
-      el.setConfig(config);
-    });
+    pendingElements.set(
+      el,
+      customElements.whenDefined("hui-error-card").then(() => {
+        customElements.upgrade(el);
+        el.setConfig(config);
+      })
+    );
   }
   return el;
 };
@@ -106,10 +122,13 @@ export const createErrorBadgeElement = (config: ErrorBadgeConfig) => {
     el.setConfig(config);
   } else {
     import("../badges/hui-error-badge");
-    customElements.whenDefined("hui-error-badge").then(() => {
-      customElements.upgrade(el);
-      el.setConfig(config);
-    });
+    pendingElements.set(
+      el,
+      customElements.whenDefined("hui-error-badge").then(() => {
+        customElements.upgrade(el);
+        el.setConfig(config);
+      })
+    );
   }
   return el;
 };
@@ -122,10 +141,13 @@ export const createErrorHeadingBadgeElement = (
     el.setConfig(config);
   } else {
     import("../heading-badges/hui-error-heading-badge");
-    customElements.whenDefined("hui-error-heading-badge").then(() => {
-      customElements.upgrade(el);
-      el.setConfig(config);
-    });
+    pendingElements.set(
+      el,
+      customElements.whenDefined("hui-error-heading-badge").then(() => {
+        customElements.upgrade(el);
+        el.setConfig(config);
+      })
+    );
   }
   return el;
 };
@@ -189,14 +211,21 @@ const _customCreate = <T extends keyof CreateElementConfigTypes>(
     return element;
   }
   element.style.display = "None";
-  const timer = window.setTimeout(() => {
-    element.style.display = "";
-  }, TIMEOUT);
+  pendingElements.set(
+    element,
+    new Promise<void>((resolve) => {
+      const timer = window.setTimeout(() => {
+        element.style.display = "";
+        resolve();
+      }, TIMEOUT);
 
-  customElements.whenDefined(tag).then(() => {
-    clearTimeout(timer);
-    fireEvent(element, "ll-rebuild");
-  });
+      customElements.whenDefined(tag).then(() => {
+        clearTimeout(timer);
+        fireEvent(element, "ll-rebuild");
+        resolve();
+      });
+    })
+  );
 
   return element;
 };
@@ -211,7 +240,7 @@ const _lazyCreate = <T extends keyof CreateElementConfigTypes>(
   const element = document.createElement(
     tag
   ) as CreateElementConfigTypes[T]["element"];
-  customElements.whenDefined(tag).then(() => {
+  const defined = customElements.whenDefined(tag).then(() => {
     try {
       customElements.upgrade(element);
       fireEvent(element, "ll-upgrade");
@@ -222,6 +251,7 @@ const _lazyCreate = <T extends keyof CreateElementConfigTypes>(
       fireEvent(element, "ll-rebuild");
     }
   });
+  pendingElements.set(element, defined);
   return element;
 };
 

@@ -1,16 +1,21 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { customElement } from "lit/decorators";
-import { HuiTodoListCard } from "./hui-todo-list-card";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { getTodoLists } from "../../../data/todo";
+import { HuiTodoListCard } from "./hui-todo-list-card";
 
 @customElement("hui-shopping-list-card")
 class HuiShoppingListCard extends HuiTodoListCard {
+  @consumeStates({ filter: (entityId) => entityId.startsWith("todo.") })
+  private _todoStates: HassEntityStates = {};
+
   override checkConfig(): void {
     // skip config check, entity is not required for shopping list card
   }
 
   override getEntityId(): string | undefined {
     const todoLists = getTodoLists(
-      this._states,
+      this._todoStates,
       this._entities,
       this._formatters.formatEntityName,
       this._i18n.locale.language

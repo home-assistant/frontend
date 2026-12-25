@@ -4,7 +4,7 @@ import { goBack, navigate } from "../../../../src/common/navigate";
 import type * as NavigateModule from "../../../../src/common/navigate";
 import "../../../../src/panels/config/automation/ha-automation-editor";
 import type { HaAutomationEditor } from "../../../../src/panels/config/automation/ha-automation-editor";
-import { createMockHass } from "../../../fixtures/hass";
+import { mockLocalize } from "../../../fixtures/hass";
 
 vi.mock("../../../../src/common/navigate", async (importOriginal) => {
   const actual = await importOriginal<typeof NavigateModule>();
@@ -25,15 +25,16 @@ describe("automation editor disconnected load", () => {
     const el = document.createElement(
       "ha-automation-editor"
     ) as HaAutomationEditor;
-    const hass = createMockHass();
     let rejectLoad!: (reason: { status_code: number }) => void;
-    (hass as any).callApi = vi.fn(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectLoad = reject;
-        })
-    );
-    el.hass = hass;
+    (el as any).api = {
+      callApi: vi.fn(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectLoad = reject;
+          })
+      ),
+    };
+    (el as any).i18n = { localize: mockLocalize };
     el.automations = [];
 
     let connected = true;

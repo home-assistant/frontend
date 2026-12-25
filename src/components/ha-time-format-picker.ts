@@ -12,6 +12,8 @@ import { TIMESTAMP_RENDERING_FORMATS } from "../panels/lovelace/components/types
 export class HaTimeFormatPicker extends LitElement {
   @property() public value?: TimestampRenderingFormat;
 
+  @property({ type: Boolean, attribute: "date-only" }) public dateOnly = false;
+
   @property() public label?: string;
 
   @property() public helper?: string;
@@ -22,9 +24,11 @@ export class HaTimeFormatPicker extends LitElement {
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
-  private _options = memoizeOne((localize: LocalizeFunc) =>
+  private _options = memoizeOne((localize: LocalizeFunc, dateOnly: boolean) =>
     [{ label: localize("ui.common.auto"), value: "auto" }].concat(
-      TIMESTAMP_RENDERING_FORMATS.map((format) => ({
+      TIMESTAMP_RENDERING_FORMATS.filter(
+        (format) => !dateOnly || format === "date" || format === "relative"
+      ).map((format) => ({
         label:
           localize(`ui.components.time-format-picker.formats.${format}`) ||
           format,
@@ -56,7 +60,7 @@ export class HaTimeFormatPicker extends LitElement {
           .helper=${this.helper ?? ""}
           .disabled=${this.disabled}
           @selected=${this._selectChanged}
-          .options=${this._options(this._localize)}
+          .options=${this._options(this._localize, this.dateOnly)}
         >
         </ha-select>
         ${

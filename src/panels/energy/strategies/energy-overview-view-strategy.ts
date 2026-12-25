@@ -8,7 +8,13 @@ import type { HomeAssistant } from "../../../types";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { LovelaceStrategyDependency } from "../../lovelace/strategies/types";
 import type { EnergyViewStrategyConfig } from "./energy-cards";
-import { hasWaterSource, isEnergyCardVisible } from "./energy-cards";
+import {
+  hasResourceSources,
+  isEnergyCardVisible,
+  RESOURCE_CARD_IDS,
+} from "./energy-cards";
+import { METERED_RESOURCES } from "../../../data/energy-resources";
+import type { LocalizeKeys } from "../../../common/translations/localize";
 
 @customElement("energy-overview-view-strategy")
 export class EnergyOverviewViewStrategy extends ReactiveElement {
@@ -52,11 +58,7 @@ export class EnergyOverviewViewStrategy extends ReactiveElement {
     const prefs = energyCollection.prefs;
 
     // No energy sources available
-    if (
-      !prefs ||
-      (prefs.device_consumption.length === 0 &&
-        prefs.energy_sources.length === 0)
-    ) {
+    if (!prefs || (prefs.devices.length === 0 && prefs.sources.length === 0)) {
       return view;
     }
 
@@ -115,6 +117,7 @@ export class EnergyOverviewViewStrategy extends ReactiveElement {
             ),
             type: "power-sources-graph",
             collection_key: collectionKey,
+            combine_sources: true,
             show_legend: false,
           },
         ],
@@ -131,43 +134,42 @@ export class EnergyOverviewViewStrategy extends ReactiveElement {
             ),
             type: "energy-usage-graph",
             collection_key: collectionKey,
+            combine_sources: true,
           },
         ],
       });
     }
 
-    if (isEnergyCardVisible("overview", "energy-gas-graph", prefs, hidden)) {
+    for (const { key: resource } of METERED_RESOURCES) {
+      if (
+        !isEnergyCardVisible(
+          "overview",
+          RESOURCE_CARD_IDS.graph(resource),
+          prefs,
+          hidden
+        )
+      ) {
+        continue;
+      }
       view.sections!.push({
         type: "grid",
         cards: [
-          {
-            title: hass.localize(
-              "ui.panel.energy.cards.energy_gas_graph_title"
-            ),
-            type: "energy-gas-graph",
-            collection_key: collectionKey,
-          },
-        ],
-      });
-    }
-
-    if (isEnergyCardVisible("overview", "energy-water-graph", prefs, hidden)) {
-      view.sections!.push({
-        type: "grid",
-        cards: [
-          hasWaterSource(prefs)
+          hasResourceSources(prefs, resource)
             ? {
                 title: hass.localize(
-                  "ui.panel.energy.cards.energy_water_graph_title"
+                  `ui.panel.energy.cards.energy_${resource}_graph_title` as LocalizeKeys
                 ),
-                type: "energy-water-graph",
+                type: "energy-resource-graph",
+                resource,
                 collection_key: collectionKey,
+                combine_sources: true,
               }
             : {
                 title: hass.localize(
-                  "ui.panel.energy.cards.water_sankey_title"
+                  `ui.panel.energy.cards.${resource}_sankey_title` as LocalizeKeys
                 ),
-                type: "water-sankey",
+                type: "energy-resource-sankey",
+                resource,
                 collection_key: collectionKey,
               },
         ],

@@ -14,10 +14,14 @@ describe("battery_color", () => {
     expect(color).toBe("--state-sensor-battery-medium-color");
     color = batteryStateColorProperty("30");
     expect(color).toBe("--state-sensor-battery-medium-color");
+    color = batteryStateColorProperty("29.999");
+    expect(color).toBe("--state-sensor-battery-medium-color");
   });
 
   it("should return red for low battery level", () => {
-    let color = batteryStateColorProperty("29.999");
+    let color = batteryStateColorProperty("20");
+    expect(color).toBe("--state-sensor-battery-low-color");
+    color = batteryStateColorProperty("19.999");
     expect(color).toBe("--state-sensor-battery-low-color");
     color = batteryStateColorProperty("-20");
     expect(color).toBe("--state-sensor-battery-low-color");

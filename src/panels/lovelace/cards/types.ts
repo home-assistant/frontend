@@ -1,9 +1,15 @@
 import type { HassServiceTarget } from "home-assistant-js-websocket";
 import type { EntityNameItem } from "../../../common/entity/compute_entity_name_display";
+import type { EntityContent } from "../../../common/entity/entity_content";
 import type { MapStyleConfig } from "../../../common/map/map-styles";
+import type { LocalizeKeys } from "../../../common/translations/localize";
 import type { HaDurationData } from "../../../components/ha-duration-input";
 import type { MapCardMarkerLabelMode } from "../../../components/map/ha-map";
-import type { EnergySourceByType } from "../../../data/energy";
+import type {
+  EnergyResourceType,
+  EnergySourceByType,
+  MeteredResourceType,
+} from "../../../data/energy";
 import type { SecurityAlertEntityConfig } from "../../../data/frontend";
 import type { ActionConfig } from "../../../data/lovelace/config/action";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
@@ -81,6 +87,7 @@ export interface EmptyStateButtonConfig {
 
 export interface EmptyStateCardConfig extends LovelaceCardConfig {
   content_only?: boolean;
+  placeholder?: boolean;
   icon?: string;
   icon_color?: string;
   title?: string;
@@ -104,6 +111,8 @@ export interface EntityCardConfig extends LovelaceCardConfig {
 
 export interface EntitiesCardEntityConfig extends EntityConfig {
   type?: string;
+  secondary?: EntityContent;
+  /** @deprecated use `secondary` instead */
   secondary_info?: string | string[];
   action_name?: string;
   action?: string;
@@ -190,12 +199,15 @@ export interface EnergyCardSankeyConfig extends EnergyCardConfig {
   group_by_area?: boolean;
   max_devices?: number;
   show_values?: boolean;
+  show_untracked?: boolean;
+  combine_sources?: boolean;
 }
 
 export interface EnergyDateSelectorCardConfig extends EnergyCardBaseConfig {
   vertical_opening_direction?: "auto" | "up" | "down";
   opening_direction?: "auto" | "right" | "left" | "center" | "inline";
   disable_compare?: boolean;
+  show_combine_sources?: boolean;
 }
 
 export interface EnergyDistributionCardConfig extends EnergyCardConfig {
@@ -206,38 +218,139 @@ export interface EnergyUsageGraphCardConfig extends EnergyCardConfig {
   type: "energy-usage-graph";
   show_legend?: boolean;
   expand_legend?: boolean;
+  combine_sources?: boolean;
 }
 
 export interface EnergySolarGraphCardConfig extends EnergyCardConfig {
   type: "energy-solar-graph";
+  combine_sources?: boolean;
 }
 
-export interface EnergyGasGraphCardConfig extends EnergyCardConfig {
+interface EnergyCardResourceGraphConfig extends EnergyCardConfig {
+  combine_sources?: boolean;
+}
+
+export interface EnergyResourceGraphCardConfig extends EnergyCardResourceGraphConfig {
+  type: "energy-resource-graph";
+  resource: MeteredResourceType;
+}
+
+export interface EnergyGasGraphCardConfig extends EnergyCardResourceGraphConfig {
   type: "energy-gas-graph";
 }
 
-export interface EnergyWaterGraphCardConfig extends EnergyCardConfig {
+export interface EnergyHeatGraphCardConfig extends EnergyCardResourceGraphConfig {
+  type: "energy-heat-graph";
+}
+
+export interface EnergyWaterGraphCardConfig extends EnergyCardResourceGraphConfig {
   type: "energy-water-graph";
 }
 
-export interface EnergyDevicesGraphCardConfig extends EnergyCardConfig {
-  type: "energy-devices-graph";
+export type ResourceGraphCardConfig =
+  | EnergyResourceGraphCardConfig
+  | EnergyGasGraphCardConfig
+  | EnergyHeatGraphCardConfig
+  | EnergyWaterGraphCardConfig;
+
+export interface EnergyResourceSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "energy-resource-sankey";
+  resource: MeteredResourceType;
+}
+
+export interface GasSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "gas-sankey";
+}
+
+export interface HeatSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "heat-sankey";
+}
+
+export interface WaterSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "water-sankey";
+}
+
+export type ResourceSankeyCardConfig =
+  | EnergyResourceSankeyCardConfig
+  | GasSankeyCardConfig
+  | HeatSankeyCardConfig
+  | WaterSankeyCardConfig;
+
+export interface EnergyResourceFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "energy-resource-flow-sankey";
+  resource: MeteredResourceType;
+}
+
+export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "gas-flow-sankey";
+}
+
+export interface WaterFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "water-flow-sankey";
+}
+
+export type ResourceFlowSankeyCardConfig =
+  | EnergyResourceFlowSankeyCardConfig
+  | GasFlowSankeyCardConfig
+  | WaterFlowSankeyCardConfig;
+
+export interface EnergyCardDevicesGraphConfig extends EnergyCardConfig {
+  resource?: EnergyResourceType;
   max_devices?: number;
   hide_compound_stats?: boolean;
   modes?: ("bar" | "pie")[];
   expand_legend?: boolean;
 }
 
-export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardConfig {
-  type: "energy-devices-detail-graph";
+export type DevicesGraphCardConfig =
+  | EnergyDevicesGraphCardConfig
+  | GasDevicesGraphCardConfig
+  | HeatDevicesGraphCardConfig
+  | WaterDevicesGraphCardConfig;
+
+export interface EnergyDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "energy-devices-graph";
+}
+
+export interface GasDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "gas-devices-graph";
+}
+
+export interface HeatDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "heat-devices-graph";
+}
+
+export interface WaterDevicesGraphCardConfig extends EnergyCardDevicesGraphConfig {
+  type: "water-devices-graph";
+}
+
+export interface EnergyCardDevicesDetailGraphConfig extends EnergyCardConfig {
+  resource?: EnergyResourceType;
   max_devices?: number;
   expand_legend?: boolean;
+}
+
+export interface EnergyDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "energy-devices-detail-graph";
+}
+
+export interface GasDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "gas-devices-detail-graph";
+}
+
+export interface HeatDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "heat-devices-detail-graph";
+}
+
+export interface WaterDevicesDetailGraphCardConfig extends EnergyCardDevicesDetailGraphConfig {
+  type: "water-devices-detail-graph";
 }
 
 export interface EnergySourcesTableCardConfig extends EnergyCardConfig {
   type: "energy-sources-table";
   types?: (keyof EnergySourceByType)[];
   show_only_totals?: boolean;
+  combine_sources?: boolean;
 }
 
 export interface EnergySolarGaugeCardConfig extends EnergyCardConfig {
@@ -264,6 +377,7 @@ export interface PowerSourcesGraphCardConfig extends EnergyCardConfig {
   type: "power-sources-graph";
   show_legend?: boolean;
   expand_legend?: boolean;
+  combine_sources?: boolean;
 }
 
 export interface EnergySankeyCardConfig extends EnergyCardSankeyConfig {
@@ -274,19 +388,11 @@ export interface PowerSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "power-sankey";
 }
 
-export interface WaterSankeyCardConfig extends EnergyCardSankeyConfig {
-  type: "water-sankey";
-}
-
-export interface WaterFlowSankeyCardConfig extends EnergyCardSankeyConfig {
-  type: "water-flow-sankey";
-}
-
 export type SankeyCardConfig =
   | EnergySankeyCardConfig
   | PowerSankeyCardConfig
-  | WaterSankeyCardConfig
-  | WaterFlowSankeyCardConfig;
+  | ResourceSankeyCardConfig
+  | ResourceFlowSankeyCardConfig;
 
 export interface EntityFilterCardConfig extends LovelaceCardConfig {
   type: "entity-filter";
@@ -300,6 +406,7 @@ export interface EntityFilterCardConfig extends LovelaceCardConfig {
 export interface ErrorCardConfig extends LovelaceCardConfig {
   error?: string;
   message?: string;
+  message_translation_key?: LocalizeKeys;
   origConfig?: LovelaceCardConfig;
   severity?: "warning" | "error";
 }
@@ -324,6 +431,7 @@ export interface GaugeCardConfig extends LovelaceCardConfig {
   min?: number;
   max?: number;
   severity?: SeverityConfig;
+  color?: string;
   theme?: string;
   needle?: boolean;
   segments?: GaugeSegment[];
@@ -674,6 +782,13 @@ export interface TodoListCardConfig extends LovelaceCardConfig {
   };
 }
 
+export interface TimerListCardConfig extends LovelaceCardConfig {
+  title?: string;
+  theme?: string;
+  entity?: string;
+  hide_create?: boolean;
+}
+
 export interface StackCardConfig extends LovelaceCardConfig {
   cards: LovelaceCardConfig[];
   title?: string;
@@ -718,8 +833,13 @@ export interface TileActionsConfig {
 
 export interface TileCardConfig extends LovelaceCardConfig, TileActionsConfig {
   entity: string;
+  primary?: EntityContent;
+  secondary?: EntityContent;
+  /** @deprecated Use `primary` instead */
   name?: string | EntityNameItem | EntityNameItem[];
+  /** @deprecated Use an empty `secondary` instead */
   hide_state?: boolean;
+  /** @deprecated Use `secondary` instead */
   state_content?: string | string[];
   icon?: string;
   color?: string;
@@ -743,6 +863,8 @@ export interface HeadingCardConfig extends LovelaceCardConfig {
 export interface HomeSummaryCard extends LovelaceCardConfig {
   summary: HomeSummary;
   alert_entities?: SecurityAlertEntityConfig[];
+  hidden_entities?: string[];
+  hide_empty?: boolean;
   vertical?: boolean;
   tap_action?: ActionConfig;
   hold_action?: ActionConfig;
@@ -790,6 +912,7 @@ export interface DistributionCardConfig extends LovelaceCardConfig {
   type: "distribution";
   title?: string;
   entities: (string | DistributionEntityConfig)[];
+  expand_legend?: boolean;
 }
 
 export interface DiscoveredDevicesCardConfig extends LovelaceCardConfig {

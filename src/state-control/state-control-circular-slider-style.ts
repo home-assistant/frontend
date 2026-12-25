@@ -45,6 +45,7 @@ export const stateControlCircularSliderStyle = css`
     line-height: var(--ha-line-height-normal);
     min-height: 1.5em;
     white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .label span {
     white-space: nowrap;

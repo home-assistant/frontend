@@ -4,6 +4,13 @@ import type {
 } from "../../data/data_table_filters";
 import { dataTableQueryParamConfig } from "./data-table-query-params";
 import {
+  floorAreasFilterFromParams,
+  floorAreasFilterParams,
+  listFilterFromParams,
+  listFilterIds,
+  listFilterNone,
+} from "./filter-query-params";
+import {
   createQueryString,
   decodeQueryParams,
   hasQueryParams,
@@ -24,30 +31,30 @@ export const scenesFilterQueryParamConfig = {
     "category",
     "assistants",
   ],
+  boolean: [
+    { key: "no_area", trueValue: "1" },
+    { key: "no_label", trueValue: "1" },
+    { key: "no_category", trueValue: "1" },
+    { key: "no_assistants", trueValue: "1" },
+  ],
 } as const satisfies QueryParamConfig;
 
 export type ScenesFilterQueryParams = QueryParamValues<
   typeof scenesFilterQueryParamConfig
 >;
 
-const list = (filter: DataTableFilter | undefined): string[] | undefined =>
-  Array.isArray(filter?.value) ? filter.value : undefined;
-
-const floorAreas = (
-  filter: DataTableFilter | undefined
-): Record<string, string[]> | undefined =>
-  filter?.value && !Array.isArray(filter.value) ? filter.value : undefined;
-
 export const scenesFilterQueryParams = (
   filters: DataTableFilters
 ): ScenesFilterQueryParams => ({
-  floor: floorAreas(filters["ha-filter-floor-areas"])?.floors,
-  area: floorAreas(filters["ha-filter-floor-areas"])?.areas,
-  device: list(filters["ha-filter-devices"]),
-  entity: list(filters["ha-filter-entities"]),
-  label: list(filters["ha-filter-labels"]),
-  category: list(filters["ha-filter-categories"]),
-  assistants: list(filters["ha-filter-voice-assistants"]),
+  ...floorAreasFilterParams(filters["ha-filter-floor-areas"]?.value),
+  device: listFilterIds(filters["ha-filter-devices"]?.value),
+  entity: listFilterIds(filters["ha-filter-entities"]?.value),
+  label: listFilterIds(filters["ha-filter-labels"]?.value),
+  no_label: listFilterNone(filters["ha-filter-labels"]?.value),
+  category: listFilterIds(filters["ha-filter-categories"]?.value),
+  no_category: listFilterNone(filters["ha-filter-categories"]?.value),
+  assistants: listFilterIds(filters["ha-filter-voice-assistants"]?.value),
+  no_assistants: listFilterNone(filters["ha-filter-voice-assistants"]?.value),
 });
 
 // The filters as the URL holds them, so values that filter the same, such as
@@ -55,7 +62,7 @@ export const scenesFilterQueryParams = (
 // filter list sends back what it was given in its own order.
 export const scenesFilterQueryString = (filters: DataTableFilters): string => {
   const params = scenesFilterQueryParams(filters);
-  const sorted: ScenesFilterQueryParams = {};
+  const sorted: ScenesFilterQueryParams = { ...params };
 
   for (const key of scenesFilterQueryParamConfig.list) {
     sorted[key] = params[key] && [...params[key]].sort();
@@ -87,8 +94,9 @@ export const scenesLinkFromUrl = (
 
   const { search } = decodeQueryParams(searchParams, dataTableQueryParamConfig);
 
-  const values = (key: keyof ScenesFilterQueryParams): string[] =>
-    params[key]?.filter(Boolean) ?? [];
+  const values = (
+    key: (typeof scenesFilterQueryParamConfig.list)[number]
+  ): string[] => params[key]?.filter(Boolean) ?? [];
 
   const filter = (value: DataTableFilter["value"]): DataTableFilter => ({
     value,
@@ -102,13 +110,19 @@ export const scenesLinkFromUrl = (
     search: search ?? "",
     filters: {
       "ha-filter-floor-areas": filter(
-        floors.length || areas.length ? { floors, areas } : undefined
+        floorAreasFilterFromParams(floors, areas, params.no_area)
       ),
       "ha-filter-devices": filter(values("device")),
       "ha-filter-entities": filter(values("entity")),
-      "ha-filter-labels": filter(values("label")),
-      "ha-filter-categories": filter(values("category")),
-      "ha-filter-voice-assistants": filter(values("assistants")),
+      "ha-filter-labels": filter(
+        listFilterFromParams(values("label"), params.no_label)
+      ),
+      "ha-filter-categories": filter(
+        listFilterFromParams(values("category"), params.no_category)
+      ),
+      "ha-filter-voice-assistants": filter(
+        listFilterFromParams(values("assistants"), params.no_assistants)
+      ),
     },
   };
 };

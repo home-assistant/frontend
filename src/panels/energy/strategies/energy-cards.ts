@@ -1,8 +1,21 @@
 import type { LocalizeKeys } from "../../../common/translations/localize";
 import type {
   EnergyPreferences,
+  EnergyResourceType,
   GridSourceTypeEnergyPreference,
+  MeteredResourceType,
 } from "../../../data/energy";
+import {
+  isBatterySource,
+  isGridSource,
+  isHomeSource,
+  isSolarSource,
+} from "../../../data/energy";
+import {
+  getResourceDevices,
+  getResourceSources,
+  METERED_RESOURCES,
+} from "../../../data/energy-resources";
 import type { LovelaceStrategyConfig } from "../../../data/lovelace/config/strategy";
 
 /** Strategy config shared by the per-view energy strategies. */
@@ -11,8 +24,7 @@ export interface EnergyViewStrategyConfig extends LovelaceStrategyConfig {
   hidden_cards?: string[];
 }
 
-export type EnergyViewPath =
-  "overview" | "electricity" | "gas" | "water" | "now";
+export type EnergyViewPath = "overview" | "now" | EnergyResourceType;
 
 // --- Applicability helpers -------------------------------------------------
 // Source-shape predicates shared by the catalog entries below, the view
@@ -22,25 +34,25 @@ export type EnergyViewPath =
 // re-derive these conditions inline and can never disagree with the catalog.
 
 export const hasGridSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
+  prefs.sources.some(
     (source): source is GridSourceTypeEnergyPreference =>
-      source.type === "grid" &&
+      isGridSource(source) &&
       (!!source.stat_energy_from || !!source.stat_energy_to)
   );
 
 export const hasReturn = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
-    (source) => source.type === "grid" && !!source.stat_energy_to
+  prefs.sources.some(
+    (source) => isGridSource(source) && !!source.stat_energy_to
   );
 
 export const hasSolar = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "solar");
+  prefs.sources.some(isSolarSource);
 
 export const hasHomeSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "home");
+  prefs.sources.some(isHomeSource);
 
 export const hasBattery = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "battery");
+  prefs.sources.some(isBatterySource);
 
 /** Any electricity-relevant source: grid, solar, or battery. */
 export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
@@ -49,59 +61,83 @@ export const hasEnergySource = (prefs: EnergyPreferences): boolean =>
   hasBattery(prefs) ||
   hasHomeSource(prefs);
 
-export const hasGasSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "gas");
-
-export const hasWaterSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => source.type === "water");
-
-export const hasWaterDevices = (prefs: EnergyPreferences): boolean =>
-  (prefs.device_consumption_water?.length ?? 0) > 0;
-
 export const hasDeviceConsumption = (prefs: EnergyPreferences): boolean =>
-  prefs.device_consumption.length > 0;
+  getResourceDevices(prefs, "electricity").length > 0;
 
 export const hasPowerSources = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some((source) => {
-    if (source.type === "home" && !!source.stat_rate) return true;
-    if (source.type === "solar" && source.stat_rate) return true;
-    if (source.type === "battery" && source.stat_rate) return true;
-    if (source.type === "grid") {
-      return !!source.stat_rate || !!source.power_config;
+  prefs.sources.some((source) => {
+    if (isHomeSource(source) && !!source.stat_rate) return true;
+    if (isSolarSource(source) && source.stat_rate) return true;
+    if (isBatterySource(source) && source.stat_rate) return true;
+    if (isGridSource(source)) {
+      return !!source.stat_rate || !!source.rate_config;
     }
     return false;
   });
 
 export const hasPowerDevices = (prefs: EnergyPreferences): boolean =>
-  prefs.device_consumption.some((device) => device.stat_rate);
+  getResourceDevices(prefs, "electricity").some((device) => device.stat_rate);
 
-export const hasWaterRateDevices = (prefs: EnergyPreferences): boolean =>
-  (prefs.device_consumption_water ?? []).some((device) => device.stat_rate);
+export const hasResourceSources = (
+  prefs: EnergyPreferences,
+  resource: MeteredResourceType
+): boolean => getResourceSources(prefs, resource).length > 0;
 
-/** A water source exposing a live flow-rate statistic. */
-export const hasWaterRateSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
-    (source) => source.type === "water" && !!source.stat_rate
-  );
+export const hasResourceDevices = (
+  prefs: EnergyPreferences,
+  resource: MeteredResourceType
+): boolean => getResourceDevices(prefs, resource).length > 0;
 
-/** A gas source exposing a live flow-rate statistic. */
-export const hasGasRateSource = (prefs: EnergyPreferences): boolean =>
-  prefs.energy_sources.some(
-    (source) => source.type === "gas" && !!source.stat_rate
-  );
+export const hasResourceContent = (
+  prefs: EnergyPreferences,
+  resource: MeteredResourceType
+): boolean =>
+  hasResourceSources(prefs, resource) || hasResourceDevices(prefs, resource);
+
+export const hasResourceRateSource = (
+  prefs: EnergyPreferences,
+  resource: MeteredResourceType
+): boolean =>
+  getResourceSources(prefs, resource).some((source) => !!source.stat_rate);
+
+export const hasResourceRateDevices = (
+  prefs: EnergyPreferences,
+  resource: MeteredResourceType
+): boolean =>
+  getResourceDevices(prefs, resource).some((device) => !!device.stat_rate);
+
+/** Metered resources with live rates on the Now view */
+export const RATE_RESOURCES = METERED_RESOURCES.filter((resource) =>
+  Boolean(resource.rateUnitClass)
+);
 
 /** Whether the Now view has any live power or flow-rate content to show. */
 export const hasNowViewContent = (prefs: EnergyPreferences): boolean =>
   hasPowerSources(prefs) ||
   hasPowerDevices(prefs) ||
-  hasWaterRateSource(prefs) ||
-  hasWaterRateDevices(prefs) ||
-  hasGasRateSource(prefs);
+  RATE_RESOURCES.some(
+    ({ key }) =>
+      hasResourceRateSource(prefs, key) || hasResourceRateDevices(prefs, key)
+  );
 
 // --- Card catalog ----------------------------------------------------------
 
+/**
+ * Catalog ids of the cards of a metered resource. They keep the card types the
+ * resources had before the cards were shared, so hidden card keys stay valid.
+ */
+export const RESOURCE_CARD_IDS = {
+  graph: (resource: MeteredResourceType) => `energy-${resource}-graph`,
+  sourcesTable: "energy-sources-table",
+  devicesDetailGraph: (resource: MeteredResourceType) =>
+    `${resource}-devices-detail-graph`,
+  devicesGraph: (resource: MeteredResourceType) => `${resource}-devices-graph`,
+  sankey: (resource: MeteredResourceType) => `${resource}-sankey`,
+  flowSankey: (resource: MeteredResourceType) => `${resource}-flow-sankey`,
+};
+
 export interface EnergyCardCatalogEntry {
-  /** Stable identifier and storage token: `<view>.<cardType>`. */
+  /** Stable identifier and storage token: `<view>.<cardId>`. */
   key: string;
   view: EnergyViewPath;
   /** Localize key for the label shown in the customise dialog. */
@@ -110,16 +146,16 @@ export interface EnergyCardCatalogEntry {
   isApplicable: (prefs: EnergyPreferences) => boolean;
 }
 
-export const energyCardKey = (view: EnergyViewPath, cardType: string): string =>
-  `${view}.${cardType}`;
+export const energyCardKey = (view: EnergyViewPath, cardId: string): string =>
+  `${view}.${cardId}`;
 
 const entry = (
   view: EnergyViewPath,
-  cardType: string,
+  cardId: string,
   labelKey: LocalizeKeys,
   isApplicable: (prefs: EnergyPreferences) => boolean
 ): EnergyCardCatalogEntry => ({
-  key: energyCardKey(view, cardType),
+  key: energyCardKey(view, cardId),
   view,
   labelKey,
   isApplicable,
@@ -137,7 +173,7 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "overview",
     "energy-sources-table",
     "ui.panel.energy.cards.energy_sources_table_title",
-    (p) => p.energy_sources.length > 0
+    (p) => p.sources.length > 0
   ),
   entry(
     "overview",
@@ -151,19 +187,15 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.energy_usage_graph_title",
     (p) => hasGridSource(p) || hasBattery(p) || hasHomeSource(p)
   ),
-  entry(
-    "overview",
-    "energy-gas-graph",
-    "ui.panel.energy.cards.energy_gas_graph_title",
-    (p) => hasGasSource(p)
-  ),
-  // One toggle gates the water row, which renders energy-water-graph (sources)
-  // or, with only water devices, water-sankey.
-  entry(
-    "overview",
-    "energy-water-graph",
-    "ui.panel.energy.cards.energy_water_graph_title",
-    (p) => hasWaterSource(p) || hasWaterDevices(p)
+  // One toggle gates each resource row, which renders its usage graph
+  // (sources) or, with only devices, its sankey.
+  ...METERED_RESOURCES.map(({ key }) =>
+    entry(
+      "overview",
+      RESOURCE_CARD_IDS.graph(key),
+      `ui.panel.energy.cards.energy_${key}_graph_title`,
+      (p) => hasResourceContent(p, key)
+    )
   ),
 
   // --- Electricity ---
@@ -240,39 +272,38 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     (p) => hasDeviceConsumption(p)
   ),
 
-  // --- Gas ---
-  entry(
-    "gas",
-    "energy-gas-graph",
-    "ui.panel.energy.cards.energy_gas_graph_title",
-    (p) => hasGasSource(p)
-  ),
-  entry(
-    "gas",
-    "energy-sources-table",
-    "ui.panel.energy.cards.energy_sources_table_title",
-    (p) => hasGasSource(p)
-  ),
-
-  // --- Water ---
-  entry(
-    "water",
-    "energy-water-graph",
-    "ui.panel.energy.cards.energy_water_graph_title",
-    (p) => hasWaterSource(p)
-  ),
-  entry(
-    "water",
-    "energy-sources-table",
-    "ui.panel.energy.cards.energy_sources_table_title",
-    (p) => hasWaterSource(p)
-  ),
-  entry(
-    "water",
-    "water-sankey",
-    "ui.panel.energy.cards.water_sankey_title",
-    (p) => hasWaterDevices(p)
-  ),
+  ...METERED_RESOURCES.flatMap(({ key }) => [
+    entry(
+      key,
+      RESOURCE_CARD_IDS.graph(key),
+      `ui.panel.energy.cards.energy_${key}_graph_title`,
+      (p) => hasResourceSources(p, key)
+    ),
+    entry(
+      key,
+      RESOURCE_CARD_IDS.sourcesTable,
+      "ui.panel.energy.cards.energy_sources_table_title",
+      (p) => hasResourceSources(p, key)
+    ),
+    entry(
+      key,
+      RESOURCE_CARD_IDS.devicesDetailGraph(key),
+      "ui.panel.energy.cards.energy_devices_detail_graph_title",
+      (p) => hasResourceDevices(p, key)
+    ),
+    entry(
+      key,
+      RESOURCE_CARD_IDS.devicesGraph(key),
+      "ui.panel.energy.cards.energy_devices_graph_title",
+      (p) => hasResourceDevices(p, key)
+    ),
+    entry(
+      key,
+      RESOURCE_CARD_IDS.sankey(key),
+      `ui.panel.energy.cards.${key}_sankey_title`,
+      (p) => hasResourceDevices(p, key)
+    ),
+  ]),
 
   // --- Now (power) ---
   entry(
@@ -287,11 +318,13 @@ export const ENERGY_CARD_CATALOG: readonly EnergyCardCatalogEntry[] = [
     "ui.panel.energy.cards.power_sankey_title",
     (p) => hasPowerDevices(p)
   ),
-  entry(
-    "now",
-    "water-flow-sankey",
-    "ui.panel.energy.cards.water_flow_sankey_title",
-    (p) => hasWaterRateDevices(p)
+  ...RATE_RESOURCES.map(({ key }) =>
+    entry(
+      "now",
+      RESOURCE_CARD_IDS.flowSankey(key),
+      `ui.panel.energy.cards.${key}_flow_sankey_title` as LocalizeKeys,
+      (p) => hasResourceRateDevices(p, key)
+    )
   ),
 ];
 
@@ -301,18 +334,18 @@ const ENERGY_CARD_CATALOG_BY_KEY = new Map<string, EnergyCardCatalogEntry>(
   ENERGY_CARD_CATALOG.map((c) => [c.key, c])
 );
 
-/** The catalog entry for a `(view, cardType)` pair, or undefined if unknown. */
+/** The catalog entry for a `(view, cardId)` pair, or undefined if unknown. */
 export const energyCardEntry = (
   view: EnergyViewPath,
-  cardType: string
+  cardId: string
 ): EnergyCardCatalogEntry | undefined =>
-  ENERGY_CARD_CATALOG_BY_KEY.get(energyCardKey(view, cardType));
+  ENERGY_CARD_CATALOG_BY_KEY.get(energyCardKey(view, cardId));
 
 export const isEnergyCardHidden = (
   view: EnergyViewPath,
-  cardType: string,
+  cardId: string,
   hidden: string[] | undefined
-): boolean => !!hidden?.includes(energyCardKey(view, cardType));
+): boolean => !!hidden?.includes(energyCardKey(view, cardId));
 
 /**
  * Single source of truth for whether a view strategy should emit a card: the
@@ -323,11 +356,11 @@ export const isEnergyCardHidden = (
  */
 export const isEnergyCardVisible = (
   view: EnergyViewPath,
-  cardType: string,
+  cardId: string,
   prefs: EnergyPreferences,
   hidden: string[] | undefined
 ): boolean => {
-  const cardEntry = energyCardEntry(view, cardType);
+  const cardEntry = energyCardEntry(view, cardId);
   return (
     !!cardEntry &&
     cardEntry.isApplicable(prefs) &&

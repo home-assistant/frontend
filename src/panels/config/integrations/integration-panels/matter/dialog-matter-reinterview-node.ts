@@ -1,20 +1,27 @@
+import type { ContextType } from "@lit/context";
 import { mdiCheckCircle, mdiCloseCircle } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-dialog";
+import { apiContext } from "../../../../../data/context";
 import { interviewMatterNode } from "../../../../../data/matter";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { MatterReinterviewNodeDialogParams } from "./show-dialog-matter-reinterview-node";
 
 @customElement("dialog-matter-reinterview-node")
 class DialogMatterReinterviewNode extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private device_id?: string;
 
@@ -37,7 +44,7 @@ class DialogMatterReinterviewNode extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.matter.reinterview_node.title"
         )}
         @closed=${this._dialogClosed}
@@ -46,13 +53,13 @@ class DialogMatterReinterviewNode extends LitElement {
           !this._status
             ? html`
                 <p>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.matter.reinterview_node.introduction"
                   )}
                 </p>
                 <p>
                   <em>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.matter.reinterview_node.battery_device_warning"
                     )}
                   </em>
@@ -65,13 +72,13 @@ class DialogMatterReinterviewNode extends LitElement {
                     <div class="status">
                       <p>
                         <b>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.matter.reinterview_node.in_progress"
                           )}
                         </b>
                       </p>
                       <p>
-                        ${this.hass.localize(
+                        ${this._localize(
                           "ui.panel.config.matter.reinterview_node.run_in_background"
                         )}
                       </p>
@@ -87,7 +94,7 @@ class DialogMatterReinterviewNode extends LitElement {
                       ></ha-svg-icon>
                       <div class="status">
                         <p>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.matter.reinterview_node.interview_failed"
                           )}
                         </p>
@@ -103,7 +110,7 @@ class DialogMatterReinterviewNode extends LitElement {
                         ></ha-svg-icon>
                         <div class="status">
                           <p>
-                            ${this.hass.localize(
+                            ${this._localize(
                               "ui.panel.config.matter.reinterview_node.interview_complete"
                             )}
                           </p>
@@ -120,14 +127,14 @@ class DialogMatterReinterviewNode extends LitElement {
                     slot="primaryAction"
                     @click=${this._startReinterview}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.matter.reinterview_node.start_reinterview"
                     )}
                   </ha-button>
                 `
               : html`
                   <ha-button slot="primaryAction" @click=${this.closeDialog}>
-                    ${this.hass.localize("ui.common.close")}
+                    ${this._localize("ui.common.close")}
                   </ha-button>
                 `
           }
@@ -137,12 +144,9 @@ class DialogMatterReinterviewNode extends LitElement {
   }
 
   private async _startReinterview(): Promise<void> {
-    if (!this.hass) {
-      return;
-    }
     this._status = "started";
     try {
-      await interviewMatterNode(this.hass, this.device_id!);
+      await interviewMatterNode(this._api.callWS, this.device_id!);
       this._status = "finished";
     } catch (_err) {
       this._status = "failed";

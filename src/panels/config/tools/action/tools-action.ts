@@ -1,5 +1,5 @@
+import type { ContextType } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
-import type { HassService } from "home-assistant-js-websocket";
 import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import { dump, JSON_SCHEMA, load } from "js-yaml";
 import type { CSSResultGroup, TemplateResult, PropertyValues } from "lit";
@@ -9,6 +9,7 @@ import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import { until } from "lit/directives/until";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import { storage } from "../../../../common/decorators/storage";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
@@ -37,16 +38,25 @@ import "../../../../components/ha-service-control";
 import "../../../../components/ha-service-picker";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  servicesContext,
+} from "../../../../data/context";
+import { getHiddenFieldKeys } from "../../../../data/field_visibility";
 import { forwardHaptic } from "../../../../data/haptics";
 import type { Action, ServiceAction } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
 import {
   callExecuteScript,
+  getServiceFlatFields,
   serviceCallWillDisconnect,
+  type ServiceField,
 } from "../../../../data/service";
 import { haStyle } from "../../../../resources/styles";
 import type { HomeAssistant, ToggleButton } from "../../../../types";
-import { documentationUrl } from "../../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { resolveMediaSource } from "../../../../data/media_source";
 import { MatchMinHeightMixin } from "../../../../mixins/match-min-height-mixin";
 import { withViewTransition } from "../../../../common/util/view-transition";
@@ -56,9 +66,26 @@ import { KeyboardShortcutMixin } from "../../../../mixins/keyboard-shortcut-mixi
 class HaPanelDevAction extends MatchMinHeightMixin(
   KeyboardShortcutMixin(LitElement)
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _uiAvailable = true;
 
@@ -109,8 +136,8 @@ class HaPanelDevAction extends MatchMinHeightMixin(
 
   protected firstUpdated(params: PropertyValues<this>) {
     super.firstUpdated(params);
-    this.hass.loadBackendTranslation("services");
-    this.hass.loadBackendTranslation("selector");
+    this._i18n.loadBackendTranslation("services");
+    this._i18n.loadBackendTranslation("selector");
 
     const serviceParam = extractSearchParam("service");
     if (serviceParam) {
@@ -130,17 +157,19 @@ class HaPanelDevAction extends MatchMinHeightMixin(
 
   protected render() {
     const { target, fields } = this._fields(
-      this.hass.services,
+      this._services,
       this._serviceData?.action
     );
 
     const modeButtons: ToggleButton[] = [
       {
-        label: this.hass.localize("ui.panel.config.tools.tabs.actions.ui_mode"),
+        label: this._i18n.localize(
+          "ui.panel.config.tools.tabs.actions.ui_mode"
+        ),
         value: "ui",
       },
       {
-        label: this.hass.localize(
+        label: this._i18n.localize(
           "ui.panel.config.tools.tabs.actions.yaml_mode"
         ),
         value: "yaml",
@@ -157,7 +186,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
 
     const descriptionPlaceholders =
       domain && serviceName
-        ? this.hass.services[domain]?.[serviceName]?.description_placeholders
+        ? this._services?.[domain]?.[serviceName]?.description_placeholders
         : undefined;
 
     return html`
@@ -166,7 +195,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
           <div class="card-header">
             <div class="header-row">
               <div class="header-title">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.tools.tabs.actions.title"
                 )}
               </div>
@@ -180,7 +209,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
               ></ha-button-toggle-group>
             </div>
             <p class="secondary">
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.tools.tabs.actions.description"
               )}
             </p>
@@ -204,7 +233,6 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                 </div>`
               : html`
                   <ha-service-control
-                    .hass=${this.hass}
                     .value=${this._serviceData}
                     .narrow=${this.narrow}
                     show-service-id
@@ -222,14 +250,14 @@ class HaPanelDevAction extends MatchMinHeightMixin(
             ${
               !this._uiAvailable
                 ? html`<span class="error"
-                    >${this.hass.localize(
+                    >${this._i18n.localize(
                       "ui.panel.config.tools.tabs.actions.no_template_ui_support"
                     )}</span
                   >`
                 : nothing
             }
             <ha-progress-button raised @click=${this._callService}>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.tools.tabs.actions.call_service"
               )}
             </ha-progress-button>
@@ -240,7 +268,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
         this._response?.result
           ? html`<div class="content response">
               <ha-card
-                .header=${this.hass.localize(
+                .header=${this._i18n.localize(
                   "ui.panel.config.tools.tabs.actions.response"
                 )}
               >
@@ -255,7 +283,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                       appearance="plain"
                       slot="extra-actions"
                       @click=${this._copyTemplate}
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.tools.tabs.actions.copy_clipboard_template"
                       )}</ha-button
                     >
@@ -272,10 +300,10 @@ class HaPanelDevAction extends MatchMinHeightMixin(
               <ha-expansion-panel
                 .header=${
                   this._yamlMode
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.tools.tabs.actions.all_parameters"
                       )
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.tools.tabs.actions.yaml_parameters"
                       )
                 }
@@ -289,7 +317,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                           ${
                             target
                               ? html`
-                                  ${this.hass.localize(
+                                  ${this._i18n.localize(
                                     "ui.panel.config.tools.tabs.actions.accepts_target"
                                   )}
                                 `
@@ -299,12 +327,12 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                         ${
                           this._serviceData?.action
                             ? html` <a
-                                href=${documentationUrl(
-                                  this.hass,
+                                href=${documentationUrlForVersion(
+                                  this._haVersion ?? "",
                                   "/integrations/" +
                                     computeDomain(this._serviceData?.action)
                                 )}
-                                title=${this.hass.localize(
+                                title=${this._i18n.localize(
                                   "ui.components.service-control.integration_doc"
                                 )}
                                 target="_blank"
@@ -313,7 +341,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                                 <ha-icon-button
                                   class="help-icon"
                                   .path=${mdiHelpCircleOutline}
-                                  .label=${this.hass!.localize("ui.common.help")}
+                                  .label=${this._i18n.localize("ui.common.help")}
                                 ></ha-icon-button>
                               </a>`
                             : ""
@@ -324,17 +352,17 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                 <table class="attributes">
                   <tr>
                     <th>
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.tools.tabs.actions.column_parameter"
                       )}
                     </th>
                     <th>
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.tools.tabs.actions.column_description"
                       )}
                     </th>
                     <th>
-                      ${this.hass.localize(
+                      ${this._i18n.localize(
                         "ui.panel.config.tools.tabs.actions.column_example"
                       )}
                     </th>
@@ -348,7 +376,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                         <td><pre>${field.key}</pre></td>
                         <td>
                           ${
-                            this.hass.localize(
+                            this._i18n.localize(
                               `component.${domain}.services.${serviceName}.fields.${field.key}.description`,
                               descriptionPlaceholders
                             ) || field.description
@@ -356,7 +384,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                         </td>
                         <td>
                           ${
-                            this.hass.localize(
+                            this._i18n.localize(
                               `component.${domain}.services.${serviceName}.fields.${field.key}.example`,
                               descriptionPlaceholders
                             ) ||
@@ -373,7 +401,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                     ? html`<ha-button
                         appearance="plain"
                         @click=${this._fillExampleData}
-                        >${this.hass.localize(
+                        >${this._i18n.localize(
                           "ui.panel.config.tools.tabs.actions.fill_example_data"
                         )}</ha-button
                       >`
@@ -391,7 +419,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       `{% set ${this._serviceData?.response_variable || "action_response"} = ${JSON.stringify(this._response!.result)} %}`
     );
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._i18n.localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -401,7 +429,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
 
   private _validateServiceData = (
     serviceData: ServiceAction | undefined,
-    fields,
+    fields: (ServiceField & { key: string })[],
     target,
     yamlMode: boolean,
     localize: LocalizeFunc
@@ -421,6 +449,12 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     }
     const dataIsTemplate =
       typeof serviceData.data === "string" && isTemplate(serviceData.data);
+    const hidden = dataIsTemplate
+      ? new Set<string>()
+      : getHiddenFieldKeys(
+          fields.map((field) => [field.key, field]),
+          serviceData.data
+        );
     if (
       target &&
       !dataIsTemplate &&
@@ -437,6 +471,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       if (
         field.required &&
         !dataIsTemplate &&
+        !hidden.has(field.key) &&
         (!serviceData.data || serviceData.data[field.key] === undefined)
       ) {
         return localize(
@@ -452,8 +487,11 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     (
       serviceDomains: HomeAssistant["services"],
       domainService: string | undefined
-    ): { target: boolean; fields: any[] } => {
-      if (!domainService) {
+    ): {
+      target: boolean;
+      fields: (ServiceField & { key: string })[];
+    } => {
+      if (!serviceDomains || !domainService) {
         return { target: false, fields: [] };
       }
       const domain = computeDomain(domainService);
@@ -465,30 +503,11 @@ class HaPanelDevAction extends MatchMinHeightMixin(
         return { target: false, fields: [] };
       }
       const target = "target" in serviceDomains[domain][service];
-      const fields = serviceDomains[domain][service].fields;
-      const result: (HassService["fields"] & { key: string })[] = [];
+      const fields = getServiceFlatFields(
+        serviceDomains[domain][service].fields
+      ).map(([key, field]) => ({ ...field, key }));
 
-      // TODO: replace any by proper type when updated in home-assistant-js-websocket
-      const getFields = (flds: any) => {
-        Object.keys(flds).forEach((field) => {
-          const fieldData = flds[field];
-          if (fieldData.fields) {
-            getFields(fieldData.fields);
-          } else {
-            result.push({
-              key: field,
-              ...fieldData,
-            });
-          }
-        });
-      };
-
-      getFields(fields);
-
-      return {
-        target,
-        fields: result,
-      };
+      return { target, fields };
     }
   );
 
@@ -498,14 +517,14 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     if (this._yamlMode && !this._yamlValid) {
       forwardHaptic(this, "failure");
       button.actionError();
-      this._error = this.hass.localize(
+      this._error = this._i18n.localize(
         "ui.panel.config.tools.tabs.actions.errors.yaml.invalid_yaml"
       );
       return;
     }
 
     const { target, fields } = this._fields(
-      this.hass.services,
+      this._services,
       this._serviceData?.action
     );
 
@@ -514,7 +533,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       fields,
       target,
       this._yamlMode,
-      this.hass.localize
+      this._i18n.localize
     );
 
     if (this._error !== undefined) {
@@ -525,8 +544,8 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     const [domain, service] = this._serviceData!.action!.split(".", 2);
     const script: Action[] = [];
     if (
-      this.hass.services?.[domain]?.[service] &&
-      "response" in this.hass.services[domain][service]
+      this._services?.[domain]?.[service] &&
+      "response" in this._services[domain][service]
     ) {
       script.push({
         ...this._serviceData!,
@@ -538,14 +557,15 @@ class HaPanelDevAction extends MatchMinHeightMixin(
     }
     button.progress = true;
     try {
-      const result = (await callExecuteScript(this.hass, script)).response;
+      const result = (await callExecuteScript(this._api.callWS, script))
+        .response;
       this._response = {
         domain,
         service,
         result,
         media:
           result && "media_source_id" in result
-            ? resolveMediaSource(this.hass, result.media_source_id).then(
+            ? resolveMediaSource(this._api.callWS, result.media_source_id).then(
                 (resolved) =>
                   resolved.mime_type.startsWith("image/")
                     ? html`<img src=${resolved.url} alt="Media content" />`
@@ -574,7 +594,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
                               target="_blank"
                               rel="noreferrer"
                               ><ha-button>
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.tools.tabs.actions.open_media"
                                 )}
                               </ha-button></a
@@ -595,7 +615,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
 
       let localizedErrorMessage: string | undefined;
       if (err.translation_domain && err.translation_key) {
-        const localize = await this.hass.loadBackendTranslation(
+        const localize = await this._i18n.loadBackendTranslation(
           "exceptions",
           err.translation_domain
         );
@@ -606,7 +626,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       }
       this._error =
         localizedErrorMessage ||
-        this.hass.localize("ui.notification_toast.action_failed", {
+        this._i18n.localize("ui.notification_toast.action_failed", {
           service: this._serviceData!.action!,
         }) + ` ${err.message}`;
       return;
@@ -698,10 +718,7 @@ class HaPanelDevAction extends MatchMinHeightMixin(
   }
 
   private _fillExampleData() {
-    const { fields } = this._fields(
-      this.hass.services,
-      this._serviceData?.action
-    );
+    const { fields } = this._fields(this._services, this._serviceData?.action);
     const domain = this._serviceData?.action
       ? computeDomain(this._serviceData?.action)
       : undefined;
@@ -715,14 +732,13 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       if (field.example) {
         let value: any;
         try {
-          value = load(field.example, { schema: JSON_SCHEMA });
+          value = load(String(field.example), { schema: JSON_SCHEMA });
         } catch (_err: any) {
           value =
-            this.hass.localize(
+            this._i18n.localize(
               `component.${domain}.services.${serviceName}.fields.${field.key}.example`,
               domain && serviceName
-                ? this.hass.services[domain][serviceName]
-                    .description_placeholders
+                ? this._services[domain][serviceName].description_placeholders
                 : undefined
             ) || field.example;
         }
@@ -739,8 +755,8 @@ class HaPanelDevAction extends MatchMinHeightMixin(
       haStyle,
       css`
         .content {
-          padding: var(--ha-space-4);
-          max-width: 1200px;
+          padding: var(--ha-space-4) var(--ha-content-gutter);
+          max-width: var(--ha-content-width-wide);
           margin: auto;
         }
         .card-header {

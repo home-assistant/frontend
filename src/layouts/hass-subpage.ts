@@ -10,12 +10,9 @@ import { handleBackClick } from "./back-navigation";
 import "../components/ha-icon-button-arrow-prev";
 import "../components/ha-menu-button";
 import { haStyleScrollbar } from "../resources/styles";
-import type { HomeAssistant } from "../types";
 
 @customElement("hass-subpage")
 class HassSubpage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property() public header?: string;
 
   @property({ type: Boolean, attribute: "main-page" }) public mainPage = false;

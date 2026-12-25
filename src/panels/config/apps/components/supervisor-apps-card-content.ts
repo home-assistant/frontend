@@ -2,11 +2,12 @@ import "@home-assistant/webawesome/dist/components/tag/tag";
 import { mdiCheckCircle, mdiHelpCircleOutline } from "@mdi/js";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-app-icon";
 import "../../../../components/ha-svg-icon";
 import type { AddonStage, AddonState } from "../../../../data/hassio/addon";
-import type { HomeAssistant } from "../../../../types";
 import { getAppDisplayName } from "../common/app";
 import "./supervisor-apps-state";
 import "./supervisor-apps-tag";
@@ -19,7 +20,7 @@ export interface AppTag {
 
 @customElement("supervisor-apps-card-content")
 class SupervisorAppsCardContent extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   // eslint-disable-next-line lit/no-native-attributes
   @property() public title!: string;
@@ -27,6 +28,8 @@ class SupervisorAppsCardContent extends LitElement {
   @property() public stage: AddonStage = "stable";
 
   @property() public state?: AddonState;
+
+  @property() public operation?: "install" | "uninstall";
 
   @property({ type: Boolean }) public installed = false;
 
@@ -97,12 +100,13 @@ class SupervisorAppsCardContent extends LitElement {
                   this.state !== undefined
                     ? html`<supervisor-apps-state
                         .state=${this.state || "unknown"}
+                        .operation=${this.operation}
                       ></supervisor-apps-state>`
                     : this.installed
                       ? html`<div class="installed">
                           <ha-svg-icon .path=${mdiCheckCircle}></ha-svg-icon>
                           <span
-                            >${this.hass.localize(
+                            >${this._localize(
                               "ui.panel.config.apps.state.installed"
                             )}</span
                           >

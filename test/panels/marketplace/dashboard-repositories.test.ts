@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
 import type { DataTableRowData } from "../../../src/components/data-table/ha-data-table";
 import type { RepositoryBase } from "../../../src/data/marketplace/repository";
@@ -10,6 +13,7 @@ import {
   browseUrl,
   filterRepositories,
   filtersOfTab,
+  paneFilterOfTab,
   marketplaceUpdateEntityIds,
   skippedUpdateRepositories,
   statusesOfTab,
@@ -89,6 +93,103 @@ describe("filterRepositories", () => {
         )
       )
     ).toEqual(expected);
+  });
+
+  it.each([
+    // A category takes in its subcategories, a subcategory only itself
+    [{ integration_category: ["energy"] }, ["Prices", "Solar"]],
+    [{ integration_category: ["energy.solar_batteries"] }, ["Solar"]],
+    [
+      { integration_category: ["energy", "lighting"] },
+      ["Lamps", "Prices", "Solar"],
+    ],
+    [{ integration_category: ["water"] }, []],
+    [{ integration_category: [] }, ["Lamps", "Plain", "Prices", "Solar"]],
+  ])(
+    "keeps the integration category that matches %j",
+    (activeFilters, expected) => {
+      expect(
+        names(
+          filterRepositories(
+            [
+              repository("Plain"),
+              repository("Lamps", { integration_categories: ["lighting"] }),
+              repository("Prices", {
+                integration_categories: ["energy.energy_prices"],
+              }),
+              repository("Solar", {
+                integration_categories: [
+                  "energy.solar_batteries",
+                  "weather_alerts",
+                ],
+              }),
+            ],
+            localize,
+            activeFilters
+          )
+        )
+      ).toEqual(expected);
+    }
+  );
+
+  it("adds the names of the integration categories, without unknown ones", () => {
+    const categoryNames = {
+      "component.homeassistant.integration_category.energy.subcategory.solar_batteries.name":
+        "Solar & batteries",
+      "component.homeassistant.integration_category.weather_alerts.name":
+        "Weather & alerts",
+    };
+    const [row] = filterRepositories(
+      [
+        repository("Solar", {
+          integration_categories: [
+            "energy.solar_batteries",
+            "weather_alerts",
+            "unknown",
+          ],
+        }),
+      ],
+      ((key: string) => categoryNames[key] ?? "") as unknown as LocalizeFunc
+    );
+
+    expect(row.translated_integration_categories).toBe(
+      "Solar & batteries, Weather & alerts"
+    );
+  });
+
+  it.each([
+    [{ connectivity: ["zigbee"] }, ["Bulb", "Hub"]],
+    [{ connectivity: ["cloud", "zigbee"] }, ["Bulb", "Hub", "Weather"]],
+    [{ connectivity: ["matter"] }, []],
+    [{ connectivity: [] }, ["Bulb", "Hub", "Plain", "Weather"]],
+  ])("keeps the connectivity that matches %j", (activeFilters, expected) => {
+    expect(
+      names(
+        filterRepositories(
+          [
+            repository("Plain"),
+            repository("Bulb", { connectivity: ["zigbee"] }),
+            repository("Hub", { connectivity: ["cloud", "zigbee"] }),
+            repository("Weather", { connectivity: ["cloud"] }),
+          ],
+          localize,
+          activeFilters
+        )
+      )
+    ).toEqual(expected);
+  });
+
+  it("adds the names of the connectivity, without unknown ones", () => {
+    const connectivityNames = {
+      "component.homeassistant.integration_connectivity.cloud.name": "Cloud",
+      "component.homeassistant.integration_connectivity.zigbee.name": "Zigbee",
+    };
+    const [row] = filterRepositories(
+      [repository("Hub", { connectivity: ["zigbee", "unknown", "cloud"] })],
+      ((key: string) => connectivityNames[key] ?? "") as unknown as LocalizeFunc
+    );
+
+    expect(row.translated_connectivity).toBe("Zigbee, Cloud");
   });
 
   it("puts installed first, then new, then the most starred, then by name", () => {
@@ -174,7 +275,13 @@ describe("browseUrl", () => {
       browseUrl({
         search: "mushroom card",
         sorting: { column: "stars", direction: "desc" },
-        filters: { status: ["new"], type: ["theme"], source: ["custom"] },
+        filters: {
+          status: ["new"],
+          type: ["theme"],
+          source: ["custom"],
+          integration_category: ["energy.solar_batteries"],
+          connectivity: ["zigbee"],
+        },
       }),
       "http://localhost"
     );
@@ -184,7 +291,13 @@ describe("browseUrl", () => {
     expect(url.searchParams.get("direction")).toBe("desc");
     expect(browseLinkFromUrl(url.search)).toEqual({
       search: "mushroom card",
-      filters: { status: ["new"], type: ["theme"], source: ["custom"] },
+      filters: {
+        status: ["new"],
+        type: ["theme"],
+        source: ["custom"],
+        integration_category: ["energy.solar_batteries"],
+        connectivity: ["zigbee"],
+      },
     });
   });
 
@@ -203,6 +316,22 @@ describe("browseLinkFromUrl", () => {
     });
   });
 
+  it("reads a link that only filters on an integration category", () => {
+    expect(
+      browseLinkFromUrl("?integration_category=energy.solar_batteries")
+    ).toEqual({
+      search: "",
+      filters: { integration_category: ["energy.solar_batteries"] },
+    });
+  });
+
+  it("reads a link that only filters on a connectivity", () => {
+    expect(browseLinkFromUrl("?connectivity=zigbee")).toEqual({
+      search: "",
+      filters: { connectivity: ["zigbee"] },
+    });
+  });
+
   it("keeps what was picked for a link that says nothing about browsing", () => {
     expect(
       browseLinkFromUrl("?owner=hacs&repository=integration")
@@ -211,6 +340,45 @@ describe("browseLinkFromUrl", () => {
 });
 
 describe("filtersOfTab", () => {
+  it("leaves out an integration category nothing on the tab is in", () => {
+    const filters = { integration_category: ["energy", "energy.solar"] };
+
+    expect(
+      filtersOfTab(filters, "installed", ["energy"]).integration_category
+    ).toEqual(["energy"]);
+    expect(filtersOfTab(filters, "installed", []).integration_category).toEqual(
+      []
+    );
+    // Without the ones the tab lists, as before the repositories load
+    expect(filtersOfTab(filters, "installed").integration_category).toEqual(
+      filters.integration_category
+    );
+  });
+
+  it("leaves out a connectivity nothing on the tab has", () => {
+    const filters = { connectivity: ["cloud", "zigbee"] };
+
+    expect(
+      filtersOfTab(filters, "installed", undefined, ["zigbee"]).connectivity
+    ).toEqual(["zigbee"]);
+    // Without the ones the tab lists, as before the repositories load
+    expect(filtersOfTab(filters, "installed").connectivity).toEqual(
+      filters.connectivity
+    );
+  });
+
+  it("keeps an integration category picked on browse when the installed pane changes", () => {
+    const picked = ["energy.solar", "climate"];
+
+    expect(
+      paneFilterOfTab(picked, ["climate", "lighting"], ["lighting"])
+    ).toEqual(["energy.solar", "lighting"]);
+    // The pane's clear button sends no value
+    expect(paneFilterOfTab(picked, ["climate"], undefined)).toEqual([
+      "energy.solar",
+    ]);
+  });
+
   it("only offers statuses something installed can have on the installed tab", () => {
     expect(statusesOfTab("installed")).toEqual([
       "pending-restart",
@@ -285,7 +453,7 @@ describe("skippedUpdateRepositories", () => {
     entityId: string,
     latest: string,
     skipped: string | null
-  ): HassEntity =>
+  ): HassEntityState =>
     mockStateObj({
       entity_id: entityId,
       state: "off",
@@ -293,7 +461,7 @@ describe("skippedUpdateRepositories", () => {
     });
 
   it("finds the repositories of Marketplace update entities whose latest version is skipped", () => {
-    const states: HassEntities = {
+    const states: HassEntityStates = {
       "update.mushroom": update("update.mushroom", "v5.0.0", "v5.0.0"),
       // A newer release than the one skipped is an update again
       "update.older": update("update.older", "v2.0.0", "v1.0.0"),

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadJS, loadModule } from "../../../../src/common/dom/load_resource";
 import { loadLovelaceResourcesAndWait } from "../../../../src/panels/lovelace/common/load-resources";
-import type { HomeAssistant } from "../../../../src/types";
 
 vi.mock("../../../../src/common/dom/load_resource", () => ({
   loadCSS: vi.fn(),
@@ -10,9 +9,8 @@ vi.mock("../../../../src/common/dom/load_resource", () => ({
   loadModule: vi.fn(),
 }));
 
-const hass = {
-  auth: { data: { hassUrl: "http://localhost:8123" } },
-} as unknown as HomeAssistant;
+const hassUrl = (path = "") =>
+  new URL(path, "http://localhost:8123").toString();
 
 describe("loadLovelaceResourcesAndWait", () => {
   afterEach(() => {
@@ -28,7 +26,7 @@ describe("loadLovelaceResourcesAndWait", () => {
 
     await loadLovelaceResourcesAndWait(
       [{ id: "1", url: "/local/missing.js", type: "module" }],
-      hass
+      hassUrl
     );
 
     expect(consoleError).toHaveBeenCalledTimes(1);
@@ -49,8 +47,8 @@ describe("loadLovelaceResourcesAndWait", () => {
       { id: "2", url: "/local/broken.js", type: "js" as const },
     ];
 
-    await loadLovelaceResourcesAndWait(resources, hass);
-    await loadLovelaceResourcesAndWait(resources, hass);
+    await loadLovelaceResourcesAndWait(resources, hassUrl);
+    await loadLovelaceResourcesAndWait(resources, hassUrl);
 
     expect(loadJS).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalledTimes(1);

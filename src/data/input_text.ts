@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HomeAssistantApi } from "../types";
 
 export interface InputText {
   id: string;
@@ -32,31 +32,34 @@ export const setValue = (
     entity_id: entity,
   });
 
-export const fetchInputText = (hass: HomeAssistant) =>
-  hass.callWS<InputText[]>({ type: "input_text/list" });
+export const fetchInputText = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<InputText[]>({ type: "input_text/list" });
 
 export const createInputText = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   values: InputTextMutableParams
 ) =>
-  hass.callWS<InputText>({
+  callWS<InputText>({
     type: "input_text/create",
     ...values,
   });
 
 export const updateInputText = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<InputTextMutableParams>
 ) =>
-  hass.callWS<InputText>({
+  callWS<InputText>({
     type: "input_text/update",
     input_text_id: id,
     ...updates,
   });
 
-export const deleteInputText = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteInputText = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "input_text/delete",
     input_text_id: id,
   });

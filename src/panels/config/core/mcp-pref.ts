@@ -1,8 +1,10 @@
+import type { ContextType } from "@lit/context";
 import { mdiCog, mdiContentCopy, mdiDotsVertical } from "@mdi/js";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../common/decorators/consume";
 import { copyToClipboard } from "../../../common/util/copy-clipboard";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
@@ -21,6 +23,14 @@ import {
   createConfigFlow,
   handleConfigFlowStep,
 } from "../../../data/config_flow";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import type { LLMApi } from "../../../data/llm";
 import { fetchLLMApis } from "../../../data/llm";
 import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
@@ -29,9 +39,8 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
-import { documentationUrl } from "../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 
 const MCP_SERVER_DOMAIN = "mcp_server";
@@ -40,7 +49,37 @@ const MCP_SERVER_DOMAIN = "mcp_server";
 export class MCPPref extends LitElement {
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   @state() private _entry?: ConfigEntry | null;
 
@@ -62,20 +101,22 @@ export class MCPPref extends LitElement {
     const enabled = this._entry && !this._entry.disabled_by;
     return html`
       <ha-card outlined>
-        <h1 class="card-header">
-          <img
-            alt=""
-            src=${brandsUrl(
-              {
-                domain: MCP_SERVER_DOMAIN,
-                type: "icon",
-                darkOptimized: this.hass.themes?.darkMode,
-              },
-              this.hass.auth.data.hassUrl
-            )}
-            crossorigin="anonymous"
-            referrerpolicy="no-referrer"
-          />${this.hass.localize("ui.panel.config.mcp.header")}
+        <div class="card-header">
+          <h1>
+            <img
+              alt=""
+              src=${brandsUrl(
+                {
+                  domain: MCP_SERVER_DOMAIN,
+                  type: "icon",
+                  darkOptimized: this._darkMode,
+                },
+                this._connection.hassUrl()
+              )}
+              crossorigin="anonymous"
+              referrerpolicy="no-referrer"
+            />${this._i18n.localize("ui.panel.config.mcp.header")}
+          </h1>
           ${
             enabled
               ? html`
@@ -83,33 +124,36 @@ export class MCPPref extends LitElement {
                     <ha-dropdown>
                       <ha-icon-button
                         slot="trigger"
-                        .label=${this.hass.localize("ui.common.menu")}
+                        .label=${this._i18n.localize("ui.common.menu")}
                         .path=${mdiDotsVertical}
                       ></ha-icon-button>
                       <ha-dropdown-item
                         variant="danger"
                         @click=${this._disable}
                       >
-                        ${this.hass.localize("ui.panel.config.mcp.disable")}
+                        ${this._i18n.localize("ui.panel.config.mcp.disable")}
                       </ha-dropdown-item>
                     </ha-dropdown>
                   </div>
                 `
               : nothing
           }
-        </h1>
+        </div>
         <div class="card-content">
           <p>
-            ${this.hass.localize(
+            ${this._i18n.localize(
               enabled
                 ? "ui.panel.config.mcp.description"
                 : "ui.panel.config.mcp.description_disabled",
               {
                 documentation_link: html`<a
-                  href=${documentationUrl(this.hass, "/integrations/mcp_server/")}
+                  href=${documentationUrlForVersion(
+                    this._haVersion ?? "",
+                    "/integrations/mcp_server/"
+                  )}
                   target="_blank"
                   rel="noreferrer"
-                  >${this.hass.localize("ui.panel.config.mcp.documentation")}</a
+                  >${this._i18n.localize("ui.panel.config.mcp.documentation")}</a
                 >`,
               }
             )}
@@ -128,7 +172,7 @@ export class MCPPref extends LitElement {
               ? html`
                   <ha-alert
                     alert-type="error"
-                    .title=${this.hass.localize("ui.panel.config.mcp.error_load")}
+                    .title=${this._i18n.localize("ui.panel.config.mcp.error_load")}
                   >
                     ${this._error}
                   </ha-alert>
@@ -147,7 +191,7 @@ export class MCPPref extends LitElement {
                     .disabled=${this._enabling}
                     @click=${this._enable}
                   >
-                    ${this.hass.localize("ui.panel.config.mcp.enable")}
+                    ${this._i18n.localize("ui.panel.config.mcp.enable")}
                   </ha-button>
                 </div>
               `
@@ -160,10 +204,10 @@ export class MCPPref extends LitElement {
   private _renderEnabled() {
     return html`
       ${this._renderUrlRow(
-        this.hass.localize("ui.panel.config.mcp.your_api_header"),
+        this._i18n.localize("ui.panel.config.mcp.your_api_header"),
         this._mcpPath(),
         html`<ha-icon-button
-          .label=${this.hass.localize("ui.panel.config.mcp.configure")}
+          .label=${this._i18n.localize("ui.panel.config.mcp.configure")}
           .path=${mdiCog}
           @click=${this._configure}
         ></ha-icon-button>`
@@ -172,9 +216,9 @@ export class MCPPref extends LitElement {
         this._apis?.length
           ? html`
               <p class="section">
-                ${this.hass.localize("ui.panel.config.mcp.apis_header")}
+                ${this._i18n.localize("ui.panel.config.mcp.apis_header")}
               </p>
-              ${this._sortedApis(this._apis, this.hass.locale.language).map(
+              ${this._sortedApis(this._apis, this._i18n.locale.language).map(
                 (api) => this._renderUrlRow(api.name, this._mcpPath(api.id))
               )}
             `
@@ -193,9 +237,9 @@ export class MCPPref extends LitElement {
         </div>
         ${action}
         <ha-icon-button
-          .label=${this.hass.localize("ui.panel.config.mcp.copy_url")}
+          .label=${this._i18n.localize("ui.panel.config.mcp.copy_url")}
           .path=${mdiContentCopy}
-          data-url=${this.hass.hassUrl(path)}
+          data-url=${this._connection.hassUrl(path)}
           @click=${this._copyUrl}
         ></ha-icon-button>
       </div>
@@ -209,12 +253,12 @@ export class MCPPref extends LitElement {
   private async _load() {
     this._error = undefined;
     try {
-      const entries = await getConfigEntries(this.hass, {
+      const entries = await getConfigEntries(this._api, {
         domain: MCP_SERVER_DOMAIN,
       });
       this._entry = entries.length ? entries[0] : null;
       if (this._entry && !this._entry.disabled_by) {
-        this._apis = await fetchLLMApis(this.hass);
+        this._apis = await fetchLLMApis(this._api.callWS);
       }
     } catch (err: any) {
       this._error = err?.message || "";
@@ -229,9 +273,9 @@ export class MCPPref extends LitElement {
     this._enabling = true;
     try {
       // The config flow only asks for confirmation, so submit it directly
-      let step = await createConfigFlow(this.hass, MCP_SERVER_DOMAIN);
+      let step = await createConfigFlow(this._api.callApi, MCP_SERVER_DOMAIN);
       if (step.type === "form") {
-        step = await handleConfigFlowStep(this.hass, step.flow_id, {});
+        step = await handleConfigFlowStep(this._api.callApi, step.flow_id, {});
       }
       if (step.type === "form") {
         showConfigFlowDialog(this, {
@@ -245,7 +289,7 @@ export class MCPPref extends LitElement {
       await this._load();
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.mcp.error_enable"),
+        title: this._i18n.localize("ui.panel.config.mcp.error_enable"),
         text: err?.message,
       });
     } finally {
@@ -256,10 +300,10 @@ export class MCPPref extends LitElement {
   private async _enableEntry(entryId: string) {
     let result: { require_restart: boolean };
     try {
-      result = await enableConfigEntry(this.hass, entryId);
+      result = await enableConfigEntry(this._api.callWS, entryId);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.integrations.config_entry.disable_error"
         ),
         text: err?.message,
@@ -268,7 +312,7 @@ export class MCPPref extends LitElement {
     }
     if (result.require_restart) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.integrations.config_entry.enable_restart_confirm"
         ),
       });
@@ -286,19 +330,19 @@ export class MCPPref extends LitElement {
 
   private async _disable() {
     const confirmed = await showConfirmationDialog(this, {
-      title: this.hass.localize("ui.panel.config.mcp.disable_confirm_title"),
-      text: this.hass.localize("ui.panel.config.mcp.disable_confirm_text"),
-      confirmText: this.hass.localize("ui.panel.config.mcp.disable"),
+      title: this._i18n.localize("ui.panel.config.mcp.disable_confirm_title"),
+      text: this._i18n.localize("ui.panel.config.mcp.disable_confirm_text"),
+      confirmText: this._i18n.localize("ui.panel.config.mcp.disable"),
       destructive: true,
     });
     if (!confirmed) {
       return;
     }
     try {
-      await deleteConfigEntry(this.hass, this._entry!.entry_id);
+      await deleteConfigEntry(this._api, this._entry!.entry_id);
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.mcp.error_delete_entry"),
+        title: this._i18n.localize("ui.panel.config.mcp.error_delete_entry"),
         text: err?.message,
       });
       return;
@@ -311,7 +355,7 @@ export class MCPPref extends LitElement {
     const url = (ev.currentTarget as HTMLElement).getAttribute("data-url")!;
     await copyToClipboard(url);
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._i18n.localize("ui.common.copied_clipboard"),
     });
   }
 
@@ -319,6 +363,12 @@ export class MCPPref extends LitElement {
     .card-header {
       display: flex;
       align-items: center;
+    }
+    .card-header h1 {
+      display: flex;
+      align-items: center;
+      margin: 0;
+      font: inherit;
     }
     .card-header img {
       max-width: 28px;

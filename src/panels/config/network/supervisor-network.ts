@@ -1,11 +1,15 @@
 import { mdiDeleteOutline, mdiMenuDown, mdiPlus, mdiWifi } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import { css, type CSSResultGroup, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
 } from "../../../common/dom/fire_event";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
@@ -14,16 +18,16 @@ import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-expansion-panel";
 import "../../../components/ha-icon-button";
-import "../../../components/ha-list";
-import "../../../components/ha-list-item";
 import "../../../components/radio/ha-radio-group";
 import type { HaRadioGroup } from "../../../components/radio/ha-radio-group";
 import "../../../components/radio/ha-radio-option";
-import "../../../components/ha-spinner";
 import "../../../components/ha-tab-group";
 import "../../../components/ha-tab-group-tab";
 import "../../../components/input/ha-input";
+import "../../../components/item/ha-list-item-option";
+import "../../../components/list/ha-list-selectable";
 import type { HaInput } from "../../../components/input/ha-input";
+import { apiContext } from "../../../data/context";
 import { extractApiErrorMessage } from "../../../data/hassio/common";
 import {
   type AccessPoint,
@@ -39,7 +43,6 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../types";
 
 const IP_VERSIONS = ["ipv4", "ipv6"];
 
@@ -62,7 +65,10 @@ const PREDEFINED_DNS = {
 
 @customElement("supervisor-network")
 export class HassioNetwork extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _accessPoints: AccessPoint[] = [];
 
@@ -87,7 +93,7 @@ export class HassioNetwork extends LitElement {
   }
 
   private async _fetchNetworkInfo() {
-    const network = await fetchNetworkInfo(this.hass);
+    const network = await fetchNetworkInfo(this._api.callWS);
     this._interfaces = network.interfaces.sort((a, b) =>
       a.primary > b.primary ? -1 : 1
     );
@@ -102,7 +108,7 @@ export class HassioNetwork extends LitElement {
     return html`
       <ha-card outlined>
         <div class="card-header">
-          ${this.hass.localize("ui.panel.config.network.supervisor.title")}
+          ${this._localize("ui.panel.config.network.supervisor.title")}
           ${
             this._interfaces.length > 1
               ? html`
@@ -134,7 +140,7 @@ export class HassioNetwork extends LitElement {
           this._interface?.type === "wireless"
             ? html`
                 <ha-expansion-panel
-                  .header=${this.hass.localize(
+                  .header=${this._localize(
                     "ui.panel.config.network.supervisor.wifi"
                   )}
                   outlined
@@ -147,7 +153,7 @@ export class HassioNetwork extends LitElement {
                             slot="icon"
                             .path=${mdiWifi}
                           ></ha-svg-icon>
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.network.supervisor.connected_to",
                             { ssid: this._interface?.wifi?.ssid }
                           )}
@@ -161,7 +167,7 @@ export class HassioNetwork extends LitElement {
                     .disabled=${this._scanning}
                     .loading=${this._scanning}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.network.supervisor.scan_ap"
                     )}
                     <ha-svg-icon slot="start" .path=${mdiWifi}></ha-svg-icon>
@@ -169,29 +175,31 @@ export class HassioNetwork extends LitElement {
                   ${
                     this._accessPoints.length
                       ? html`
-                          <ha-list>
+                          <ha-list-selectable
+                            aria-label=${this._localize(
+                              "ui.panel.config.network.supervisor.access_points"
+                            )}
+                            @ha-list-item-selected=${this._selectAP}
+                          >
                             ${this._accessPoints.map(
                               (ap) => html`
-                                <ha-list-item
-                                  twoline
-                                  @click=${this._selectAP}
-                                  .activated=${
+                                <ha-list-item-option
+                                  .headline=${ap.ssid}
+                                  .selected=${
                                     ap.ssid === this._wifiConfiguration?.ssid
                                   }
-                                  .ap=${ap}
                                 >
-                                  <span>${ap.ssid}</span>
-                                  <span slot="secondary">
+                                  <span slot="supporting-text">
                                     ${ap.mac} -
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.config.network.supervisor.signal_strength"
                                     )}:
                                     ${ap.signal}
                                   </span>
-                                </ha-list-item>
+                                </ha-list-item-option>
                               `
                             )}
-                          </ha-list>
+                          </ha-list-selectable>
                         `
                       : nothing
                   }
@@ -205,30 +213,34 @@ export class HassioNetwork extends LitElement {
                             @change=${this._handleRadioValueChangedAp}
                           >
                             <ha-radio-option value="open">
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.config.network.supervisor.open"
                               )}
                             </ha-radio-option>
                             <ha-radio-option value="wep">
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.config.network.supervisor.wep"
                               )}
                             </ha-radio-option>
                             <ha-radio-option value="wpa-psk">
-                              ${this.hass.localize(
+                              ${this._localize(
                                 "ui.panel.config.network.supervisor.wpa"
+                              )}
+                            </ha-radio-option>
+                            <ha-radio-option value="sae">
+                              ${this._localize(
+                                "ui.panel.config.network.supervisor.wpa3"
                               )}
                             </ha-radio-option>
                           </ha-radio-group>
                           ${
-                            this._wifiConfiguration.auth === "wpa-psk" ||
-                            this._wifiConfiguration.auth === "wep"
+                            this._wifiConfiguration.auth !== "open"
                               ? html`
                                   <ha-input
                                     type="password"
                                     password-toggle
                                     id="psk"
-                                    .label=${this.hass.localize(
+                                    .label=${this._localize(
                                       "ui.panel.config.network.supervisor.wifi_password"
                                     )}
                                     .version=${"wifi"}
@@ -253,9 +265,7 @@ export class HassioNetwork extends LitElement {
         ${
           this._dirty
             ? html`<ha-alert alert-type="warning">
-                ${this.hass.localize(
-                  "ui.panel.config.network.supervisor.warning"
-                )}
+                ${this._localize("ui.panel.config.network.supervisor.warning")}
               </ha-alert>`
             : nothing
         }
@@ -266,16 +276,22 @@ export class HassioNetwork extends LitElement {
           @click=${this._updateNetwork}
           .disabled=${!this._dirty}
         >
-          ${this.hass.localize("ui.common.save")}
+          ${this._localize("ui.common.save")}
         </ha-button>
         <ha-button variant="danger" appearance="plain" @click=${this._clear}>
-          ${this.hass.localize("ui.panel.config.network.supervisor.reset")}
+          ${this._localize("ui.panel.config.network.supervisor.reset")}
         </ha-button>
       </div>`;
   }
 
-  private _selectAP(event) {
-    this._wifiConfiguration = event.currentTarget.ap;
+  private _selectAP(ev: CustomEvent<number>) {
+    const ap = this._accessPoints[ev.detail];
+    this._wifiConfiguration = {
+      mode: ap.mode,
+      ssid: ap.ssid,
+      signal: ap.signal,
+      auth: "open",
+    };
     IP_VERSIONS.forEach((version) => {
       if (this._interface![version]!.method === "disabled") {
         this._interface![version]!.method = "auto";
@@ -290,7 +306,10 @@ export class HassioNetwork extends LitElement {
     }
     this._scanning = true;
     try {
-      const aps = await accesspointScan(this.hass, this._interface.interface);
+      const aps = await accesspointScan(
+        this._api.callWS,
+        this._interface.interface
+      );
       this._accessPoints = [];
       aps.accesspoints?.forEach((ap) => {
         if (ap.ssid) {
@@ -309,7 +328,7 @@ export class HassioNetwork extends LitElement {
     } catch (err: any) {
       showAlertDialog(this, {
         title: "Failed to scan for accesspoints",
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     } finally {
       this._scanning = false;
@@ -342,13 +361,13 @@ export class HassioNetwork extends LitElement {
           @change=${this._handleRadioValueChanged}
         >
           <ha-radio-option value="auto">
-            ${this.hass.localize("ui.panel.config.network.supervisor.auto")}
+            ${this._localize("ui.panel.config.network.supervisor.auto")}
           </ha-radio-option>
           <ha-radio-option value="static">
-            ${this.hass.localize("ui.panel.config.network.supervisor.static")}
+            ${this._localize("ui.panel.config.network.supervisor.static")}
           </ha-radio-option>
           <ha-radio-option value="disabled">
-            ${this.hass.localize("ui.panel.config.network.supervisor.disabled")}
+            ${this._localize("ui.panel.config.network.supervisor.disabled")}
           </ha-radio-option>
         </ha-radio-group>
         ${
@@ -361,7 +380,7 @@ export class HassioNetwork extends LitElement {
                       <div class="address-row">
                         <ha-input
                           id="address"
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             "ui.panel.config.network.supervisor.ip"
                           )}
                           .version=${version}
@@ -376,7 +395,7 @@ export class HassioNetwork extends LitElement {
                             ? html`
                                 <ha-input
                                   id="prefix"
-                                  .label=${this.hass.localize(
+                                  .label=${this._localize(
                                     "ui.panel.config.network.supervisor.prefix"
                                   )}
                                   .version=${version}
@@ -390,7 +409,7 @@ export class HassioNetwork extends LitElement {
                             : html`
                                 <ha-input
                                   id="netmask"
-                                  .label=${this.hass.localize(
+                                  .label=${this._localize(
                                     "ui.panel.config.network.supervisor.netmask"
                                   )}
                                   .version=${version}
@@ -407,7 +426,7 @@ export class HassioNetwork extends LitElement {
                           !disableInputs
                             ? html`
                                 <ha-icon-button
-                                  .label=${this.hass.localize("ui.common.delete")}
+                                  .label=${this._localize("ui.common.delete")}
                                   .path=${mdiDeleteOutline}
                                   .version=${version}
                                   .index=${index}
@@ -430,7 +449,7 @@ export class HassioNetwork extends LitElement {
                           appearance="filled"
                           size="s"
                         >
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.config.network.supervisor.add_address"
                           )}
                           <ha-svg-icon
@@ -443,7 +462,7 @@ export class HassioNetwork extends LitElement {
                 }
                 <ha-input
                   id="gateway"
-                  .label=${this.hass.localize(
+                  .label=${this._localize(
                     "ui.panel.config.network.supervisor.gateway"
                   )}
                   .version=${version}
@@ -458,7 +477,7 @@ export class HassioNetwork extends LitElement {
                       <div class="address-row">
                         <ha-input
                           id="nameserver"
-                          .label=${`${this.hass.localize(
+                          .label=${`${this._localize(
                             "ui.panel.config.network.supervisor.dns_server"
                           )}${this._getPredefinedDnsName(nameserver, version)}`}
                           .version=${version}
@@ -472,7 +491,7 @@ export class HassioNetwork extends LitElement {
                             ? html`
                                 <ha-icon-button
                                   slot="end"
-                                  .label=${this.hass.localize("ui.common.delete")}
+                                  .label=${this._localize("ui.common.delete")}
                                   .path=${mdiDeleteOutline}
                                   .version=${version}
                                   .index=${index}
@@ -493,7 +512,7 @@ export class HassioNetwork extends LitElement {
                   class="add-nameserver"
                 >
                   <ha-button appearance="filled" size="s" slot="trigger">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.network.supervisor.add_dns_server"
                     )}
                     <ha-svg-icon
@@ -513,7 +532,7 @@ export class HassioNetwork extends LitElement {
                     `
                   )}
                   <ha-dropdown-item value="add_custom" .version=${version}>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.network.supervisor.custom_dns"
                     )}
                   </ha-dropdown-item>
@@ -586,7 +605,7 @@ export class HassioNetwork extends LitElement {
 
     try {
       await updateNetworkInterface(
-        this.hass,
+        this._api.callWS,
         this._interface!.interface,
         interfaceOptions
       );
@@ -594,10 +613,10 @@ export class HassioNetwork extends LitElement {
       await this._fetchNetworkInfo();
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.network.supervisor.failed_to_change"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     } finally {
       this._processing = false;
@@ -621,9 +640,9 @@ export class HassioNetwork extends LitElement {
   private async _handleTabActivated(ev: CustomEvent): Promise<void> {
     if (this._dirty) {
       const confirm = await showConfirmationDialog(this, {
-        text: this.hass.localize("ui.panel.config.network.supervisor.unsaved"),
-        confirmText: this.hass.localize("ui.common.yes"),
-        dismissText: this.hass.localize("ui.common.no"),
+        text: this._localize("ui.panel.config.network.supervisor.unsaved"),
+        confirmText: this._localize("ui.common.yes"),
+        dismissText: this._localize("ui.common.no"),
       });
       if (!confirm) {
         this.requestUpdate("_interface");
@@ -655,7 +674,7 @@ export class HassioNetwork extends LitElement {
     ev: HASSDomCurrentTargetEvent<HaRadioGroup>
   ): void {
     const source = ev.currentTarget as HaRadioGroup;
-    const value = source.value as "open" | "wep" | "wpa-psk";
+    const value = source.value as WifiConfiguration["auth"];
     this._wifiConfiguration!.auth = value;
     this._dirty = true;
     this.requestUpdate("_wifiConfiguration");
@@ -844,8 +863,11 @@ export class HassioNetwork extends LitElement {
         .add-nameserver {
           margin-top: 16px;
         }
-        ha-list-item {
-          --mdc-list-side-padding: 10px;
+        ha-list-selectable {
+          --ha-list-padding: var(--ha-space-2) 0;
+        }
+        ha-list-item-option {
+          --ha-row-item-padding-inline: 10px;
         }
         .card-actions {
           display: flex;

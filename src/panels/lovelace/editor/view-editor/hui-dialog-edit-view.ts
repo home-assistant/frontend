@@ -6,11 +6,14 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { navigate } from "../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { deepEqual } from "../../../../common/util/deep-equal";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
@@ -24,6 +27,7 @@ import "../../../../components/ha-tab-group";
 import "../../../../components/ha-tab-group-tab";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
+import { apiContext, connectionContext } from "../../../../data/context";
 import {
   fetchConfig,
   isStrategyDashboard,
@@ -41,7 +45,10 @@ import {
   haStyleDialog,
   haStyleDialogFixedTop,
 } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantApi,
+  HomeAssistantConnection,
+} from "../../../../types";
 import type { Lovelace } from "../../types";
 import { SECTIONS_VIEW_LAYOUT } from "../../views/const";
 import { generateDefaultSection } from "../../views/default-section";
@@ -68,9 +75,15 @@ const TABS = ["tab-settings", "tab-background", "tab-visibility"] as const;
 export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfig>()(
   KeyboardShortcutMixin(LitElement)
 ) {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _params?: EditViewDialogParams;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @state() private _lovelace?: Lovelace;
 
@@ -89,6 +102,8 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
   @state() private _currentType = getViewType();
 
   @state() private _open = false;
+
+  @state() private _animateWidth = false;
 
   get _type(): string {
     return getViewType(this._config);
@@ -136,19 +151,19 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     this._params = undefined;
     this._config = {};
     this._yamlMode = false;
+    this._animateWidth = false;
     this._currTab = TABS[0];
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
   private get _viewConfigTitle(): string {
     if (!this._config || !this._config.title) {
-      return this.hass!.localize("ui.panel.lovelace.editor.edit_view.header");
+      return this._localize("ui.panel.lovelace.editor.edit_view.header");
     }
 
-    return this.hass!.localize(
-      "ui.panel.lovelace.editor.edit_view.header_name",
-      { name: this._config.title }
-    );
+    return this._localize("ui.panel.lovelace.editor.edit_view.header_name", {
+      name: this._config.title,
+    });
   }
 
   protected render() {
@@ -179,7 +194,6 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         case "tab-background":
           content = html`
             <hui-view-background-editor
-              .hass=${this.hass}
               .config=${this._config}
               @background-config-changed=${this._viewConfigChanged}
             ></hui-view-background-editor>
@@ -188,7 +202,6 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         case "tab-visibility":
           content = html`
             <hui-view-visibility-editor
-              .hass=${this.hass}
               .config=${this._config}
               @view-visibility-changed=${this._viewVisibilityChanged}
             ></hui-view-visibility-editor>
@@ -209,10 +222,13 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     return html`
       <ha-dialog
         .open=${this._open}
-        width="large"
+        .accessibleLabel=${this._viewConfigTitle}
+        .width=${this._yamlMode ? "full" : "large"}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
+        @dialog-set-fullscreen=${this._stopWidthAnimation}
         class=${classMap({
+          "animate-width": this._animateWidth,
           "yaml-mode": this._yamlMode,
         })}
       >
@@ -220,7 +236,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
           <ha-icon-button
             slot="navigationIcon"
             @click=${this.closeDialog}
-            .label=${this.hass!.localize("ui.common.close")}
+            .label=${this._localize("ui.common.close")}
             .path=${mdiClose}
           ></ha-icon-button>
           <h2 slot="title">${this._viewConfigTitle}</h2>
@@ -231,17 +247,17 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
           >
             <ha-icon-button
               slot="trigger"
-              .label=${this.hass!.localize("ui.common.menu")}
+              .label=${this._localize("ui.common.menu")}
               .path=${mdiDotsVertical}
             ></ha-icon-button>
             <ha-dropdown-item value="toggle-mode">
-              ${this.hass!.localize(
+              ${this._localize(
                 `ui.panel.lovelace.editor.edit_view.edit_${!this._yamlMode ? "yaml" : "ui"}`
               )}
               <ha-svg-icon slot="icon" .path=${mdiPlaylistEdit}></ha-svg-icon>
             </ha-dropdown-item>
             <ha-dropdown-item value="move-to-dashboard">
-              ${this.hass!.localize(
+              ${this._localize(
                 "ui.panel.lovelace.editor.edit_view.move_to_dashboard"
               )}
               <ha-svg-icon
@@ -254,7 +270,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
             convertToSection
               ? html`
                   <ha-alert alert-type="info">
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.edit_view.card_to_section_convert"
                     )}
                     <ha-button
@@ -262,7 +278,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
                       slot="action"
                       @click=${this._convertToSection}
                     >
-                      ${this.hass!.localize(
+                      ${this._localize(
                         "ui.panel.lovelace.editor.edit_view.convert_view"
                       )}
                     </ha-button>
@@ -274,7 +290,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
             convertNotSupported
               ? html`
                   <ha-alert alert-type="warning">
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.edit_view.section_to_card_not_supported"
                     )}
                   </ha-alert>
@@ -291,7 +307,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
                         .panel=${tab}
                         .active=${this._currTab === tab}
                       >
-                        ${this.hass!.localize(
+                        ${this._localize(
                           `ui.panel.lovelace.editor.edit_view.${tab.replace("-", "_")}`
                         )}
                       </ha-tab-group-tab>
@@ -312,7 +328,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
                     appearance="plain"
                     @click=${this._deleteConfirm}
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.edit_view.delete"
                     )}
                   </ha-button>
@@ -340,7 +356,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
                   ></ha-spinner>`
                 : nothing
             }
-            ${this.hass!.localize("ui.common.save")}</ha-button
+            ${this._localize("ui.common.save")}</ha-button
           >
         </ha-dialog-footer>
       </ha-dialog>
@@ -364,7 +380,13 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     }
   }
 
+  // The code editor's fullscreen changes the height at once, so the width must not lag behind
+  private _stopWidthAnimation() {
+    this._animateWidth = false;
+  }
+
   private async _toggleMode() {
+    this._animateWidth = true;
     this._yamlMode = !this._yamlMode;
     if (this._yamlMode) {
       await this.updateComplete;
@@ -391,12 +413,12 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
 
     try {
       toConfig = (await fetchConfig(
-        this.hass!.connection,
+        this._connection.connection,
         urlPath,
         false
       )) as LovelaceConfig;
     } catch (err: any) {
-      errorMessage = this.hass!.localize(
+      errorMessage = this._localize(
         "ui.panel.lovelace.editor.select_dashboard.get_config_failed"
       );
       // eslint-disable-next-line no-console
@@ -404,14 +426,14 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     }
 
     if (toConfig && isStrategyDashboard(toConfig)) {
-      errorMessage = this.hass!.localize(
+      errorMessage = this._localize(
         "ui.panel.lovelace.editor.select_dashboard.cannot_move_to_strategy"
       );
     }
 
     if (!errorMessage) {
       const [newFromConfig, newToConfig] = moveViewToDashboard(
-        this.hass!,
+        this._localize,
         this._lovelace!.config,
         toConfig,
         this._params!.viewIndex!
@@ -421,25 +443,25 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
       const oldToConfig = toConfig;
 
       undoAction = async () => {
-        await saveConfig(this.hass!, urlPath, oldToConfig);
+        await saveConfig(this._api.callWS, urlPath, oldToConfig);
         await this._lovelace!.saveConfig(oldFromConfig);
       };
 
       try {
         await this._lovelace!.saveConfig(newFromConfig);
-        await saveConfig(this.hass!, urlPath, newToConfig);
+        await saveConfig(this._api.callWS, urlPath, newToConfig);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error(err);
         try {
           await undoAction();
-          errorMessage = this.hass!.localize(
+          errorMessage = this._localize(
             "ui.panel.lovelace.editor.select_dashboard.move_failed"
           );
         } catch (revertError) {
           // eslint-disable-next-line no-console
           console.error(revertError);
-          errorMessage = this.hass!.localize(
+          errorMessage = this._localize(
             "ui.panel.lovelace.editor.select_dashboard.revert_failed"
           );
         }
@@ -453,13 +475,13 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     } else {
       this._lovelace!.showToast({
         id: LOVELACE_EDIT_TOAST_ID,
-        message: this.hass!.localize(
+        message: this._localize(
           "ui.panel.lovelace.editor.select_dashboard.success"
         ),
         duration: 4000,
         action: {
           action: undoAction,
-          text: this.hass!.localize("ui.common.undo"),
+          text: this._localize("ui.common.undo"),
         },
       });
       this.closeDialog();
@@ -472,16 +494,16 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
       return;
     }
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._localize(
         "ui.panel.lovelace.editor.edit_view.convert_view_title"
       ),
-      text: this.hass!.localize(
+      text: this._localize(
         "ui.panel.lovelace.editor.edit_view.convert_view_text"
       ),
-      confirmText: this.hass!.localize(
+      confirmText: this._localize(
         "ui.panel.lovelace.editor.edit_view.convert_view_action"
       ),
-      dismissText: this.hass!.localize("ui.common.cancel"),
+      dismissText: this._localize("ui.common.cancel"),
     });
 
     if (!confirm) {
@@ -492,13 +514,13 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
       ...this._config,
     };
     newConfig.type = SECTIONS_VIEW_LAYOUT;
-    newConfig.sections = [generateDefaultSection(this.hass!.localize)];
+    newConfig.sections = [generateDefaultSection(this._localize)];
     newConfig.path = undefined;
     const lovelace = this._params!.lovelace!;
 
     try {
       await lovelace.saveConfig(
-        addView(this.hass!, lovelace.config, newConfig)
+        addView(this._localize, lovelace.config, newConfig)
       );
       if (this._params.saveCallback) {
         this._params.saveCallback(lovelace.config.views.length, newConfig);
@@ -506,7 +528,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
       this.closeDialog();
     } catch (err: any) {
       showAlertDialog(this, {
-        text: `${this.hass!.localize(
+        text: `${this._localize(
           "ui.panel.lovelace.editor.edit_view.saving_failed"
         )}: ${err.message}`,
       });
@@ -542,12 +564,12 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     const named = this._config?.title ? "named" : "unnamed";
 
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass!.localize("ui.panel.lovelace.views.delete_title"),
-      text: this.hass!.localize(
+      title: this._localize("ui.panel.lovelace.views.delete_title"),
+      text: this._localize(
         `ui.panel.lovelace.views.delete_${named}_view_${type}`,
         { name: this._config?.title }
       ),
-      confirmText: this.hass!.localize("ui.common.delete"),
+      confirmText: this._localize("ui.common.delete"),
       destructive: true,
     });
 
@@ -580,7 +602,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     };
     // Ensure we have at least one section if we are in sections view
     if (viewConf.type === SECTIONS_VIEW_LAYOUT && !viewConf.sections?.length) {
-      viewConf.sections = [generateDefaultSection(this.hass!.localize)];
+      viewConf.sections = [generateDefaultSection(this._localize)];
     } else if (!viewConf.cards?.length) {
       viewConf.cards = [];
     }
@@ -590,9 +612,9 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
     try {
       await lovelace.saveConfig(
         this._creatingView
-          ? addView(this.hass!, lovelace.config, viewConf)
+          ? addView(this._localize, lovelace.config, viewConf)
           : replaceView(
-              this.hass!,
+              this._localize,
               lovelace.config,
               this._params.viewIndex!,
               viewConf
@@ -607,7 +629,7 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
       this.closeDialog();
     } catch (err: any) {
       showAlertDialog(this, {
-        text: `${this.hass!.localize(
+        text: `${this._localize(
           "ui.panel.lovelace.editor.edit_view.saving_failed"
         )}: ${err.message}`,
       });
@@ -678,6 +700,29 @@ export class HuiDialogEditView extends DirtyStateProviderMixin<LovelaceViewConfi
         }
         ha-dialog.yaml-mode {
           --dialog-content-padding: 0;
+        }
+        @media (min-width: 1000px) {
+          ha-dialog.yaml-mode {
+            /* 80px - margin of the dialog
+               137px - header and footer */
+            --code-mirror-max-height: calc(100vh - 217px);
+          }
+        }
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
+        ha-dialog.animate-width {
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
         }
         h2 {
           margin: 0;
