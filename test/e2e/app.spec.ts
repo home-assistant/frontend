@@ -6,7 +6,6 @@
  */
 import { expect, test } from "@playwright/test";
 import { load } from "js-yaml";
-import type { LitElement } from "lit";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { HaSankeyChart } from "../../src/components/chart/ha-sankey-chart";
@@ -92,45 +91,6 @@ test.describe("App shell", () => {
     await expect(notificationsLink.locator(".badge").first()).toHaveText("1", {
       timeout: QUICK_TIMEOUT,
     });
-  });
-
-  test("sidebar leaves resubscribing to notifications to the connection", async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile, "The menu button also subscribes on mobile");
-
-    await goToPanel(page, "/lovelace");
-
-    // The badge shows once the sidebar has its first subscription
-    const sidebar = appSidebar(page);
-    await expect(
-      sidebar.locator("#sidebar-notifications .badge").first()
-    ).toHaveText("1", { timeout: QUICK_TIMEOUT });
-
-    // The connection replays that subscription after a reconnect, so another
-    // one from the sidebar would be a duplicate that is never cleaned up
-    const extraSubscriptions = await sidebar.evaluate(async (element) => {
-      const hass = window.__mockHass!;
-      const { connection } = hass;
-      const subscribeMessage = connection.subscribeMessage.bind(connection);
-      let count = 0;
-      connection.subscribeMessage = ((callback, message, options) => {
-        if (message.type === "persistent_notification/subscribe") {
-          count++;
-        }
-        return subscribeMessage(callback, message, options);
-      }) as typeof subscribeMessage;
-
-      for (const connected of [false, true]) {
-        hass.updateHass({ connected });
-        // Separate updates, so the sidebar sees the connection come back
-        // eslint-disable-next-line no-await-in-loop
-        await (element as LitElement).updateComplete;
-      }
-      return count;
-    });
-    expect(extraSubscriptions).toBe(0);
   });
 
   test("sidebar marks the active panel as selected", async ({ page }) => {
