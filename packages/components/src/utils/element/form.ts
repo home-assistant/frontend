@@ -62,3 +62,30 @@ export const submitImplicitly = (form: HTMLFormElement): void => {
     form.requestSubmit();
   }
 };
+
+/** Whether the event is Enter alone, which submits a form from a text field. */
+export const isPlainEnter = (ev: KeyboardEvent): boolean =>
+  ev.key === "Enter" &&
+  !ev.isComposing &&
+  // Safari sends the Enter that confirms an IME entry after composing ends
+  ev.keyCode !== 229 &&
+  !ev.shiftKey &&
+  !ev.ctrlKey &&
+  !ev.metaKey &&
+  !ev.altKey;
+
+/**
+ * Submits the form like a native input does on Enter, unless a listener
+ * further out handles the event.
+ */
+export const submitOnEnter = (
+  ev: KeyboardEvent,
+  getForm: () => HTMLFormElement | null
+): void => {
+  setTimeout(() => {
+    const form = getForm();
+    if (!ev.defaultPrevented && form) {
+      submitImplicitly(form);
+    }
+  });
+};
