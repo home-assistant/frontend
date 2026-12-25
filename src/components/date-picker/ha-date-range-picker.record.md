@@ -51,7 +51,7 @@ Built on `LitElement`. A field that opens `date-range-picker` in a Web Awesome p
 
 - `variant.1` Minimal: only a calendar icon button.
 - `variant.2` Time picker: adds time fields.
-- `variant.3` Extended presets: adds this month, this year and recent hour and day ranges.
+- `variant.3` Extended presets: adds this / last week, month, quarter, year and recent hour and day ranges.
 - `variant.4` Backdrop: dims the page behind the popover.
 - `variant.5` Popover placement.
 
