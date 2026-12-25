@@ -242,8 +242,8 @@ importers:
         specifier: 2.0.17
         version: 2.0.17
       '@formatjs/intl-datetimeformat':
-        specifier: 9.0.0
-        version: 9.0.0
+        specifier: 9.0.1
+        version: 9.0.1
       '@formatjs/intl-displaynames':
         specifier: 8.0.7
         version: 8.0.7
@@ -2185,8 +2185,8 @@ packages:
   '@formatjs/icu-skeleton-parser@2.1.13':
     resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
 
-  '@formatjs/intl-datetimeformat@9.0.0':
-    resolution: {integrity: sha512-xPzAbzvm5/wb6yITWeTAjvlsf6sLAz8DxmX3EykgcS87isxc9h/bpGJkF/5DG4Diugq/w94YHZkVbwizWumVKA==}
+  '@formatjs/intl-datetimeformat@9.0.1':
+    resolution: {integrity: sha512-2Ozc4AIxsixzcsmgtKB6IghKjO7O8Cy2WyQ9vjJMT61YkGi/WlwBetshtOQVbNFRvOk0c5SBbkNC+B4JI2ZPeA==}
 
   '@formatjs/intl-displaynames@8.0.7':
     resolution: {integrity: sha512-KiGsXTA/chwj7/yxi9vPdqcz0+Qwl8NcNe8zCY1sjTMbWnjf40BkeM6/u5Izv6vXcx544zeUxOHpRE5JcsbncA==}
@@ -10713,7 +10713,7 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@formatjs/intl-datetimeformat@9.0.0':
+  '@formatjs/intl-datetimeformat@9.0.1':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.4
 

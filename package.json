@@ -54,7 +54,7 @@
     "@codemirror/view": "6.44.3",
     "@date-fns/tz": "1.5.0",
     "@egjs/hammerjs": "2.0.17",
-    "@formatjs/intl-datetimeformat": "9.0.0",
+    "@formatjs/intl-datetimeformat": "9.0.1",
     "@formatjs/intl-displaynames": "8.0.7",
     "@formatjs/intl-durationformat": "0.13.3",
     "@formatjs/intl-getcanonicallocales": "4.0.2",
