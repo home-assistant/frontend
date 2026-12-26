@@ -1,10 +1,10 @@
 import {
   mdiChevronDown,
-  mdiMonitor,
   mdiPause,
   mdiPlay,
   mdiPlayPause,
   mdiStop,
+  mdiSpeaker,
   mdiVolumeHigh,
 } from "@mdi/js";
 import type { PropertyValues } from "lit";
@@ -49,6 +49,8 @@ import type {
 } from "../../data/media-player";
 import {
   BROWSER_PLAYER,
+  NATIVE_PLAYER,
+  isLocalMediaPlayer,
   MediaPlayerEntityFeature,
   cleanupMediaTitle,
   computeMediaControls,
@@ -68,6 +70,10 @@ import type {
 } from "../../types";
 import "../lovelace/components/hui-marquee";
 import { BrowserMediaPlayer } from "./browser-media-player";
+import {
+  NativeMediaPlayer,
+  nativeAudioStateToEntity,
+} from "./native-media-player";
 
 declare global {
   interface HASSDomEvents {
@@ -79,6 +85,18 @@ declare global {
 export class BarMediaPlayer extends LitElement {
   @property({ attribute: false }) public entityId!: string;
 
+  @property({ attribute: false })
+  public localPlayer: typeof BROWSER_PLAYER | typeof NATIVE_PLAYER =
+    BROWSER_PLAYER;
+
+  @property({ type: Boolean, attribute: false })
+  public allowRemoteControl = false;
+
+  @property({ attribute: false }) public nativeAudioSessionId?: string;
+
+  @property({ type: Boolean, attribute: false })
+  public nativeAudioAvailable = false;
+
   @property({ type: Boolean, reflect: true }) public narrow = false;
 
   @query(".progress-slider") private _progressBar?: HaSlider;
@@ -89,7 +107,7 @@ export class BarMediaPlayer extends LitElement {
 
   @state() private _newMediaExpected = false;
 
-  @state() private _browserPlayer?: BrowserMediaPlayer;
+  @state() private _browserPlayer?: BrowserMediaPlayer | NativeMediaPlayer;
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
@@ -149,8 +167,15 @@ export class BarMediaPlayer extends LitElement {
     this._tearDownBrowserPlayer();
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
   public showResolvingNewMediaPicked() {
-    this._tearDownBrowserPlayer();
+    if (this.entityId !== NATIVE_PLAYER) {
+      this._tearDownBrowserPlayer();
+    }
     this._newMediaExpected = true;
     // Sometimes the state does not update when playing media, like with TTS, so we wait max 2 secs and then stop waiting
     this._debouncedResetMediaExpected();
@@ -164,9 +189,54 @@ export class BarMediaPlayer extends LitElement {
     this._newMediaExpected = false;
   }
 
-  public playItem(item: MediaPlayerItem, resolved: ResolvedMediaSource) {
+  public async stopNativePlayback() {
+    const bridge = window.companionAudio;
+    if (!this.nativeAudioAvailable || !bridge) return;
+
+    let timeout: number | undefined;
+    try {
+      await Promise.race([
+        (async () => {
+          const snapshot = await bridge.request("state", {});
+          if (snapshot.session_id) {
+            await bridge.request("stop", {
+              session_id: snapshot.session_id,
+            });
+          }
+        })(),
+        new Promise<never>((_, reject) => {
+          timeout = window.setTimeout(
+            () => reject(new Error("Native audio stop timed out")),
+            2000
+          );
+        }),
+      ]);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn("Unable to stop native audio before other playback", error);
+    } finally {
+      if (timeout !== undefined) {
+        window.clearTimeout(timeout);
+      }
+    }
+  }
+
+  public async playItem(item: MediaPlayerItem, resolved: ResolvedMediaSource) {
+    if (this.entityId === NATIVE_PLAYER) {
+      this._ensureNativePlayer();
+      if (!(this._browserPlayer instanceof NativeMediaPlayer)) {
+        throw new Error("Native audio is unavailable");
+      }
+      await this._browserPlayer.playItem(item, resolved);
+      this._newMediaExpected = false;
+      return;
+    }
     if (this.entityId !== BROWSER_PLAYER) {
       throw Error("Only browser supported");
+    }
+    await this.stopNativePlayback();
+    if (this.entityId !== BROWSER_PLAYER) {
+      throw new Error("Playback target changed");
     }
     this._tearDownBrowserPlayer();
     this._browserPlayer = new BrowserMediaPlayer(
@@ -186,6 +256,39 @@ export class BarMediaPlayer extends LitElement {
     this._newMediaExpected = false;
   }
 
+  private _showNativeError = () => {
+    showAlertDialog(this, {
+      text: this._i18n.localize(
+        "ui.components.media-browser.native_audio_error"
+      ),
+    });
+  };
+
+  private _ensureNativePlayer() {
+    if (
+      this._browserPlayer instanceof NativeMediaPlayer ||
+      !window.companionAudio
+    ) {
+      return;
+    }
+    this._tearDownBrowserPlayer();
+    this._browserPlayer = new NativeMediaPlayer(
+      window.companionAudio,
+      () => this.requestUpdate("_browserPlayer"),
+      this._showNativeError,
+      this.allowRemoteControl,
+      this._showRemoteControlError
+    );
+  }
+
+  private _showRemoteControlError = () => {
+    showAlertDialog(this, {
+      text: this._i18n.localize(
+        "ui.components.media-browser.native_audio_remote_control_error"
+      ),
+    });
+  };
+
   protected render() {
     if (this._newMediaExpected) {
       return html`
@@ -200,7 +303,7 @@ export class BarMediaPlayer extends LitElement {
       `;
     }
 
-    const isBrowser = this.entityId === BROWSER_PLAYER;
+    const isBrowser = isLocalMediaPlayer(this.entityId);
     const stateObj = this._stateObj;
 
     if (!stateObj) {
@@ -252,7 +355,7 @@ export class BarMediaPlayer extends LitElement {
         class=${classMap({
           info: true,
           pointer: !isBrowser,
-          app: this._browserPlayer?.item.media_class === "app",
+          app: this._browserPlayer?.item?.media_class === "app",
         })}
         @click=${this._openMoreInfo}
       >
@@ -361,7 +464,7 @@ export class BarMediaPlayer extends LitElement {
     stateObj: MediaPlayerEntity | undefined,
     volumeValue: number
   ) {
-    const isBrowser = this.entityId === BROWSER_PLAYER;
+    const isBrowser = isLocalMediaPlayer(this.entityId);
     return html`
     <div class="choose-player ${isBrowser ? "browser" : ""}">
       ${
@@ -402,7 +505,13 @@ export class BarMediaPlayer extends LitElement {
 
           <ha-media-player-picker
             class="player-menu"
-            .value=${this.entityId}
+            .localPlayer=${this.localPlayer}
+            .nativeAudioSessionId=${this.nativeAudioSessionId}
+            .value=${
+              isLocalMediaPlayer(this.entityId)
+                ? this.localPlayer
+                : this.entityId
+            }
             @value-changed=${this._handlePlayerSelect}
           >
             <ha-button slot="field">
@@ -448,7 +557,7 @@ export class BarMediaPlayer extends LitElement {
 
   private _renderIcon(isBrowser: boolean, stateObj?: MediaPlayerEntity) {
     if (isBrowser) {
-      return html`<ha-svg-icon .path=${mdiMonitor}></ha-svg-icon>`;
+      return html`<ha-svg-icon .path=${mdiSpeaker}></ha-svg-icon>`;
     }
     if (stateObj) {
       return html` <ha-state-icon .stateObj=${stateObj}></ha-state-icon> `;
@@ -464,9 +573,18 @@ export class BarMediaPlayer extends LitElement {
       this._tearDownBrowserPlayer();
       this._newMediaExpected = false;
     }
+    if (this.entityId === NATIVE_PLAYER && this.isConnected) {
+      this._ensureNativePlayer();
+    }
+    if (
+      changedProps.has("allowRemoteControl") &&
+      this._browserPlayer instanceof NativeMediaPlayer
+    ) {
+      this._browserPlayer.setRemoteControlAllowed(this.allowRemoteControl);
+    }
     if (
       !changedProps.has("_entityStateObj") ||
-      this.entityId === BROWSER_PLAYER
+      isLocalMediaPlayer(this.entityId)
     ) {
       return;
     }
@@ -478,7 +596,7 @@ export class BarMediaPlayer extends LitElement {
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
 
-    if (this.entityId === BROWSER_PLAYER) {
+    if (isLocalMediaPlayer(this.entityId)) {
       if (!changedProps.has("_browserPlayer")) {
         return;
       }
@@ -492,10 +610,12 @@ export class BarMediaPlayer extends LitElement {
   }
 
   private get _stateObj(): MediaPlayerEntity | undefined {
-    if (this.entityId === BROWSER_PLAYER) {
+    if (isLocalMediaPlayer(this.entityId)) {
       return this._browserPlayer
         ? this._browserPlayer.toStateObj()
-        : BrowserMediaPlayer.idleStateObj();
+        : this.entityId === NATIVE_PLAYER
+          ? nativeAudioStateToEntity()
+          : BrowserMediaPlayer.idleStateObj();
     }
     return this._entityStateObj ?? undefined;
   }
@@ -508,7 +628,7 @@ export class BarMediaPlayer extends LitElement {
   }
 
   private _openMoreInfo() {
-    if (this.entityId === BROWSER_PLAYER) {
+    if (isLocalMediaPlayer(this.entityId)) {
       return;
     }
     fireEvent(this, "hass-more-info", { entityId: this.entityId });
@@ -536,6 +656,10 @@ export class BarMediaPlayer extends LitElement {
     e: MouseEvent & HASSDomCurrentTargetEvent<HTMLElement>
   ): void {
     const action = e.currentTarget.getAttribute("action")!;
+    if (this._browserPlayer instanceof NativeMediaPlayer) {
+      this._browserPlayer.control(action);
+      return;
+    }
     if (!this._browserPlayer) {
       handleMediaControlClick(
         this._api.callService,
@@ -559,7 +683,7 @@ export class BarMediaPlayer extends LitElement {
     const newValue = e.target.value;
     this._progressController.seek(newValue);
 
-    if (this.entityId === BROWSER_PLAYER) {
+    if (isLocalMediaPlayer(this.entityId)) {
       this._browserPlayer?.seek(newValue);
       return;
     }
