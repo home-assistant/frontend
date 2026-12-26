@@ -8,6 +8,8 @@ export interface CalendarEventDetailDialogParams {
   canEdit?: boolean;
   updated: () => void;
   color?: string;
+  /** The event's start day in the user's alternate calendars */
+  alternateDates?: { name: string; text: string }[];
 }
 
 export const loadCalendarEventDetailDialog = () =>
