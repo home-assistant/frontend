@@ -108,7 +108,10 @@ export const stateColorProperties = (
 
   // Special rules for battery coloring
   if (domain === "sensor" && dc === "battery") {
-    const property = batteryStateColorProperty(compareState);
+    const property = batteryStateColorProperty(
+      compareState,
+      stateObj.attributes.battery_threshold
+    );
     if (property) {
       return [property];
     }

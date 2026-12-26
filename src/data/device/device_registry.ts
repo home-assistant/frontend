@@ -31,6 +31,8 @@ export interface DeviceRegistryEntry extends RegistryEntry {
   model_id: string | null;
   name: string | null;
   labels: string[];
+  // Battery percentage below which the device counts as low
+  battery_threshold?: number | null;
   sw_version: string | null;
   hw_version: string | null;
   serial_number: string | null;
@@ -165,6 +167,7 @@ export interface DeviceRegistryEntryMutableParams {
   name_by_user?: string | null;
   disabled_by?: string | null;
   labels?: string[];
+  battery_threshold?: number | null;
 }
 
 /**

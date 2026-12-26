@@ -20,9 +20,13 @@ import type {
   LovelaceStrategyGenerateOptions,
 } from "../../lovelace/strategies/types";
 import { BINARY_STATE_ON } from "../../../common/const";
+import { isBatteryLow } from "../../../common/entity/battery_low";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { getDeviceEntityDisplayLookup } from "../../../data/device/device_registry";
-import { findBatteryChargingEntity } from "../../../data/entity/entity_registry";
+import {
+  findBatteryChargingEntity,
+  findBatteryLowEntity,
+} from "../../../data/entity/entity_registry";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { getEnergyPreferences } from "../../../data/energy";
 import { getHomeBatteryStateOfChargeEntities } from "../../../data/energy-battery";
@@ -86,8 +90,6 @@ export const fetchHomeBatteryStateOfChargeEntities = async (
   return getHomeBatteryStateOfChargeEntities(prefs);
 };
 
-const LOW_BATTERY_THRESHOLD = 20;
-
 const _deviceEntityLookup = memoizeOne((entities: HomeAssistant["entities"]) =>
   getDeviceEntityDisplayLookup(Object.values(entities))
 );
@@ -106,7 +108,10 @@ export const filterLowBatteryEntities = (
     }
 
     const stateValue = parseFloat(state);
-    if (isNaN(stateValue) || stateValue > LOW_BATTERY_THRESHOLD) {
+    if (
+      isNaN(stateValue) ||
+      !isBatteryLow(stateValue, states[entityId].attributes.battery_threshold)
+    ) {
       return false;
     }
 
@@ -115,9 +120,18 @@ export const filterLowBatteryEntities = (
       return true;
     }
 
+    const deviceEntities = _deviceEntityLookup(entities)[deviceId] ?? [];
+
+    // A device that reports low itself overrules its percentage
+    const lowEntity = findBatteryLowEntity(states, deviceEntities);
+    const reportedLow = lowEntity && states[lowEntity.entity_id].state;
+    if (reportedLow === "on" || reportedLow === "off") {
+      return false;
+    }
+
     const batteryChargingEntity = findBatteryChargingEntity(
       states,
-      _deviceEntityLookup(entities)[deviceId] ?? []
+      deviceEntities
     );
     const batteryCharging = batteryChargingEntity
       ? states[batteryChargingEntity.entity_id]

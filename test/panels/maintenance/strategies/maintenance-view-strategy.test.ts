@@ -16,10 +16,10 @@ import { createMockEntityState, createMockHass } from "../../../fixtures/hass";
 describe("filterLowBatteryEntities", () => {
   it("filters numeric battery entities by the low battery threshold", () => {
     const hass = createMockHass({
-      "sensor.low_battery": createMockEntityState("sensor.low_battery", "20", {
+      "sensor.low_battery": createMockEntityState("sensor.low_battery", "19", {
         device_class: "battery",
       }),
-      "sensor.ok_battery": createMockEntityState("sensor.ok_battery", "21", {
+      "sensor.ok_battery": createMockEntityState("sensor.ok_battery", "20", {
         device_class: "battery",
       }),
     });
@@ -30,6 +30,63 @@ describe("filterLowBatteryEntities", () => {
         "sensor.ok_battery",
       ])
     ).toEqual(["sensor.low_battery"]);
+  });
+
+  it("uses the battery threshold attribute if set", () => {
+    const battery = (state: string, battery_threshold?: number) =>
+      createMockEntityState("sensor.battery", state, {
+        device_class: "battery",
+        battery_threshold,
+      });
+    const hass = createMockHass({
+      "sensor.below": battery("30", 31),
+      "sensor.default": battery("30"),
+      "sensor.off": battery("0", 0),
+    });
+
+    expect(
+      filterLowBatteryEntities(hass.states, hass.entities, [
+        "sensor.below",
+        "sensor.default",
+        "sensor.off",
+      ])
+    ).toEqual(["sensor.below"]);
+  });
+
+  it("lets a device that reports low itself overrule the percentage", () => {
+    const entities = {
+      "sensor.battery": mockEntity({
+        entity_id: "sensor.battery",
+        device_id: "device_1",
+      }),
+      "binary_sensor.battery_low": mockEntity({
+        entity_id: "binary_sensor.battery_low",
+        device_id: "device_1",
+      }),
+    };
+    const lowEntities = (reported: string) => {
+      const hass = createMockHass(
+        {
+          "sensor.battery": createMockEntityState("sensor.battery", "5", {
+            device_class: "battery",
+          }),
+          "binary_sensor.battery_low": createMockEntityState(
+            "binary_sensor.battery_low",
+            reported,
+            { device_class: "battery" }
+          ),
+        },
+        { entities }
+      );
+      return filterLowBatteryEntities(hass.states, hass.entities, [
+        "sensor.battery",
+        "binary_sensor.battery_low",
+      ]);
+    };
+
+    expect(lowEntities("off")).toEqual([]);
+    expect(lowEntities("on")).toEqual(["binary_sensor.battery_low"]);
+    expect(lowEntities("unavailable")).toEqual(["sensor.battery"]);
   });
 
   it("excludes a low battery when its device is charging", () => {

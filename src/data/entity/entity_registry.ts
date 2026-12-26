@@ -249,6 +249,16 @@ export const findBatteryEntity = <T extends { entity_id: string }>(
   return undefined;
 };
 
+export const findBatteryLowEntity = <T extends { entity_id: string }>(
+  states: HomeAssistant["states"],
+  entities: T[]
+): T | undefined =>
+  entities.find(
+    (entity) =>
+      computeDomain(entity.entity_id) === "binary_sensor" &&
+      states[entity.entity_id]?.attributes.device_class === "battery"
+  );
+
 export const findBatteryChargingEntity = <T extends { entity_id: string }>(
   states: HomeAssistant["states"],
   entities: T[]

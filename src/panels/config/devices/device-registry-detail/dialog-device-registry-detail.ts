@@ -1,9 +1,12 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import { DEFAULT_BATTERY_THRESHOLD } from "../../../../common/entity/battery_low";
 import { computeDeviceNameDisplay } from "../../../../common/entity/compute_device_name";
+import { computeDomain } from "../../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-adaptive-dialog";
 import "../../../../components/ha-alert";
@@ -14,9 +17,19 @@ import "../../../../components/ha-labels-picker";
 import type { HaSwitch } from "../../../../components/ha-switch";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
+import {
+  entitiesContext,
+  entityStatesHubContext,
+} from "../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../data/device/device_registry";
+import {
+  findBatteryEntity,
+  findBatteryLowEntity,
+} from "../../../../data/entity/entity_registry";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
+import type { EntityStatesHub } from "../../../../state/entity-states-hub";
+import type { HomeAssistant } from "../../../../types";
 import type { DeviceRegistryDetailDialogParams } from "./show-dialog-device-registry-detail";
 
 interface DeviceFormState {
@@ -24,6 +37,7 @@ interface DeviceFormState {
   areaId: string;
   labels: string[];
   disabledBy: DeviceRegistryEntry["disabled_by"];
+  batteryThreshold?: string;
 }
 
 @customElement("dialog-device-registry-detail")
@@ -48,6 +62,16 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
 
   @state() private _submitting = false;
 
+  // undefined: threshold not used, so no field. Empty: use the default.
+  @state() private _batteryThreshold?: string;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: HomeAssistant["entities"];
+
+  // Read once when the dialog opens, so state changes don't need to rerender
+  @consume({ context: entityStatesHubContext, subscribe: true })
+  private _statesHub!: EntityStatesHub;
+
   public async showDialog(
     params: DeviceRegistryDetailDialogParams
   ): Promise<void> {
@@ -57,9 +81,29 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
     this._areaId = this._params.device.area_id || "";
     this._labels = this._params.device.labels || [];
     this._disabledBy = this._params.device.disabled_by;
+    this._batteryThreshold = undefined;
     this._open = true;
-    this._initDirtyTracking({ type: "deep" }, this._currentState());
+    // The contexts are only available once the dialog is in the DOM
     await this.updateComplete;
+    if (this._usesBatteryThreshold(params.device.id)) {
+      this._batteryThreshold =
+        params.device.battery_threshold?.toString() ?? "";
+    }
+    this._initDirtyTracking({ type: "deep" }, this._currentState());
+  }
+
+  // Only for a percentage sensor on a device that doesn't report low itself
+  private _usesBatteryThreshold(deviceId: string): boolean {
+    const states = Object.fromEntries(this._statesHub.states);
+    const entities = Object.values(this._entities).filter(
+      (entity) => entity.device_id === deviceId
+    );
+    const battery = findBatteryEntity(states, entities);
+    return (
+      !!battery &&
+      computeDomain(battery.entity_id) === "sensor" &&
+      !findBatteryLowEntity(states, entities)
+    );
   }
 
   private _currentState(): DeviceFormState {
@@ -68,6 +112,7 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
       areaId: this._areaId,
       labels: this._labels,
       disabledBy: this._disabledBy,
+      batteryThreshold: this._batteryThreshold,
     };
   }
 
@@ -116,6 +161,28 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
               .value=${this._labels}
               @value-changed=${this._labelsChanged}
             ></ha-labels-picker>
+            ${
+              this._batteryThreshold === undefined
+                ? nothing
+                : html`<ha-input
+                    type="number"
+                    min="0"
+                    max="100"
+                    input-suffix="%"
+                    .value=${this._batteryThreshold}
+                    .placeholder=${String(DEFAULT_BATTERY_THRESHOLD)}
+                    .label=${this._localize(
+                      "ui.dialogs.device-registry-detail.battery_threshold"
+                    )}
+                    .hint=${this._localize(
+                      "ui.dialogs.device-registry-detail.battery_threshold_hint",
+                      { default: DEFAULT_BATTERY_THRESHOLD }
+                    )}
+                    auto-validate
+                    .disabled=${this._submitting}
+                    @input=${this._batteryThresholdInput}
+                  ></ha-input>`
+            }
             <div class="row">
               <ha-switch
                 .checked=${!this._disabledBy}
@@ -191,6 +258,12 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
     this._updateDirtyState(this._currentState());
   }
 
+  private _batteryThresholdInput(ev: InputEvent): void {
+    this._error = undefined;
+    this._batteryThreshold = (ev.target as HaInput).value ?? "";
+    this._updateDirtyState(this._currentState());
+  }
+
   private _areaPicked(event: CustomEvent): void {
     this._areaId = event.detail.value;
     this._updateDirtyState(this._currentState());
@@ -208,12 +281,21 @@ class DialogDeviceRegistryDetail extends DirtyStateProviderMixin<DeviceFormState
 
   private async _updateEntry(): Promise<void> {
     this._submitting = true;
+    const batteryThreshold = this._batteryThreshold
+      ? Number(this._batteryThreshold)
+      : null;
     try {
       await this._params!.updateEntry({
         name_by_user: this._nameByUser.trim() || null,
         area_id: this._areaId || null,
         labels: this._labels || null,
         disabled_by: this._disabledBy || null,
+        // Only sent when changed, so other edits work without the core field
+        ...(this._batteryThreshold !== undefined &&
+          batteryThreshold !==
+            (this._params!.device.battery_threshold ?? null) && {
+            battery_threshold: batteryThreshold,
+          }),
       });
       this._markDirtyStateClean();
       this.closeDialog();
