@@ -1057,7 +1057,9 @@ export class HaMediaPlayerBrowse extends LitElement {
         return;
       }
       this._gridCardObserver ??= new ResizeObserver(([entry]) => {
-        const height = entry.borderBoxSize[0].blockSize;
+        const height =
+          entry.borderBoxSize?.[0]?.blockSize ??
+          (entry.target as HTMLElement).offsetHeight;
         if (height > 0) {
           this._gridCardHeight = Math.ceil(height);
         }
