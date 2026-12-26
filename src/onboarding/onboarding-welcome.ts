@@ -169,9 +169,9 @@ class OnboardingWelcome extends LitElement {
         }
 
         ha-list-base {
-          width: 100%;
+          align-self: stretch;
+          margin-inline: calc(var(--ha-space-4) * -1);
           padding-bottom: 0;
-          --ha-row-item-padding-inline: 0;
         }
       `,
       skeletonStyles,
