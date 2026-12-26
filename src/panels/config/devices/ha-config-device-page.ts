@@ -1615,6 +1615,7 @@ export class HaConfigDevicePage extends LitElement {
       this._i18n.localize,
       this._i18n.loadFragmentTranslation,
       this._ui.panels,
+
       {
         sectionStrategy: { type: "device", device_id: deviceId },
         showCardDialog: (params) =>

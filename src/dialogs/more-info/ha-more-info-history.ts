@@ -16,6 +16,7 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  devicesContext,
   entitiesContext,
   formattersContext,
   internationalizationContext,
@@ -63,6 +64,9 @@ export class MoreInfoHistory extends LitElement {
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entities?: ContextType<typeof entitiesContext>;
+
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: ContextType<typeof devicesContext>;
 
   @consume({ context: formattersContext, subscribe: true })
   private _formatters?: ContextType<typeof formattersContext>;
@@ -301,6 +305,7 @@ export class MoreInfoHistory extends LitElement {
         this._stateHistory = computeHistory(
           this._states ?? {},
           this._entities ?? {},
+          this._devices ?? {},
           this._hassConfig!,
           i18n.locale,
           i18n.localize,
