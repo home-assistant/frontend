@@ -31,6 +31,11 @@ export interface AlternateDate {
    * or a name like `Tevet` for calendars whose month numbers shift (Hebrew)
    */
   month: string;
+  /**
+   * What the language writes between day and month in numeric dates, like
+   * `/`, `.`, or `/` after a right-to-left mark in Arabic
+   */
+  separator: string;
   /** Month name, like `Rajab` or `Adar II` */
   monthName: string;
   /** Full date, like `Rajab 17, 1448 AH` */
@@ -147,6 +152,12 @@ export const alternateDate = (
   );
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((value) => value.type === type)?.value ?? "";
+  const dayIndex = parts.findIndex((value) => value.type === "day");
+  const monthIndex = parts.findIndex((value) => value.type === "month");
+  const separator =
+    parts
+      .slice(Math.min(dayIndex, monthIndex) + 1, Math.max(dayIndex, monthIndex))
+      .find((value) => value.type === "literal")?.value ?? "/";
   const monthName = formatter(calendarId, language, "monthName").format(
     instant
   );
@@ -154,6 +165,7 @@ export const alternateDate = (
     calendarId,
     day: part("day"),
     month: NAMED_MONTH_CALENDARS.has(calendarId) ? monthName : part("month"),
+    separator,
     monthName,
     text: formatter(calendarId, language, "text").format(instant),
   };
@@ -163,6 +175,8 @@ export const alternateDate = (
   dates.set(key, result);
   return result;
 };
+
+const MONTH_CODE = /^M\d/u;
 
 const dayFirstByLanguage = new Map<string, boolean>();
 
@@ -219,14 +233,18 @@ export const formatAlternateLabel = (
   format: AlternateDateFormat,
   locale: FrontendLocaleData
 ): string => {
-  if (format === "named") {
+  // Without a month name in the language, ICU writes a month code like
+  // M06bis, so the numbers are clearer
+  if (format === "named" && !MONTH_CODE.test(date.monthName)) {
     return `(${date.day} ${date.monthName})`;
   }
   // Months without a number (Hebrew) keep their name
   if (!/^\p{Nd}/u.test(date.month)) {
     return `(${date.day} ${date.month})`;
   }
+  // The separator keeps the language's direction mark, so right-to-left
+  // languages show the day on the same side as other dates
   return dayFirst(locale)
-    ? `(${date.day}/${date.month})`
-    : `(${date.month}/${date.day})`;
+    ? `(${date.day}${date.separator}${date.month})`
+    : `(${date.month}${date.separator}${date.day})`;
 };

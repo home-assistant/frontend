@@ -142,6 +142,7 @@ describe("formatAlternateLabel", () => {
     calendarId: "islamic-umalqura",
     day: "17",
     month: "7",
+    separator: "/",
     monthName: "Rajab",
     text: "Rajab 17, 1448 AH",
   };
@@ -208,6 +209,22 @@ describe("formatAlternateLabel", () => {
     expect(
       formatAlternateLabel(tevet, "numeric", locale("en", DateFormat.DMY))
     ).toBe("(16 Tevet)");
+  });
+
+  it("writes numbers when the language has no month name", () => {
+    // ICU falls back to month codes like M06bis for Chinese months in German
+    const leap = alternateDate("2025-08-20", "chinese", "de")!;
+    expect(
+      formatAlternateLabel(leap, "named", locale("de", DateFormat.DMY))
+    ).toBe("(27.6bis)");
+  });
+
+  it("keeps the separator of the language, with its direction mark", () => {
+    // Arabic writes the day on the right, like the rest of the interface
+    const date = alternateDate("2026-12-26", "islamic-umalqura", "ar")!;
+    expect(
+      formatAlternateLabel(date, "numeric", locale("ar", DateFormat.language))
+    ).toBe("(17\u200f/7)");
   });
 
   it("keeps a leap month marker in numbers", () => {
