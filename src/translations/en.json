@@ -12152,6 +12152,7 @@
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                 "icon_height": "[%key:ui::panel::lovelace::editor::card::generic::icon_height%]",
+                "image": "[%key:ui::panel::lovelace::editor::card::generic::image%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "theme": "[%key:ui::panel::lovelace::editor::card::generic::theme%]",
                 "show_name": "[%key:ui::panel::lovelace::editor::card::generic::show_name%]",
