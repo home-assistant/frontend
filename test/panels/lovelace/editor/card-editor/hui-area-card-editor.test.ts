@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type {
+  HaFormExpandableSchema,
+  HaFormSchema,
+} from "../../../../../src/components/ha-form/types";
 import type { AreaCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import type { AreaCardFormData } from "../../../../../src/panels/lovelace/editor/config-elements/hui-area-card-editor";
 import { AreaCardEditor } from "../../../../../src/panels/lovelace/editor/config-elements/hui-area-card-editor";
@@ -106,20 +110,15 @@ describe("AreaCardEditor.configToData", () => {
     expect(data.content_layout).toBe("horizontal");
   });
 
-  // Features always sit at the bottom in a vertical layout.
-  it("shows the features at the bottom in a vertical layout", () => {
+  // The card ignores the features position in a vertical layout, and the
+  // editor hides it. The saved position must survive, so that it comes back
+  // when the layout goes back to horizontal.
+  it("keeps the features position in a vertical layout", () => {
     expect(
       editor.configToData({
         type: "area",
         display_type: "compact",
         vertical: true,
-        features_position: "inline",
-      }).features_position
-    ).toBe("bottom");
-    expect(
-      editor.configToData({
-        type: "area",
-        display_type: "compact",
         features_position: "inline",
       }).features_position
     ).toBe("inline");
@@ -260,6 +259,59 @@ describe("AreaCardEditor.getActions", () => {
     expect(
       editor.getActions(formData({ display_type: "picture" })).image_tap_action
     ).toEqual({ default: "none", actions: AREA_ACTIONS });
+  });
+});
+
+describe("AreaCardEditor.getSchema structure", () => {
+  // Only what getSchema reads, for the alert and sensor class options.
+  const hass = {
+    states: {},
+    entities: {},
+    devices: {},
+    areas: {},
+    floors: {},
+    localize: () => "",
+    locale: { language: "en" },
+  } as unknown as HomeAssistant;
+
+  const structure = (data: Partial<AreaCardFormData>) => {
+    const schema = editor.getSchema(formData(data), hass);
+    if (!("tabs" in schema)) {
+      throw new Error("Expected tabs");
+    }
+    const appearance = schema.tabs.find((tab) => tab.name === "appearance");
+    const group = appearance?.schema.find(
+      (item: HaFormSchema) => item.name === "structure"
+    ) as HaFormExpandableSchema | undefined;
+    return {
+      visible: group?.visible,
+      fields: group?.schema.map((field) => field.name),
+    };
+  };
+
+  // ha-form shows an expandable even when all its fields are hidden. Outside
+  // compact, the group only holds the features position, so it has to hide
+  // with it, or an empty Structure header would show without features.
+  it("shows the structure group outside compact only with features", () => {
+    expect(structure({ display_type: "picture" })).toEqual({
+      visible: { field: "features", operator: "exists" },
+      fields: ["features_position"],
+    });
+  });
+
+  it("always shows the structure group in compact", () => {
+    expect(structure({ display_type: "compact" })).toEqual({
+      visible: undefined,
+      fields: ["content_layout", "features_position"],
+    });
+  });
+
+  // The card always shows the features at the bottom in a vertical layout,
+  // so the position would be a choice without effect.
+  it("hides the features position in a vertical layout", () => {
+    expect(
+      structure({ display_type: "compact", content_layout: "vertical" }).fields
+    ).toEqual(["content_layout"]);
   });
 });
 

@@ -18,11 +18,7 @@ import type { SelectOption } from "../../../../data/selector";
 import { SENSOR_NUMERIC_DEVICE_CLASSES } from "../../../../data/sensor_entity_constants";
 import type { HomeAssistant, HomeAssistantRegistries } from "../../../../types";
 import { migrateAreaCardConfig } from "../../cards/area/area-card-helpers";
-import {
-  DEVICE_CLASSES,
-  SUM_DEVICE_CLASSES,
-  type AreaCardFeatureContext,
-} from "../../cards/hui-area-card";
+import { DEVICE_CLASSES, SUM_DEVICE_CLASSES } from "../../cards/hui-area-card";
 import type { AreaCardConfig } from "../../cards/types";
 import type {
   LovelaceConfigEditor,
@@ -31,7 +27,6 @@ import type {
 } from "../../types";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
-import { getSupportedFeaturesType } from "./hui-card-features-editor";
 
 const cardConfigStruct = assign(
   baseLovelaceCardConfig,
@@ -189,8 +184,6 @@ export class AreaCardEditor implements LovelaceConfigEditor<
   public configToData(config: AreaCardConfig): AreaCardFormData {
     const { vertical, ...rest } = config;
     const displayType = config.display_type ?? "picture";
-    // Only the compact type has a vertical layout.
-    const verticalLayout = Boolean(vertical) && displayType === "compact";
 
     const data: AreaCardFormData = {
       camera_view: "auto",
@@ -198,16 +191,14 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       sensor_classes: DEVICE_CLASSES.sensor,
       ...rest,
       display_type: displayType,
-      content_layout: verticalLayout ? "vertical" : "horizontal",
+      // Only the compact type has a vertical layout.
+      content_layout:
+        vertical && displayType === "compact" ? "vertical" : "horizontal",
+      features_position: config.features_position ?? "bottom",
     };
 
     if (!data.features?.length) {
       delete data.features;
-    }
-
-    // Features always sit at the bottom in a vertical layout.
-    if (!data.features_position || verticalLayout) {
-      data.features_position = "bottom";
     }
 
     return data;
@@ -286,17 +277,6 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       data.sensor_classes ?? DEVICE_CLASSES.sensor
     );
 
-    // Feature support reads the states and registries. Until they arrive, the
-    // features position is offered whenever there are features.
-    const featureContext: AreaCardFeatureContext = {
-      area_id: data.area,
-      exclude_entities: data.exclude_entities,
-    };
-    const hasCompatibleFeatures =
-      !states ||
-      !registriesLoaded(registries) ||
-      getSupportedFeaturesType(hass, featureContext).length > 0;
-
     const compact = data.display_type === "compact";
     const vertical = compact && data.content_layout === "vertical";
 
@@ -307,14 +287,16 @@ export class AreaCardEditor implements LovelaceConfigEditor<
         required: true,
         selector: {
           select: {
-            mode: "dropdown",
+            mode: "box",
             translation_key: "content_layout",
             options: ["horizontal", "vertical"],
           },
         },
       });
     }
-    if (hasCompatibleFeatures) {
+    // Features sit below the content in a vertical layout, so their position
+    // is only a choice in the other layouts.
+    if (!vertical) {
       structureFields.push({
         name: "features_position",
         required: true,
@@ -323,15 +305,7 @@ export class AreaCardEditor implements LovelaceConfigEditor<
           select: {
             mode: "box",
             translation_key: "features_position",
-            options: ["bottom", "inline"].map((value) => ({
-              value,
-              image: {
-                src: `/static/images/form/tile_features_position_${value}.svg`,
-                src_dark: `/static/images/form/tile_features_position_${value}_dark.svg`,
-                flip_rtl: true,
-              },
-              disabled: vertical && value === "inline",
-            })),
+            options: ["bottom", "inline"],
           },
         },
       });
@@ -349,7 +323,8 @@ export class AreaCardEditor implements LovelaceConfigEditor<
             required: true,
             selector: {
               select: {
-                mode: "dropdown",
+                mode: "box",
+                box_max_columns: 2,
                 translation_key: "display_type",
                 options: ["compact", "icon", "picture", "camera"],
               },
@@ -373,18 +348,14 @@ export class AreaCardEditor implements LovelaceConfigEditor<
 
     // ha-form shows an expandable even when all its fields are hidden, so
     // outside compact the group is hidden with the features position.
-    if (structureFields.length) {
-      appearance.push({
-        name: "structure",
-        type: "expandable",
-        expanded: true,
-        flatten: true,
-        visible: compact
-          ? undefined
-          : { field: "features", operator: "exists" },
-        schema: structureFields,
-      });
-    }
+    appearance.push({
+      name: "structure",
+      type: "expandable",
+      expanded: true,
+      flatten: true,
+      visible: compact ? undefined : { field: "features", operator: "exists" },
+      schema: structureFields,
+    });
 
     return {
       tabs: [

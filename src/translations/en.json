@@ -11974,12 +11974,22 @@
                     "icon": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::icon%]",
                     "picture": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::picture%]",
                     "camera": "[%key:ui::panel::lovelace::editor::card::area::display_type_options::camera%]"
+                  },
+                  "options_description": {
+                    "compact": "Shows the icon and name without a picture, like a tile",
+                    "icon": "Shows a large area icon above the name",
+                    "picture": "Shows the area picture, or its icon when it has none",
+                    "camera": "Shows a camera feed of the area, or its picture or icon when it has none"
                   }
                 },
                 "content_layout": {
                   "options": {
                     "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
                     "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  },
+                  "options_description": {
+                    "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::selector::content_layout::options_description::horizontal%]",
+                    "vertical": "[%key:ui::panel::lovelace::editor::card::tile::selector::content_layout::options_description::vertical%]"
                   }
                 },
                 "camera_view": {
