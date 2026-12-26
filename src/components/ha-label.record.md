@@ -94,6 +94,7 @@ Built on `LitElement`. A pill that shows a label with an optional icon and colou
 
 ## 5. Decision log
 
-| Date          | Decision                                                          | Reason                                                                                      | By           |
-| ------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------ |
-| before record | The background layer has a slightly smaller radius than the label | It sits inside the border, and the outer radius would leave see-through gaps at the corners | code comment |
+| Date          | Decision                                                                                   | Reason                                                                                                                                 | By           |
+| ------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | The background layer has a slightly smaller radius than the label                          | It sits inside the border, and the outer radius would leave see-through gaps at the corners                                            | code comment |
+| 2026-12-24    | With a colour, the text turns white once white reaches 4:1, even when black contrasts more | White reads better on mid-tones such as purple and blue-grey. It stays below WCAG AA's 4.5:1 there, a trade-off chosen for labels only | #57191       |
