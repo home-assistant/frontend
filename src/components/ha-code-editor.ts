@@ -8,7 +8,8 @@ import type {
   CompletionSource,
 } from "@codemirror/autocomplete";
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import type { Extension, TransactionSpec } from "@codemirror/state";
+import type { Diagnostic } from "@codemirror/lint";
+import type { Extension, Text, TransactionSpec } from "@codemirror/state";
 import type { EditorView, KeyBinding, ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { placeholder } from "@codemirror/view";
@@ -45,6 +46,8 @@ import type {
   JinjaArgType,
   HassArgHoverContext,
 } from "../resources/jinja_ha_completions";
+import type { HaYamlCompletionContext } from "../resources/yaml_ha_completions";
+import type { YamlFieldSchema } from "../resources/yaml_field_schema";
 import type {
   HomeAssistant,
   HomeAssistantFormatters,
@@ -135,6 +138,13 @@ export class HaCodeEditor extends ReactiveElement {
 
   @property({ type: String }) public placeholder?: string;
 
+  /**
+   * Describes the fields of the YAML document. In YAML mode, the editor then
+   * completes keys and values, shows what a key is for on hover, and lints
+   * keys and values against it.
+   */
+  @property({ attribute: false }) public yamlFieldSchema?: YamlFieldSchema;
+
   @state() private _value = "";
 
   @state() private _isFullscreen = false;
@@ -188,6 +198,11 @@ export class HaCodeEditor extends ReactiveElement {
 
   private _iconList?: Completion[];
 
+  private _yamlError: {
+    mark?: { position: number; line: number; column: number };
+    reason?: string;
+  } | null = null;
+
   public set value(value: string) {
     this._value = value;
   }
@@ -219,28 +234,88 @@ export class HaCodeEditor extends ReactiveElement {
       reason?: string;
     } | null
   ): void {
+    this._yamlError = err;
     if (!this.codemirror || !this._loadedCodeMirror) return;
-    let diagnostics: {
-      from: number;
-      to: number;
-      severity: "error";
-      message: string;
-    }[] = [];
-    if (err) {
-      const doc = this.codemirror.state.doc;
-      const pos = err.mark ? Math.min(err.mark.position, doc.length) : 0;
-      const line = doc.lineAt(pos);
-      const message = `${
-        err.reason ||
-        this._i18n?.localize("ui.components.yaml-editor.error") ||
-        "YAML syntax error"
-      }${err.mark ? ` (${this._i18n?.localize("ui.components.yaml-editor.error_location", { line: err.mark.line + 1, column: err.mark.column + 1 })})` : ""}`;
-      diagnostics = [{ from: pos, to: line.to, severity: "error", message }];
+    if (this._yamlSchemaActive) {
+      // The schema linter reports the syntax error together with its own
+      // diagnostics, which setDiagnostics would replace.
+      this._loadedCodeMirror.forceLinting(this.codemirror);
+      return;
     }
     this.codemirror.dispatch(
-      this._loadedCodeMirror.setDiagnostics(this.codemirror.state, diagnostics)
+      this._loadedCodeMirror.setDiagnostics(
+        this.codemirror.state,
+        this._yamlErrorDiagnostics(this.codemirror.state.doc)
+      )
     );
   }
+
+  private _yamlErrorDiagnostics(doc: Text): Diagnostic[] {
+    const err = this._yamlError;
+    if (!err) {
+      return [];
+    }
+    const pos = err.mark ? Math.min(err.mark.position, doc.length) : 0;
+    const line = doc.lineAt(pos);
+    const message = `${
+      err.reason ||
+      this._i18n?.localize("ui.components.yaml-editor.error") ||
+      "YAML syntax error"
+    }${err.mark ? ` (${this._i18n?.localize("ui.components.yaml-editor.error_location", { line: err.mark.line + 1, column: err.mark.column + 1 })})` : ""}`;
+    return [{ from: pos, to: line.to, severity: "error", message }];
+  }
+
+  /** Whether the YAML field schema drives linting. */
+  private get _yamlSchemaActive(): boolean {
+    return (
+      this.mode === "yaml" &&
+      !!this.yamlFieldSchema &&
+      this.lint &&
+      !this.readOnly
+    );
+  }
+
+  private _yamlSchemaExtensions(): Extension {
+    if (!this._yamlSchemaActive) {
+      return [];
+    }
+    return this._loadedCodeMirror!.linter(this._yamlLintSource, {
+      delay: 300,
+    });
+  }
+
+  private _yamlLintSource = (view: EditorView): Diagnostic[] => {
+    const syntaxError = this._yamlErrorDiagnostics(view.state.doc);
+    // A document that doesn't parse would mostly get follow-up warnings.
+    if (syntaxError.length || !this.yamlFieldSchema) {
+      return syntaxError;
+    }
+    return this._loadedCodeMirror!.haYamlLintSource(
+      view,
+      this.yamlFieldSchema,
+      this._i18n?.localize
+    );
+  };
+
+  private _yamlCompletionContext = (): HaYamlCompletionContext => ({
+    schema: this.mode === "yaml" ? this.yamlFieldSchema : undefined,
+    localize: this._i18n?.localize,
+    language: this._i18n?.language,
+    states: this._states,
+    entityCompletions: () => this._getEntityCompletions(),
+    deviceCompletions: () =>
+      this._registries ? this._getDevices(this._registries.devices) : [],
+    areaCompletions: () =>
+      this._registries ? this._getAreas(this._registries.areas) : [],
+    floorCompletions: () =>
+      this._registries ? this._getFloors(this._registries.floors) : [],
+    labelCompletions: () => (this._labels ? this._getLabels(this._labels) : []),
+    formatEntityState: (stateObj, value) =>
+      this._formatters?.formatEntityState(stateObj, value) ?? value ?? "",
+    formatEntityAttributeName: (stateObj, attribute) =>
+      this._formatters?.formatEntityAttributeName(stateObj, attribute) ??
+      attribute,
+  });
 
   public connectedCallback() {
     super.connectedCallback();
@@ -344,6 +419,18 @@ export class HaCodeEditor extends ReactiveElement {
           this.lint && !this.readOnly
             ? [this._loadedCodeMirror!.lintGutter()]
             : []
+        ),
+      });
+    }
+    if (
+      changedProps.has("yamlFieldSchema") ||
+      changedProps.has("mode") ||
+      changedProps.has("readOnly") ||
+      changedProps.has("lint")
+    ) {
+      transactions.push({
+        effects: this._loadedCodeMirror!.yamlSchemaCompartment.reconfigure(
+          this._yamlSchemaExtensions()
         ),
       });
     }
@@ -459,6 +546,9 @@ export class HaCodeEditor extends ReactiveElement {
       this._loadedCodeMirror.yamlLintCompartment.of(
         this.lint && !this.readOnly ? [this._loadedCodeMirror.lintGutter()] : []
       ),
+      this._loadedCodeMirror.yamlSchemaCompartment.of(
+        this._yamlSchemaExtensions()
+      ),
       this._loadedCodeMirror.EditorView.updateListener.of(this._onUpdate),
       this._loadedCodeMirror.tooltips({
         position: "absolute",
@@ -473,12 +563,26 @@ export class HaCodeEditor extends ReactiveElement {
           ),
         { hoverTime: 300 }
       ),
+      this._loadedCodeMirror.hoverTooltip(
+        (view, pos) =>
+          this.mode === "yaml" && this.yamlFieldSchema
+            ? this._loadedCodeMirror!.haYamlHoverSource(view, pos, {
+                schema: this.yamlFieldSchema,
+                localize: this._i18n?.localize,
+                hassContext: this._hassArgHoverContext(),
+              })
+            : null,
+        { hoverTime: 300 }
+      ),
       ...(this.placeholder ? [placeholder(this.placeholder)] : []),
     ];
 
     if (!this.readOnly) {
       const completionSources: CompletionSource[] = [
         this._loadedCodeMirror.haJinjaCompletionSource,
+        this._loadedCodeMirror.haYamlCompletionSource(
+          this._yamlCompletionContext
+        ),
       ];
       if (this.autocompleteEntities) {
         completionSources.push(this._entityCompletions.bind(this));
@@ -490,6 +594,8 @@ export class HaCodeEditor extends ReactiveElement {
         this._loadedCodeMirror.autocompletion({
           override: completionSources,
           maxRenderedOptions: 10,
+          // Open the value completions right after a key is picked.
+          activateOnCompletion: (completion) => completion.type === "yaml-key",
         }),
         this._loadedCodeMirror.closeBrackets(),
         this._loadedCodeMirror.closeBracketsOverride,
@@ -1656,6 +1762,19 @@ export class HaCodeEditor extends ReactiveElement {
       if (jinjaEntityResult !== undefined) {
         return jinjaEntityResult;
       }
+    }
+
+    // The YAML field schema knows better what a field takes.
+    if (
+      this.mode === "yaml" &&
+      this.yamlFieldSchema &&
+      this._loadedCodeMirror!.yamlSchemaFieldAtCursor(
+        context.state,
+        context.pos,
+        this.yamlFieldSchema
+      )
+    ) {
+      return null;
     }
 
     // Check for YAML mode and entity-related fields

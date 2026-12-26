@@ -38,8 +38,9 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 
 1. **editor**: the CodeMirror view with gutters and content.
 2. **toolbar**: an `ha-icon-button-toolbar` inside the editor, with test, undo, redo, copy, find and replace, and fullscreen.
-3. **lint gutter**: optional error markers.
+3. **lint gutter**: optional error and warning markers.
 4. **completion info**: a popover next to the autocomplete list.
+5. **key hover**: a tooltip that describes a YAML key, see `ha-code-editor-yaml-hover`.
 
 ### Statements
 
@@ -48,6 +49,7 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 - `function.1` Edits YAML or Jinja text with highlighting, search, bracket closing and history.
 - `function.2` Autocompletes Jinja, and optionally entities and icons.
 - `function.3` Shows hover info for Jinja functions and their arguments.
+- `function.4` With a YAML field schema, completes the keys and values of the YAML, describes a key on hover, and lints keys and values against the schema.
 
 **Variants** `[review]`
 
@@ -69,6 +71,9 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 - `behaviour.3` Key presses don't bubble out of the editor.
 - `behaviour.4` Focus asked for while CodeMirror loads is applied once it exists.
 - `behaviour.5` The completion info is hidden on narrow screens.
+- `behaviour.6` After a key is picked from the completions, the completions for its value open.
+- `behaviour.7` Where the schema knows a field, the guesses of the entity autocomplete for YAML keys stay out of the way.
+- `behaviour.8` While the YAML doesn't parse, the lint gutter only shows the syntax error, not schema warnings.
 
 **Content** `[review]`
 
@@ -83,6 +88,7 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 
 - `integration.1` Tells a parent dialog to go fullscreen or back.
 - `integration.2` Takes YAML errors from `ha-yaml-editor` and shows them in the lint gutter.
+- `integration.3` Takes a YAML field schema from `ha-yaml-editor`. The automation, script, trigger, condition and action editors and the developer tools actions page pass one.
 
 ### Ruled out
 
@@ -98,6 +104,8 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 
 - A `ReactiveElement` that waits for the CodeMirror module before each update and creates the editor in its render root.
 - Theme-facing custom properties are public API.
+- With a YAML field schema, the lint gutter is fed by a CodeMirror linter that reports the YAML error and the schema diagnostics together, because `setDiagnostics` would replace the linter's results.
+- Completions, hover and lint work on an outline of the document built from indentation (`src/resources/yaml_outline.ts`), because the Lezer YAML tree has no usable node after `key: ` or on an empty indented line.
 
 ## 4. Usage
 
@@ -105,12 +113,13 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 
 ## 5. Decision log
 
-| Date          | Decision                                                   | Reason                                                                                                                                                                                                                          | By           |
-| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | The bracket closing keymap comes before the default keymap | So its Backspace runs before the default delete                                                                                                                                                                                 | code comment |
-| before record | Read only also sets the state to read only                 | So commands like Tab can't change the content once it has focus                                                                                                                                                                 | code comment |
-| before record | Read-only content is focusable                             | So it can be scrolled with the keyboard                                                                                                                                                                                         | code comment |
-| before record | The toolbar is placed inside the CodeMirror element        | So it doesn't affect the position and size of the editor                                                                                                                                                                        | code comment |
-| before record | YAML errors are passed in, not parsed again                | The caller already has the error from its own parse                                                                                                                                                                             | code comment |
-| before record | The editor is recreated when reconnected                   | It is destroyed on disconnect                                                                                                                                                                                                   | code comment |
-| 2026-12-16    | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |
+| Date          | Decision                                                     | Reason                                                                                                                                                                                                                          | By           |
+| ------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | The bracket closing keymap comes before the default keymap   | So its Backspace runs before the default delete                                                                                                                                                                                 | code comment |
+| before record | Read only also sets the state to read only                   | So commands like Tab can't change the content once it has focus                                                                                                                                                                 | code comment |
+| before record | Read-only content is focusable                               | So it can be scrolled with the keyboard                                                                                                                                                                                         | code comment |
+| before record | The toolbar is placed inside the CodeMirror element          | So it doesn't affect the position and size of the editor                                                                                                                                                                        | code comment |
+| before record | YAML errors are passed in, not parsed again                  | The caller already has the error from its own parse                                                                                                                                                                             | code comment |
+| 2026-12-18    | YAML completions, hover and lint read an indentation outline | The Lezer YAML tree has no usable node at the places completions are wanted. One outline keeps the three in agreement.                                                                                                          | code comment |
+| before record | The editor is recreated when reconnected                     | It is destroyed on disconnect                                                                                                                                                                                                   | code comment |
+| 2026-12-16    | English fallback when a translation is missing, on purpose   | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |

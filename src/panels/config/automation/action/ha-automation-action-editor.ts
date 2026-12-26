@@ -1,6 +1,8 @@
+import type { ContextType } from "@lit/context";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
@@ -15,7 +17,13 @@ import {
   COLLAPSIBLE_ACTION_ELEMENTS,
   getAutomationActionType,
 } from "../../../../data/action";
+import {
+  conditionDescriptionsContext,
+  servicesContext,
+  triggerDescriptionsContext,
+} from "../../../../data/context";
 import { migrateAutomationAction, type Action } from "../../../../data/script";
+import { actionYamlSchema } from "../automation-yaml-schema";
 import "../ha-automation-editor-warning";
 import { editorStyles, indentStyle } from "../styles";
 import type { ActionElement } from "./ha-automation-action-row";
@@ -23,6 +31,20 @@ import type { ActionElement } from "./ha-automation-action-row";
 @customElement("ha-automation-action-editor")
 export default class HaAutomationActionEditor extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services?: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: triggerDescriptionsContext, subscribe: true })
+  private _triggerDescriptions?: ContextType<typeof triggerDescriptionsContext>;
+
+  @state()
+  @consume({ context: conditionDescriptionsContext, subscribe: true })
+  private _conditionDescriptions?: ContextType<
+    typeof conditionDescriptionsContext
+  >;
 
   @property({ attribute: false }) action!: Action;
 
@@ -77,6 +99,12 @@ export default class HaAutomationActionEditor extends LitElement {
                 }
                 <ha-yaml-editor
                   .defaultValue=${this.action}
+                  .yamlFieldSchema=${actionYamlSchema(
+                    this._localize,
+                    this._services,
+                    this._triggerDescriptions,
+                    this._conditionDescriptions
+                  )}
                   @value-changed=${this._onYamlChange}
                   .readOnly=${this.disabled}
                 ></ha-yaml-editor>
