@@ -5,6 +5,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { navigate } from "../../../../../common/navigate";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -15,6 +16,7 @@ import {
   configContext,
   connectionContext,
 } from "../../../../../data/context";
+import type { MatterCommissionResult } from "../../../../../data/matter";
 import {
   acceptSharedMatterDevice,
   canCommissionMatterExternal,
@@ -229,13 +231,27 @@ class MatterOptionsPage extends LitElement {
     if (!code) {
       return;
     }
+    await this._commissionAndRedirect(() =>
+      commissionMatterDevice(this._api.callWS, code, false)
+    );
+  }
+
+  private async _commissionAndRedirect(
+    commission: () => Promise<MatterCommissionResult | null>
+  ): Promise<void> {
     this._error = undefined;
-    this._redirectOnNewMatterDevice();
+    // Core reports the device it added, a watch left by the app's flow would
+    // redirect to whichever device shows up first.
+    this._stopRedirect();
+    let result: MatterCommissionResult | null;
     try {
-      await commissionMatterDevice(this._api.callWS, code, false);
+      result = await commission();
     } catch (err: any) {
       this._error = err.message;
-      this._stopRedirect();
+      return;
+    }
+    if (result?.device_id && this.isConnected) {
+      navigate(`/config/devices/device/${result.device_id}`);
     }
   }
 
@@ -255,14 +271,9 @@ class MatterOptionsPage extends LitElement {
     if (!code) {
       return;
     }
-    this._error = undefined;
-    this._redirectOnNewMatterDevice();
-    try {
-      await acceptSharedMatterDevice(this._api.callWS, Number(code));
-    } catch (err: any) {
-      this._error = err.message;
-      this._stopRedirect();
-    }
+    await this._commissionAndRedirect(() =>
+      acceptSharedMatterDevice(this._api.callWS, Number(code))
+    );
   }
 
   private async _setWifi(): Promise<void> {
