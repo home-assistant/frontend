@@ -150,7 +150,7 @@
     "@home-assistant/components": "workspace:*",
     "@home-assistant/frontend-sdk": "workspace:*",
     "@html-eslint/eslint-plugin": "0.70.0",
-    "@lokalise/node-api": "17.0.2",
+    "@lokalise/node-api": "18.0.0",
     "@octokit/auth-oauth-device": "8.0.5",
     "@octokit/rest": "22.0.1",
     "@playwright/test": "1.66.1",
