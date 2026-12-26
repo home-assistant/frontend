@@ -54,6 +54,34 @@ const STATES = {
   },
 } as unknown as HassEntityStates;
 
+const tracker = (
+  id: string,
+  latitude: number,
+  longitude: number,
+  gps_accuracy?: number
+) => ({
+  entity_id: id,
+  state: "not_home",
+  attributes: { friendly_name: id, latitude, longitude, gps_accuracy },
+  context: { id, user_id: null, parent_id: null },
+  last_changed: "2026-01-01T00:00:00Z",
+  last_updated: "2026-01-01T00:00:00Z",
+});
+
+const zone = (
+  id: string,
+  latitude: number,
+  longitude: number,
+  radius: number
+) => ({
+  entity_id: id,
+  state: "0",
+  attributes: { friendly_name: id, latitude, longitude, radius },
+  context: { id, user_id: null, parent_id: null },
+  last_changed: "2026-01-01T00:00:00Z",
+  last_updated: "2026-01-01T00:00:00Z",
+});
+
 // jsdom has no WebGL2, so ha-map runs its Leaflet fallback engine here; the
 // Leaflet map underneath is what the fit assertions read.
 const leafletMap = (el: HaMap) => (el as any)._engine?.leafletMap;
@@ -65,6 +93,8 @@ const createMap = async (
     clusterMarkers?: boolean;
     states?: HassEntityStates;
     entities?: string[];
+    fitZones?: boolean;
+    home?: [number, number];
   } = {}
 ): Promise<HaMap> => {
   const el = document.createElement("ha-map");
@@ -73,6 +103,7 @@ const createMap = async (
     "device_tracker.anne_therese",
   ];
   el.clusterMarkers = options.clusterMarkers ?? false;
+  el.fitZones = options.fitZones ?? false;
   const host = document.createElement("div");
   store = createMockEntityStatesStore(options.states ?? STATES);
   new ContextProvider(host, {
@@ -82,9 +113,8 @@ const createMap = async (
   (el as any)._formatters = {
     formatEntityName: computeEntityNameDisplayWithoutContext,
   };
-  (el as any)._config = {
-    config: { latitude: 52.3731339, longitude: 4.8903147 },
-  };
+  const [latitude, longitude] = options.home ?? [52.3731339, 4.8903147];
+  (el as any)._config = { config: { latitude, longitude } };
   host.appendChild(el);
   document.body.appendChild(host);
   await vi.waitUntil(() => leafletMap(el) !== undefined && (el as any)._loaded);
@@ -107,6 +137,37 @@ const setMapSize = (el: HaMap, width: number, height: number) => {
 const fireResizeObservers = () => {
   resizeCallbacks.forEach((cb) => cb([], {} as ResizeObserver));
 };
+
+// Lays the container out before the map loads
+const withSize = async (create: () => Promise<HaMap>) => {
+  const originalWidth = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "clientWidth"
+  );
+  const originalHeight = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "clientHeight"
+  );
+  Object.defineProperty(Element.prototype, "clientWidth", {
+    get: () => 800,
+    configurable: true,
+  });
+  Object.defineProperty(Element.prototype, "clientHeight", {
+    get: () => 500,
+    configurable: true,
+  });
+  try {
+    return await create();
+  } finally {
+    Object.defineProperty(Element.prototype, "clientWidth", originalWidth!);
+    Object.defineProperty(Element.prototype, "clientHeight", originalHeight!);
+  }
+};
+
+const shownBubbles = (el: HaMap) =>
+  [...el.shadowRoot!.querySelectorAll(".cluster-bubble")].filter(
+    (bubble) => bubble.isConnected
+  );
 
 describe("ha-map", () => {
   beforeEach(() => {
@@ -173,6 +234,347 @@ describe("ha-map", () => {
     expect(map.getCenter().lng).toBeCloseTo(4.8, 2);
   });
 
+  it("shows entities across the antimeridian on the world copy in view", async () => {
+    const el = await createMap({
+      states: {
+        "device_tracker.nome": tracker(
+          "device_tracker.nome",
+          64.5,
+          -165.4,
+          50000
+        ),
+        "device_tracker.kamchatka": tracker(
+          "device_tracker.kamchatka",
+          53,
+          158.65
+        ),
+      } as unknown as HassEntityStates,
+      entities: ["device_tracker.nome", "device_tracker.kamchatka"],
+    });
+    setMapSize(el, 800, 500);
+    fireResizeObservers();
+    await el.updateComplete;
+
+    const map = leafletMap(el)!;
+    // Fitted across ±180°, not over the Atlantic
+    expect(map.getCenter().lng).toBeCloseTo(176.6, 0);
+    const markerLngs = () => {
+      const lngs: number[] = [];
+      map.eachLayer((layer: any) => {
+        if (layer.options?.icon) {
+          lngs.push(layer.getLatLng().lng);
+        }
+      });
+      return lngs.sort((a, b) => a - b);
+    };
+    const leafletModule = (el as any)._engine.Leaflet;
+    const circleLngs = () => {
+      const lngs: number[] = [];
+      map.eachLayer((layer: any) => {
+        if (layer instanceof leafletModule.Circle) {
+          lngs.push(layer.getLatLng().lng);
+        }
+      });
+      return lngs;
+    };
+    // Nome is drawn at -165.4 + 360, on the copy the view shows
+    const [kamchatka, nome] = markerLngs();
+    expect(kamchatka).toBeCloseTo(158.65, 6);
+    expect(nome).toBeCloseTo(194.6, 6);
+    // Nome's accuracy circle follows its marker
+    expect(circleLngs()).toHaveLength(1);
+    expect(circleLngs()[0]).toBeCloseTo(194.6, 6);
+    expect(el.containsLocation([64.5, -165.4])).toBe(true);
+    expect(el.containsLocation([53, 158.65])).toBe(true);
+
+    // Moving the view west of the seam moves Kamchatka to the copy in view
+    map.setView([60, -60], map.getZoom(), { animate: false });
+    const [movedKamchatka, movedNome] = markerLngs();
+    expect(movedKamchatka).toBeCloseTo(158.65 - 360, 6);
+    expect(movedNome).toBeCloseTo(-165.4, 6);
+    expect(circleLngs()[0]).toBeCloseTo(-165.4, 6);
+  });
+
+  it("moves clustered entities across the antimeridian to the copy in view", async () => {
+    const el = await withSize(() =>
+      createMap({
+        clusterMarkers: true,
+        states: {
+          "device_tracker.east": tracker("device_tracker.east", 60, 179.9, 500),
+          "device_tracker.west": tracker(
+            "device_tracker.west",
+            60,
+            -179.9,
+            500
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["device_tracker.east", "device_tracker.west"],
+      })
+    );
+    const map = leafletMap(el)!;
+    const leafletModule = (el as any)._engine.Leaflet;
+    const layerLngs = (match: (layer: any) => boolean) => {
+      const lngs: number[] = [];
+      map.eachLayer((layer: any) => {
+        if (match(layer)) {
+          lngs.push(layer.getLatLng().lng);
+        }
+      });
+      return lngs.sort((a, b) => a - b);
+    };
+
+    // The bubble sits where its members are, so it shows whether the members
+    // hidden in it moved to the copy west of the seam
+    map.setView([60, -175], 6, { animate: false });
+    await vi.waitFor(() => expect(shownBubbles(el)).toHaveLength(1));
+    const bubbleLngs = layerLngs(
+      (layer) => typeof layer.getChildCount === "function"
+    );
+    expect(bubbleLngs).toHaveLength(1);
+    expect(bubbleLngs[0]).toBeCloseTo(-180, 1);
+
+    // Opened in place, with no move to wrap them afterwards, the members show
+    // their accuracy circles on that copy too, so those had to move while
+    // hidden
+    let cluster: any;
+    map.eachLayer((layer: any) => {
+      if (typeof layer.getChildCount === "function") {
+        cluster = layer;
+      }
+    });
+    cluster.spiderfy();
+    const spiderCircleLngs = layerLngs(
+      (layer) => layer instanceof leafletModule.Circle
+    );
+    expect(spiderCircleLngs).toHaveLength(2);
+    expect(spiderCircleLngs[0]).toBeCloseTo(-180.1, 6);
+    expect(spiderCircleLngs[1]).toBeCloseTo(-179.9, 6);
+    cluster.unspiderfy();
+
+    // Zoomed in, the members and their accuracy circles show on that copy
+    map.setView([60, -180], 12, { animate: false });
+    await vi.waitFor(() => expect(shownBubbles(el)).toHaveLength(0));
+    const markerLngs = layerLngs(
+      (layer) => layer.options?.icon && !layer.getChildCount
+    );
+    expect(markerLngs).toHaveLength(2);
+    expect(markerLngs[0]).toBeCloseTo(-180.1, 6);
+    expect(markerLngs[1]).toBeCloseTo(-179.9, 6);
+    const circleLngs = layerLngs(
+      (layer) => layer instanceof leafletModule.Circle
+    );
+    expect(circleLngs).toHaveLength(2);
+    expect(circleLngs[0]).toBeCloseTo(-180.1, 6);
+    expect(circleLngs[1]).toBeCloseTo(-179.9, 6);
+  });
+
+  describe("fits across the antimeridian", () => {
+    // The bounds handed to Leaflet, after padding
+    const spyFit = (el: HaMap) => {
+      const fit = vi.spyOn(leafletMap(el)!, "fitBounds");
+      return () => {
+        const bounds = fit.mock.lastCall![0] as any;
+        return [bounds.getWest(), bounds.getEast()];
+      };
+    };
+
+    it("keeps every zone in a zone-only fit", async () => {
+      const el = await createMap({
+        states: {
+          "zone.west": zone("zone.west", 89, -80, 96000),
+          "zone.east": zone("zone.east", 89, 80, 96000),
+        } as unknown as HassEntityStates,
+        entities: ["zone.west", "zone.east"],
+      });
+      const fitted = spyFit(el);
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+
+      // Each zone spans about ±59.7° of longitude near the pole; the fit
+      // covers both, west of -80 to east of 80, with the 0.5 padding
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(-279.4, 0);
+      expect(east).toBeCloseTo(279.4, 0);
+    });
+
+    it("keeps an explicit bounding box as given", async () => {
+      const el = await createMap();
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const fitted = spyFit(el);
+
+      el.fitBounds(
+        [
+          [-10, -170],
+          [10, 170],
+        ],
+        { pad: 0 }
+      );
+
+      expect(fitted()).toEqual([-170, 170]);
+    });
+
+    it("fits zones and entities on their literal longitudes", async () => {
+      const el = await createMap({
+        states: {
+          "zone.seam": zone("zone.seam", 0, 179.9, 100000),
+          "device_tracker.seam": tracker("device_tracker.seam", 0, -179.9),
+        } as unknown as HassEntityStates,
+        entities: ["zone.seam", "device_tracker.seam"],
+        fitZones: true,
+      });
+      const fitted = spyFit(el);
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+
+      // Unpadded, the fit spans -179.9 to 180.8 (the zone's east edge)
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(-179.9 - 360.7 / 2, 0);
+      expect(east).toBeCloseTo(180.8 + 360.7 / 2, 0);
+    });
+
+    // The first fit jumps from the home location; history paths are drawn on
+    // the literal world copy, so the fit must stay there
+    it("fits first on the literal world copy, far from home", async () => {
+      const el = await createMap({
+        states: {
+          "device_tracker.honolulu": tracker(
+            "device_tracker.honolulu",
+            21.3,
+            -157.8
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["device_tracker.honolulu"],
+        // Moscow, 195.4° of longitude away
+        home: [55.75, 37.6],
+      });
+      const fitted = spyFit(el);
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+
+      const [west, east] = fitted();
+      expect((west + east) / 2).toBeCloseTo(-157.8, 6);
+      expect(leafletMap(el)!.getBounds().contains([21.3, -157.8])).toBe(true);
+    });
+
+    // Leaflet animates later fits to their literal longitudes, so bounds on
+    // another world copy than the view would pan the long way round
+    it("refits on the world copy in view", async () => {
+      const el = await createMap({
+        states: {
+          "device_tracker.nome": tracker("device_tracker.nome", 64.5, -165.4),
+          "device_tracker.kamchatka": tracker(
+            "device_tracker.kamchatka",
+            53,
+            158.65
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["device_tracker.nome", "device_tracker.kamchatka"],
+      });
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const map = leafletMap(el)!;
+      const fitted = spyFit(el);
+
+      // Panned just east of the seam, onto the next copy west
+      map.setView([60, -175], map.getZoom(), { animate: false });
+      el.fitMap();
+
+      // The 35.95° arc from Kamchatka to Nome, padded by 0.5 each side
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(158.65 - 360 - 17.975, 6);
+      expect(east).toBeCloseTo(-165.4 + 17.975, 6);
+    });
+
+    // MapFitOptions.animate defaults to true, so a fit that leaves it out
+    // travels too and lands on the copy in view
+    it("fits on the world copy in view when animate is left out", async () => {
+      const el = await createMap();
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const map = leafletMap(el)!;
+      map.setView([60, -175], 3, { animate: false });
+      const fitted = spyFit(el);
+
+      (el as any)._engine.fitBounds(
+        [
+          [53, 158.65],
+          [64.5, 194.6],
+        ],
+        { pad: 0 }
+      );
+
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(158.65 - 360, 6);
+      expect(east).toBeCloseTo(194.6 - 360, 6);
+    });
+
+    it("refits on the same copy when the fitted center crosses ±180°", async () => {
+      const seam = (east: number, west: number) =>
+        ({
+          "device_tracker.east": tracker("device_tracker.east", 60, east),
+          "device_tracker.west": tracker("device_tracker.west", 60, west),
+        }) as unknown as HassEntityStates;
+      const el = await createMap({
+        states: seam(179.8, -179.9),
+        entities: ["device_tracker.east", "device_tracker.west"],
+      });
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      expect(leafletMap(el)!.getCenter().lng).toBeCloseTo(179.95, 1);
+      const fitted = spyFit(el);
+
+      // The unwrapped center moves from 179.95 to 180.075, past 180
+      Object.values(seam(179.95, -179.8)).forEach((stateObj) =>
+        store.set(stateObj)
+      );
+      await el.updateComplete;
+      el.fitMap();
+
+      // 0.25° padded by 0.5 each side, east of 179.95 rather than at -179.925
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(179.95 - 0.125, 6);
+      expect(east).toBeCloseTo(180.2 + 0.125, 6);
+    });
+
+    it("refits zones on the world copy in view", async () => {
+      const el = await createMap({
+        states: {
+          "zone.kamchatka": zone("zone.kamchatka", 0, 170, 100000),
+          "device_tracker.kamchatka": tracker(
+            "device_tracker.kamchatka",
+            0,
+            175
+          ),
+        } as unknown as HassEntityStates,
+        entities: ["zone.kamchatka", "device_tracker.kamchatka"],
+        fitZones: true,
+      });
+      setMapSize(el, 800, 500);
+      fireResizeObservers();
+      await el.updateComplete;
+      const map = leafletMap(el)!;
+      const fitted = spyFit(el);
+      el.fitMap();
+      const [literalWest, literalEast] = fitted();
+
+      map.setView([0, -175], map.getZoom(), { animate: false });
+      el.fitMap();
+
+      // The zone keeps its interval, moved by a whole turn
+      const [west, east] = fitted();
+      expect(west).toBeCloseTo(literalWest - 360, 6);
+      expect(east).toBeCloseTo(literalEast - 360, 6);
+    });
+  });
+
   it("does not defer fitting when the container already has a size", async () => {
     const originalWidth = Object.getOwnPropertyDescriptor(
       Element.prototype,
@@ -204,11 +606,9 @@ describe("ha-map", () => {
   });
 
   it("redraws only for its entities and the zones they are in", async () => {
-    const zone = (entityId: string, latitude: number) => ({
-      entity_id: entityId,
-      state: "0",
-      attributes: { latitude, longitude: 4.8, radius: 100 },
-    });
+    const workZone = (latitude: number) =>
+      zone("zone.work", latitude, 4.8, 100);
+    const gymZone = (latitude: number) => zone("zone.gym", latitude, 4.8, 100);
     const person = {
       entity_id: "person.anne",
       state: "Work",
@@ -217,8 +617,8 @@ describe("ha-map", () => {
     const el = await createMap({
       states: {
         "person.anne": person,
-        "zone.work": zone("zone.work", 52.3),
-        "zone.gym": zone("zone.gym", 52.4),
+        "zone.work": workZone(52.3),
+        "zone.gym": gymZone(52.4),
         "light.kitchen": { entity_id: "light.kitchen", attributes: {} },
       } as unknown as HassEntityStates,
       entities: ["person.anne"],
@@ -233,15 +633,15 @@ describe("ha-map", () => {
     expect(await change({ entity_id: "light.kitchen", attributes: {} })).toBe(
       0
     );
-    expect(await change(zone("zone.gym", 52.5))).toBe(0);
-    expect(await change(zone("zone.work", 52.31))).toBe(1);
+    expect(await change(gymZone(52.5))).toBe(0);
+    expect(await change(workZone(52.31))).toBe(1);
 
     // Moving to another zone tracks that zone instead
     expect(
       await change({ ...person, attributes: { in_zones: ["zone.gym"] } })
     ).toBe(2);
-    expect(await change(zone("zone.work", 52.32))).toBe(2);
-    expect(await change(zone("zone.gym", 52.6))).toBe(3);
+    expect(await change(workZone(52.32))).toBe(2);
+    expect(await change(gymZone(52.6))).toBe(3);
   });
 
   describe("marker reuse", () => {
@@ -258,43 +658,9 @@ describe("ha-map", () => {
       },
     } as unknown as HassEntityStates;
 
-    const withSize = async (create: () => Promise<HaMap>) => {
-      const originalWidth = Object.getOwnPropertyDescriptor(
-        Element.prototype,
-        "clientWidth"
-      );
-      const originalHeight = Object.getOwnPropertyDescriptor(
-        Element.prototype,
-        "clientHeight"
-      );
-      Object.defineProperty(Element.prototype, "clientWidth", {
-        get: () => 800,
-        configurable: true,
-      });
-      Object.defineProperty(Element.prototype, "clientHeight", {
-        get: () => 500,
-        configurable: true,
-      });
-      try {
-        return await create();
-      } finally {
-        Object.defineProperty(Element.prototype, "clientWidth", originalWidth!);
-        Object.defineProperty(
-          Element.prototype,
-          "clientHeight",
-          originalHeight!
-        );
-      }
-    };
-
     const marker = (el: HaMap, entityId: string) =>
       el.shadowRoot!.querySelector<HTMLElement>(
         `ha-entity-marker[entity-id="${entityId}"]`
-      );
-
-    const shownBubbles = (el: HaMap) =>
-      [...el.shadowRoot!.querySelectorAll(".cluster-bubble")].filter(
-        (bubble) => bubble.isConnected
       );
 
     // markercluster keeps the outgoing bubble until its animation ends
