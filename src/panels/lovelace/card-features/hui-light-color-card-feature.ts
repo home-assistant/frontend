@@ -12,6 +12,7 @@ import {
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import { PendingValueSync } from "../../../common/util/pending-value-sync";
 import "../../../components/ha-control-button";
 import "../../../components/ha-control-scrubber";
 import "../../../components/ha-control-slider";
@@ -90,6 +91,11 @@ class HuiLightColorCardFeature
 
   @state() private _liveHue?: number;
 
+  /** The last color sent, until the light reports its state again. */
+  @state() private _pendingColor?: [number, number];
+
+  private _pendingSync = new PendingValueSync();
+
   @query(".axis.expanded > *") private _expandedControl?: HTMLElement;
 
   private _focusExpanded = false;
@@ -122,7 +128,7 @@ class HuiLightColorCardFeature
       return nothing;
     }
 
-    const hsColor = this._stateObj.attributes.hs_color;
+    const hsColor = this._pendingColor ?? this._stateObj.attributes.hs_color;
     const hue = hsColor?.[0];
     const saturation = hsColor?.[1];
 
@@ -244,6 +250,25 @@ class HuiLightColorCardFeature
     `;
   }
 
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    const oldContext = changedProps.get("context") as
+      LovelaceCardFeatureContext | undefined;
+    // The state of a new entity is only set after willUpdate
+    if (
+      changedProps.has("context") &&
+      oldContext?.entity_id !== this.context?.entity_id
+    ) {
+      this._pendingSync.reset();
+      this._pendingColor = undefined;
+    } else if (
+      changedProps.has("_stateObj") &&
+      this._pendingSync.shouldSync()
+    ) {
+      this._pendingColor = undefined;
+    }
+  }
+
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
     if (this._focusExpanded && changedProps.has("_expanded")) {
@@ -266,22 +291,32 @@ class HuiLightColorCardFeature
 
   private _hueChanged = (ev: CustomEvent) => {
     ev.stopPropagation();
-    const saturation = this._stateObj!.attributes.hs_color?.[1];
-    const keepSaturation = saturation && lightIsInColorMode(this._stateObj!);
+    const saturation = (this._pendingColor ??
+      this._stateObj!.attributes.hs_color)?.[1];
+    const keepSaturation =
+      saturation && (this._pendingColor || lightIsInColorMode(this._stateObj!));
     this._setColor([ev.detail.value, keepSaturation ? saturation : 100]);
   };
 
   private _saturationChanged = (ev: CustomEvent) => {
     ev.stopPropagation();
-    const hue = this._stateObj!.attributes.hs_color?.[0] ?? 0;
+    const hue =
+      (this._pendingColor ?? this._stateObj!.attributes.hs_color)?.[0] ?? 0;
     this._setColor([hue, ev.detail.value]);
   };
 
   private _setColor(hsColor: [number, number]) {
-    this._api.callService("light", "turn_on", {
-      entity_id: this._stateObj!.entity_id,
-      hs_color: hsColor,
-    });
+    this._pendingColor = hsColor;
+    this._pendingSync.run(
+      () =>
+        this._api.callService("light", "turn_on", {
+          entity_id: this._stateObj!.entity_id,
+          hs_color: hsColor,
+        }),
+      () => {
+        this._pendingColor = undefined;
+      }
+    );
   }
 
   static get styles() {
