@@ -49,10 +49,7 @@ import {
   replaceCurrentUrl,
   updateHistoryState,
 } from "../../common/navigate";
-import {
-  createMoreInfoUrl,
-  decodeMoreInfoUrl,
-} from "../../common/url/more-info-query-params";
+import { decodeMoreInfoUrl } from "../../common/url/more-info-query-params";
 import type { LocalizeKeys } from "../../common/translations/localize";
 import { computeRTL } from "../../common/util/compute_rtl";
 import { withViewTransition } from "../../common/util/view-transition";
@@ -119,6 +116,7 @@ import "./ha-more-info-info";
 import type { MoreInfoInfo } from "./ha-more-info-info";
 import "./ha-more-info-settings";
 import "./more-info-content";
+import { syncMoreInfoUrl } from "./sync-more-info-url";
 
 export interface MoreInfoDialogParams {
   entityId: string | null;
@@ -412,12 +410,10 @@ export class MoreInfoDialog extends DirtyStateProviderMixin<
     if (!this._returnUrl || !this._entityId) {
       return;
     }
-    replaceCurrentUrl(
-      createMoreInfoUrl(this._returnUrl, {
-        entityId: this._entityId,
-        view: this._currView,
-      })
-    );
+    syncMoreInfoUrl(this._returnUrl, {
+      entityId: this._entityId,
+      view: this._currView,
+    });
   }
 
   private _goBack() {

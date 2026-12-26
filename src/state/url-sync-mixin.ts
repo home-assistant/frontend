@@ -2,7 +2,7 @@
 import type { ReactiveElement, PropertyValues } from "lit";
 import { fireEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
-import { updateHistoryState } from "../common/navigate";
+import { replaceCurrentUrl, updateHistoryState } from "../common/navigate";
 import {
   closeLastDialog,
   isEntryOfDialogBelow,
@@ -43,6 +43,24 @@ export const urlSyncMixin = <
           if (mainWindow.history.state?.dialog) {
             const refreshUrl = mainWindow.history.state.refreshUrl;
             if (typeof refreshUrl === "string") {
+              const { history, location } = mainWindow;
+              // A dashboard can fill in its default view after More Info opens.
+              if (
+                history.state.dialog === "ha-more-info-dialog" ||
+                new URL(refreshUrl, location.href).pathname ===
+                  location.pathname
+              ) {
+                // Restore the URL on the page entry so it keeps its original
+                // Back destination. Restore it before the router reads it.
+                mainWindow.addEventListener(
+                  "popstate",
+                  () => replaceCurrentUrl(refreshUrl),
+                  { capture: true, once: true }
+                );
+                history.back();
+                return;
+              }
+
               // Page was refreshed while a dialog had stashed an intended
               // destination URL. Clean up the stale dialog state and route
               // to the intended URL. We bypass navigate() because its
