@@ -1,4 +1,5 @@
 import type { Connection } from "home-assistant-js-websocket";
+import type { AlternateDateFormat } from "./alternate-calendar";
 import type { ShortcutItem } from "./home_shortcuts";
 
 export interface SurveyInteraction {
@@ -38,6 +39,12 @@ export const getLegacySidebarSetting = (
 
 export interface ESPHomeFrontendUserData {
   setupDeferred?: string[];
+}
+
+export interface CalendarFrontendUserData {
+  // Calendar ids, like "islamic-umalqura", whose dates the calendar panel shows
+  alternate_calendars?: string[];
+  alternate_date_format?: AlternateDateFormat;
 }
 
 export interface EnergyFrontendUserData {
@@ -103,6 +110,7 @@ declare global {
     sidebar: SidebarFrontendUserData;
     esphome: ESPHomeFrontendUserData;
     energy: EnergyFrontendUserData;
+    calendar: CalendarFrontendUserData;
   }
   interface FrontendSystemData {
     core: CoreFrontendSystemData;
