@@ -410,6 +410,17 @@ const SCHEMAS: {
           },
         },
       },
+      number_box_color: {
+        name: "Yellow",
+        default: 70,
+        selector: {
+          number: {
+            mode: "box",
+            step: "any",
+            color_swatch: "var(--warning-color)",
+          },
+        },
+      },
       number_slider: {
         name: "Number Slider",
         selector: {
