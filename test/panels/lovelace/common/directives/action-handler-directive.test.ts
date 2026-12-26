@@ -424,4 +424,23 @@ describe("action-handler keyboard-only bindings", () => {
     expect(actions).toEqual(["tap"]);
     el.remove();
   });
+
+  it("taps once when a key is held down", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const actions = actionsOn(el);
+    actionHandlerBind(el, { keyboardOnly: true });
+    for (const repeat of [false, true, true]) {
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          repeat,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    }
+    expect(actions).toEqual(["tap"]);
+    el.remove();
+  });
 });

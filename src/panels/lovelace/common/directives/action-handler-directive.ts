@@ -337,7 +337,8 @@ class ActionHandler extends HTMLElement implements ActionHandlerType {
     };
 
     element.actionHandler.handleKeyDown = (ev: KeyboardEvent) => {
-      if (!["Enter", " "].includes(ev.key)) {
+      // A held key repeats its keydown, so act only on the first press
+      if (ev.repeat || !["Enter", " "].includes(ev.key)) {
         return;
       }
       (ev.currentTarget as ActionHandlerElement).actionHandler!.end!(ev);
