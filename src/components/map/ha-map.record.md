@@ -74,6 +74,7 @@ Built on `ReactiveElement`, not `LitElement`. Draws entities, zones, history pat
 - `behaviour.6` Paths that cross the antimeridian are split so they don't cross the whole map.
 - `behaviour.7` Activatable editable locations respond to click, Enter and Space. A drag that ends in a click doesn't count as a click.
 - `behaviour.8` If the vector engine can't start, the map is rebuilt on Leaflet.
+- `behaviour.9` `[open]` Cluster bubbles give each avatar the width of its label and wrap the avatars by those widths.
 
 **Content** `[review]`
 
@@ -107,6 +108,7 @@ Built on `ReactiveElement`, not `LitElement`. Draws entities, zones, history pat
 
 - A `ReactiveElement` that drives a map engine from `src/common/map/`. Each engine is a separate chunk.
 - Entity marker parts are exported on the host, both generically and per entity.
+- Text labels are measured with a hidden probe inside the map container, which has the markers' font, so the engines get each marker's width before placing it.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage

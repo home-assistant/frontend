@@ -81,7 +81,12 @@ import type {
   HomeAssistantUI,
   ThemeMode,
 } from "../../types";
-import { FLOATING_LIFT, floatingMarkerFootprint } from "./ha-entity-marker";
+import {
+  FLOATING_LIFT,
+  floatingMarkerFootprint,
+  markerFrameSize,
+  measureMarkerLabel,
+} from "./ha-entity-marker";
 
 declare global {
   // for fire event
@@ -281,6 +286,11 @@ const CLUSTER_TAIL_SIZE = 10;
 const CLUSTER_TAIL_HEIGHT = Math.round((CLUSTER_TAIL_SIZE * Math.SQRT2) / 2);
 const CLUSTER_ZONE_SPACING = 2;
 const CLUSTER_RADIUS = 40;
+// A text label widens its marker up to this many times the marker size
+const MAX_LABEL_WIDTH_FACTOR = 3;
+const MAX_CACHED_LABEL_WIDTHS = 1000;
+const MARKER_FONT_SIZE = "var(--ha-marker-font-size, var(--ha-font-size-xl))";
+const CLUSTER_AVATAR_FONT_SIZE = "var(--ha-font-size-s)";
 // Same-zone markers share the zone's bubble while they span at most this many
 // pixels; further apart they show their actual positions
 const ZONE_GROUP_RADIUS = 160;
@@ -290,6 +300,18 @@ const NOMINAL_ACCURACY = 2.5;
 const PRECISE_GPS_ACCURACY = 10;
 
 type EntityMarkerElement = HTMLElementTagNameMap["ha-entity-marker"];
+
+const setMarkerWidth = (
+  marker: EntityMarkerElement,
+  frameWidth: number,
+  frameSize: number
+) => {
+  if (frameWidth > frameSize) {
+    marker.style.setProperty("--ha-marker-width", `${frameWidth}px`);
+  } else {
+    marker.style.removeProperty("--ha-marker-width");
+  }
+};
 
 // Exposes each marker's parts on ha-map, generically and per entity
 const exportedMarkerParts = (entityId: string): string => {
@@ -438,6 +460,16 @@ export class HaMap extends ReactiveElement {
   private _entityMarkers = new Map<string, EntityMarkerElement>();
 
   private _clusterAvatars = new Map<string, EntityMarkerElement>();
+
+  private _labelProbe?: HTMLSpanElement;
+
+  private _labelWidths = new Map<string, number>();
+
+  private _labelFonts = "";
+
+  private _labelsUnmeasured = false;
+
+  private _bubbleMapWidth = 0;
 
   private _zoneHandles: MapItemHandle[] = [];
 
@@ -1437,6 +1469,21 @@ export class HaMap extends ReactiveElement {
     this._watchRegistry();
 
     const computedStyles = getComputedStyle(this);
+    const labelFonts = [
+      "--ha-marker-font-size",
+      "--ha-font-size-xl",
+      "--ha-font-size-s",
+    ]
+      .map((name) => computedStyles.getPropertyValue(name))
+      .join("|");
+    if (
+      labelFonts !== this._labelFonts ||
+      this._labelWidths.size > MAX_CACHED_LABEL_WIDTHS
+    ) {
+      this._labelFonts = labelFonts;
+      this._labelWidths.clear();
+    }
+    this._labelsUnmeasured = false;
     this._zonePositions = {};
     this._zoneRadii = {};
     for (const entity of this.entities) {
@@ -1633,6 +1680,25 @@ export class HaMap extends ReactiveElement {
         zoneId,
       };
 
+      const markerSize = this._getMarkerSize(computedStyles);
+      const frameWidth =
+        entityMarker.entityPicture || entityMarker.showIcon
+          ? 0
+          : this._labelFrameWidth(
+              entityName,
+              entityMarker.entityUnit ?? "",
+              MARKER_FONT_SIZE,
+              parseFloat(
+                computedStyles.getPropertyValue("--ha-marker-border-width")
+              ) || 3,
+              markerSize * MAX_LABEL_WIDTH_FACTOR
+            );
+      setMarkerWidth(
+        entityMarker,
+        frameWidth,
+        markerFrameSize(markerSize, entityMarker.selected)
+      );
+
       const accuracy =
         gpsAccuracy || (entityMarker.selected ? NOMINAL_ACCURACY : 0);
       const showAccuracy =
@@ -1641,8 +1707,9 @@ export class HaMap extends ReactiveElement {
       this._entityHandles.push(
         engine.addMarker(entityMarker, position, {
           ...floatingMarkerFootprint(
-            this._getMarkerSize(computedStyles),
-            entityMarker.selected
+            markerSize,
+            entityMarker.selected,
+            frameWidth
           ),
           title,
           // Selected, it leaves its bubble
@@ -1735,6 +1802,7 @@ export class HaMap extends ReactiveElement {
     const bubble = document.createElement("div");
     bubble.className = "cluster-bubble";
     const seen = new Set<string>();
+    const widths: number[] = [];
     for (const member of shown) {
       const avatar = takeEntityMarker(
         this._clusterAvatars,
@@ -1760,6 +1828,18 @@ export class HaMap extends ReactiveElement {
         avatar.style.removeProperty("--ha-marker-color");
         avatar.style.removeProperty("--ha-marker-border-width");
       }
+      const frameWidth =
+        avatar.entityPicture || avatar.showIcon
+          ? 0
+          : this._labelFrameWidth(
+              avatar.entityName ?? "",
+              avatar.entityUnit ?? "",
+              CLUSTER_AVATAR_FONT_SIZE,
+              showColors ? 2 : 1,
+              CLUSTER_AVATAR_SIZE * MAX_LABEL_WIDTH_FACTOR
+            );
+      setMarkerWidth(avatar, frameWidth, CLUSTER_AVATAR_SIZE);
+      widths.push(Math.max(CLUSTER_AVATAR_SIZE, frameWidth));
       avatar.selected = member?.selected ?? false;
       // In an expanded bubble each avatar is reachable on its own
       clearMarkerAccessibility(avatar);
@@ -1769,33 +1849,41 @@ export class HaMap extends ReactiveElement {
       bubble.appendChild(avatar);
     }
 
-    // An expanded bubble wraps once a row would not fit the map
-    const perRow = expanded
-      ? Math.max(
-          1,
-          Math.floor(
-            (this.offsetWidth -
-              2 * CLUSTER_BUBBLE_MARGIN -
-              2 * CLUSTER_BUBBLE_PADDING +
-              CLUSTER_BUBBLE_GAP) /
-              (CLUSTER_AVATAR_SIZE + CLUSTER_BUBBLE_GAP)
-          )
-        )
-      : shown.length;
-    const columns = Math.min(shown.length, perRow);
-    const rows = Math.ceil(shown.length / perRow);
-    let width =
-      columns * CLUSTER_AVATAR_SIZE +
-      (columns - 1) * CLUSTER_BUBBLE_GAP +
-      2 * CLUSTER_BUBBLE_PADDING;
     if (hidden > 0) {
       const more = document.createElement("span");
       more.className = "more";
       more.textContent =
         hidden > CLUSTER_MORE_MAX ? `${CLUSTER_MORE_MAX}+` : `+${hidden}`;
       bubble.appendChild(more);
-      width += CLUSTER_MORE_WIDTH + CLUSTER_BUBBLE_GAP;
+      widths.push(CLUSTER_MORE_WIDTH);
     }
+
+    // A bubble wraps once a row would not fit the map, as flex-wrap does with
+    // the same widths
+    this._bubbleMapWidth = this.offsetWidth;
+    const available = this.offsetWidth
+      ? this.offsetWidth -
+        2 * CLUSTER_BUBBLE_MARGIN -
+        2 * CLUSTER_BUBBLE_PADDING
+      : expanded
+        ? 0
+        : Infinity;
+    let rows = 1;
+    let rowWidth = 0;
+    let contentWidth = 0;
+    for (const avatarWidth of widths) {
+      const extended = rowWidth + CLUSTER_BUBBLE_GAP + avatarWidth;
+      if (!rowWidth) {
+        rowWidth = avatarWidth;
+      } else if (extended > available) {
+        rows++;
+        rowWidth = avatarWidth;
+      } else {
+        rowWidth = extended;
+      }
+      contentWidth = Math.max(contentWidth, rowWidth);
+    }
+    const width = contentWidth + 2 * CLUSTER_BUBBLE_PADDING;
 
     const height =
       rows * CLUSTER_AVATAR_SIZE +
@@ -1832,6 +1920,38 @@ export class HaMap extends ReactiveElement {
     );
   }
 
+  // The frame width a text label needs, borders included
+  private _labelFrameWidth(
+    label: string,
+    unit: string,
+    fontSize: string,
+    border: number,
+    maxWidth: number
+  ): number {
+    const container = this._mapElement;
+    if (!container) {
+      return 0;
+    }
+    this._labelProbe ??= document.createElement("span");
+    this._labelProbe.className = "label-probe";
+    if (this._labelProbe.parentElement !== container) {
+      this._labelWidths.clear();
+      container.append(this._labelProbe);
+    }
+    const key = `${fontSize}|${label}|${unit}`;
+    let labelWidth = this._labelWidths.get(key);
+    if (labelWidth === undefined) {
+      this._labelProbe.style.fontSize = fontSize;
+      labelWidth = measureMarkerLabel(this._labelProbe, label, unit);
+      if (!labelWidth) {
+        this._labelsUnmeasured ||= label !== "" || unit !== "";
+        return 0;
+      }
+      this._labelWidths.set(key, labelWidth);
+    }
+    return Math.min(maxWidth, labelWidth + 2 * border);
+  }
+
   private _getMarkerSize(computedStyles: CSSStyleDeclaration): number {
     const markerSizeVarValue =
       computedStyles.getPropertyValue("--ha-marker-size");
@@ -1844,6 +1964,12 @@ export class HaMap extends ReactiveElement {
       this._resizeObserver = new ResizeObserver(() => {
         this._engine?.invalidateSize();
         this._runPendingFit();
+        if (this._labelsUnmeasured) {
+          this._labelsUnmeasured = false;
+          this._drawEntities();
+        } else if (this.offsetWidth !== this._bubbleMapWidth) {
+          this._engine?.refreshClusters();
+        }
       });
     }
     this._resizeObserver.observe(this);
@@ -2111,6 +2237,14 @@ export class HaMap extends ReactiveElement {
     }
     .cluster-bubble ha-entity-marker {
       flex: none;
+    }
+    .label-probe {
+      position: absolute;
+      top: 0;
+      inset-inline-start: 0;
+      visibility: hidden;
+      white-space: nowrap;
+      pointer-events: none;
     }
     ${unsafeCSS(zoneMarkerStyles)}
     .leaflet-bottom {

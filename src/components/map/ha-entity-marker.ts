@@ -13,19 +13,45 @@ const FLOATING_TAIL_REACH = Math.round((FLOATING_TAIL_SIZE * Math.SQRT2) / 2);
 const FLOATING_GAP = 4;
 const FLOATING_DOT_SIZE = 10;
 export const FLOATING_LIFT = FLOATING_GAP + FLOATING_DOT_SIZE / 2;
+const LABEL_PADDING = 4;
+const UNIT_GAP = 2;
+
+export const markerFrameSize = (markerSize: number, selected: boolean) =>
+  selected ? Math.round(markerSize * SELECTED_MARKER_SCALE) : markerSize;
 
 export const floatingMarkerFootprint = (
   markerSize: number,
-  selected: boolean
+  selected: boolean,
+  frameWidth = 0
 ): { size: [number, number]; anchor: [number, number] } => {
-  const frame = selected
-    ? Math.round(markerSize * SELECTED_MARKER_SCALE)
-    : markerSize;
+  const frame = markerFrameSize(markerSize, selected);
+  const width = Math.max(frame, frameWidth);
   const height = frame + FLOATING_TAIL_REACH + FLOATING_GAP + FLOATING_DOT_SIZE;
   return {
-    size: [frame, height],
-    anchor: [frame / 2, height - FLOATING_DOT_SIZE / 2],
+    size: [width, height],
+    anchor: [width / 2, height - FLOATING_DOT_SIZE / 2],
   };
+};
+
+/**
+ * Measures the frame width a text label needs, borders left out. The probe
+ * must sit where markers render, so it has their font.
+ * @returns 0 while the probe is not laid out, such as in a hidden map
+ */
+export const measureMarkerLabel = (
+  probe: HTMLElement,
+  label: string,
+  unit: string
+): number => {
+  probe.replaceChildren(label);
+  if (unit) {
+    const unitElement = document.createElement("span");
+    unitElement.style.marginInlineStart = `${UNIT_GAP}px`;
+    unitElement.textContent = unit;
+    probe.append(unitElement);
+  }
+  const width = probe.getBoundingClientRect().width;
+  return width ? Math.ceil(width) + 2 * LABEL_PADDING : 0;
 };
 
 /**
@@ -74,16 +100,13 @@ class HaEntityMarker extends LitElement {
               ? html`<ha-state-icon
                   .stateObj=${this._stateObj}
                 ></ha-state-icon>`
-              : !this.entityUnit
-                ? this.entityName
-                : html`
-                    ${this.entityName}
-                    <span
-                      class="unit"
-                      style="display: ${this.entityUnit ? "initial" : "none"}"
-                      >${this.entityUnit}</span
-                    >
-                  `
+              : html`<span class="label"
+                  >${this.entityName}${
+                    this.entityUnit
+                      ? html`<span class="unit">${this.entityUnit}</span>`
+                      : nothing
+                  }</span
+                >`
         }
       </div>
       ${
@@ -150,7 +173,7 @@ class HaEntityMarker extends LitElement {
       text-align: center;
       align-items: center;
       box-sizing: border-box;
-      width: var(--ha-marker-size, 48px);
+      width: var(--ha-marker-width, var(--ha-marker-size, 48px));
       height: var(--ha-marker-size, 48px);
       font-size: var(--ha-marker-font-size, var(--ha-font-size-xl));
       border-radius: var(--ha-picture-border-radius);
@@ -166,9 +189,12 @@ class HaEntityMarker extends LitElement {
       overflow: hidden;
     }
     :host([selected]) .marker {
-      width: calc(
-        var(--ha-marker-size, 48px) *
-          var(--ha-marker-selected-scale, ${SELECTED_MARKER_SCALE})
+      width: var(
+        --ha-marker-width,
+        calc(
+          var(--ha-marker-size, 48px) *
+            var(--ha-marker-selected-scale, ${SELECTED_MARKER_SCALE})
+        )
       );
       height: calc(
         var(--ha-marker-size, 48px) *
@@ -204,8 +230,16 @@ class HaEntityMarker extends LitElement {
       height: 100%;
       width: 100%;
     }
+    .label {
+      --unit-gap: ${UNIT_GAP}px;
+      min-width: 0;
+      padding: 0 ${LABEL_PADDING}px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
     .unit {
-      margin-left: 2px;
+      margin-inline-start: var(--unit-gap);
     }
   `;
 }

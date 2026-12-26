@@ -447,4 +447,157 @@ describe("ha-map", () => {
       expect(Element.prototype.animate).not.toHaveBeenCalled();
     });
   });
+
+  describe("text labels", () => {
+    // jsdom has no layout: a label is 6px per character
+    beforeEach(() => {
+      vi.spyOn(
+        HTMLSpanElement.prototype,
+        "getBoundingClientRect"
+      ).mockImplementation(function (this: HTMLSpanElement) {
+        return { width: (this.textContent?.length ?? 0) * 6 } as DOMRect;
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const fuelPrices = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        clusterData: {
+          entityId: `sensor.fuel_${i}`,
+          title: `Fuel ${i}`,
+          label: "2.109 €",
+        },
+      }));
+
+    it("widens avatars and their bubble to fit the labels", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      const { element, size } = (el as any)._createClusterBubble(
+        [
+          ...fuelPrices(2),
+          { clusterData: { entityId: "person.p", title: "P", label: "P" } },
+        ],
+        [52.372, 4.89]
+      );
+      const avatars = element.querySelectorAll("ha-entity-marker");
+      // 42px of text, 4px padding and a 1px border on each side
+      expect(avatars[0].style.getPropertyValue("--ha-marker-width")).toBe(
+        "52px"
+      );
+      expect(avatars[2].style.getPropertyValue("--ha-marker-width")).toBe("");
+      expect(size[0]).toBe(52 + 52 + 32 + 2 * 4 + 2 * 6);
+    });
+
+    it("wraps an expanded bubble by the widths of its avatars", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      // Two 52px avatars and a gap fit next to the margins and padding
+      Object.defineProperty(el, "offsetWidth", {
+        value: 2 * 12 + 2 * 6 + 52 + 4 + 52,
+      });
+      const { size } = (el as any)._createClusterBubble(
+        fuelPrices(3),
+        [52.372, 4.89],
+        undefined,
+        true
+      );
+      expect(size[0]).toBe(52 + 4 + 52 + 2 * 6);
+      const oneRow = (el as any)._createClusterBubble(
+        fuelPrices(2),
+        [52.372, 4.89],
+        undefined,
+        true
+      );
+      expect(size[1] - oneRow.size[1]).toBe(32 + 4);
+    });
+
+    it("wraps a closed bubble that is wider than the map", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      Object.defineProperty(el, "offsetWidth", {
+        value: 2 * 12 + 2 * 6 + 52 + 4 + 52,
+      });
+      const { size } = (el as any)._createClusterBubble(
+        fuelPrices(5),
+        [52.372, 4.89]
+      );
+      // Three avatars and the count, two to a row
+      expect(size[0]).toBe(52 + 4 + 52 + 2 * 6);
+      const twoRows = (el as any)._createClusterBubble(
+        fuelPrices(2),
+        [52.372, 4.89]
+      );
+      expect(size[1] - twoRows.size[1]).toBe(32 + 4);
+    });
+
+    it("measures labels again once a hidden map is shown", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      vi.mocked(
+        HTMLSpanElement.prototype.getBoundingClientRect
+      ).mockReturnValueOnce({
+        width: 0,
+      } as DOMRect);
+      const hidden = (el as any)._createClusterBubble(
+        fuelPrices(1),
+        [52.372, 4.89]
+      );
+      expect(hidden.size[0]).toBe(32 + 2 * 6);
+
+      const draw = vi.spyOn(el as any, "_drawEntities");
+      fireResizeObservers();
+      expect(draw).toHaveBeenCalledOnce();
+      const shown = (el as any)._createClusterBubble(
+        fuelPrices(1),
+        [52.372, 4.89]
+      );
+      expect(shown.size[0]).toBe(52 + 2 * 6);
+    });
+
+    it("measures again in a new engine container", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      const build = () =>
+        (el as any)._createClusterBubble(fuelPrices(1), [52.372, 4.89]).size[0];
+      expect(build()).toBe(52 + 2 * 6);
+
+      vi.mocked(
+        HTMLSpanElement.prototype.getBoundingClientRect
+      ).mockReturnValueOnce({ width: 60 } as DOMRect);
+      const container = el.shadowRoot!.getElementById("map")!;
+      container.replaceWith(container.cloneNode());
+      expect(build()).toBe(60 + 2 * 4 + 2 + 2 * 6);
+    });
+
+    it("rebuilds bubbles when the map width changes", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      (el as any)._createClusterBubble(fuelPrices(2), [52.372, 4.89]);
+      const refresh = vi.spyOn((el as any)._engine, "refreshClusters");
+      fireResizeObservers();
+      expect(refresh).not.toHaveBeenCalled();
+
+      Object.defineProperty(el, "offsetWidth", { value: 320 });
+      fireResizeObservers();
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it("caps a long label at three times the marker size", async () => {
+      const el = await createMap({ clusterMarkers: true });
+      const { element } = (el as any)._createClusterBubble(
+        [
+          {
+            clusterData: {
+              entityId: "sensor.weather",
+              title: "Weather",
+              label: "Partly cloudy with a chance of rain",
+            },
+          },
+        ],
+        [52.372, 4.89]
+      );
+      expect(
+        element
+          .querySelector("ha-entity-marker")
+          .style.getPropertyValue("--ha-marker-width")
+      ).toBe("96px");
+    });
+  });
 });
