@@ -342,25 +342,44 @@ const delayedStorageScenario: Scenario = (hass) => {
   });
 };
 
+const mediaBrowserRoot: MediaPlayerItem = {
+  title: "Media",
+  media_content_id: "media-source://media_source",
+  media_content_type: "app",
+  media_class: "directory",
+  can_play: false,
+  can_expand: true,
+  can_search: false,
+  children: [],
+};
+
+const mediaGridScenario =
+  (mediaClass: "artist" | "movie"): Scenario =>
+  (hass) => {
+    hass.mockWS("media_source/browse_media", () => ({
+      ...mediaBrowserRoot,
+      children_media_class: mediaClass,
+      children: Array.from({ length: 6 }, (_, index) => ({
+        title: `Example ${index + 1}`,
+        media_content_id: String(index),
+        media_content_type: mediaClass,
+        media_class: mediaClass,
+        can_play: false,
+        can_expand: true,
+        can_search: false,
+      })),
+    }));
+  };
+
 const delayedMediaBrowseScenario: Scenario = (hass) => {
   addLaunchScreen();
 
-  const root: MediaPlayerItem = {
-    title: "Media",
-    media_content_id: "media-source://media_source",
-    media_content_type: "app",
-    media_class: "directory",
-    can_play: false,
-    can_expand: true,
-    can_search: false,
-    children: [],
-  };
   let resolveBrowse: ((item: MediaPlayerItem) => void) | undefined;
   const browsePromise = new Promise<MediaPlayerItem>((resolve) => {
     resolveBrowse = resolve;
   });
 
-  window.resolveMediaBrowse = () => resolveBrowse?.(root);
+  window.resolveMediaBrowse = () => resolveBrowse?.(mediaBrowserRoot);
   hass.mockWS("media_source/browse_media", () => browsePromise);
 };
 
@@ -717,6 +736,8 @@ export const scenarios: Record<string, Scenario> = {
   "delayed-connectivity": delayedConnectivityScenario,
   "delayed-generated-dashboard": delayedGeneratedDashboardScenario,
   "delayed-integrations": delayedIntegrationsScenario,
+  "media-grid-artists": mediaGridScenario("artist"),
+  "media-grid-movies": mediaGridScenario("movie"),
   "delayed-media-browse": delayedMediaBrowseScenario,
   "delayed-media-browse-error": delayedMediaBrowseErrorScenario,
   "delayed-serial": delayedSerialScenario,
