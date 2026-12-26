@@ -14,6 +14,7 @@ import "../../../../components/ha-expansion-panel";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-yaml-editor";
 import type { PipelineRun } from "../../../../data/assist_pipeline";
+import { toolContentFromEvents } from "../../../../data/assist_pipeline";
 import type {
   ChatLog,
   ChatLogAssistantContent,
@@ -143,7 +144,7 @@ const dataMinusKeysRender = (
         <span slot="header"
           >${localize("ui.panel.config.voice_assistants.debug.raw")}</span
         >
-        <ha-yaml-editor readOnly autoUpdate .value=${result}></ha-yaml-editor>
+        <ha-yaml-editor read-only auto-update .value=${result}></ha-yaml-editor>
       </ha-expansion-panel>`
     : "";
 };
@@ -205,6 +206,8 @@ export class AssistPipelineDebug extends LitElement {
           content: userMessage,
         } as ChatLogUserContent);
       }
+
+      messages.push(...toolContentFromEvents(this.pipelineRun.events));
 
       if (
         this.pipelineRun?.intent?.intent_output?.response?.speech?.plain?.speech
