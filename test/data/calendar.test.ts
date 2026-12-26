@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  calendarDateKey,
   calendarEventFromQueryParams,
   getCalendarColors,
   normalizeSubscriptionEventData,
@@ -144,5 +145,56 @@ describe("calendarEventFromQueryParams", () => {
         end: "2026-12-21",
       }).dtend
     ).toBe(undefined);
+  });
+});
+
+describe("calendarDateKey", () => {
+  it("uses the calendar time zone, not the browser's", () => {
+    expect(
+      calendarDateKey(new Date("2026-02-17T22:00:00Z"), "Asia/Beirut")
+    ).toBe("2026-02-18");
+    expect(calendarDateKey(new Date("2026-02-17T22:00:00Z"), "UTC")).toBe(
+      "2026-02-17"
+    );
+  });
+
+  it("keeps midnight on its own day across a DST change", () => {
+    expect(
+      calendarDateKey(new Date("2026-03-08T05:00:00Z"), "America/New_York")
+    ).toBe("2026-03-08");
+    expect(
+      calendarDateKey(new Date("2026-03-09T04:00:00Z"), "America/New_York")
+    ).toBe("2026-03-09");
+  });
+});
+
+describe("calendarDateKey without en-CA locale data", () => {
+  // The Intl polyfill can lack en-CA and fall back to another locale's format
+  const fallBackTo = (locale: string) => {
+    const realDateTimeFormat = Intl.DateTimeFormat;
+    return vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
+      _locales,
+      options
+    ) {
+      return new realDateTimeFormat(locale, options);
+    } as typeof Intl.DateTimeFormat);
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the YYYY-MM-DD order", () => {
+    fallBackTo("en-US");
+    expect(
+      calendarDateKey(new Date("2026-02-18T12:00:00Z"), "Europe/Paris")
+    ).toBe("2026-02-18");
+  });
+
+  it("keeps Latin digits", () => {
+    fallBackTo("ar-EG");
+    expect(
+      calendarDateKey(new Date("2026-02-18T12:00:00Z"), "Asia/Dubai")
+    ).toBe("2026-02-18");
   });
 });
