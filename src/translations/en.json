@@ -1333,12 +1333,16 @@
           "now-12h": "Last 12 hours",
           "now-24h": "Last 24 hours",
           "this_week": "This week",
+          "last_week": "Last week",
           "this_quarter": "This quarter",
+          "last_quarter": "Last quarter",
           "this_month": "This month",
+          "last_month": "Last month",
           "now-7d": "Last 7 days",
           "now-30d": "Last 30 days",
           "now-365d": "Last 365 days",
           "this_year": "This year",
+          "last_year": "Last year",
           "now-12m": "Last 12 months"
         }
       },

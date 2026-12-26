@@ -13,6 +13,9 @@ import {
   subDays,
   subHours,
   subMonths,
+  subQuarters,
+  subWeeks,
+  subYears,
 } from "date-fns";
 import type { HomeAssistant } from "../../types";
 import { calcDate } from "./calc_date";
@@ -25,6 +28,10 @@ export type DateRange =
   | "this_month"
   | "this_quarter"
   | "this_year"
+  | "last_week"
+  | "last_month"
+  | "last_quarter"
+  | "last_year"
   | "now-7d"
   | "now-30d"
   | "now-365d"
@@ -83,6 +90,38 @@ export const calcDateRange = (
         calcDate(today, startOfYear, locale, hassConfig),
         calcDate(today, endOfYear, locale, hassConfig),
       ];
+    case "last_week": {
+      const lastWeek = calcDate(today, subWeeks, locale, hassConfig, 1);
+      return [
+        calcDate(lastWeek, startOfWeek, locale, hassConfig, {
+          weekStartsOn,
+        }),
+        calcDate(lastWeek, endOfWeek, locale, hassConfig, {
+          weekStartsOn,
+        }),
+      ];
+    }
+    case "last_month": {
+      const lastMonth = calcDate(today, subMonths, locale, hassConfig, 1);
+      return [
+        calcDate(lastMonth, startOfMonth, locale, hassConfig),
+        calcDate(lastMonth, endOfMonth, locale, hassConfig),
+      ];
+    }
+    case "last_quarter": {
+      const lastQuarter = calcDate(today, subQuarters, locale, hassConfig, 1);
+      return [
+        calcDate(lastQuarter, startOfQuarter, locale, hassConfig),
+        calcDate(lastQuarter, endOfQuarter, locale, hassConfig),
+      ];
+    }
+    case "last_year": {
+      const lastYear = subYears(today, 1);
+      return [
+        calcDate(lastYear, startOfYear, locale, hassConfig),
+        calcDate(lastYear, endOfYear, locale, hassConfig),
+      ];
+    }
     case "now-7d":
       return [
         calcDate(today, subDays, locale, hassConfig, 7),

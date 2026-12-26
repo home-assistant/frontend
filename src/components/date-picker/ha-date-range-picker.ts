@@ -28,8 +28,13 @@ export type DateRangePickerRanges = Record<string, [Date, Date]>;
 
 const RANGE_KEYS: DateRange[] = ["today", "yesterday", "this_week"];
 const EXTENDED_RANGE_KEYS: DateRange[] = [
+  "last_week",
   "this_month",
+  "last_month",
+  "this_quarter",
+  "last_quarter",
   "this_year",
+  "last_year",
   "now-1h",
   "now-12h",
   "now-24h",
