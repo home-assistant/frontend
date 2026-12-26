@@ -430,17 +430,23 @@ describe("action-handler keyboard-only bindings", () => {
     document.body.appendChild(el);
     const actions = actionsOn(el);
     actionHandlerBind(el, { keyboardOnly: true });
-    for (const repeat of [false, true, true]) {
-      el.dispatchEvent(
+    const keydowns = [false, true, true].map(
+      (repeat) =>
         new KeyboardEvent("keydown", {
           key: "Enter",
           repeat,
           bubbles: true,
           cancelable: true,
         })
-      );
-    }
+    );
+    keydowns.forEach((ev) => el.dispatchEvent(ev));
     expect(actions).toEqual(["tap"]);
+    // The repeats are cancelled too, so they can't scroll or click natively
+    expect(keydowns.map((ev) => ev.defaultPrevented)).toEqual([
+      true,
+      true,
+      true,
+    ]);
     el.remove();
   });
 });
