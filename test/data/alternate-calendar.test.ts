@@ -60,6 +60,19 @@ describe("alternateDate", () => {
     );
   });
 
+  it("names Hebrew months, whose numbers shift in leap years", () => {
+    // ICU numbers them by position in the year: Nisan is 8 in a leap year
+    // (5787) and 7 in a common year (5786)
+    const leapYear = alternateDate("2027-04-10", "hebrew", "de")!;
+    const commonYear = alternateDate("2026-04-10", "hebrew", "de")!;
+    expect(leapYear.month).toBe(leapYear.monthName);
+    expect(commonYear.month).toBe(commonYear.monthName);
+    expect(leapYear.month).toBe(commonYear.month);
+    expect(
+      formatAlternateLabel(leapYear, "numeric", locale("de", DateFormat.DMY))
+    ).toBe(`(3 ${leapYear.monthName})`);
+  });
+
   it("marks a Chinese leap month", () => {
     expect(alternateDate("2025-08-20", "chinese", "en")).toMatchObject({
       day: "27",

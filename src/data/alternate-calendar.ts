@@ -17,6 +17,10 @@ export const ALTERNATE_CALENDARS: readonly string[] = [
 
 export type AlternateDateFormat = "numeric" | "named";
 
+// Calendars whose month numbers are positions in the year that move with a
+// leap month (Hebrew Nisan is 7, or 8 after Adar I), so a number misleads
+const NAMED_MONTH_CALENDARS = new Set(["hebrew"]);
+
 /** The date of a day in an alternate calendar, as display strings. */
 export interface AlternateDate {
   calendarId: string;
@@ -24,7 +28,7 @@ export interface AlternateDate {
   day: string;
   /**
    * Month as a numeric date writes it: `7`, `6bis` for a Chinese leap month,
-   * or a name like `Tevet` where the language has no month number for it
+   * or a name like `Tevet` for calendars whose month numbers shift (Hebrew)
    */
   month: string;
   /** Month name, like `Rajab` or `Adar II` */
@@ -143,11 +147,14 @@ export const alternateDate = (
   );
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((value) => value.type === type)?.value ?? "";
+  const monthName = formatter(calendarId, language, "monthName").format(
+    instant
+  );
   const result: AlternateDate = {
     calendarId,
     day: part("day"),
-    month: part("month"),
-    monthName: formatter(calendarId, language, "monthName").format(instant),
+    month: NAMED_MONTH_CALENDARS.has(calendarId) ? monthName : part("month"),
+    monthName,
     text: formatter(calendarId, language, "text").format(instant),
   };
   if (dates.size >= MAX_CACHED_DATES) {
@@ -215,7 +222,7 @@ export const formatAlternateLabel = (
   if (format === "named") {
     return `(${date.day} ${date.monthName})`;
   }
-  // Some calendars have no month number in some languages (Hebrew in English)
+  // Months without a number (Hebrew) keep their name
   if (!/^\p{Nd}/u.test(date.month)) {
     return `(${date.day} ${date.month})`;
   }
