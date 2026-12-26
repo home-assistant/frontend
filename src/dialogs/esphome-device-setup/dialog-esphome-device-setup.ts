@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiCheck, mdiChevronDown, mdiOpenInNew, mdiShieldLock } from "@mdi/js";
-import type { CSSResultGroup, PropertyValues } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -8,7 +8,10 @@ import { live } from "lit/directives/live";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
 import { debounce } from "../../common/util/debounce";
-import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
+import type {
+  HASSDomCurrentTargetEvent,
+  HASSDomEvent,
+} from "../../common/dom/fire_event";
 import type { LocalizeKeys } from "../../common/translations/localize";
 import "../../components/ha-alert";
 import "../../components/ha-button";
@@ -38,27 +41,38 @@ import { UNAVAILABLE } from "../../data/entity/entity";
 import {
   fetchESPHomeDeviceCapabilities,
   fetchESPHomeDeviceWizard,
+  setESPHomeWizardInput,
   type ESPHomeDeviceCapabilities,
   type ESPHomeDeviceWizard,
   type ESPHomeSerialPortType,
 } from "../../data/esphome";
 import {
+  countESPHomeSetupRows,
   deriveESPHomeSetupStatus,
   ESPHOME_CAPABILITY_ACCENTS,
   ESPHOME_CAPABILITY_ICONS,
   ESPHOME_CAPABILITY_TITLE_KEYS,
+  ESPHOME_PAGE_ACCENT,
   findESPHomeZWaveFlow,
   getESPHomeAudioControls,
+  getESPHomePageIcon,
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
+  getESPHomeWizardInput,
+  getESPHomePageRowId,
+  getFirstESPHomeSetupRowId,
   getESPHomeWizardSwitches,
   isESPHomeSerialConfigured,
   isMusicAssistantConfigured,
   MUSIC_ASSISTANT_DOCS_URL,
+  resolveESPHomeWizardTexts,
   type ESPHomeAudioControls,
   type ESPHomeCapabilityId,
   type ESPHomeCapabilityStatus,
+  type ESPHomeSetupPageStatus,
+  type ESPHomeSetupRowId,
   type ESPHomeSetupStatus,
+  withESPHomeWizardInput,
 } from "../../data/esphome_setup";
 import {
   listSerialIntegrations,
@@ -74,6 +88,7 @@ import {
   showConfigFlowDialog,
 } from "../config-flow/show-dialog-config-flow";
 import { DialogMixin } from "../dialog-mixin";
+import "./ha-esphome-wizard-page";
 import type { ESPHomeDeviceSetupDialogParams } from "./show-dialog-esphome-device-setup";
 
 type SetupView =
@@ -177,7 +192,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
 
   @state() private _view: SetupView = "checklist";
 
-  @state() private _expanded?: ESPHomeCapabilityId;
+  @state() private _expanded?: ESPHomeSetupRowId;
 
   @state() private _installingAudio = false;
 
@@ -300,7 +315,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     return html`
       <p class="intro">
         ${this._i18n.localize("ui.panel.config.devices.esphome.setup_intro", {
-          count: ids.length,
+          count: countESPHomeSetupRows(status),
         })}
       </p>
       ${
@@ -317,6 +332,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       }
       <div class="checklist">
         ${ids.map((id) => this._renderCapability(id, status[id]!))}
+        ${status.pages?.map((page) => this._renderPage(page))}
       </div>
     `;
   }
@@ -326,75 +342,136 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     status: ESPHomeCapabilityStatus
   ) {
     const localize = this._i18n!.localize;
-    const expanded = this._expanded === id;
+    return this._renderRow(
+      {
+        id,
+        accent: ESPHOME_CAPABILITY_ACCENTS[id],
+        icon: ESPHOME_CAPABILITY_ICONS[id],
+        title: localize(ESPHOME_CAPABILITY_TITLE_KEYS[id]),
+        short: localize(CAPABILITY_SHORT_KEYS[id]),
+        status,
+      },
+      () => html`
+        <div class="check-body">
+          ${
+            id === "audio"
+              ? html`
+                  <img
+                    class="sendspin-lockup ${classMap({
+                      dark: Boolean(this._darkMode),
+                    })}"
+                    alt=${localize(
+                      "ui.panel.config.devices.esphome.setup_audio_sendspin"
+                    )}
+                    src="/static/images/sendspin-lockup.svg"
+                  />
+                `
+              : nothing
+          }
+          <p>${localize(CAPABILITY_DESCRIPTION_KEYS[id])}</p>
+          ${id === "bluetooth" ? this._renderBluetoothActions() : nothing}
+          ${id === "audio" ? this._renderAudioActions(status) : nothing}
+          ${
+            id === "connectivity"
+              ? this._renderConnectivityActions(status)
+              : nothing
+          }
+          ${id === "serial" ? this._renderSerialPortList() : nothing}
+        </div>
+      `
+    );
+  }
+
+  /** A row for a page of the device's wizard: its entities and the entities it asks for. */
+  private _renderPage(pageStatus: ESPHomeSetupPageStatus) {
+    const localize = this._i18n!.localize;
+    const page = this._wizard?.pages[pageStatus.index];
+    if (!page) {
+      return nothing;
+    }
+    // Only a page with inputs has a status
+    const hasInputs = pageStatus.status !== undefined;
+    return this._renderRow(
+      {
+        id: getESPHomePageRowId(pageStatus.index),
+        accent: ESPHOME_PAGE_ACCENT,
+        icon: getESPHomePageIcon(hasInputs),
+        title:
+          page.title ||
+          localize("ui.panel.config.devices.esphome.setup_page_fallback_title"),
+        short: localize(
+          hasInputs
+            ? "ui.panel.config.devices.esphome.setup_page_inputs_short"
+            : "ui.panel.config.devices.esphome.setup_page_entities_short"
+        ),
+        status: pageStatus.status,
+      },
+      () => html`
+        <div class="check-body">
+          ${page.description ? html`<p>${page.description}</p>` : nothing}
+          <ha-esphome-wizard-page
+            .page=${page}
+            @esphome-wizard-input-changed=${this._wizardInputChanged}
+          ></ha-esphome-wizard-page>
+          ${
+            hasInputs
+              ? html`<p class="hint">
+                  ${localize(
+                    "ui.panel.config.devices.esphome.setup_page_inputs_description"
+                  )}
+                </p>`
+              : nothing
+          }
+        </div>
+      `
+    );
+  }
+
+  private _renderRow(
+    row: {
+      id: ESPHomeSetupRowId;
+      accent: string;
+      icon: string;
+      title: string;
+      short: string;
+      status?: ESPHomeCapabilityStatus;
+    },
+    renderBody: () => TemplateResult
+  ) {
+    const expanded = this._expanded === row.id;
     return html`
       <div
         class="check-item ${classMap({ open: expanded })}"
-        style="--capability-accent: ${ESPHOME_CAPABILITY_ACCENTS[id]}"
+        style="--capability-accent: ${row.accent}"
       >
         <button
           type="button"
           class="check-head"
-          data-capability=${id}
+          data-capability=${row.id}
           aria-expanded=${expanded}
           @click=${this._toggleCapability}
         >
           <span class="icon-chip">
-            <ha-svg-icon .path=${ESPHOME_CAPABILITY_ICONS[id]}></ha-svg-icon>
+            <ha-svg-icon .path=${row.icon}></ha-svg-icon>
           </span>
           <span class="check-text">
-            <span class="check-title">
-              ${localize(ESPHOME_CAPABILITY_TITLE_KEYS[id])}
-            </span>
-            <span class="check-short">
-              ${localize(CAPABILITY_SHORT_KEYS[id])}
-            </span>
+            <span class="check-title">${row.title}</span>
+            <span class="check-short">${row.short}</span>
           </span>
           <span class="check-end">
-            ${this._statusBadge(status)}
+            ${this._statusBadge(row.status)}
             <ha-svg-icon
               class="chevron ${classMap({ open: expanded })}"
               .path=${mdiChevronDown}
             ></ha-svg-icon>
           </span>
         </button>
-        ${
-          expanded
-            ? html`
-                <div class="check-body">
-                  ${
-                    id === "audio"
-                      ? html`
-                          <img
-                            class="sendspin-lockup ${classMap({
-                              dark: Boolean(this._darkMode),
-                            })}"
-                            alt=${localize(
-                              "ui.panel.config.devices.esphome.setup_audio_sendspin"
-                            )}
-                            src="/static/images/sendspin-lockup.svg"
-                          />
-                        `
-                      : nothing
-                  }
-                  <p>${localize(CAPABILITY_DESCRIPTION_KEYS[id])}</p>
-                  ${id === "bluetooth" ? this._renderBluetoothActions() : nothing}
-                  ${id === "audio" ? this._renderAudioActions(status) : nothing}
-                  ${
-                    id === "connectivity"
-                      ? this._renderConnectivityActions(status)
-                      : nothing
-                  }
-                  ${id === "serial" ? this._renderSerialPortList() : nothing}
-                </div>
-              `
-            : nothing
-        }
+        ${expanded ? renderBody() : nothing}
       </div>
     `;
   }
 
-  private _statusBadge(status: ESPHomeCapabilityStatus) {
+  private _statusBadge(status?: ESPHomeCapabilityStatus) {
     if (status !== "completed") {
       return nothing;
     }
@@ -820,6 +897,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
               this._capabilities.serial_proxies,
               this._serialPorts
             ),
+      wizard: this._wizard,
       zwaveFlowInProgress:
         findESPHomeZWaveFlow(this._zwaveFlows, this._macAddress) !== undefined,
     });
@@ -841,10 +919,14 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     this._fetching = true;
     this._error = undefined;
+    const { loadBackendTranslation } = this._i18n;
     try {
       const [capabilities, wizard] = await Promise.all([
         fetchESPHomeDeviceCapabilities(this._api, this.params.deviceId),
-        fetchESPHomeDeviceWizard(this._api, this.params.deviceId),
+        fetchESPHomeDeviceWizard(this._api, this.params.deviceId).then(
+          (fetched) =>
+            resolveESPHomeWizardTexts(fetched, loadBackendTranslation)
+        ),
       ]);
       if (!this.isConnected) {
         return;
@@ -863,10 +945,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       }
       const status = this._status();
       if (status && this._expanded === undefined) {
-        this._expanded =
-          getESPHomeSetupCapabilityIds(status).find(
-            (id) => status[id] !== "completed"
-          ) ?? getESPHomeSetupCapabilityIds(status)[0];
+        this._expanded = getFirstESPHomeSetupRowId(status);
       }
     } catch (err: unknown) {
       this._error =
@@ -945,10 +1024,41 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
   }
 
   private _toggleCapability(ev: HASSDomCurrentTargetEvent<HTMLButtonElement>) {
-    const capability = ev.currentTarget.dataset
-      .capability as ESPHomeCapabilityId;
+    const capability = ev.currentTarget.dataset.capability as ESPHomeSetupRowId;
     this._expanded = this._expanded === capability ? undefined : capability;
   }
+
+  private _wizardInputChanged = async (
+    ev: HASSDomEvent<HASSDomEvents["esphome-wizard-input-changed"]>
+  ) => {
+    const wizard = this._wizard;
+    if (!wizard || !this._api || !this.params) {
+      return;
+    }
+    const { key, entityIds } = ev.detail;
+    const previous = getESPHomeWizardInput(wizard, key)?.entity_ids ?? [];
+    // Show the pick right away and put it back if saving fails.
+    this._wizard = withESPHomeWizardInput(wizard, key, entityIds);
+    this._error = undefined;
+    try {
+      await setESPHomeWizardInput(
+        this._api,
+        this.params.deviceId,
+        key,
+        entityIds
+      );
+    } catch (err: unknown) {
+      // Leave it alone when a newer pick for the same input replaced this one.
+      if (getESPHomeWizardInput(this._wizard, key)?.entity_ids === entityIds) {
+        this._wizard = withESPHomeWizardInput(this._wizard!, key, previous);
+      }
+      this._error =
+        getWsErrorMessage(err) ??
+        this._i18n!.localize(
+          "ui.panel.config.devices.esphome.setup_error_input"
+        );
+    }
+  };
 
   private _showChecklist = () => {
     this._audioFlowId += 1;
@@ -1302,6 +1412,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
           flex: 1;
         }
         .check-title {
+          overflow-wrap: anywhere;
           font-size: var(--ha-font-size-m);
           font-weight: var(--ha-font-weight-normal);
           line-height: var(--ha-line-height-condensed);
@@ -1350,6 +1461,10 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
         }
         .check-body p {
           margin: 0;
+          overflow-wrap: anywhere;
+        }
+        .check-body p.hint {
+          font-size: var(--ha-font-size-s);
         }
         .actions {
           display: flex;

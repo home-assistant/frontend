@@ -1,12 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type {
   ESPHomeBluetoothProxyCapabilities,
   ESPHomeDeviceCapabilities,
+  ESPHomeDeviceWizard,
   ESPHomeWizardPage,
   ESPHomeZWaveProxyCapabilities,
 } from "../../src/data/esphome";
 import {
+  countESPHomeSetupRows,
   countRemainingESPHomeCapabilities,
   deriveESPHomeSetupStatus,
   deviceHasMediaPlayerEntity,
@@ -15,6 +17,10 @@ import {
   getESPHomeSetupBannerState,
   getESPHomeSetupCapabilityIds,
   getESPHomeSwitch,
+  getESPHomeSetupPageStatuses,
+  getESPHomeWizardInputSelector,
+  getESPHomeWizardPageEntities,
+  getFirstESPHomeSetupRowId,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
@@ -23,8 +29,12 @@ import {
   isMusicAssistantConfigured,
   isESPHomeSetupDeferred,
   withDeferredESPHomeDevice,
+  resolveESPHomeWizardTexts,
+  withESPHomeWizardInput,
 } from "../../src/data/esphome_setup";
 import type { DataEntryFlowProgress } from "../../src/data/data_entry_flow";
+import type { ESPHomeSetupStatus } from "../../src/data/esphome_setup";
+import type { HomeAssistant } from "../../src/types";
 import type { SerialPortUsage } from "../../src/data/usb";
 
 const capabilities = (
@@ -56,6 +66,7 @@ const deriveOptions = (
     sendspinSupported: boolean;
     sendspinEnabled: boolean;
     serialConfigured: boolean;
+    wizard: ESPHomeDeviceWizard;
     zwaveFlowInProgress: boolean;
   }> = {}
 ) => ({
@@ -749,5 +760,357 @@ describe("Later persistence helpers", () => {
       "dev-1",
       "dev-2",
     ]);
+  });
+});
+
+describe("ESPHome wizard inputs", () => {
+  const input = (key: number, entityIds: string[] = []) => ({
+    key,
+    description: "Door sensor",
+    entity_ids: entityIds,
+  });
+  const wizard = (...inputs: ReturnType<typeof input>[]) => ({
+    pages: [{ title: "Door", description: "", entities: [], inputs }],
+  });
+
+  it("lists the page entities that have no row of their own", () => {
+    // The Bluetooth and Sendspin switches have a row in the dialog already
+    const entity = (entity_id: string | null, role = "") => ({
+      entity_id,
+      description: entity_id ?? "Missing",
+      role,
+    });
+    expect(
+      getESPHomeWizardPageEntities({
+        title: "Door",
+        description: "",
+        entities: [
+          entity("switch.gate_auto_close"),
+          entity(null),
+          entity("switch.gate_bluetooth", "ble.enabled"),
+          entity("select.gate_speed", "gate.speed"),
+        ],
+      }).map(({ entity_id }) => entity_id)
+    ).toEqual(["switch.gate_auto_close", "select.gate_speed"]);
+  });
+
+  it("lists the pages with inputs or entities by their place in the wizard", () => {
+    const page = (
+      title: string,
+      entities: [entity_id: string | null, role: string][],
+      inputs?: ReturnType<typeof input>[]
+    ) => ({
+      title,
+      description: "",
+      entities: entities.map(([entity_id, role]) => ({
+        entity_id,
+        description: "",
+        role,
+      })),
+      inputs,
+    });
+    expect(
+      getESPHomeSetupPageStatuses({
+        pages: [
+          // Only the Bluetooth switch, which has a row of its own
+          page("Wireless", [["switch.gate_bluetooth", "ble.enabled"]]),
+          page("Inputs", [], [input(1)]),
+          page("Entities", [["switch.gate_auto_close", ""]]),
+          // Home Assistant has no entity for it
+          page("Missing", [[null, ""]]),
+          page("Empty", []),
+        ],
+      }).map(({ index, title }) => [index, title])
+    ).toEqual([
+      [1, "Inputs"],
+      [2, "Entities"],
+    ]);
+    expect(getESPHomeSetupPageStatuses(undefined)).toEqual([]);
+  });
+
+  it("drops filter fields the device left empty", () => {
+    // The selector would match no entity for an empty domain list
+    expect(
+      getESPHomeWizardInputSelector({
+        multiple: false,
+        entity_filters: [
+          { integration: "", domain: ["binary_sensor"], device_class: [] },
+          { integration: "met", supported_features: [3] },
+        ],
+      })
+    ).toEqual({
+      entity: {
+        multiple: false,
+        filter: [
+          { domain: ["binary_sensor"] },
+          { integration: "met", supported_features: [3] },
+        ],
+      },
+    });
+  });
+
+  it.each([undefined, []])(
+    "allows every entity with filters %j",
+    (entityFilters) => {
+      // An empty filter list would match no entity in the selector
+      expect(
+        getESPHomeWizardInputSelector({
+          multiple: true,
+          entity_filters: entityFilters,
+        })
+      ).toEqual({ entity: { multiple: true } });
+    }
+  );
+
+  it("gives a page with inputs a status once every input has an entity", () => {
+    const status = (...inputs: ReturnType<typeof input>[]) =>
+      getESPHomeSetupPageStatuses(wizard(...inputs))[0].status;
+    expect(status(input(1))).toBe("not-started");
+    expect(status(input(1, ["binary_sensor.door"]), input(2))).toBe(
+      "not-started"
+    );
+    expect(
+      status(input(1, ["binary_sensor.door"]), input(2, ["sensor.a"]))
+    ).toBe("completed");
+  });
+
+  it("gives a page that only shows entities no status", () => {
+    expect(
+      getESPHomeSetupPageStatuses({
+        pages: [
+          {
+            title: "Gate",
+            description: "",
+            entities: [{ entity_id: "switch.a", description: "", role: "" }],
+          },
+        ],
+      })
+    ).toEqual([{ index: 0, title: "Gate", status: undefined }]);
+  });
+
+  it("replaces only the picked input", () => {
+    const updated = withESPHomeWizardInput(
+      wizard(input(1), input(2, ["sensor.a"])),
+      1,
+      ["binary_sensor.door"]
+    );
+    expect(updated.pages[0].inputs?.map((i) => i.entity_ids)).toEqual([
+      ["binary_sensor.door"],
+      ["sensor.a"],
+    ]);
+  });
+
+  it("shows the setup for a device that only has wizard pages", () => {
+    expect(hasESPHomeSetupCapabilities(capabilities())).toBe(false);
+    expect(
+      hasESPHomeSetupCapabilities(capabilities(), { wizardPages: true })
+    ).toBe(true);
+  });
+
+  it("adds a row for each wizard page to the status", () => {
+    const pages: ESPHomeWizardPage[] = [
+      { title: "Gate", description: "", entities: [], inputs: [input(1)] },
+      {
+        title: "Relay",
+        description: "",
+        entities: [{ entity_id: "switch.a", description: "", role: "" }],
+      },
+    ];
+    const status = deriveESPHomeSetupStatus(
+      capabilities(),
+      deriveOptions({ wizard: { pages } })
+    );
+    expect(status).toEqual({
+      pages: [
+        { index: 0, title: "Gate", status: "not-started" },
+        { index: 1, title: "Relay", status: undefined },
+      ],
+    });
+    expect(countESPHomeSetupRows(status)).toBe(2);
+    // The page that only shows an entity has nothing to finish
+    expect(countRemainingESPHomeCapabilities(status)).toBe(1);
+    expect(hasStartedNonBluetoothESPHomeSetup(status)).toBe(false);
+    expect(
+      hasStartedNonBluetoothESPHomeSetup({
+        pages: [{ index: 0, title: "Gate", status: "completed" }],
+      })
+    ).toBe(true);
+    expect(deriveESPHomeSetupStatus(capabilities(), deriveOptions())).toEqual(
+      {}
+    );
+  });
+
+  it("counts a capability and a page that both need work", () => {
+    const status: ESPHomeSetupStatus = {
+      bluetooth: "not-started",
+      pages: [
+        { index: 0, title: "Gate", status: "not-started" },
+        { index: 1, title: "Relay", status: undefined },
+      ],
+    };
+    expect(countESPHomeSetupRows(status)).toBe(3);
+    expect(countRemainingESPHomeCapabilities(status)).toBe(2);
+  });
+
+  it("opens the first row that needs work", () => {
+    const page = (index: number, status?: "not-started" | "completed") => ({
+      index,
+      title: "",
+      status,
+    });
+    // A capability that needs work comes before the pages
+    expect(
+      getFirstESPHomeSetupRowId({
+        bluetooth: "not-started",
+        pages: [page(0, "not-started")],
+      })
+    ).toBe("bluetooth");
+    // The place of the page in the wizard names the row, not its place in the checklist
+    expect(
+      getFirstESPHomeSetupRowId({
+        bluetooth: "completed",
+        pages: [page(1), page(2, "not-started")],
+      })
+    ).toBe("page-2");
+    // Nothing needs work: open the first row
+    expect(
+      getFirstESPHomeSetupRowId({
+        bluetooth: "completed",
+        pages: [page(1)],
+      })
+    ).toBe("bluetooth");
+    expect(
+      getFirstESPHomeSetupRowId({ pages: [page(3), page(4, "completed")] })
+    ).toBe("page-3");
+    expect(getFirstESPHomeSetupRowId({})).toBeUndefined();
+  });
+});
+
+describe("resolveESPHomeWizardTexts", () => {
+  const placeholder = (path: string) => `[%key:component::${path}%]`;
+  const wizard: ESPHomeDeviceWizard = {
+    pages: [
+      {
+        title: placeholder("sensor::entity_component::temperature::name"),
+        description: placeholder("light::title"),
+        entities: [
+          {
+            entity_id: "switch.a",
+            role: "",
+            description: placeholder(
+              "sensor::entity_component::humidity::name"
+            ),
+          },
+        ],
+        inputs: [
+          {
+            key: 1,
+            description: placeholder("fan::entity_component::_::name"),
+            entity_ids: [],
+          },
+          {
+            key: 2,
+            description: placeholder("lock::title"),
+            entity_ids: [],
+          },
+          {
+            key: 3,
+            description: placeholder("light::entity_component::_::name"),
+            entity_ids: ["light.a"],
+          },
+        ],
+      },
+    ],
+  };
+  const translations: Record<string, string> = {
+    "component.sensor.entity_component.temperature.name": "Temperature",
+    "component.sensor.entity_component.humidity.name": "Humidity",
+    "component.light.title": "Light",
+    "component.lock.title": "Lock",
+    "component.light.entity_component._.name": "Light entity",
+  };
+  const loader = () =>
+    vi.fn<HomeAssistant["loadBackendTranslation"]>(
+      async () => (key) => translations[key] ?? ""
+    );
+
+  it("replaces the placeholders and loads each source once", async () => {
+    const load = loader();
+    const page = (await resolveESPHomeWizardTexts(wizard, load)).pages[0];
+    expect(page.title).toBe("Temperature");
+    expect(page.description).toBe("Light");
+    expect(page.entities[0].description).toBe("Humidity");
+    expect(page.inputs?.[1].description).toBe("Lock");
+    // The same domain with another category is its own source
+    expect(page.inputs?.[2].description).toBe("Light entity");
+    // The title and the entity share a source, which is loaded once
+    expect(load.mock.calls).toEqual([
+      ["entity_component", "sensor"],
+      ["title", "light"],
+      ["entity_component", "fan"],
+      ["title", "lock"],
+      ["entity_component", "light"],
+    ]);
+  });
+
+  it("keeps everything else of the entities and inputs", async () => {
+    const page = (await resolveESPHomeWizardTexts(wizard, loader())).pages[0];
+    expect(page.entities[0]).toEqual({
+      ...wizard.pages[0].entities[0],
+      description: "Humidity",
+    });
+    expect(page.inputs?.[2]).toEqual({
+      ...wizard.pages[0].inputs?.[2],
+      description: "Light entity",
+    });
+  });
+
+  it("keeps a placeholder that has no translation", async () => {
+    const page = (await resolveESPHomeWizardTexts(wizard, loader())).pages[0];
+    expect(page.inputs?.[0].description).toBe(
+      placeholder("fan::entity_component::_::name")
+    );
+  });
+
+  it("keeps only the texts of a source that fails to load", async () => {
+    const load = vi.fn<HomeAssistant["loadBackendTranslation"]>(
+      async (_category, domain) => {
+        if (domain === "sensor") {
+          throw new Error("no connection");
+        }
+        return (key) => translations[key] ?? "";
+      }
+    );
+    const page = (await resolveESPHomeWizardTexts(wizard, load)).pages[0];
+    expect(page.title).toBe(
+      placeholder("sensor::entity_component::temperature::name")
+    );
+    expect(page.description).toBe("Light");
+  });
+
+  it("leaves other texts alone without loading anything", async () => {
+    const load = loader();
+    const plain: ESPHomeDeviceWizard = {
+      pages: [
+        {
+          title: "[%key:common::config_flow::data::host%]",
+          description: "Some [%key:component::sensor::a::b%] text",
+          entities: [
+            {
+              entity_id: null,
+              role: "",
+              description: "[%key:component::light::title%] first",
+            },
+            {
+              entity_id: null,
+              role: "",
+              description: "last [%key:component::light::title%]",
+            },
+          ],
+        },
+      ],
+    };
+    expect(await resolveESPHomeWizardTexts(plain, load)).toEqual(plain);
+    expect(load).not.toHaveBeenCalled();
   });
 });
