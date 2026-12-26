@@ -395,13 +395,15 @@ export const ManualEditorMixin = <TConfig>(
     protected replaceExistingConfig(config: TConfig) {
       this.pastedConfig = config;
 
-      this.showPastedToastWithUndo();
-
       fireEvent(this, "value-changed", {
         value: {
           ...config,
         },
       });
+
+      // After value-changed, so the editor is dirty and the toast is raised
+      // above the save button that appears with it.
+      this.showPastedToastWithUndo();
     }
 
     protected showPastedToastWithUndo() {
