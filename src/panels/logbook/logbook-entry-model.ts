@@ -531,7 +531,11 @@ export const computeLogbookItem = (
     category,
     glyph: computeLogbookGlyph(entry, category, historicStateObj, domain),
     entityId: entry.entity_id,
-    name: display?.primary ?? entry.name,
+    name:
+      entry.state === undefined &&
+      !(category === "automation" && isRunMessage(domain!, entry.message))
+        ? entry.name || display?.primary
+        : (display?.primary ?? entry.name),
     context: display?.secondary,
     value: computeLogbookValue(
       localize,
