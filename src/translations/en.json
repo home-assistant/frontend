@@ -12217,6 +12217,7 @@
                 "min": "[%key:ui::panel::lovelace::editor::card::generic::minimum%]",
                 "max": "[%key:ui::panel::lovelace::editor::card::generic::maximum%]",
                 "needle": "[%key:ui::panel::lovelace::editor::card::gauge::needle_gauge%]",
+                "display_type": "[%key:ui::panel::lovelace::editor::card::area::display_type%]",
                 "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
@@ -12233,6 +12234,16 @@
                 "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap."
               },
               "selector": {
+                "display_type": {
+                  "options": {
+                    "bar": "Bar",
+                    "needle": "Needle"
+                  },
+                  "options_description": {
+                    "bar": "Fills the arc up to the value",
+                    "needle": "Shows a needle pointing at the value"
+                  }
+                },
                 "color_mode": {
                   "options": {
                     "color": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::color%]",
