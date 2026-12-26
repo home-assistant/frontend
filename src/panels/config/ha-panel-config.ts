@@ -26,6 +26,8 @@ import {
 import type { RouterOptions } from "../../layouts/hass-router-page";
 import { HassRouterPage } from "../../layouts/hass-router-page";
 import type { HomeAssistant, HomeAssistantUI, Route } from "../../types";
+import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
+import { navigate } from "../../common/navigate";
 
 declare global {
   // for fire event
@@ -40,8 +42,24 @@ declare global {
   }
 }
 
+const EDITOR_SECTIONS = new Set(["automation", "script", "scene"]);
+
+const findFab = (root: ParentNode): HTMLElement | null => {
+  const fab = root.querySelector<HTMLElement>('[slot="fab"]:not(slot)');
+  if (fab) {
+    return fab.querySelector<HTMLElement>('[slot="trigger"]') ?? fab;
+  }
+  for (const el of root.querySelectorAll("*")) {
+    const found = el.shadowRoot && findFab(el.shadowRoot);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+};
+
 @customElement("ha-panel-config")
-class HaPanelConfig extends HassRouterPage {
+class HaPanelConfig extends KeyboardShortcutMixin(HassRouterPage) {
   private _hass!: HomeAssistant;
 
   @property({ attribute: false, noAccessor: true })
@@ -443,6 +461,36 @@ class HaPanelConfig extends HassRouterPage {
     el.isWide = isWide;
     el.narrow = this.narrow;
     el.cloudStatus = this._cloudStatus;
+  }
+
+  protected supportedAltShortcuts(): SupportedShortcuts {
+    if (!this.hass?.enableShortcuts) {
+      return {};
+    }
+    return {
+      N: () => {
+        const [, , section, page] = location.pathname.split("/");
+        if (EDITOR_SECTIONS.has(section) && page && page !== "dashboard") {
+          return;
+        }
+        const fab = findFab(this.shadowRoot ?? this) as
+          (HTMLElement & { disabled?: boolean; loading?: boolean }) | null;
+        if (
+          !fab ||
+          fab.disabled ||
+          fab.loading ||
+          fab.hasAttribute("disabled")
+        ) {
+          return;
+        }
+        const href = fab.getAttribute("href");
+        if (href) {
+          navigate(href);
+        } else {
+          fab.click();
+        }
+      },
+    };
   }
 
   private async _updateCloudStatus() {

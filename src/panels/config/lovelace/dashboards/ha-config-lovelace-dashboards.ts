@@ -11,6 +11,7 @@ import {
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
 import memoize from "memoize-one";
 import { DataTableSettingsController } from "../../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../../common/decorators/consume";
@@ -100,6 +101,8 @@ import { showDashboardConfigureStrategyDialog } from "./show-dialog-lovelace-das
 import { replaceDashboardLinks } from "./replace-dashboard-links";
 import { showDashboardDetailDialog } from "./show-dialog-lovelace-dashboard-detail";
 import { showPanelDetailDialog } from "./show-dialog-panel-detail";
+import { renderAddShortcutTooltip } from "../../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 
 export const PANEL_DASHBOARDS = [
   "home",
@@ -149,6 +152,10 @@ export class HaConfigLovelaceDashboards extends LitElement {
     transform: (value) => value?.panels ?? {},
   })
   private _panels: HomeAssistantUI["panels"] = {};
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   @consume({
@@ -520,12 +527,13 @@ export class HaConfigLovelaceDashboards extends LitElement {
           .disabled=${!this._deletableSelected().length}
           @click=${this._removeSelected}
         ></ha-assist-chip>
-        <ha-button slot="fab" size="l" @click=${this._addDashboard}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._addDashboard}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize(
             "ui.panel.config.lovelace.dashboards.picker.add_dashboard"
           )}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

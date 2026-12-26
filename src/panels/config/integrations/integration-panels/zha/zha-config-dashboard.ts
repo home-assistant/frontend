@@ -73,6 +73,9 @@ import {
   findings,
   managedDevices,
 } from "./network-health";
+import { renderAddShortcutTooltip } from "../../../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 
 @customElement("zha-config-dashboard")
 class ZHAConfigDashboard extends LitElement {
@@ -122,6 +125,11 @@ class ZHAConfigDashboard extends LitElement {
     transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
   @consume({ context: brandsAccessTokenContext, subscribe: true })
@@ -207,12 +215,13 @@ class ZHAConfigDashboard extends LitElement {
           ${this._renderNavigationCard()} ${this._renderBackupCard()}
         </div>
 
-        <a href="/config/zha/add" slot="fab">
+        <a href="/config/zha/add" slot="fab" id="fab">
           <ha-button size="l">
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
             ${this._i18n.localize("ui.panel.config.zha.add_device")}
           </ha-button>
         </a>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-subpage>
     `;
   }

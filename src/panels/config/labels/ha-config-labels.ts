@@ -49,6 +49,7 @@ import {
   configContext,
   connectionContext,
   internationalizationContext,
+  uiContext,
 } from "../../../data/context";
 import type {
   LabelRegistryEntry,
@@ -74,6 +75,8 @@ import {
 } from "../common/data-table-columns";
 import { configSections } from "../config-sections";
 import { showLabelDetailDialog } from "./show-dialog-label-detail";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 type ConfigTranslationKey = FlattenObjectKeys<
   TranslationDict["ui"]["panel"]["config"]
@@ -130,6 +133,12 @@ export class HaConfigLabels extends LitElement {
     transform: (value) => value?.config ?? undefined,
   })
   private _hassConfig?: HassConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -326,10 +335,11 @@ export class HaConfigLabels extends LitElement {
           .disabled=${!this._selected.length}
           @click=${this._deleteSelected}
         ></ha-assist-chip>
-        <ha-button slot="fab" size="l" @click=${this._addLabel}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._addLabel}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.labels.add_label")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

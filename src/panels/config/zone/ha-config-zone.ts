@@ -12,7 +12,10 @@ import { customElement, property, query, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
-import { preserveUnchangedEntityStatesRecord } from "../../../common/decorators/consume-context-entry";
+import {
+  consumeLocalize,
+  preserveUnchangedEntityStatesRecord,
+} from "../../../common/decorators/consume-context-entry";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { computeStateDomain } from "../../../common/entity/compute_state_domain";
 import { navigate } from "../../../common/navigate";
@@ -78,6 +81,8 @@ import "../ha-config-section";
 import { configSections } from "../config-sections";
 import { showHomeZoneDetailDialog } from "./show-dialog-home-zone-detail";
 import { showZoneDetailDialog } from "./show-dialog-zone-detail";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 
 interface PendingEdit {
   latitude?: number;
@@ -162,7 +167,11 @@ export class HaConfigZone extends LitElement {
     transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
   @query("ha-locations-editor") private _map?: HaLocationsEditor;
 
   private _regEntities: string[] = [];
@@ -486,10 +495,11 @@ export class HaConfigZone extends LitElement {
               `
             : ""
         }
-        <ha-button slot="fab" size="l" @click=${this._createZone}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._createZone}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${localize("ui.panel.config.zone.create_zone")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage>
     `;
   }

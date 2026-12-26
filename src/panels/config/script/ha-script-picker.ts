@@ -160,6 +160,8 @@ import {
   getAssistantsTableColumn,
 } from "../voice-assistants/expose/assistants-table-column";
 import { getAvailableAssistants } from "../voice-assistants/expose/available-assistants";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 type ScriptItem = ScriptEntity & {
   name: string;
@@ -201,6 +203,11 @@ class HaScriptPicker extends LitElement {
     transform: (value) => value?.dockedSidebar,
   })
   private _dockedSidebar!: HomeAssistantUI["dockedSidebar"];
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @consume({ context: servicesContext, subscribe: true })
   private _services?: ContextType<typeof servicesContext>;
@@ -796,10 +803,11 @@ class HaScriptPicker extends LitElement {
               </div>`
             : nothing
         }
-        <ha-button slot="fab" size="l" @click=${this._createNew}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._createNew}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.script.picker.add_script")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"
