@@ -215,7 +215,13 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     hass: HomeAssistant
   ): Promise<AreaCardConfig> {
     const areas = Object.values(hass.areas);
-    return { type: "area", area: areas[0]?.area_id || "" };
+    // A missing list means no classes, so a new card has to list the defaults.
+    return {
+      type: "area",
+      area: areas[0]?.area_id || "",
+      alert_classes: [...DEVICE_CLASSES.binary_sensor],
+      sensor_classes: [...DEVICE_CLASSES.sensor],
+    };
   }
 
   public getCardSize(): number {
