@@ -101,7 +101,14 @@ class DialogMatterPingNode extends LitElement {
                   >
                     ${this._pingResultEntries.map(
                       ([ip, success]) =>
-                        html`<ha-list-item-base .headline=${ip}>
+                        html`<ha-list-item-base
+                          .headline=${ip}
+                          .supportingText=${this._localize(
+                            success
+                              ? "ui.panel.config.matter.ping_node.reachable"
+                              : "ui.panel.config.matter.ping_node.not_reachable"
+                          )}
+                        >
                           <ha-svg-icon
                             slot="end"
                             .path=${success ? mdiCheckCircle : mdiAlertCircle}
