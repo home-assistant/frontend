@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-demo
-description: Home Assistant standalone demo structure, configurations, URL navigation, mocked APIs, shared demo stubs used by gallery, the embed other sites use, and verification. Use when changing files under demo/, including demo/src/embed/, changing gallery consumers of demo/src/stubs/, or running and validating the demo.
+description: Use the standalone demo to test a frontend change in the real UI without a Home Assistant server. Use its mocked backend to reproduce a specific state, take screenshots, or compare browser performance. Also use when changing demo configurations, navigation, shared stubs, or the embed.
 ---
 
 # HA Frontend Demo
