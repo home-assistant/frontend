@@ -105,7 +105,7 @@ Built on `LitElement`. Browses the media of a media player or of the local media
 
 `[review]`
 
-A `LitElement` with `lit-virtualizer` for the grid and `ha-list-virtualized` for the list.
+A `LitElement` with `lit-virtualizer` for the grid and `ha-list-virtualized` for the list. The grid measures one rendered card for the row height so the thumbnail can scale while the title and its padding keep their size.
 
 ## 4. Usage
 
