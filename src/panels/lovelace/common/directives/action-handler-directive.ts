@@ -341,9 +341,13 @@ class ActionHandler extends HTMLElement implements ActionHandlerType {
         return;
       }
       // A held key repeats its keydown: act only on the first press, but still
-      // cancel the repeats so they don't scroll the page or click a native button
+      // cancel the repeats so they don't scroll the page or click a native
+      // button. A container (resolve) binding leaves keyboard events to its
+      // children, so their repeats keep their default.
       if (ev.repeat) {
-        ev.preventDefault();
+        if (!options.resolve) {
+          ev.preventDefault();
+        }
         return;
       }
       (ev.currentTarget as ActionHandlerElement).actionHandler!.end!(ev);
