@@ -2,10 +2,10 @@ import type { ContextType } from "@lit/context";
 import { mdiInvertColorsOff, mdiPalette } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
-import { computeCssColor, THEME_COLORS } from "../common/color/compute-color";
+import { THEME_COLORS } from "../common/color/compute-color";
+import { renderColorBadge } from "../common/color/render-color-badge";
 import { fireEvent } from "../common/dom/fire_event";
 import type { LocalizeKeys } from "../common/translations/localize";
 import { internationalizationContext } from "../data/context";
@@ -208,7 +208,9 @@ export class HaColorPicker extends LitElement {
     }
     const color =
       this._extraOptionsColorMap(this.extraOptions)?.get(item.id) ?? item.id;
-    return html`<span slot="start">${this._renderColorCircle(color)}</span>`;
+    return html`<span slot="start" aria-hidden="true">
+      ${renderColorBadge(color)}
+    </span>`;
   }
 
   private _rowRenderer: (
@@ -259,30 +261,15 @@ export class HaColorPicker extends LitElement {
       this._extraOptionsColorMap(this.extraOptions)?.get(value) ?? value;
     const startSlot = extraOption?.icon
       ? html`<ha-icon slot="start" .icon=${extraOption.icon}></ha-icon>`
-      : html`<span slot="start">${this._renderColorCircle(color)}</span>`;
+      : html`<span slot="start" aria-hidden="true">
+          ${renderColorBadge(color)}
+        </span>`;
 
     return html`
       ${startSlot}
       <span slot="headline">${label}</span>
     `;
   };
-
-  private _renderColorCircle(color: string) {
-    return html`
-      <span
-        style=${styleMap({
-          "--circle-color": computeCssColor(color),
-          display: "block",
-          "background-color": "var(--circle-color, var(--divider-color))",
-          border: "1px solid var(--outline-color)",
-          "border-radius": "var(--ha-border-radius-pill)",
-          width: "20px",
-          height: "20px",
-          "box-sizing": "border-box",
-        })}
-      ></span>
-    `;
-  }
 
   private _valueChanged(ev: ValueChangedEvent<string | undefined>) {
     ev.stopPropagation();
