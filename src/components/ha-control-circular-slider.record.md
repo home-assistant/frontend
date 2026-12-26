@@ -85,7 +85,7 @@ Built on `LitElement`. Draws an SVG arc slider.
 - `accessibility.2` Keyboard: arrow keys move by one step, Page Up and Page Down by a tenth of the range, Home and End to the ends.
 - `accessibility.3` Low and high handles can have their own accessible names, falling back to the label.
 - `accessibility.4` Mismatch: the key handler only checks disabled, so a read-only slider can still be changed with the keyboard.
-- `accessibility.5` Mismatch: `aria-disabled` is set on the arc, but the arc is not drawn while disabled, so it is never true.
+- `accessibility.5` When disabled, the slider stays in the accessibility tree as a disabled slider with its value, and leaves the tab order.
 - `accessibility.6` The arrow keys don't swap in a right-to-left language.
 - `accessibility.7` The area that reacts to a pointer reaches beyond the track.
 
@@ -129,10 +129,11 @@ Built on `LitElement`. Draws an SVG arc slider.
 
 ## 5. Decision log
 
-| Date          | Decision                                                                                         | Reason                                                                                                             | By                        |
-| ------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| before record | After snapping to the step, the value is clamped again                                           | Rounding to the step can go past min or max when they are not multiples of the step                                | code comment              |
-| before record | The handle uses a circle element for interaction, not the arc path                               | Safari handles pointer events on dashed strokes poorly                                                             | code comment              |
-| before record | A pushed handle remembers where it was                                                           | So it can return there if the drag comes back                                                                      | code comment              |
-| before record | Migrated from the contributors site                                                              | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site         |
-| 2026-12-05    | The high handle is named by the high label, falling back to the label, as `accessibility.3` says | Design review of #56520: the code is the source of truth                                                           | Matthias (matthiasdebaat) |
+| Date          | Decision                                                                                         | Reason                                                                                                               | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| before record | After snapping to the step, the value is clamped again                                           | Rounding to the step can go past min or max when they are not multiples of the step                                  | code comment              |
+| before record | The handle uses a circle element for interaction, not the arc path                               | Safari handles pointer events on dashed strokes poorly                                                               | code comment              |
+| before record | A pushed handle remembers where it was                                                           | So it can return there if the drag comes back                                                                        | code comment              |
+| before record | Migrated from the contributors site                                                              | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8`   | contributors site         |
+| 2026-12-05    | The high handle is named by the high label, falling back to the label, as `accessibility.3` says | Design review of #56520: the code is the source of truth                                                             | Matthias (matthiasdebaat) |
+| 2026-12-16    | A disabled slider stays a disabled slider for assistive technology                               | People who use a screen reader should hear that the slider is there and disabled, not find nothing. Agreed on Slack. | bramkragten               |
