@@ -26,9 +26,14 @@ customElements.define("test-reload-host", TestReloadHost);
 customElements.define("ha-more-info-dialog", TestDialog);
 customElements.define("test-stream-dialog", class extends TestDialog {});
 
-it.each(["Close", "Back"])(
-  "reloads the camera deep link after dismissing a nested dialog with %s",
-  async (action) => {
+it.each([
+  { action: "Close", redirect: false },
+  { action: "Back", redirect: false },
+  { action: "Close", redirect: true },
+  { action: "Back", redirect: true },
+])(
+  "reloads the camera deep link after $action (default view redirect: $redirect)",
+  async ({ action, redirect }) => {
     const host = new TestMoreInfoHost();
     const reload = new TestReloadHost();
     const { history, location } = window;
@@ -40,14 +45,20 @@ it.each(["Close", "Back"])(
 
     try {
       history.replaceState(null, "", previousPage);
-      await navigate("/lovelace/home?keep=1#section");
+      await navigate(
+        redirect ? "/lovelace?keep=1#section" : "/lovelace/home?keep=1#section"
+      );
       document.body.append(host);
       await host.updateComplete;
       await vi.dynamicImportSettled();
       showMoreInfoDialog(host, { entityId: "camera.front" });
+      const initialUrl = redirect ? cameraUrl.replace("/home", "") : cameraUrl;
       await vi.waitFor(() =>
-        expect(location.href).toBe(location.origin + cameraUrl)
+        expect(location.href).toBe(location.origin + initialUrl)
       );
+      if (redirect) {
+        await navigate(cameraUrl, { replace: true, keepDialogs: true });
+      }
 
       await showDialog(host, "test-stream-dialog", {}, () => Promise.resolve());
       expect(history.state).toEqual({ dialog: "test-stream-dialog" });
@@ -61,7 +72,7 @@ it.each(["Close", "Back"])(
       await vi.waitFor(() =>
         expect(history.state).toEqual({
           dialog: "ha-more-info-dialog",
-          refreshUrl: cameraUrl,
+          refreshUrl: initialUrl,
         })
       );
 
@@ -75,7 +86,7 @@ it.each(["Close", "Back"])(
           from: previousPage,
           opensDialog: true,
         });
-        expect(location.href).toBe(location.origin + cameraUrl);
+        expect(location.href).toBe(location.origin + initialUrl);
       });
 
       history.back();

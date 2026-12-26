@@ -44,9 +44,11 @@ export const urlSyncMixin = <
             const refreshUrl = mainWindow.history.state.refreshUrl;
             if (typeof refreshUrl === "string") {
               const { history, location } = mainWindow;
+              // A dashboard can fill in its default view after More Info opens.
               if (
+                history.state.dialog === "ha-more-info-dialog" ||
                 new URL(refreshUrl, location.href).pathname ===
-                location.pathname
+                  location.pathname
               ) {
                 // Restore the URL on the page entry so it keeps its original
                 // Back destination. Restore it before the router reads it.
