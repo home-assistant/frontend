@@ -1,6 +1,6 @@
 import "@home-assistant/webawesome/dist/components/divider/divider";
 import { ResizeController } from "@lit-labs/observers/resize-controller";
-import { mdiChevronDown, mdiPlus, mdiRefresh } from "@mdi/js";
+import { mdiCalendarSync, mdiChevronDown, mdiPlus, mdiRefresh } from "@mdi/js";
 import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -16,6 +16,7 @@ import { calendarQueryParamConfig } from "../../common/url/calendar-query-params
 import { decodeQueryParams } from "../../common/url/query-params";
 import "../../components/ha-button";
 import "../../components/ha-dropdown";
+import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import type { HaDropdownItem } from "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
@@ -27,18 +28,31 @@ import "../../components/item/ha-list-item-option";
 import type { HaListItemOption } from "../../components/item/ha-list-item-option";
 import "../../components/list/ha-list-selectable";
 import type { HaListSelectable } from "../../components/list/ha-list-selectable";
+import type { AlternateDateFormat } from "../../data/alternate-calendar";
+import {
+  alternateCalendarName,
+  supportedAlternateCalendars,
+} from "../../data/alternate-calendar";
+import type { AlternateCalendarSettings } from "../../data/alternate-calendar-settings";
+import {
+  saveAlternateCalendarSettings,
+  subscribeAlternateCalendarSettings,
+  toggleAlternateCalendar,
+} from "../../data/alternate-calendar-settings";
 import type { Calendar } from "../../data/calendar";
 import {
   calendarEventFromQueryParams,
   getCalendars,
 } from "../../data/calendar";
 import { CalendarEventsController } from "../../data/calendar-events-controller";
+import { ConnectionSubscriptionController } from "../../data/connection-subscription-controller";
 import {
   apiContext,
   configContext,
   connectionContext,
   formattersContext,
   fullEntitiesContext,
+  internationalizationContext,
   statesContext,
 } from "../../data/context";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
@@ -71,6 +85,14 @@ class PanelCalendar extends LitElement {
 
   @state()
   @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: (value) => value?.language,
+  })
+  private _language!: string;
+
+  @state()
+  @consume({
     context: configContext,
     subscribe: true,
     transform: (value) => !!value?.user?.is_admin,
@@ -96,6 +118,12 @@ class PanelCalendar extends LitElement {
   })
   private _deSelectedCalendars: string[] = [];
 
+  // Saved in the user's data, so it follows them to every device
+  @state() private _alternateSettings: AlternateCalendarSettings = {
+    calendars: [],
+    format: "numeric",
+  };
+
   private _start?: Date;
 
   private _end?: Date;
@@ -119,6 +147,16 @@ class PanelCalendar extends LitElement {
   private _mql?: MediaQueryList;
 
   private _initialReady = false;
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeAlternateCalendarSettings(connection, (settings) => {
+          this._alternateSettings = settings;
+        }).catch(() => () => undefined),
+    });
+  }
 
   public connectedCallback() {
     super.connectedCallback();
@@ -255,6 +293,7 @@ class PanelCalendar extends LitElement {
           .label=${this._localize("ui.common.refresh")}
           @click=${this._handleRefresh}
         ></ha-icon-button>
+        ${this._renderAlternateCalendarMenu()}
         ${
           showPane
             ? html`<ha-list-selectable
@@ -312,10 +351,75 @@ class PanelCalendar extends LitElement {
           .narrow=${this.narrow}
           .initialView=${this.narrow ? "listWeek" : "dayGridMonth"}
           .error=${this._computeError(this._events.errorCalendars)}
+          .alternateCalendars=${this._alternateSettings.calendars}
+          .alternateDateFormat=${this._alternateSettings.format}
           @view-changed=${this._handleViewChanged}
         ></ha-full-calendar>
       </ha-two-pane-top-app-bar-fixed>
     `;
+  }
+
+  private _renderAlternateCalendarMenu() {
+    const calendars = supportedAlternateCalendars();
+    if (!calendars.length) {
+      return nothing;
+    }
+    const { calendars: enabled, format } = this._alternateSettings;
+    return html`<ha-dropdown
+      slot="actionItems"
+      @wa-select=${this._alternateCalendarMenuSelected}
+    >
+      <ha-icon-button
+        slot="trigger"
+        .path=${mdiCalendarSync}
+        .label=${this._localize("ui.components.calendar.alternate_dates")}
+      ></ha-icon-button>
+      ${calendars.map(
+        (calendarId) =>
+          html`<ha-dropdown-item
+            type="checkbox"
+            .value=${calendarId}
+            .checked=${enabled.includes(calendarId)}
+          >
+            ${alternateCalendarName(calendarId, this._language)}
+          </ha-dropdown-item>`
+      )}
+      <wa-divider></wa-divider>
+      ${(["numeric", "named"] as const).map(
+        (value) =>
+          html`<ha-dropdown-item .value=${value} .selected=${format === value}>
+            ${this._localize(`ui.components.calendar.alternate_format_${value}`)}
+          </ha-dropdown-item>`
+      )}
+    </ha-dropdown>`;
+  }
+
+  // wa-select covers mouse and keyboard; click handlers miss Enter and Space
+  private _alternateCalendarMenuSelected(ev: HaDropdownSelectEvent): void {
+    const { item } = ev.detail;
+    if (item.type !== "checkbox") {
+      this._saveAlternateSettings({
+        ...this._alternateSettings,
+        format: item.value as AlternateDateFormat,
+      });
+      return;
+    }
+    // Keep the menu open to toggle several calendars
+    ev.preventDefault();
+    this._saveAlternateSettings(
+      toggleAlternateCalendar(this._alternateSettings, item.value)
+    );
+  }
+
+  private _saveAlternateSettings(settings: AlternateCalendarSettings): void {
+    // Shown at once; the subscription confirms it, also on other devices
+    this._alternateSettings = settings;
+    const connection = this._connection?.connection;
+    if (connection) {
+      saveAlternateCalendarSettings(connection, settings).catch(
+        () => undefined
+      );
+    }
   }
 
   private get _selectedCalendars(): Calendar[] {

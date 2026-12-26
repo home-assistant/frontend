@@ -1621,6 +1621,9 @@
         "create_calendar": "Create calendar",
         "today": "Today",
         "event_retrieval_error": "Could not retrieve events for calendars",
+        "alternate_dates": "Alternate dates",
+        "alternate_format_numeric": "Numeric",
+        "alternate_format_named": "Named",
         "event": {
           "add": "Add event",
           "delete": "Delete event",
