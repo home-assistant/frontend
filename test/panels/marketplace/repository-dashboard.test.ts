@@ -813,7 +813,13 @@ describe("ha-marketplace-repository-dashboard", () => {
     await settle(page);
     const container = document.createElement("div");
 
-    render(getInternals(page)._authorLinks(["piitaya", "frenck"]), container);
+    render(
+      getInternals(page)._authorLinks(
+        repositoryInfo("1", { authors: ["@piitaya", "@frenck"] }),
+        ["piitaya", "frenck"]
+      ),
+      container
+    );
 
     expect(
       [...container.querySelectorAll("a")].map((link) => [
@@ -852,6 +858,28 @@ describe("ha-marketplace-repository-dashboard", () => {
     ).toEqual([
       "https://github.com/owner/repository-1",
       "https://github.com/owner/repository-1/issues",
+    ]);
+  });
+
+  it("links to the forge a repository is on", async () => {
+    const { page } = await openRepositoryPage(
+      async (repositoryId) =>
+        repositoryInfo(repositoryId, {
+          full_name: "codeberg.org/owner/repository-1",
+        }),
+      repositoryRoute("1")
+    );
+    await settle(page);
+
+    expect(
+      [
+        ...page
+          .shadowRoot!.querySelector(".community")!
+          .querySelectorAll(".card-actions ha-button"),
+      ].map((link) => link.getAttribute("href"))
+    ).toEqual([
+      "https://codeberg.org/owner/repository-1",
+      "https://codeberg.org/owner/repository-1/issues",
     ]);
   });
 

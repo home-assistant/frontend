@@ -40,15 +40,11 @@ describe("Marketplace strings", () => {
       { number: 1200, count: "1,200" },
       "Downloaded 1,200 times",
     ],
-    [
-      "repository.community.stars",
-      { number: 1, count: "1" },
-      "1 star on GitHub",
-    ],
+    ["repository.community.stars", { number: 1, count: "1" }, "1 star"],
     [
       "repository.community.open_issues_and_prs",
       { number: 1, count: "1" },
-      "1 open issue or pull request on GitHub",
+      "1 open issue or pull request",
     ],
   ])("formats %s with %o", (key, values, expected) => {
     expect(format(key, values)).toBe(expected);

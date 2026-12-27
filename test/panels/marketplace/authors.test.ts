@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RepositoryBase } from "../../../src/data/marketplace/repository";
 import {
+  authorUrl,
   isCommunityOrganization,
   repositoryAuthors,
 } from "../../../src/panels/marketplace/tools/authors";
@@ -22,6 +23,19 @@ describe("repositoryAuthors", () => {
       expect(repositoryAuthors(repository(authors))).toEqual(["owner"]);
     }
   );
+});
+
+describe("authorUrl", () => {
+  it.each([
+    [undefined, "owner/repo", "https://github.com/owner"],
+    [undefined, "codeberg.org/owner/repo", "https://codeberg.org/owner"],
+    // A repository names GitHub accounts, wherever it is
+    [["@owner"], "codeberg.org/owner/repo", "https://github.com/owner"],
+  ])("finds the owner of %s in %s", (authors, fullName, url) => {
+    const item = repository(authors, fullName);
+    expect(repositoryAuthors(item)).toEqual(["owner"]);
+    expect(authorUrl(item, "owner")).toBe(url);
+  });
 });
 
 describe("isCommunityOrganization", () => {

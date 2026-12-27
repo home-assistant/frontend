@@ -16053,20 +16053,20 @@
           "connectivity": "Connectivity"
         },
         "dialog_custom_repositories": {
-          "title": "Add from a GitHub link",
-          "intro": "Add something that is not in the {marketplace} yet, straight from its page on GitHub. Like everything in the {marketplace}, it is made by the community and not tested or reviewed by the Home Assistant project.",
-          "link": "GitHub link",
-          "link_helper": "The address of its page on GitHub, like https://github.com/owner/name",
+          "title": "Add from a link",
+          "intro": "Add something that is not in the {marketplace} yet, straight from its page on GitHub, Codeberg or another Forgejo or Gitea server. Like everything in the {marketplace}, it is made by the community and not tested or reviewed by the Home Assistant project.",
+          "link": "Link",
+          "link_helper": "The address of its page, like https://github.com/owner/name or https://codeberg.org/owner/name",
           "type": "Type",
           "type_helper": "What it adds to Home Assistant. Its documentation usually says which one it is.",
           "type_unknown": "Could not tell what this adds to Home Assistant. Pick what it is.",
           "type_several": "This holds more than one kind of thing. Pick the one to add.",
           "no_repository": "Missing repository",
-          "github_needed": "Adding a repository needs a GitHub connection. When you select Add, you are asked to connect GitHub first."
+          "github_needed": "Adding a repository from GitHub needs a GitHub connection. When you select Add, you are asked to connect GitHub first."
         },
         "custom_repositories": {
           "title": "Custom repositories",
-          "github": "GitHub repository",
+          "github": "Repository",
           "no_repositories": "You have not added any repositories from a link yet.",
           "remove_title": "Remove {name} from the list?",
           "remove_text": "It no longer shows in the {marketplace}. You can add it again later.",
@@ -16127,11 +16127,11 @@
             "title": "Made by the community",
             "made_by": "Made by {authors}, {count, plural,\n  one {one of the many people}\n  other {some of the many people}\n} sharing their work with the Home Assistant community. It is not tested or reviewed by the Home Assistant project.",
             "made_by_community": "Made by one of the many people sharing their work with the Home Assistant community. It is not tested or reviewed by the Home Assistant project.",
-            "last_change": "Last change on GitHub {time}",
+            "last_change": "Last change {time}",
             "downloads": "{number, plural,\n  one {Downloaded {count} time}\n  other {Downloaded {count} times}\n}",
-            "stars": "{number, plural,\n  one {{count} star on GitHub}\n  other {{count} stars on GitHub}\n}",
-            "open_issues_and_prs": "{number, plural,\n  one {{count} open issue or pull request on GitHub}\n  other {{count} open issues and pull requests on GitHub}\n}",
-            "no_open_issues_and_prs": "No open issues or pull requests on GitHub"
+            "stars": "{number, plural,\n  one {{count} star}\n  other {{count} stars}\n}",
+            "open_issues_and_prs": "{number, plural,\n  one {{count} open issue or pull request}\n  other {{count} open issues and pull requests}\n}",
+            "no_open_issues_and_prs": "No open issues or pull requests"
           },
           "details": {
             "requires": "Requires Home Assistant {version} or newer",

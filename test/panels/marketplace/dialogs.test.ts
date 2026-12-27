@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MarketplaceData } from "../../../src/data/marketplace/marketplace";
 import type { RepositoryBase } from "../../../src/data/marketplace/repository";
+import { ERROR_GITHUB_NOT_CONNECTED } from "../../../src/data/marketplace/websocket";
 import "../../../src/panels/marketplace/dialogs/dialog-marketplace-custom-repositories";
 import type { DialogMarketplaceCustomRepositories } from "../../../src/panels/marketplace/dialogs/dialog-marketplace-custom-repositories";
 import { showConnectGitHubFlow } from "../../../src/panels/marketplace/tools/connect-github";
@@ -80,7 +81,7 @@ describe("dialog-marketplace-custom-repositories", () => {
     vi.clearAllMocks();
   });
 
-  it("explains adding from a GitHub link, and what each field wants", async () => {
+  it("explains adding from a link, and what each field wants", async () => {
     const dialog = await openCustomRepositoriesDialog(async () => null);
     await dialog.updateComplete;
     const root = dialog.shadowRoot!;
@@ -330,10 +331,20 @@ describe("dialog-marketplace-custom-repositories", () => {
     });
   });
 
-  it("connects GitHub first and then adds what was typed", async () => {
-    const sendMessagePromise = vi.fn<SendMessage>(async (message) =>
-      message.type === "marketplace/repositories/list" ? [] : null
-    );
+  // The backend asks for GitHub until it is connected, for a link on GitHub
+  const backendWithoutGitHub = () =>
+    vi.fn<SendMessage>(async (message) => {
+      if (
+        message.type === "marketplace/repositories/add" &&
+        !vi.mocked(showConnectGitHubFlow).mock.calls.length
+      ) {
+        throw { code: ERROR_GITHUB_NOT_CONNECTED, message: "Not connected" };
+      }
+      return message.type === "marketplace/repositories/list" ? [] : null;
+    });
+
+  it("connects GitHub when a link needs it, and then adds what was typed", async () => {
+    const sendMessagePromise = backendWithoutGitHub();
     const dialog = await openCustomRepositoriesDialog(
       sendMessagePromise,
       false
@@ -345,24 +356,68 @@ describe("dialog-marketplace-custom-repositories", () => {
 
     await getInternals(dialog)._addRepository();
 
-    expect(showConnectGitHubFlow).toHaveBeenCalledWith(
+    expect(showConnectGitHubFlow).toHaveBeenCalledExactlyOnceWith(
       dialog,
       expect.objectContaining({ callWS: expect.any(Function) }),
       expect.any(Function)
     );
-    expect(sendMessagePromise).toHaveBeenCalledWith({
+    expect(sendMessagePromise).toHaveBeenLastCalledWith({
       type: "marketplace/repositories/add",
       repository: "owner/other",
       category: "integration",
     });
   });
 
+  it("adds a repository on another forge without GitHub", async () => {
+    const sendMessagePromise = vi.fn<SendMessage>(async (message) =>
+      message.type === "marketplace/repositories/detect"
+        ? { categories: ["integration"] }
+        : null
+    );
+    const dialog = await openCustomRepositoriesDialog(
+      sendMessagePromise,
+      false
+    );
+    const repository = "https://codeberg.org/owner/other";
+    getInternals(dialog)._data = { repository };
+
+    await getInternals(dialog)._addRepository();
+
+    expect(showConnectGitHubFlow).not.toHaveBeenCalled();
+    expect(sendMessagePromise).toHaveBeenCalledWith({
+      type: "marketplace/repositories/add",
+      repository,
+      category: "integration",
+    });
+  });
+
+  it("adds nothing when GitHub was not connected after all", async () => {
+    vi.mocked(showConnectGitHubFlow).mockResolvedValueOnce(false);
+    const sendMessagePromise = backendWithoutGitHub();
+    const dialog = await openCustomRepositoriesDialog(
+      sendMessagePromise,
+      false
+    );
+    getInternals(dialog)._data = {
+      repository: "owner/other",
+      category: "integration",
+    };
+
+    await getInternals(dialog)._addRepository();
+
+    expect(
+      sendMessagePromise.mock.calls.filter(
+        ([message]) => message.type === "marketplace/repositories/add"
+      )
+    ).toHaveLength(1);
+    expect(dialog.isConnected).toBe(true);
+    expect(getInternals(dialog)._errors).toEqual({});
+  });
+
   it("adds nothing when the dialog closed during the connect flow", async () => {
     const connected = deferred<boolean>();
     vi.mocked(showConnectGitHubFlow).mockReturnValueOnce(connected.promise);
-    const sendMessagePromise = vi.fn<SendMessage>(async (message) =>
-      message.type === "marketplace/repositories/list" ? [] : null
-    );
+    const sendMessagePromise = backendWithoutGitHub();
     const dialog = await openCustomRepositoriesDialog(
       sendMessagePromise,
       false
@@ -373,12 +428,15 @@ describe("dialog-marketplace-custom-repositories", () => {
     };
 
     const adding = getInternals(dialog)._addRepository();
+    await vi.waitFor(() => expect(showConnectGitHubFlow).toHaveBeenCalled());
     await dialog.closeDialog();
     connected.resolve(true);
     await adding;
 
-    expect(sendMessagePromise).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: "marketplace/repositories/add" })
-    );
+    expect(
+      sendMessagePromise.mock.calls.filter(
+        ([message]) => message.type === "marketplace/repositories/add"
+      )
+    ).toHaveLength(1);
   });
 });

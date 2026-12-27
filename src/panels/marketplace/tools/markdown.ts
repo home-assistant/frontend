@@ -1,4 +1,9 @@
 import type { RepositoryInfo } from "../../../data/marketplace/repository";
+import type { RepositorySource } from "../../../data/marketplace/repository-source";
+import {
+  repositorySource,
+  repositoryWebUrl,
+} from "../../../data/marketplace/repository-source";
 
 const showGitHubWeb = (text: string) =>
   text.toLowerCase().includes(".md") ||
@@ -27,12 +32,35 @@ const rawGitHubFile = (url: string) => {
   return `https://raw.githubusercontent.com/${owner}/${repo}/${path}`;
 };
 
+// A version without a release is a commit. Another forge finds a branch or a tag
+// by its name alone, a commit it has to be told about
+const COMMIT = /^[\da-f]{7,40}$/;
+
+// The address of a file of a repository on another forge than GitHub
+const forgeFile = (
+  { forge, owner, name }: RepositorySource,
+  ref: string,
+  path: string
+) => {
+  if (showGitHubWeb(path)) {
+    const base = COMMIT.test(ref) ? `src/commit/${ref}` : `src/${ref}`;
+    return new URL(path, `https://${forge}/${owner}/${name}/${base}/`).href;
+  }
+  const url = new URL(
+    path,
+    `https://${forge}/api/v1/repos/${owner}/${name}/raw/`
+  );
+  url.searchParams.set("ref", ref);
+  return url.href;
+};
+
 /**
  * Return what the address of a link or an image in the README of a repository
  * points at, for ha-markdown to rewrite every address with.
  *
  * The README is at the root of the repository, relative addresses are too:
- * documents open on GitHub, everything else comes from raw.
+ * documents open on GitHub, everything else comes from raw. On another forge
+ * both come from that forge.
  */
 export const repositoryUrl =
   (repository?: RepositoryInfo) =>
@@ -57,6 +85,11 @@ export const repositoryUrl =
       repository.default_branch;
     // A leading slash is the root of the repository on GitHub, not of the host
     const path = destination.replace(/^\/+/, "");
+    const source = repositorySource(repository.full_name);
+    if (source.forge) {
+      return forgeFile(source, ref, path);
+    }
+
     const base = showGitHubWeb(path)
       ? `https://github.com/${repository.full_name}/blob/${ref}/`
       : `https://raw.githubusercontent.com/${repository.full_name}/${ref}/`;
@@ -83,11 +116,14 @@ const linkIssueReferences = (input: string, repository: RepositoryInfo) => {
   masked = masked.replace(HTML_TAG_OR_ENTITY, setAsideMatch);
   masked = masked.replace(BARE_URL, setAsideMatch);
 
+  const { forge } = repositorySource(repository.full_name);
   let output = masked.replace(ISSUE_REFERENCE, (reference) => {
-    const [fullName, issue] = reference
-      .replace(/^#/, `${repository.full_name}#`)
-      .split("#");
-    return `[${reference}](https://github.com/${fullName}/issues/${issue})`;
+    const [other, issue] = reference.split("#");
+    // Another repository is where this one is
+    const fullName = other
+      ? [forge, other].filter(Boolean).join("/")
+      : repository.full_name;
+    return `[${reference}](${repositoryWebUrl(fullName)}/issues/${issue})`;
   });
 
   do {

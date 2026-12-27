@@ -244,10 +244,14 @@ export default <T extends Constructor<HassElement>>(superClass: T) =>
             await fetchMarketplaceRepositories(this.hass)
           ).find((item) => String(item.id) === repositoryId);
           if (repository) {
-            const [owner, name] = repository.full_name.split("/");
+            // On another forge than GitHub its host goes with the owner
+            const nameStart = repository.full_name.lastIndexOf("/");
             myParams.append("redirect", "marketplace_repository");
-            myParams.append("owner", owner);
-            myParams.append("repository", name);
+            myParams.append("owner", repository.full_name.slice(0, nameStart));
+            myParams.append(
+              "repository",
+              repository.full_name.slice(nameStart + 1)
+            );
             myParams.append("category", repository.category);
             openCreateLink();
             return;

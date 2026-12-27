@@ -29,6 +29,18 @@ describe("generateFrontendResourceURL", () => {
     ).toBe("/local/community/renamed-card/card.js?v=1.0.0");
   });
 
+  it("uses the repository name on another forge too", () => {
+    expect(
+      generateFrontendResourceURL({
+        repository: repository({
+          full_name: "codeberg.org/owner/other-card",
+          local_path: "",
+        }),
+        version: "1.0.0",
+      })
+    ).toBe("/local/community/other-card/card.js?v=1.0.0");
+  });
+
   it("encodes what goes into the address", () => {
     expect(
       generateFrontendResourceURL({
