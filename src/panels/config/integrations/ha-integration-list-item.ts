@@ -1,9 +1,4 @@
-import {
-  mdiPackageVariant,
-  mdiPlus
-  mdiWeb,
-  mdiStore,
-} from "@mdi/js";
+import { mdiPackageVariant, mdiPlus, mdiWeb, mdiStore } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -113,13 +108,13 @@ export class HaIntegrationListItem extends HaListItemButton {
           !integration.is_built_in
             ? html`<ha-svg-icon
                   id="icon-custom"
-                  class=${
+                  class=${`status ${
                     integration.overwrites_built_in
                       ? "overwrites"
                       : marketplace
                         ? "marketplace"
                         : "custom"
-                  }
+                  }`}
                   .path=${marketplace ? mdiStore : mdiPackageVariant}
                 ></ha-svg-icon>
                 <ha-tooltip for="icon-custom" placement="left">

@@ -2,6 +2,7 @@ import type { IFuseOptions } from "fuse.js";
 import type { HaListVirtualizedItem } from "../../../components/list/ha-list-virtualized";
 import { inIntegrationCategory } from "../../../data/integration_category";
 import type { IntegrationCollection } from "../../../data/integration_collections";
+import type { InstallationType } from "../../../data/integration";
 
 export interface IntegrationListItem extends HaListVirtualizedItem {
   name: string;
@@ -15,6 +16,7 @@ export interface IntegrationListItem extends HaListVirtualizedItem {
   cloud?: boolean;
   is_built_in?: boolean;
   overwrites_built_in?: boolean;
+  installation_type?: InstallationType;
   is_add?: boolean;
   single_config_entry?: boolean;
   // A brand title row, not pickable

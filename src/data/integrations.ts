@@ -1,5 +1,5 @@
-import type { HomeAssistant, HomeAssistantApi } from "../types";
-import type { IntegrationType } from "./integration";
+import type { HomeAssistantApi } from "../types";
+import type { InstallationType, IntegrationType } from "./integration";
 
 export type IotStandards = "zwave" | "zigbee" | "homekit" | "matter";
 

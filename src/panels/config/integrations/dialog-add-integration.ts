@@ -60,10 +60,7 @@ import {
   internationalizationContext,
 } from "../../../data/context";
 import type { DataEntryFlowProgress } from "../../../data/data_entry_flow";
-import type {
-  InstallationType,
-  IntegrationManifest
-} from "../../../data/integration";
+import type { IntegrationManifest } from "../../../data/integration";
 import {
   domainToName,
   fetchIntegrationManifest,
@@ -132,24 +129,6 @@ import type { HaIntegrationListItem } from "./ha-integration-list-item";
 import type { AddIntegrationDialogParams } from "./show-add-integration-dialog";
 import { showYamlIntegrationDialog } from "./show-add-integration-dialog";
 import { showSingleConfigEntryWarning } from "./show-single-config-entry-warning";
-
-export interface IntegrationListItem extends HaListVirtualizedItem {
-  name: string;
-  domain: string;
-  config_flow?: boolean;
-  is_helper?: boolean;
-  integrations?: string[];
-  domains?: string[];
-  iot_standards?: string[];
-  supported_by?: string;
-  cloud?: boolean;
-  is_built_in?: boolean;
-  overwrites_built_in?: boolean;
-  installation_type?: InstallationType;
-  is_add?: boolean;
-  single_config_entry?: boolean;
-  is_discovered?: boolean;
-}
 
 // A view the dialog went into, so Back returns from it
 interface AddIntegrationHistoryLevel {
@@ -734,6 +713,7 @@ class AddIntegrationDialog extends DialogHistoryMixin<
           supported_by: integration.supported_by,
           is_built_in: integration.is_built_in !== false,
           overwrites_built_in: integration.overwrites_built_in,
+          installation_type: integration.installation_type,
           cloud: integration.iot_class?.startsWith("cloud_"),
           single_config_entry: integration.single_config_entry,
           categories: integration.categories ?? brandIntegration.categories,
