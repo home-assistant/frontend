@@ -340,6 +340,14 @@ class ActionHandler extends HTMLElement implements ActionHandlerType {
       if (!["Enter", " "].includes(ev.key)) {
         return;
       }
+      // A held key is one activation. Preventing the default also stops a
+      // native button from turning each repeat into a click.
+      if (ev.repeat) {
+        if (!options.resolve) {
+          ev.preventDefault();
+        }
+        return;
+      }
       (ev.currentTarget as ActionHandlerElement).actionHandler!.end!(ev);
     };
 
