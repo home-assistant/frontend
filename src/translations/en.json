@@ -10550,7 +10550,7 @@
             "build_cache": "Build cache",
             "journal": "Journal",
             "swap": "Swap file",
-            "reserved": "Reserved space",
+            "reserved": "Reserved by filesystem",
             "other": "Other",
             "core_images": "Home Assistant images",
             "app_images": "App images",
