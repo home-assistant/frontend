@@ -3,9 +3,10 @@ import type { SortableInstance } from "../../src/resources/sortable";
 import Sortable from "../../src/resources/sortable";
 
 // Covers patches/sortablejs: a touch drag has to scroll a container that is in
-// a shadow tree around the list, like the one of the top app bar.
+// a shadow tree around the list, like the one of the top app bar. The list is in
+// the shadow tree of a panel, so the document only finds the panel at a point.
 describe("sortable touch auto-scroll", () => {
-  let host: HTMLElement;
+  let panel: HTMLElement;
   let scroller: HTMLElement;
   let rows: HTMLElement[];
   let sortable: SortableInstance;
@@ -13,7 +14,10 @@ describe("sortable touch auto-scroll", () => {
   beforeEach(() => {
     vi.useFakeTimers();
 
-    host = document.createElement("div");
+    panel = document.createElement("div");
+    const panelShadow = panel.attachShadow({ mode: "open" });
+
+    const host = document.createElement("div");
     const shadow = host.attachShadow({ mode: "open" });
     scroller = document.createElement("div");
     scroller.style.overflowY = "auto";
@@ -24,7 +28,8 @@ describe("sortable touch auto-scroll", () => {
     rows = [0, 1, 2].map(() => document.createElement("div"));
     list.append(...rows);
     host.appendChild(list);
-    document.body.appendChild(host);
+    panelShadow.appendChild(host);
+    document.body.appendChild(panel);
 
     // jsdom has no layout: a 100px high container with 1000px of content
     Object.defineProperties(scroller, {
@@ -32,14 +37,15 @@ describe("sortable touch auto-scroll", () => {
       scrollHeight: { value: 1000 },
     });
     scroller.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
-    document.elementFromPoint = () => rows[0];
+    document.elementFromPoint = () => panel;
+    panelShadow.elementFromPoint = () => rows[0];
 
     sortable = new Sortable(list, { forceAutoScrollFallback: true });
   });
 
   afterEach(() => {
     sortable.destroy();
-    host.remove();
+    panel.remove();
     delete (document as Partial<Document>).elementFromPoint;
     vi.useRealTimers();
   });
