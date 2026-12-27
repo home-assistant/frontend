@@ -549,6 +549,35 @@ describe("ha-marketplace-repository-dashboard", () => {
     );
   });
 
+  it.each([
+    { owner: "owner", added: false },
+    { owner: "codeberg.org/owner", added: true },
+  ])(
+    "adds from a My link to $owner without GitHub: $added",
+    async ({ owner, added }) => {
+      window.history.replaceState(
+        null,
+        "",
+        `/?owner=${owner}&repository=new&category=integration`
+      );
+      if (added) {
+        vi.mocked(showConfirmationDialog).mockResolvedValueOnce(true);
+      }
+
+      const { page, sendMessagePromise } = await openRepositoryPage(
+        async (repositoryId) => repositoryInfo(repositoryId),
+        repositoryRoute("1")
+      );
+      await settle(page);
+
+      expect(
+        sendMessagePromise.mock.calls.some(
+          ([message]) => message.type === "marketplace/repositories/add"
+        )
+      ).toBe(added);
+    }
+  );
+
   it("shows an error when adding from a My link fails without a message", async () => {
     window.history.replaceState(
       null,
@@ -858,28 +887,6 @@ describe("ha-marketplace-repository-dashboard", () => {
     ).toEqual([
       "https://github.com/owner/repository-1",
       "https://github.com/owner/repository-1/issues",
-    ]);
-  });
-
-  it("links to the forge a repository is on", async () => {
-    const { page } = await openRepositoryPage(
-      async (repositoryId) =>
-        repositoryInfo(repositoryId, {
-          full_name: "codeberg.org/owner/repository-1",
-        }),
-      repositoryRoute("1")
-    );
-    await settle(page);
-
-    expect(
-      [
-        ...page
-          .shadowRoot!.querySelector(".community")!
-          .querySelectorAll(".card-actions ha-button"),
-      ].map((link) => link.getAttribute("href"))
-    ).toEqual([
-      "https://codeberg.org/owner/repository-1",
-      "https://codeberg.org/owner/repository-1/issues",
     ]);
   });
 

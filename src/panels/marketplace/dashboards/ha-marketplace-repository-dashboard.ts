@@ -116,7 +116,10 @@ import {
   isCommunityOrganization,
   repositoryAuthors,
 } from "../tools/authors";
-import { repositoryWebUrl } from "../../../data/marketplace/repository-source";
+import {
+  isForgeRepository,
+  repositoryWebUrl,
+} from "../../../data/marketplace/repository-source";
 import {
   markdownWithRepositoryContext,
   repositoryUrl,
@@ -252,7 +255,9 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
     );
 
     if (!existing && category) {
+      // Only a repository on GitHub needs GitHub connected
       if (
+        !isForgeRepository(requestedRepository) &&
         !ensureGitHubConnected(
           this,
           this._api,
