@@ -6,6 +6,7 @@ import { consumeLocalize } from "../../../../common/decorators/consume-context-e
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import "../../../../components/ha-settings-row";
 import "../../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../../components/ha-yaml-editor";
 import type { Trigger } from "../../../../data/automation";
@@ -18,6 +19,7 @@ import type { TriggerDescription } from "../../../../data/trigger";
 import { isTriggerList } from "../../../../data/trigger";
 import { haStyle } from "../../../../resources/styles";
 import "../ha-automation-editor-warning";
+import { isGeneratedTriggerId } from "./automation-trigger-id";
 import "./types/ha-automation-trigger-platform";
 
 @customElement("ha-automation-trigger-editor")
@@ -40,7 +42,9 @@ export default class HaAutomationTriggerEditor extends LitElement {
   @query("ha-yaml-editor") public yamlEditor?: HaYamlEditor;
 
   protected render() {
-    const type = isTriggerList(this.trigger) ? "list" : this.trigger.trigger;
+    const { trigger: type, id } = isTriggerList(this.trigger)
+      ? { trigger: "list" }
+      : this.trigger;
 
     const yamlMode = this.yamlMode || !this.uiSupported;
 
@@ -76,6 +80,18 @@ export default class HaAutomationTriggerEditor extends LitElement {
                 ></ha-yaml-editor>
               `
             : html`
+                ${
+                  id && !isGeneratedTriggerId(id)
+                    ? html`<ha-settings-row slim empty>
+                        <span slot="heading">
+                          ${this._localize(
+                            "ui.panel.config.automation.editor.triggers.id"
+                          )}
+                        </span>
+                        <bdi slot="description" class="trigger-id">${id}</bdi>
+                      </ha-settings-row>`
+                    : nothing
+                }
                 <div @value-changed=${this._onUiChanged}>
                   ${
                     this.description
@@ -122,6 +138,11 @@ export default class HaAutomationTriggerEditor extends LitElement {
       css`
         .disabled {
           pointer-events: none;
+        }
+
+        .trigger-id {
+          font-family: var(--ha-font-family-code);
+          overflow-wrap: anywhere;
         }
 
         .card-content.yaml {
