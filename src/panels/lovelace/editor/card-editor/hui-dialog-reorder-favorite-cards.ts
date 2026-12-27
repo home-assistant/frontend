@@ -1,17 +1,18 @@
 import { mdiDragHorizontalVariant } from "@mdi/js";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-sortable";
 import "../../../../components/ha-svg-icon";
 import { haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import type {
   FavoriteCardItem,
   ReorderFavoriteCardsDialogParams,
@@ -19,7 +20,7 @@ import type {
 
 @customElement("hui-dialog-reorder-favorite-cards")
 export class HuiDialogReorderFavoriteCards extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: ReorderFavoriteCardsDialogParams;
 
@@ -54,7 +55,7 @@ export class HuiDialogReorderFavoriteCards extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.lovelace.editor.card.generic.reorder_favorites"
         )}
         @closed=${this._dialogClosed}
@@ -79,7 +80,7 @@ export class HuiDialogReorderFavoriteCards extends LitElement {
         </ha-sortable>
         <ha-dialog-footer slot="footer">
           <ha-button slot="primaryAction" @click=${this.closeDialog}>
-            ${this.hass.localize("ui.common.close")}
+            ${this._localize("ui.common.close")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

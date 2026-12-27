@@ -50,6 +50,10 @@ export class LazyContextProvider<
   /** Timer handle for the idle teardown grace period. */
   private _teardownTimer?: ReturnType<typeof setTimeout>;
 
+  private _wrappedCallbacks = new WeakSet<
+    (value: T, unsubscribe?: () => void) => void
+  >();
+
   private _pendingCallbacks: {
     callback: (value: T, unsubscribe?: () => void) => void;
     consumerHost: Element;
@@ -159,7 +163,12 @@ export class LazyContextProvider<
 
     // Data is loaded — wrap subscribing callbacks to track count,
     // then let the inner ContextProvider handle the request.
-    if (contextEvent.subscribe) {
+    // Lit re-dispatches our own wrapped callbacks when a nested provider
+    // appears. Wrapping them again would make Lit's re-parenting loop forever.
+    if (
+      contextEvent.subscribe &&
+      !this._wrappedCallbacks.has(contextEvent.callback)
+    ) {
       // A new subscriber arrived — cancel any pending teardown.
       this._clearTeardownTimer();
 
@@ -186,7 +195,7 @@ export class LazyContextProvider<
     let cachedDisposer: (() => void) | undefined;
     let cachedWrappedDisposer: (() => void) | undefined;
 
-    return (value: T, disposer?: () => void) => {
+    const wrapped = (value: T, disposer?: () => void) => {
       if (!tracked && disposer) {
         // First call with a disposer — this consumer is now subscribed.
         tracked = true;
@@ -212,6 +221,8 @@ export class LazyContextProvider<
 
       originalCallback(value, cachedWrappedDisposer);
     };
+    this._wrappedCallbacks.add(wrapped);
+    return wrapped;
   }
 
   /**
@@ -245,9 +256,9 @@ export class LazyContextProvider<
     }
     this._loaded = false;
     this._subscribing = false;
-    // Clear the inner provider's value so stale data isn't served.
-    // The inner provider also holds subscriptions in its map; clearing
-    // them is not needed since all consumers have already unsubscribed.
+    // Clear the inner provider's value so stale data isn't served or kept in
+    // memory. All consumers have already unsubscribed, so nobody is notified.
+    this._provider.setValue(undefined as ContextType<C>);
   }
 
   private _startSubscription(): void {

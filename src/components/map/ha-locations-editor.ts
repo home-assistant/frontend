@@ -1,10 +1,8 @@
-import type { ContextType } from "@lit/context";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { MAP_MAX_ZOOM } from "../../common/map/base-layer";
@@ -85,9 +83,10 @@ export class HaLocationsEditor extends LitElement {
   // Marker elements bake in theme colors, so they are rebuilt on a theme
   // change; narrow the UI context to themes to avoid unrelated rerenders
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<ContextType<typeof uiContext>, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes?: Themes;
 

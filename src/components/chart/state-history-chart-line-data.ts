@@ -1,6 +1,6 @@
 import type { LineSeriesOption } from "echarts/charts";
 import type { VisualMapComponentOption } from "echarts/components";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { getGraphColorByIndex } from "../../common/color/colors";
 import { CLIMATE_HVAC_ACTION_TO_MODE } from "../../data/climate";
 import type { LineChartEntity, LineChartState } from "../../data/history";
@@ -21,7 +21,7 @@ export const CLIMATE_MODE_CONFIGS = [
 
 export interface StateHistoryChartLineDataParams {
   localize: LocalizeFunc;
-  states: HassEntities;
+  states: HassEntityStates;
   data: LineChartEntity[];
   endTime: Date;
   names?: Record<string, string>;

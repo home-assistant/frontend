@@ -7,16 +7,28 @@ description: Home Assistant frontend styling, theming, spacing, responsive layou
 
 Use this skill when editing CSS, layout, visual hierarchy, theme integration, responsive behavior, RTL support, or view transitions.
 
+## Lookup Script
+
+Look up theme tokens in `src/resources/theme/` instead of reading the theme files. It shows each definition's `file:line`, its light, dark and reduced-motion values, and what its `var()` chain resolves to.
+
+```bash
+node script/lookup/tokens.mts get ha-space-4              # Definitions, resolved values, references
+node script/lookup/tokens.mts search color text primary   # Names matching every term
+node script/lookup/tokens.mts search --value 16px         # Raw or resolved values
+node script/lookup/tokens.mts search --prefix ha-box-shadow
+node script/lookup/tokens.mts groups                      # Token counts and prefixes per file
+```
+
 ## Theme And Layout Basics
 
 - Use Home Assistant CSS custom properties instead of hardcoded colors.
 - CSS in the static HTML templates under `src/html/` must give custom properties a fallback value (for example `var(--ha-space-4, 16px)`), because the global tokens only exist once the JS-appended global stylesheet from `append-ha-style` has loaded.
 - Use `--ha-space-*` spacing tokens instead of hardcoded spacing where possible.
+- Instead of `100svh` and `100dvh`, use `var(--ha-small-viewport-height)` and `var(--ha-dynamic-viewport-height)`, for example `calc(var(--ha-dynamic-viewport-height) - 48px)`. They fall back to `100vh` in older browsers. Writing a `vh` declaration and then an `svh` or `dvh` one gives no fallback when the value is a custom property or contains `var()`.
 - Keep components mobile-first and enhance for desktop.
 - Keep layouts RTL-safe. Prefer logical properties when they fit.
-- Prefer `ha-*` components and current Web Awesome wrappers.
-- Avoid adding new legacy Material Web Components (`mwc-*`).
 - Scope styles to the component. Do not rely on global styles for component internals.
+- Themes set theme variables and design tokens by name, so renaming or removing one breaks them. The theme variables reference on contributors.home-assistant.io is generated from the frontend, but its theme guides may need a change too: follow "Documentation Elsewhere" in `ha-frontend-review`.
 
 Spacing tokens are defined in `src/resources/theme/core.globals.ts`. The scale runs from `--ha-space-1` at 4px through `--ha-space-20` at 80px in 4px increments. Common values are `--ha-space-2` at 8px, `--ha-space-4` at 16px, and `--ha-space-8` at 32px.
 
@@ -56,7 +68,7 @@ Use the View Transitions API only for meaningful continuity between DOM states.
 Core resources:
 
 - Utility wrapper: `src/common/util/view-transition.ts`, `withViewTransition()`.
-- Launch-screen fade example: `src/util/launch-screen.ts`.
+- Examples: the fullscreen switch in `src/components/ha-dialog.ts` and the edit mode switch in `src/dialogs/more-info/ha-more-info-dialog.ts`.
 - Animation keyframes: `src/resources/theme/animations.globals.ts`.
 - Animation duration tokens: `src/resources/theme/core.globals.ts`.
 

@@ -1,35 +1,51 @@
+import type { ContextType } from "@lit/context";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-button";
 import "../../../components/ha-network";
 import "../../../components/ha-settings-row";
+import { apiContext, configContext } from "../../../data/context";
 import { fetchNetworkInfo } from "../../../data/hassio/network";
 import type { NetworkConfig } from "../../../data/network";
 import { getNetworkConfig, setNetworkConfig } from "../../../data/network";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 
 @customElement("ha-config-network")
 class ConfigNetwork extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config,
+  })
+  private _config!: HassConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _networkConfig?: NetworkConfig;
 
   @state() private _error?: { code: string; message: string };
 
   protected render() {
-    if (!isComponentLoaded(this.hass.config, "network")) {
+    if (!isComponentLoaded(this._config, "network")) {
       return nothing;
     }
 
     return html`
       <ha-card
         outlined
-        header=${this.hass.localize("ui.panel.config.network.network_adapter")}
+        header=${this._localize("ui.panel.config.network.network_adapter")}
       >
         <div class="card-content">
           ${
@@ -42,9 +58,7 @@ class ConfigNetwork extends LitElement {
               : ""
           }
           <p>
-            ${this.hass.localize(
-              "ui.panel.config.network.network_adapter_info"
-            )}
+            ${this._localize("ui.panel.config.network.network_adapter_info")}
           </p>
           <ha-network
             @network-config-changed=${this._configChanged}
@@ -53,7 +67,7 @@ class ConfigNetwork extends LitElement {
         </div>
         <div class="card-actions">
           <ha-button @click=${this._save}>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.core.section.core.core_config.save_button"
             )}
           </ha-button>
@@ -64,7 +78,7 @@ class ConfigNetwork extends LitElement {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    if (isComponentLoaded(this.hass.config, "network")) {
+    if (isComponentLoaded(this._config, "network")) {
       this._load();
     }
   }
@@ -72,9 +86,9 @@ class ConfigNetwork extends LitElement {
   private async _load() {
     this._error = undefined;
     try {
-      const coreNetwork = await getNetworkConfig(this.hass);
-      if (isComponentLoaded(this.hass.config, "hassio")) {
-        const supervisorNetwork = await fetchNetworkInfo(this.hass);
+      const coreNetwork = await getNetworkConfig(this._api.callWS);
+      if (isComponentLoaded(this._config, "hassio")) {
+        const supervisorNetwork = await fetchNetworkInfo(this._api.callWS);
         const interfaces = new Set(
           supervisorNetwork.interfaces.map((int) => int.interface)
         );
@@ -94,7 +108,7 @@ class ConfigNetwork extends LitElement {
     this._error = undefined;
     try {
       await setNetworkConfig(
-        this.hass,
+        this._api.callWS,
         this._networkConfig?.configured_adapters || []
       );
     } catch (err: any) {

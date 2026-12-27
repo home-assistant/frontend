@@ -1,25 +1,31 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContextProvider } from "@lit/context";
 import { html, LitElement } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import {
   entitiesContext,
+  entityStatesHubContext,
   internationalizationContext,
-  statesContext,
 } from "../../../src/data/context";
+import { EntityStatesHub } from "../../../src/state/entity-states-hub";
 import {
   consumeEntityRegistryEntry,
   consumeEntityState,
   consumeEntityStates,
+  consumeStates,
   consumeLocalize,
 } from "../../../src/common/decorators/consume-context-entry";
 import type { EntityRegistryDisplayEntry } from "../../../src/data/entity/entity_registry";
 import type { HomeAssistantInternationalization } from "../../../src/types";
 import type { LocalizeFunc } from "../../../src/common/translations/localize";
+import { createMockEntityStatesStore } from "../../state/mock-entity-states-store";
 
-const makeEntity = (entityId: string, stateValue: string): HassEntity =>
+const makeEntity = (entityId: string, stateValue: string): HassEntityState =>
   ({
     entity_id: entityId,
     state: stateValue,
@@ -27,7 +33,7 @@ const makeEntity = (entityId: string, stateValue: string): HassEntity =>
     last_changed: "2024-01-01T00:00:00Z",
     last_updated: "2024-01-01T00:00:00Z",
     context: { id: "", parent_id: null, user_id: null },
-  }) as HassEntity;
+  }) as HassEntityState;
 
 const makeRegistryEntry = (
   entityId: string,
@@ -44,7 +50,10 @@ const makeI18n = (localize: LocalizeFunc): HomeAssistantInternationalization =>
 declare global {
   interface HTMLElementTagNameMap {
     "test-consume-entity-state": TestConsumeEntityState;
+    "test-consume-entity-state-no-state": TestConsumeEntityStateNoState;
     "test-consume-entity-states": TestConsumeEntityStates;
+    "test-consume-entity-state-field-types": TestConsumeEntityStateFieldTypes;
+    "test-consume-states": TestConsumeStates;
     "test-consume-registry-entry": TestConsumeRegistryEntry;
     "test-consume-localize": TestConsumeLocalize;
     "test-consume-localize-no-state": TestConsumeLocalizeNoState;
@@ -72,7 +81,19 @@ class TestConsumeEntityState extends RenderCounter {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  public stateObj?: HassEntity;
+  public stateObj?: HassEntityState | null;
+
+  protected render() {
+    return html`${this.stateObj?.state ?? "none"}`;
+  }
+}
+
+@customElement("test-consume-entity-state-no-state")
+class TestConsumeEntityStateNoState extends RenderCounter {
+  @property({ attribute: false }) public entityId = "light.kitchen";
+
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  public stateObj?: HassEntityState | null;
 
   protected render() {
     return html`${this.stateObj?.state ?? "none"}`;
@@ -87,10 +108,48 @@ class TestConsumeEntityStates extends RenderCounter {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityIds"] })
-  public stateObjs?: Record<string, HassEntity>;
+  public stateObjs?: Record<string, HassEntityState> | null;
 
   protected render() {
     return html`${Object.keys(this.stateObjs ?? {}).length}`;
+  }
+}
+
+// Never mounted: only checks that fields without `null` are rejected
+@customElement("test-consume-entity-state-field-types")
+class TestConsumeEntityStateFieldTypes extends LitElement {
+  @property({ attribute: false }) public entityId = "light.kitchen";
+
+  @property({ attribute: false }) public entityIds = ["light.kitchen"];
+
+  // @ts-expect-error the field must accept null while states load
+  @consumeEntityState({ entityIdPath: ["entityId"] })
+  public stateObj?: HassEntityState;
+
+  // @ts-expect-error the field must accept null while states load
+  @consumeEntityStates({ entityIdPath: ["entityIds"] })
+  public stateObjs?: Record<string, HassEntityState>;
+}
+
+@customElement("test-consume-states")
+class TestConsumeStates extends RenderCounter {
+  @property({ attribute: false }) public open = true;
+
+  public filterCalls = 0;
+
+  @state()
+  @consumeStates({
+    filter: (entityId, _stateObj, host: TestConsumeStates) => {
+      host.filterCalls += 1;
+      return entityId.startsWith("light.");
+    },
+    when: (host: TestConsumeStates) => host.open,
+    watch: ["open"],
+  })
+  public lights: HassEntityStates = {};
+
+  protected render() {
+    return html`${Object.keys(this.lights).length}`;
   }
 }
 
@@ -156,13 +215,26 @@ const mount = async <T extends LitElement>(
   return { el, provider };
 };
 
+const mountHub = async <T extends LitElement>(
+  tag: string,
+  states?: HassEntityStates
+): Promise<{
+  el: T;
+  store: ReturnType<typeof createMockEntityStatesStore>;
+  hub: EntityStatesHub;
+}> => {
+  const store = createMockEntityStatesStore(states);
+  const hub = new EntityStatesHub(store);
+  const { el } = await mount<T>(tag, entityStatesHubContext, hub);
+  return { el, store, hub };
+};
+
 // --- Tests -------------------------------------------------------------------
 
 describe("consumeEntityState", () => {
   it("renders on mount and reads the watched entity", async () => {
-    const { el } = await mount<TestConsumeEntityState>(
+    const { el } = await mountHub<TestConsumeEntityState>(
       "test-consume-entity-state",
-      statesContext,
       {
         "light.kitchen": makeEntity("light.kitchen", "on"),
         "light.bedroom": makeEntity("light.bedroom", "on"),
@@ -172,83 +244,102 @@ describe("consumeEntityState", () => {
     expect(el.renderCount).toBe(1);
   });
 
-  it("does NOT re-render when an unrelated entity changes", async () => {
+  it("does NOT touch the host when an unrelated entity changes", async () => {
     const kitchen = makeEntity("light.kitchen", "on");
-    const { el, provider } = await mount<TestConsumeEntityState>(
+    const { el, store } = await mountHub<TestConsumeEntityState>(
       "test-consume-entity-state",
-      statesContext,
       { "light.kitchen": kitchen, "light.bedroom": makeEntity("b", "on") }
     );
-    expect(el.renderCount).toBe(1);
+    const requestUpdate = vi.spyOn(el, "requestUpdate");
 
-    // New states object, but the watched entity keeps the same reference.
-    provider.setValue({
+    store.sync({
       "light.kitchen": kitchen,
       "light.bedroom": makeEntity("light.bedroom", "off"),
     });
     await el.updateComplete;
-    expect(el.renderCount).toBe(1);
+    expect(requestUpdate).not.toHaveBeenCalled();
   });
 
   it("re-renders when the watched entity changes", async () => {
-    const kitchen = makeEntity("light.kitchen", "on");
-    const { el, provider } = await mount<TestConsumeEntityState>(
+    const { el, store } = await mountHub<TestConsumeEntityState>(
       "test-consume-entity-state",
-      statesContext,
-      { "light.kitchen": kitchen }
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
     );
     expect(el.renderCount).toBe(1);
 
-    provider.setValue({ "light.kitchen": makeEntity("light.kitchen", "off") });
+    store.sync({ "light.kitchen": makeEntity("light.kitchen", "off") });
     await el.updateComplete;
     expect(el.stateObj?.state).toBe("off");
     expect(el.renderCount).toBe(2);
   });
 
-  it("re-renders when the watched host property changes", async () => {
-    const { el, provider } = await mount<TestConsumeEntityState>(
+  it("switches entity in a single update when the watched host property changes", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityState>(
       "test-consume-entity-state",
-      statesContext,
       {
         "light.kitchen": makeEntity("light.kitchen", "on"),
         "light.bedroom": makeEntity("light.bedroom", "off"),
       }
     );
-    expect(el.stateObj?.state).toBe("on");
 
     el.entityId = "light.bedroom";
     await el.updateComplete;
     expect(el.stateObj?.state).toBe("off");
+    expect(el.renderCount).toBe(2);
 
-    // The provider is still wired, but churn that leaves the watched entity
-    // untouched must not render.
-    const renderCount = el.renderCount;
-    provider.setValue({
-      "light.kitchen": makeEntity("light.kitchen", "on"),
+    const requestUpdate = vi.spyOn(el, "requestUpdate");
+    store.sync({
+      "light.kitchen": makeEntity("light.kitchen", "off"),
       "light.bedroom": el.stateObj!,
     });
     await el.updateComplete;
-    expect(el.renderCount).toBe(renderCount);
+    expect(requestUpdate).not.toHaveBeenCalled();
   });
 
-  it("clears the value and re-renders when the watched entity is removed", async () => {
-    const { el, provider } = await mount<TestConsumeEntityState>(
+  it("is null until the states load, then undefined while the entity does not exist", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityState>(
+      "test-consume-entity-state"
+    );
+    expect(el.stateObj).toBeNull();
+
+    store.sync({ "light.other": makeEntity("light.other", "on") });
+    await el.updateComplete;
+    expect(el.stateObj).toBeUndefined();
+
+    store.set(makeEntity("light.kitchen", "on"));
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("on");
+  });
+
+  it("clears the value when the watched entity is removed", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityState>(
       "test-consume-entity-state",
-      statesContext,
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
+
+    store.sync({ "light.other": makeEntity("light.other", "on") });
+    await el.updateComplete;
+    expect(el.stateObj).toBeUndefined();
+    expect(el.renderCount).toBe(2);
+  });
+
+  it("re-renders when the watched entity changes even without @state()", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityStateNoState>(
+      "test-consume-entity-state-no-state",
       { "light.kitchen": makeEntity("light.kitchen", "on") }
     );
     expect(el.stateObj?.state).toBe("on");
     expect(el.renderCount).toBe(1);
 
-    provider.setValue({});
+    store.sync({ "light.kitchen": makeEntity("light.kitchen", "off") });
     await el.updateComplete;
-    expect(el.stateObj).toBeUndefined();
+    expect(el.stateObj?.state).toBe("off");
     expect(el.renderCount).toBe(2);
   });
 });
 
-describe("ContextSubscriptionController lifecycle", () => {
-  it("mounts without a provider: value stays undefined and renders once", async () => {
+describe("hub consumer lifecycle", () => {
+  it("mounts without a provider: value is null and renders once", async () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     const el = document.createElement(
@@ -257,68 +348,249 @@ describe("ContextSubscriptionController lifecycle", () => {
     host.appendChild(el);
     await el.updateComplete;
 
-    expect(el.stateObj).toBeUndefined();
+    expect(el.stateObj).toBeNull();
     expect(el.renderCount).toBe(1);
   });
 
-  it("unsubscribes on disconnect and re-subscribes on reconnect", async () => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    const provider = new ContextProvider(host, {
-      context: statesContext,
-      initialValue: { "light.kitchen": makeEntity("light.kitchen", "on") },
-    });
-    const el = document.createElement(
-      "test-consume-entity-state"
-    ) as TestConsumeEntityState;
-    host.appendChild(el);
-    await el.updateComplete;
-    expect(el.stateObj?.state).toBe("on");
+  it("unsubscribes on disconnect and syncs on reconnect", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityState>(
+      "test-consume-entity-state",
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
 
-    // Disconnect, then push an update — the disconnected element must not render.
     el.remove();
     const renderCount = el.renderCount;
-    provider.setValue({ "light.kitchen": makeEntity("light.kitchen", "off") });
+    store.sync({ "light.kitchen": makeEntity("light.kitchen", "off") });
     await el.updateComplete;
     expect(el.renderCount).toBe(renderCount);
 
-    // Reconnect — it must re-subscribe and pick up the current value.
-    host.appendChild(el);
+    host!.appendChild(el);
     await el.updateComplete;
     expect(el.stateObj?.state).toBe("off");
+  });
+
+  it("is null after moving out of the provider", async () => {
+    const { el } = await mountHub<TestConsumeEntityState>(
+      "test-consume-entity-state",
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
+
+    document.body.appendChild(el);
+    await el.updateComplete;
+    expect(el.stateObj).toBeNull();
+    el.remove();
+  });
+
+  it("switches to a new hub when the provider value changes", async () => {
+    const { el, provider } = await mount<TestConsumeEntityState>(
+      "test-consume-entity-state",
+      entityStatesHubContext,
+      undefined
+    );
+    expect(el.stateObj).toBeNull();
+
+    const store1 = createMockEntityStatesStore({
+      "light.kitchen": makeEntity("light.kitchen", "on"),
+    });
+    provider.setValue(new EntityStatesHub(store1));
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("on");
+
+    const store2 = createMockEntityStatesStore({
+      "light.kitchen": makeEntity("light.kitchen", "off"),
+    });
+    provider.setValue(new EntityStatesHub(store2));
+    await el.updateComplete;
+    expect(el.stateObj?.state).toBe("off");
+
+    provider.setValue(undefined as unknown as EntityStatesHub);
+    await el.updateComplete;
+    expect(el.stateObj).toBeNull();
   });
 });
 
 describe("consumeEntityStates", () => {
-  it("does NOT re-render when an entity outside the watched set changes", async () => {
+  it("does NOT touch the host when an entity outside the watched set changes", async () => {
     const kitchen = makeEntity("light.kitchen", "on");
-    const { el, provider } = await mount<TestConsumeEntityStates>(
+    const { el, store } = await mountHub<TestConsumeEntityStates>(
       "test-consume-entity-states",
-      statesContext,
       { "light.kitchen": kitchen, "light.bedroom": makeEntity("b", "on") }
     );
-    expect(el.renderCount).toBe(1);
+    const requestUpdate = vi.spyOn(el, "requestUpdate");
 
-    provider.setValue({
+    store.sync({
       "light.kitchen": kitchen,
       "light.bedroom": makeEntity("light.bedroom", "off"),
     });
     await el.updateComplete;
+    expect(requestUpdate).not.toHaveBeenCalled();
+  });
+
+  it("re-renders once when several watched entities change in one batch", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityStates>(
+      "test-consume-entity-states",
+      {
+        "light.kitchen": makeEntity("light.kitchen", "on"),
+        "light.bedroom": makeEntity("light.bedroom", "on"),
+      }
+    );
+    el.entityIds = ["light.kitchen", "light.bedroom"];
+    await el.updateComplete;
+    const record = el.stateObjs;
+    const renderCount = el.renderCount;
+
+    store.sync({
+      "light.kitchen": makeEntity("light.kitchen", "off"),
+      "light.bedroom": makeEntity("light.bedroom", "off"),
+    });
+    await el.updateComplete;
+    expect(el.stateObjs).not.toBe(record);
+    expect(el.stateObjs?.["light.bedroom"].state).toBe("off");
+    expect(el.renderCount).toBe(renderCount + 1);
+  });
+
+  it("keeps the record identity when the ID list is rebuilt unchanged", async () => {
+    const { el } = await mountHub<TestConsumeEntityStates>(
+      "test-consume-entity-states",
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
+    const record = el.stateObjs;
+    el.entityIds = ["light.kitchen"];
+    await el.updateComplete;
+    expect(el.stateObjs).toBe(record);
+  });
+
+  it("is null until the states load and undefined without IDs", async () => {
+    const { el, store } = await mountHub<TestConsumeEntityStates>(
+      "test-consume-entity-states"
+    );
+    expect(el.stateObjs).toBeNull();
+
+    store.sync({ "light.kitchen": makeEntity("light.kitchen", "on") });
+    await el.updateComplete;
+    expect(el.stateObjs?.["light.kitchen"].state).toBe("on");
+
+    el.entityIds = undefined as unknown as string[];
+    await el.updateComplete;
+    expect(el.stateObjs).toBeUndefined();
+
+    el.entityIds = ["light.kitchen"];
+    await el.updateComplete;
+    expect(Object.keys(el.stateObjs!)).toEqual(["light.kitchen"]);
+  });
+
+  it("returns an empty record for an empty ID list even before the hub is ready", async () => {
+    const { el } = await mountHub<TestConsumeEntityStates>(
+      "test-consume-entity-states"
+    );
+    el.entityIds = [];
+    await el.updateComplete;
+    expect(el.stateObjs).toEqual({});
+  });
+});
+
+describe("consumeStates", () => {
+  it("keeps the record and filters only the changed entity when a non-matching entity changes", async () => {
+    const kitchen = makeEntity("light.kitchen", "on");
+    const { el, store } = await mountHub<TestConsumeStates>(
+      "test-consume-states",
+      { "light.kitchen": kitchen, "switch.fan": makeEntity("switch.fan", "on") }
+    );
+    expect(el.lights).toEqual({ "light.kitchen": kitchen });
+    const lights = el.lights;
+    const filterCalls = el.filterCalls;
+
+    store.set(makeEntity("switch.fan", "off"));
+    await el.updateComplete;
+    expect(el.lights).toBe(lights);
+    expect(el.filterCalls).toBe(filterCalls + 1);
     expect(el.renderCount).toBe(1);
   });
 
-  it("re-renders when a watched entity changes", async () => {
+  it("updates when a matching entity changes, is added or is removed", async () => {
+    const { el, store } = await mountHub<TestConsumeStates>(
+      "test-consume-states",
+      { "light.kitchen": makeEntity("light.kitchen", "on") }
+    );
+
+    const kitchenOff = makeEntity("light.kitchen", "off");
+    store.set(kitchenOff);
+    await el.updateComplete;
+    expect(el.lights).toEqual({ "light.kitchen": kitchenOff });
+    expect(el.renderCount).toBe(2);
+
+    const bedroom = makeEntity("light.bedroom", "on");
+    store.set(bedroom);
+    await el.updateComplete;
+    expect(el.lights).toEqual({
+      "light.kitchen": kitchenOff,
+      "light.bedroom": bedroom,
+    });
+    expect(el.renderCount).toBe(3);
+
+    store.remove("light.kitchen");
+    await el.updateComplete;
+    expect(el.lights).toEqual({ "light.bedroom": bedroom });
+    expect(el.renderCount).toBe(4);
+  });
+
+  it("rescans on replace and keeps the record when nothing matching changed", async () => {
     const kitchen = makeEntity("light.kitchen", "on");
-    const { el, provider } = await mount<TestConsumeEntityStates>(
-      "test-consume-entity-states",
-      statesContext,
+    const { el, store } = await mountHub<TestConsumeStates>(
+      "test-consume-states",
       { "light.kitchen": kitchen }
     );
-    expect(el.renderCount).toBe(1);
+    const lights = el.lights;
 
-    provider.setValue({ "light.kitchen": makeEntity("light.kitchen", "off") });
+    store.replace({
+      "light.kitchen": kitchen,
+      "switch.fan": makeEntity("switch.fan", "on"),
+    });
     await el.updateComplete;
+    expect(el.lights).toBe(lights);
+
+    store.replace({});
+    await el.updateComplete;
+    expect(el.lights).toEqual({});
     expect(el.renderCount).toBe(2);
+  });
+
+  it("does not subscribe while `when` is false and catches up when it turns true", async () => {
+    const store = createMockEntityStatesStore({
+      "light.kitchen": makeEntity("light.kitchen", "on"),
+    });
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    new ContextProvider(host, {
+      context: entityStatesHubContext,
+      initialValue: new EntityStatesHub(store),
+    });
+    const subscribe = vi.spyOn(store, "subscribe");
+    const el = document.createElement(
+      "test-consume-states"
+    ) as TestConsumeStates;
+    el.open = false;
+    host.appendChild(el);
+    await el.updateComplete;
+    expect(el.lights).toEqual({});
+    expect(subscribe).not.toHaveBeenCalled();
+
+    store.sync({ "light.bedroom": makeEntity("light.bedroom", "on") });
+    el.open = true;
+    await el.updateComplete;
+    expect(el.lights).toEqual({
+      "light.bedroom": store.states.get("light.bedroom"),
+    });
+    expect(el.renderCount).toBe(2);
+
+    el.open = false;
+    await el.updateComplete;
+    const lights = el.lights;
+    const filterCalls = el.filterCalls;
+    store.set(makeEntity("light.bedroom", "off"));
+    await el.updateComplete;
+    expect(el.lights).toBe(lights);
+    expect(el.filterCalls).toBe(filterCalls);
   });
 });
 

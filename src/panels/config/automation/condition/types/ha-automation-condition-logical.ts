@@ -2,7 +2,6 @@ import { html, LitElement } from "lit";
 import { customElement, property, query } from "lit/decorators";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LogicalCondition } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import "../ha-automation-condition";
 import type HaAutomationCondition from "../ha-automation-condition";
 import type { ConditionElement } from "../ha-automation-condition-row";
@@ -12,8 +11,6 @@ export abstract class HaLogicalCondition
   extends LitElement
   implements ConditionElement
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public condition!: LogicalCondition;
 
   @property({ type: Boolean }) public disabled = false;
@@ -32,7 +29,6 @@ export abstract class HaLogicalCondition
         path-key="conditions"
         .conditions=${this.condition.conditions || []}
         @value-changed=${this._valueChanged}
-        .hass=${this.hass}
         .disabled=${this.disabled}
         .optionsInSidebar=${this.optionsInSidebar}
         .narrow=${this.narrow}

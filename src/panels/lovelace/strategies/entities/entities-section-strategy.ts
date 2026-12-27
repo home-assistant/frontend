@@ -276,7 +276,7 @@ export class EntitiesSectionStrategy extends ReactiveElement {
     };
 
     const shownEntityIds = resolveEntityIDs(
-      hass,
+      hass.states,
       config.target,
       hass.entities,
       hass.devices,

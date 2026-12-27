@@ -1,10 +1,10 @@
 import { mdiPackageUp } from "@mdi/js";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-card";
@@ -13,16 +13,12 @@ import "../../../components/tile/ha-tile-icon";
 import "../../../components/tile/ha-tile-info";
 import {
   configContext,
-  formattersContext,
   internationalizationContext,
-  statesContext,
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
-import { filterUpdateEntities, updateCanInstall } from "../../../data/update";
+import { countInstallableUpdates } from "../../../data/update";
 import type {
   CurrentUser,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../types";
 import { hasAction } from "../common/has-action";
@@ -41,32 +37,18 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  private _formatters!: HomeAssistantFormatters;
-
-  @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, number>({
-    transformer: function (this: HuiUpdatesCard, states) {
-      if (!this._formatters) {
-        return undefined;
-      }
-      return filterUpdateEntities(
-        states,
-        this._formatters.formatEntityName,
-        this._i18n?.locale.language
-      ).filter((entity) => updateCanInstall(entity, false)).length;
-    },
-    watch: ["_i18n", "_formatters"],
-  })
-  private _updateCount?: number;
+  @consumeStates({ filter: (entityId) => entityId.startsWith("update.") })
+  private _updateStates: HassEntityStates = {};
+
+  private _updateCount = 0;
 
   public setConfig(config: UpdatesCardConfig): void {
     this._config = config;
@@ -113,8 +95,13 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
     );
   }
 
-  // Runs after @transform has refreshed _updateCount, which happens after
-  // willUpdate.
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_updateStates")) {
+      this._updateCount = countInstallableUpdates(this._updateStates);
+    }
+  }
+
   protected update(changedProps: PropertyValues): void {
     if (this._config) {
       this._updateVisibility();

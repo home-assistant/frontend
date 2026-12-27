@@ -1,8 +1,12 @@
+import type { ContextType } from "@lit/context";
 import { mdiCogOutline, mdiDevices } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { HASSDomCurrentTargetEvent } from "../../../../../common/dom/fire_event";
 import { stopKeydownEnterSpacePropagation } from "../../../../../common/dom/stop_propagation";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
@@ -16,22 +20,30 @@ import "../../../../../components/item/ha-list-item-base";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-base";
 import type {
+  BluetoothAdapterDevice,
   BluetoothAllocationsData,
   BluetoothScannerState,
   BluetoothScannersDetails,
   HaScannerType,
 } from "../../../../../data/bluetooth";
 import {
+  getBluetoothAdapters,
   isScannerStateMismatch,
   subscribeBluetoothConnectionAllocations,
   subscribeBluetoothScannerState,
   subscribeBluetoothScannersDetails,
 } from "../../../../../data/bluetooth";
 import type { ConfigEntry } from "../../../../../data/config_entries";
+import { ConnectionSubscriptionController } from "../../../../../data/connection-subscription-controller";
 import {
   enableConfigEntry,
   getConfigEntries,
 } from "../../../../../data/config_entries";
+import {
+  apiContext,
+  areasContext,
+  devicesContext,
+} from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import { domainToName } from "../../../../../data/integration";
 import { showOptionsFlowDialog } from "../../../../../dialogs/config-flow/show-dialog-options-flow";
@@ -42,7 +54,18 @@ import type { HomeAssistant, Route } from "../../../../../types";
 
 @customElement("bluetooth-adapter-info-page")
 export class BluetoothAdapterInfoPage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: HomeAssistant["devices"];
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas?: HomeAssistant["areas"];
 
   @property({ attribute: false }) public route!: Route;
 
@@ -62,24 +85,38 @@ export class BluetoothAdapterInfoPage extends LitElement {
 
   @state() private _scannerDetails?: BluetoothScannersDetails;
 
-  private _unsubConnectionAllocations?: (() => Promise<void>) | undefined;
-
-  private _unsubScannerState?: (() => Promise<void>) | undefined;
-
-  private _unsubScannerDetails?: (() => void) | undefined;
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothConnectionAllocations(connection, (data) => {
+          this._connectionAllocationData = data;
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothScannerState(connection, (scannerState) => {
+          this._scannerStates = {
+            ...this._scannerStates,
+            [scannerState.source]: scannerState,
+          };
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeBluetoothScannersDetails(connection, (details) => {
+          this._scannerDetails = details;
+        }),
+    });
+  }
 
   public connectedCallback(): void {
     super.connectedCallback();
-    if (this.hass) {
-      this._loadConfigEntries();
-      this._subscribeBluetoothConnectionAllocations();
-      this._subscribeBluetoothScannerState();
-      this._subscribeScannerDetails();
-    }
+    this._loadConfigEntries();
   }
 
   private async _loadConfigEntries(): Promise<void> {
-    const configEntries = await getConfigEntries(this.hass);
+    const configEntries = await getConfigEntries(this._api);
     const bluetoothEntries: ConfigEntry[] = [];
     const sourceEntries: Record<string, ConfigEntry> = {};
     for (const configEntry of configEntries) {
@@ -104,7 +141,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
     device: DeviceRegistryEntry
   ): ConfigEntry | undefined {
     const sourceDevice = device.via_device_id
-      ? this.hass.devices[device.via_device_id]
+      ? this._devices?.[device.via_device_id]
       : undefined;
     if (!sourceDevice) {
       return undefined;
@@ -120,114 +157,16 @@ export class BluetoothAdapterInfoPage extends LitElement {
       .find((e) => e !== undefined);
   }
 
-  private async _subscribeBluetoothConnectionAllocations(): Promise<void> {
-    if (this._unsubConnectionAllocations) {
-      return;
-    }
-    this._unsubConnectionAllocations =
-      await subscribeBluetoothConnectionAllocations(
-        this.hass.connection,
-        (data) => {
-          this._connectionAllocationData = data;
-        }
-      );
-  }
-
-  private async _subscribeBluetoothScannerState(): Promise<void> {
-    if (this._unsubScannerState) {
-      return;
-    }
-    this._unsubScannerState = await subscribeBluetoothScannerState(
-      this.hass.connection,
-      (scannerState) => {
-        this._scannerStates = {
-          ...this._scannerStates,
-          [scannerState.source]: scannerState,
-        };
-      }
-    );
-  }
-
-  private _subscribeScannerDetails(): void {
-    if (this._unsubScannerDetails) {
-      return;
-    }
-    this._unsubScannerDetails = subscribeBluetoothScannersDetails(
-      this.hass.connection,
-      (details) => {
-        this._scannerDetails = details;
-      }
-    );
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this._unsubConnectionAllocations) {
-      this._unsubConnectionAllocations();
-      this._unsubConnectionAllocations = undefined;
-    }
-    if (this._unsubScannerState) {
-      this._unsubScannerState();
-      this._unsubScannerState = undefined;
-    }
-    if (this._unsubScannerDetails) {
-      this._unsubScannerDetails();
-      this._unsubScannerDetails = undefined;
-    }
-  }
-
-  private _getBluetoothDevices = memoizeOne(
-    (devices: HomeAssistant["devices"], configEntries: ConfigEntry[]) => {
-      const entryMap = new Map(configEntries.map((e) => [e.entry_id, e]));
-
-      const enabledDevices: {
-        device: DeviceRegistryEntry;
-        entry: ConfigEntry;
-      }[] = [];
-      const disabledDevices: {
-        device: DeviceRegistryEntry;
-        entry: ConfigEntry;
-      }[] = [];
-      const matchedEntryIds = new Set<string>();
-
-      for (const device of Object.values(devices)) {
-        const btConnection = device.connections.find(
-          (c) => c[0] === "bluetooth"
-        );
-        if (!btConnection) {
-          continue;
-        }
-        const entry = device.config_entries
-          .map((id) => entryMap.get(id))
-          .find((e) => e !== undefined);
-        if (!entry) {
-          continue;
-        }
-        matchedEntryIds.add(entry.entry_id);
-        if (entry.disabled_by !== null) {
-          disabledDevices.push({ device, entry });
-        } else {
-          enabledDevices.push({ device, entry });
-        }
-      }
-
-      const disabledEntriesWithoutDevice = configEntries.filter(
-        (e) => e.disabled_by !== null && !matchedEntryIds.has(e.entry_id)
-      );
-
-      return { enabledDevices, disabledDevices, disabledEntriesWithoutDevice };
-    }
-  );
+  private _getBluetoothAdapters = memoizeOne(getBluetoothAdapters);
 
   protected render(): TemplateResult {
     const { enabledDevices, disabledDevices, disabledEntriesWithoutDevice } =
-      this._getBluetoothDevices(this.hass.devices, this._configEntries);
+      this._getBluetoothAdapters(this._devices ?? {}, this._configEntries);
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
+        .header=${this._localize(
           "ui.panel.config.bluetooth.adapter_info_title"
         )}
         back-path="/config/bluetooth/dashboard"
@@ -238,10 +177,10 @@ export class BluetoothAdapterInfoPage extends LitElement {
               ${this._renderAdaptersList(enabledDevices)}
               ${disabledDevices.map(({ device, entry }) => {
                 const areaName =
-                  device.area_id && this.hass.areas[device.area_id]
-                    ? this.hass.areas[device.area_id].name
+                  device.area_id && this._areas?.[device.area_id]
+                    ? this._areas[device.area_id].name
                     : undefined;
-                const disabledText = this.hass.localize(
+                const disabledText = this._localize(
                   "ui.panel.config.bluetooth.disabled_by_user"
                 );
                 const supportingText = [areaName, disabledText]
@@ -259,7 +198,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
                       .entry=${entry}
                       @click=${this._handleEnable}
                     >
-                      ${this.hass.localize("ui.common.enable")}
+                      ${this._localize("ui.common.enable")}
                     </ha-button>
                   </ha-list-item-base>
                 `;
@@ -270,7 +209,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
                     <ha-svg-icon slot="start" .path=${mdiDevices}></ha-svg-icon>
                     <div slot="headline">${entry.title}</div>
                     <div slot="supporting-text">
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.bluetooth.disabled_by_user"
                       )}
                     </div>
@@ -279,7 +218,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
                       .entry=${entry}
                       @click=${this._handleEnable}
                     >
-                      ${this.hass.localize("ui.common.enable")}
+                      ${this._localize("ui.common.enable")}
                     </ha-button>
                   </ha-list-item-base>
                 `
@@ -290,7 +229,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
                 appearance="plain"
                 href="/config/integrations/integration/bluetooth"
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.bluetooth.manage_integration"
                 )}
               </ha-button>
@@ -301,13 +240,11 @@ export class BluetoothAdapterInfoPage extends LitElement {
     `;
   }
 
-  private _renderAdaptersList(
-    devices: { device: DeviceRegistryEntry; entry: ConfigEntry }[]
-  ) {
+  private _renderAdaptersList(devices: BluetoothAdapterDevice[]) {
     if (devices.length === 0) {
       return html`<ha-list-item-base>
         <div slot="headline">
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.bluetooth.no_scanner_state_available"
           )}
         </div>
@@ -344,15 +281,15 @@ export class BluetoothAdapterInfoPage extends LitElement {
 
       const deviceName = computeDeviceName(device) || entry.title;
       const areaName = device.area_id
-        ? this.hass.areas[device.area_id]?.name
+        ? this._areas?.[device.area_id]?.name
         : undefined;
       const modeText = this._formatScannerModeText(scannerState);
       const hasConnections = allocations && allocations.slots > 0;
       const connectionText = allocations
         ? hasConnections
-          ? `${allocations.slots - allocations.free}/${allocations.slots} ${this.hass.localize("ui.panel.config.bluetooth.active_connections")}`
-          : this.hass.localize("ui.panel.config.bluetooth.no_connection_slots")
-        : this.hass.localize(
+          ? `${allocations.slots - allocations.free}/${allocations.slots} ${this._localize("ui.panel.config.bluetooth.active_connections")}`
+          : this._localize("ui.panel.config.bluetooth.no_connection_slots")
+        : this._localize(
             "ui.panel.config.bluetooth.no_connection_slot_allocations"
           );
 
@@ -379,18 +316,16 @@ export class BluetoothAdapterInfoPage extends LitElement {
                   @keydown=${stopKeydownEnterSpacePropagation}
                   .label=${
                     isRemoteScanner
-                      ? this.hass.localize(
+                      ? this._localize(
                           "ui.panel.config.bluetooth.source_option_flow",
                           {
                             integration: domainToName(
-                              this.hass.localize,
+                              this._localize,
                               optionsEntry.domain
                             ),
                           }
                         )
-                      : this.hass.localize(
-                          "ui.panel.config.bluetooth.option_flow"
-                        )
+                      : this._localize("ui.panel.config.bluetooth.option_flow")
                   }
                 ></ha-icon-button>`
               : nothing
@@ -419,36 +354,27 @@ export class BluetoothAdapterInfoPage extends LitElement {
 
     if (scannerType === "remote" || scannerType === "unknown") {
       instructions.push(
-        this.hass.localize(
-          "ui.panel.config.bluetooth.scanner_mode_mismatch_remote"
-        )
+        this._localize("ui.panel.config.bluetooth.scanner_mode_mismatch_remote")
       );
     }
     if (scannerType === "usb" || scannerType === "unknown") {
       instructions.push(
-        this.hass.localize(
-          "ui.panel.config.bluetooth.scanner_mode_mismatch_usb"
-        )
+        this._localize("ui.panel.config.bluetooth.scanner_mode_mismatch_usb")
       );
     }
     if (scannerType === "uart" || scannerType === "unknown") {
       instructions.push(
-        this.hass.localize(
-          "ui.panel.config.bluetooth.scanner_mode_mismatch_uart"
-        )
+        this._localize("ui.panel.config.bluetooth.scanner_mode_mismatch_uart")
       );
     }
 
     return html`<ha-alert alert-type="warning">
       <div>
-        ${this.hass.localize(
-          "ui.panel.config.bluetooth.scanner_mode_mismatch",
-          {
-            name: name,
-            requested: this._formatMode(scannerState.requested_mode),
-            current: this._formatMode(scannerState.current_mode),
-          }
-        )}
+        ${this._localize("ui.panel.config.bluetooth.scanner_mode_mismatch", {
+          name: name,
+          requested: this._formatMode(scannerState.requested_mode),
+          current: this._formatMode(scannerState.current_mode),
+        })}
       </div>
       <ul>
         ${instructions.map((instruction) => html`<li>${instruction}</li>`)}
@@ -459,15 +385,11 @@ export class BluetoothAdapterInfoPage extends LitElement {
   private _formatMode(mode: string | null): string {
     switch (mode) {
       case null:
-        return this.hass.localize(
-          "ui.panel.config.bluetooth.scanning_mode_none"
-        );
+        return this._localize("ui.panel.config.bluetooth.scanning_mode_none");
       case "active":
-        return this.hass.localize(
-          "ui.panel.config.bluetooth.scanning_mode_active"
-        );
+        return this._localize("ui.panel.config.bluetooth.scanning_mode_active");
       case "passive":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.bluetooth.scanning_mode_passive"
         );
       default:
@@ -478,15 +400,15 @@ export class BluetoothAdapterInfoPage extends LitElement {
   private _formatModeLabel(mode: string | null): string {
     switch (mode) {
       case null:
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.bluetooth.scanning_mode_none_label"
         );
       case "active":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.bluetooth.scanning_mode_active_label"
         );
       case "passive":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.config.bluetooth.scanning_mode_passive_label"
         );
       default:
@@ -498,13 +420,11 @@ export class BluetoothAdapterInfoPage extends LitElement {
     scannerState: BluetoothScannerState | undefined
   ): string {
     if (!scannerState) {
-      return this.hass.localize(
-        "ui.panel.config.bluetooth.scanner_state_unknown"
-      );
+      return this._localize("ui.panel.config.bluetooth.scanner_state_unknown");
     }
 
     if (scannerState.requested_mode === "auto") {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.config.bluetooth.scanning_mode_auto_with_current",
         { current: this._formatMode(scannerState.current_mode) }
       );
@@ -519,10 +439,10 @@ export class BluetoothAdapterInfoPage extends LitElement {
     const button = ev.currentTarget as HTMLElement & { entry: ConfigEntry };
     const entryId = button.entry.entry_id;
     try {
-      const result = await enableConfigEntry(this.hass, entryId);
+      const result = await enableConfigEntry(this._api.callWS, entryId);
       if (result.require_restart) {
         showAlertDialog(this, {
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.config.integrations.config_entry.enable_restart_confirm"
           ),
         });
@@ -530,7 +450,7 @@ export class BluetoothAdapterInfoPage extends LitElement {
       this._loadConfigEntries();
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.config.integrations.config_entry.disable_error"
         ),
         text: err.message,

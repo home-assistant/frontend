@@ -37,7 +37,8 @@ const solarPrefs = (opts: {
   const energySources: SolarSourceTypeEnergyPreference[] = [];
   for (let i = 0; i < sources; i++) {
     energySources.push({
-      type: "solar",
+      resource: "electricity",
+      type: "production",
       stat_energy_from:
         i === 0 ? "sensor.solar_production" : `sensor.solar_production_${i}`,
       config_entry_solar_forecast: forecast ? [`entry_${i}`] : null,
@@ -45,10 +46,9 @@ const solarPrefs = (opts: {
     } as SolarSourceTypeEnergyPreference);
   }
   return {
-    energy_sources: energySources,
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
+    sources: energySources,
+    devices: [],
+    fixed_costs: [],
   };
 };
 
@@ -76,10 +76,9 @@ describe("generateEnergySolarGraphData", () => {
       days: 1,
       period: "hour",
       prefs: {
-        energy_sources: [],
-        device_consumption: [],
-        device_consumption_water: [],
-        device_consumption_gas: [],
+        sources: [],
+        devices: [],
+        fixed_costs: [],
       },
     });
     const result = generateEnergySolarGraphData({
@@ -212,7 +211,7 @@ describe("generateEnergySolarGraphData", () => {
   it("combines all sources into one series and one forecast", () => {
     const HOUR = 60 * 60 * 1000;
     const prefs = solarPrefs({ sources: 2, forecast: true });
-    for (const source of prefs.energy_sources as SolarSourceTypeEnergyPreference[]) {
+    for (const source of prefs.sources as SolarSourceTypeEnergyPreference[]) {
       source.config_entry_solar_forecast = ["entry_0"];
     }
     const energyData = generateEnergyData(8, {
@@ -318,5 +317,33 @@ describe("generateEnergySolarGraphData", () => {
         startMs + index * HOUR + HOUR / 2
       );
     }
+  });
+
+  it("orders forecast points by time regardless of payload order", () => {
+    const HOUR = 60 * 60 * 1000;
+    const energyData = generateEnergyData(7, {
+      days: 1,
+      period: "hour",
+      prefs: solarPrefs({ sources: 1, forecast: true }),
+    });
+    const startMs = energyData.start.getTime();
+    const wh: Record<string, number> = {};
+    for (const hour of [8, 9, 10, 15, 7, 16]) {
+      wh[new Date(startMs + hour * HOUR).toISOString()] = hour * 100;
+    }
+    const result = generateEnergySolarGraphData({
+      ...baseParams,
+      energyData,
+      forecasts: { entry_0: { wh_hours: wh } },
+      computedStyles,
+      now,
+    });
+
+    const forecast = result.chartData.find((d) =>
+      String(d.id).startsWith("forecast-")
+    )!;
+    expect(
+      (forecast.data as any[]).map((item) => Number(item[0]) - startMs)
+    ).toEqual([7, 8, 9, 10, 15, 16].map((hour) => hour * HOUR + HOUR / 2));
   });
 });

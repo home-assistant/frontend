@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { subscribeLovelaceUpdates } from "../../../src/data/lovelace";
+import type { LovelaceRawConfig } from "../../../src/data/lovelace/config/types";
 import { fetchConfig } from "../../../src/data/lovelace/config/types";
+import type { WindowWithPreloads } from "../../../src/data/preloads";
+import { provideHass } from "../../../src/fake_data/provide_hass";
 import "../../../src/panels/lovelace/ha-panel-lovelace";
 
 type LovelacePanel = HTMLElement & {
@@ -9,6 +12,17 @@ type LovelacePanel = HTMLElement & {
   updateComplete: Promise<boolean>;
 };
 
+// The dashboard loading screen measures its width while the config loads
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe = vi.fn();
+
+    unobserve = vi.fn();
+
+    disconnect = vi.fn();
+  }
+);
 vi.mock("../../../src/panels/lovelace/hui-root", () => ({}));
 vi.mock("../../../src/layouts/hass-loading-screen", () => ({}));
 vi.mock("../../../src/layouts/hass-error-screen", () => ({}));
@@ -44,33 +58,77 @@ const openPanel = async (urlPath: string) => {
   );
   vi.mocked(fetchConfig).mockResolvedValue({ views: [{ cards: [] }] });
 
+  const host = document.createElement("div");
+  const hass = provideHass(host);
+  document.body.append(host);
   const panel = document.createElement(
     "ha-panel-lovelace"
   ) as unknown as LovelacePanel;
-  panel.hass = {
-    connection: {},
-    locale: { language: "en" },
-    localize: (key: string) => key,
-  };
+  panel.hass = hass;
   panel.panel = {
     url_path: urlPath,
     component_name: "lovelace",
     config: { mode: "storage" },
   };
-  document.body.append(panel);
+  host.append(panel);
   await panel.updateComplete;
   await flush();
-  return { panel, unsub, notifyUpdated: () => notifyUpdated() };
+  return { host, panel, unsub, notifyUpdated: () => notifyUpdated() };
+};
+
+const preloadWindow = window as WindowWithPreloads;
+
+const preloadConfig = (
+  urlPath: string,
+  confProm: Promise<LovelaceRawConfig>
+) => {
+  confProm.catch(() => undefined);
+  preloadWindow.llConfUrlPath = urlPath;
+  preloadWindow.llConfProm = confProm;
 };
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.clearAllMocks();
+  delete preloadWindow.llConfProm;
+  delete preloadWindow.llConfUrlPath;
+});
+
+describe("ha-panel-lovelace config preload", () => {
+  it("uses the preloaded config of its own dashboard", async () => {
+    preloadConfig("dashboard-test", Promise.resolve({ views: [] }));
+    await openPanel("dashboard-test");
+    expect(fetchConfig).not.toHaveBeenCalled();
+    expect(preloadWindow.llConfProm).toBeUndefined();
+  });
+
+  it("ignores the preloaded config of another dashboard", async () => {
+    preloadConfig("dashboard-other", Promise.resolve({ views: [] }));
+    await openPanel("dashboard-test");
+    expect(fetchConfig).toHaveBeenCalledTimes(1);
+    expect(fetchConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      "dashboard-test",
+      false
+    );
+    expect(preloadWindow.llConfProm).toBeUndefined();
+  });
+
+  it("fetches the config again when its preload failed", async () => {
+    preloadConfig("dashboard-test", Promise.reject(new Error("closed")));
+    await openPanel("dashboard-test");
+    expect(fetchConfig).toHaveBeenCalledTimes(1);
+    expect(fetchConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      "dashboard-test",
+      false
+    );
+  });
 });
 
 describe("ha-panel-lovelace config updates", () => {
   it("refetches the cached lovelace dashboard when it was updated while away", async () => {
-    const { panel, unsub, notifyUpdated } = await openPanel("lovelace");
+    const { host, panel, unsub, notifyUpdated } = await openPanel("lovelace");
     expect(fetchConfig).toHaveBeenCalledTimes(1);
 
     // Navigate away: the panel resolver keeps this element cached.
@@ -82,13 +140,13 @@ describe("ha-panel-lovelace config updates", () => {
     notifyUpdated();
     expect(fetchConfig).toHaveBeenCalledTimes(1);
 
-    document.body.append(panel);
+    host.append(panel);
     await flush();
     expect(fetchConfig).toHaveBeenCalledTimes(2);
 
     // Coming back again without a change uses the cached config.
     panel.remove();
-    document.body.append(panel);
+    host.append(panel);
     await flush();
     expect(fetchConfig).toHaveBeenCalledTimes(2);
   });

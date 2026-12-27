@@ -1,8 +1,12 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import { ContextProvider } from "@lit/context";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computeEntityNameDisplayWithoutContext } from "../../../src/common/entity/compute_entity_name_display";
 import "../../../src/components/map/ha-map";
 import type { HaMap } from "../../../src/components/map/ha-map";
+import { entityStatesHubContext } from "../../../src/data/context";
+import { EntityStatesHub } from "../../../src/state/entity-states-hub";
+import { createMockEntityStatesStore } from "../../state/mock-entity-states-store";
 
 type ROCallback = (
   entries: ResizeObserverEntry[],
@@ -48,16 +52,18 @@ const STATES = {
     last_changed: "2026-01-01T00:00:00Z",
     last_updated: "2026-01-01T00:00:00Z",
   },
-} as unknown as HassEntities;
+} as unknown as HassEntityStates;
 
 // jsdom has no WebGL2, so ha-map runs its Leaflet fallback engine here; the
 // Leaflet map underneath is what the fit assertions read.
 const leafletMap = (el: HaMap) => (el as any)._engine?.leafletMap;
 
+let store: ReturnType<typeof createMockEntityStatesStore>;
+
 const createMap = async (
   options: {
     clusterMarkers?: boolean;
-    states?: HassEntities;
+    states?: HassEntityStates;
     entities?: string[];
   } = {}
 ): Promise<HaMap> => {
@@ -67,14 +73,20 @@ const createMap = async (
     "device_tracker.anne_therese",
   ];
   el.clusterMarkers = options.clusterMarkers ?? false;
-  (el as any)._states = options.states ?? STATES;
+  const host = document.createElement("div");
+  store = createMockEntityStatesStore(options.states ?? STATES);
+  new ContextProvider(host, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(store),
+  });
   (el as any)._formatters = {
     formatEntityName: computeEntityNameDisplayWithoutContext,
   };
   (el as any)._config = {
     config: { latitude: 52.3731339, longitude: 4.8903147 },
   };
-  document.body.appendChild(el);
+  host.appendChild(el);
+  document.body.appendChild(host);
   await vi.waitUntil(() => leafletMap(el) !== undefined && (el as any)._loaded);
   await el.updateComplete;
   return el;
@@ -100,11 +112,18 @@ describe("ha-map", () => {
   beforeEach(() => {
     resizeCallbacks.length = 0;
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
+    // jsdom has no Web Animations API, which markercluster animates with.
+    // getAnimations is left out, like on Chrome 67-83: the Leaflet engine adds
+    // its own fallback.
+    Element.prototype.animate = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "getAnimations");
+    Reflect.deleteProperty(Element.prototype, "animate");
   });
 
   it("fits the map to its entities once the container is laid out", async () => {
@@ -141,7 +160,7 @@ describe("ha-map", () => {
           last_changed: "2026-01-01T00:00:00Z",
           last_updated: "2026-01-01T00:00:00Z",
         },
-      } as unknown as HassEntities,
+      } as unknown as HassEntityStates,
       entities: ["zone.work"],
     });
     setMapSize(el, 800, 500);
@@ -184,6 +203,47 @@ describe("ha-map", () => {
     }
   });
 
+  it("redraws only for its entities and the zones they are in", async () => {
+    const zone = (entityId: string, latitude: number) => ({
+      entity_id: entityId,
+      state: "0",
+      attributes: { latitude, longitude: 4.8, radius: 100 },
+    });
+    const person = {
+      entity_id: "person.anne",
+      state: "Work",
+      attributes: { in_zones: ["zone.work"] },
+    };
+    const el = await createMap({
+      states: {
+        "person.anne": person,
+        "zone.work": zone("zone.work", 52.3),
+        "zone.gym": zone("zone.gym", 52.4),
+        "light.kitchen": { entity_id: "light.kitchen", attributes: {} },
+      } as unknown as HassEntityStates,
+      entities: ["person.anne"],
+    });
+    const draw = vi.spyOn(el as any, "_drawEntities");
+    const change = async (stateObj: object) => {
+      store.set(stateObj as any);
+      await el.updateComplete;
+      return draw.mock.calls.length;
+    };
+
+    expect(await change({ entity_id: "light.kitchen", attributes: {} })).toBe(
+      0
+    );
+    expect(await change(zone("zone.gym", 52.5))).toBe(0);
+    expect(await change(zone("zone.work", 52.31))).toBe(1);
+
+    // Moving to another zone tracks that zone instead
+    expect(
+      await change({ ...person, attributes: { in_zones: ["zone.gym"] } })
+    ).toBe(2);
+    expect(await change(zone("zone.work", 52.32))).toBe(2);
+    expect(await change(zone("zone.gym", 52.6))).toBe(3);
+  });
+
   describe("marker reuse", () => {
     // Two trackers close enough to share one cluster bubble
     const NEARBY = {
@@ -196,7 +256,7 @@ describe("ha-map", () => {
           longitude: 4.8902,
         },
       },
-    } as unknown as HassEntities;
+    } as unknown as HassEntityStates;
 
     const withSize = async (create: () => Promise<HaMap>) => {
       const originalWidth = Object.getOwnPropertyDescriptor(
@@ -256,7 +316,7 @@ describe("ha-map", () => {
         "marker: marker-device_tracker-paulus"
       );
 
-      (el as any)._states = {
+      store.sync({
         ...STATES,
         "device_tracker.paulus": {
           ...STATES["device_tracker.paulus"],
@@ -266,7 +326,7 @@ describe("ha-map", () => {
             latitude: 52.4,
           },
         },
-      };
+      } as unknown as HassEntityStates);
       await el.updateComplete;
 
       const after = marker(el, "device_tracker.paulus")!;
@@ -381,6 +441,10 @@ describe("ha-map", () => {
       map.setZoom(12, { animate: false });
       const shownAgain = await settledBubble(el, zoomedIn);
       expect(shownAgain.querySelectorAll("ha-entity-marker")).toHaveLength(2);
+
+      // Without a native getAnimations, clusters must not start animations
+      // that a later zoom couldn't cancel
+      expect(Element.prototype.animate).not.toHaveBeenCalled();
     });
   });
 });

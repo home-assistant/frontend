@@ -1,8 +1,10 @@
-import type { CSSResultGroup } from "lit";
+import type { HassConfig } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { addDistanceToCoord } from "../../../common/location/add_distance_to_coord";
 import "../../../components/ha-dialog-footer";
@@ -14,20 +16,28 @@ import type { Zone, ZoneMutableParams } from "../../../data/zone";
 import { getZoneEditorInitData } from "../../../data/zone";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import type { ZoneDetailDialogParams } from "./show-dialog-zone-detail";
 import {
   nextZoneColor,
   zoneColor,
 } from "../../../common/map/entity-map-colors";
-import { fullEntitiesContext } from "../../../data/context";
+import { configContext, fullEntitiesContext } from "../../../data/context";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 
 @customElement("dialog-zone-detail")
 class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config ?? undefined,
+  })
+  private _hassConfig?: HassConfig;
 
   // Registry creation order decides the zone color
   @state()
@@ -47,6 +57,15 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
   public showDialog(params: ZoneDetailDialogParams): void {
     this._params = params;
     this._error = undefined;
+    this._data = undefined;
+    this._open = true;
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (!this._params || this._data || !this._hassConfig) {
+      return;
+    }
     if (this._params.entry) {
       this._data = this._params.entry;
     } else {
@@ -57,7 +76,7 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
           ? [initConfig.latitude, initConfig.longitude]
           : (this._params.location ??
             addDistanceToCoord(
-              [this.hass.config.latitude, this.hass.config.longitude],
+              [this._hassConfig.latitude, this._hassConfig.longitude],
               Math.random() * 500 * (Math.random() < 0.5 ? -1 : 1),
               Math.random() * 500 * (Math.random() < 0.5 ? -1 : 1)
             ));
@@ -71,7 +90,6 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
       };
     }
     this._initDirtyTracking({ type: "deep" }, this._data);
-    this._open = true;
   }
 
   public closeDialog(): void {
@@ -124,17 +142,16 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
         .open=${this._open}
         header-title=${
           this._params.entry
-            ? this.hass!.localize("ui.common.edit_item", {
+            ? this._localize("ui.common.edit_item", {
                 name: this._params.entry.name,
               })
-            : this.hass!.localize("ui.panel.config.zone.detail.new_zone")
+            : this._localize("ui.panel.config.zone.detail.new_zone")
         }
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
         <ha-form
           autofocus
-          .hass=${this.hass}
           .schema=${this._schema(this._data.icon, color, this._data.name)}
           .data=${this._formData(this._data)}
           .error=${this._error}
@@ -153,7 +170,7 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
                     @click=${this._deleteEntry}
                     .disabled=${this._submitting}
                   >
-                    ${this.hass!.localize("ui.panel.config.zone.detail.delete")}
+                    ${this._localize("ui.panel.config.zone.detail.delete")}
                   </ha-button>
                 `
               : html`
@@ -162,7 +179,7 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
                     appearance="plain"
                     @click=${this.closeDialog}
                   >
-                    ${this.hass!.localize("ui.common.cancel")}
+                    ${this._localize("ui.common.cancel")}
                   </ha-button>
                 `
           }
@@ -173,8 +190,8 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
           >
             ${
               this._params.entry
-                ? this.hass!.localize("ui.common.save")
-                : this.hass!.localize("ui.panel.config.zone.detail.create")
+                ? this._localize("ui.common.save")
+                : this._localize("ui.panel.config.zone.detail.create")
             }
           </ha-button>
         </ha-dialog-footer>
@@ -244,7 +261,7 @@ class DialogZoneDetail extends DirtyStateProviderMixin<ZoneMutableParams>()(
 
   private _computeLabel = (
     entry: SchemaUnion<ReturnType<typeof this._schema>>
-  ): string => this.hass.localize(`ui.panel.config.zone.detail.${entry.name}`);
+  ): string => this._localize(`ui.panel.config.zone.detail.${entry.name}`);
 
   private async _updateEntry() {
     this._submitting = true;

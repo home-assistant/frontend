@@ -1,18 +1,27 @@
-import type { Connection } from "home-assistant-js-websocket";
+import type { EntityRegistryDisplayEntry as EntityRegistryDisplayEntryContract } from "@home-assistant/frontend-sdk";
+import type { Connection, HassEntityStates } from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
 import memoizeOne from "memoize-one";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import { debounce } from "../../common/util/debounce";
-import type { HomeAssistant, HomeAssistantApi } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+} from "../../types";
 import type { LightColor } from "../light";
 import type { NextNamePart, RegistryEntry } from "../registry";
 import type { Segment } from "../vacuum";
 
 export type EntityCategory = "config" | "diagnostic";
 
-export interface EntityRegistryDisplayEntry {
+/**
+ * Custom elements read these entries through `@home-assistant/frontend-sdk`,
+ * so this must stay compatible with the SDK's type.
+ */
+export interface EntityRegistryDisplayEntry extends EntityRegistryDisplayEntryContract {
   entity_id: string;
   name?: string;
   icon?: string;
@@ -255,30 +264,31 @@ export const findBatteryChargingEntity = <T extends { entity_id: string }>(
   });
 
 export const computeEntityRegistryName = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
   entry: EntityRegistryEntry
 ): string | null => {
-  const state = hass.states[entry.entity_id];
+  const state = states[entry.entity_id];
   if (state) {
-    return hass.formatEntityName(state);
+    return formatEntityName(state);
   }
   return entry.name || entry.original_name || entry.entity_id;
 };
 
 export const getExtendedEntityRegistryEntry = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ): Promise<ExtEntityRegistryEntry> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/get",
     entity_id: entityId,
   });
 
 export const getExtendedEntityRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityIds: string[]
 ): Promise<Record<string, ExtEntityRegistryEntry | null>> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/get_entries",
     entity_ids: entityIds,
   });
@@ -295,10 +305,10 @@ export const updateEntityRegistryEntry = (
   });
 
 export const removeEntityRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/remove",
     entity_id: entityId,
   });

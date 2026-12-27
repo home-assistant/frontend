@@ -16,6 +16,7 @@ export interface HttpConfig {
   server_port?: number;
   ssl_certificate?: string;
   ssl_peer_certificate?: string;
+  ssl_peer_certificate_remote?: boolean;
   ssl_key?: string;
   cors_allowed_origins?: string[];
   use_x_forwarded_for?: boolean;
@@ -56,6 +57,7 @@ export const HTTP_CONFIG_FIELDS: (keyof HttpConfig)[] = [
   "ssl_certificate",
   "ssl_key",
   "ssl_peer_certificate",
+  "ssl_peer_certificate_remote",
   "ssl_profile",
   "cors_allowed_origins",
   "use_x_forwarded_for",
@@ -82,17 +84,17 @@ export const stripHttpConfigMeta = (config: HttpConfig): HttpConfig => {
   return stripped as HttpConfig;
 };
 
-export const fetchHttpConfig = (hass: HomeAssistant) =>
-  hass.callWS<HttpConfigState>({ type: "http/config" });
+export const fetchHttpConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<HttpConfigState>({ type: "http/config" });
 
 export const saveHttpConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   config: HttpConfig | null
 ) =>
-  hass.callWS<SaveHttpConfigResult>({
+  callWS<SaveHttpConfigResult>({
     type: "http/config/configure",
     config: config ? stripHttpConfigMeta(config) : null,
   });
 
-export const promoteHttpConfig = (hass: HomeAssistant) =>
-  hass.callWS<undefined>({ type: "http/config/promote" });
+export const promoteHttpConfig = (callWS: HomeAssistant["callWS"]) =>
+  callWS<undefined>({ type: "http/config/promote" });

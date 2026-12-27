@@ -1,13 +1,12 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import type { ContextType } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -49,6 +48,10 @@ export abstract class HaDeviceAutomationPicker<
 
   @property({ type: Object }) public value?: T;
 
+  @property({ type: Boolean }) public invalid = false;
+
+  @property({ attribute: "error-message" }) public errorMessage?: string;
+
   @state() private _automations?: T[];
 
   // Trigger an empty render so we start with a clean DOM.
@@ -64,14 +67,12 @@ export abstract class HaDeviceAutomationPicker<
   protected _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntities, HassEntities>({
-    transformer: function (
-      this: HaDeviceAutomationPicker<DeviceAutomation>,
-      states
-    ) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaDeviceAutomationPicker<T>, states) {
       const registryById = entityRegistryById(this._entityReg ?? []);
-      const picked: HassEntities = {};
+      const picked: HassEntityStates = {};
       [...(this._automations ?? []), this.value].forEach((automation) => {
         const id = automation?.entity_id;
         const entityId = id?.includes(".")
@@ -85,15 +86,13 @@ export abstract class HaDeviceAutomationPicker<
     },
     watch: ["_automations", "value", "_entityReg"],
   })
-  private _states: HassEntities = {};
+  private _states: HassEntityStates = {};
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -106,9 +105,16 @@ export abstract class HaDeviceAutomationPicker<
     );
   }
 
+  /** Error shown when the picked device has nothing to choose from. */
+  protected get NOT_SUPPORTED_TEXT() {
+    return this._i18n.localize(
+      "ui.panel.config.devices.automation.actions.not_supported"
+    );
+  }
+
   private _localizeDeviceAutomation: (
     localize: LocalizeFunc,
-    states: HassEntities,
+    states: HassEntityStates,
     formatEntityName: HomeAssistantFormatters["formatEntityName"],
     entityRegistry: EntityRegistryEntry[],
     automation: T
@@ -163,6 +169,12 @@ export abstract class HaDeviceAutomationPicker<
       .value=${value}
       .disabled=${this._automations?.length === 0}
       .loading=${this._automations === undefined}
+      .invalid=${this.invalid}
+      .errorMessage=${
+        this._automations?.length === 0
+          ? this.NOT_SUPPORTED_TEXT
+          : this.errorMessage
+      }
       .getItems=${this._getItems(
         value,
         this._automations,
@@ -197,7 +209,7 @@ export abstract class HaDeviceAutomationPicker<
       automations: T[] | undefined,
       localize: LocalizeFunc,
       language: string,
-      states: HassEntities,
+      states: HassEntityStates,
       formatEntityName: HomeAssistantFormatters["formatEntityName"],
       entityReg: EntityRegistryEntry[]
     ) => {

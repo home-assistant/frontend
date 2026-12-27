@@ -249,8 +249,8 @@ export const coordinatesMinimalResponseCompressedState = (
   const mappedHistory: [number, number][] = [];
   const unknownAfter: boolean[] = [];
   for (const item of history) {
-    const value = Number(item.s);
-    if (Number.isNaN(value)) {
+    const value = item.s?.trim() ? Number(item.s) : Number.NaN;
+    if (!Number.isFinite(value)) {
       if (unknownAfter.length) {
         unknownAfter[unknownAfter.length - 1] = true;
       }

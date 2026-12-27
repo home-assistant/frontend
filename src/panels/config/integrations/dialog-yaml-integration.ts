@@ -1,8 +1,12 @@
 import { mdiOpenInNew } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
-import type { HomeAssistant } from "../../../types";
+import type { LocalizeFunc } from "../../../common/translations/localize";
+import { configContext } from "../../../data/context";
 import { documentationUrl } from "../../../util/documentation-url";
 import type { YamlIntegrationDialogParams } from "./show-add-integration-dialog";
 import "../../../components/ha-button";
@@ -12,7 +16,11 @@ import "../../../components/ha-dialog";
 
 @customElement("dialog-yaml-integration")
 export class DialogYamlIntegration extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
 
   @state() private _params?: YamlIntegrationDialogParams;
 
@@ -38,18 +46,18 @@ export class DialogYamlIntegration extends LitElement {
     }
     const manifest = this._params.manifest;
     const docLink = manifest.is_built_in
-      ? documentationUrl(this.hass, `/integrations/${manifest.domain}`)
+      ? documentationUrl(this._hassConfig, `/integrations/${manifest.domain}`)
       : manifest.documentation;
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.integrations.config_flow.yaml_only_title"
         )}
         @closed=${this._dialogClosed}
       >
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.integrations.config_flow.yaml_only"
           )}
         </p>
@@ -59,7 +67,7 @@ export class DialogYamlIntegration extends LitElement {
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           ${
             docLink
@@ -73,7 +81,7 @@ export class DialogYamlIntegration extends LitElement {
                   autofocus
                 >
                   <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.integrations.config_flow.open_documentation"
                   )}
                 </ha-button>`
@@ -82,7 +90,7 @@ export class DialogYamlIntegration extends LitElement {
                   @click=${this.closeDialog}
                   autofocus
                 >
-                  ${this.hass.localize("ui.common.ok")}
+                  ${this._localize("ui.common.ok")}
                 </ha-button>`
           }
         </ha-dialog-footer>

@@ -5,6 +5,9 @@ import {
   hasAssignedElements,
 } from "../../utils/element/slot";
 
+/** Tag name of the element. */
+export const TAG_NAME = "hac-card";
+
 /**
  * @element hac-card
  *
@@ -21,13 +24,13 @@ import {
  * @csspart footer - Wrapper of the footer slot.
  *
  * @cssprop --hac-card-background - Background of the card.
- * @cssprop --hac-card-color - Text color of the card.
- * @cssprop --hac-card-border-color - Border color of the card and the footer divider.
- * @cssprop --hac-card-border-width - Border width of the card.
- * @cssprop --hac-card-border-radius - Border radius of the card.
+ * @cssprop {<color>} --hac-card-color - Text color of the card.
+ * @cssprop {<color>} --hac-card-border-color - Border color of the card and the footer divider.
+ * @cssprop {<length>} [--hac-card-border-width=1px] - Border width of the card.
+ * @cssprop {<length>} [--hac-card-border-radius=12px] - Border radius of the card.
  * @cssprop --hac-card-box-shadow - Box shadow of the card.
- * @cssprop --hac-card-content-padding - Padding of the content.
- * @cssprop --hac-card-footer-padding - Padding of the footer.
+ * @cssprop [--hac-card-content-padding=16px] - Padding of the content.
+ * @cssprop [--hac-card-footer-padding=8px] - Padding of the footer.
  */
 export class HacCard extends LitElement {
   /**

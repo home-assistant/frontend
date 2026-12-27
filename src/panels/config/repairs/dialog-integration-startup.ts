@@ -1,15 +1,16 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dialog";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import "./integrations-startup-time";
 
 @customElement("dialog-integration-startup")
 class DialogIntegrationStartup extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _open = false;
 
@@ -34,15 +35,12 @@ class DialogIntegrationStartup extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.repairs.integration_startup_time"
         )}
         @closed=${this._dialogClosed}
       >
-        <integrations-startup-time
-          .hass=${this.hass}
-          narrow
-        ></integrations-startup-time>
+        <integrations-startup-time narrow></integrations-startup-time>
       </ha-dialog>
     `;
   }

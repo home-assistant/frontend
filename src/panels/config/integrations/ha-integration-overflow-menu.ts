@@ -1,28 +1,27 @@
 import { mdiDotsVertical } from "@mdi/js";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
-import type { HomeAssistant } from "../../../types";
 
 @customElement("ha-integration-overflow-menu")
 export class HaIntegrationOverflowMenu extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   protected render() {
     return html`
       <ha-dropdown>
         <ha-icon-button
           slot="trigger"
-          .label=${this.hass.localize("ui.common.menu")}
+          .label=${this._localize("ui.common.menu")}
           .path=${mdiDotsVertical}
         ></ha-icon-button>
         <a href="/config/application_credentials">
           <ha-dropdown-item>
-            ${this.hass.localize(
-              "ui.panel.config.application_credentials.caption"
-            )}
+            ${this._localize("ui.panel.config.application_credentials.caption")}
           </ha-dropdown-item>
         </a>
       </ha-dropdown>

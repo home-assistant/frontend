@@ -22,6 +22,9 @@ import {
 } from "../../../dialogs/generic/show-dialog-box";
 import { showCategoryRegistryDetailDialog } from "./show-dialog-category-registry-detail";
 
+/**
+ * @slot - More `ha-dropdown-item`s for the menu, which the page handles.
+ */
 @customElement("ha-category-group-actions")
 export class HaCategoryGroupActions extends LitElement {
   @property({ attribute: false }) public category?: CategoryRegistryEntry;
@@ -55,6 +58,7 @@ export class HaCategoryGroupActions extends LitElement {
         <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
         ${this._localize("ui.panel.config.category.editor.edit")}
       </ha-dropdown-item>
+      <slot></slot>
       <ha-dropdown-item value="delete" variant="danger">
         <ha-svg-icon slot="icon" .path=${mdiDelete}></ha-svg-icon>
         ${this._localize("ui.panel.config.category.editor.delete")}
@@ -62,9 +66,12 @@ export class HaCategoryGroupActions extends LitElement {
     </ha-dropdown>`;
   }
 
-  private _handleAction(ev: HaDropdownSelectEvent<"edit" | "delete">) {
+  private _handleAction(ev: HaDropdownSelectEvent) {
     if (ev.detail.item.value === "delete") {
       this._deleteCategory();
+      return;
+    }
+    if (ev.detail.item.value !== "edit") {
       return;
     }
     const category = this.category!;

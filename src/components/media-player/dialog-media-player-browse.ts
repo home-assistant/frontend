@@ -48,6 +48,8 @@ class DialogMediaPlayerBrowse extends LitElement {
 
   @state() private _open = false;
 
+  @state() private _shown = false;
+
   @query("ha-media-player-browse") private _browser!: HaMediaPlayerBrowse;
 
   public showDialog(params: MediaPlayerBrowseDialogParams): void {
@@ -59,10 +61,12 @@ class DialogMediaPlayerBrowse extends LitElement {
       },
     ];
     this._open = true;
+    this._shown = false;
   }
 
   public closeDialog() {
     this._open = false;
+    this._shown = false;
     this._params = undefined;
     this._navigateIds = undefined;
     this._currentItem = undefined;
@@ -76,13 +80,19 @@ class DialogMediaPlayerBrowse extends LitElement {
       return nothing;
     }
 
+    const title = !this._currentItem
+      ? this._localize("ui.components.media-browser.media-player-browser")
+      : this._currentItem.title;
+
     return html`
       <ha-dialog
         .open=${this._open}
+        .accessibleLabel=${title}
         width="large"
         flexcontent
         @closed=${this.closeDialog}
         @opened=${this._dialogOpened}
+        @after-show=${this._dialogAfterShow}
       >
         <ha-dialog-header show-border slot="header">
           ${
@@ -95,15 +105,7 @@ class DialogMediaPlayerBrowse extends LitElement {
                 `
               : nothing
           }
-          <span slot="title">
-            ${
-              !this._currentItem
-                ? this._localize(
-                    "ui.components.media-browser.media-player-browser"
-                  )
-                : this._currentItem.title
-            }
-          </span>
+          <span slot="title">${title}</span>
           <ha-media-manage-button
             slot="actionItems"
             .currentItem=${this._currentItem}
@@ -159,6 +161,7 @@ class DialogMediaPlayerBrowse extends LitElement {
         </ha-dialog-header>
         <ha-media-player-browse
           dialog
+          .shown=${this._shown}
           .entityId=${this._params.entityId}
           .navigateIds=${this._navigateIds}
           .action=${this._action}
@@ -178,6 +181,10 @@ class DialogMediaPlayerBrowse extends LitElement {
 
   private _dialogOpened() {
     this.classList.add("opened");
+  }
+
+  private _dialogAfterShow() {
+    this._shown = true;
   }
 
   private async _handleMenuAction(ev: HaDropdownSelectEvent) {

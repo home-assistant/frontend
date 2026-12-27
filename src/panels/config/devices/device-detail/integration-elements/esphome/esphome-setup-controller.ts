@@ -1,10 +1,24 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type {
+  Connection,
+  HassConfig,
+  HassEntityStates,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { html, nothing } from "lit";
 import { isComponentLoaded } from "../../../../../../common/config/is_component_loaded";
 import { ContextSubscriptionController } from "../../../../../../common/decorators/consume";
 import { computeDeviceNameDisplay } from "../../../../../../common/entity/compute_device_name";
-import { configEntriesContext } from "../../../../../../data/context";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
+import {
+  apiContext,
+  configContext,
+  configEntriesContext,
+  connectionContext,
+  devicesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../../../../data/context";
 import {
   fetchESPHomeDeviceCapabilities,
   fetchESPHomeDeviceWizard,
@@ -34,14 +48,13 @@ import {
 import { listSerialPortsWithUsage } from "../../../../../../data/usb";
 import { showESPHomeDeviceSetupDialog } from "../../../../../../dialogs/esphome-device-setup/show-dialog-esphome-device-setup";
 import { showAlertDialog } from "../../../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../../../../types";
 import { getWsErrorMessage } from "../../../../../../util/ws-error";
 import "../../../../../../components/ha-alert";
 import "../../ha-esphome-setup-banner";
 import "../../ha-esphome-setup-reminder";
 
-type ESPHomeSetupHost = ReactiveControllerHost &
-  HTMLElement & { hass: HomeAssistant };
+type ESPHomeSetupHost = ReactiveControllerHost & HTMLElement;
 
 /**
  * ESPHome setup state for the device page, loaded only for ESPHome devices.
@@ -74,11 +87,58 @@ export class ESPHomeSetupController implements ReactiveController {
 
   private _musicAssistantConfigured = false;
 
+  private _api!: HomeAssistantApi;
+
+  private _connection!: Connection;
+
+  private _localize!: LocalizeFunc;
+
+  private _hassConfig?: HassConfig;
+
+  private _devices?: HomeAssistant["devices"];
+
+  private _states?: HassEntityStates;
+
   constructor(
     private readonly _host: ESPHomeSetupHost,
     private readonly _getEntities: () => ESPHomeDeviceEntityRef[]
   ) {
     this._host.addController(this);
+    new ContextSubscriptionController(this._host, apiContext, (api) => {
+      this._api = api;
+    });
+    new ContextSubscriptionController(
+      this._host,
+      connectionContext,
+      (value) => {
+        this._connection = value.connection;
+      }
+    );
+    new ContextSubscriptionController(
+      this._host,
+      internationalizationContext,
+      (i18n) => {
+        this._localize = i18n.localize;
+      }
+    );
+    new ContextSubscriptionController(this._host, configContext, (value) => {
+      this._hassConfig = value?.config ?? undefined;
+    });
+    new ContextSubscriptionController(this._host, devicesContext, (devices) => {
+      this._devices = devices ?? undefined;
+    });
+    new ContextSubscriptionController(this._host, statesContext, (states) => {
+      const previous = this._states;
+      this._states = states ?? undefined;
+      const switches = getESPHomeWizardSwitches(this._wizard);
+      if (
+        [switches.bluetooth, switches.sendspin].some(
+          (entityId) => entityId && previous?.[entityId] !== states?.[entityId]
+        )
+      ) {
+        this._host.requestUpdate();
+      }
+    });
     new ContextSubscriptionController(
       this._host,
       configEntriesContext,
@@ -120,11 +180,11 @@ export class ESPHomeSetupController implements ReactiveController {
     const stillCurrent = () =>
       request === this._capabilitiesRequest && this._deviceId === deviceId;
     this._subscribeUserData();
-    const hass = this._host.hass;
+    const api = this._api;
     try {
       const [capabilities, wizard] = await Promise.all([
-        fetchESPHomeDeviceCapabilities(hass, deviceId),
-        fetchESPHomeDeviceWizard(hass, deviceId),
+        fetchESPHomeDeviceCapabilities(api, deviceId),
+        fetchESPHomeDeviceWizard(api, deviceId),
       ]);
       if (!stillCurrent()) {
         return;
@@ -133,10 +193,11 @@ export class ESPHomeSetupController implements ReactiveController {
       let serialError: string | undefined;
       if (
         capabilities.serial_proxies.length > 0 &&
-        isComponentLoaded(hass.config, "usb")
+        this._hassConfig &&
+        isComponentLoaded(this._hassConfig, "usb")
       ) {
         try {
-          const ports = await listSerialPortsWithUsage(hass);
+          const ports = await listSerialPortsWithUsage(api);
           if (!stillCurrent()) {
             return;
           }
@@ -150,7 +211,7 @@ export class ESPHomeSetupController implements ReactiveController {
           }
           serialError =
             getWsErrorMessage(err) ??
-            hass.localize("ui.panel.config.serial.loading_error");
+            this._localize("ui.panel.config.serial.loading_error");
         }
       } else {
         serialConfigured = false;
@@ -208,12 +269,11 @@ export class ESPHomeSetupController implements ReactiveController {
     if (!deviceId || !this._capabilities || !this._userDataReady) {
       return undefined;
     }
-    const hass = this._host.hass;
     const switches = getESPHomeWizardSwitches(this._wizard);
     const audio = getESPHomeAudioControls(
       deviceId,
       this._getEntities(),
-      hass.states,
+      this._states,
       switches.sendspin
     );
     if (
@@ -228,7 +288,7 @@ export class ESPHomeSetupController implements ReactiveController {
       return undefined;
     }
     let status = deriveESPHomeSetupStatus(this._capabilities, {
-      bluetoothEnabled: getESPHomeSwitch(switches.bluetooth, hass.states)?.on,
+      bluetoothEnabled: getESPHomeSwitch(switches.bluetooth, this._states)?.on,
       mediaPlayerSupported: audio.supported,
       sendspinSupported: Boolean(audio.sendspinEntityId),
       sendspinEnabled: audio.sendspinOn,
@@ -274,7 +334,7 @@ export class ESPHomeSetupController implements ReactiveController {
     const generation = this._userDataSubGeneration;
     try {
       const unsub = await subscribeFrontendUserData(
-        this._host.hass.connection,
+        this._connection,
         "esphome",
         ({ value }) => {
           if (generation !== this._userDataSubGeneration) {
@@ -306,19 +366,18 @@ export class ESPHomeSetupController implements ReactiveController {
     if (!deviceId) {
       return;
     }
-    const hass = this._host.hass;
-    const device = hass.devices[deviceId];
+    const device = this._devices?.[deviceId];
     showESPHomeDeviceSetupDialog(this._host, {
       deviceId,
       deviceName: device
-        ? computeDeviceNameDisplay(device, hass.localize)
+        ? computeDeviceNameDisplay(device, this._localize)
         : undefined,
       capabilities: this._capabilities,
       wizard: this._wizard,
       mediaPlayerSupported: getESPHomeAudioControls(
         deviceId,
         this._getEntities(),
-        hass.states,
+        this._states,
         getESPHomeWizardSwitches(this._wizard).sendspin
       ).supported,
       dialogClosedCallback: () => {
@@ -339,11 +398,7 @@ export class ESPHomeSetupController implements ReactiveController {
     this._userData = deferred;
     this._host.requestUpdate();
     try {
-      await saveFrontendUserData(
-        this._host.hass.connection,
-        "esphome",
-        deferred
-      );
+      await saveFrontendUserData(this._connection, "esphome", deferred);
     } catch (err: unknown) {
       if (this._userData === deferred) {
         this._userData = previous;
@@ -352,9 +407,7 @@ export class ESPHomeSetupController implements ReactiveController {
       await showAlertDialog(this._host, {
         text:
           getWsErrorMessage(err) ??
-          this._host.hass.localize(
-            "ui.panel.config.devices.esphome.setup_error_defer"
-          ),
+          this._localize("ui.panel.config.devices.esphome.setup_error_defer"),
       });
     }
   };

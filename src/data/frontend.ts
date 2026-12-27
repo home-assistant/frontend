@@ -18,8 +18,31 @@ export interface SidebarFrontendUserData {
   hiddenPanels?: string[];
 }
 
+// Sidebar settings from before they moved to user data. Other code can write
+// these keys too, so a value that is not a JSON array is read as empty
+// instead of throwing and leaving the sidebar on a spinner.
+export const getLegacySidebarSetting = (
+  key: "sidebarPanelOrder" | "sidebarHiddenPanels"
+): string[] | undefined => {
+  const stored = localStorage.getItem(key);
+  if (!stored) {
+    return undefined;
+  }
+  try {
+    const value = JSON.parse(stored);
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+};
+
 export interface ESPHomeFrontendUserData {
   setupDeferred?: string[];
+}
+
+export interface EnergyFrontendUserData {
+  // Statistic ids the user doesn't want suggested for the energy dashboard.
+  dismissed_suggestions?: string[];
 }
 
 export interface CoreFrontendSystemData {
@@ -49,11 +72,23 @@ export interface SecurityAlertEntityConfig {
 export interface SecurityFrontendSystemData {
   alert_entities?: SecurityAlertEntityConfig[];
   favorite_entities?: string[];
+  hidden?: string[];
 }
 
 export interface MaintenanceFrontendSystemData {
-  hidden_entities?: string[];
+  hidden?: string[];
 }
+
+export interface ClimateFrontendSystemData {
+  hidden?: string[];
+}
+
+export interface LightFrontendSystemData {
+  hidden?: string[];
+}
+
+export type HomeSummaryPanelSystemDataKey =
+  "security" | "maintenance" | "climate" | "light";
 
 export interface EnergyFrontendSystemData {
   // Stable "<view>.<card-type>" keys of energy dashboard cards the user has
@@ -67,6 +102,7 @@ declare global {
     core: CoreFrontendUserData;
     sidebar: SidebarFrontendUserData;
     esphome: ESPHomeFrontendUserData;
+    energy: EnergyFrontendUserData;
   }
   interface FrontendSystemData {
     core: CoreFrontendSystemData;
@@ -74,6 +110,8 @@ declare global {
     energy: EnergyFrontendSystemData;
     security: SecurityFrontendSystemData;
     maintenance: MaintenanceFrontendSystemData;
+    climate: ClimateFrontendSystemData;
+    light: LightFrontendSystemData;
   }
 }
 

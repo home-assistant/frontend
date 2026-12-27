@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { FrontendLocaleData } from "../../data/translation";
 import type { HomeAssistant, ValuePart } from "../../types";
 import {
@@ -9,30 +9,30 @@ import {
 import type { LocalizeFunc } from "./localize";
 
 export type FormatEntityStateFunc = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ) => string;
 export type FormatEntityStateToPartsFunc = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   state?: string
 ) => ValuePart[];
 export type FormatEntityAttributeValueFunc = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   attribute: string,
   value?: any
 ) => string;
 export type FormatEntityAttributeValueToPartsFunc = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   attribute: string,
   value?: any
 ) => ValuePart[];
 export type FormatEntityAttributeNameFunc = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   attribute: string
 ) => string;
 
 export type FormatEntityNameFunc = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   name?: string | EntityNameItem | EntityNameItem[],
   options?: EntityNameOptions
 ) => string;

@@ -2,6 +2,8 @@ import memoizeOne from "memoize-one";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import {
   fireEvent,
   type HASSDomEvent,
@@ -9,12 +11,12 @@ import {
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { SchemaUnion } from "../../../../components/ha-form/types";
+import { apiContext } from "../../../../data/context";
 import type {
   LovelaceDashboardBackgroundConfig,
   LovelaceViewBackgroundConfig,
 } from "../../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../../types";
-
+import type { HomeAssistantApi } from "../../../../types";
 import {
   isMediaSourceContentId,
   resolveMediaSourceWithCache,
@@ -26,17 +28,20 @@ export interface BackgroundConfigTarget {
 
 @customElement("hui-view-background-editor")
 export class HuiViewBackgroundEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public config?: BackgroundConfigTarget;
 
   @state({ attribute: false }) private _resolvedImage?: string;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
+
   private _localizeValueCallback = (key: string) =>
-    this.hass.localize(key as Parameters<LocalizeFunc>[0]);
+    this._localize(key as Parameters<LocalizeFunc>[0]);
 
   private _schema = memoizeOne(
-    (showSettings: boolean) =>
+    (localize: LocalizeFunc, showSettings: boolean) =>
       [
         {
           name: "image",
@@ -45,7 +50,7 @@ export class HuiViewBackgroundEditor extends LitElement {
               accept: ["image/*"] as string[],
               image_upload: true,
               hide_content_type: true,
-              content_id_helper: this.hass.localize(
+              content_id_helper: localize(
                 "ui.panel.lovelace.editor.card.picture.content_id_helper"
               ),
             },
@@ -129,12 +134,7 @@ export class HuiViewBackgroundEditor extends LitElement {
   );
 
   protected updated(changedProps: PropertyValues<this>) {
-    if (
-      this.config &&
-      this.hass &&
-      (changedProps.has("config") ||
-        (changedProps.has("hass") && !changedProps.get("hass")))
-    ) {
+    if (this.config && this._api && changedProps.has("config")) {
       const background = this._backgroundData(this.config);
       this.style.setProperty(
         "--picture-opacity",
@@ -144,7 +144,7 @@ export class HuiViewBackgroundEditor extends LitElement {
       const backgroundImage = this._currentBackgroundImage();
 
       if (backgroundImage && isMediaSourceContentId(backgroundImage)) {
-        resolveMediaSourceWithCache(this.hass, backgroundImage).then(
+        resolveMediaSourceWithCache(this._api.callWS, backgroundImage).then(
           (result) => {
             // Discard if the image changed while resolving
             if (this._currentBackgroundImage() === backgroundImage) {
@@ -171,10 +171,6 @@ export class HuiViewBackgroundEditor extends LitElement {
   }
 
   protected render() {
-    if (!this.hass) {
-      return nothing;
-    }
-
     const background = this._backgroundData(this.config);
 
     return html`
@@ -183,7 +179,7 @@ export class HuiViewBackgroundEditor extends LitElement {
           ? html`<div class="previewContainer">
               <img
                 src=${this._resolvedImage}
-                alt=${this.hass.localize(
+                alt=${this._localize(
                   "ui.components.picture-upload.current_image_alt"
                 )}
               />
@@ -191,9 +187,8 @@ export class HuiViewBackgroundEditor extends LitElement {
           : nothing
       }
       <ha-form
-        .hass=${this.hass}
         .data=${background}
-        .schema=${this._schema(true)}
+        .schema=${this._schema(this._localize, true)}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
         .localizeValue=${this._localizeValueCallback}
@@ -255,31 +250,31 @@ export class HuiViewBackgroundEditor extends LitElement {
   ) => {
     switch (schema.name) {
       case "image":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.edit_view.background.image"
         );
       case "opacity":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.edit_view.background.opacity"
         );
       case "alignment":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.edit_view.background.alignment.name"
         );
       case "size":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.edit_view.background.size.name"
         );
       case "repeat":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.edit_view.background.repeat.name"
         );
       case "attachment":
-        return this.hass.localize(
+        return this._localize(
           "ui.panel.lovelace.editor.edit_view.background.attachment.name"
         );
       default:
-        return this.hass.localize(
+        return this._localize(
           `ui.panel.lovelace.editor.edit_view.background.${schema.name}`
         );
     }

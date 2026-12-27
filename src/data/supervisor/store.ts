@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../../types";
+import type { CallWS } from "../../types";
 import type { AddonRole, AddonStage } from "../hassio/addon";
 import { supervisorApiCall } from "./common";
 import type { SupervisorArch } from "./supervisor";
@@ -56,26 +56,33 @@ export interface SupervisorStore {
 }
 
 export const fetchSupervisorStore = async (
-  hass: HomeAssistant
-): Promise<SupervisorStore> => supervisorApiCall(hass, "/store");
+  callWS: CallWS
+): Promise<SupervisorStore> =>
+  callWS<SupervisorStore>({
+    type: "supervisor/api",
+    endpoint: "/store",
+    method: "get",
+    timeout: null,
+  });
 
 export const fetchStoreRepositories = async (
-  hass: HomeAssistant
-): Promise<StoreRepository[]> => supervisorApiCall(hass, "/store/repositories");
+  callWS: CallWS
+): Promise<StoreRepository[]> =>
+  supervisorApiCall(callWS, "/store/repositories");
 
 export const addStoreRepository = async (
-  hass: HomeAssistant,
+  callWS: CallWS,
   repository: string
 ): Promise<void> =>
-  supervisorApiCall(hass, "/store/repositories", {
+  supervisorApiCall(callWS, "/store/repositories", {
     method: "post",
     data: { repository },
   });
 
 export const removeStoreRepository = async (
-  hass: HomeAssistant,
+  callWS: CallWS,
   repository: string
 ): Promise<void> =>
-  supervisorApiCall(hass, `/store/repositories/${repository}`, {
+  supervisorApiCall(callWS, `/store/repositories/${repository}`, {
     method: "delete",
   });

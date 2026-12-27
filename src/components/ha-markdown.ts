@@ -201,6 +201,21 @@ export class HaMarkdown extends LitElement {
       margin-inline: 0;
       padding-inline: 1em;
     }
+    section[data-footnotes] {
+      border-top: 1px solid var(--divider-color);
+      margin-top: var(--ha-space-4);
+      color: var(--secondary-text-color);
+      font-size: var(--ha-font-size-s);
+    }
+    /* Read out by screen readers but not shown, like on GitHub */
+    section[data-footnotes] > h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   ` as CSSResultGroup;
 }
 

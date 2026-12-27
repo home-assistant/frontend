@@ -22,7 +22,19 @@ export const lovelaceResourcesTabs = [
 
 @customElement("ha-config-lovelace")
 class HaConfigLovelace extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    if (this.lastChild) {
+      (this.lastChild as HTMLElement & { hass?: HomeAssistant }).hass = hass;
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -44,7 +56,7 @@ class HaConfigLovelace extends HassRouterPage {
   };
 
   protected updatePageEl(pageEl) {
-    pageEl.hass = this.hass;
+    pageEl.hass = this._hass;
     pageEl.narrow = this.narrow;
     pageEl.isWide = this.isWide;
     pageEl.route = this.routeTail;

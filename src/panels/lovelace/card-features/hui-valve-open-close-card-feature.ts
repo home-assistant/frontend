@@ -1,5 +1,5 @@
 import { mdiStop, mdiValveClosed, mdiValveOpen } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
@@ -34,7 +34,9 @@ import type {
   ValveOpenCloseCardFeatureConfig,
 } from "./types";
 
-const supportsValveOpenCloseCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsValveOpenCloseCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return (
     domain === "valve" &&
@@ -63,7 +65,7 @@ class HuiValveOpenCloseCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: ValveEntity;
+  private _stateObj?: ValveEntity | null;
 
   @state()
   @consumeLocalize()

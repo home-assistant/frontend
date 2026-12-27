@@ -1,11 +1,9 @@
 import { customElement, property } from "lit/decorators";
 import type { RouterOptions } from "../../../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../../../types";
 
 @customElement("lorawan-router")
 class LoRaWANRouter extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
   @property({ type: Boolean }) public narrow = false;
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -33,7 +31,6 @@ class LoRaWANRouter extends HassRouterPage {
   };
 
   protected updatePageEl(el): void {
-    el.hass = this.hass;
     el.narrow = this.narrow;
     el.isWide = this.isWide;
     el.route = this.routeTail;

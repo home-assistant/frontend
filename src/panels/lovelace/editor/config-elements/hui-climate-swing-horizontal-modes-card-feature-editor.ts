@@ -8,16 +8,9 @@ const DESCRIPTOR: EntityModesCardFeatureEditorDescriptor<ClimateSwingHorizontalM
     featureType: "climate-swing-horizontal-modes",
     i18nFeatureId: "climate-swing-horizontal-modes",
     modeField: "swing_horizontal_modes",
+    stateAttribute: "swing_horizontal_mode",
     defaultStyle: "dropdown",
     getAvailableModesOrdered: (s) => s?.attributes.swing_horizontal_modes ?? [],
-    getModeLabel: (hass, stateObj, mode) =>
-      stateObj
-        ? hass.formatEntityAttributeValue(
-            stateObj,
-            "swing_horizontal_mode",
-            mode
-          )
-        : mode,
   };
 
 @customElement("hui-climate-swing-horizontal-modes-card-feature-editor")

@@ -1,6 +1,6 @@
 import type {
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
   HassServices,
 } from "home-assistant-js-websocket";
 import { UNAVAILABLE } from "../../data/entity/entity";
@@ -9,9 +9,9 @@ import { canToggleState } from "./can_toggle_state";
 import { computeStateDomain } from "./compute_state_domain";
 
 export const stateCardType = (
-  states: HassEntities,
+  states: HassEntityStates,
   services: HassServices,
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ) => {
   if (stateObj.state === UNAVAILABLE) {
     return "display";

@@ -16,6 +16,7 @@ export interface AreaRegistryEntry extends RegistryEntry {
   icon: string | null;
   labels: string[];
   name: string;
+  occupancy_entity_id: string | null;
   picture: string | null;
   temperature_entity_id: string | null;
 }
@@ -34,6 +35,7 @@ export interface AreaRegistryEntryMutableParams {
   icon?: string | null;
   labels?: string[];
   name: string;
+  occupancy_entity_id?: string | null;
   picture?: string | null;
   temperature_entity_id?: string | null;
 }
@@ -58,17 +60,20 @@ export const updateAreaRegistryEntry = (
     ...updates,
   });
 
-export const deleteAreaRegistryEntry = (hass: HomeAssistant, areaId: string) =>
-  hass.callWS({
+export const deleteAreaRegistryEntry = (
+  callWS: HomeAssistant["callWS"],
+  areaId: string
+) =>
+  callWS({
     type: "config/area_registry/delete",
     area_id: areaId,
   });
 
 export const reorderAreaRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   areaIds: string[]
 ) =>
-  hass.callWS({
+  callWS({
     type: "config/area_registry/reorder",
     area_ids: areaIds,
   });

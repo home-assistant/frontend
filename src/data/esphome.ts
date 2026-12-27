@@ -33,6 +33,8 @@ export interface ESPHomeWizardEntity {
   /** Null when Home Assistant has no entity for it. */
   entity_id: string | null;
   description: string;
+  /** What the entity is for, such as "ble.enabled". Empty when unknown. */
+  role: string;
 }
 
 export interface ESPHomeWizardPage {
@@ -46,10 +48,10 @@ export interface ESPHomeDeviceWizard {
 }
 
 export const fetchESPHomeEncryptionKey = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entry_id: string
 ): Promise<ESPHomeEncryptionKey> =>
-  hass.callWS({
+  callWS({
     type: "esphome/get_encryption_key",
     entry_id,
   });

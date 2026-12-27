@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import type { HomeAssistant } from "../../types";
 import { MarketplaceDispatchEvent } from "./common";
@@ -62,8 +63,8 @@ export const marketplaceErrorMessage = (
   websocketErrorMessage(err, localize) ||
   localize("ui.panel.marketplace.common.unknown_error");
 
-export const fetchMarketplaceInfo = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<MarketplaceInfo>({ type: "marketplace/info" });
+export const fetchMarketplaceInfo = (callWS: HomeAssistant["callWS"]) =>
+  callWS<MarketplaceInfo>({ type: "marketplace/info" });
 
 export const acceptMarketplaceWarning = (hass: Pick<HomeAssistant, "callWS">) =>
   hass.callWS<null>({ type: "marketplace/warning/accept" });
@@ -74,11 +75,11 @@ export const connectMarketplaceGitHub = (hass: Pick<HomeAssistant, "callWS">) =>
 
 // The signals only say that something changed, the panel refetches
 export const subscribeMarketplaceChanges = (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: Connection,
   signal: MarketplaceDispatchEvent,
   callback: () => void
 ) =>
-  hass.connection.subscribeMessage(() => callback(), {
+  connection.subscribeMessage(() => callback(), {
     type: "marketplace/subscribe",
     signal,
   });

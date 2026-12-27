@@ -11,6 +11,13 @@ const INTL_POLYFILLS = [
 
 const loadedLocales = new Set<string>();
 
+// Bumped whenever locale data is added to a polyfilled Intl object. A
+// polyfilled formatter built before the data for its locale arrived uses a
+// fallback locale, so caches of formatters compare this to drop such ones.
+let localeDataVersion = 0;
+
+export const getLocaleDataVersion = () => localeDataVersion;
+
 const addData = async (
   obj: (typeof INTL_POLYFILLS)[number],
   language: string,
@@ -26,6 +33,7 @@ const addData = async (
     // 404 means polyfill data does not exist for the language; ignore silently.
     if (result.ok) {
       (Intl[obj] as any)[addFunc](await result.json());
+      localeDataVersion++;
     }
   } catch (err) {
     // Network/access-control failures should not block startup, but they

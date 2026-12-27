@@ -1,15 +1,15 @@
 import type { ContextType } from "@lit/context";
 import { mdiAlert } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { computeCssColor } from "../../common/color/compute-color";
 import { computeDomain } from "../../common/entity/compute_domain";
+import { computeEntityPicture } from "../../common/entity/compute_entity_picture";
 import { computeStateDomain } from "../../common/entity/compute_state_domain";
 import { stateActive } from "../../common/entity/state_active";
 import {
@@ -24,13 +24,12 @@ import {
   connectionContext,
   uiContext,
 } from "../../data/context";
-import type { HomeAssistantUI } from "../../types";
 import { darkBrandUrl, isBrandUrl } from "../../util/brands-url";
 import "../ha-state-icon";
 
 @customElement("state-badge")
 export class StateBadge extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @property({ attribute: false }) public overrideIcon?: string;
 
@@ -60,9 +59,10 @@ export class StateBadge extends LitElement {
   private _brandsAccessToken?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (ui) => ui?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -168,16 +168,10 @@ export class StateBadge extends LitElement {
       const domain = computeDomain(stateObj.entity_id);
       const color = this._color;
       if (this.overrideImage === undefined) {
+        const picture = computeEntityPicture(stateObj);
         // hide icon if we have entity picture
-        if (
-          (stateObj.attributes.entity_picture_local ||
-            stateObj.attributes.entity_picture) &&
-          !this.overrideIcon
-        ) {
-          let imageUrl = this._resolveImageUrl(
-            stateObj.attributes.entity_picture_local ||
-              stateObj.attributes.entity_picture
-          );
+        if (picture && !this.overrideIcon) {
+          let imageUrl = this._resolveImageUrl(picture);
           if (domain === "camera") {
             imageUrl = cameraUrlWithWidthHeight(imageUrl, 80, 80);
           }

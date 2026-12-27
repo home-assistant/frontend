@@ -2,7 +2,7 @@ import type {
   ReactiveController,
   ReactiveControllerHost,
 } from "@lit/reactive-element/reactive-controller";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { timerTimeRemaining } from "../../data/timer";
 
 /**
@@ -17,7 +17,7 @@ export class TimerRemainingTimeController implements ReactiveController {
 
   private _host: ReactiveControllerHost;
 
-  private _stateObj?: HassEntity;
+  private _stateObj?: HassEntityState;
 
   private _interval?: number;
 
@@ -26,7 +26,7 @@ export class TimerRemainingTimeController implements ReactiveController {
     host.addController(this);
   }
 
-  public setStateObj(stateObj: HassEntity | undefined): void {
+  public setStateObj(stateObj: HassEntityState | undefined): void {
     this._stateObj = stateObj;
     this._startInterval();
   }

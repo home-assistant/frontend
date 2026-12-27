@@ -2,12 +2,17 @@ import { assert, describe, it } from "vitest";
 
 import { canToggleState } from "../../../src/common/entity/can_toggle_state";
 import { ClimateEntityFeature } from "../../../src/data/climate";
+import { ValveEntityFeature } from "../../../src/data/valve";
 
 describe("canToggleState", () => {
   const services: any = {
     light: {
       turn_on: null, // Service keys only need to be present for test
       turn_off: null,
+    },
+    valve: {
+      open_valve: null,
+      close_valve: null,
     },
   };
   const states: any = {
@@ -59,6 +64,26 @@ describe("canToggleState", () => {
       entity_id: "climate.bla",
       attributes: {
         supported_features: 0,
+      },
+    };
+    assert.isFalse(canToggleState(states, services, stateObj));
+  });
+
+  it("Detects valve with toggle", () => {
+    const stateObj: any = {
+      entity_id: "valve.bla",
+      attributes: {
+        supported_features: ValveEntityFeature.OPEN + ValveEntityFeature.CLOSE,
+      },
+    };
+    assert.isTrue(canToggleState(states, services, stateObj));
+  });
+
+  it("Detects valve without toggle", () => {
+    const stateObj: any = {
+      entity_id: "valve.bla",
+      attributes: {
+        supported_features: ValveEntityFeature.SET_POSITION,
       },
     };
     assert.isFalse(canToggleState(states, services, stateObj));

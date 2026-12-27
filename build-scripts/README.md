@@ -13,9 +13,7 @@ The Home Assistant build pipeline contains various steps to prepare a build.
 
 ## Converting files
 
-Currently in Home Assistant we use a bundler to convert TypeScript, CSS and JSON files to JavaScript files that the browser understands.
-
-We currently rely on Webpack. Both of these programs bundle the converted files in both production and development.
+Home Assistant uses rspack to convert TypeScript, CSS and JSON files to JavaScript files that the browser understands, and to bundle them, in both production and development.
 
 For development, bundling is optional. We just want to get the right files in the browser.
 
@@ -36,7 +34,7 @@ In production, the following responsibilities are added:
 - Bundle multiple imports so that the browser can fetch less files
 - Generate a second version that is compatible with older browsers (legacy build)
 
-Configuration for all these steps are specified in [bundle.js](bundle.js).
+Configuration for all these steps is in [bundle.cjs](bundle.cjs) and [rspack.cjs](rspack.cjs).
 
 ## Auditing browser support changes
 

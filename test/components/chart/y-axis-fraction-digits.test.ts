@@ -131,11 +131,18 @@ describe("createYAxisPrecisionBounds", () => {
     expect(onFractionDigits).toHaveBeenLastCalledWith(2);
   });
 
-  it("does not over-pad when the visible extent collapses to noise", () => {
-    const { min, onFractionDigits } = makeBounds();
+  it("treats a floating-point-noise extent as a constant series", () => {
+    const { min, max, onFractionDigits } = makeBounds();
 
-    min({ min: 0.3, max: 0.3 + 1e-15 });
-    expect(onFractionDigits).toHaveBeenLastCalledWith(1);
+    // Matches the exact-constant expansion rather than collapsing to two
+    // identical tick labels or over-padding with floating-point noise digits.
+    expect(min({ min: 0.3, max: 0.3 + 1e-15 })).toBe(0.15);
+    expect(max({ min: 0.3, max: 0.3 + 1e-15 })).toBe(0.5);
+    expect(onFractionDigits).toHaveBeenLastCalledWith(2);
+
+    expect(min({ min: 6.999999999999999, max: 7 })).toBe(3);
+    expect(max({ min: 6.999999999999999, max: 7 })).toBe(11);
+    expect(onFractionDigits).toHaveBeenLastCalledWith(0);
   });
 
   it("widens the extent so ECharts always rounds out a gap", () => {

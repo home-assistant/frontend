@@ -7,6 +7,7 @@ import { PreventUnsavedMixin } from "../../src/mixins/prevent-unsaved-mixin";
 // navigate() closes open dialogs before touching history.
 vi.mock("../../src/dialogs/make-dialog-manager", () => ({
   closeAllDialogs: vi.fn(async () => true),
+  isDialogHistoryEntry: () => Boolean(window.history.state?.dialog),
 }));
 
 interface TestState {

@@ -1,4 +1,4 @@
-import type { HassConfig, HassEntity } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
@@ -9,7 +9,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -36,13 +35,9 @@ import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
 } from "../../../data/sensor";
+import { parseDateState } from "../../../common/entity/parse_date_state";
 import type { Themes } from "../../../data/ws-themes";
-import type {
-  HomeAssistant,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-  HomeAssistantUI,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantFormatters } from "../../../types";
 import { actionHandler } from "../common/directives/action-handler-directive";
 import { findEntities } from "../common/find-entities";
 import { hasAction, hasAnyAction } from "../common/has-action";
@@ -89,15 +84,13 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  @transform<
-    HomeAssistant["entities"],
-    Record<string, EntityRegistryDisplayEntry>
-  >({
-    transformer: function (this: HuiGlanceCard, entities) {
+  @consume({
+    context: entitiesContext,
+    subscribe: true,
+    transform: function (this: HuiGlanceCard, entities) {
       return this._selectEntityEntries(entities);
     },
     watch: ["_entityIds"],
@@ -109,9 +102,10 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -120,9 +114,10 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
   private _formatters!: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -351,6 +346,7 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
 
     const name = this._formatters.formatEntityName(stateObj, entityConf.name);
     const domain = computeDomain(entityConf.entity);
+    const date = entityConf.time_format ? parseDateState(stateObj) : undefined;
 
     return html`
       <div
@@ -389,7 +385,8 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
             ? html`
                 <div>
                   ${
-                    (TIMESTAMP_STATE_DOMAINS.has(domain) ||
+                    (date ||
+                      TIMESTAMP_STATE_DOMAINS.has(domain) ||
                       (domain === "sensor" &&
                         SENSOR_TIMESTAMP_DEVICE_CLASSES.includes(
                           stateObj.attributes.device_class
@@ -398,7 +395,8 @@ export class HuiGlanceCard extends LitElement implements LovelaceCard {
                     stateObj.state !== UNKNOWN
                       ? html`
                           <hui-timestamp-display
-                            .ts=${new Date(stateObj.state)}
+                            .ts=${date ?? new Date(stateObj.state)}
+                            .dateOnly=${!!date}
                             .format=${
                               entityConf.time_format ??
                               (stateObj.attributes.device_class ===

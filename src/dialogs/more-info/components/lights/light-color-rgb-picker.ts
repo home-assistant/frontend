@@ -129,7 +129,6 @@ class LightRgbColorPicker extends LitElement {
       ${
         supportsRgbw || supportsRgbww
           ? html`<ha-labeled-slider
-              labeled
               .caption=${this._localize("ui.card.light.color_brightness")}
               icon="mdi:brightness-7"
               min="0"
@@ -143,7 +142,6 @@ class LightRgbColorPicker extends LitElement {
         supportsRgbw
           ? html`
               <ha-labeled-slider
-                labeled
                 .caption=${this._localize("ui.card.light.white_value")}
                 icon="mdi:file-word-box"
                 min="0"
@@ -159,7 +157,6 @@ class LightRgbColorPicker extends LitElement {
         supportsRgbww
           ? html`
               <ha-labeled-slider
-                labeled
                 .caption=${this._localize("ui.card.light.cold_white_value")}
                 icon="mdi:file-word-box-outline"
                 min="0"
@@ -169,7 +166,6 @@ class LightRgbColorPicker extends LitElement {
                 @value-changed=${this._wvSliderChanged}
               ></ha-labeled-slider>
               <ha-labeled-slider
-                labeled
                 .caption=${this._localize("ui.card.light.warm_white_value")}
                 icon="mdi:file-word-box"
                 min="0"
@@ -276,9 +272,27 @@ class LightRgbColorPicker extends LitElement {
     this._throttleUpdateColor();
   }
 
-  private _throttleUpdateColor = throttle(() => this._updateColor(), 500);
+  private _throttleUpdateColor = throttle(
+    (pickedRgb?: [number, number, number]) => this._updateColor(pickedRgb),
+    500
+  );
 
-  private _updateColor() {
+  private _updateColor(pickedRgb?: [number, number, number]) {
+    // The color input picks a brightness too, which hue and saturation lose
+    if (pickedRgb) {
+      if (
+        lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW) ||
+        lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW)
+      ) {
+        this._setRgbWColor(pickedRgb);
+        return;
+      }
+      if (lightSupportsColorMode(this.stateObj!, LightColorMode.RGB)) {
+        this._applyColor({ rgb_color: pickedRgb });
+        return;
+      }
+    }
+
     const hs_color = [
       this._hsPickerValue![0],
       this._hsPickerValue![1] * 100,
@@ -303,13 +317,20 @@ class LightRgbColorPicker extends LitElement {
         const brightnessPercentage = Math.round(
           ((this.stateObj!.attributes.brightness || 0) * brightnessAdjust) / 255
         );
-        const ajustedRgbColor = this._adjustColorBrightness(
-          rgb_color,
-          this._brightnessAdjusted,
-          true
-        );
+        if (brightnessPercentage === 0) {
+          // Keep the original channel peak when the intensity is too low to
+          // represent as a percentage. Sending zero would turn the light off.
+          this._applyColor({
+            rgb_color: this._adjustColorBrightness(
+              rgb_color,
+              this._brightnessAdjusted
+            ),
+          });
+          return;
+        }
+        // rgb_color is already at full intensity, brightness_pct dims it
         this._applyColor(
-          { rgb_color: ajustedRgbColor },
+          { rgb_color },
           { brightness_pct: brightnessPercentage }
         );
       } else {
@@ -328,6 +349,7 @@ class LightRgbColorPicker extends LitElement {
     this._hsPickerValue = [hsv[0], hsv[1]];
 
     if (
+      lightSupportsColorMode(this.stateObj!, LightColorMode.RGB) ||
       lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW) ||
       lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW)
     ) {
@@ -335,7 +357,7 @@ class LightRgbColorPicker extends LitElement {
     }
 
     this._pendingSync.schedule();
-    this._throttleUpdateColor();
+    this._throttleUpdateColor(rgb);
   }
 
   private _hsColorChanged(ev: CustomEvent) {

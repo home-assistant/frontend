@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,23 +7,20 @@ import "../components/entity/ha-entity-toggle";
 import "../components/entity/state-info";
 import { haStyle } from "../resources/styles";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { formattersContext } from "../data/context";
 import type { HomeAssistantFormatters } from "../types";
 
 @customElement("state-card-alert")
 class StateCardAlert extends LitElement {
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 
-  @property({ attribute: false }) public stateObj!: HassEntity;
+  @property({ attribute: false }) public stateObj!: HassEntityState;
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 

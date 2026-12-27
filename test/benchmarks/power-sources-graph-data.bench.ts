@@ -1,5 +1,10 @@
 import { describe, test } from "vitest";
 import type { EnergyData } from "../../src/data/energy";
+import {
+  isGridSource,
+  isSolarSource,
+  isBatterySource,
+} from "../../src/data/energy";
 import { generatePowerSourcesGraphData } from "../../src/panels/lovelace/cards/energy/power-sources-graph-data";
 import { createMockComputedStyle } from "../fixtures/computed-style";
 import { mockLocalize } from "../fixtures/hass";
@@ -38,14 +43,14 @@ const buildEnergyData = (
     water: false,
   });
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
-    if (source.type === "grid") {
+  for (const source of prefs.sources) {
+    if (isGridSource(source)) {
       source.stat_rate = RATE_IDS.grid;
       ids.push(RATE_IDS.grid);
-    } else if (source.type === "solar") {
+    } else if (isSolarSource(source)) {
       source.stat_rate = RATE_IDS.solar;
       ids.push(RATE_IDS.solar);
-    } else if (source.type === "battery") {
+    } else if (isBatterySource(source)) {
       source.stat_rate = RATE_IDS.battery;
       ids.push(RATE_IDS.battery);
     }
@@ -80,22 +85,21 @@ const buildManySeriesEnergyData = (
     gas: false,
     water: false,
   });
-  const sources: EnergyData["prefs"]["energy_sources"] = [];
+  const sources: EnergyData["prefs"]["sources"] = [];
   const ids: string[] = [];
-  for (const source of prefs.energy_sources) {
-    const type =
-      source.type === "grid"
-        ? "grid"
-        : source.type === "solar"
-          ? "solar"
-          : "battery";
+  for (const source of prefs.sources) {
+    const type = isGridSource(source)
+      ? "grid"
+      : isSolarSource(source)
+        ? "solar"
+        : "battery";
     for (let i = 0; i < seriesPerType; i++) {
       const id = `sensor.${type}_power_${i}`;
       ids.push(id);
       sources.push({ ...source, stat_rate: id });
     }
   }
-  prefs.energy_sources = sources;
+  prefs.sources = sources;
   const base = generateEnergyData(seed, { days, period, prefs });
   const meanStats = generateStatistics(seed + 100, {
     ids,
@@ -117,8 +121,6 @@ const base = {
   formatPower: (w: number) => `${w} W`,
   states: {},
   computedStyles,
-  start: new Date(FIXED_EPOCH_MS),
-  end: new Date(FIXED_EPOCH_MS + 30 * dayMs),
   now: FIXED_EPOCH_MS + 60 * dayMs,
 } as const;
 

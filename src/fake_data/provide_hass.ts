@@ -1,5 +1,9 @@
 import { ContextProvider } from "@lit/context";
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import {
+  getEntityStatesStore,
+  type HassEntityStates,
+  type HassEntityState,
+} from "home-assistant-js-websocket";
 import {
   applyThemesOnElement,
   invalidateThemeCache,
@@ -16,6 +20,7 @@ import {
   connectionContext,
   devicesContext,
   entitiesContext,
+  entityStatesHubContext,
   floorsContext,
   formattersContext,
   internationalizationContext,
@@ -24,9 +29,16 @@ import {
   statesContext,
   uiContext,
 } from "../data/context";
+import { EntityStatesHub } from "../state/entity-states-hub";
 import { updateHassGroups } from "../data/context/updateContext";
 import type { IconCategory } from "../data/icons";
 import type { EntityRegistryDisplayEntry } from "../data/entity/entity_registry";
+import { evaluateConditionsLocally } from "../common/condition/evaluate-locally";
+import {
+  isLogicalCondition,
+  logicalChildren,
+} from "../common/condition/translate";
+import type { VisibilityCondition } from "../panels/lovelace/common/validate-condition";
 import {
   DateFormat,
   FirstWeekday,
@@ -53,6 +65,24 @@ import type { EntityInput } from "./entities/types";
 const ensureArray = <T>(val: T | T[]): T[] =>
   Array.isArray(val) ? val : [val];
 
+// Core's `not` passes when none of its conditions pass, and the frontend's
+// unless all of them pass, so each `not` gets one `or` of its conditions
+const withCoreNot = (condition: VisibilityCondition): VisibilityCondition => {
+  if (!isLogicalCondition(condition) || condition.conditions === undefined) {
+    return condition;
+  }
+
+  const conditions = logicalChildren(condition).map(withCoreNot);
+
+  return {
+    ...condition,
+    conditions:
+      condition.condition === "not"
+        ? [{ condition: "or", conditions }]
+        : conditions,
+  };
+};
+
 type MockServiceCallback = (
   data: Record<string, any> | undefined,
   target: Record<string, any> | undefined,
@@ -75,7 +105,7 @@ interface MockGetIconsMessage {
 export interface MockHomeAssistant extends HomeAssistant {
   mockEntities: any;
   updateHass(obj: Partial<MockHomeAssistant>);
-  updateStates(newStates: HassEntities);
+  updateStates(newStates: HassEntityStates);
   addEntities(entities: EntityInput | EntityInput[], replace?: boolean);
   // Recomputes the format functions, such as after the areas change.
   updateFormatFunctions(): Promise<void>;
@@ -102,22 +132,28 @@ export interface MockHomeAssistant extends HomeAssistant {
   );
   mockEvent(event);
   mockTheme(
-    theme: Record<string, string> | null,
+    theme: Record<string, unknown> | null,
     selectedTheme?: ThemeSettings
   );
-  formatEntityState(stateObj: HassEntity, state?: string): string;
-  formatEntityStateToParts(stateObj: HassEntity, state?: string): ValuePart[];
+  formatEntityState(stateObj: HassEntityState, state?: string): string;
+  formatEntityStateToParts(
+    stateObj: HassEntityState,
+    state?: string
+  ): ValuePart[];
   formatEntityAttributeValue(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     attribute: string,
     value?: any
   ): string;
   formatEntityAttributeValueToParts(
-    stateObj: HassEntity,
+    stateObj: HassEntityState,
     attribute: string,
     value?: any
   ): ValuePart[];
-  formatEntityAttributeName(stateObj: HassEntity, attribute: string): string;
+  formatEntityAttributeName(
+    stateObj: HassEntityState,
+    attribute: string
+  ): string;
 }
 
 export const provideHass = (
@@ -221,6 +257,8 @@ export const provideHass = (
     return lazyLoaderPromise;
   };
   const eventListeners: Record<string, ((event) => void)[]> = {};
+  // Checks each subscribed condition again, for when the states change.
+  const conditionChecks = new Set<() => void>();
   const entities = {};
   let localResources: Resources = {};
 
@@ -268,7 +306,7 @@ export const provideHass = (
     fireEvent(window, "translations-updated");
   }
 
-  function updateStates(newStates: HassEntities) {
+  function updateStates(newStates: HassEntityStates) {
     hass().updateHass({
       states: { ...hass().states, ...newStates },
     });
@@ -400,73 +438,77 @@ export const provideHass = (
     },
   } as any;
 
+  const mockConnection = {
+    // The map reads the URL of Home Assistant from here
+    options: { auth },
+    addEventListener: noop,
+    removeEventListener: noop,
+    sendMessage: (msg) => {
+      const callback = wsCommands[msg.type];
+
+      if (callback) {
+        callback(msg, hass());
+      } else {
+        // eslint-disable-next-line
+        console.error(`Unknown WS command: ${msg.type}`);
+      }
+    },
+    sendMessagePromise: async (msg) => {
+      let callback = wsCommands[msg.type];
+      if (!callback && lazyMatcher?.(msg.type)) {
+        await ensureLazyLoaded();
+        callback = wsCommands[msg.type];
+      }
+      return callback
+        ? callback(msg, hass())
+        : Promise.reject({
+            code: "command_not_mocked",
+            message: `WS Command ${msg.type} is not implemented in provide_hass.`,
+          });
+    },
+    subscribeMessage: async (onChange, msg) => {
+      let callback = wsCommands[msg.type];
+      if (!callback && lazyMatcher?.(msg.type)) {
+        await ensureLazyLoaded();
+        callback = wsCommands[msg.type];
+      }
+      return callback
+        ? callback(msg, hass(), onChange)
+        : Promise.reject({
+            code: "command_not_mocked",
+            message: `WS Command ${msg.type} is not implemented in provide_hass.`,
+          });
+    },
+    subscribeEvents: async (
+      // @ts-ignore
+      callback,
+      event
+    ) => {
+      if (!(event in eventListeners)) {
+        eventListeners[event] = [];
+      }
+      eventListeners[event].push(callback);
+      return () => {
+        eventListeners[event] = eventListeners[event].filter(
+          (cb) => cb !== callback
+        );
+      };
+    },
+    suspendReconnectUntil: noop,
+    suspend: noop,
+    ping: noop,
+    socket: {
+      readyState: WebSocket.OPEN,
+    },
+    // Must be >= 2022.4.0 so getEntityStatesStore uses subscribe_entities
+    // instead of falling back to unmocked get_states.
+    haVersion: `${new Date().getFullYear()}.${new Date().getMonth() + 1}.0`,
+  } as any;
+
   const hassObj: MockHomeAssistant = {
     // Home Assistant properties
     auth,
-    connection: {
-      // The map reads the URL of Home Assistant from here
-      options: { auth },
-      addEventListener: noop,
-      removeEventListener: noop,
-      sendMessage: (msg) => {
-        const callback = wsCommands[msg.type];
-
-        if (callback) {
-          callback(msg, hass());
-        } else {
-          // eslint-disable-next-line
-          console.error(`Unknown WS command: ${msg.type}`);
-        }
-      },
-      sendMessagePromise: async (msg) => {
-        let callback = wsCommands[msg.type];
-        if (!callback && lazyMatcher?.(msg.type)) {
-          await ensureLazyLoaded();
-          callback = wsCommands[msg.type];
-        }
-        return callback
-          ? callback(msg, hass())
-          : Promise.reject({
-              code: "command_not_mocked",
-              message: `WS Command ${msg.type} is not implemented in provide_hass.`,
-            });
-      },
-      subscribeMessage: async (onChange, msg) => {
-        let callback = wsCommands[msg.type];
-        if (!callback && lazyMatcher?.(msg.type)) {
-          await ensureLazyLoaded();
-          callback = wsCommands[msg.type];
-        }
-        return callback
-          ? callback(msg, hass(), onChange)
-          : Promise.reject({
-              code: "command_not_mocked",
-              message: `WS Command ${msg.type} is not implemented in provide_hass.`,
-            });
-      },
-      subscribeEvents: async (
-        // @ts-ignore
-        callback,
-        event
-      ) => {
-        if (!(event in eventListeners)) {
-          eventListeners[event] = [];
-        }
-        eventListeners[event].push(callback);
-        return () => {
-          eventListeners[event] = eventListeners[event].filter(
-            (cb) => cb !== callback
-          );
-        };
-      },
-      suspendReconnectUntil: noop,
-      suspend: noop,
-      ping: noop,
-      socket: {
-        readyState: WebSocket.OPEN,
-      },
-      haVersion: "DEMO",
-    } as any,
+    connection: mockConnection,
     connected: true,
     states: {},
     config: demoConfig,
@@ -663,6 +705,126 @@ export const provideHass = (
   hassObj.mockWS("frontend/get_icons", ({ category }: MockGetIconsMessage) => ({
     resources: category === "entity_component" ? ENTITY_COMPONENT_ICONS : {},
   }));
+
+  // Core answers the visibility conditions of cards and rows that depend on
+  // states. Here they are checked against the mock states, as the frontend
+  // does itself before Core answers, and again each time the states change.
+  // A condition only Core can check, such as a template, gets an error, so
+  // a `not` around it can't show the card.
+  hassObj.mockWS(
+    "subscribe_condition",
+    ({ condition }: { condition: VisibilityCondition }, _hass, onChange) => {
+      const check = () => {
+        const result = evaluateConditionsLocally(
+          [withCoreNot(condition)],
+          hass(),
+          {}
+        );
+
+        onChange?.(
+          result === undefined
+            ? {
+                error: {
+                  code: "not_supported",
+                  message: "The demo can't check this condition",
+                },
+              }
+            : { result }
+        );
+      };
+
+      conditionChecks.add(check);
+      check();
+
+      return () => conditionChecks.delete(check);
+    }
+  );
+
+  const toCompressedState = (stateObj: HassEntityState) => {
+    const lc = Date.parse(stateObj.last_changed) / 1000 || 0;
+    return {
+      s: stateObj.state,
+      a: stateObj.attributes ?? {},
+      c: stateObj.context ?? context,
+      lc,
+      lu: Date.parse(stateObj.last_updated) / 1000 || lc,
+    };
+  };
+
+  let syncedStates: HassEntityStates = {};
+  const entityStateSubscribers = new Set<(updates: unknown) => void>();
+
+  hassObj.mockWS("subscribe_entities", (_msg, currentHass, onChange) => {
+    const current = (currentHass ?? hassObj).states ?? {};
+    const a: Record<string, ReturnType<typeof toCompressedState>> = {};
+    for (const [id, stateObj] of Object.entries(current)) {
+      if (stateObj) {
+        a[id] = toCompressedState(stateObj);
+      }
+    }
+    syncedStates = { ...current };
+    if (onChange) {
+      entityStateSubscribers.add(onChange);
+      onChange({ a });
+    }
+    return () => {
+      if (onChange) {
+        entityStateSubscribers.delete(onChange);
+      }
+    };
+  });
+
+  const syncEntityStateSubscribers = (nextStates: HassEntityStates) => {
+    if (!entityStateSubscribers.size) {
+      return;
+    }
+    const storeStates = getEntityStatesStore(mockConnection).states;
+    let a: Record<string, ReturnType<typeof toCompressedState>> | undefined;
+    let r: string[] | undefined;
+    for (const [id, next] of Object.entries(nextStates)) {
+      // connection-mixin writes the store's reconstructed objects back into
+      // hass.states in Demo, so skip entries already matching storeStates.
+      if (next && syncedStates[id] !== next && storeStates.get(id) !== next) {
+        (a ??= {})[id] = toCompressedState(next);
+      }
+    }
+    for (const id of Object.keys(syncedStates)) {
+      if (!Object.prototype.hasOwnProperty.call(nextStates, id)) {
+        (r ??= []).push(id);
+      }
+    }
+    syncedStates = { ...nextStates };
+    if (!a && !r) {
+      return;
+    }
+    const updates: { a?: typeof a; r?: string[] } = {};
+    if (a) {
+      updates.a = a;
+    }
+    if (r) {
+      updates.r = r;
+    }
+    entityStateSubscribers.forEach((cb) => cb(updates));
+  };
+
+  if (provideContexts) {
+    new ContextProvider(baseEl(), {
+      context: entityStatesHubContext,
+      initialValue: new EntityStatesHub(getEntityStatesStore(mockConnection)),
+    });
+  }
+
+  // Check the conditions again after each state update, also when the host
+  // passed its own updateHass, as the demo does
+  const applyUpdate = hassObj.updateHass;
+  hassObj.updateHass = (obj: Partial<MockHomeAssistant>) => {
+    applyUpdate(obj);
+
+    if (obj.states) {
+      syncEntityStateSubscribers(obj.states);
+      conditionChecks.forEach((check) => check());
+    }
+  };
 
   // Set hass if required
   if (setHassProperty) {

@@ -43,21 +43,12 @@ export const fetchConfig = (
   });
 
 export const saveConfig = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   urlPath: string | null,
   config: LovelaceRawConfig
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "lovelace/config/save",
     url_path: urlPath,
     config,
-  });
-
-export const deleteConfig = (
-  hass: HomeAssistant,
-  urlPath: string | null
-): Promise<void> =>
-  hass.callWS({
-    type: "lovelace/config/delete",
-    url_path: urlPath,
   });

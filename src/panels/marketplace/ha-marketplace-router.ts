@@ -1,8 +1,10 @@
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
 import { listenMediaQuery } from "../../common/dom/media_query";
+import { uiContext } from "../../data/context";
 import type { RouterOptions } from "../../layouts/hass-router-page";
 import { HassRouterPage } from "../../layouts/hass-router-page";
-import type { HomeAssistant, Route } from "../../types";
+import type { HomeAssistantUI, Route } from "../../types";
 
 import type { MarketplaceData } from "../../data/marketplace/marketplace";
 import type { MarketplaceTab } from "./dashboards/ha-marketplace-dashboard";
@@ -29,11 +31,17 @@ const dashboard = {
 class HaMarketplaceRouter extends HassRouterPage {
   @property({ attribute: false }) public marketplace!: MarketplaceData;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow!: boolean;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.dockedSidebar,
+  })
+  private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
 
   @state() private _wideSidebar = false;
 
@@ -64,7 +72,7 @@ class HaMarketplaceRouter extends HassRouterPage {
 
   protected updatePageEl(el: MarketplacePageElement) {
     const isWide =
-      this.hass.dockedSidebar === "docked" ? this._wideSidebar : this._wide;
+      this._dockedSidebar === "docked" ? this._wideSidebar : this._wide;
     el.marketplace = this.marketplace;
     el.route = this.routeTail;
     el.narrow = this.narrow;

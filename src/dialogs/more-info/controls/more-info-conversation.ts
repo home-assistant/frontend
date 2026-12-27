@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -12,10 +12,11 @@ import "../../../components/ha-spinner";
 import "../../../components/ha-alert";
 import type { AssistPipeline } from "../../../data/assist_pipeline";
 import { getAssistPipeline } from "../../../data/assist_pipeline";
+import { conversationAgentHandlesAudio } from "../../../data/conversation";
 
 @customElement("more-info-conversation")
 class MoreInfoConversation extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @state() public _pipeline?: AssistPipeline;
 
@@ -37,7 +38,7 @@ class MoreInfoConversation extends LitElement {
     }
 
     const oldStateObj = changedProperties.get("stateObj") as
-      HassEntity | undefined;
+      HassEntityState | undefined;
 
     if (!oldStateObj || oldStateObj.entity_id !== this.stateObj.entity_id) {
       this._getPipeline();
@@ -49,7 +50,7 @@ class MoreInfoConversation extends LitElement {
     this._errorLoadAssist = undefined;
     const pipelineId = this.stateObj!.entity_id;
     try {
-      const pipeline = await getAssistPipeline(this._api, pipelineId);
+      const pipeline = await getAssistPipeline(this._api.callWS, pipelineId);
       // Verify the pipeline is still the same.
       if (this.stateObj && pipelineId === this.stateObj.entity_id) {
         this._pipeline = pipeline;
@@ -86,7 +87,9 @@ class MoreInfoConversation extends LitElement {
             ? html`
                 <ha-assist-chat
                   .pipeline=${this._pipeline}
-                  disable-speech
+                  .disableSpeech=${!conversationAgentHandlesAudio(
+                    this.stateObj
+                  )}
                 ></ha-assist-chat>
               `
             : html`<div class="pipelines-loading">

@@ -1,23 +1,23 @@
 import { ContextProvider } from "@lit/context";
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   configContext,
-  formattersContext,
+  entityStatesHubContext,
   internationalizationContext,
-  statesContext,
 } from "../../../../src/data/context";
+import { EntityStatesHub } from "../../../../src/state/entity-states-hub";
+import { createMockEntityStatesStore } from "../../../state/mock-entity-states-store";
 import "../../../../src/panels/lovelace/cards/hui-updates-card";
 import type { HuiUpdatesCard } from "../../../../src/panels/lovelace/cards/hui-updates-card";
 import type { UpdatesCardConfig } from "../../../../src/panels/lovelace/cards/types";
 import type {
   HomeAssistantConfig,
-  HomeAssistantFormatters,
   HomeAssistantInternationalization,
 } from "../../../../src/types";
 
-const { filterUpdateEntities } = vi.hoisted(() => ({
-  filterUpdateEntities: vi.fn((): { entity_id: string }[] => []),
+const { countInstallableUpdates } = vi.hoisted(() => ({
+  countInstallableUpdates: vi.fn((): number => 0),
 }));
 
 // Bundler-defined globals the card's import graph reads at eval time.
@@ -34,25 +34,21 @@ vi.hoisted(() => {
 });
 
 vi.mock("../../../../src/data/update", () => ({
-  filterUpdateEntities,
-  updateCanInstall: vi.fn(() => true),
+  countInstallableUpdates,
 }));
+
+const makeEntity = (entityId: string, state: string): HassEntityState =>
+  ({ entity_id: entityId, state, attributes: {} }) as HassEntityState;
 
 interface Mounted {
   element: HuiUpdatesCard;
-  states: ContextProvider<typeof statesContext>;
-  formatters: ContextProvider<typeof formattersContext>;
+  store: ReturnType<typeof createMockEntityStatesStore>;
 }
-
-const formatters = {
-  formatEntityName: vi.fn((stateObj) => stateObj.entity_id),
-} as unknown as HomeAssistantFormatters;
 
 let hosts: HTMLElement[] = [];
 
 const mount = async (
-  config: Partial<UpdatesCardConfig> = {},
-  withFormatters = true
+  config: Partial<UpdatesCardConfig> = {}
 ): Promise<Mounted> => {
   const host = document.createElement("div");
   new ContextProvider(host, {
@@ -66,15 +62,10 @@ const mount = async (
     context: configContext,
     initialValue: { user: { is_admin: true } } as HomeAssistantConfig,
   });
-  const formattersProvider = new ContextProvider(host, {
-    context: formattersContext,
-    initialValue: (withFormatters
-      ? formatters
-      : undefined) as HomeAssistantFormatters,
-  });
-  const states = new ContextProvider(host, {
-    context: statesContext,
-    initialValue: {} as HassEntities,
+  const store = createMockEntityStatesStore({});
+  new ContextProvider(host, {
+    context: entityStatesHubContext,
+    initialValue: new EntityStatesHub(store),
   });
 
   const element = document.createElement("hui-updates-card") as HuiUpdatesCard;
@@ -88,7 +79,7 @@ const mount = async (
   hosts.push(host);
   await element.updateComplete;
 
-  return { element, states, formatters: formattersProvider };
+  return { element, store };
 };
 
 afterEach(() => {
@@ -98,34 +89,27 @@ afterEach(() => {
 });
 
 describe("hui-updates-card", () => {
-  // willUpdate() and render() previously each called _getUpdateEntities()
-  // independently; this pins the count to one call per states change so a
-  // future edit can't silently reintroduce the duplicate.
-  it("computes update entities once per states change", async () => {
-    const { element, states } = await mount();
+  it("counts updates once per update entity change and skips other entities", async () => {
+    const { element, store } = await mount();
 
-    filterUpdateEntities.mockClear();
-
-    states.setValue({ ...states.value });
-
+    countInstallableUpdates.mockClear();
+    store.set(makeEntity("light.kitchen", "on"));
     await element.updateComplete;
+    expect(countInstallableUpdates).not.toHaveBeenCalled();
 
-    expect(filterUpdateEntities).toHaveBeenCalledTimes(1);
+    countInstallableUpdates.mockReturnValueOnce(1);
+    store.set(makeEntity("update.core", "on"));
+    await element.updateComplete;
+    expect(countInstallableUpdates).toHaveBeenCalledTimes(1);
   });
 
-  // Contexts arrive in any order. The count is recomputed after willUpdate,
-  // so visibility evaluated there would keep the card hidden until the next
-  // states change.
-  it("shows the card when the formatters arrive after the states", async () => {
-    filterUpdateEntities.mockReturnValue([{ entity_id: "update.a" }]);
-    const { element, formatters: formattersProvider } = await mount(
-      { hide_empty: true },
-      false
-    );
+  it("shows the card once an update is found", async () => {
+    const { element, store } = await mount({ hide_empty: true });
 
     expect(element.hidden).toBe(true);
 
-    formattersProvider.setValue(formatters);
+    countInstallableUpdates.mockReturnValueOnce(1);
+    store.set(makeEntity("update.core", "on"));
     await element.updateComplete;
 
     expect(element.hidden).toBe(false);

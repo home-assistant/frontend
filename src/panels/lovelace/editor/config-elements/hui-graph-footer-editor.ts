@@ -1,13 +1,14 @@
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { assert } from "superstruct";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-entity-picker";
 import "../../../../components/ha-switch";
 import "../../../../components/input/ha-input";
-import type { HomeAssistant } from "../../../../types";
 import { graphHeaderFooterConfigStruct } from "../../header-footer/structs";
 import type { GraphHeaderFooterConfig } from "../../header-footer/types";
 import type { LovelaceCardEditor } from "../../types";
@@ -21,7 +22,7 @@ export class HuiGraphFooterEditor
   extends LitElement
   implements LovelaceCardEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _config?: GraphHeaderFooterConfig;
 
@@ -43,14 +44,14 @@ export class HuiGraphFooterEditor
   }
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
     return html`
       <div class="card-config">
         <ha-entity-picker
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.lovelace.editor.card.generic.entity"
           )}
           .value=${this._entity}
@@ -64,15 +65,15 @@ export class HuiGraphFooterEditor
             .checked=${this._detail === 2}
             .configValue=${"detail"}
             @change=${this._change}
-            >${this.hass.localize(
+            >${this._localize(
               "ui.panel.lovelace.editor.card.sensor.show_more_detail"
             )}</ha-switch
           >
           <ha-input
             type="number"
-            .label="${this.hass.localize(
+            .label="${this._localize(
               "ui.panel.lovelace.editor.card.generic.hours_to_show"
-            )} (${this.hass.localize(
+            )} (${this._localize(
               "ui.panel.lovelace.editor.card.config.optional"
             )})"
             .value=${String(this._hours_to_show)}
@@ -86,7 +87,7 @@ export class HuiGraphFooterEditor
   }
 
   private _change(ev: Event) {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -105,7 +106,7 @@ export class HuiGraphFooterEditor
   }
 
   private _valueChanged(ev: HASSDomEvent<EntitiesEditorEvent>): void {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
     const target = ev.target! as EditorTarget;

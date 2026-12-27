@@ -1,4 +1,4 @@
-import type { HassEntities } from "home-assistant-js-websocket";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { ConfigEntry } from "./config_entries";
 import type { DataEntryFlowProgress } from "./data_entry_flow";
 import type { EntityRegistryEntry } from "./entity/entity_registry";
@@ -48,7 +48,7 @@ const worst = (statuses: HealthStatus[]): OverallHealthStatus =>
 export const computeConfigEntryHealth = (
   entry: ConfigEntry,
   entities: EntityRegistryEntry[],
-  states: HassEntities,
+  states: HassEntityStates,
   issues: RepairsIssue[],
   log: LoggedError[],
   flows: DataEntryFlowProgress[],

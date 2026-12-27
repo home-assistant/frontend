@@ -1,7 +1,7 @@
-import type { HomeAssistant } from "../types";
+import type { LocalizeFunc } from "../common/translations/localize";
 import { showToast } from "./toast";
 
-export const showSaveSuccessToast = (el: HTMLElement, hass: HomeAssistant) =>
+export const showSaveSuccessToast = (el: HTMLElement, localize: LocalizeFunc) =>
   showToast(el, {
-    message: hass!.localize("ui.common.successfully_saved"),
+    message: localize("ui.common.successfully_saved"),
   });

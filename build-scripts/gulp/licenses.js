@@ -25,13 +25,7 @@ const NOTICE_FILES = [path.join(NODE_MODULES, "echarts/NOTICE")];
 // that the new version's license still matches. The build will fail if
 // the pinned version is no longer installed.
 const LICENSE_OVERRIDES = [
-  {
-    // type-fest ships two license files (MIT for code, CC0 for types).
-    // We use the MIT license since that covers the bundled code.
-    packageName: "type-fest",
-    version: "5.10.0",
-    licenseFile: "license-mit",
-  },
+  // No entries currently needed.
 ];
 
 // Locate the directory of an installed package matching an exact version.

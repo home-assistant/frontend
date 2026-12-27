@@ -3,7 +3,6 @@ import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import "../components/entity/state-badge";
 import "../components/ha-control-select-menu";
 import type { HaDropdownSelectEvent } from "../components/ha-dropdown";
@@ -18,12 +17,10 @@ class StateCardInputSelect extends LitElement {
   @property({ attribute: false }) public stateObj!: InputSelectEntity;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 

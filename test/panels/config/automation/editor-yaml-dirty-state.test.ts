@@ -4,7 +4,7 @@ import "../../../../src/panels/config/automation/ha-automation-editor";
 import type { HaAutomationEditor } from "../../../../src/panels/config/automation/ha-automation-editor";
 import "../../../../src/panels/config/script/ha-script-editor";
 import type { HaScriptEditor } from "../../../../src/panels/config/script/ha-script-editor";
-import { createMockHass } from "../../../fixtures/hass";
+import { mockLocalize } from "../../../fixtures/hass";
 
 const AUTOMATION = {
   id: "kitchen",
@@ -45,9 +45,8 @@ const loadEditor = async <T extends HaAutomationEditor | HaScriptEditor>(
   config: unknown
 ): Promise<T> => {
   const el = document.createElement(tag) as T;
-  const hass = createMockHass();
-  (hass as any).callApi = vi.fn(async () => structuredClone(config));
-  el.hass = hass;
+  (el as any).api = { callApi: vi.fn(async () => structuredClone(config)) };
+  (el as any).i18n = { localize: mockLocalize };
   Object.defineProperty(el, "isConnected", {
     configurable: true,
     get: () => true,
@@ -105,4 +104,46 @@ describe("YAML editor dirty state", () => {
     editYaml(el, { ...yaml, sequence: [reorderAction(yaml.sequence[0])] });
     expect(el.isDirtyState).toBe(true);
   });
+
+  // ha-yaml-editor reports comment-only YAML as undefined and `~` as null
+  test.each([
+    {
+      name: "automation editor, comment-only YAML",
+      tag: "ha-automation-editor" as const,
+      config: AUTOMATION,
+      value: undefined,
+      expected: { id: "kitchen" },
+    },
+    {
+      name: "automation editor, null YAML",
+      tag: "ha-automation-editor" as const,
+      config: AUTOMATION,
+      value: null,
+      expected: { id: "kitchen" },
+    },
+    {
+      name: "script editor, comment-only YAML",
+      tag: "ha-script-editor" as const,
+      config: SCRIPT,
+      value: undefined,
+      expected: {},
+    },
+    {
+      name: "script editor, null YAML",
+      tag: "ha-script-editor" as const,
+      config: SCRIPT,
+      value: null,
+      expected: {},
+    },
+  ])(
+    "$name becomes an empty config",
+    async ({ tag, config, value, expected }) => {
+      const el = await loadEditor(tag, config);
+
+      expect(() => editYaml(el, value)).not.toThrow();
+
+      expect((el as any).config).toEqual(expected);
+      expect(el.isDirtyState).toBe(true);
+    }
+  );
 });

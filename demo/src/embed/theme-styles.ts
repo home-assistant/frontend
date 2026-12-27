@@ -5,9 +5,9 @@ import { darkSemanticVariables } from "../../../src/resources/theme/semantic.glo
 import { themeStyles } from "../../../src/resources/theme/theme";
 
 // The theme styles set variables on `html`, next to fonts and other page
-// styles. Only the variables, media queries, and keyframes are copied, and
-// `html` becomes `selector`. This keeps the theme inside the card, so that it
-// does not change the page that embeds the card.
+// styles. Only the variables, media and supports queries, and keyframes are
+// copied, and `html` becomes `selector`. This keeps the theme inside the card,
+// so that it does not change the page that embeds the card.
 const scopeThemeStyles = (cssText: string, selector: string): string => {
   // A style element in a separate document parses the CSS without applying it.
   const doc = document.implementation.createHTMLDocument("");
@@ -28,6 +28,9 @@ const scopeThemeStyles = (cssText: string, selector: string): string => {
       }
       if (rule instanceof CSSMediaRule) {
         return `@media ${rule.conditionText}{${convert(rule.cssRules)}}`;
+      }
+      if (rule instanceof CSSSupportsRule) {
+        return `@supports ${rule.conditionText}{${convert(rule.cssRules)}}`;
       }
       if (rule instanceof CSSKeyframesRule) {
         return rule.cssText;

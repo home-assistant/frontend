@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionSubscriptionController } from "../../src/data/connection-subscription-controller";
 import { connectionContext } from "../../src/data/context";
 
-// Cards that lost `hass` subscribe through this controller instead of
-// `SubscribeMixin`. These rules keep a single live subscription per host:
+// Cards that lost `hass` subscribe through this controller. These rules keep
+// a single live subscription per host:
 // one per connection, closed on disconnect, and only while enabled.
 
 type Subscribe = (

@@ -1,6 +1,6 @@
 import type {
-  HassEntity,
-  HassEntityAttributeBase,
+  HassEntityState,
+  HassEntityStateAttributeBase,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -94,7 +94,7 @@ const BINARY_SENSOR_DEVICE_CLASSES = [
   "window",
 ];
 
-const ENTITIES: HassEntity[] = [
+const ENTITIES: HassEntityState[] = [
   // Alarm control panel
   createEntity("alarm_control_panel.disarmed", "disarmed"),
   createEntity("alarm_control_panel.armed_home", "armed_home"),
@@ -305,8 +305,8 @@ function createEntity(
   entity_id: string,
   state: string,
   device_class?: string,
-  attributes?: HassEntityAttributeBase | HassEntity["attributes"]
-): HassEntity {
+  attributes?: HassEntityStateAttributeBase | HassEntityState["attributes"]
+): HassEntityState {
   return {
     entity_id,
     state,
@@ -325,14 +325,14 @@ function createEntity(
 }
 
 interface EntityRowData {
-  stateObj: HassEntity;
+  stateObj: HassEntityState;
   entity_id: string;
   state: string;
   device_class?: string;
   domain: string;
 }
 
-function createRowData(stateObj: HassEntity): EntityRowData {
+function createRowData(stateObj: HassEntityState): EntityRowData {
   return {
     stateObj,
     entity_id: stateObj.entity_id,

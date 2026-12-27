@@ -4,12 +4,10 @@ import {
   hasSectionBackground,
   type LovelaceBaseSectionConfig,
 } from "../../../data/lovelace/config/section";
-import type { HomeAssistant } from "../../../types";
 import "./hui-section-background";
 
 // The background of a section is drawn by its container, not by the section.
 export const renderSectionContainer = (
-  hass: HomeAssistant,
   config: LovelaceBaseSectionConfig,
   section: unknown,
   alignBackground = false
@@ -26,7 +24,6 @@ export const renderSectionContainer = (
       ${
         hasBackground
           ? html`<hui-section-background
-              .hass=${hass}
               .background=${config.background}
               .theme=${config.theme}
             ></hui-section-background>`

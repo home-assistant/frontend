@@ -2,7 +2,6 @@ import type { TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
 import { customElement, state } from "lit/decorators";
 import { provideHass } from "../../../../src/fake_data/provide_hass";
-import type { HomeAssistant } from "../../../../src/types";
 import "../../components/demo-black-white-row";
 import { mockAreaRegistry } from "../../../../demo/src/stubs/area_registry";
 import { mockDeviceRegistry } from "../../../../demo/src/stubs/device_registry";
@@ -43,8 +42,6 @@ const SCHEMAS: { name: string; actions: Action[] }[] = [
 
 @customElement("demo-automation-editor-action")
 class DemoHaAutomationEditorAction extends LitElement {
-  @state() private hass!: HomeAssistant;
-
   @state() private _disabled = false;
 
   private data: any = SCHEMAS.map((info) => info.actions);
@@ -80,7 +77,6 @@ class DemoHaAutomationEditorAction extends LitElement {
               (slot) => html`
                 <ha-automation-action
                   slot=${slot}
-                  .hass=${this.hass}
                   .actions=${this.data[sampleIdx]}
                   .sampleIdx=${sampleIdx}
                   .disabled=${this._disabled}

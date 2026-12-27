@@ -12,10 +12,6 @@ interface Image {
 export const URL_PREFIX = "/api/image/serve/";
 export const MEDIA_PREFIX = "media-source://image_upload";
 
-export interface ImageMutableParams {
-  name: string;
-}
-
 export const getIdFromUrl = (url: string): string | undefined => {
   let id;
   if (url.startsWith(URL_PREFIX)) {
@@ -44,9 +40,6 @@ export const generateImageThumbnailUrl = (
     : `/api/image/serve/${mediaId}/${size}x${size}`;
 };
 
-export const fetchImages = (hass: HomeAssistant) =>
-  hass.callWS<Image[]>({ type: "image/list" });
-
 export const createImage = async (
   fetchWithAuth: HomeAssistant["fetchWithAuth"],
   localize: LocalizeFunc,
@@ -69,17 +62,6 @@ export const createImage = async (
   }
   return resp.json();
 };
-
-export const updateImage = (
-  hass: HomeAssistant,
-  id: string,
-  updates: Partial<ImageMutableParams>
-) =>
-  hass.callWS<Image>({
-    type: "image/update",
-    image_id: id,
-    ...updates,
-  });
 
 export const deleteImage = (callWS: HomeAssistant["callWS"], id: string) =>
   callWS({

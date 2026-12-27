@@ -1,20 +1,21 @@
 import { mdiContentCopy } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { copyToClipboard } from "../../../../../common/util/copy-clipboard";
 import "../../../../../components/ha-adaptive-dialog";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/item/ha-list-item-value";
 import "../../../../../components/list/ha-grouped-list";
-import type { HomeAssistant } from "../../../../../types";
 import { showToast } from "../../../../../util/toast";
 import type { SerialPortInfoDialogParams } from "./show-dialog-serial-port-info";
 
 @customElement("dialog-serial-port-info")
 class DialogSerialPortInfo extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: SerialPortInfoDialogParams;
 
@@ -37,13 +38,13 @@ class DialogSerialPortInfo extends LitElement {
   private async _copyToClipboard(): Promise<void> {
     await copyToClipboard(JSON.stringify(this._params!.port, null, 2));
     showToast(this, {
-      message: this.hass.localize("ui.common.copied_clipboard"),
+      message: this._localize("ui.common.copied_clipboard"),
     });
   }
 
   private _fields(): [string, string][] {
     const port = this._params!.port;
-    const localize = this.hass.localize;
+    const localize = this._localize;
 
     const fields: [string, string | null | undefined][] = [
       [localize("ui.panel.config.serial.fields.device"), port.device],
@@ -89,14 +90,14 @@ class DialogSerialPortInfo extends LitElement {
     return html`
       <ha-adaptive-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.serial.port_information"
         )}
         @closed=${this._dialogClosed}
       >
         <ha-icon-button
           slot="headerActionItems"
-          .label=${this.hass.localize("ui.common.copy")}
+          .label=${this._localize("ui.common.copy")}
           .path=${mdiContentCopy}
           @click=${this._copyToClipboard}
         ></ha-icon-button>

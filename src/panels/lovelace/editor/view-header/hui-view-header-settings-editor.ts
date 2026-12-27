@@ -1,6 +1,7 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeRTL } from "../../../../common/util/compute_rtl";
@@ -9,11 +10,12 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
+import { internationalizationContext } from "../../../../data/context";
 import type {
   LovelaceViewConfig,
   LovelaceViewHeaderConfig,
 } from "../../../../data/lovelace/config/view";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantInternationalization } from "../../../../types";
 import {
   DEFAULT_VIEW_HEADER_BADGES_POSITION,
   DEFAULT_VIEW_HEADER_BADGES_WRAP,
@@ -23,7 +25,9 @@ import { listenMediaQuery } from "../../../../common/dom/media_query";
 
 @customElement("hui-view-header-settings-editor")
 export class HuiViewHeaderSettingsEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @property({ attribute: false }) public config?: LovelaceViewHeaderConfig;
 
@@ -121,10 +125,6 @@ export class HuiViewHeaderSettingsEditor extends LitElement {
   );
 
   protected render() {
-    if (!this.hass) {
-      return nothing;
-    }
-
     const data = {
       layout: this.config?.layout || DEFAULT_VIEW_HEADER_LAYOUT,
       badges_position:
@@ -134,14 +134,13 @@ export class HuiViewHeaderSettingsEditor extends LitElement {
 
     const narrow = this.narrow;
     const isRTL = computeRTL(
-      this.hass.language,
-      this.hass.translationMetadata.translations
+      this._i18n.language,
+      this._i18n.translationMetadata.translations
     );
-    const schema = this._schema(this.hass.localize, isRTL, narrow);
+    const schema = this._schema(this._i18n.localize, isRTL, narrow);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabel}
@@ -169,7 +168,7 @@ export class HuiViewHeaderSettingsEditor extends LitElement {
       case "layout":
       case "badges_position":
       case "badges_wrap":
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.lovelace.editor.edit_view_header.settings.${schema.name}`
         );
       default:

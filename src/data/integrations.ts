@@ -1,5 +1,5 @@
-import type { HomeAssistant } from "../types";
-import type { InstallationType, IntegrationType } from "./integration";
+import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { IntegrationType } from "./integration";
 
 export type IotStandards = "zwave" | "zigbee" | "homekit" | "matter";
 
@@ -14,6 +14,8 @@ export interface Integration {
   overwrites_built_in?: boolean;
   installation_type?: InstallationType;
   single_config_entry?: boolean;
+  // Categories like `energy` or subcategories like `energy.ev_charging`
+  categories?: string[];
 }
 
 export type Integrations = Record<string, Integration>;
@@ -45,9 +47,9 @@ export interface IntegrationFilter {
 }
 
 export const getIntegrationDescriptions = (
-  hass: HomeAssistant
+  callWS: HomeAssistantApi["callWS"]
 ): Promise<IntegrationDescriptions> =>
-  hass.callWS<IntegrationDescriptions>({
+  callWS<IntegrationDescriptions>({
     type: "integration/descriptions",
   });
 

@@ -64,8 +64,9 @@ export const handleAction = async (
 
     let serviceName;
     if (
-      actionConfig.action === "call-service" ||
-      actionConfig.action === "perform-action"
+      (actionConfig.action === "call-service" ||
+        actionConfig.action === "perform-action") &&
+      (actionConfig.perform_action || actionConfig.service)
     ) {
       const [domain, service] = (actionConfig.perform_action ||
         actionConfig.service)!.split(".", 2);
@@ -198,7 +199,7 @@ export const handleAction = async (
       break;
     }
     case "assist": {
-      showVoiceCommandDialog(node, hass, {
+      showVoiceCommandDialog(node, hass.auth.external, {
         start_listening: actionConfig.start_listening ?? false,
         pipeline_id: actionConfig.pipeline_id ?? "last_used",
       });

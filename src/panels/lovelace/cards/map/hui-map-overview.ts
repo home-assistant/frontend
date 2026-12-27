@@ -1,8 +1,8 @@
 import { mdiCogOutline, mdiDirections, mdiHistory } from "@mdi/js";
 import type {
   HassConfig,
-  HassEntities,
-  HassEntity,
+  HassEntityStates,
+  HassEntityState,
 } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
@@ -19,7 +19,7 @@ import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { formatTime } from "../../../../common/datetime/format_time";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
+import { consumeStates } from "../../../../common/decorators/consume-context-entry";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -56,7 +56,6 @@ import {
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
-  statesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import type { HistoryStates } from "../../../../data/history";
@@ -67,7 +66,6 @@ import { showMoreInfoDialog } from "../../../../dialogs/more-info/show-ha-more-i
 import type {
   CurrentUser,
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantConnection,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
@@ -105,9 +103,21 @@ export class HuiMapOverview extends LitElement {
 
   @property({ attribute: false }) public tab: OverviewTab = "people";
 
+  // The listed entities, any URL-selected entity, plus every zone
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  @consumeStates<HuiMapOverview>({
+    filter: (entityId, _stateObj, host) =>
+      computeDomain(entityId) === "zone" ||
+      entityId === host.selected ||
+      host._entityIds(host.entities).has(entityId),
+    watch: ["entities", "selected"],
+  })
+  private _states: HassEntityStates = {};
+
+  private _entityIds = memoizeOne(
+    (entities: HaMapEntity[]) =>
+      new Set(entities.map((entity) => entity.entity_id))
+  );
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -126,16 +136,18 @@ export class HuiMapOverview extends LitElement {
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 
@@ -225,6 +237,8 @@ export class HuiMapOverview extends LitElement {
       this._moveFocus(changedProps.get("selected"));
       if (this.selected) {
         this._sheet?.snapTo("half");
+        // Loaded here, once `_states` follows the latest `entities`
+        this._loadActivity(this.selected, this._activityRequest);
       }
     }
   }
@@ -290,11 +304,11 @@ export class HuiMapOverview extends LitElement {
     });
   }
 
-  private _getPeople(): HassEntity[] {
+  private _getPeople(): HassEntityState[] {
     return this.entities
       .map((entity) => this._states[entity.entity_id])
       .filter(
-        (stateObj): stateObj is HassEntity =>
+        (stateObj): stateObj is HassEntityState =>
           !!stateObj && computeStateDomain(stateObj) === "person"
       )
       .sort((a, b) => {
@@ -314,7 +328,7 @@ export class HuiMapOverview extends LitElement {
       });
   }
 
-  private _isMe(stateObj: HassEntity): boolean {
+  private _isMe(stateObj: HassEntityState): boolean {
     return (
       !!this._user &&
       computeStateDomain(stateObj) === "person" &&
@@ -322,13 +336,13 @@ export class HuiMapOverview extends LitElement {
     );
   }
 
-  private _personName(stateObj: HassEntity): string {
+  private _personName(stateObj: HassEntityState): string {
     return this._isMe(stateObj)
       ? this._i18n.localize("ui.panel.lovelace.cards.map.overview.me")
       : this._entityName(stateObj);
   }
 
-  private _entityName(stateObj: HassEntity): string {
+  private _entityName(stateObj: HassEntityState): string {
     return (
       this._configuredNames(this.entities).get(stateObj.entity_id) ??
       this._formatters.formatEntityName(stateObj)
@@ -344,11 +358,11 @@ export class HuiMapOverview extends LitElement {
       )
   );
 
-  private _getDevices(): HassEntity[] {
+  private _getDevices(): HassEntityState[] {
     return this.entities
       .map((entity) => this._states[entity.entity_id])
       .filter(
-        (stateObj): stateObj is HassEntity =>
+        (stateObj): stateObj is HassEntityState =>
           !!stateObj &&
           computeStateDomain(stateObj) === "device_tracker" &&
           !!getEntityLocation(stateObj, this._states)
@@ -361,11 +375,11 @@ export class HuiMapOverview extends LitElement {
       );
   }
 
-  private _getZones(): HassEntity[] {
+  private _getZones(): HassEntityState[] {
     return this.entities
       .map((entity) => this._states[entity.entity_id])
       .filter(
-        (stateObj): stateObj is HassEntity =>
+        (stateObj): stateObj is HassEntityState =>
           !!stateObj &&
           computeStateDomain(stateObj) === "zone" &&
           !stateObj.attributes.passive &&
@@ -387,31 +401,13 @@ export class HuiMapOverview extends LitElement {
       });
   }
 
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    if (changedProps.size > 1 || !changedProps.has("_states")) {
-      return true;
-    }
-    // Only the map's entities matter; ignore other state churn
-    const oldStates = changedProps.get("_states") as HassEntities | undefined;
-    return (
-      !oldStates ||
-      this.entities.some(
-        (entity) =>
-          oldStates[entity.entity_id] !== this._states[entity.entity_id]
-      )
-    );
-  }
-
   protected willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
     if (changedProps.has("selected")) {
       this._activity = undefined;
       this._activityFailed = false;
       this._activityExpanded = false;
-      const request = ++this._activityRequest;
-      if (this.selected) {
-        this._loadActivity(this.selected, request);
-      }
+      this._activityRequest++;
     }
   }
 
@@ -427,7 +423,8 @@ export class HuiMapOverview extends LitElement {
   ): Promise<HistoryStates | undefined | null> {
     try {
       return await fetchDateWS(
-        { states: this._states, callWS: this._api.callWS },
+        this._api.callWS,
+        this._states,
         new Date(since),
         new Date(),
         entityIds,
@@ -526,7 +523,7 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderDetail(stateObj: HassEntity) {
+  private _renderDetail(stateObj: HassEntityState) {
     const isZone = computeStateDomain(stateObj) === "zone";
     const zoneCount = isZone ? Number(stateObj.state) : undefined;
     const located = !!getEntityLocation(stateObj, this._states);
@@ -614,7 +611,7 @@ export class HuiMapOverview extends LitElement {
   }
 
   // The zone a person's state names; undefined when away or unknown
-  private _zoneForState(entityState: string): HassEntity | undefined {
+  private _zoneForState(entityState: string): HassEntityState | undefined {
     if (entityState === "not_home" || entityState === "unknown") {
       return undefined;
     }
@@ -626,7 +623,7 @@ export class HuiMapOverview extends LitElement {
   }
 
   // The same color as the zone's marker on the map
-  private _zoneColor(zone: HassEntity): string {
+  private _zoneColor(zone: HassEntityState): string {
     return zoneColor(
       zone.entity_id,
       !!zone.attributes.passive,
@@ -635,7 +632,10 @@ export class HuiMapOverview extends LitElement {
     );
   }
 
-  private _renderTimeline(stateObj: HassEntity, activity: ActivityEntry[]) {
+  private _renderTimeline(
+    stateObj: HassEntityState,
+    activity: ActivityEntry[]
+  ) {
     const shown = this._activityExpanded
       ? activity
       : activity.slice(0, ACTIVITY_INITIAL_ENTRIES);
@@ -660,7 +660,10 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderActivityEntry(stateObj: HassEntity, entry: ActivityEntry) {
+  private _renderActivityEntry(
+    stateObj: HassEntityState,
+    entry: ActivityEntry
+  ) {
     const person = entry.personId ? this._states[entry.personId] : undefined;
     const headline = entry.personId
       ? person
@@ -705,10 +708,10 @@ export class HuiMapOverview extends LitElement {
   }
 
   private _itemsPerTab(
-    people: HassEntity[],
-    devices: HassEntity[],
-    zones: HassEntity[]
-  ): Partial<Record<OverviewTab, HassEntity[]>> {
+    people: HassEntityState[],
+    devices: HassEntityState[],
+    zones: HassEntityState[]
+  ): Partial<Record<OverviewTab, HassEntityState[]>> {
     return {
       ...(people.length ? { people } : {}),
       ...(devices.length ? { devices } : {}),
@@ -717,9 +720,9 @@ export class HuiMapOverview extends LitElement {
   }
 
   private _renderList(
-    people: HassEntity[],
-    devices: HassEntity[],
-    zones: HassEntity[]
+    people: HassEntityState[],
+    devices: HassEntityState[],
+    zones: HassEntityState[]
   ) {
     const itemsPerTab = this._itemsPerTab(people, devices, zones);
     const tabs = Object.keys(itemsPerTab) as OverviewTab[];
@@ -771,7 +774,7 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderItems(tab: OverviewTab, items: HassEntity[]) {
+  private _renderItems(tab: OverviewTab, items: HassEntityState[]) {
     return html`
       <div
         class="list"
@@ -790,7 +793,7 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderEntity(stateObj: HassEntity) {
+  private _renderEntity(stateObj: HassEntityState) {
     const name = this._personName(stateObj);
     const location = getEntityLocation(stateObj, this._states);
 
@@ -813,7 +816,7 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderZone(stateObj: HassEntity) {
+  private _renderZone(stateObj: HassEntityState) {
     const count = Number(stateObj.state);
 
     return html`
@@ -837,7 +840,7 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderAvatar(stateObj: HassEntity, slot?: string) {
+  private _renderAvatar(stateObj: HassEntityState, slot?: string) {
     const picture = stateObj.attributes.entity_picture;
     return html`
       <div class="avatar" slot=${ifDefined(slot)} aria-hidden="true">
@@ -858,7 +861,7 @@ export class HuiMapOverview extends LitElement {
     `;
   }
 
-  private _renderZoneAvatar(zone: HassEntity, slot?: string) {
+  private _renderZoneAvatar(zone: HassEntityState, slot?: string) {
     const color = this._zoneColor(zone);
     return html`
       <div

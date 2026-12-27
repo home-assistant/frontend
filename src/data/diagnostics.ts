@@ -9,17 +9,17 @@ export interface DiagnosticInfo {
 }
 
 export const fetchDiagnosticHandlers = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<DiagnosticInfo[]> =>
-  hass.callWS<DiagnosticInfo[]>({
+  callWS<DiagnosticInfo[]>({
     type: "diagnostics/list",
   });
 
 export const fetchDiagnosticHandler = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: string
 ): Promise<DiagnosticInfo> =>
-  hass.callWS<DiagnosticInfo>({
+  callWS<DiagnosticInfo>({
     type: "diagnostics/get",
     domain,
   });

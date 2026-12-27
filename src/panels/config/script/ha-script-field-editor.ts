@@ -1,6 +1,8 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { slugify } from "../../../common/string/slugify";
 import "../../../components/ha-alert";
@@ -10,11 +12,10 @@ import "../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import type { Field } from "../../../data/script";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 
 @customElement("ha-script-field-editor")
 export default class HaScriptFieldEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property() public key!: string;
 
@@ -64,7 +65,7 @@ export default class HaScriptFieldEditor extends LitElement {
           ? html`${
                 this._yamlError
                   ? html`<ha-alert alert-type="error">
-                      ${this.hass.localize(
+                      ${this._localize(
                         `ui.panel.config.script.editor.field.${this._yamlError}`
                       )}
                     </ha-alert>`
@@ -78,7 +79,6 @@ export default class HaScriptFieldEditor extends LitElement {
               .schema=${schema}
               .data=${data}
               .error=${this._uiError}
-              .hass=${this.hass}
               .disabled=${this.disabled}
               .computeLabel=${this._computeLabelCallback}
               .computeError=${this._computeError}
@@ -96,13 +96,11 @@ export default class HaScriptFieldEditor extends LitElement {
     }
     const slugifyName = this.field.name
       ? slugify(this.field.name)
-      : this.hass.localize("ui.panel.config.script.editor.field.field") ||
-        "field";
+      : this._localize("ui.panel.config.script.editor.field.field") || "field";
     const regex = new RegExp(`^${slugifyName}(_\\d)?$`);
     if (regex.test(this.key)) {
       let key = !value.name
-        ? this.hass.localize("ui.panel.config.script.editor.field.field") ||
-          "field"
+        ? this._localize("ui.panel.config.script.editor.field.field") || "field"
         : slugify(value.name);
       if (this.excludeKeys.includes(key)) {
         let uniqueKey: string;
@@ -177,10 +175,10 @@ export default class HaScriptFieldEditor extends LitElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(`ui.panel.config.script.editor.field.${schema.name}`);
+    this._localize(`ui.panel.config.script.editor.field.${schema.name}`);
 
   private _computeError = (error: string) =>
-    this.hass.localize(`ui.panel.config.script.editor.field.${error}` as any) ||
+    this._localize(`ui.panel.config.script.editor.field.${error}` as any) ||
     error;
 
   static styles = haStyle;

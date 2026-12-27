@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type {
   EntityRegistryDisplayEntry,
   EntityRegistryEntry,
@@ -56,7 +56,7 @@ const computeTextOnlyName = (
  * while the real formatter is still loading.
  */
 export const computeEntityNameDisplayWithoutContext = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   name?: string | EntityNameItem | EntityNameItem[],
   options?: EntityNameOptions
 ): string => {
@@ -125,7 +125,7 @@ export const computeEntityEntryNameParts = (
 };
 
 export const computeEntityNameParts = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   registries: HomeAssistantRegistries,
   options?: EntityNamePartsOptions
 ): EntityNameParts => {
@@ -139,7 +139,7 @@ export const computeEntityNameParts = (
 };
 
 export const computeDefaultEntityNameItems = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   registries: HomeAssistantRegistries
 ): EntityNameItem[] => {
   const parts = computeEntityNameParts(stateObj, registries);
@@ -147,7 +147,7 @@ export const computeDefaultEntityNameItems = (
 };
 
 export const computeEntityNameDisplay = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   name: string | EntityNameItem | EntityNameItem[] | undefined,
   registries: HomeAssistantRegistries,
   options?: EntityNameOptions
@@ -194,7 +194,7 @@ export const computeEntityNameDisplay = (
 };
 
 export const computeEntitySearchLabels = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   registries: HomeAssistantRegistries
 ) => {
   const parts = computeEntityNameParts(stateObj, registries, {
@@ -221,7 +221,7 @@ export interface EntityPickerDisplayOptions extends HomeAssistantRegistries {
 
 export const computeEntityPickerDisplay = (
   options: EntityPickerDisplayOptions,
-  stateObj: HassEntity
+  stateObj: HassEntityState
 ): EntityPickerDisplay => {
   const parts = computeEntityNameParts(stateObj, options);
 

@@ -1,12 +1,15 @@
 import type {
-  HassEntities,
-  HassEntityAttributeBase,
-  HassEntityBase,
+  Connection,
+  HassEntityStates,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
   HassEvent,
 } from "home-assistant-js-websocket";
+import memoizeOne from "memoize-one";
 import { BINARY_STATE_OFF, BINARY_STATE_ON } from "../common/const";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeStateDomain } from "../common/entity/compute_state_domain";
+import { getEntityIds } from "../common/entity/get_entity_ids";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { formatNumber } from "../common/number/format_number";
 import { caseInsensitiveStringCompare } from "../common/string/compare";
@@ -25,7 +28,7 @@ export enum UpdateEntityFeature {
   RELEASE_NOTES = 16,
 }
 
-interface UpdateEntityAttributes extends HassEntityAttributeBase {
+interface UpdateEntityAttributes extends HassEntityStateAttributeBase {
   auto_update: boolean | null;
   display_precision: number;
   installed_version: string | null;
@@ -38,7 +41,7 @@ interface UpdateEntityAttributes extends HassEntityAttributeBase {
   update_percentage: number | null;
 }
 
-export interface UpdateEntity extends HassEntityBase {
+export interface UpdateEntity extends HassEntityStateBase {
   attributes: UpdateEntityAttributes;
 }
 
@@ -79,13 +82,25 @@ export const updateButtonIsDisabled = (entity: UpdateEntity): boolean =>
 export const updateIsInstalling = (entity: UpdateEntity): boolean =>
   !!entity.attributes.in_progress;
 
+export interface UpdateReleaseNotesMessage {
+  severity: "info" | "warning" | "error";
+  message: string;
+}
+
+export interface UpdateReleaseNotes {
+  release_notes: string | null;
+  messages: UpdateReleaseNotesMessage[];
+}
+
 export const updateReleaseNotes = (
   hass: Pick<HomeAssistant, "callWS">,
-  entityId: string
+  entityId: string,
+  language: string
 ) =>
-  hass.callWS<string | null>({
+  hass.callWS<UpdateReleaseNotes>({
     type: "update/release_notes",
     entity_id: entityId,
+    language,
   });
 
 const HOME_ASSISTANT_CORE_TITLE = "Home Assistant Core";
@@ -106,7 +121,7 @@ export const isSystemUpdate = (entity: UpdateEntity): boolean => {
 };
 
 export const filterUpdateEntities = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   language?: string
 ) =>
@@ -140,8 +155,22 @@ export const filterUpdateEntities = (
     );
   });
 
+const findUpdateEntityIds = memoizeOne((entityIds: string[]) =>
+  entityIds.filter((entityId) => computeDomain(entityId) === "update")
+);
+
+export const countInstallableUpdates = (
+  states: HassEntityStates,
+  entities?: HomeAssistant["entities"]
+): number =>
+  findUpdateEntityIds(getEntityIds(states)).filter(
+    (entityId) =>
+      !entities?.[entityId]?.hidden &&
+      updateCanInstall(states[entityId] as UpdateEntity)
+  ).length;
+
 export const filterUpdateEntitiesParameterized = (
-  entities: HassEntities,
+  entities: HassEntityStates,
   formatEntityName: HomeAssistant["formatEntityName"],
   showSkipped = false,
   showNotInstallable = false
@@ -154,11 +183,11 @@ export const filterUpdateEntitiesParameterized = (
   });
 
 export const installUpdates = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entityIds: string[],
   notifyOnError = true
 ) =>
-  hass.callService(
+  callService(
     "update",
     "install",
     {
@@ -170,12 +199,13 @@ export const installUpdates = (
 
 export const checkForEntityUpdates = async (
   element: HTMLElement,
-  hass: HomeAssistant
+  states: HassEntityStates,
+  localize: LocalizeFunc,
+  connection: Connection,
+  callService: HomeAssistant["callService"]
 ) => {
-  const updateEntities = filterUpdateEntities(
-    hass.states,
-    hass.formatEntityName,
-    hass.locale.language
+  const updateEntities = Object.values(states).filter(
+    (entity) => computeStateDomain(entity) === "update"
   );
   const entities = updateEntities
     .filter((entity) => !entity.attributes.restored)
@@ -186,8 +216,8 @@ export const checkForEntityUpdates = async (
       ? "update_integrations_not_loaded"
       : "no_update_entities";
     showAlertDialog(element, {
-      title: hass.localize(`ui.panel.config.updates.${messageKey}.title`),
-      text: hass.localize(`ui.panel.config.updates.${messageKey}.description`),
+      title: localize(`ui.panel.config.updates.${messageKey}.title`),
+      text: localize(`ui.panel.config.updates.${messageKey}.description`),
       warning: true,
     });
     return;
@@ -195,18 +225,18 @@ export const checkForEntityUpdates = async (
 
   showToast(element, {
     id: "check-updates",
-    message: hass.localize("ui.panel.config.updates.checking_updates"),
+    message: localize("ui.panel.config.updates.checking_updates"),
   });
 
   let updated = 0;
 
-  const unsubscribeEvents = await hass.connection.subscribeEvents<HassEvent>(
+  const unsubscribeEvents = await connection.subscribeEvents<HassEvent>(
     (event) => {
       if (computeDomain(event.data.entity_id) === "update") {
         updated++;
         showToast(element, {
           id: "check-updates",
-          message: hass.localize("ui.panel.config.updates.updates_refreshed", {
+          message: localize("ui.panel.config.updates.updates_refreshed", {
             count: updated,
           }),
         });
@@ -215,7 +245,7 @@ export const checkForEntityUpdates = async (
     "state_changed"
   );
 
-  await hass.callService("homeassistant", "update_entity", {
+  await callService("homeassistant", "update_entity", {
     entity_id: entities,
   });
 
@@ -229,7 +259,7 @@ export const checkForEntityUpdates = async (
   if (updated === 0) {
     showToast(element, {
       id: "check-updates",
-      message: hass.localize("ui.panel.config.updates.no_new_updates"),
+      message: localize("ui.panel.config.updates.no_new_updates"),
     });
   }
 };

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { supportsVacuumFanSpeedCardFeature } from "../../../../src/panels/lovelace/card-features/hui-vacuum-fan-speed-card-feature";
 import { VacuumEntityFeature } from "../../../../src/data/vacuum";
 import type { HomeAssistant } from "../../../../src/types";
 
 const entity = (
   entityId: string,
-  attributes: HassEntity["attributes"] = {}
-): HassEntity =>
+  attributes: HassEntityState["attributes"] = {}
+): HassEntityState =>
   ({
     entity_id: entityId,
     state: "on",
@@ -15,9 +15,9 @@ const entity = (
     last_changed: "",
     last_updated: "",
     context: { id: "", parent_id: null, user_id: null },
-  }) as HassEntity;
+  }) as HassEntityState;
 
-const hassWith = (...entities: HassEntity[]): HomeAssistant =>
+const hassWith = (...entities: HassEntityState[]): HomeAssistant =>
   ({
     states: Object.fromEntries(entities.map((e) => [e.entity_id, e])),
   }) as unknown as HomeAssistant;

@@ -1,20 +1,27 @@
+import type { Auth } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import type { CastManager } from "../../../cast/cast_manager";
 import {
   castSendShowLovelaceView,
   ensureConnectedCastSession,
 } from "../../../cast/receiver_messages";
+import { consume } from "../../../common/decorators/consume";
 import "../../../components/ha-button";
 import "../../../components/ha-icon";
-import type { HomeAssistant } from "../../../types";
+import { configContext } from "../../../data/context";
 import type { CastConfig, LovelaceRow } from "../entity-rows/types";
 
 @customElement("hui-cast-row")
 class HuiCastRow extends LitElement implements LovelaceRow {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth,
+  })
+  private _auth!: Auth;
 
   @state() private _config?: CastConfig;
 
@@ -44,10 +51,6 @@ class HuiCastRow extends LitElement implements LovelaceRow {
       view: 0,
       ...config,
     };
-  }
-
-  protected shouldUpdate(changedProperties: PropertyValues<this>) {
-    return !(changedProperties.size === 1 && changedProperties.has("hass"));
   }
 
   protected render() {
@@ -99,7 +102,7 @@ class HuiCastRow extends LitElement implements LovelaceRow {
       this._noHTTPS = true;
     }
     import("../../../cast/cast_manager").then(({ getCastManager }) =>
-      getCastManager(this.hass.auth).then(
+      getCastManager(this._auth).then(
         (mgr) => {
           this._castManager = mgr;
           if (this.isConnected) {
@@ -141,10 +144,10 @@ class HuiCastRow extends LitElement implements LovelaceRow {
   }
 
   private async _sendLovelace() {
-    await ensureConnectedCastSession(this._castManager!, this.hass.auth);
+    await ensureConnectedCastSession(this._castManager!, this._auth);
     castSendShowLovelaceView(
       this._castManager!,
-      this.hass.auth.data.hassUrl,
+      this._auth.data.hassUrl,
       this._config!.view!,
       this._config!.dashboard
     );

@@ -57,7 +57,8 @@
     margin: 0 16px 16px;
     text-align: center;
   }
-  /* Margins, not flex `gap` (Safari 14.1). */
+  /* Margins, not flex `gap` (Chrome 84, Safari 14.1; shown to unsupported
+     browsers too). */
   #ha-launch-screen .ha-launch-screen-actions {
     display: flex;
     flex-direction: column;

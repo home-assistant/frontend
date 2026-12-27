@@ -42,6 +42,7 @@ export default [
           "ha-input",
           "ha-textarea",
           "ha-picker-combo-box",
+          "ha-schedule-timeline",
         ],
       },
       {
@@ -144,6 +145,7 @@ export default [
           "iframe-card",
           "markdown-card",
           "todo-list-card",
+          "timer-list-card",
         ],
       },
     ],
@@ -171,7 +173,7 @@ export default [
       },
       {
         header: "Inputs and values",
-        pages: ["input-number", "input-text", "number", "timer"],
+        pages: ["input-number", "input-text", "number", "timer", "timer-list"],
       },
       {
         header: "Time and schedules",

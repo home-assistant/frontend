@@ -1,9 +1,14 @@
+import type { ContextType } from "@lit/context";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { stringCompare } from "../../../../common/string/compare";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import type { HomeAssistant } from "../../../../types";
+import {
+  apiContext,
+  internationalizationContext,
+} from "../../../../data/context";
 
 interface EventListenerCount {
   event: string;
@@ -12,7 +17,12 @@ interface EventListenerCount {
 
 @customElement("events-list")
 class EventsList extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public events: EventListenerCount[] = [];
 
@@ -26,7 +36,7 @@ class EventsList extends LitElement {
                 >${event.event}</a
               >
               <span>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.tools.tabs.events.count_listeners",
                   {
                     count: event.listener_count,
@@ -41,12 +51,12 @@ class EventsList extends LitElement {
   }
 
   protected async firstUpdated() {
-    const events = await this.hass.callApi<EventListenerCount[]>(
+    const events = await this._api.callApi<EventListenerCount[]>(
       "GET",
       "events"
     );
     this.events = events.sort((e1, e2) =>
-      stringCompare(e1.event, e2.event, this.hass.locale.language)
+      stringCompare(e1.event, e2.event, this._i18n.locale.language)
     );
   }
 

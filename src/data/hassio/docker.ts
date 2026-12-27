@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../../types";
+import type { CallWS } from "../../types";
 
 type HassioDockerRegistries = Record<string, { username: string }>;
 
@@ -8,19 +8,19 @@ type HassioDockerRegistryCredentials = Record<
 >;
 
 export const fetchHassioDockerRegistries = async (
-  hass: HomeAssistant
+  callWS: CallWS
 ): Promise<{ registries: HassioDockerRegistries }> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: `/docker/registries`,
     method: "get",
   });
 
 export const addHassioDockerRegistry = async (
-  hass: HomeAssistant,
+  callWS: CallWS,
   data: HassioDockerRegistryCredentials
 ) => {
-  await hass.callWS({
+  await callWS({
     type: "supervisor/api",
     endpoint: `/docker/registries`,
     method: "post",
@@ -29,10 +29,10 @@ export const addHassioDockerRegistry = async (
 };
 
 export const removeHassioDockerRegistry = async (
-  hass: HomeAssistant,
+  callWS: CallWS,
   registry: string
 ) => {
-  await hass.callWS({
+  await callWS({
     type: "supervisor/api",
     endpoint: `/docker/registries/${registry}`,
     method: "delete",

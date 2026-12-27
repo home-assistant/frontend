@@ -22,7 +22,7 @@ import type { HaListItemRegistrationDetail, HaListMoveTarget } from "./types";
  *
  * @slot - List items (`<ha-list-item-*>`).
  *
- * @csspart base - The outer container (`<div role="list">`).
+ * @csspart base - The outer container (`<div>`). The `list` role is set on the host.
  *
  * @cssprop --ha-list-gap - Spacing between items. Defaults to `0`.
  * @cssprop --ha-list-padding - Padding around the list content. Defaults to `0`.

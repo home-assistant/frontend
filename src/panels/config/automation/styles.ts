@@ -68,7 +68,6 @@ export const rowStyles = css`
   .trigger-leading {
     display: inline-flex;
     align-items: center;
-    gap: var(--ha-space-2);
   }
 
   .trigger-leading {
@@ -77,7 +76,6 @@ export const rowStyles = css`
 
   .trigger-leading ha-trigger-icon,
   .trigger-leading ha-svg-icon {
-    --mdc-icon-size: 20px;
     flex-shrink: 0;
   }
 
@@ -87,6 +85,7 @@ export const rowStyles = css`
     align-items: center;
     width: 22px;
     height: 22px;
+    margin-inline-end: var(--ha-space-2);
     border: 2px dotted var(--ha-color-border-neutral-normal);
     border-radius: var(--ha-border-radius-circle);
     box-sizing: border-box;
@@ -116,13 +115,19 @@ export const rowStyles = css`
   .note-indicator {
     color: var(--ha-color-on-neutral-normal);
   }
-  .note-indicator + ha-tooltip::part(body) {
+  .note-indicator + ha-tooltip::part(body),
+  .error-indicator + ha-tooltip::part(body) {
     cursor: default;
     max-width: 300px;
   }
   .note-indicator + ha-tooltip p {
     white-space: pre-wrap;
     margin: 0;
+  }
+
+  .error-indicator {
+    color: var(--ha-color-on-danger-quiet);
+    padding: var(--ha-space-3);
   }
 `;
 
@@ -232,18 +237,14 @@ export const manualEditorStyles = css`
   }
 
   .has-bottom-sheet {
-    --automation-bottom-sheet-height: 50vh;
+    --automation-bottom-sheet-height: calc(
+      0.5 * var(--ha-dynamic-viewport-height)
+    );
     /* The backdrop covers the editor when the sheet is at full height */
     --automation-bottom-sheet-covered-height: min(
       var(--automation-bottom-sheet-settled-height, 100vh),
       var(--automation-bottom-sheet-height)
     );
-  }
-  /* A custom property can't fall back from dvh to vh by being declared twice */
-  @supports (height: 1dvh) {
-    .has-bottom-sheet {
-      --automation-bottom-sheet-height: 50dvh;
-    }
   }
   .has-bottom-sheet .content {
     padding-bottom: calc(
@@ -260,9 +261,13 @@ export const manualEditorStyles = css`
     position: fixed;
     top: calc(var(--header-height) + 16px);
     height: calc(-81px + 100vh - var(--safe-area-inset-top, 0px));
-    height: calc(-81px + 100dvh - var(--safe-area-inset-top, 0px));
     width: var(--sidebar-width);
     display: block;
+  }
+  @supports (height: 1dvh) {
+    ha-automation-sidebar {
+      height: calc(-81px + 100dvh - var(--safe-area-inset-top, 0px));
+    }
   }
 
   ha-automation-sidebar.hidden {
@@ -279,6 +284,11 @@ export const manualEditorStyles = css`
   }
   .header a {
     color: var(--secondary-text-color);
+  }
+
+  .errors-alert {
+    display: block;
+    margin-bottom: var(--ha-space-2);
   }
 `;
 

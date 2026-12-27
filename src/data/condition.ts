@@ -2,6 +2,7 @@ import { mdiClockOutline, mdiShape, mdiWeatherSunny } from "@mdi/js";
 import type { Connection } from "home-assistant-js-websocket";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeObjectId } from "../common/entity/compute_object_id";
+import type { HaFormVisible } from "../components/ha-form/types";
 import type { AutomationElementGroupCollection } from "./automation";
 import type { Selector, TargetSelector } from "./selector";
 
@@ -65,6 +66,7 @@ export interface ConditionDescription {
       required?: boolean;
       selector?: Selector;
       context?: Record<string, string>;
+      visible?: HaFormVisible;
     }
   >;
 }

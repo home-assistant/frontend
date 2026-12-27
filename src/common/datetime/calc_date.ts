@@ -10,6 +10,7 @@ import {
   endOfDay,
   differenceInDays,
   addDays,
+  isSameMinute,
 } from "date-fns";
 import { TZDate } from "@date-fns/tz";
 import type { HassConfig } from "home-assistant-js-websocket";
@@ -68,7 +69,9 @@ export const shiftToServerTimeZone = (
     date.getMilliseconds(),
     config.time_zone
   ).getTime();
-  // TZDate is invalid where Intl lacks "longOffset" (Chrome < 95, Safari < 15.4)
+  // TZDate is invalid where Intl lacks "longOffset": Chrome before 95, Samsung
+  // before 17. Safari (15.4) and Firefox (91) have it at their [legacy] floors.
+  // Remove when the [legacy] floors are Chrome 95 and Samsung 17.
   return Number.isNaN(shifted) ? date : new Date(shifted);
 };
 
@@ -138,13 +141,14 @@ export const shiftDateRange = (
   } else if (
     calcDateProperty(
       startDate,
-      (date) => startOfDay(date).getMilliseconds() === date.getMilliseconds(),
+      (date) => isSameMinute(date, startOfDay(date)),
       locale,
       config
     ) &&
+    // Picked days end at 23:59, presets at 23:59:59.999
     calcDateProperty(
       endDate,
-      (date) => endOfDay(date).getMilliseconds() === date.getMilliseconds(),
+      (date) => isSameMinute(date, endOfDay(date)),
       locale,
       config
     )

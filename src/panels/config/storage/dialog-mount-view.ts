@@ -406,7 +406,12 @@ class ViewMountDialog extends DirtyStateProviderMixin<
           target="_blank"
           rel="noreferrer"
         >
-          <ha-icon-button .path=${mdiHelpCircleOutline}></ha-icon-button>
+          <ha-icon-button
+            .path=${mdiHelpCircleOutline}
+            .label=${this._i18n.localize(
+              "ui.panel.config.storage.network_mounts.documentation"
+            )}
+          ></ha-icon-button>
         </a>
         ${
           this._error
@@ -633,7 +638,7 @@ class ViewMountDialog extends DirtyStateProviderMixin<
       if (!this.isConnected) {
         return;
       }
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._i18n.localize);
       this._waiting = false;
       progressButton.actionError();
       if (this._data!.type === "cifs" && !this._showCIFSVersion) {
@@ -658,7 +663,7 @@ class ViewMountDialog extends DirtyStateProviderMixin<
       if (!this.isConnected) {
         return;
       }
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._i18n.localize);
       this._waiting = false;
       return;
     }

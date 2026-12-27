@@ -1,17 +1,30 @@
-import { mdiClose, mdiHelpCircleOutline } from "@mdi/js";
+import {
+  mdiClose,
+  mdiFullscreen,
+  mdiFullscreenExit,
+  mdiHelpCircleOutline,
+} from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import deepFreeze from "deep-freeze";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
+import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ctrlOrCmdLabel } from "../../../../common/keyboard/ctrl-or-cmd";
 import {
+  configContext,
   fireRelatedContext,
+  internationalizationContext,
   type RelatedContextItem,
 } from "../../../../data/context";
-import { computeRTLDirection } from "../../../../common/util/compute_rtl";
+import {
+  computeRTL,
+  emitRTLDirection,
+} from "../../../../common/util/compute_rtl";
 import { stripDefaults } from "../../../../common/util/strip-defaults";
 import { withViewTransition } from "../../../../common/util/view-transition";
 import "../../../../components/ha-button";
@@ -35,7 +48,10 @@ import {
   haStyleDialogFixedTop,
   haStyleScrollbar,
 } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
 import "../../cards/hui-card";
@@ -72,9 +88,20 @@ export class HuiDialogEditCard
 
   @property({ type: Boolean, reflect: true }) public large = false;
 
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
   @state() private _params?: EditCardDialogParams;
 
   @state() private _open = false;
+
+  @state() private _animateWidth = false;
+
+  private _largeBeforeCodeEditor = false;
 
   @state() private _cardConfig?: LovelaceCardConfig;
 
@@ -104,6 +131,7 @@ export class HuiDialogEditCard
     this._cardConfig = params.cardConfig;
 
     this.large = false;
+    this._animateWidth = false;
     if (this._cardConfig && !Object.isFrozen(this._cardConfig)) {
       this._cardConfig = deepFreeze(this._cardConfig);
     }
@@ -149,7 +177,7 @@ export class HuiDialogEditCard
 
     if (oldConfig?.type !== this._cardConfig!.type) {
       this._documentationURL = getCardDocumentationURL(
-        this.hass,
+        this._hassConfig.config.version,
         this._cardConfig!.type
       );
     }
@@ -188,16 +216,16 @@ export class HuiDialogEditCard
           cardName = cardName.substring(0, cardName.length - 5);
         }
       } else {
-        cardName = this.hass!.localize(
+        cardName = this._i18n.localize(
           `ui.panel.lovelace.editor.card.${this._cardConfig.type}.name`
         );
       }
-      heading = this.hass!.localize(
+      heading = this._i18n.localize(
         "ui.panel.lovelace.editor.edit_card.typed_header",
         { type: cardName }
       );
     } else {
-      heading = this.hass!.localize(
+      heading = this._i18n.localize(
         "ui.panel.lovelace.editor.edit_card.header"
       );
     }
@@ -205,7 +233,13 @@ export class HuiDialogEditCard
     return html`
       <ha-dialog
         .open=${this._open}
+        .accessibleLabel=${heading}
         .width=${this.large ? "full" : "large"}
+        class=${classMap({
+          "animate-width": this._animateWidth,
+          "yaml-mode": !this._GUImode,
+        })}
+        @dialog-set-fullscreen=${this._stopWidthAnimation}
         .preventScrimClose=${this.isEffectiveDirtyState}
         @keydown=${this._ignoreKeydown}
         @closed=${this._dialogClosed}
@@ -213,15 +247,21 @@ export class HuiDialogEditCard
         <ha-icon-button
           slot="headerNavigationIcon"
           @click=${this._cancel}
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._i18n.localize("ui.common.close")}
           .path=${mdiClose}
         ></ha-icon-button>
-        <span
-          slot="headerTitle"
-          class="title-enlargeable"
-          @click=${this._enlarge}
-          >${heading}</span
-        >
+        <span slot="headerTitle">${heading}</span>
+        <ha-icon-button
+          slot="headerActionItems"
+          class="enlarge"
+          .path=${this.large ? mdiFullscreenExit : mdiFullscreen}
+          .label=${this._i18n.localize(
+            this.large
+              ? "ui.panel.lovelace.editor.edit_card.shrink"
+              : "ui.panel.lovelace.editor.edit_card.enlarge"
+          )}
+          @click=${this._toggleLarge}
+        ></ha-icon-button>
         ${
           this._documentationURL !== undefined
             ? html`
@@ -229,10 +269,15 @@ export class HuiDialogEditCard
                   .path=${mdiHelpCircleOutline}
                   slot="headerActionItems"
                   href=${this._documentationURL}
-                  title=${this.hass!.localize("ui.panel.lovelace.menu.help")}
+                  .label=${this._i18n.localize("ui.panel.lovelace.menu.help")}
                   target="_blank"
                   rel="noreferrer"
-                  dir=${computeRTLDirection(this.hass)}
+                  dir=${emitRTLDirection(
+                    computeRTL(
+                      this._i18n.language,
+                      this._i18n.translationMetadata.translations
+                    )
+                  )}
                 ></ha-icon-button>
               `
             : nothing
@@ -275,7 +320,11 @@ export class HuiDialogEditCard
             ${
               this._error
                 ? html`
-                    <ha-spinner aria-label="Can't update card"></ha-spinner>
+                    <ha-spinner
+                      .accessibleLabel=${this._i18n.localize(
+                        "ui.panel.lovelace.editor.edit_card.preview_error"
+                      )}
+                    ></ha-spinner>
                   `
                 : ``
             }
@@ -293,14 +342,18 @@ export class HuiDialogEditCard
                     id="toggle-editor-mode"
                     appearance="plain"
                   >
-                    ${this.hass!.localize(
+                    ${this._i18n.localize(
                       !this._cardEditorEl || this._GUImode
                         ? "ui.panel.lovelace.editor.edit_card.show_code_editor"
                         : "ui.panel.lovelace.editor.edit_card.show_visual_editor"
                     )}
                   </ha-button>
-                  <ha-tooltip slot="secondaryAction" for="toggle-editor-mode">
-                    ${ctrlOrCmdLabel(this.hass!.localize)}+Shift+Y
+                  <ha-tooltip
+                    slot="secondaryAction"
+                    for="toggle-editor-mode"
+                    association="description"
+                  >
+                    ${ctrlOrCmdLabel(this._i18n.localize)}+Shift+Y
                   </ha-tooltip>
                 `
               : ""
@@ -310,7 +363,7 @@ export class HuiDialogEditCard
             slot="secondaryAction"
             @click=${this._cancel}
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._i18n.localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -318,17 +371,21 @@ export class HuiDialogEditCard
             @click=${this._save}
             .loading=${this._saving}
           >
-            ${this.hass!.localize("ui.common.save")}
+            ${this._i18n.localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
     `;
   }
 
-  private _enlarge() {
-    withViewTransition(() => {
-      this.large = !this.large;
-    });
+  private _toggleLarge() {
+    this._animateWidth = true;
+    this.large = !this.large;
+  }
+
+  // The code editor's fullscreen changes the height at once, so the width must not lag behind
+  private _stopWidthAnimation() {
+    this._animateWidth = false;
   }
 
   private _ignoreKeydown(ev: KeyboardEvent) {
@@ -347,11 +404,21 @@ export class HuiDialogEditCard
 
   private _handleGUIModeChanged(ev: HASSDomEvent<GUIModeChangedEvent>): void {
     ev.stopPropagation();
+    // Fired again on every error while staying in the same mode
+    if (ev.detail.guiMode !== this._GUImode) {
+      if (ev.detail.guiMode) {
+        this.large = this._largeBeforeCodeEditor;
+      } else {
+        this._largeBeforeCodeEditor = this.large;
+        this.large = true;
+      }
+    }
     this._GUImode = ev.detail.guiMode;
     this._guiModeAvailable = ev.detail.guiModeAvailable;
   }
 
   private _toggleMode(): void {
+    this._animateWidth = true;
     withViewTransition(() => {
       this._cardEditorEl?.toggleMode();
     });
@@ -394,14 +461,14 @@ export class HuiDialogEditCard
       setTimeout(resolve, 0);
     });
     const confirm = await showConfirmationDialog(this, {
-      title: this.hass!.localize(
+      title: this._i18n.localize(
         "ui.panel.lovelace.editor.edit_card.unsaved_changes"
       ),
-      text: this.hass!.localize(
+      text: this._i18n.localize(
         "ui.panel.lovelace.editor.edit_card.confirm_cancel"
       ),
-      dismissText: this.hass!.localize("ui.common.stay"),
-      confirmText: this.hass!.localize("ui.common.leave"),
+      dismissText: this._i18n.localize("ui.common.stay"),
+      confirmText: this._i18n.localize("ui.common.leave"),
     });
     if (confirm) {
       this._cancel();
@@ -429,7 +496,7 @@ export class HuiDialogEditCard
       await this._params!.saveCardConfig(this._cardConfig!);
       this._saving = false;
       this._markDirtyStateClean();
-      showSaveSuccessToast(this, this.hass);
+      showSaveSuccessToast(this, this._i18n.localize);
       this.closeDialog();
     } catch (err: any) {
       showToast(this, {
@@ -571,8 +638,29 @@ export class HuiDialogEditCard
         ha-dialog ha-icon-button[slot="headerActionItems"] {
           color: var(--secondary-text-color);
         }
-        .title-enlargeable {
-          display: block;
+        @supports (min-height: min(1px, 2px)) {
+          @media (min-width: 1000px) {
+            ha-dialog.yaml-mode {
+              /* Minus the toolbar of the code editor */
+              --code-mirror-min-height: min(
+                500px,
+                var(--code-mirror-max-height, 100vh) - 28px
+              );
+            }
+          }
+        }
+        ha-dialog.animate-width {
+          --ha-dialog-width-transition:
+            min-width var(--ha-animation-duration-normal) ease-out,
+            max-width var(--ha-animation-duration-normal) ease-out;
+        }
+        ha-dialog[fullscreen] .enlarge {
+          display: none;
+        }
+        @media (max-width: 999px) {
+          .enlarge {
+            display: none;
+          }
         }
       `,
     ];

@@ -1,8 +1,9 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { load, YAML11_SCHEMA } from "js-yaml";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, queryAll } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import {
   any,
   array,
@@ -13,6 +14,8 @@ import {
   string,
   union,
 } from "superstruct";
+import { consume } from "../../../common/decorators/consume";
+import { configContext } from "../../../data/context";
 import { ensureArray } from "../../../common/array/ensure-array";
 import { canOverrideAlphanumericInput } from "../../../common/dom/can-override-input";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -74,7 +77,11 @@ const automationConfigStruct = union([
 export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomationConfig>(
   LitElement
 ) {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @queryAll("ha-automation-action, ha-automation-condition")
   protected collapsableElements?: NodeListOf<
@@ -94,7 +101,7 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
       }
       <div class="header">
         <h2 id="triggers-heading" class="name">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.automation.editor.triggers.header"
           )}
         </h2>
@@ -102,7 +109,7 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
       ${
         !ensureArray(this.config.triggers)?.length
           ? html`<p>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.triggers.description"
               )}
             </p>`
@@ -116,7 +123,6 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
         .triggers=${this.config.triggers || []}
         .highlightedTriggers=${this.pastedConfig?.triggers}
         @value-changed=${this._triggerChanged}
-        .hass=${this.hass}
         .editorDirty=${this.dirty}
         .disabled=${this.disabled || this.saving}
         .narrow=${this.narrow}
@@ -129,20 +135,20 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
 
       <div class="header">
         <h2 id="conditions-heading" class="name">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.automation.editor.conditions.header"
           )}
           <span class="small"
-            >(${this.hass.localize("ui.common.optional")})</span
+            >(${this._i18n.localize("ui.common.optional")})</span
           >
         </h2>
       </div>
       ${
         !ensureArray(this.config.conditions)?.length
           ? html`<p>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.conditions.description",
-                { user: this.hass.user?.name || "Alice" }
+                { user: this._config.user?.name || "Alice" }
               )}
             </p>`
           : nothing
@@ -155,7 +161,6 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
         .conditions=${this.config.conditions || []}
         .highlightedConditions=${this.pastedConfig?.conditions}
         @value-changed=${this._conditionChanged}
-        .hass=${this.hass}
         .editorDirty=${this.dirty}
         .disabled=${this.disabled || this.saving}
         .narrow=${this.narrow}
@@ -168,7 +173,7 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
 
       <div class="header">
         <h2 id="actions-heading" class="name">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.automation.editor.actions.header"
           )}
         </h2>
@@ -176,7 +181,7 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
       ${
         !ensureArray(this.config.actions)?.length
           ? html`<p>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.automation.editor.actions.description"
               )}
             </p>`
@@ -193,7 +198,6 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
         @open-sidebar=${this.openSidebar}
         @request-close-sidebar=${this.triggerCloseSidebar}
         @close-sidebar=${this.handleCloseSidebar}
-        .hass=${this.hass}
         .editorDirty=${this.dirty}
         .narrow=${this.narrow}
         .disabled=${this.disabled || this.saving}
@@ -249,7 +253,7 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
       loaded = load(paste, { schema: YAML11_SCHEMA });
     } catch (_err: any) {
       showEditorToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.config.automation.editor.paste_invalid_yaml"
         ),
         duration: 4000,
@@ -344,7 +348,7 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
       assert(normalized, automationConfigStruct);
     } catch (_err: any) {
       showEditorToast(this, {
-        message: this.hass.localize(
+        message: this._i18n.localize(
           "ui.panel.config.automation.editor.paste_invalid_config"
         ),
         duration: 4000,
@@ -454,12 +458,12 @@ export class HaManualAutomationEditor extends ManualEditorMixin<ManualAutomation
   protected showPastedToastWithUndo() {
     showEditorToast(this, {
       id: PASTED_CONFIG_TOAST_ID,
-      message: this.hass.localize(
+      message: this._i18n.localize(
         "ui.panel.config.automation.editor.paste_toast_message"
       ),
       duration: 4000,
       action: {
-        text: this.hass.localize("ui.common.undo"),
+        text: this._i18n.localize("ui.common.undo"),
         action: () => {
           fireEvent(this, "undo-change");
 
@@ -510,6 +514,7 @@ declare global {
 
   interface HASSDomEvents {
     "open-sidebar": SidebarConfig;
+    "refresh-sidebar": SidebarConfig;
     "request-close-sidebar": undefined;
     "close-sidebar": undefined;
   }

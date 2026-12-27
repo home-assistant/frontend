@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../types";
+import type { Connection } from "home-assistant-js-websocket";
 
 export type BackupManagerState =
   "idle" | "create_backup" | "receive_backup" | "restore_backup" | "blocked";
@@ -91,11 +91,11 @@ export type ManagerStateEvent =
 export type BackupSubscriptionEvent = ManagerStateEvent | UploadBackupEvent;
 
 export const subscribeBackupEvents = (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: Connection,
   callback: (event: BackupSubscriptionEvent) => void,
   preCheck?: () => boolean | Promise<boolean>
 ) =>
-  hass.connection.subscribeMessage<BackupSubscriptionEvent>(
+  connection.subscribeMessage<BackupSubscriptionEvent>(
     callback,
     {
       type: "backup/subscribe_events",
@@ -104,10 +104,10 @@ export const subscribeBackupEvents = (
   );
 
 export const getBackupState = async (
-  hass: Pick<HomeAssistant, "connection">
+  connection: Connection
 ): Promise<BackupManagerState> => {
   let state: BackupManagerState = "idle";
-  const unsub = await subscribeBackupEvents(hass, (event) => {
+  const unsub = await subscribeBackupEvents(connection, (event) => {
     // Skip replayed upload progress events, only the manager state matters
     if (!("agent_id" in event)) {
       state = event.manager_state;

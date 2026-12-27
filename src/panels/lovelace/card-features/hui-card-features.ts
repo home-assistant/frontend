@@ -1,8 +1,9 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, queryAll } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import type { HomeAssistant } from "../../../types";
 import "./hui-card-feature";
+import type { HuiCardFeature } from "./hui-card-feature";
 import type {
   LovelaceCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -22,7 +23,19 @@ import type {
  */
 @customElement("hui-card-features")
 export class HuiCardFeatures extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._features?.forEach((feature) => {
+      feature.hass = hass;
+    });
+  }
 
   @property({ attribute: false }) public context!: LovelaceCardFeatureContext;
 
@@ -35,6 +48,9 @@ export class HuiCardFeatures extends LitElement {
 
   @property({ type: Number, reflect: true })
   public columns = 1;
+
+  @queryAll("hui-card-feature")
+  private _features?: NodeListOf<HuiCardFeature>;
 
   protected render() {
     if (!this.features) {
@@ -51,7 +67,7 @@ export class HuiCardFeatures extends LitElement {
               divided: column > 0,
               wide: column === 0 && index === lastIndex,
             })}
-            .hass=${this.hass}
+            .hass=${this._hass}
             .context=${this.context}
             .color=${this.color}
             .feature=${feature}

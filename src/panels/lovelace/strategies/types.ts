@@ -9,8 +9,21 @@ import type { LovelaceGenericElementEditor } from "../types";
 export type LovelaceStrategyDependency =
   "entities" | "devices" | "areas" | "floors" | "labels" | "panels";
 
+export interface LovelaceStrategyGenerateOptions {
+  /** The result is shown in edit mode, so it may carry `metadata`. */
+  editMode?: boolean;
+}
+
 export interface LovelaceStrategy<T = any> {
-  generate(config: LovelaceStrategyConfig, hass: HomeAssistant): Promise<T>;
+  generate(
+    config: LovelaceStrategyConfig,
+    hass: HomeAssistant,
+    options?: LovelaceStrategyGenerateOptions
+  ): Promise<T>;
+  /**
+   * @deprecated Declare `registryDependencies` instead. Kept only as a legacy
+   * fallback for custom strategies; built-in strategies must not implement it.
+   */
   shouldRegenerate?(
     config: LovelaceStrategyConfig,
     oldHass: HomeAssistant,

@@ -1,7 +1,7 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import type { ContextType } from "@lit/context";
 import { mdiMonitor } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
@@ -107,18 +107,18 @@ export class HaMediaPlayerPicker extends LitElement {
   }
 
   private _getPlayerItems = (): PlayerComboBoxItem[] => {
-    const webBrowserLabel = this._i18n.localize(
-      "ui.components.media-browser.web-browser"
+    const thisDeviceLabel = this._i18n.localize(
+      "ui.components.media-browser.this_device"
     );
 
     return [
       {
         id: BROWSER_PLAYER,
-        primary: webBrowserLabel,
+        primary: thisDeviceLabel,
         icon_path: mdiMonitor,
         search_labels: {
-          entityName: webBrowserLabel,
-          friendlyName: webBrowserLabel,
+          entityName: thisDeviceLabel,
+          friendlyName: thisDeviceLabel,
           deviceName: null,
           areaName: null,
           domainName: null,
@@ -169,7 +169,7 @@ export class HaMediaPlayerPicker extends LitElement {
   };
 
   private _filterPlayerEntities = (
-    entity: HassEntity
+    entity: HassEntityState
   ): entity is MediaPlayerEntity =>
     computeStateDomain(entity) === "media_player" &&
     supportsFeature(entity, MediaPlayerEntityFeature.BROWSE_MEDIA) &&

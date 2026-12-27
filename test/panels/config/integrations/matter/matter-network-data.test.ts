@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { LocalizeFunc } from "../../../../../src/common/translations/localize";
 import type {
   MatterNetworkTopology,
   MatterNetworkTopologyConnection,
@@ -15,15 +16,17 @@ import {
 } from "../../../../../src/panels/config/integrations/integration-panels/matter/matter-network-data";
 import type { HomeAssistant } from "../../../../../src/types";
 
-const mockHass = (
+const localize = ((key: string) =>
+  key.split(".").pop()) as unknown as LocalizeFunc;
+
+const devicesOf = (
+  devices: Record<string, Partial<HomeAssistant["devices"][string]>> = {}
+) => devices as HomeAssistant["devices"];
+
+const chartArgs = (
   devices: Record<string, Partial<HomeAssistant["devices"][string]>> = {},
   areas: Record<string, Partial<HomeAssistant["areas"][string]>> = {}
-): HomeAssistant =>
-  ({
-    localize: (key: string) => key.split(".").pop(),
-    devices,
-    areas,
-  }) as unknown as HomeAssistant;
+) => [devicesOf(devices), areas as HomeAssistant["areas"], localize] as const;
 
 const node = (
   overrides: Partial<MatterNetworkTopologyNode> & { id: string }
@@ -146,23 +149,25 @@ describe("getTopologyNodeCategory", () => {
 
 describe("getTopologyNodeName", () => {
   it("prefers the HA device name", () => {
-    const hass = mockHass({
+    const devices = devicesOf({
       dev1: { name_by_user: "Living room plug", name: "Plug" },
     });
     expect(
       getTopologyNodeName(
         node({ id: "1", node_id: 1, ha_device_id: "dev1" }),
-        hass
+        devices,
+        localize
       )
     ).toBe("Living room plug");
   });
 
   it("falls back to wire metadata for external nodes", () => {
-    const hass = mockHass();
+    const devices = devicesOf();
     expect(
       getTopologyNodeName(
         node({ id: "br_1", kind: "border_router", vendor_name: "Apple" }),
-        hass
+        devices,
+        localize
       )
     ).toBe("Apple");
     expect(
@@ -173,13 +178,15 @@ describe("getTopologyNodeName", () => {
           network_type: "wifi",
           network_name: "MyWiFi",
         }),
-        hass
+        devices,
+        localize
       )
     ).toBe("MyWiFi");
     expect(
       getTopologyNodeName(
         node({ id: "unknown_1", kind: "thread_unknown" }),
-        hass
+        devices,
+        localize
       )
     ).toBe("unknown_device");
   });
@@ -196,7 +203,8 @@ describe("getTopologyNodeName", () => {
           vendor_name: "Apple",
           model_name: "BorderRouter",
         }),
-        mockHass()
+        devicesOf(),
+        localize
       )
     ).toBe("Cuisine");
   });
@@ -210,7 +218,8 @@ describe("getTopologyNodeName", () => {
           ha_device_id: "dev1",
           host_name: "Cuisine",
         }),
-        mockHass({ dev1: { name: "Kitchen hub" } })
+        devicesOf({ dev1: { name: "Kitchen hub" } }),
+        localize
       )
     ).toBe("Kitchen hub");
   });
@@ -226,7 +235,8 @@ describe("getTopologyNodeName", () => {
           vendor_name: "Apple",
           model_name: "BorderRouter",
         }),
-        mockHass()
+        devicesOf(),
+        localize
       )
     ).toBe("Apple BorderRouter");
   });
@@ -241,7 +251,8 @@ describe("getTopologyNodeName", () => {
           ssid: "we@home",
           network_name: "50:91:00:D9:62:00",
         }),
-        mockHass()
+        devicesOf(),
+        localize
       )
     ).toBe("we@home");
   });
@@ -256,7 +267,8 @@ describe("getTopologyNodeName", () => {
           ssid: null,
           network_name: "50:91:00:D9:62:00",
         }),
-        mockHass()
+        devicesOf(),
+        localize
       )
     ).toBe("50:91:00:D9:62:00");
   });
@@ -264,7 +276,7 @@ describe("getTopologyNodeName", () => {
 
 describe("createMatterNetworkChartData", () => {
   it("maps a thread mesh with a border router", () => {
-    const hass = mockHass(
+    const args = chartArgs(
       { dev1: { name: "Leader plug", area_id: "living" } },
       { living: { name: "Living room" } }
     );
@@ -291,7 +303,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      hass,
+      ...args,
       element
     );
 
@@ -358,7 +370,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -396,7 +408,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -438,7 +450,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -462,7 +474,7 @@ describe("createMatterNetworkChartData", () => {
         [node({ id: "1" })],
         [connection({ source: "1", target: "missing" })]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -479,7 +491,7 @@ describe("createMatterNetworkChartData", () => {
         node({ id: "1", node_id: 1, role: "router" }),
         node({ id: "2", node_id: 2, role: "router" }),
       ]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -501,7 +513,7 @@ describe("createMatterNetworkChartData", () => {
           network_name: "50:91:00:D9:62:00",
         }),
       ]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
     const ap = named.nodes.find((n) => n.id === "ap_1")!;
@@ -518,7 +530,7 @@ describe("createMatterNetworkChartData", () => {
           network_name: "50:91:00:D9:62:00",
         }),
       ]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
     const bare = unnamed.nodes.find((n) => n.id === "ap_1")!;
@@ -537,7 +549,7 @@ describe("createMatterNetworkChartData", () => {
         ],
         [connection({ source: "unknown_1", target: "unknown_2" })]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -556,7 +568,7 @@ describe("createMatterNetworkChartData", () => {
         ],
         [connection({ source: "1", target: "unknown_1" })]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -569,7 +581,7 @@ describe("createMatterNetworkChartData", () => {
   it("draws a lone unknown neighbour with no links at all", () => {
     const data = createMatterNetworkChartData(
       topology([node({ id: "unknown_1", kind: "thread_unknown" })]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -599,7 +611,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      mockHass(),
+      ...chartArgs(),
       themedElement()
     );
 
@@ -641,7 +653,7 @@ describe("createMatterNetworkChartData", () => {
         ],
         [connection({ source: "1", target: "br_1", strength: "none" })]
       ),
-      mockHass(),
+      ...chartArgs(),
       themedElement()
     );
 
@@ -675,7 +687,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -696,7 +708,7 @@ describe("createMatterNetworkChartData", () => {
         ],
         [connection({ source: "1", target: "br_1" })]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -730,7 +742,7 @@ describe("createMatterNetworkChartData", () => {
         }),
         node({ id: "38", node_id: 38, network_type: "unknown" }),
       ]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -778,7 +790,7 @@ describe("createMatterNetworkChartData", () => {
           }),
         ]
       ),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -804,7 +816,7 @@ describe("createMatterNetworkChartData", () => {
           network_name: "NetB",
         }),
       ]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 
@@ -813,7 +825,7 @@ describe("createMatterNetworkChartData", () => {
   });
 
   it("hangs the devices behind a bridge off the bridge node", () => {
-    const hass = mockHass(
+    const args = chartArgs(
       {
         bridge: { id: "bridge", name: "Gateway" },
         couch: {
@@ -856,7 +868,7 @@ describe("createMatterNetworkChartData", () => {
           ha_device_id: "plug",
         }),
       ]),
-      hass,
+      ...args,
       element,
       new Set(["3"])
     );
@@ -900,7 +912,7 @@ describe("createMatterNetworkChartData", () => {
           ha_device_id: "bridge",
         }),
       ]),
-      mockHass({
+      ...chartArgs({
         bridge: { id: "bridge", name: "Gateway" },
         couch: { id: "couch", name: "Couch", via_device_id: "bridge" },
       }),
@@ -924,7 +936,7 @@ describe("createMatterNetworkChartData", () => {
           ha_device_id: "bridge",
         }),
       ]),
-      mockHass({
+      ...chartArgs({
         bridge: { id: "bridge", name: "Gateway" },
         couch: { id: "couch", name: "Couch", via_device_id: "bridge" },
       }),
@@ -948,7 +960,7 @@ describe("createMatterNetworkChartData", () => {
           is_bridge: true,
         }),
       ]),
-      mockHass(),
+      ...chartArgs(),
       element
     );
 

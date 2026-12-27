@@ -36,8 +36,10 @@ import "../card-features/hui-numeric-input-card-feature";
 import "../card-features/hui-select-options-card-feature";
 import "../card-features/hui-target-humidity-card-feature";
 import "../card-features/hui-target-temperature-card-feature";
+import "../card-features/hui-time-set-card-feature";
 import "../card-features/hui-timer-actions-card-feature";
 import "../card-features/hui-timer-presets-card-feature";
+import "../card-features/hui-timer-progress-card-feature";
 import "../card-features/hui-toggle-card-feature";
 import "../card-features/hui-update-actions-card-feature";
 import "../card-features/hui-vacuum-commands-card-feature";
@@ -102,8 +104,10 @@ const TYPES = new Set<LovelaceCardFeatureConfig["type"]>([
   "target-humidity",
   "target-temperature",
   "temperature-forecast",
+  "time-set",
   "timer-actions",
   "timer-presets",
+  "timer-progress",
   "toggle",
   "update-actions",
   "vacuum-commands",

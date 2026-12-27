@@ -1,19 +1,18 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ALERT_DOMAINS } from "../../../../common/entity/alert_active";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type {
-  HaFormSchema,
-  SchemaUnion,
-} from "../../../../components/ha-form/types";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { HaFormSchema } from "../../../../components/ha-form/types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { AlertBadgeConfig } from "../../badges/types";
 import { ALERT_BADGE_DEFAULT_CONFIG } from "../../badges/hui-alert-badge";
 import type { LovelaceBadgeEditor } from "../../types";
+import { editorTranslations } from "../editor-translations";
 import { actionConfigStruct } from "../structs/action-struct";
 import { baseLovelaceBadgeConfig } from "../structs/base-badge-struct";
 import { entityNameStruct } from "../structs/entity-name-struct";
@@ -42,48 +41,51 @@ const badgeConfigStruct = assign(
   })
 );
 
+const SCHEMA = [
+  {
+    name: "entity",
+    required: true,
+    selector: { entity: { filter: { domain: ALERT_DOMAINS } } },
+  },
+  alertSchema(),
+  alertBadgeContentSchema,
+  entityInteractionsSchema(),
+] as const satisfies readonly HaFormSchema[];
+
 @customElement("hui-alert-badge-editor")
 export class HuiAlertBadgeEditor
   extends LitElement
   implements LovelaceBadgeEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: AlertBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: AlertBadgeConfig): void {
     assert(config, badgeConfigStruct);
     this._config = { ...ALERT_BADGE_DEFAULT_CONFIG, ...config };
   }
 
-  private _schema = memoizeOne(
-    (localize: LocalizeFunc) =>
-      [
-        {
-          name: "entity",
-          required: true,
-          selector: { entity: { filter: { domain: ALERT_DOMAINS } } },
-        },
-        alertSchema(),
-        alertBadgeContentSchema(localize),
-        entityInteractionsSchema(),
-      ] as const satisfies readonly HaFormSchema[]
+  private _translations = memoizeOne((localize: LocalizeFunc) =>
+    editorTranslations(localize, "ui.panel.lovelace.editor.badge.alert")
   );
 
   private _formData = memoizeOne(badgeContentFormData<AlertBadgeConfig>);
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
+    const translations = this._translations(this._localize);
+
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._formData(this._config)}
-        .schema=${this._schema(this.hass.localize)}
-        .computeLabel=${this._computeLabelCallback}
-        .computeHelper=${this._computeHelperCallback}
+        .schema=${SCHEMA}
+        .computeLabel=${translations.computeLabel}
+        .computeHelper=${translations.computeHelper}
+        .localizeValue=${translations.localizeValue}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -96,47 +98,6 @@ export class HuiAlertBadgeEditor
 
     fireEvent(this, "config-changed", { config });
   }
-
-  private _computeLabelCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    switch (schema.name) {
-      case "pulse":
-      case "alert_color":
-      case "clear_color":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.alert.${schema.name}`
-        );
-      case "alert":
-        return this.hass!.localize(
-          "ui.panel.lovelace.editor.card.alert.alert_section"
-        );
-      case "displayed_elements":
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.badge.entity.${schema.name}`
-        );
-      default:
-        return this.hass!.localize(
-          `ui.panel.lovelace.editor.card.generic.${schema.name}`
-        );
-    }
-  };
-
-  private _computeHelperCallback = (
-    schema: SchemaUnion<ReturnType<typeof this._schema>>
-  ) => {
-    if (
-      schema.name === "pulse" ||
-      schema.name === "alert_color" ||
-      schema.name === "clear_color"
-    ) {
-      return this.hass?.localize(
-        `ui.panel.lovelace.editor.card.alert.${schema.name}_helper`
-      );
-    }
-
-    return undefined;
-  };
 }
 
 declare global {

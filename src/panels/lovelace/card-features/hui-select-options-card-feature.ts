@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { customElement } from "lit/decorators";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { InputSelectEntity } from "../../../data/input_select";
@@ -17,7 +17,9 @@ import type {
 
 type SelectOptionEntity = SelectEntity | InputSelectEntity;
 
-const supportsSelectOptionsCardFeatureFromState = (stateObj: HassEntity) => {
+const supportsSelectOptionsCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "select" || domain === "input_select";
 };

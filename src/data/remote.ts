@@ -1,6 +1,6 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 
 export enum RemoteEntityFeature {
@@ -9,8 +9,8 @@ export enum RemoteEntityFeature {
   ACTIVITY = 4,
 }
 
-export type RemoteEntity = HassEntityBase & {
-  attributes: HassEntityAttributeBase & {
+export type RemoteEntity = HassEntityStateBase & {
+  attributes: HassEntityStateAttributeBase & {
     current_activity?: string | null;
     activity_list?: string[] | null;
     [key: string]: any;

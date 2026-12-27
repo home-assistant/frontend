@@ -13,10 +13,11 @@ import "./ha-svg-icon";
  * @summary
  * A button-group with one active selection.
  *
- * @attr {ToggleButton[]} buttons - the button config
+ * @prop {ToggleButton[]} buttons - The button config. Set as a property only.
  * @attr {string} active - The value of the currently active button.
  * @attr {("s"|"m")} size - The size of the buttons in the group.
  * @attr {("brand"|"neutral"|"success"|"warning"|"danger")} variant - The variant of the buttons in the group.
+ * @attr {boolean} show-labels - Buttons with an icon show their label next to it.
  *
  * @fires value-changed - Dispatched when the active button changes.
  */
@@ -35,6 +36,9 @@ export class HaButtonToggleGroup extends LitElement {
   public fullWidth = false;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @property({ type: Boolean, attribute: "show-labels" }) public showLabels =
+    false;
 
   @property() public variant:
     "brand" | "neutral" | "success" | "warning" | "danger" = "brand";
@@ -60,15 +64,22 @@ export class HaButtonToggleGroup extends LitElement {
               @click=${this._handleClick}
               .title=${button.label}
               .disabled=${this.disabled}
+              .ariaPressed=${this.active === button.value ? "true" : "false"}
               .appearance=${this.active === button.value ? "accent" : "filled"}
             >
               ${
-                button.iconPath
+                button.iconPath && this.showLabels
                   ? html`<ha-svg-icon
-                      aria-label=${button.label}
-                      .path=${button.iconPath}
-                    ></ha-svg-icon>`
-                  : button.label
+                        slot="start"
+                        .path=${button.iconPath}
+                      ></ha-svg-icon
+                      >${button.label}`
+                  : button.iconPath
+                    ? html`<ha-svg-icon
+                        aria-label=${button.label}
+                        .path=${button.iconPath}
+                      ></ha-svg-icon>`
+                    : button.label
               }
             </ha-button>`
         )}
@@ -86,7 +97,7 @@ export class HaButtonToggleGroup extends LitElement {
       --mdc-icon-size: var(--button-toggle-icon-size, 20px);
     }
 
-    :host([no-wrap]) wa-button-group::part(base) {
+    :host([no-wrap]) wa-button-group::part(button-group) {
       flex-wrap: nowrap;
     }
 
@@ -95,7 +106,7 @@ export class HaButtonToggleGroup extends LitElement {
     }
 
     :host([full-width]) wa-button-group,
-    :host([full-width]) wa-button-group::part(base) {
+    :host([full-width]) wa-button-group::part(button-group) {
       width: 100%;
     }
 

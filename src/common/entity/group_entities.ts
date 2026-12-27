@@ -1,10 +1,12 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
 import type { HomeAssistant } from "../../types";
 import { computeStateDomain } from "./compute_state_domain";
 import { getToggleAction } from "./get_toggle_action";
 
-export const computeGroupEntitiesState = (states: HassEntity[]): string => {
+export const computeGroupEntitiesState = (
+  states: HassEntityState[]
+): string => {
   if (!states.length) {
     return UNAVAILABLE;
   }
@@ -44,7 +46,7 @@ export const computeGroupEntitiesState = (states: HassEntity[]): string => {
 
 export const toggleGroupEntities = (
   hass: Pick<HomeAssistant, "callService">,
-  states: HassEntity[]
+  states: HassEntityState[]
 ) => {
   if (!states.length) {
     return;

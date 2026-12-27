@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../../../common/decorators/consume";
-import { transform } from "../../../../../../common/decorators/transform";
 import { computeAreaName } from "../../../../../../common/entity/compute_area_name";
 import { computeDeviceNameDisplay } from "../../../../../../common/entity/compute_device_name";
 import { getDeviceArea } from "../../../../../../common/entity/context/get_device_context";
@@ -41,10 +40,11 @@ class DialogZWaveJSRebuildNetworkRoutesDetail extends DialogMixin<ZWaveJSRebuild
   private _configEntries?: ContextType<typeof configEntriesContext>;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<ContextType<typeof devicesContext>, DeviceRegistryEntry[]>({
-    transformer: function (
-      this: { params?: ZWaveJSRebuildNetworkRoutesDetailDialogParams },
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (
+      this: DialogZWaveJSRebuildNetworkRoutesDetail,
       hassDevices
     ) {
       return this.params && hassDevices
@@ -62,13 +62,8 @@ class DialogZWaveJSRebuildNetworkRoutesDetail extends DialogMixin<ZWaveJSRebuild
   @consume({
     context: zwaveJsRebuildNetworkRoutesProgressContext,
     subscribe: true,
-  })
-  @transform<
-    ContextType<typeof zwaveJsRebuildNetworkRoutesProgressContext>,
-    number[]
-  >({
-    transformer: function (
-      this: { params?: ZWaveJSRebuildNetworkRoutesDetailDialogParams },
+    transform: function (
+      this: DialogZWaveJSRebuildNetworkRoutesDetail,
       progress
     ) {
       return this.params && progress ? progress[this.params.type] : undefined;

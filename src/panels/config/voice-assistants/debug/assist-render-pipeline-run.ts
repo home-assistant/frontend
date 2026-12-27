@@ -1,8 +1,12 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
 import { formatNumber } from "../../../../common/number/format_number";
-import type { LocalizeKeys } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
@@ -16,8 +20,16 @@ import type {
   ChatLogContent,
   ChatLogUserContent,
 } from "../../../../data/chat_log";
+import {
+  connectionContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import type { FrontendLocaleData } from "../../../../data/translation";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../types";
+import type {
+  HomeAssistantConnection,
+  HomeAssistantInternationalization,
+} from "../../../../types";
 
 const RUN_DATA = ["pipeline", "language"];
 const WAKE_WORD_DATA = ["engine"];
@@ -61,7 +73,7 @@ const maybeRenderError = (
 };
 
 const renderProgress = (
-  hass: HomeAssistant,
+  locale: FrontendLocaleData,
   pipelineRun: PipelineRun,
   stage: PipelineRun["stage"],
   start_suffix = "-start"
@@ -89,19 +101,19 @@ const renderProgress = (
   const duration =
     new Date(finishEvent.timestamp).getTime() -
     new Date(startEvent.timestamp).getTime();
-  const durationString = formatNumber(duration / 1000, hass.locale, {
+  const durationString = formatNumber(duration / 1000, locale, {
     maximumFractionDigits: 2,
   });
   return html`${durationString}s ✅`;
 };
 
 const renderData = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   data: Record<string, any>,
   keys: string[]
 ) =>
   keys.map((key) => {
-    const label = hass.localize(
+    const label = localize(
       `ui.panel.config.voice_assistants.debug.stages.${key}` as LocalizeKeys
     );
     return html`
@@ -113,7 +125,7 @@ const renderData = (
   });
 
 const dataMinusKeysRender = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
   data: Record<string, any>,
   keys: string[]
 ) => {
@@ -129,7 +141,7 @@ const dataMinusKeysRender = (
   return render
     ? html`<ha-expansion-panel class="yaml-expansion">
         <span slot="header"
-          >${hass.localize("ui.panel.config.voice_assistants.debug.raw")}</span
+          >${localize("ui.panel.config.voice_assistants.debug.raw")}</span
         >
         <ha-yaml-editor readOnly autoUpdate .value=${result}></ha-yaml-editor>
       </ha-expansion-panel>`
@@ -138,7 +150,12 @@ const dataMinusKeysRender = (
 
 @customElement("assist-render-pipeline-run")
 export class AssistPipelineDebug extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: HomeAssistantConnection;
 
   @property({ attribute: false }) public pipelineRun!: PipelineRun;
 
@@ -205,14 +222,14 @@ export class AssistPipelineDebug extends LitElement {
         <div class="card-content">
           <div class="row heading">
             <div>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.voice_assistants.debug.run"
               )}
             </div>
             <div>${this.pipelineRun.stage}</div>
           </div>
 
-          ${renderData(this.hass, this.pipelineRun.run, RUN_DATA)}
+          ${renderData(this._i18n.localize, this.pipelineRun.run, RUN_DATA)}
           ${
             messages.length > 0
               ? html`
@@ -297,18 +314,18 @@ export class AssistPipelineDebug extends LitElement {
                 <div class="card-content">
                   <div class="row heading">
                     <span
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.voice_assistants.debug.stages.wake_word"
                       )}</span
                     >
-                    ${renderProgress(this.hass, this.pipelineRun, "wake_word")}
+                    ${renderProgress(this._i18n.locale, this.pipelineRun, "wake_word")}
                   </div>
                   ${
                     this.pipelineRun.wake_word
                       ? html`
                           <div class="card-content">
                             ${renderData(
-                              this.hass,
+                              this._i18n.localize,
                               this.pipelineRun.wake_word,
                               WAKE_WORD_DATA
                             )}
@@ -316,7 +333,7 @@ export class AssistPipelineDebug extends LitElement {
                               this.pipelineRun.wake_word.wake_word_output
                                 ? html`<div class="row">
                                       <div>
-                                        ${this.hass.localize(
+                                        ${this._i18n.localize(
                                           "ui.panel.config.voice_assistants.debug.stages.model"
                                         )}
                                       </div>
@@ -329,7 +346,7 @@ export class AssistPipelineDebug extends LitElement {
                                     </div>
                                     <div class="row">
                                       <div>
-                                        ${this.hass.localize(
+                                        ${this._i18n.localize(
                                           "ui.panel.config.voice_assistants.debug.stages.timestamp"
                                         )}
                                       </div>
@@ -343,7 +360,7 @@ export class AssistPipelineDebug extends LitElement {
                                 : ""
                             }
                             ${dataMinusKeysRender(
-                              this.hass,
+                              this._i18n.localize,
                               this.pipelineRun.wake_word,
                               WAKE_WORD_DATA
                             )}
@@ -364,12 +381,12 @@ export class AssistPipelineDebug extends LitElement {
                 <div class="card-content">
                   <div class="row heading">
                     <span
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.voice_assistants.debug.stages.speech_to_text"
                       )}</span
                     >
                     ${renderProgress(
-                      this.hass,
+                      this._i18n.locale,
                       this.pipelineRun,
                       "stt",
                       "-vad-end"
@@ -379,10 +396,10 @@ export class AssistPipelineDebug extends LitElement {
                     this.pipelineRun.stt
                       ? html`
                           <div class="card-content">
-                            ${renderData(this.hass, this.pipelineRun.stt, STT_DATA)}
+                            ${renderData(this._i18n.localize, this.pipelineRun.stt, STT_DATA)}
                             <div class="row">
                               <div>
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.voice_assistants.debug.stages.language"
                                 )}
                               </div>
@@ -394,7 +411,7 @@ export class AssistPipelineDebug extends LitElement {
                               this.pipelineRun.stt.stt_output
                                 ? html`<div class="row">
                                     <div>
-                                      ${this.hass.localize(
+                                      ${this._i18n.localize(
                                         "ui.panel.config.voice_assistants.debug.stages.output"
                                       )}
                                     </div>
@@ -405,7 +422,7 @@ export class AssistPipelineDebug extends LitElement {
                                 : ""
                             }
                             ${dataMinusKeysRender(
-                              this.hass,
+                              this._i18n.localize,
                               this.pipelineRun.stt,
                               STT_DATA
                             )}
@@ -426,18 +443,18 @@ export class AssistPipelineDebug extends LitElement {
                 <div class="card-content">
                   <div class="row heading">
                     <span
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.voice_assistants.debug.stages.natural_language_processing"
                       )}</span
                     >
-                    ${renderProgress(this.hass, this.pipelineRun, "intent")}
+                    ${renderProgress(this._i18n.locale, this.pipelineRun, "intent")}
                   </div>
                   ${
                     this.pipelineRun.intent
                       ? html`
                           <div class="card-content">
                             ${renderData(
-                              this.hass,
+                              this._i18n.localize,
                               this.pipelineRun.intent,
                               INTENT_DATA
                             )}
@@ -445,7 +462,7 @@ export class AssistPipelineDebug extends LitElement {
                               this.pipelineRun.intent.intent_output
                                 ? html`<div class="row">
                                       <div>
-                                        ${this.hass.localize(
+                                        ${this._i18n.localize(
                                           "ui.panel.config.voice_assistants.debug.stages.response_type"
                                         )}
                                       </div>
@@ -461,7 +478,7 @@ export class AssistPipelineDebug extends LitElement {
                                         .response.response_type === "error"
                                         ? html`<div class="row">
                                             <div>
-                                              ${this.hass.localize(
+                                              ${this._i18n.localize(
                                                 "ui.panel.config.voice_assistants.debug.error.code"
                                               )}
                                             </div>
@@ -479,7 +496,7 @@ export class AssistPipelineDebug extends LitElement {
                             }
                             <div class="row">
                               <div>
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.voice_assistants.debug.stages.prefer_local"
                                 )}
                               </div>
@@ -489,7 +506,7 @@ export class AssistPipelineDebug extends LitElement {
                             </div>
                             <div class="row">
                               <div>
-                                ${this.hass.localize(
+                                ${this._i18n.localize(
                                   "ui.panel.config.voice_assistants.debug.stages.processed_locally"
                                 )}
                               </div>
@@ -498,7 +515,7 @@ export class AssistPipelineDebug extends LitElement {
                               </div>
                             </div>
                             ${dataMinusKeysRender(
-                              this.hass,
+                              this._i18n.localize,
                               this.pipelineRun.intent,
                               INTENT_DATA
                             )}
@@ -519,19 +536,19 @@ export class AssistPipelineDebug extends LitElement {
                 <div class="card-content">
                   <div class="row heading">
                     <span
-                      >${this.hass.localize(
+                      >${this._i18n.localize(
                         "ui.panel.config.voice_assistants.debug.stages.text_to_speech"
                       )}</span
                     >
-                    ${renderProgress(this.hass, this.pipelineRun, "tts")}
+                    ${renderProgress(this._i18n.locale, this.pipelineRun, "tts")}
                   </div>
                   ${
                     this.pipelineRun.tts
                       ? html`
                           <div class="card-content">
-                            ${renderData(this.hass, this.pipelineRun.tts, TTS_DATA)}
+                            ${renderData(this._i18n.localize, this.pipelineRun.tts, TTS_DATA)}
                             ${dataMinusKeysRender(
-                              this.hass,
+                              this._i18n.localize,
                               this.pipelineRun.tts,
                               TTS_DATA
                             )}
@@ -552,10 +569,10 @@ export class AssistPipelineDebug extends LitElement {
                           >
                             ${
                               this._isPlaying
-                                ? this.hass.localize(
+                                ? this._i18n.localize(
                                     "ui.panel.config.voice_assistants.debug.stop_audio"
                                   )
-                                : this.hass.localize(
+                                : this._i18n.localize(
                                     "ui.panel.config.voice_assistants.debug.play_audio"
                                   )
                             }
@@ -572,7 +589,7 @@ export class AssistPipelineDebug extends LitElement {
       <ha-card>
         <ha-expansion-panel class="yaml-expansion">
           <span slot="header"
-            >${this.hass.localize(
+            >${this._i18n.localize(
               "ui.panel.config.voice_assistants.debug.raw"
             )}</span
           >
@@ -590,15 +607,17 @@ export class AssistPipelineDebug extends LitElement {
     // Stop any existing audio first
     this._stopTTS();
 
-    const url = this.hass.hassUrl(this.pipelineRun!.tts!.tts_output!.url);
+    const url = this._connection.hassUrl(
+      this.pipelineRun!.tts!.tts_output!.url
+    );
     this._audioElement = new Audio(url);
 
     this._audioElement.addEventListener("error", () => {
       showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.voice_assistants.debug.error.title"
         ),
-        text: this.hass.localize(
+        text: this._i18n.localize(
           "ui.panel.config.voice_assistants.debug.error.playing_audio"
         ),
       });

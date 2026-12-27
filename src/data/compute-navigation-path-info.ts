@@ -158,7 +158,12 @@ export const computeNavigationPathInfo = (
   const isDashboard = panel?.component_name === "lovelace";
 
   const panelInfo: NavigationPathInfo = {
-    label: getPanelTitleFromUrlPath(options, panelUrlPath) || panelUrlPath,
+    label:
+      getPanelTitleFromUrlPath(
+        options.localize,
+        options.panels,
+        panelUrlPath
+      ) || panelUrlPath,
     icon: panelIcon || (isDashboard ? "mdi:view-dashboard" : undefined),
     iconPath: panelIconPath || mdiLink,
   };

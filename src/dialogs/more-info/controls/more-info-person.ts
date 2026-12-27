@@ -1,10 +1,12 @@
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { getEntityLocation } from "../../../common/entity/get_entity_location";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -12,11 +14,11 @@ import "../../../components/ha-button";
 import "../../../components/map/ha-map";
 import { configContext, statesContext } from "../../../data/context";
 import { showZoneEditor } from "../../../data/zone";
-import type { CurrentUser, HomeAssistantConfig } from "../../../types";
+import type { CurrentUser } from "../../../types";
 
 @customElement("more-info-person")
 class MoreInfoPerson extends LitElement {
-  @property({ attribute: false }) public stateObj?: HassEntity;
+  @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @state()
   @consumeLocalize()
@@ -24,12 +26,13 @@ class MoreInfoPerson extends LitElement {
 
   @state()
   @consume({ context: statesContext, subscribe: true })
-  private _states!: HassEntities;
+  private _states!: HassEntityStates;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 

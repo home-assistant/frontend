@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, html } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
@@ -8,7 +8,6 @@ import {
   consumeEntityStates,
   consumeLocalize,
 } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { formattersContext } from "../../data/context";
@@ -50,12 +49,13 @@ class HaEntityAttributePicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntity>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<HomeAssistantFormatters, FormatEntityAttributeName>({
-    transformer: (formatters) => formatters?.formatEntityAttributeName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityAttributeName,
   })
   private _formatEntityAttributeName!: FormatEntityAttributeName;
 
@@ -64,7 +64,7 @@ class HaEntityAttributePicker extends LitElement {
   private _getItemsMemoized = memoizeOne(
     (
       entityId: string | string[] | undefined,
-      stateObjs: Record<string, HassEntity> | undefined,
+      stateObjs: Record<string, HassEntityState> | undefined,
       hideAttributes: string[] | undefined,
       formatEntityAttributeName: FormatEntityAttributeName
     ): PickerComboBoxItem[] => {
@@ -101,7 +101,7 @@ class HaEntityAttributePicker extends LitElement {
   private _getItems = () =>
     this._getItemsMemoized(
       this.entityId,
-      this._stateObjs,
+      this._stateObjs ?? undefined,
       this.hideAttributes,
       this._formatEntityAttributeName
     );

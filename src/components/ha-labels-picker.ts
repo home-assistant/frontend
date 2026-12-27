@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { mdiPlaylistPlus } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
@@ -66,7 +66,7 @@ export class HaLabelsPicker extends LitElement {
   /**
    * List of labels to be excluded.
    * @type {Array}
-   * @attr exclude-labels
+   * @attr exclude-label
    */
   @property({ type: Array, attribute: "exclude-label" })
   public excludeLabels?: string[];
@@ -75,7 +75,7 @@ export class HaLabelsPicker extends LitElement {
   public deviceFilter?: HaDevicePickerDeviceFilterFunc;
 
   @property({ attribute: false })
-  public entityFilter?: (entity: HassEntity) => boolean;
+  public entityFilter?: (entity: HassEntityState) => boolean;
 
   @property({ type: Boolean }) public disabled = false;
 

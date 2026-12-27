@@ -2,7 +2,9 @@ import deepFreeze from "deep-freeze";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
 import { haStyleDialog } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
@@ -15,6 +17,8 @@ import type { DeleteCardDialogParams } from "./show-delete-card-dialog";
 @customElement("hui-dialog-delete-card")
 export class HuiDialogDeleteCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: DeleteCardDialogParams;
 
@@ -50,9 +54,7 @@ export class HuiDialogDeleteCard extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
-          "ui.panel.lovelace.cards.confirm_delete"
-        )}
+        header-title=${this._localize("ui.panel.lovelace.cards.confirm_delete")}
         @closed=${this._dialogClosed}
       >
         <div>
@@ -77,14 +79,14 @@ export class HuiDialogDeleteCard extends LitElement {
             @click=${this.closeDialog}
             autofocus
           >
-            ${this.hass!.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             class="warning"
             @click=${this._delete}
           >
-            ${this.hass!.localize("ui.common.delete")}
+            ${this._localize("ui.common.delete")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>

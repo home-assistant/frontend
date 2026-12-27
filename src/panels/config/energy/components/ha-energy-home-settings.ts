@@ -12,9 +12,12 @@ import "../../../../components/ha-button";
 import "../../../../components/ha-icon-button";
 import { consume } from "../../../../common/decorators/consume";
 import {
+  apiContext,
   configContext,
+  connectionContext,
   internationalizationContext,
   statesContext,
+  uiContext,
 } from "../../../../data/context";
 import type {
   EnergyPreferences,
@@ -22,13 +25,12 @@ import type {
   EnergyValidationIssue,
   HomeSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isHomeSource, saveEnergyPreferences } from "../../../../data/energy";
 import {
   showConfirmationDialog,
   showAlertDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -36,14 +38,8 @@ import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
-const isHomeSource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is HomeSourceTypeEnergyPreference => source.type === "home";
-
 @customElement("ha-energy-home-settings")
 export class EnergyHomeSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: ContextType<typeof internationalizationContext>;
@@ -70,10 +66,18 @@ export class EnergyHomeSettings extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey)}
@@ -83,14 +87,14 @@ export class EnergyHomeSettings extends LitElement {
     const homeSources: HomeSourceTypeEnergyPreference[] = [];
     const homeValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isHomeSource(source)) {
         return;
       }
       homeSources.push(source);
 
       if (this.validationResult) {
-        homeValidation.push(this.validationResult.energy_sources[idx]);
+        homeValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -106,7 +110,6 @@ export class EnergyHomeSettings extends LitElement {
           ${homeValidation.map(
             (result) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${result}
               ></ha-energy-validation-result>
             `
@@ -215,7 +218,7 @@ export class EnergyHomeSettings extends LitElement {
   }
 
   private _sourceIndex(source: HomeSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -232,7 +235,7 @@ export class EnergyHomeSettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig());
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is HomeSourceTypeEnergyPreference =>
           isHomeSource(src) && src.stat_energy_to === key
       );
@@ -268,7 +271,7 @@ export class EnergyHomeSettings extends LitElement {
     source: HomeSourceTypeEnergyPreference,
     original?: HomeSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -277,7 +280,7 @@ export class EnergyHomeSettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -304,9 +307,7 @@ export class EnergyHomeSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {
@@ -321,7 +322,12 @@ export class EnergyHomeSettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

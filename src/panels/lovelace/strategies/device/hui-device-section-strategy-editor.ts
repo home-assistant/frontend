@@ -1,7 +1,8 @@
 import { mdiFormatListBulleted } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
@@ -10,6 +11,7 @@ import type {
   HaFormSchema,
   SchemaUnion,
 } from "../../../../components/ha-form/types";
+import { entitiesContext } from "../../../../data/context";
 import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
 import type { LovelaceStrategyEditor } from "../types";
 import {
@@ -24,9 +26,11 @@ export class HuiDeviceSectionStrategyEditor
   extends LitElement
   implements LovelaceStrategyEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
 
   @state() private _config?: DeviceSectionStrategyConfig;
 
@@ -137,14 +141,10 @@ export class HuiDeviceSectionStrategyEditor
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${this._schema(
           this._localize,
-          this._deviceEntities(
-            this._config.device_id,
-            this.hass?.entities ?? {}
-          )
+          this._deviceEntities(this._config.device_id, this._entities ?? {})
         )}
         .computeLabel=${this._computeLabel}
         .computeHelper=${this._computeHelper}

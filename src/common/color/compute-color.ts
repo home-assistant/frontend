@@ -99,8 +99,6 @@ export function isValidColorString(color: string | undefined): boolean {
   }
 
   // Check if it's a valid CSS color name by trying to parse it
-  // Use CSS.supports() for a more efficient test without DOM manipulation
-  // This checks if the browser recognizes the color value
   try {
     const style = new Option().style;
     style.color = color;

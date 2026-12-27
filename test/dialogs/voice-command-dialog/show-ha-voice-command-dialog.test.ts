@@ -10,13 +10,10 @@ describe("showVoiceCommandDialog", () => {
   });
 
   it("passes an initial prompt to the web dialog", () => {
-    const hass = {
-      auth: { external: undefined },
-    } as HomeAssistant;
     const listener = vi.fn();
     element.addEventListener("show-dialog", listener);
 
-    showVoiceCommandDialog(element, hass, {
+    showVoiceCommandDialog(element, undefined, {
       pipeline_id: "last_used",
       prompt: "Turn on the lights",
       submit: true,
@@ -33,16 +30,12 @@ describe("showVoiceCommandDialog", () => {
 
   it("keeps the native Assist payload compatible", () => {
     const fireMessage = vi.fn();
-    const hass = {
-      auth: {
-        external: {
-          config: { hasAssist: true },
-          fireMessage,
-        },
-      },
-    } as unknown as HomeAssistant;
+    const external = {
+      config: { hasAssist: true },
+      fireMessage,
+    } as unknown as HomeAssistant["auth"]["external"];
 
-    showVoiceCommandDialog(element, hass, {
+    showVoiceCommandDialog(element, external, {
       pipeline_id: "last_used",
       prompt: "Turn on the lights",
       submit: true,

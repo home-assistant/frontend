@@ -7,7 +7,7 @@ import {
 } from "./query-params";
 
 export const todoQueryParamConfig = {
-  string: ["entity_id"],
+  string: ["entity_id", "summary", "description", "due"],
   boolean: [{ key: "add_item", trueValue: "true" }],
 } as const satisfies QueryParamConfig;
 

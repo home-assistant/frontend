@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 
 type FilterOperator =
   "==" | "<=" | "<" | ">=" | ">" | "!=" | "in" | "not in" | "regex";
@@ -14,7 +14,7 @@ export type LegacyStateFilter =
   | string;
 
 export const evaluateStateFilter = (
-  stateObj: HassEntity,
+  stateObj: HassEntityState,
   filter: LegacyStateFilter
 ): boolean => {
   let operator: FilterOperator;

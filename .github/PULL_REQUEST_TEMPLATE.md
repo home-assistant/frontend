@@ -18,14 +18,21 @@
   maintainers why we should accept this pull request. If it fixes a bug
   or resolves a feature request, be sure to link to that issue or discussion
   in the additional information section.
+
+  Note: Bug fixes and features that apply an established pattern to a new place
+  can go straight to a PR. If your PR adds a new option or a feature that goes
+  beyond an existing pattern, please propose it in the UX design discussions
+  first (https://github.com/OpenHomeFoundation/ux-design/discussions).
 -->
 
 
 ## Screenshots
 <!--
-  If your PR includes visual changes, please add screenshots or a short video
-  showing the before and after. This helps reviewers understand the impact of
-  your changes.
+  If your PR changes anything users can see, add screenshots or a short video.
+  Show the before and after when it changes something that exists, or just the
+  after for something new. This includes layout, styles, text, error messages
+  and interactions such as focus, tooltips or animations. This helps reviewers
+  understand the impact of your changes.
   Note: Remove this section if this PR has no visual changes.
 -->
 
@@ -35,13 +42,14 @@
   NOTE: Please, check only 1! box!
   If your PR requires multiple boxes to be checked, you'll most likely need to
   split it into multiple PRs. This makes things easier and faster to code review.
+  For a revert, check the box of the change it undoes.
 -->
 
-- [ ] Dependency upgrade
-- [ ] Bugfix (non-breaking change which fixes an issue)
-- [ ] New feature (thank you!)
-- [ ] Breaking change (fix/feature causing existing functionality to break)
-- [ ] Code quality improvements to existing code or addition of tests
+- [ ] Bug fix (something doesn't work as it was meant to, doesn't follow a web or accessibility standard, or has a mistake in its English text or documentation)
+- [ ] Existing pattern in a new place (the interface already does this somewhere else)
+- [ ] Small technical change (for custom UI, themes or links, with nothing new on screen for everyone else)
+- [ ] New feature or changed behavior (something people can see or use is new, works differently or goes away)
+- [ ] Maintenance (code quality, tests, dependencies or tooling, with no change for users)
 
 ## Additional information
 <!--
@@ -77,6 +85,10 @@ If user exposed functionality or configuration variables are added/changed:
 
 - [ ] Documentation added/updated for [www.home-assistant.io][docs-repository]
 
+If this PR adds a new option or feature beyond applying an established pattern to a new place:
+
+- [ ] Proposed in [UX design discussions][ux-discussions] (linked under Additional information above)
+
 <!--
   This project is very active and we have a high turnover of pull requests.
 
@@ -108,3 +120,4 @@ To help with the load of incoming pull requests:
 [docs-repository]: https://github.com/home-assistant/home-assistant.io
 [contributors-repository]: https://github.com/home-assistant/contributors.home-assistant.io
 [perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it
+[ux-discussions]: https://github.com/OpenHomeFoundation/ux-design/discussions

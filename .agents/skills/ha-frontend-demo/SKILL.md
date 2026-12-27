@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-demo
-description: Home Assistant standalone demo structure, configurations, URL navigation, mocked APIs, shared demo stubs used by gallery, and verification. Use when changing files under demo/, changing gallery consumers of demo/src/stubs/, or running and validating the demo.
+description: Home Assistant standalone demo structure, configurations, URL navigation, mocked APIs, shared demo stubs used by gallery, the embed other sites use, and verification. Use when changing files under demo/, including demo/src/embed/, changing gallery consumers of demo/src/stubs/, or running and validating the demo.
 ---
 
 # HA Frontend Demo
@@ -52,6 +52,7 @@ http://localhost:8090/?demo=<second slug>#/energy/water
 - `demo/src/configs/<slug>/`: One directory per demo configuration, containing entities, dashboard, and theme data.
 - `demo/src/configs/demo-configs.ts`: Registry of demo configurations and URL slug handling.
 - `demo/src/stubs/`: Mocked WebSocket and REST APIs.
+- `demo/src/embed/`: The embed, built as `embed.js`. Its `ha-embed-*` elements put cards, sections, views, and dashboards on other sites, against a mocked backend.
 - `demo/script/develop_demo`, `demo/script/build_demo`: Development server and static build wrappers.
 
 ## Core Data
@@ -63,6 +64,15 @@ The service descriptions in `src/fake_data/demo_services.ts` and the trigger and
 `demo/src/stubs/` is shared, not demo-private: gallery pages import from it directly. Before changing or removing anything a stub does, search for its callers across `demo/src/` and `gallery/src/`, then check the affected gallery pages as well as the demo.
 
 The two consumers use a stub differently, so demo behavior does not predict gallery behavior. A gallery page calls stubs against the `hass` from `provideHass`, where `hass.config` is the shared `demoConfig` object. A stub that mutates `hass.config` in place is therefore visible to the page. `demo/src/ha-demo.ts` copies `components` into a new array before the stubs run, so the same mutation never reaches the demo. A change can look correct in the demo while quietly breaking a gallery page.
+
+## Embed
+
+The embed puts parts of the dashboard on any web page, against a mocked backend: a single card with `ha-embed-card`, a section with `ha-embed-section`, a view with `ha-embed-view`, and a whole dashboard with `ha-embed-dashboard`. An `ha-embed-provider` holds the entities and other data they share. The live dashboard demos on home-assistant.io use it, and so can card authors, following the embed's page on contributors.home-assistant.io. Treat the `ha-embed-*` element names, their attributes, and the data the provider takes as a public API.
+
+- `demo/src/html/components.html.template` documents the embed, at `/components.html` of the demo. Update it in the same pull request as an embed change.
+- The provider takes most of its mocks from `demo/src/stubs/`, so a stub change reaches the embed as well as the demo and the gallery.
+- demo.home-assistant.io deploys from `master`, and the development demo from `dev` (`.github/workflows/demo_deployment.yaml`), so other sites get an embed change only once it is released.
+- When the embed's elements or data change, or a change alters what a live demo can show, follow "Documentation Elsewhere" in `ha-frontend-review`.
 
 ## Verification
 

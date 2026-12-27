@@ -6,6 +6,11 @@ import "./ha-ripple";
 
 type BadgeType = "badge" | "button";
 
+/**
+ * @slot - The content of the badge.
+ * @slot icon - The icon of the badge.
+ * @slot label - The label of the badge. Replaces the `label` property.
+ */
 @customElement("ha-badge")
 export class HaBadge extends LitElement {
   @property() public type: BadgeType = "badge";
@@ -40,7 +45,9 @@ export class HaBadge extends LitElement {
           this.iconOnly
             ? nothing
             : html`<span class="info">
-                ${label ? html`<span class="label">${label}</span>` : nothing}
+                <slot name="label">
+                  ${label ? html`<span class="label">${label}</span>` : nothing}
+                </slot>
                 <span class="content"><slot></slot></span>
               </span>`
         }
@@ -66,14 +73,14 @@ export class HaBadge extends LitElement {
       align-items: center;
       justify-content: center;
       gap: var(--ha-space-2);
-      height: var(--ha-badge-size, 36px);
+      min-height: var(--ha-badge-size, 36px);
       min-width: var(--ha-badge-size, 36px);
       padding: 0px 12px;
       box-sizing: border-box;
       width: auto;
       border-radius: var(
         --ha-badge-border-radius,
-        calc(var(--ha-badge-size, 36px) / 2)
+        calc(var(--ha-border-radius-lg) + 3px)
       );
       background: var(
         --ha-card-background,
@@ -104,11 +111,12 @@ export class HaBadge extends LitElement {
       padding-inline-start: initial;
       text-align: center;
     }
-    .label {
+    .label,
+    ::slotted([slot="label"]) {
       font-size: var(--ha-font-size-xs);
       font-style: normal;
       font-weight: var(--ha-font-weight-medium);
-      line-height: 10px;
+      line-height: var(--ha-line-height-condensed);
       letter-spacing: 0.1px;
       color: var(--secondary-text-color);
     }
@@ -132,7 +140,11 @@ export class HaBadge extends LitElement {
     ::slotted(img[slot="icon"]) {
       width: 30px;
       height: 30px;
-      border-radius: var(--ha-picture-border-radius);
+      /* Concentric with the badge, the picture sits 3px inside it */
+      border-radius: calc(
+        var(--ha-badge-border-radius, calc(var(--ha-border-radius-lg) + 3px)) -
+          3px
+      );
       object-fit: cover;
       overflow: hidden;
       margin-left: -10px;

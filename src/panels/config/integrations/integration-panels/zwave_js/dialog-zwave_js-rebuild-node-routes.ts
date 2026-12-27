@@ -1,13 +1,19 @@
 import { mdiCheckCircle, mdiCloseCircle, mdiStethoscope } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { Connection } from "home-assistant-js-websocket";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../../common/entity/compute_device_name";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-spinner";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
+import { apiContext, connectionContext } from "../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type { ZWaveJSNetwork } from "../../../../../data/zwave_js";
 import {
@@ -15,12 +21,22 @@ import {
   rebuildZwaveNodeRoutes,
 } from "../../../../../data/zwave_js";
 import { haStyleDialog } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZWaveJSRebuildNodeRoutesDialogParams } from "./show-dialog-zwave_js-rebuild-node-routes";
 
 @customElement("dialog-zwave_js-rebuild-node-routes")
 class DialogZWaveJSRebuildNodeRoutes extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private device?: DeviceRegistryEntry;
 
@@ -33,11 +49,21 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
   public showDialog(params: ZWaveJSRebuildNodeRoutesDialogParams): void {
     this.device = params.device;
     this._open = true;
-    this._fetchData();
   }
 
   public closeDialog(): void {
     this._open = false;
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (
+      (changedProps.has("device") || changedProps.has("_connection")) &&
+      this.device &&
+      this._connection
+    ) {
+      this._fetchData(this._connection, this.device.id);
+    }
   }
 
   private _dialogClosed(): void {
@@ -56,7 +82,7 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.zwave_js.rebuild_node_routes.title"
         )}
         @closed=${this._dialogClosed}
@@ -71,11 +97,11 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                   ></ha-svg-icon>
                   <div class="status">
                     <p>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.rebuild_node_routes.introduction",
                         {
                           device: html`<em>
-                            ${computeDeviceNameDisplay(this.device, this.hass!.localize)}
+                            ${computeDeviceNameDisplay(this.device, this._localize)}
                           </em>`,
                         }
                       )}
@@ -84,7 +110,7 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                 </div>
                 <p>
                   <em>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.rebuild_node_routes.traffic_warning"
                     )}
                   </em>
@@ -99,11 +125,11 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                   <ha-spinner></ha-spinner>
                   <div class="status">
                     <p>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.rebuild_node_routes.in_progress",
                         {
                           device: html`<em>
-                            ${computeDeviceNameDisplay(this.device, this.hass!.localize)}
+                            ${computeDeviceNameDisplay(this.device, this._localize)}
                           </em>`,
                         }
                       )}
@@ -123,11 +149,11 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                   ></ha-svg-icon>
                   <div class="status">
                     <p>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.rebuild_node_routes.rebuilding_routes_failed",
                         {
                           device: html`<em
-                            >${computeDeviceNameDisplay(this.device, this.hass!.localize)}</em
+                            >${computeDeviceNameDisplay(this.device, this._localize)}</em
                           >`,
                         }
                       )}
@@ -137,7 +163,7 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                         this._error
                           ? html` <em>${this._error}</em> `
                           : `
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.rebuild_node_routes.rebuilding_routes_failed_check_logs"
                   )}
                   `
@@ -158,11 +184,11 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                   ></ha-svg-icon>
                   <div class="status">
                     <p>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.rebuild_node_routes.rebuilding_routes_complete",
                         {
                           device: html`<em>
-                            ${computeDeviceNameDisplay(this.device, this.hass!.localize)}
+                            ${computeDeviceNameDisplay(this.device, this._localize)}
                           </em>`,
                         }
                       )}
@@ -182,7 +208,7 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                   ></ha-svg-icon>
                   <div class="status">
                     <p>
-                      ${this.hass.localize(
+                      ${this._localize(
                         "ui.panel.config.zwave_js.rebuild_node_routes.routes_rebuild_in_progress"
                       )}
                     </p>
@@ -199,14 +225,14 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
                     slot="primaryAction"
                     @click=${this._startRebuildingRoutes}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.rebuild_node_routes.start_rebuilding_routes"
                     )}
                   </ha-button>
                 `
               : html`
                   <ha-button slot="primaryAction" @click=${this.closeDialog}>
-                    ${this.hass.localize("ui.common.close")}
+                    ${this._localize("ui.common.close")}
                   </ha-button>
                 `
           }
@@ -215,28 +241,28 @@ class DialogZWaveJSRebuildNodeRoutes extends LitElement {
     `;
   }
 
-  private async _fetchData(): Promise<void> {
-    if (!this.hass) {
-      return;
-    }
-    const network: ZWaveJSNetwork = await fetchZwaveNetworkStatus(
-      this.hass!.connection,
-      {
-        device_id: this.device!.id,
-      }
-    );
-    if (network.controller.is_rebuilding_routes) {
+  private async _fetchData(
+    connection: Connection,
+    deviceId: string
+  ): Promise<void> {
+    const network: ZWaveJSNetwork = await fetchZwaveNetworkStatus(connection, {
+      device_id: deviceId,
+    });
+    if (
+      this.device?.id === deviceId &&
+      network.controller.is_rebuilding_routes
+    ) {
       this._status = "rebuilding-routes";
     }
   }
 
   private async _startRebuildingRoutes(): Promise<void> {
-    if (!this.hass) {
-      return;
-    }
     this._status = "started";
     try {
-      this._status = (await rebuildZwaveNodeRoutes(this.hass, this.device!.id))
+      this._status = (await rebuildZwaveNodeRoutes(
+        this._api.callWS,
+        this.device!.id
+      ))
         ? "finished"
         : "failed";
     } catch (err: any) {

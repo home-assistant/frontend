@@ -3,12 +3,13 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { ConditionEvaluation } from "../../../../common/controllers/condition-evaluator-controller";
 import { ConditionEvaluatorController } from "../../../../common/controllers/condition-evaluator-controller";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-svg-icon";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { HaRowItem } from "../../../../components/item/ha-row-item";
-import type { HomeAssistant } from "../../../../types";
 import type {
   ConditionContext,
   VisibilityCondition,
@@ -39,14 +40,14 @@ const STATE_ICONS: Record<VisibilityState, string> = {
  */
 @customElement("ha-visibility-status")
 export class HaVisibilityStatus extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public conditions: VisibilityCondition[] = [];
 
   @state()
   @consume({ context: conditionsEntityContext, subscribe: true })
   private _entityContext?: ConditionsEntityContext;
+
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   @property()
   public state: VisibilityState = "visible";
@@ -70,7 +71,6 @@ export class HaVisibilityStatus extends LitElement {
   protected willUpdate(changedProperties: PropertyValues<this>): void {
     super.willUpdate(changedProperties);
     if (
-      changedProperties.has("hass") ||
       changedProperties.has("conditions") ||
       (changedProperties as Map<string, unknown>).has("_entityContext")
     ) {
@@ -93,12 +93,12 @@ export class HaVisibilityStatus extends LitElement {
       >
         <ha-svg-icon slot="icon" .path=${STATE_ICONS[this.state]}></ha-svg-icon>
         <div class="headline">
-          ${this.hass?.localize(
+          ${this._localize?.(
             `ui.panel.lovelace.editor.condition-editor.visibility_status.${this.state}.headline`
           )}
         </div>
         <div class="supporting">
-          ${this.hass?.localize(
+          ${this._localize?.(
             `ui.panel.lovelace.editor.condition-editor.visibility_status.${this.state}.supporting${(this.conditions?.length ?? 0) === 0 ? "_empty" : ""}`
           )}
         </div>
@@ -117,7 +117,7 @@ export class HaVisibilityStatus extends LitElement {
 
     if (conditions.length === 0) {
       this._override = "visible";
-      this._conditionEvaluator.observe(undefined, this.hass);
+      this._conditionEvaluator.observe(undefined);
       this.state = "visible";
       return;
     }
@@ -141,7 +141,7 @@ export class HaVisibilityStatus extends LitElement {
 
     if (this.__clientInvalid) {
       this._override = "invalid";
-      this._conditionEvaluator.observe(undefined, this.hass);
+      this._conditionEvaluator.observe(undefined);
       this.state = "invalid";
       return;
     }
@@ -151,9 +151,7 @@ export class HaVisibilityStatus extends LitElement {
       this._override = undefined;
       this.state = "unknown";
     }
-    this._conditionEvaluator.observe(this.__observed, this.hass, () =>
-      this._context()
-    );
+    this._conditionEvaluator.observe(this.__observed, () => this._context());
   }
 
   private _applyResult(result: ConditionEvaluation, error?: string) {

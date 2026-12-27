@@ -1,7 +1,10 @@
 import type { CSSResultGroup } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
@@ -11,10 +14,11 @@ import {
   canDecryptBackupOnDownload,
   getPreferredAgentForDownload,
 } from "../../../../data/backup";
+import { apiContext } from "../../../../data/context";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
 import { downloadBackupFile } from "../helper/download_backup";
 import type { DownloadDecryptedBackupDialogParams } from "./show-dialog-download-decrypted-backup";
 
@@ -23,7 +27,10 @@ class DialogDownloadDecryptedBackup
   extends DirtyStateProviderMixin<string>()(LitElement)
   implements HassDialog
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _open = false;
 
@@ -62,26 +69,26 @@ class DialogDownloadDecryptedBackup
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
+        header-title=${this._localize(
           "ui.panel.config.backup.dialogs.download.title"
         )}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.backup.dialogs.download.description"
           )}
         </p>
         <p>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.backup.dialogs.download.download_backup_encrypted",
             {
               download_it_encrypted: html`<button
                 class="link"
                 @click=${this._downloadEncrypted}
               >
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.backup.dialogs.download.download_it_encrypted"
                 )}
               </button>`,
@@ -92,7 +99,7 @@ class DialogDownloadDecryptedBackup
         <ha-input
           type="password"
           password-toggle
-          .label=${this.hass.localize(
+          .label=${this._localize(
             "ui.panel.config.backup.dialogs.download.encryption_key"
           )}
           @input=${this._keyChanged}
@@ -109,7 +116,7 @@ class DialogDownloadDecryptedBackup
             appearance="plain"
             @click=${this._cancel}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
 
           <ha-button
@@ -117,7 +124,7 @@ class DialogDownloadDecryptedBackup
             @click=${this._submit}
             .disabled=${!this.isDirtyState}
           >
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.backup.dialogs.download.download"
             )}
           </ha-button>
@@ -136,13 +143,13 @@ class DialogDownloadDecryptedBackup
     }
     try {
       await canDecryptBackupOnDownload(
-        this.hass,
+        this._api.callWS,
         this._params!.backup.backup_id,
         this._agentId,
         this._encryptionKey
       );
       downloadBackupFile(
-        this.hass,
+        this._api.callWS,
         this._params!.backup.backup_id,
         this._agentId,
         this._encryptionKey
@@ -151,11 +158,11 @@ class DialogDownloadDecryptedBackup
       this.closeDialog();
     } catch (err: any) {
       if (err?.code === "password_incorrect") {
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.backup.dialogs.download.incorrect_encryption_key"
         );
       } else if (err?.code === "decrypt_not_supported") {
-        this._error = this.hass.localize(
+        this._error = this._localize(
           "ui.panel.config.backup.dialogs.download.decryption_not_supported"
         );
       } else {
@@ -181,7 +188,7 @@ class DialogDownloadDecryptedBackup
 
   private async _downloadEncrypted() {
     downloadBackupFile(
-      this.hass,
+      this._api.callWS,
       this._params!.backup.backup_id,
       this._agentId
     );

@@ -198,10 +198,7 @@ async function fetchTranslations(currentArtifact: Artifact | null) {
   console.log("Unpacking downloaded translations...");
   const zip = await jszip.loadAsync(downloadResponse.data as ArrayBuffer);
   await deleteCurrent;
-  const extractStream = zip.file(/.*/)[0].nodeStream().pipe(extract());
-  await new Promise((resolve, reject) => {
-    extractStream.on("close", resolve).on("error", reject);
-  });
+  await extract({ input: await zip.file(/.*/)[0].async("uint8array") });
 
   // Record the artifact only after successful extraction, so a failed fetch
   // is retried by the next build instead of being considered current.

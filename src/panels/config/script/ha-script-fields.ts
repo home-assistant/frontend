@@ -1,18 +1,19 @@
 import { mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, queryAll } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-svg-icon";
 import type { Fields } from "../../../data/script";
-import type { HomeAssistant } from "../../../types";
 import "./ha-script-field-row";
 import type HaScriptFieldRow from "./ha-script-field-row";
 
 @customElement("ha-script-fields")
 export default class HaScriptFields extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public disabled = false;
 
@@ -42,7 +43,6 @@ export default class HaScriptFields extends LitElement {
                     .field=${field}
                     .disabled=${this.disabled}
                     @value-changed=${this._fieldChanged}
-                    .hass=${this.hass}
                     .highlight=${this.highlightedFields?.[key] !== undefined}
                     .narrow=${this.narrow}
                   >
@@ -54,7 +54,7 @@ export default class HaScriptFields extends LitElement {
       }
       <ha-button @click=${this._addField} .disabled=${this.disabled}>
         <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-        ${this.hass.localize("ui.panel.config.script.editor.field.add_field")}
+        ${this._localize("ui.panel.config.script.editor.field.add_field")}
       </ha-button>
     `;
   }
@@ -80,8 +80,7 @@ export default class HaScriptFields extends LitElement {
 
   private _addField() {
     const key = this._getUniqueKey(
-      this.hass.localize("ui.panel.config.script.editor.field.field") ||
-        "field",
+      this._localize("ui.panel.config.script.editor.field.field") || "field",
       this.fields || {}
     );
     const fields = {

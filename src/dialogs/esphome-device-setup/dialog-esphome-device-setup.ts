@@ -7,7 +7,6 @@ import { classMap } from "lit/directives/class-map";
 import { live } from "lit/directives/live";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { debounce } from "../../common/util/debounce";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import type { LocalizeKeys } from "../../common/translations/localize";
@@ -68,7 +67,6 @@ import {
 } from "../../data/usb";
 import { showAddIntegrationDialog } from "../../panels/config/integrations/show-add-integration-dialog";
 import { haStyle, haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant, HomeAssistantUI } from "../../types";
 import { documentationUrl } from "../../util/documentation-url";
 import { getWsErrorMessage } from "../../util/ws-error";
 import {
@@ -117,9 +115,10 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
   private _i18n?: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -147,9 +146,10 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
   private _configEntries?: ContextType<typeof configEntriesContext>;
 
   @state()
-  @consume({ context: devicesContext, subscribe: true })
-  @transform<HomeAssistant["devices"], string | undefined>({
-    transformer: function (this: DialogESPHomeDeviceSetup, devices) {
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    transform: function (this: DialogESPHomeDeviceSetup, devices) {
       const deviceId = this.params?.deviceId;
       return deviceId
         ? devices[deviceId]?.connections.find(([type]) => type === "mac")?.[1]

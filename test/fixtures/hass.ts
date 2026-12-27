@@ -3,7 +3,10 @@
  * transforms read: states, registries, locale, config, localize, and entity
  * state/name formatting. Everything is stable across runs.
  */
-import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityStates,
+  HassEntityState,
+} from "home-assistant-js-websocket";
 import { computeEntityNameDisplay } from "../../src/common/entity/compute_entity_name_display";
 import type { LocalizeFunc } from "../../src/common/translations/localize";
 import {
@@ -35,7 +38,7 @@ export const createMockEntityState = (
   entityId: string,
   state: string,
   attributes: Record<string, any> = {}
-): HassEntity => ({
+): HassEntityState => ({
   entity_id: entityId,
   state,
   attributes,
@@ -45,7 +48,7 @@ export const createMockEntityState = (
 });
 
 export const createMockHass = (
-  states: HassEntities = {},
+  states: HassEntityStates = {},
   registries: Partial<
     Pick<HomeAssistant, "entities" | "devices" | "areas" | "floors">
   > = {}
@@ -66,12 +69,16 @@ export const createMockHass = (
     language: "en",
     localize: mockLocalize,
     translationMetadata: { translations: {} },
-    formatEntityState: (stateObj: HassEntity, state?: string) =>
+    formatEntityState: (stateObj: HassEntityState, state?: string) =>
       state ?? stateObj.state,
-    formatEntityAttributeValue: (stateObj: HassEntity, attribute: string) =>
-      String(stateObj.attributes[attribute]),
-    formatEntityAttributeName: (_stateObj: HassEntity, attribute: string) =>
-      attribute,
+    formatEntityAttributeValue: (
+      stateObj: HassEntityState,
+      attribute: string
+    ) => String(stateObj.attributes[attribute]),
+    formatEntityAttributeName: (
+      _stateObj: HassEntityState,
+      attribute: string
+    ) => attribute,
     formatEntityName: ((stateObj, name, options) =>
       computeEntityNameDisplay(
         stateObj,

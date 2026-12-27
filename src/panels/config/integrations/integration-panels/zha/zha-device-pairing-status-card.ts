@@ -2,6 +2,8 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import type { ZHADevice } from "../../../../../data/zha";
 import {
@@ -11,22 +13,23 @@ import {
   INTERVIEW_COMPLETE,
 } from "../../../../../data/zha";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { formatAsPaddedHex } from "./functions";
 import "./zha-device-card";
 
 @customElement("zha-device-pairing-status-card")
 class ZHADevicePairingStatusCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public device?: ZHADevice;
+
+  @property({ attribute: false }) public isNewDevice = false;
 
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _showHelp = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   protected render() {
-    if (!this.hass || !this.device) {
+    if (!this.device) {
       return nothing;
     }
 
@@ -38,12 +41,12 @@ class ZHADevicePairingStatusCard extends LitElement {
         })}"
         ><div class="header">
           <h4>
-            ${this.hass!.localize(
+            ${this._localize(
               `ui.panel.config.zha.device_pairing_card.${this.device.pairing_status}`
             )}
           </h4>
           <h1>
-            ${this.hass!.localize(
+            ${this._localize(
               `ui.panel.config.zha.device_pairing_card.${this.device.pairing_status}_status_text`
             )}
           </h1>
@@ -56,7 +59,7 @@ class ZHADevicePairingStatusCard extends LitElement {
               ? html`
                   <div class="model">${this.device.model}</div>
                   <div class="manuf">
-                    ${this.hass.localize("ui.dialogs.zha_device_info.manuf", {
+                    ${this._localize("ui.dialogs.zha_device_info.manuf", {
                       manufacturer: this.device.manufacturer,
                     })}
                   </div>
@@ -80,8 +83,8 @@ class ZHADevicePairingStatusCard extends LitElement {
               ? html`
                   <zha-device-card
                     class="card"
-                    .hass=${this.hass}
                     .device=${this.device}
+                    .isNewDevice=${this.isNewDevice}
                     .narrow=${this.narrow}
                     .showHelp=${this._showHelp}
                   ></zha-device-card>

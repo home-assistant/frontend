@@ -1,6 +1,8 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { customElement, property, state } from "lit/decorators";
 import { formatDateTime } from "../../../../common/datetime/format_date_time";
+import { consume } from "../../../../common/decorators/consume";
 import { capitalizeFirstLetter } from "../../../../common/string/capitalize-first-letter";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-card";
@@ -11,12 +13,26 @@ import {
   computeBackupType,
   type BackupContentExtended,
 } from "../../../../data/backup";
-import type { HomeAssistant } from "../../../../types";
+import {
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
+import type { HomeAssistantConfig } from "../../../../types";
 import { bytesToString } from "../../../../util/bytes-to-string";
 
 @customElement("ha-backup-details-summary")
 class HaBackupDetailsSummary extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
 
   @property({ type: Object }) public backup!: BackupContentExtended;
 
@@ -26,14 +42,14 @@ class HaBackupDetailsSummary extends LitElement {
     const backupDate = new Date(this.backup.date);
     const formattedDate = formatDateTime(
       backupDate,
-      this.hass.locale,
-      this.hass.config
+      this._i18n.locale,
+      this._hassConfig
     );
 
     const errors: { title: string; items: string[] }[] = [];
     if (this.backup.failed_addons?.length) {
       errors.push({
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.backup.details.summary.error.failed_apps"
         ),
         items: this.backup.failed_addons.map(
@@ -43,7 +59,7 @@ class HaBackupDetailsSummary extends LitElement {
     }
     if (this.backup.failed_folders?.length) {
       errors.push({
-        title: this.hass.localize(
+        title: this._i18n.localize(
           "ui.panel.config.backup.details.summary.error.failed_folders"
         ),
         items: this.backup.failed_folders.map((folder) =>
@@ -55,24 +71,24 @@ class HaBackupDetailsSummary extends LitElement {
     return html`
       <ha-card>
         <div class="card-header">
-          ${this.hass.localize("ui.panel.config.backup.details.summary.title")}
+          ${this._i18n.localize("ui.panel.config.backup.details.summary.title")}
         </div>
         <div class="card-content">
           ${errors.length ? this._renderErrorSummary(errors) : nothing}
           <ha-list-base class="summary">
             <ha-list-item-base>
               <span slot="headline">
-                ${this.hass.localize("ui.panel.config.backup.backup_type")}
+                ${this._i18n.localize("ui.panel.config.backup.backup_type")}
               </span>
               <span slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   `ui.panel.config.backup.type.${computeBackupType(this.backup, this.isHassio)}`
                 )}
               </span>
             </ha-list-item-base>
             <ha-list-item-base>
               <span slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.details.summary.size"
                 )}
               </span>
@@ -82,7 +98,7 @@ class HaBackupDetailsSummary extends LitElement {
             </ha-list-item-base>
             <ha-list-item-base>
               <span slot="headline">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.details.summary.created"
                 )}
               </span>
@@ -98,7 +114,7 @@ class HaBackupDetailsSummary extends LitElement {
     return html`
       <ha-alert
         alert-type="error"
-        .title=${this.hass.localize(
+        .title=${this._i18n.localize(
           "ui.panel.config.backup.details.summary.error.title"
         )}
       >
@@ -118,15 +134,15 @@ class HaBackupDetailsSummary extends LitElement {
   private _localizeFolder(folder: string): string {
     switch (folder) {
       case "media":
-        return this.hass.localize(`ui.panel.config.backup.data_picker.media`);
+        return this._i18n.localize(`ui.panel.config.backup.data_picker.media`);
       case "share":
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.config.backup.data_picker.share_folder`
         );
       case "ssl":
-        return this.hass.localize(`ui.panel.config.backup.data_picker.ssl`);
+        return this._i18n.localize(`ui.panel.config.backup.data_picker.ssl`);
       case "addons/local":
-        return this.hass.localize(
+        return this._i18n.localize(
           `ui.panel.config.backup.data_picker.local_apps`
         );
     }

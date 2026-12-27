@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 
 export interface NumberDeviceClassUnits {
@@ -7,7 +7,7 @@ export interface NumberDeviceClassUnits {
 
 const AUTO_MODE_MAX_STEPS = 256;
 
-export const showNumberSlider = (stateObj: HassEntity): boolean => {
+export const showNumberSlider = (stateObj: HassEntityState): boolean => {
   const { mode, min, max, step } = stateObj.attributes;
   if (mode === "slider") {
     return true;
@@ -19,10 +19,10 @@ export const showNumberSlider = (stateObj: HassEntity): boolean => {
 };
 
 export const getNumberDeviceClassConvertibleUnits = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   deviceClass: string
 ): Promise<NumberDeviceClassUnits> =>
-  hass.callWS({
+  callWS({
     type: "number/device_class_convertible_units",
     device_class: deviceClass,
   });

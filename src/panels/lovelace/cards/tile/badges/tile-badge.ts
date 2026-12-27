@@ -1,5 +1,8 @@
 import { mdiExclamationThick } from "@mdi/js";
-import type { HassEntity } from "home-assistant-js-websocket";
+import type {
+  HassEntityState,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map";
@@ -7,17 +10,16 @@ import { computeDomain } from "../../../../../common/entity/compute_domain";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/tile/ha-tile-badge";
 import { UNAVAILABLE, UNKNOWN } from "../../../../../data/entity/entity";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantFormatters } from "../../../../../types";
 import { renderClimateBadge } from "./tile-badge-climate";
 import { renderHumidifierBadge } from "./tile-badge-humidifier";
 import { renderPersonBadge } from "./tile-badge-person";
 
-export type RenderBadgeFunction = (
-  stateObj: HassEntity,
-  hass: HomeAssistant
-) => TemplateResult | typeof nothing;
-
-export const renderTileBadge: RenderBadgeFunction = (stateObj, hass) => {
+export const renderTileBadge = (
+  stateObj: HassEntityState,
+  zoneStates: HassEntityStates | undefined,
+  formatEntityAttributeValue: HomeAssistantFormatters["formatEntityAttributeValue"]
+): TemplateResult | typeof nothing => {
   if (stateObj.state === UNKNOWN) {
     return nothing;
   }
@@ -36,11 +38,11 @@ export const renderTileBadge: RenderBadgeFunction = (stateObj, hass) => {
   switch (domain) {
     case "person":
     case "device_tracker":
-      return renderPersonBadge(stateObj, hass);
+      return renderPersonBadge(stateObj, zoneStates);
     case "climate":
-      return renderClimateBadge(stateObj, hass);
+      return renderClimateBadge(stateObj, formatEntityAttributeValue);
     case "humidifier":
-      return renderHumidifierBadge(stateObj, hass);
+      return renderHumidifierBadge(stateObj, formatEntityAttributeValue);
     default:
       return nothing;
   }

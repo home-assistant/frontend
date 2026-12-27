@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators";
@@ -39,7 +39,7 @@ export interface HuiModeSelectOption {
 }
 
 export abstract class HuiModeSelectCardFeatureBase<
-  TEntity extends HassEntity,
+  TEntity extends HassEntityState,
   TConfig extends AttributeModeCardFeatureConfig,
 >
   extends LitElement
@@ -49,7 +49,7 @@ export abstract class HuiModeSelectCardFeatureBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  protected _stateObj?: TEntity;
+  protected _stateObj?: TEntity | null;
 
   @state()
   @consumeLocalize()

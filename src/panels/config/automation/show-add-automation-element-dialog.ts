@@ -17,6 +17,12 @@ export interface AddAutomationElementDialogParams {
   clipboardItem: string | undefined;
   clipboardPasteToastBottomOffset?: number;
   replacingItemKey?: string;
+  /** Entity, device, area or floor to start with, ignored when replacing or when it doesn't exist. */
+  target?: SingleHassServiceTarget;
+  /** Only offer actions that perform a service, for callers that call the service directly, like dashboards. */
+  servicesOnly?: boolean;
+  /** Documentation page for the help link, the automation docs of the type by default. */
+  documentationPath?: string;
 }
 
 /** Get the target from the query parameters. */
@@ -52,7 +58,7 @@ export const getAddAutomationElementTargetFromQuery = (
 
 const loadDialog = () => import("./add-automation-element-dialog");
 
-/** Show the add automation element dialog. */
+/** Show the add automation element dialog. Outside the config panel, load the `config` fragment first. */
 export const showAddAutomationElementDialog = (
   element: HTMLElement,
   dialogParams: AddAutomationElementDialogParams

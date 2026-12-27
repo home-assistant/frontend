@@ -3,10 +3,14 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-svg-icon";
+import { formattersContext, statesContext } from "../../../../data/context";
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
-import type { HomeAssistant } from "../../../../types";
 import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
 import { computeUnusedEntities } from "../../common/compute-unused-entities";
 import {
@@ -22,13 +26,19 @@ import { showSelectViewDialog } from "../select-view/show-select-view-dialog";
 export class HuiUnusedEntities extends LitElement {
   @property({ attribute: false }) public lovelace!: Lovelace;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @state() private _unusedEntities: string[] = [];
 
   @state() private _selectedEntities: string[] = [];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states?: ContextType<typeof statesContext>;
+
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters?: ContextType<typeof formattersContext>;
 
   private get _config(): LovelaceConfig {
     return this.lovelace.config;
@@ -43,7 +53,7 @@ export class HuiUnusedEntities extends LitElement {
   }
 
   protected render() {
-    if (!this.hass || !this.lovelace) {
+    if (!this.lovelace) {
       return nothing;
     }
 
@@ -57,18 +67,18 @@ export class HuiUnusedEntities extends LitElement {
           !this.narrow
             ? html`
                 <ha-card
-                  header=${this.hass.localize(
+                  header=${this._localize(
                     "ui.panel.lovelace.unused_entities.title"
                   )}
                 >
                   <div class="card-content">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.unused_entities.available_entities"
                     )}
                     ${
                       this.lovelace.mode === "storage"
                         ? html`
-                            <br />${this.hass.localize(
+                            <br />${this._localize(
                               "ui.panel.lovelace.unused_entities.select_to_add"
                             )}
                           `
@@ -80,7 +90,6 @@ export class HuiUnusedEntities extends LitElement {
             : ""
         }
         <hui-entity-picker-table
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .entities=${this._unusedEntities}
           @selected-changed=${this._handleSelectedChanged}
@@ -93,18 +102,18 @@ export class HuiUnusedEntities extends LitElement {
       >
         <ha-button size="l" @click=${this._addToLovelaceView}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.lovelace.editor.edit_card.add")}
+          ${this._localize("ui.panel.lovelace.editor.edit_card.add")}
         </ha-button>
       </div>
     `;
   }
 
   private _getUnusedEntities(): void {
-    if (!this.hass || !this.lovelace) {
+    if (!this._states || !this.lovelace) {
       return;
     }
     this._selectedEntities = [];
-    const unusedEntities = computeUnusedEntities(this.hass, this._config!);
+    const unusedEntities = computeUnusedEntities(this._states, this._config!);
     this._unusedEntities = [...unusedEntities].sort();
   }
 
@@ -114,11 +123,19 @@ export class HuiUnusedEntities extends LitElement {
 
   private _saveConfig = async (config: LovelaceConfig): Promise<void> => {
     await this.lovelace.saveConfig(config);
-    showSaveSuccessToast(this, this.hass);
+    showSaveSuccessToast(this, this._localize);
   };
 
   private _addToLovelaceView(): void {
-    const cardConfig = computeCards(this.hass, this._selectedEntities, {});
+    if (!this._states || !this._formatters) {
+      return;
+    }
+    const cardConfig = computeCards(
+      this._states,
+      this._formatters.formatEntityName,
+      this._selectedEntities,
+      {}
+    );
     const sectionConfig = computeSection(this._selectedEntities, {});
 
     if (this.lovelace.config.views.length === 1) {

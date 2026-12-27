@@ -1,18 +1,14 @@
 import type {
-  HassEntityAttributeBase,
-  HassEntityBase,
+  HassEntityStateAttributeBase,
+  HassEntityStateBase,
 } from "home-assistant-js-websocket";
 import { stateActive } from "../common/entity/state_active";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { HomeAssistantFormatters } from "../types";
 import { UNAVAILABLE } from "./entity/entity";
+import { ValveEntityFeature } from "./feature/valve_entity_feature";
 
-export enum ValveEntityFeature {
-  OPEN = 1,
-  CLOSE = 2,
-  SET_POSITION = 4,
-  STOP = 8,
-}
+export { ValveEntityFeature };
 
 export const DEFAULT_VALVE_FAVORITE_POSITIONS = [0, 25, 75, 100];
 
@@ -67,11 +63,11 @@ export function canStop(stateObj: ValveEntity): boolean {
   return stateObj.state !== UNAVAILABLE;
 }
 
-interface ValveEntityAttributes extends HassEntityAttributeBase {
+interface ValveEntityAttributes extends HassEntityStateAttributeBase {
   current_position?: number | null;
 }
 
-export interface ValveEntity extends HassEntityBase {
+export interface ValveEntity extends HassEntityStateBase {
   attributes: ValveEntityAttributes;
 }
 

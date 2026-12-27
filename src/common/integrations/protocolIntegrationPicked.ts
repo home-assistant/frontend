@@ -1,4 +1,5 @@
 import { html } from "lit";
+import type { HassConfig } from "home-assistant-js-websocket";
 import { getConfigEntries } from "../../data/config_entries";
 import { domainToName } from "../../data/integration";
 import { getIntegrationDescriptions } from "../../data/integrations";
@@ -6,7 +7,11 @@ import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-conf
 import { showConfirmationDialog } from "../../dialogs/generic/show-dialog-box";
 import { showMatterAddDeviceDialog } from "../../panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
 import { showZWaveJSAddNodeDialog } from "../../panels/config/integrations/integration-panels/zwave_js/add-node/show-dialog-zwave_js-add-node";
-import type { HomeAssistant } from "../../types";
+import type { LocalizeFunc } from "../translations/localize";
+import type {
+  HomeAssistantApi,
+  HomeAssistantInternationalization,
+} from "../../types";
 import { documentationUrl } from "../../util/documentation-url";
 import { isComponentLoaded } from "../config/is_component_loaded";
 import { navigate } from "../navigate";
@@ -15,17 +20,20 @@ export const PROTOCOL_INTEGRATIONS = ["zha", "zwave_js", "matter"] as const;
 
 export const protocolIntegrationPicked = async (
   element: HTMLElement,
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
+  localize: LocalizeFunc,
+  loadBackendTranslation: HomeAssistantInternationalization["loadBackendTranslation"],
+  hassConfig: HassConfig,
   domain: string,
   options?: { brand?: string; domain?: string; config_entry?: string }
 ) => {
   if (options?.domain) {
-    const localize = await hass.loadBackendTranslation("title", options.domain);
-    options.domain = domainToName(localize, options.domain);
+    const titleLocalize = await loadBackendTranslation("title", options.domain);
+    options.domain = domainToName(titleLocalize, options.domain);
   }
 
   if (options?.brand) {
-    const integrationDescriptions = await getIntegrationDescriptions(hass);
+    const integrationDescriptions = await getIntegrationDescriptions(callWS);
     options.brand =
       integrationDescriptions.core.integration[options.brand]?.name ||
       options.brand;
@@ -35,37 +43,40 @@ export const protocolIntegrationPicked = async (
     const entries = options?.config_entry
       ? undefined
       : (
-          await getConfigEntries(hass, {
-            domain,
-          })
+          await getConfigEntries(
+            { callWS },
+            {
+              domain,
+            }
+          )
         ).filter((e) => !e.disabled_by);
 
     if (
-      !isComponentLoaded(hass.config, "zwave_js") ||
+      !isComponentLoaded(hassConfig, "zwave_js") ||
       (!options?.config_entry && !entries?.length)
     ) {
       // If the component isn't loaded, ask them to load the integration first
       showConfirmationDialog(element, {
-        title: hass.localize(
+        title: localize(
           "ui.panel.config.integrations.config_flow.missing_zwave_zigbee_title",
           { integration: "Z-Wave" }
         ),
-        text: hass.localize(
+        text: localize(
           "ui.panel.config.integrations.config_flow.missing_zwave_zigbee",
           {
             integration: "Z-Wave",
             brand: options?.brand || options?.domain || "Z-Wave",
             supported_hardware_link: html`<a
-              href=${documentationUrl(hass, "/docs/z-wave/controllers")}
+              href=${documentationUrl({ config: hassConfig }, "/docs/z-wave/controllers")}
               target="_blank"
               rel="noreferrer"
-              >${hass.localize(
+              >${localize(
                 "ui.panel.config.integrations.config_flow.supported_hardware"
               )}</a
             >`,
           }
         ),
-        confirmText: hass.localize(
+        confirmText: localize(
           "ui.panel.config.integrations.config_flow.proceed"
         ),
         confirm: () => {
@@ -84,40 +95,43 @@ export const protocolIntegrationPicked = async (
     const entries = options?.config_entry
       ? undefined
       : (
-          await getConfigEntries(hass, {
-            domain,
-          })
+          await getConfigEntries(
+            { callWS },
+            {
+              domain,
+            }
+          )
         ).filter((e) => !e.disabled_by);
 
     if (
-      !isComponentLoaded(hass.config, "zha") ||
+      !isComponentLoaded(hassConfig, "zha") ||
       (!options?.config_entry && !entries?.length)
     ) {
       // If the component isn't loaded, ask them to load the integration first
       showConfirmationDialog(element, {
-        title: hass.localize(
+        title: localize(
           "ui.panel.config.integrations.config_flow.missing_zwave_zigbee_title",
           { integration: "Zigbee" }
         ),
-        text: hass.localize(
+        text: localize(
           "ui.panel.config.integrations.config_flow.missing_zwave_zigbee",
           {
             integration: "Zigbee",
             brand: options?.brand || options?.domain || "Zigbee",
             supported_hardware_link: html`<a
               href=${documentationUrl(
-                hass,
+                { config: hassConfig },
                 "/integrations/zha/#known-working-zigbee-radio-modules"
               )}
               target="_blank"
               rel="noreferrer"
-              >${hass.localize(
+              >${localize(
                 "ui.panel.config.integrations.config_flow.supported_hardware"
               )}</a
             >`,
           }
         ),
-        confirmText: hass.localize(
+        confirmText: localize(
           "ui.panel.config.integrations.config_flow.proceed"
         ),
         confirm: () => {
@@ -134,36 +148,39 @@ export const protocolIntegrationPicked = async (
     const entries = options?.config_entry
       ? undefined
       : (
-          await getConfigEntries(hass, {
-            domain,
-          })
+          await getConfigEntries(
+            { callWS },
+            {
+              domain,
+            }
+          )
         ).filter((e) => !e.disabled_by);
     if (
-      !isComponentLoaded(hass.config, domain) ||
+      !isComponentLoaded(hassConfig, domain) ||
       (!options?.config_entry && !entries?.length)
     ) {
       // If the component isn't loaded, ask them to load the integration first
       showConfirmationDialog(element, {
-        title: hass.localize(
+        title: localize(
           "ui.panel.config.integrations.config_flow.missing_zwave_zigbee_title",
           { integration: "Matter" }
         ),
-        text: hass.localize(
+        text: localize(
           "ui.panel.config.integrations.config_flow.missing_matter",
           {
             integration: "Matter",
             brand: options?.brand || options?.domain || "Matter",
             supported_hardware_link: html`<a
-              href=${documentationUrl(hass, "/integrations/matter")}
+              href=${documentationUrl({ config: hassConfig }, "/integrations/matter")}
               target="_blank"
               rel="noreferrer"
-              >${hass.localize(
+              >${localize(
                 "ui.panel.config.integrations.config_flow.supported_hardware"
               )}</a
             >`,
           }
         ),
-        confirmText: hass.localize(
+        confirmText: localize(
           "ui.panel.config.integrations.config_flow.proceed"
         ),
         confirm: () => {

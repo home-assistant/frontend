@@ -77,7 +77,7 @@ describe("Generate brands Url", () => {
     const mockHass = {
       callWS: async () => ({ token: "test-token-123" }),
     } as unknown as HomeAssistant;
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
   });
 
   it("Generate logo brands url for cloud component", () => {
@@ -134,7 +134,7 @@ describe("addBrandsAuth", () => {
     const mockHass = {
       callWS: async () => ({ token: "test-token-123" }),
     } as unknown as HomeAssistant;
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
 
     assert.strictEqual(
       addBrandsAuth(
@@ -149,7 +149,7 @@ describe("addBrandsAuth", () => {
     const mockHass = {
       callWS: async () => ({ token: "new-token" }),
     } as unknown as HomeAssistant;
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
 
     assert.strictEqual(
       addBrandsAuth(
@@ -221,7 +221,7 @@ describe("scheduleBrandsTokenRefresh", () => {
       },
     } as unknown as HomeAssistant;
 
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
     assert.strictEqual(callCount, 1);
     assert.strictEqual(
       brandsUrl(
@@ -231,7 +231,7 @@ describe("scheduleBrandsTokenRefresh", () => {
       "http://homeassistant.local:8123/api/brands/integration/test/icon.png?token=token-1"
     );
 
-    scheduleBrandsTokenRefresh(mockHass);
+    scheduleBrandsTokenRefresh(mockHass.callWS);
 
     // Advance 30 minutes
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
@@ -255,8 +255,8 @@ describe("scheduleBrandsTokenRefresh", () => {
       },
     } as unknown as HomeAssistant;
 
-    await fetchBrandsAccessToken(mockHass);
-    scheduleBrandsTokenRefresh(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
+    scheduleBrandsTokenRefresh(mockHass.callWS);
 
     // Advance 29 minutes — should not have refreshed
     await vi.advanceTimersByTimeAsync(29 * 60 * 1000);
@@ -273,8 +273,8 @@ describe("scheduleBrandsTokenRefresh", () => {
       },
     } as unknown as HomeAssistant;
 
-    await fetchBrandsAccessToken(mockHass);
-    scheduleBrandsTokenRefresh(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
+    scheduleBrandsTokenRefresh(mockHass.callWS);
     clearBrandsTokenRefresh();
 
     // Advance 30 minutes — should not have refreshed because we cleared
@@ -295,25 +295,25 @@ describe("subscribeBrandsAccessToken", () => {
     const mockHass = {
       callWS: async () => ({ token }),
     } as unknown as HomeAssistant;
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
 
     const listener = vi.fn();
     const unsubscribe = subscribeBrandsAccessToken(listener);
     assert.deepEqual(listener.mock.calls, [["subscribed-token-1"]]);
 
     // Unchanged token: no call
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
     assert.strictEqual(listener.mock.calls.length, 1);
 
     // The 30 minute refresh reports the rotated token
     token = "subscribed-token-2";
-    scheduleBrandsTokenRefresh(mockHass);
+    scheduleBrandsTokenRefresh(mockHass.callWS);
     await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
     assert.deepEqual(listener.mock.calls[1], ["subscribed-token-2"]);
 
     unsubscribe();
     token = "subscribed-token-3";
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
     assert.strictEqual(listener.mock.calls.length, 2);
   });
 });
@@ -338,7 +338,7 @@ describe("fetchAndScheduleBrandsAccessToken", () => {
       },
     } as unknown as HomeAssistant;
 
-    const promise = fetchAndScheduleBrandsAccessToken(mockHass);
+    const promise = fetchAndScheduleBrandsAccessToken(mockHass.callWS);
 
     // First attempt fires immediately, fails
     await vi.advanceTimersByTimeAsync(0);
@@ -369,10 +369,10 @@ describe("fetchAndScheduleBrandsAccessToken", () => {
     } as unknown as HomeAssistant;
 
     // Prime the cached token
-    await fetchBrandsAccessToken(mockHass);
+    await fetchBrandsAccessToken(mockHass.callWS);
 
     // Same token returned → no change
-    const changed = await fetchAndScheduleBrandsAccessToken(mockHass);
+    const changed = await fetchAndScheduleBrandsAccessToken(mockHass.callWS);
     assert.strictEqual(changed, false);
   });
 
@@ -386,7 +386,7 @@ describe("fetchAndScheduleBrandsAccessToken", () => {
       },
     } as unknown as HomeAssistant;
 
-    const promise = fetchAndScheduleBrandsAccessToken(mockHass);
+    const promise = fetchAndScheduleBrandsAccessToken(mockHass.callWS);
 
     // Exhaust all retry delays: 500 + 1000 + 2000 + 5000 + 10000 + 15000
     await vi.advanceTimersByTimeAsync(33500);

@@ -185,7 +185,9 @@ export class HaControlSelectMenu extends LitElement {
         outline: none;
         overflow: hidden;
         background: none;
-        /* For safari border-radius overflow */
+        /* Stacking context so Safari before 16.4 clips composited children
+           to the border radius (WebKit 68196). Remove when the [legacy]
+           Safari floor is 16.4. */
         z-index: 0;
         transition:
           box-shadow 180ms ease-in-out,

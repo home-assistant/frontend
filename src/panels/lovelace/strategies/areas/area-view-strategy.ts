@@ -77,7 +77,11 @@ export class AreaViewStrategy extends ReactiveElement {
 
     const groupedEntities = getAreaGroupedEntities(
       config.area,
-      hass,
+      hass.states,
+      hass.entities,
+      hass.devices,
+      hass.areas,
+      hass.floors,
       config.groups_options
     );
 

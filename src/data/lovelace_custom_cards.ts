@@ -1,4 +1,4 @@
-import type { HassEntity } from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 import type { LovelaceCardFeatureContext } from "../panels/lovelace/card-features/types";
 import type { LovelaceBadgeConfig } from "./lovelace/config/badge";
@@ -46,7 +46,7 @@ export interface CustomCardFeatureEntry {
   type: string;
   name?: string;
   /** @deprecated Use `isSupported` */
-  supported?: (stateObj: HassEntity) => boolean;
+  supported?: (stateObj: HassEntityState) => boolean;
   isSupported?: (
     hass: HomeAssistant,
     context: LovelaceCardFeatureContext
@@ -96,6 +96,10 @@ export const getCustomBadgeEntry = (type: string) =>
 
 export const isCustomType = (type: string) =>
   type.startsWith(CUSTOM_TYPE_PREFIX);
+
+export const hasCustomType = (
+  configs: readonly ({ type?: string } | undefined)[]
+) => configs.some((config) => isCustomType(config?.type ?? ""));
 
 export const stripCustomPrefix = (type: string) =>
   type.slice(CUSTOM_TYPE_PREFIX.length);
