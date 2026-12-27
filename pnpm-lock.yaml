@@ -751,8 +751,8 @@ importers:
         specifier: 0.11.0
         version: 0.11.0
       '@rslib/core':
-        specifier: 1.1.3
-        version: 1.1.3(core-js@3.52.0)(typescript@6.0.3)
+        specifier: 1.1.4
+        version: 1.1.4(core-js@3.52.0)(typescript@6.0.3)
       '@storybook/addon-a11y':
         specifier: 11.1.0
         version: 11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))
@@ -788,8 +788,8 @@ importers:
         version: 9.11.0
     devDependencies:
       '@rslib/core':
-        specifier: 1.1.3
-        version: 1.1.3(core-js@3.52.0)(typescript@6.0.3)
+        specifier: 1.1.4
+        version: 1.1.4(core-js@3.52.0)(typescript@6.0.3)
       lit:
         specifier: 3.3.3
         version: 3.3.3
@@ -3669,8 +3669,8 @@ packages:
   '@rsdoctor/utils@1.6.5':
     resolution: {integrity: sha512-/Ybsk9krXapFwn0LBS7iKqjVBreRbv2siySAKxEhMJiAiHmaWP8vFsgfyaQHK+TnjqQwiNlN/JeOnh8NF7+tyQ==}
 
-  '@rslib/core@1.1.3':
-    resolution: {integrity: sha512-hwfYi7iHBVvBPBoKzXW1ubfIvg6z5qdU/45MfwIRKQysdkO0HbFKwGLGLxsOKQ/D+G01OOefnt24dTDDEcxc5Q==}
+  '@rslib/core@1.1.4':
+    resolution: {integrity: sha512-rS+HrQ9cCaLqSADOFBgZlNghe697wlSIIawXUeya+iyYvGJzI0+O7r1S6/SahYOmLaXt7b8jIheA/iH+AC+8fw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -7808,8 +7808,8 @@ packages:
     resolution: {integrity: sha512-kJ/M0Y0kzDM9VqK7zakLkyeLiiCJNgiqMHfK6KZcS/pj4Boy6AHlt/QHnS/wTRgx1D7dtaogRk6gApfsMofHjQ==}
     engines: {node: '>=14'}
 
-  rsbuild-plugin-dts@1.1.3:
-    resolution: {integrity: sha512-vQhKcUSomm5K2xQ55vZb7vgSelpo5Ex5j9rUZSiOqQPNrpRTBQfhn2i7+nYYWFHAzaBkcYrddraVEfUR2fW7iw==}
+  rsbuild-plugin-dts@1.1.4:
+    resolution: {integrity: sha512-93CZV5qZTF+yMm0dkccd+oIe/c1QUMoAc3aSx7jr96bG59I0fVcbS1zns06fRL50hb+zHq+zwA3zkzk7UQ8/SQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@microsoft/api-extractor': ^7
@@ -12169,10 +12169,10 @@ snapshots:
       - '@rspack/core'
       - webpack
 
-  '@rslib/core@1.1.3(core-js@3.52.0)(typescript@6.0.3)':
+  '@rslib/core@1.1.4(core-js@3.52.0)(typescript@6.0.3)':
     dependencies:
       '@rsbuild/core': 2.3.10(core-js@3.52.0)
-      rsbuild-plugin-dts: 1.1.3(@rsbuild/core@2.3.10(core-js@3.52.0))(typescript@6.0.3)
+      rsbuild-plugin-dts: 1.1.4(@rsbuild/core@2.3.10(core-js@3.52.0))(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
     transitivePeerDependencies:
@@ -16506,7 +16506,7 @@ snapshots:
       '@xn-sakina/rml-win32-arm64-msvc': 2.9.0
       '@xn-sakina/rml-win32-x64-msvc': 2.9.0
 
-  rsbuild-plugin-dts@1.1.3(@rsbuild/core@2.3.10(core-js@3.52.0))(typescript@6.0.3):
+  rsbuild-plugin-dts@1.1.4(@rsbuild/core@2.3.10(core-js@3.52.0))(typescript@6.0.3):
     dependencies:
       '@rsbuild/core': 2.3.10(core-js@3.52.0)
       '@swc-next/parser': 0.11.0
