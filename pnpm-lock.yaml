@@ -543,8 +543,8 @@ importers:
         specifier: 2.3.7
         version: 2.3.7(@swc/helpers@0.5.24)
       '@rspack/dev-server':
-        specifier: 2.2.4
-        version: 2.2.4(@rspack/core@2.3.7(@swc/helpers@0.5.24))
+        specifier: 2.2.5
+        version: 2.2.5(@rspack/core@2.3.7(@swc/helpers@0.5.24))
       '@types/babel__plugin-transform-runtime':
         specifier: 7.9.5
         version: 7.9.5
@@ -3783,8 +3783,8 @@ packages:
       '@rspack/core':
         optional: true
 
-  '@rspack/dev-server@2.2.4':
-    resolution: {integrity: sha512-YDyE+64APxDq4gnRSgkkN4c2XOaaZk5I7NwzJowZ2W32IKou68oVRUXcXXR5ZoZwBtInIEp1S+sLwZn2BBOH8w==}
+  '@rspack/dev-server@2.2.5':
+    resolution: {integrity: sha512-81MJm2gIogWLFC72KDRcdUbx0UU42QPmRWMPqQiLzu2cV9vaWJXOYUaspYkvUKHRPNE3hQUQUGnLxW1+yLjG4Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@rspack/core': ^2.0.0
@@ -12253,7 +12253,7 @@ snapshots:
     optionalDependencies:
       '@rspack/core': 2.3.7(@swc/helpers@0.5.24)
 
-  '@rspack/dev-server@2.2.4(@rspack/core@2.3.7(@swc/helpers@0.5.24))':
+  '@rspack/dev-server@2.2.5(@rspack/core@2.3.7(@swc/helpers@0.5.24))':
     dependencies:
       '@rspack/core': 2.3.7(@swc/helpers@0.5.24)
       '@rspack/dev-middleware': 2.0.7(@rspack/core@2.3.7(@swc/helpers@0.5.24))
