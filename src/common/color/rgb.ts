@@ -64,15 +64,21 @@ export const isOpaqueColor = (color: string): boolean => {
 /**
  * Returns a contrasted color (black or white) for another color
  * @param color - Color (HEX, rgb/rgba, named color) to calculate a contrasted color
- * @returns HEX color, whichever of black and white has the higher contrast ratio
+ * @param minWhiteContrast - Contrast ratio from which white is picked, even when black contrasts more
+ * @returns HEX color, whichever of black and white has the higher contrast ratio, or white from minWhiteContrast
  */
-export const getContrastedColorHex = (color: string): string => {
+export const getContrastedColorHex = (
+  color: string,
+  minWhiteContrast = Infinity
+): string => {
   const hex = theme2hex(color.trim());
   // culori throws on a color it cannot read
   if (!parse(hex)) {
     return "#ffffff";
   }
-  return wcagContrast(hex, "#000000") >= wcagContrast(hex, "#ffffff")
-    ? "#000000"
-    : "#ffffff";
+  const whiteContrast = wcagContrast(hex, "#ffffff");
+  return whiteContrast >= minWhiteContrast ||
+    whiteContrast > wcagContrast(hex, "#000000")
+    ? "#ffffff"
+    : "#000000";
 };
