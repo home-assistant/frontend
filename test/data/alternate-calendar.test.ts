@@ -145,6 +145,226 @@ describe("alternateDate", () => {
   });
 });
 
+describe("Chinese and Korean dates", () => {
+  // Official dates (Hong Kong Observatory, KASI) that ICU, and so Intl in
+  // Chrome and Edge, puts on another day of the month (ICU-23469)
+  const OFFICIAL = {
+    "2027-02-06|chinese": { monthCode: "M01", day: 1, year: 2027 },
+    "2030-02-02|chinese": { monthCode: "M12", day: 30, year: 2029 },
+    "2017-02-26|dangi": { monthCode: "M02", day: 1, year: 2017 },
+  };
+
+  type Lunar = (typeof OFFICIAL)[keyof typeof OFFICIAL];
+
+  // Bound functions print as [native code], like a browser's own Temporal
+  const nativeLooking = <T extends object>(statics: T) =>
+    Object.assign((() => undefined).bind(null), statics);
+
+  // A Temporal that knows only the given dates; any other day throws, so
+  // the date of that day comes from Intl
+  const fakeTemporal = (known: Record<string, Lunar>) => ({
+    PlainDate: nativeLooking({
+      from: (day: string) => ({
+        withCalendar: (calendarId: string) => {
+          const date = known[`${day}|${calendarId}`];
+          if (!date) {
+            throw new RangeError(`no date for ${day}`);
+          }
+          return date;
+        },
+      }),
+    }),
+  });
+
+  const loadWith = async (temporal: unknown) => {
+    vi.stubGlobal("Temporal", temporal);
+    vi.resetModules();
+    return import("../../src/data/alternate-calendar");
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  const en = locale("en", DateFormat.DMY);
+  const de = locale("de", DateFormat.DMY);
+
+  // The Intl-only date of a day near `day` that Intl writes as the given
+  // English numeric month and day
+  const intlDayWritten = (
+    intlOnly: Awaited<ReturnType<typeof loadWith>>,
+    day: string,
+    calendarId: string,
+    month: string,
+    date: string
+  ) => {
+    const start = Date.parse(`${day}T12:00:00Z`);
+    for (let offset = -3; offset <= 3; offset++) {
+      const near = new Date(start + offset * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const result = intlOnly.alternateDate(near, calendarId, "en")!;
+      if (result.month === month && result.day === date) {
+        return result;
+      }
+    }
+    return undefined;
+  };
+
+  it("takes Chinese New Year 2027 from Temporal", async () => {
+    const intlOnly = await loadWith(undefined);
+    const newYear = intlDayWritten(intlOnly, "2027-02-06", "chinese", "1", "1");
+    const fixed = await loadWith(fakeTemporal(OFFICIAL));
+    const date = fixed.alternateDate("2027-02-06", "chinese", "en")!;
+    expect(date).toMatchObject({ day: "1", month: "1" });
+    expect(fixed.formatAlternateLabel(date, "numeric", en)).toBe("(1/1)");
+    // Month name, year and full date are the ones Intl writes for that day
+    expect(date.monthName).toBe(newYear?.monthName);
+    expect(date.text).toBe(newYear?.text);
+    expect(date.text).toContain("2027");
+  });
+
+  it("takes the 30th day of a month Intl ends a day early", async () => {
+    const intlOnly = await loadWith(undefined);
+    const day29 = intlOnly.alternateDate("2030-02-01", "chinese", "en")!;
+    const fixed = await loadWith(fakeTemporal(OFFICIAL));
+    const date = fixed.alternateDate("2030-02-02", "chinese", "en")!;
+    expect(date).toMatchObject({ day: "30", month: "12" });
+    expect(date.monthName).toBe(day29.monthName);
+    // The Twelfth Month 30 of 2029: day 29's text with the day changed
+    expect(date.text).toBe(day29.text.replace("29", "30"));
+    expect(fixed.formatAlternateLabel(date, "numeric", en)).toBe("(30/12)");
+    const german = fixed.alternateDate("2030-02-02", "chinese", "de")!;
+    expect(fixed.formatAlternateLabel(german, "numeric", de)).toBe("(30.12)");
+    expect(german.text).not.toMatch(/M\d/);
+    expect(german.text).toMatch(/^30\b/);
+  });
+
+  it("takes the Korean second month of 2017 from Temporal", async () => {
+    const intlOnly = await loadWith(undefined);
+    const firstDay = intlDayWritten(intlOnly, "2017-02-26", "dangi", "2", "1");
+    const fixed = await loadWith(fakeTemporal(OFFICIAL));
+    const date = fixed.alternateDate("2017-02-26", "dangi", "en")!;
+    expect(date).toMatchObject({ day: "1", month: "2" });
+    expect(fixed.formatAlternateLabel(date, "numeric", en)).toBe("(1/2)");
+    expect(date.monthName).toBe(firstDay?.monthName);
+    expect(date.text).toBe(firstDay?.text);
+  });
+
+  it("moves the leap month where Temporal puts it", async () => {
+    // Officially 1917 has a leap second month; ICU makes the third month
+    // the leap month instead
+    const fixed = await loadWith(
+      fakeTemporal({
+        ...OFFICIAL,
+        "1917-04-01|chinese": { monthCode: "M02L", day: 10, year: 1917 },
+        "1917-05-01|chinese": { monthCode: "M03", day: 11, year: 1917 },
+      })
+    );
+    const leap = fixed.alternateDate("1917-04-01", "chinese", "en")!;
+    expect(leap).toMatchObject({ day: "10", month: "2bis" });
+    expect(fixed.formatAlternateLabel(leap, "named", en)).toBe("(10/2bis)");
+    expect(leap.text).toContain("1917");
+    const common = fixed.alternateDate("1917-05-01", "chinese", "en")!;
+    expect(common).toMatchObject({ day: "11", month: "3" });
+    expect(common.text).not.toContain("bis");
+    expect(common.text).toContain("1917");
+  });
+
+  it("uses a native Temporal for every day", async () => {
+    const native = (globalThis as { Temporal?: unknown }).Temporal;
+    if (!native) {
+      // Node before 26 has no Temporal; the fake ones above cover the logic
+      return;
+    }
+    const intlOnly = await loadWith(undefined);
+    const fixed = await loadWith(native);
+    for (const [key, official] of Object.entries(OFFICIAL)) {
+      const [day, calendarId] = key.split("|");
+      expect(fixed.alternateDate(day, calendarId, "en")).toMatchObject({
+        day: String(official.day),
+        month: String(Number(official.monthCode.slice(1))),
+      });
+    }
+    // Wherever Intl already agrees with Temporal, nothing changes
+    const temporal = native as {
+      PlainDate: {
+        from: (day: string) => {
+          withCalendar: (id: string) => { monthCode: string; day: number };
+        };
+      };
+    };
+    let compared = 0;
+    for (let year = 2020; year <= 2035; year++) {
+      for (let month = 1; month <= 12; month++) {
+        for (const date of [1, 15]) {
+          const day = `${year}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+          for (const calendarId of ["chinese", "dangi"]) {
+            const lunar = temporal.PlainDate.from(day).withCalendar(calendarId);
+            const english = intlOnly.alternateDate(day, calendarId, "en")!;
+            const leap = lunar.monthCode.endsWith("L") ? "bis" : "";
+            if (
+              english.day !== String(lunar.day) ||
+              english.month !== `${Number(lunar.monthCode.slice(1, 3))}${leap}`
+            ) {
+              continue;
+            }
+            for (const language of ["en", "de", "zh-Hans", "ko", "ja", "ar"]) {
+              expect(fixed.alternateDate(day, calendarId, language)).toEqual(
+                intlOnly.alternateDate(day, calendarId, language)
+              );
+              compared++;
+            }
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(2000);
+  });
+
+  it("ignores a Temporal that is a polyfill", async () => {
+    // temporal-polyfill computes these calendars from Intl, so it brings
+    // the same wrong dates back
+    const { Temporal: polyfill } = await import("temporal-polyfill");
+    const intlOnly = await loadWith(undefined);
+    const polyfilled = await loadWith(polyfill);
+    for (const key of Object.keys(OFFICIAL)) {
+      const [day, calendarId] = key.split("|");
+      expect(polyfilled.alternateDate(day, calendarId, "en")).toEqual(
+        intlOnly.alternateDate(day, calendarId, "en")
+      );
+    }
+  });
+
+  it("ignores a Temporal that misses an official date", async () => {
+    const intlOnly = await loadWith(undefined);
+    const wrong = await loadWith(
+      fakeTemporal({
+        ...OFFICIAL,
+        "2027-02-06|chinese": { monthCode: "M12", day: 30, year: 2026 },
+        "2027-03-01|chinese": { monthCode: "M02", day: 1, year: 2027 },
+      })
+    );
+    expect(wrong.alternateDate("2027-03-01", "chinese", "en")).toEqual(
+      intlOnly.alternateDate("2027-03-01", "chinese", "en")
+    );
+  });
+
+  it("leaves other calendars to Intl", async () => {
+    const intlOnly = await loadWith(undefined);
+    const fixed = await loadWith(
+      fakeTemporal({
+        ...OFFICIAL,
+        "2026-12-26|hebrew": { monthCode: "M01", day: 1, year: 5787 },
+      })
+    );
+    expect(fixed.alternateDate("2026-12-26", "hebrew", "en")).toEqual(
+      intlOnly.alternateDate("2026-12-26", "hebrew", "en")
+    );
+  });
+});
+
 describe("supportedAlternateCalendars", () => {
   afterEach(() => {
     vi.restoreAllMocks();
