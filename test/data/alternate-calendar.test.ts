@@ -258,6 +258,33 @@ describe("formatAlternateLabel", () => {
     ).toBe("(27.6bis)");
   });
 
+  it("writes numbers when the month name is only a number", () => {
+    // Simplified Chinese has no Persian month names, so ICU writes "10"
+    // as the month name
+    const date = alternateDate("2026-12-26", "persian", "zh-Hans")!;
+    const zh = locale("zh-Hans", DateFormat.DMY);
+    expect(formatAlternateLabel(date, "named", zh)).toBe(
+      formatAlternateLabel(date, "numeric", zh)
+    );
+  });
+
+  it("writes numbers for a leap month named only by a marker", () => {
+    // English ICU writes "Sixth Monthbis" for a Chinese leap month
+    const leap = alternateDate("2025-08-20", "chinese", "en")!;
+    expect(
+      formatAlternateLabel(leap, "named", locale("en", DateFormat.DMY))
+    ).toBe("(27/6bis)");
+  });
+
+  it("keeps a Hebrew month name that starts with a digit", () => {
+    // Latvian names Adar I "1. adars"
+    const adar = alternateDate("2027-02-20", "hebrew", "lv")!;
+    const lv = locale("lv", DateFormat.DMY);
+    const named = `(${adar.day} ${adar.monthName})`;
+    expect(formatAlternateLabel(adar, "named", lv)).toBe(named);
+    expect(formatAlternateLabel(adar, "numeric", lv)).toBe(named);
+  });
+
   it("keeps the separator of the language, with its direction mark", () => {
     // Arabic writes the day on the right, like the rest of the interface
     const date = alternateDate("2026-12-26", "islamic-umalqura", "ar")!;

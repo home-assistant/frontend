@@ -278,6 +278,8 @@ export const alternateDate = (
   return result;
 };
 
+const UNNAMED_MONTH = /^M\d|^\p{Nd}|bis$/u;
+
 const dayFirstByLanguage = new Map<string, boolean>();
 
 // Whether the language writes the day before the month in numeric dates.
@@ -334,12 +336,17 @@ export const formatAlternateLabel = (
   locale: FrontendLocaleData
 ): string => {
   // Without a month name in the language, ICU writes a month code like
-  // M06bis, so the numbers are clearer
-  if (format === "named" && !MONTH_CODE.test(date.monthName)) {
+  // M06bis, a number like 10, or a leap month as "Sixth Monthbis", so the
+  // numbers are clearer
+  if (format === "named" && !UNNAMED_MONTH.test(date.monthName)) {
     return `(${date.day} ${date.monthName})`;
   }
-  // Months without a number (Hebrew) keep their name
-  if (!/^\p{Nd}/u.test(date.month)) {
+  // Months without a number (Hebrew) keep their name, even one that starts
+  // with a digit like Latvian "1. adars"
+  if (
+    NAMED_MONTH_CALENDARS.has(date.calendarId) ||
+    !/^\p{Nd}/u.test(date.month)
+  ) {
     return `(${date.day} ${date.month})`;
   }
   // The separator keeps the language's direction mark, so right-to-left
