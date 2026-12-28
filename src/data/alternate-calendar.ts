@@ -87,6 +87,7 @@ const FORMAT_OPTIONS = {
   numeric: { day: "numeric", month: "numeric" },
   monthName: { month: "long" },
   text: { dateStyle: "long" },
+  namedText: { year: "numeric", month: "long", day: "numeric" },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -120,6 +121,10 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 // names for a calendar
 const MONTH_CODE = /^M\d/u;
 
+// A month written as its position in the year, like 06 or 6月, where a
+// language has no month names for a calendar
+const MONTH_POSITION = /^\p{Nd}+\p{L}?$/u;
+
 // TypeScript's types miss the relatedYear and yearName parts of Chinese
 // and Korean dates
 const partType = (part: Intl.DateTimeFormatPart): string => part.type;
@@ -146,41 +151,68 @@ const relatedYear = (
     : "";
 };
 
-// The full date, built again from its parts when ICU writes a month code:
-// "27. M06bis yi-si" becomes "27. 6bis 2025"
+// Builds the full date again from its parts with some of them replaced,
+// then tidies the spaces and empty brackets that leaves
+const rebuildText = (
+  parts: Intl.DateTimeFormatPart[],
+  replacements: Partial<Record<string, string>>
+): string =>
+  parts
+    .map((value, index) => {
+      const replacement = replacements[partType(value)];
+      if (replacement !== undefined) {
+        return ` ${replacement} `;
+      }
+      // A replaced month number takes its suffix, like 月, with it
+      if (
+        index > 0 &&
+        parts[index - 1].type === "month" &&
+        replacements.month
+      ) {
+        return value.value.replace(/^\p{L}/u, "");
+      }
+      return value.value;
+    })
+    .join("")
+    .replace(/\(\s*\)/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+
 const dateText = (
   calendarId: string,
   language: string,
   instant: Date,
-  month: string
+  month: string,
+  monthName: string
 ): string => {
   const textFormatter = formatter(calendarId, language, "text");
   const parts = textFormatter.formatToParts(instant);
-  if (
-    !MONTH_CODE.test(parts.find((value) => value.type === "month")?.value ?? "")
-  ) {
-    return textFormatter.format(instant);
+  const textMonth = parts.find((value) => value.type === "month")?.value ?? "";
+  // "27. M06bis yi-si" becomes "27. 6bis 2025"
+  if (MONTH_CODE.test(textMonth)) {
+    return rebuildText(parts, {
+      month,
+      yearName: parts.some((value) => partType(value) === "relatedYear")
+        ? ""
+        : relatedYear(calendarId, language, instant),
+    });
   }
-  const hasRelatedYear = parts.some(
-    (value) => partType(value) === "relatedYear"
-  );
-  return parts
-    .map((value) => {
-      switch (partType(value)) {
-        case "month":
-          return month;
-        case "yearName":
-          return hasRelatedYear
-            ? ""
-            : relatedYear(calendarId, language, instant);
-        default:
-          return value.value;
-      }
-    })
-    .join("")
-    .replace("()", "")
-    .replace(/\s+/gu, " ")
-    .trim();
+  if (NAMED_MONTH_CALENDARS.has(calendarId) && MONTH_POSITION.test(textMonth)) {
+    // Some languages only number the month in their long date, like
+    // Slovak "13. 6. 5787 AM", but name it when asked for a month name
+    const namedFormatter = formatter(calendarId, language, "namedText");
+    const namedParts = namedFormatter.formatToParts(instant);
+    if (
+      !MONTH_POSITION.test(
+        namedParts.find((value) => value.type === "month")?.value ?? ""
+      )
+    ) {
+      return namedFormatter.format(instant);
+    }
+    // "希伯来历5787年6月13日" becomes "希伯来历5787年 Adar I 13日"
+    return rebuildText(parts, { month: monthName });
+  }
+  return textFormatter.format(instant);
 };
 
 /**
@@ -225,16 +257,19 @@ export const alternateDate = (
     parts
       .slice(Math.min(dayIndex, monthIndex) + 1, Math.max(dayIndex, monthIndex))
       .find((value) => value.type === "literal")?.value ?? "/";
-  const monthName = formatter(calendarId, language, "monthName").format(
-    instant
-  );
+  let monthName = formatter(calendarId, language, "monthName").format(instant);
+  // Hebrew month positions shift in leap years, so take the English name,
+  // the usual transliteration, when the language has none
+  if (NAMED_MONTH_CALENDARS.has(calendarId) && MONTH_POSITION.test(monthName)) {
+    monthName = formatter(calendarId, "en", "monthName").format(instant);
+  }
   const result: AlternateDate = {
     calendarId,
     day: part("day"),
     month: NAMED_MONTH_CALENDARS.has(calendarId) ? monthName : part("month"),
     separator,
     monthName,
-    text: dateText(calendarId, language, instant, part("month")),
+    text: dateText(calendarId, language, instant, part("month"), monthName),
   };
   if (dates.size >= MAX_CACHED_DATES) {
     dates.clear();

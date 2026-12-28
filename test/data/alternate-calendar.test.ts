@@ -73,6 +73,30 @@ describe("alternateDate", () => {
     ).toBe(`(3 ${leapYear.monthName})`);
   });
 
+  it("takes English Hebrew month names where the language has none", () => {
+    // ICU writes the month's position (06, 6月) instead, which shifts in
+    // leap years
+    for (const language of ["zh-Hans", "ja"]) {
+      for (const day of ["2027-02-20", "2027-04-10"]) {
+        const date = alternateDate(day, "hebrew", language)!;
+        const english = alternateDate(day, "hebrew", "en")!;
+        expect(date.monthName).toBe(english.monthName);
+        expect(date.month).toBe(english.monthName);
+        expect(date.text).toContain(english.monthName);
+      }
+    }
+  });
+
+  it("names the Hebrew month in the full date", () => {
+    // Some languages write the month's position in the full date even when
+    // they have month names
+    for (const language of ["zh-Hans", "ja", "zh-Hant", "ko", "sk", "vi"]) {
+      const date = alternateDate("2027-02-20", "hebrew", language)!;
+      expect(date.monthName).not.toMatch(/^\p{Nd}/u);
+      expect(date.text).toContain(date.monthName);
+    }
+  });
+
   it("marks a Chinese leap month", () => {
     expect(alternateDate("2025-08-20", "chinese", "en")).toMatchObject({
       day: "27",
