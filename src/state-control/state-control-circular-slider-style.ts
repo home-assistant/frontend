@@ -6,6 +6,7 @@ export const stateControlCircularSliderStyle = css`
   /* Layout elements */
   :host {
     width: 320px;
+    max-width: 100%;
   }
   .container {
     position: relative;
