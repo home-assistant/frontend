@@ -6,6 +6,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import { internationalizationContext } from "../../../../data/context";
+import type { ESPHomeSetupPageStatus } from "../../../../data/esphome_setup";
 
 @customElement("ha-esphome-setup-reminder")
 export class HaESPHomeSetupReminder extends LitElement {
@@ -15,6 +16,9 @@ export class HaESPHomeSetupReminder extends LitElement {
 
   @property({ type: Number }) public remaining = 0;
 
+  /** The wizard page that is all there is to set up, if so. */
+  @property({ attribute: false }) public page?: ESPHomeSetupPageStatus;
+
   protected render() {
     if (!this._i18n) {
       return nothing;
@@ -22,20 +26,21 @@ export class HaESPHomeSetupReminder extends LitElement {
     const localize = this._i18n.localize;
     const title =
       this.remaining > 0
-        ? localize("ui.panel.config.devices.esphome.setup_reminder_remaining", {
+        ? this.page?.title ||
+          localize("ui.panel.config.devices.esphome.setup_reminder_remaining", {
             count: this.remaining,
           })
         : localize("ui.panel.config.devices.esphome.setup_reminder_done");
-    const lead = localize(
-      this.remaining > 0
-        ? "ui.panel.config.devices.esphome.setup_checklist_intro"
-        : "ui.panel.config.devices.esphome.setup_checklist_done"
-    );
+    const lead = this.page
+      ? this.page.description
+      : localize(
+          this.remaining > 0
+            ? "ui.panel.config.devices.esphome.setup_checklist_intro"
+            : "ui.panel.config.devices.esphome.setup_checklist_done"
+        );
     return html`
       <ha-card outlined .header=${title}>
-        <div class="card-content">
-          <p>${lead}</p>
-        </div>
+        ${lead ? html`<div class="card-content"><p>${lead}</p></div>` : nothing}
         <div class="card-actions">
           <ha-button appearance="plain" @click=${this._setup}>
             ${localize("ui.panel.config.devices.esphome.setup_action")}

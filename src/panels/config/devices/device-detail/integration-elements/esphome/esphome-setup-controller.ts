@@ -32,6 +32,7 @@ import {
   getESPHomeAudioControls,
   getESPHomeSwitch,
   getESPHomeSetupPageStatuses,
+  getESPHomeSetupSinglePage,
   getESPHomeWizardSwitches,
   hasESPHomeBluetoothSwitch,
   hasESPHomeSetupCapabilities,
@@ -242,6 +243,7 @@ export class ESPHomeSetupController implements ReactiveController {
     }
     return html`<ha-esphome-setup-reminder
       .remaining=${state.remaining}
+      .page=${state.page}
       @esphome-setup=${this._openDialog}
     ></ha-esphome-setup-reminder>`;
   }
@@ -315,6 +317,7 @@ export class ESPHomeSetupController implements ReactiveController {
       status,
       deferred: isESPHomeSetupDeferred(this._userData, deviceId),
       remaining: countRemainingESPHomeCapabilities(status),
+      page: getESPHomeSetupSinglePage(status),
     };
   }
 

@@ -50,19 +50,15 @@ export class HaESPHomeSetupBanner extends LitElement {
             name: this.deviceName,
           })
         : localize("ui.panel.config.devices.esphome.setup_title"));
+    const lead = page
+      ? page.description
+      : localize("ui.panel.config.devices.esphome.setup_checklist_intro");
     return html`
       <ha-card outlined>
         <div class="content">
           <div class="text">
             <h2>${title}</h2>
-            <p>
-              ${
-                page?.description ||
-                localize(
-                  "ui.panel.config.devices.esphome.setup_checklist_intro"
-                )
-              }
-            </p>
+            ${lead ? html`<p>${lead}</p>` : nothing}
             <div class="actions">
               <ha-button @click=${this._setup}>
                 ${localize("ui.panel.config.devices.esphome.setup_action")}

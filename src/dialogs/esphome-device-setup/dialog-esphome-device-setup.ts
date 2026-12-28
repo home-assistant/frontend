@@ -57,6 +57,7 @@ import {
   getESPHomeAudioControls,
   getESPHomePageIcon,
   getESPHomeSetupCapabilityIds,
+  countRemainingESPHomeCapabilities,
   getESPHomeSetupSinglePage,
   getESPHomeSwitch,
   getESPHomeWizardInput,
@@ -328,7 +329,9 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     const intro = page
       ? page.description
       : this._i18n.localize(
-          "ui.panel.config.devices.esphome.setup_checklist_intro"
+          countRemainingESPHomeCapabilities(status)
+            ? "ui.panel.config.devices.esphome.setup_checklist_intro"
+            : "ui.panel.config.devices.esphome.setup_checklist_done"
         );
 
     return html`
@@ -1352,7 +1355,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
           /* A page title from the device can be long */
           --ha-dialog-header-white-space: normal;
           --ha-dialog-header-title-height: auto;
-          overflow-wrap: anywhere;
+          overflow-wrap: break-word;
         }
         .loading {
           display: flex;
@@ -1363,7 +1366,6 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
         .install-status,
         .check-body p {
           margin: 0 0 var(--ha-space-4);
-          overflow-wrap: anywhere;
           color: var(--secondary-text-color);
           line-height: var(--ha-line-height-normal);
         }
