@@ -570,11 +570,12 @@ describe("ha-marketplace-repository-dashboard", () => {
       );
       await settle(page);
 
-      expect(
-        sendMessagePromise.mock.calls.some(
-          ([message]) => message.type === "marketplace/repositories/add"
-        )
-      ).toBe(added);
+      const asked = sendMessagePromise.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.type === "marketplace/repositories/add")
+        .map((message) => message.repository);
+      // the backend knows a forge repository by its address
+      expect(asked).toEqual(added ? [`https://${owner}/new`] : []);
     }
   );
 

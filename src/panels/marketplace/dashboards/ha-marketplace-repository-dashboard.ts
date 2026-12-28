@@ -297,7 +297,10 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
       try {
         await addMarketplaceRepository(
           this._api,
-          requestedRepository,
+          // A forge repository is added by its address, its name leaves out https
+          isForgeRepository(requestedRepository)
+            ? repositoryWebUrl(requestedRepository)
+            : requestedRepository,
           category
         );
         existing = findRepository(
