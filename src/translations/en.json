@@ -1288,8 +1288,8 @@
         "custom_color": "Custom color",
         "no_colors_found": "No matching colors found",
         "colors": {
-          "primary": "Primary",
-          "accent": "Accent",
+          "primary": "Primary color",
+          "accent": "Accent color",
           "primary-text": "Main text",
           "secondary-text": "Secondary text",
           "disabled": "Disabled",
@@ -3096,7 +3096,8 @@
         "ask": "Ask for help.",
         "reboot": "Try a reboot of the host.",
         "observer": "Check the observer.",
-        "system_health": "Check the system health."
+        "system_health": "Check the system health.",
+        "unknown_error": "Unknown error, see Supervisor logs"
       }
     },
     "login-form": {
@@ -3184,7 +3185,7 @@
           "personalize_description": "Customize the top of your Overview page.",
           "suggested_entities": "Suggested entities",
           "suggested_entities_description": "Show entities you use often alongside your favorites.",
-          "suggested_entities_disabled_description": "Your favorites already fill the section. Remove a favorite to make room for suggestions.",
+          "suggested_entities_disabled_description": "Your favorites already fill the section. Remove one or more of them to make room for suggestions.",
           "save_failed": "Failed to save Overview page configuration",
           "areas_hint": "You can rearrange your floors and areas in the order that best represents your house on the {areas_page}.",
           "areas_page": "areas page",
@@ -3632,6 +3633,7 @@
             "log": "Log"
           },
           "dashboard": {
+            "error_loading_app": "[%key:ui::panel::app::error_loading_app%]",
             "cpu_usage": "CPU usage",
             "ram_usage": "RAM usage",
             "controls": "Controls",
@@ -9232,7 +9234,7 @@
             "title": "Network health",
             "loading_error": "Failed to load the device list",
             "network_title": "Your Zigbee network",
-            "snapshot": "Snapshot of your Zigbee network. Signal strength changes often, so a single weak value is not a problem.",
+            "snapshot": "This is a snapshot of your Zigbee network. Signal strength changes often, so a device that is weak now can be fine later. Only look into it if it stays weak.",
             "signal_strong": "{count} strong",
             "signal_fair": "{count} fair",
             "signal_weak": "{count} weak",
@@ -11950,13 +11952,15 @@
                 "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
                 "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes%]",
                 "sensor_classes": "[%key:ui::panel::lovelace::editor::card::area::sensor_classes%]",
-                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action%]",
                 "image_tap_action": "[%key:ui::panel::lovelace::editor::card::area::image_tap_action%]",
                 "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]",
                 "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
               },
               "data_description": {
-                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]"
+                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]",
+                "tap_action": "When you tap or click the card anywhere except on a feature. This includes the image, unless the image has a tap behavior of its own.",
+                "image_tap_action": "When you tap or click the image above the name. By default, and when set to Nothing, this does what tapping the card does. With the camera feed display type, the default shows the details of the area's camera instead, if it has one."
               },
               "selector": {
                 "display_type": {

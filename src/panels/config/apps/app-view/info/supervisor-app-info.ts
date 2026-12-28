@@ -1214,7 +1214,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       this._error = this.i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this.i18n.localize),
         }
       );
     }
@@ -1238,7 +1238,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       this._error = this.i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this.i18n.localize),
         }
       );
     }
@@ -1262,7 +1262,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       this._error = this.i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this.i18n.localize),
         }
       );
     }
@@ -1286,7 +1286,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       this._error = this.i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this.i18n.localize),
         }
       );
     }
@@ -1310,7 +1310,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
       this._error = this.i18n.localize(
         "ui.panel.config.apps.dashboard.failed_to_save",
         {
-          error: extractApiErrorMessage(err),
+          error: extractApiErrorMessage(err, this.i18n.localize),
         }
       );
     }
@@ -1332,7 +1332,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.get_changelog"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
     }
   }
@@ -1356,7 +1356,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.install"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
         confirmText: this.i18n.localize("ui.common.ok"),
         dismissText: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.view_supervisor_logs"
@@ -1389,7 +1389,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.stop"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
     }
     button.progress = false;
@@ -1417,7 +1417,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.restart"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
     }
     button.progress = false;
@@ -1436,7 +1436,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.rebuild"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
     }
     button.progress = false;
@@ -1474,7 +1474,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.validate_config"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
       return;
     }
@@ -1494,7 +1494,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.start"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
       return;
     }
@@ -1568,7 +1568,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         title: this.i18n.localize(
           "ui.panel.config.apps.dashboard.action_error.uninstall"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this.i18n.localize),
       });
     } finally {
       this._uninstalling = false;

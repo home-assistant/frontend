@@ -84,6 +84,7 @@ export default class HaAutomationTrigger extends AutomationSortableListMixin<Tri
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
+    this._i18n.loadFragmentTranslation("config");
     this._i18n.loadBackendTranslation("triggers");
   }
 

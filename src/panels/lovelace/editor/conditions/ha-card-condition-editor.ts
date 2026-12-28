@@ -358,6 +358,12 @@ export class HaCardConditionEditor extends LitElement {
     });
   }
 
+  protected firstUpdated(changedProperties: PropertyValues<this>): void {
+    super.firstUpdated(changedProperties);
+    this._i18n.loadBackendTranslation("conditions");
+    this._i18n.loadBackendTranslation("selector");
+  }
+
   protected willUpdate(changedProperties: PropertyValues<this>): void {
     // Entity-less conditions pick up the card entity from context.
     if (

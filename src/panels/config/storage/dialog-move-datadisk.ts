@@ -111,7 +111,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
         title: this._localize(
           "ui.panel.config.hardware.system_hardware.failed_to_get"
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     }
   }
@@ -239,7 +239,7 @@ class MoveDatadiskDialog extends DirtyStateProviderMixin<MoveDatadiskFormState>(
           title: this._localize(
             "ui.panel.config.storage.datadisk.failed_to_move"
           ),
-          text: extractApiErrorMessage(err),
+          text: extractApiErrorMessage(err, this._localize),
         });
       }
     } finally {

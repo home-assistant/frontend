@@ -271,7 +271,7 @@ export class HaConfigAppsAvailable extends LitElement {
       await this._loadData();
     } catch (err: any) {
       showAlertDialog(this, {
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._localize),
       });
     }
   }

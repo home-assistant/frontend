@@ -133,17 +133,49 @@ describe("AreaCardEditor.configToData", () => {
 });
 
 describe("AreaCardEditor.dataToConfig", () => {
-  it("writes the content layout as vertical", () => {
+  it("writes the vertical layout in compact", () => {
     const vertical = editor.dataToConfig(
       formData({ display_type: "compact", content_layout: "vertical" })
     );
     expect(vertical.vertical).toBe(true);
     expect(vertical).not.toHaveProperty("content_layout");
+  });
+
+  // The card reads a missing vertical as false, so it is never written.
+  it("does not write a horizontal layout", () => {
     expect(
       editor.dataToConfig(
         formData({ display_type: "compact", content_layout: "horizontal" })
-      ).vertical
-    ).toBe(false);
+      )
+    ).not.toHaveProperty("vertical");
+    expect(
+      editor.dataToConfig(
+        formData({ display_type: "picture", content_layout: "horizontal" })
+      )
+    ).not.toHaveProperty("vertical");
+  });
+
+  // The card turns vertical off outside compact, so the editor does not write
+  // it there either. Choosing another type keeps the content layout in the
+  // form data, but the vertical layout is forgotten at once, so coming back
+  // to compact shows a horizontal layout.
+  it("forgets the vertical layout when leaving compact", () => {
+    const compactVertical = formData({
+      display_type: "compact",
+      content_layout: "vertical",
+    });
+    const picture = editor.dataToConfig({
+      ...editor.configToData(editor.dataToConfig(compactVertical)),
+      display_type: "picture",
+    });
+    expect(picture).not.toHaveProperty("vertical");
+
+    const compact = editor.dataToConfig({
+      ...editor.configToData(picture),
+      display_type: "compact",
+    });
+    expect(compact).not.toHaveProperty("vertical");
+    expect(editor.configToData(compact).content_layout).toBe("horizontal");
   });
 
   it("drops the camera view outside the camera type", () => {

@@ -19,6 +19,17 @@ describe("formatSelectorValue", () => {
     ).toBe("hello");
   });
 
+  it("uses the value for select options without labels", () => {
+    expect(
+      formatSelectorValue(options, ["heat", "cool"], {
+        select: {
+          multiple: true,
+          options: [{ value: "heat" }, { value: "cool", label: "Cooling" }],
+        },
+      })
+    ).toBe("heat, Cooling");
+  });
+
   it("applies prefix and suffix for text selectors", () => {
     expect(
       formatSelectorValue(options, "5", {
@@ -169,5 +180,150 @@ describe("formatSelectorValue ui_color selector", () => {
     expect(formatSelectorValue(colorOptions, "Red", { ui_color: {} })).toBe(
       "Red"
     );
+  });
+});
+
+describe("formatSelectorValue select selector", () => {
+  const selectOptions = {
+    localize: (key: string) => (key.endsWith(".heat") ? "Heating" : ""),
+    translationDomain: "climate",
+  } as FormatSelectorValueOptions;
+  const selector = {
+    select: {
+      translation_key: "mode",
+      options: [
+        { value: "heat", label: "heat" },
+        { value: "cool", label: "Cooling" },
+      ],
+    },
+  };
+
+  it("prefers translations and falls back to option labels and raw values", () => {
+    expect(
+      formatSelectorValue(selectOptions, ["heat", "cool", "custom"], selector)
+    ).toBe("Heating, Cooling, custom");
+  });
+
+  it("falls back to raw values for string options without translations", () => {
+    expect(
+      formatSelectorValue(selectOptions, "cool", {
+        select: { translation_key: "mode", options: ["heat", "cool"] },
+      })
+    ).toBe("cool");
+  });
+
+  it("uses option labels without a translation domain", () => {
+    expect(formatSelectorValue(options, ["heat", "cool"], selector)).toBe(
+      "heat, Cooling"
+    );
+  });
+});
+
+describe("formatSelectorValue state selector", () => {
+  const entity = {
+    entity_id: "climate.living_room",
+    state: "heat",
+    attributes: {},
+    last_changed: "",
+    last_updated: "",
+    context: { id: "", parent_id: null, user_id: null },
+  };
+  const stateOptions = {
+    states: { [entity.entity_id]: entity },
+    entityId: entity.entity_id,
+    formatEntityState: (_entity, value) => `state:${value}`,
+    formatEntityAttributeValue: (_entity, attribute, value) =>
+      `${attribute}:${value}`,
+  } satisfies Partial<FormatSelectorValueOptions>;
+  const formatOptions = stateOptions as FormatSelectorValueOptions;
+
+  it("formats states using the supplied entity context", () => {
+    expect(
+      formatSelectorValue(formatOptions, ["heat", "cool"], { state: {} })
+    ).toBe("state:heat, state:cool");
+  });
+
+  it("joins alternative state labels with a localized disjunction", () => {
+    expect(
+      formatSelectorValue(
+        {
+          ...formatOptions,
+          locale: { ...formatOptions.locale, language: "fr" },
+          stateListDisjunction: true,
+        },
+        ["heat", "cool"],
+        { state: { multiple: true } }
+      )
+    ).toBe("state:heat ou state:cool");
+  });
+
+  it("formats each value with the entity that offers it", () => {
+    const suction = {
+      ...entity,
+      entity_id: "select.suction",
+      attributes: { options: ["quiet"] },
+    };
+    const mop = {
+      ...entity,
+      entity_id: "select.mop",
+      attributes: { options: ["deep_plus"] },
+    };
+
+    expect(
+      formatSelectorValue(
+        {
+          ...formatOptions,
+          states: { [suction.entity_id]: suction, [mop.entity_id]: mop },
+          entityId: [suction.entity_id, mop.entity_id],
+          formatEntityState: (state, value) =>
+            state.entity_id === mop.entity_id && value === "deep_plus"
+              ? "Deep+"
+              : (value ?? state.state),
+        },
+        ["quiet", "deep_plus"],
+        { state: {} }
+      )
+    ).toBe("quiet, Deep+");
+  });
+
+  it("prefers an explicit entity ID over the context entity", () => {
+    expect(
+      formatSelectorValue(formatOptions, "heat", {
+        state: { entity_id: "climate.missing" },
+      })
+    ).toBe("heat");
+  });
+
+  it("formats attribute values with the entity attribute formatter", () => {
+    expect(
+      formatSelectorValue(formatOptions, 22, {
+        state: { attribute: "temperature" },
+      })
+    ).toBe("temperature:22");
+  });
+
+  it("prefers extra option labels even without an entity", () => {
+    expect(
+      formatSelectorValue(
+        { states: {} } as FormatSelectorValueOptions,
+        ["any", "heat"],
+        {
+          state: { extra_options: [{ value: "any", label: "Any state" }] },
+        }
+      )
+    ).toBe("Any state, heat");
+  });
+
+  it("falls back to raw values without optional formatters", () => {
+    const rawOptions = {
+      states: stateOptions.states,
+      entityId: entity.entity_id,
+    } as FormatSelectorValueOptions;
+    expect(formatSelectorValue(rawOptions, "heat", { state: {} })).toBe("heat");
+    expect(
+      formatSelectorValue(rawOptions, 22, {
+        state: { attribute: "temperature" },
+      })
+    ).toBe("22");
   });
 });
