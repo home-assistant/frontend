@@ -49,7 +49,7 @@ export abstract class HuiModeSelectCardFeatureBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  protected _stateObj?: TEntity;
+  protected _stateObj?: TEntity | null;
 
   @state()
   @consumeLocalize()

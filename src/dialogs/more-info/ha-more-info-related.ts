@@ -62,7 +62,7 @@ class HaMoreInfoRelated extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["params", "entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

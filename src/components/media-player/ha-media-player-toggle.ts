@@ -30,7 +30,7 @@ class HaMediaPlayerToggle extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @consume({ context: entitiesContext, subscribe: true })
   @state()

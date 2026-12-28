@@ -92,7 +92,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -144,7 +144,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
   @state() private _marqueeActive = false;
 
   private _progressController = new MediaProgressController(this, {
-    getStateObj: () => this._stateObj,
+    getStateObj: () => this._stateObj ?? undefined,
     getSlider: () => this._progressBar,
   });
 
@@ -434,7 +434,7 @@ export class HuiMediaControlCard extends LitElement implements LovelaceCard {
     }
 
     const oldStateObj = changedProps.get("_stateObj") as
-      MediaPlayerEntity | undefined;
+      MediaPlayerEntity | null | undefined;
 
     const oldImage =
       oldStateObj?.attributes.entity_picture_local ||

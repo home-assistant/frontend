@@ -49,7 +49,7 @@ class HaEntityAttributePicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({
@@ -101,7 +101,7 @@ class HaEntityAttributePicker extends LitElement {
   private _getItems = () =>
     this._getItemsMemoized(
       this.entityId,
-      this._stateObjs,
+      this._stateObjs ?? undefined,
       this.hideAttributes,
       this._formatEntityAttributeName
     );

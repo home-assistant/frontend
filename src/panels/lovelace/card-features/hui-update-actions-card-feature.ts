@@ -58,7 +58,7 @@ class HuiUpdateActionsCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: UpdateEntity;
+  private _stateObj?: UpdateEntity | null;
 
   @state()
   @consumeLocalize()

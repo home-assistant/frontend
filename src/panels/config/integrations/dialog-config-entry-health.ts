@@ -98,7 +98,7 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
   // Only this entry's entities, so availability stays live while open.
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _states: HassEntityStates = {};
+  private _states: HassEntityStates | null = {};
 
   // params.entry is a snapshot; updates replace the entry object.
   @state()
@@ -127,13 +127,13 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
       entry: ConfigEntry,
       entities: ConfigEntryHealthDialogParams["entities"],
       loggers: string[] | undefined,
-      states: HassEntityStates,
+      states: HassEntityStates | null,
       data: HealthData
     ) =>
       computeConfigEntryHealth(
         entry,
         entities,
-        states,
+        states ?? {},
         data.issues,
         data.log,
         data.flows,
@@ -240,7 +240,7 @@ class DialogConfigEntryHealth extends DialogMixin<ConfigEntryHealthDialogParams>
     // Repairs and log lines are only known per integration, not per entry.
     const integration = domainToName(this._i18n.localize, entry.domain);
     const entityName = (entityId: string) =>
-      this._states[entityId]?.attributes.friendly_name ?? entityId;
+      this._states?.[entityId]?.attributes.friendly_name ?? entityId;
     const more = (count: number) =>
       count > MAX_LISTED
         ? html`<li>

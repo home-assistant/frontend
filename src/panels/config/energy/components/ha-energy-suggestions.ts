@@ -105,7 +105,7 @@ export class EnergySuggestions extends LitElement {
   // Only the loaded statistics matter, so other state changes don't recompute.
   @state()
   @consumeEntityStates({ entityIdPath: ["_statisticIds"] })
-  private _states: HomeAssistant["states"] = {};
+  private _states: HomeAssistant["states"] | null = {};
 
   @state()
   @consume({ context: entitiesContext, subscribe: true })
@@ -127,12 +127,14 @@ export class EnergySuggestions extends LitElement {
     (
       statistics: StatisticsMetaData[],
       preferences: EnergyPreferences,
-      states: HomeAssistant["states"],
+      states: HomeAssistant["states"] | null,
       tab: EnergySuggestionTab
     ) =>
-      computeEnergySuggestions({ statistics, preferences, states }).filter(
-        (suggestion) => suggestion.tab === tab
-      )
+      computeEnergySuggestions({
+        statistics,
+        preferences,
+        states: states ?? {},
+      }).filter((suggestion) => suggestion.tab === tab)
   );
 
   private _splitSuggestions = memoizeOne(
@@ -359,7 +361,7 @@ export class EnergySuggestions extends LitElement {
   ) {
     const slot = this._slotFor(suggestion);
     const label = getStatisticLabel(
-      this._states,
+      this._states ?? {},
       this._formatters.formatEntityName,
       suggestion.statisticId,
       this._statistics!.find(

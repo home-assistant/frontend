@@ -151,7 +151,7 @@ export class HaEntityStatePicker extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["entityId"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @consume({ context: statesContext, subscribe: true })
   private _states?: ContextType<typeof statesContext>;
@@ -200,7 +200,7 @@ export class HaEntityStatePicker extends LitElement {
           computeDefaultStateLabel(
             this._i18n,
             this._formatters,
-            this._stateObjs,
+            this._stateObjs ?? undefined,
             this.entityId,
             this.attribute
           )

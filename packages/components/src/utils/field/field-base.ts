@@ -25,7 +25,7 @@ const INTERACTIVE = "a[href], button, input, select, textarea, [tabindex]";
 /**
  * Base of the form fields: the label row with "Optional" and the (i), the box
  * with the control, and the hint or error below it. Everything lives in one
- * shadow root, so `for` and `aria-describedby` reach the control.
+ * render root, so `for` and `aria-describedby` reach the control.
  *
  * Subclasses render the control into the box with `renderControl()`, and add
  * to it with `renderStart()` and `renderEnd()`.
@@ -72,10 +72,19 @@ export class FieldBase<
   /** Replaces built-in texts, like `{ optional: "Optional" }` translated. */
   @property({ attribute: false }) public translations?: Partial<T>;
 
+  /**
+   * Whether the field has slots. A field that renders into its light DOM has
+   * none, and takes its texts from the properties only.
+   */
+  protected static slotted = true;
+
   private _childObserver?: MutationObserver;
 
   public connectedCallback(): void {
     super.connectedCallback();
+    if (!this._slotted) {
+      return;
+    }
     // Slots that are only rendered when they have content, like the hint.
     // A child's slot attribute is only seen with subtree, so skip changes
     // further down.
@@ -119,6 +128,15 @@ export class FieldBase<
     return texts;
   }
 
+  /**
+   * The id of a part of the field, like `hint`. In a shadow root the name is
+   * enough, since ids only need to be unique there. A field in the light DOM
+   * overrides this to make them unique on the page.
+   */
+  protected idFor(name: string): string {
+    return name;
+  }
+
   /** The id of the control, for the label's `for`. */
   protected controlId(): string {
     return "control";
@@ -140,7 +158,21 @@ export class FieldBase<
   }
 
   protected hasSlotted(name: string): boolean {
-    return Array.from(this.children).some((child) => child.slot === name);
+    return (
+      this._slotted &&
+      Array.from(this.children).some((child) => child.slot === name)
+    );
+  }
+
+  /** A slot with `fallback` as its default content, or only the fallback. */
+  protected renderSlot(name: string, fallback: unknown = nothing): unknown {
+    return this._slotted
+      ? html`<slot name=${name}>${fallback}</slot>`
+      : fallback;
+  }
+
+  private get _slotted(): boolean {
+    return (this.constructor as typeof FieldBase).slotted;
   }
 
   protected get hasDescription(): boolean {
@@ -151,13 +183,13 @@ export class FieldBase<
   protected describedByIds(): string[] {
     const ids: string[] = [];
     if (this.errorText()) {
-      ids.push("error");
+      ids.push(this.idFor("error"));
     } else if (this.hint || this.hasSlotted("hint")) {
-      ids.push("hint");
+      ids.push(this.idFor("hint"));
     }
     ids.push(...this.extraDescribedByIds());
     if (this.hasDescription) {
-      ids.push("description");
+      ids.push(this.idFor("description"));
     }
     return ids;
   }
@@ -206,11 +238,11 @@ export class FieldBase<
         ?hidden=${!hasLabel}
       >
         <label
-          id="label"
+          id=${this.idFor("label")}
           part="form-control-label"
           class="label"
           for=${this.controlId()}
-          ><slot name="label">${this.label}</slot></label
+          >${this.renderSlot("label", this.label)}</label
         >
         ${
           visible && !this.required && !this.readonly && !this.hideOptional
@@ -241,16 +273,16 @@ export class FieldBase<
     `;
   }
 
-  protected renderStart(): TemplateResult | typeof nothing {
-    return html`<slot name="start"></slot>`;
+  protected renderStart(): unknown {
+    return this.renderSlot("start");
   }
 
-  protected renderControl(): TemplateResult | typeof nothing {
+  protected renderControl(): unknown {
     return nothing;
   }
 
-  protected renderEnd(): TemplateResult | typeof nothing {
-    return html`<slot name="end"></slot>`;
+  protected renderEnd(): unknown {
+    return this.renderSlot("end");
   }
 
   /** The error, or else the hint. */
@@ -260,7 +292,7 @@ export class FieldBase<
     // away, even while the focus is somewhere else
     return html`<div
         part="error"
-        id="error"
+        id=${this.idFor("error")}
         class=${classMap({
           support: true,
           error: true,
@@ -272,16 +304,16 @@ export class FieldBase<
       </div>
       ${
         !error && (this.hint || this.hasSlotted("hint"))
-          ? html`<div part="hint" id="hint" class="support">
-              <slot name="hint">${this.hint}</slot>
+          ? html`<div part="hint" id=${this.idFor("hint")} class="support">
+              ${this.renderSlot("hint", this.hint)}
             </div>`
           : nothing
       }`;
   }
 
   private _renderDescription(): TemplateResult {
-    return html`<div id="description">
-      <slot name="description">${this.description}</slot>
+    return html`<div id=${this.idFor("description")}>
+      ${this.renderSlot("description", this.description)}
     </div>`;
   }
 

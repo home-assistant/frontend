@@ -42,13 +42,14 @@
   NOTE: Please, check only 1! box!
   If your PR requires multiple boxes to be checked, you'll most likely need to
   split it into multiple PRs. This makes things easier and faster to code review.
+  For a revert, check the box of the change it undoes.
 -->
 
-- [ ] Dependency upgrade
-- [ ] Bugfix (non-breaking change which fixes an issue)
-- [ ] New feature (thank you!)
-- [ ] Breaking change (fix/feature causing existing functionality to break)
-- [ ] Code quality improvements to existing code or addition of tests
+- [ ] Bug fix (something doesn't work as it was meant to, doesn't follow a web or accessibility standard, or has a mistake in its English text or documentation)
+- [ ] Existing pattern in a new place (the interface already does this somewhere else)
+- [ ] Small technical change (for custom UI, themes or links, with nothing new on screen for everyone else)
+- [ ] New feature or changed behavior (something people can see or use is new, works differently or goes away)
+- [ ] Maintenance (code quality, tests, dependencies or tooling, with no change for users)
 
 ## Additional information
 <!--

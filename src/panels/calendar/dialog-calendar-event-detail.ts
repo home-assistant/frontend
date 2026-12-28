@@ -43,7 +43,7 @@ class DialogCalendarEventDetail extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_calendarId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

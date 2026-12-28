@@ -23,7 +23,9 @@ jobs:
     permissions:
       contents: write # Required to upload release assets
       id-token: write # For "Trusted Publisher" to PyPi
-    if: github.repository_owner == 'home-assistant'
+    # Package releases (tags like @home-assistant/components@1.2.3) are created
+    # by the publish-packages job below and are not frontend releases
+    if: github.repository_owner == 'home-assistant' && !startsWith(github.event.release.tag_name, '@')
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,7 +137,7 @@ jobs:
 
   release-landing-page:
     name: Release landing-page frontend
-    if: github.repository == 'home-assistant/frontend' && github.event.release.prerelease == false
+    if: github.repository == 'home-assistant/frontend' && github.event.release.prerelease == false && !startsWith(github.event.release.tag_name, '@')
     runs-on: ubuntu-latest
     permissions:
       contents: write # Required to upload release assets
@@ -166,3 +168,62 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.event.release.tag_name }}
         run: gh release upload "$TAG_NAME" "landing-page/home_assistant_frontend_landingpage-${TAG_NAME}.tar.gz" --clobber
+
+  # Publishes the npm packages in packages/ whose changelog has a section for
+  # their version, as .github/scripts/package-release.mts describes: a beta
+  # for a frontend pre-release, the stable version otherwise. Each published
+  # version gets a GitHub release with its changelog section.
+  publish-packages:
+    name: Publish npm packages
+    needs: release
+    if: github.repository == 'home-assistant/frontend'
+    runs-on: ubuntu-latest
+    # One at a time over all releases, so each run sees on npm what the one
+    # before it published and doesn't move an npm tag back to an older version
+    concurrency:
+      group: publish-packages
+      cancel-in-progress: false
+    # npm trusted publishing is set up for this workflow and environment
+    environment: npm
+    permissions:
+      contents: write # To create a GitHub release per published version
+      id-token: write # For npm trusted publishing and provenance
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install
+        uses: $/.github/actions/setup
+        with:
+          cache: false
+
+      - name: Publish packages
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRONTEND_TAG: ${{ github.event.release.tag_name }}
+          FRONTEND_PUBLISHED_AT: ${{ github.event.release.published_at }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: node .github/scripts/publish-packages.mts
+
+  # The main Storybook site shows the stable version on npm, with an alias per
+  # stable version (v1-2-3). A beta goes to the beta alias. Also runs when
+  # another package failed to publish.
+  components-storybook:
+    name: Components Storybook
+    needs: publish-packages
+    if: ${{ !cancelled() && fromJSON(needs.publish-packages.outputs.published || '{}')['@home-assistant/components'] }}
+    permissions:
+      contents: read
+    # actionlint doesn't accept $/ for reusable workflows yet
+    uses: ./.github/workflows/components_storybook.yaml # zizmor: ignore[self-repository]
+    with:
+      production: ${{ fromJSON(needs.publish-packages.outputs.published)['@home-assistant/components'].distTag == 'latest' }}
+      alias: ${{ fromJSON(needs.publish-packages.outputs.published)['@home-assistant/components'].alias }}
+    secrets:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_COMPONENTS_SITE_ID: ${{ secrets.NETLIFY_COMPONENTS_SITE_ID }}

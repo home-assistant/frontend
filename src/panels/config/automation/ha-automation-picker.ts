@@ -51,6 +51,7 @@ import {
 import "../../../components/chips/ha-assist-chip";
 import type {
   DataTableColumnContainer,
+  DataTableRowData,
   RowClickedEvent,
   SelectionChangedEvent,
 } from "../../../components/data-table/ha-data-table";
@@ -135,7 +136,6 @@ import type {
   HomeAssistantFormatters,
   HomeAssistantUI,
   Route,
-  ServiceCallResponse,
 } from "../../../types";
 import { documentationUrl } from "../../../util/documentation-url";
 import { turnOnOffEntity } from "../../lovelace/common/entity/turn-on-off-entity";
@@ -620,8 +620,19 @@ class HaAutomationPicker extends LitElement {
             "automation",
             this._categories,
             this._tableSettings.grouping,
-            this._categoryDeleted
-          ) ?? this._areaGroupActions(this._tableSettings.grouping, this._areas)
+            this._categoryDeleted,
+            this._groupToggleItems,
+            this._handleGroupToggle
+          ) ??
+          this._areaGroupActions(
+            this._tableSettings.grouping,
+            this._areas,
+            this._groupToggleItems,
+            this._handleGroupToggle
+          ) ??
+          (this._tableSettings.grouping === "formatted_state"
+            ? this._groupToggleMenu
+            : undefined)
         }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
@@ -1034,6 +1045,80 @@ class HaAutomationPicker extends LitElement {
   private _groupActions = memoizeOne(categoryGroupActions);
 
   private _areaGroupActions = memoizeOne(areaGroupActions);
+
+  // Enable all and Disable all, for the group's automations that aren't so
+  // already
+  private _groupToggleItems = (_group: string, rows: DataTableRowData[]) => {
+    const disabled = rows
+      .filter((row) => row.state === "off")
+      .map((row) => row.entity_id);
+    const enabled = rows
+      .filter((row) => row.state === "on")
+      .map((row) => row.entity_id);
+    return html`
+      ${
+        disabled.length
+          ? html`<ha-dropdown-item value="enable_all" .data=${disabled}>
+              <ha-svg-icon slot="icon" .path=${mdiToggleSwitch}></ha-svg-icon>
+              ${this._i18n.localize(
+                "ui.panel.config.automation.picker.group_actions.enable_all.button"
+              )}
+            </ha-dropdown-item>`
+          : nothing
+      }
+      ${
+        enabled.length
+          ? html`<ha-dropdown-item value="disable_all" .data=${enabled}>
+              <ha-svg-icon
+                slot="icon"
+                .path=${mdiToggleSwitchOffOutline}
+              ></ha-svg-icon>
+              ${this._i18n.localize(
+                "ui.panel.config.automation.picker.group_actions.disable_all.button"
+              )}
+            </ha-dropdown-item>`
+          : nothing
+      }
+    `;
+  };
+
+  // The state groups have no other menu
+  private _groupToggleMenu = (group: string, rows: DataTableRowData[]) =>
+    rows.some((row) => row.state === "on" || row.state === "off")
+      ? html`<ha-dropdown @wa-select=${this._handleGroupToggle}>
+          <ha-icon-button
+            slot="trigger"
+            .label=${this._i18n.localize("ui.common.overflow_menu_for", {
+              name: group,
+            })}
+            .path=${mdiDotsVertical}
+          ></ha-icon-button>
+          ${this._groupToggleItems(group, rows)}
+        </ha-dropdown>`
+      : nothing;
+
+  private _handleGroupToggle = (
+    ev: HaDropdownSelectEvent<string, string[]>
+  ) => {
+    const { value: action, data: entityIds } = ev.detail.item;
+    if (action !== "enable_all" && action !== "disable_all") {
+      return;
+    }
+    showConfirmationDialog(this, {
+      title: this._i18n.localize(
+        `ui.panel.config.automation.picker.group_actions.${action}.confirm_title`
+      ),
+      text: this._i18n.localize(
+        `ui.panel.config.automation.picker.group_actions.${action}.confirm_text`,
+        { count: entityIds.length }
+      ),
+      confirmText: this._i18n.localize(
+        `ui.panel.config.automation.picker.group_actions.${action}.button`
+      ),
+      dismissText: this._i18n.localize("ui.common.cancel"),
+      confirm: () => this._turnOnOff(entityIds, action === "enable_all"),
+    });
+  };
 
   private _categoryDeleted = (categoryId: string) => {
     const value = listFilterValue(this._filters["ha-filter-categories"]?.value);
@@ -1519,12 +1604,12 @@ ${rejected
     });
   };
 
-  private _handleBulkEnable = async () => {
-    const promises: Promise<ServiceCallResponse>[] = [];
-    this._selected.forEach((entityId) => {
-      promises.push(turnOnOffEntity(this._api.callService, entityId, true));
-    });
-    const result = await Promise.allSettled(promises);
+  private async _turnOnOff(entityIds: string[], turnOn: boolean) {
+    const result = await Promise.allSettled(
+      entityIds.map((entityId) =>
+        turnOnOffEntity(this._api.callService, entityId, turnOn)
+      )
+    );
     if (hasRejectedItems(result)) {
       const rejected = rejectedItems(result);
       showAlertDialog(this, {
@@ -1540,30 +1625,7 @@ ${rejected
             .join("\r\n")}</pre>`,
       });
     }
-  };
-
-  private _handleBulkDisable = async () => {
-    const promises: Promise<ServiceCallResponse>[] = [];
-    this._selected.forEach((entityId) => {
-      promises.push(turnOnOffEntity(this._api.callService, entityId, false));
-    });
-    const result = await Promise.allSettled(promises);
-    if (hasRejectedItems(result)) {
-      const rejected = rejectedItems(result);
-      showAlertDialog(this, {
-        title: this._i18n.localize(
-          "ui.panel.config.common.multiselect.failed",
-          {
-            number: rejected.length,
-          }
-        ),
-        text: html`<pre>
-${rejected
-            .map((r) => r.reason.message || r.reason.code || r.reason)
-            .join("\r\n")}</pre>`,
-      });
-    }
-  };
+  }
 
   private _bulkCreateCategory = async () => {
     showCategoryRegistryDetailDialog(this, {
@@ -1683,11 +1745,11 @@ ${rejected
     }
 
     if (value === "enable") {
-      this._handleBulkEnable();
+      this._turnOnOff(this._selected, true);
       return;
     }
     if (value === "disable") {
-      this._handleBulkDisable();
+      this._turnOnOff(this._selected, false);
       return;
     }
     if (value === "delete_selected") {

@@ -102,7 +102,7 @@ export class HuiGlanceCardEditor
   @consumeEntityState({
     entityIdPath: ["_subElementEditorConfig", "elementConfig", "entity"],
   })
-  private _subElementStateObj?: HassEntityState;
+  private _subElementStateObj?: HassEntityState | null;
 
   public setConfig(config: GlanceCardConfig): void {
     const migratedConfig = migrateGlanceCardConfig(config);
@@ -198,7 +198,10 @@ export class HuiGlanceCardEditor
       const entity =
         this._configEntities![this._subElementEditorConfig.index!]?.entity;
       const domain = entity ? computeDomain(entity) : "";
-      const dateOnly = stateContentHasDate(entity, this._subElementStateObj);
+      const dateOnly = stateContentHasDate(
+        entity,
+        this._subElementStateObj ?? undefined
+      );
       const showTimeFormat =
         dateOnly ||
         TIMESTAMP_STATE_DOMAINS.has(domain) ||

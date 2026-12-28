@@ -163,7 +163,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
 
     @state()
     @consumeEntityState({ entityIdPath: ["currentEntityId"] })
-    protected currentStateObj?: HassEntityState;
+    protected currentStateObj?: HassEntityState | null;
 
     @state() protected mode: "gui" | "yaml" = "gui";
 

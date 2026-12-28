@@ -32,7 +32,7 @@ export const checkForAppUpdates = async (
       duration: 0,
     });
     showAlertDialog(element, {
-      text: extractApiErrorMessage(err),
+      text: extractApiErrorMessage(err, localize),
     });
     return undefined;
   }

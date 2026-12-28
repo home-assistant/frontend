@@ -93,7 +93,7 @@ export class BarMediaPlayer extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _entityStateObj?: MediaPlayerEntity;
+  private _entityStateObj?: MediaPlayerEntity | null;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -497,7 +497,7 @@ export class BarMediaPlayer extends LitElement {
         ? this._browserPlayer.toStateObj()
         : BrowserMediaPlayer.idleStateObj();
     }
-    return this._entityStateObj;
+    return this._entityStateObj ?? undefined;
   }
 
   private _tearDownBrowserPlayer() {

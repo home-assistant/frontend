@@ -164,14 +164,16 @@ export interface DataTableRowData {
 export type SortableColumnContainer = Record<string, ClonedDataTableColumnData>;
 
 // Renders the actions at the end of a group's header, they don't toggle the
-// group. Return `ha-icon-button`s with a label. They get the rows' icon
+// group. Gets the group's rows that match the search, also while the group is
+// collapsed. Return `ha-icon-button`s with a label. They get the rows' icon
 // colour and size by default, which `--data-table-group-actions-color`,
 // `--data-table-group-actions-button-size` and
 // `--data-table-group-actions-icon-size` change for all of them; style a
 // button itself for its own colour or size. Not a slot per group, as WebKit
 // is slow to add and remove slots while the rows scroll.
 export type DataTableGroupActions = (
-  group: string
+  group: string,
+  rows: DataTableRowData[]
 ) => TemplateResult | typeof nothing;
 
 const UNDEFINED_GROUP_KEY = "zzzzz_undefined";
@@ -1181,6 +1183,7 @@ export class HaDataTable extends LitElement {
                                 this._stickyGroup,
                                 this._renderGroupHeader(
                                   this._stickyGroup,
+                                  items[stickyGroupIndex]?.groupRows ?? [],
                                   this._collapsedGroups.includes(
                                     this._stickyGroup
                                   ),
@@ -1736,8 +1739,10 @@ export class HaDataTable extends LitElement {
               append: true,
               selectable: false,
               groupHeader: groupName,
+              groupRows: rows,
               content: this._renderGroupHeader(
                 groupName,
+                rows,
                 collapsedGroups.includes(groupName),
                 localize,
                 renderGroupActions
@@ -1764,6 +1769,7 @@ export class HaDataTable extends LitElement {
 
   private _renderGroupHeader(
     groupName: string,
+    rows: DataTableRowData[],
     collapsed: boolean,
     localize: LocalizeFunc | undefined,
     renderGroupActions: DataTableGroupActions | undefined,
@@ -1802,7 +1808,7 @@ export class HaDataTable extends LitElement {
         }
       </span>
       <div class="group-actions" @click=${this._stopGroupToggle}>
-        ${renderGroupActions?.(groupName)}
+        ${renderGroupActions?.(groupName, rows)}
       </div>
     </div>`;
   }

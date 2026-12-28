@@ -61,7 +61,7 @@ class HuiCoverPositionCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: CoverEntity;
+  private _stateObj?: CoverEntity | null;
 
   @state()
   @consumeLocalize()

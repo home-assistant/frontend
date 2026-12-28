@@ -68,7 +68,7 @@ export class HuiTodoListEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   private _schema = memoizeOne(
     (supportsManualSort: boolean) =>

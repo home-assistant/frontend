@@ -253,7 +253,7 @@ class DialogJoinMediaPlayers extends LitElement {
       );
       this.closeDialog();
     } catch (err) {
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._localize);
     }
     this._submitting = false;
   }

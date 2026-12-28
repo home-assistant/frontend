@@ -77,7 +77,7 @@ class HuiTemperatureForecastCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({
@@ -123,7 +123,7 @@ class HuiTemperatureForecastCardFeature
     () =>
       !this._forecast &&
       !this._error &&
-      supportsForecast(this._stateObj) &&
+      supportsForecast(this._stateObj ?? undefined) &&
       this._resolvedForecastType() !== undefined
   );
 
@@ -206,7 +206,7 @@ class HuiTemperatureForecastCardFeature
 
   private _resolvedForecastType(): ForecastResolution | undefined {
     return resolveForecastResolution(
-      this._stateObj,
+      this._stateObj ?? undefined,
       this._config?.forecast_type
     );
   }
@@ -228,7 +228,11 @@ class HuiTemperatureForecastCardFeature
   }
 
   protected render() {
-    if (!this._config || !this.context || !supportsForecast(this._stateObj)) {
+    if (
+      !this._config ||
+      !this.context ||
+      !supportsForecast(this._stateObj ?? undefined)
+    ) {
       return nothing;
     }
     if (this._error) {

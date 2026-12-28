@@ -49,7 +49,7 @@ export class EntitySettingsHelperTab extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entry", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({

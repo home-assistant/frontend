@@ -60,7 +60,7 @@ class HuiLockOpenDoorCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: LockEntity;
+  private _stateObj?: LockEntity | null;
 
   @state()
   @consumeLocalize()

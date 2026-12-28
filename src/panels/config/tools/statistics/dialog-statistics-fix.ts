@@ -46,7 +46,7 @@ export class DialogStatisticsFix extends LitElement {
   @consumeEntityStates({
     entityIdPath: ["_params", "issue", "data", "statistic_id"],
   })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({

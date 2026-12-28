@@ -129,7 +129,7 @@ class HuiPowerSankeyCard
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
-  private _trackedStates?: Record<string, HassEntityState>;
+  private _trackedStates?: Record<string, HassEntityState> | null;
 
   // Read by @consumeEntityStates
   protected get _trackedEntityIds(): (string | null | undefined)[] {

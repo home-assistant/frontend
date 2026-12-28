@@ -16,6 +16,9 @@ import { updateAreaRegistryEntry } from "../../../data/area/area_registry";
 import { apiContext } from "../../../data/context";
 import { showAreaRegistryDetailDialog } from "./show-dialog-area-registry-detail";
 
+/**
+ * @slot - More `ha-dropdown-item`s for the menu, which the page handles.
+ */
 @customElement("ha-area-group-actions")
 export class HaAreaGroupActions extends LitElement {
   @property({ attribute: false }) public area?: AreaRegistryEntry;
@@ -47,13 +50,17 @@ export class HaAreaGroupActions extends LitElement {
         <ha-svg-icon slot="icon" .path=${mdiSofa}></ha-svg-icon>
         ${this._localize("ui.panel.config.areas.open_area")}
       </ha-dropdown-item>
+      <slot></slot>
     </ha-dropdown>`;
   }
 
-  private _handleAction(ev: HaDropdownSelectEvent<"edit" | "open">) {
+  private _handleAction(ev: HaDropdownSelectEvent) {
     const area = this.area!;
     if (ev.detail.item.value === "open") {
       navigate(`/config/areas/area/${area.area_id}`);
+      return;
+    }
+    if (ev.detail.item.value !== "edit") {
       return;
     }
     showAreaRegistryDetailDialog(this, {

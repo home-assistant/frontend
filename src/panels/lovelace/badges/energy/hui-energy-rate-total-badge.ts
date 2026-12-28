@@ -35,7 +35,7 @@ export class HuiEnergyRateTotalBadge
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
-  private _states?: Record<string, HassEntityState>;
+  private _states?: Record<string, HassEntityState> | null;
 
   // Read by @consumeEntityStates
   protected get _trackedEntityIds(): string[] | undefined {
