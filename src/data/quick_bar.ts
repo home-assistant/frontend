@@ -1,4 +1,5 @@
 import {
+  mdiKey,
   mdiKeyboard,
   mdiNavigationVariant,
   mdiReload,
@@ -191,6 +192,13 @@ export const generateNavigationCommands = (
       path: "",
       primary: localize("ui.dialogs.quick-bar.commands.navigation.shortcuts"),
       icon_path: mdiKeyboard,
+    },
+    {
+      path: "/profile/security",
+      primary: localize(
+        "ui.dialogs.quick-bar.commands.navigation.long_lived_access_tokens"
+      ),
+      icon_path: mdiKey,
     },
   ];
 
