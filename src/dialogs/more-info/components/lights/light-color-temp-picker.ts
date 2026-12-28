@@ -1,7 +1,8 @@
 import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, noChange, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { live } from "lit/directives/live";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
@@ -11,10 +12,11 @@ import {
   DEFAULT_MIN_KELVIN,
   temperature2rgb,
 } from "../../../../common/color/convert-light-color";
-import { fireEvent } from "../../../../common/dom/fire_event";
+import {
+  fireEvent,
+  type HASSDomEvent,
+} from "../../../../common/dom/fire_event";
 import { stateColorCss } from "../../../../common/entity/state_color";
-import { PendingValueSync } from "../../../../common/util/pending-value-sync";
-import { throttle } from "../../../../common/util/throttle";
 import "../../../../components/ha-control-slider";
 import {
   apiContext,
@@ -23,7 +25,8 @@ import {
 import { UNAVAILABLE } from "../../../../data/entity/entity";
 import { DOMAIN_ATTRIBUTES_UNITS } from "../../../../data/entity/entity_attributes";
 import type { LightColor, LightEntity } from "../../../../data/light";
-import { LightColorMode } from "../../../../data/light";
+import { lightControlValue } from "../../../../data/light";
+import { LightRequestController } from "../../../../state-control/light/light-request-controller";
 
 declare global {
   interface HASSDomEvents {
@@ -63,11 +66,7 @@ class LightColorTempPicker extends LitElement {
 
   @property({ attribute: false }) public stateObj!: LightEntity;
 
-  @state() private _ctPickerValue?: number;
-
-  @state() private _isInteracting?: boolean;
-
-  private _pendingSync = new PendingValueSync();
+  private _requests = new LightRequestController(this, "color_temp");
 
   protected render() {
     if (!this.stateObj) {
@@ -87,7 +86,7 @@ class LightColorTempPicker extends LitElement {
         touch-action="none"
         inverted
         vertical
-        .value=${this._ctPickerValue}
+        .value=${this._requests.drag ? noChange : live(this._kelvin)}
         .min=${minKelvin}
         .max=${maxKelvin}
         mode="cursor"
@@ -112,93 +111,42 @@ class LightColorTempPicker extends LitElement {
     (min: number, max: number) => generateColorTemperatureGradient(min, max)
   );
 
-  private _updateSliderValues() {
-    const stateObj = this.stateObj;
-
-    if (stateObj.state === "on") {
-      this._ctPickerValue =
-        stateObj.attributes.color_mode === LightColorMode.COLOR_TEMP
-          ? stateObj.attributes.color_temp_kelvin
-          : undefined;
-    } else {
-      this._ctPickerValue = undefined;
-    }
+  private get _kelvin(): number | undefined {
+    const value =
+      this._requests.request ?? lightControlValue(this.stateObj, "color_temp");
+    return value && "color_temp_kelvin" in value
+      ? value.color_temp_kelvin
+      : undefined;
   }
 
   public willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
-
-    if (!changedProps.has("stateObj")) {
-      return;
-    }
-
-    const oldStateObj = changedProps.get("stateObj");
-    if (oldStateObj?.entity_id !== this.stateObj?.entity_id) {
-      this._throttleUpdateColorTemp.cancel();
-      this._pendingSync.reset();
-      this._isInteracting = false;
-      this._updateSliderValues();
-    } else if (!this._isInteracting && this._pendingSync.shouldSync()) {
-      this._updateSliderValues();
+    if (changedProps.has("stateObj") && this.stateObj) {
+      this._requests.stateChanged(this.stateObj, changedProps.get("stateObj"));
     }
   }
 
-  private _ctColorCursorMoved(ev: CustomEvent) {
+  private _ctColorCursorMoved(ev: HASSDomEvent<HASSDomEvents["slider-moved"]>) {
     const ct = ev.detail.value;
-
-    this._isInteracting = ct !== undefined;
-
-    if (isNaN(ct) || this._ctPickerValue === ct) {
-      return;
-    }
-
-    this._ctPickerValue = ct;
-    this._pendingSync.schedule();
-
-    this._throttleUpdateColorTemp();
+    this._requests.setDrag(
+      ct === undefined ? undefined : { color_temp_kelvin: ct }
+    );
   }
 
-  private _throttleUpdateColorTemp = throttle(() => {
-    this._updateColorTemp();
-  }, 500);
-
-  private _ctColorChanged(ev: CustomEvent) {
+  private _ctColorChanged(ev: HASSDomEvent<HASSDomEvents["value-changed"]>) {
     const ct = ev.detail.value;
-
-    this._isInteracting = false;
-
-    // A pending throttled call would otherwise send an older value after the
-    // final one.
-    this._throttleUpdateColorTemp.cancel();
-
-    if (isNaN(ct)) {
-      // Nothing is sent, so stop blocking state updates.
-      this._pendingSync.reset();
-      this._updateSliderValues();
+    if (typeof ct !== "number" || isNaN(ct)) {
       return;
     }
 
-    this._ctPickerValue = ct;
-
-    this._updateColorTemp();
-  }
-
-  private _updateColorTemp() {
-    const color_temp_kelvin = this._ctPickerValue!;
-
-    this._applyColor({ color_temp_kelvin });
-  }
-
-  private _applyColor(color: LightColor, params?: Record<string, any>) {
+    const stateObj = this.stateObj;
+    const color = { color_temp_kelvin: ct };
     fireEvent(this, "color-changed", color);
-    return this._pendingSync.run(
-      () =>
-        this._api.callService("light", "turn_on", {
-          entity_id: this.stateObj!.entity_id,
-          ...color,
-          ...params,
-        }),
-      () => this._updateSliderValues()
+    this._requests.send(color, stateObj, () =>
+      this._api.callService("light", "turn_on", {
+        entity_id: stateObj.entity_id,
+        ...color,
+      })
     );
   }
 

@@ -1,7 +1,8 @@
 import type { ContextType } from "@lit/context";
 import type { TemplateResult, PropertyValues } from "lit";
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, noChange } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { live } from "lit/directives/live";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
 import { hsv2rgb, rgb2hex, rgb2hsv } from "../../common/color/convert-color";
@@ -16,6 +17,8 @@ import {
 } from "../../data/context";
 import { UNAVAILABLE } from "../../data/entity/entity";
 import type { LightEntity } from "../../data/light";
+import { lightControlValue } from "../../data/light";
+import { LightRequestController } from "./light-request-controller";
 
 @customElement("ha-state-control-light-brightness")
 export class HaStateControlLightBrightness extends LitElement {
@@ -33,28 +36,41 @@ export class HaStateControlLightBrightness extends LitElement {
 
   @property({ attribute: false }) public stateObj!: LightEntity;
 
-  @state() value?: number;
+  private _requests = new LightRequestController(this, "brightness");
 
-  protected updated(changedProp: PropertyValues<this>): void {
-    if (changedProp.has("stateObj")) {
-      this.value =
-        this.stateObj.attributes.brightness != null
-          ? Math.max(
-              Math.round((this.stateObj.attributes.brightness * 100) / 255),
-              1
-            )
-          : undefined;
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("stateObj")) {
+      this._requests.stateChanged(this.stateObj, changedProps.get("stateObj"));
     }
+  }
+
+  private _sliderMoved(ev: HASSDomEvent<HASSDomEvents["slider-moved"]>) {
+    const { value } = ev.detail;
+    this._requests.setDrag(
+      value === undefined ? undefined : { brightness: (value * 255) / 100 }
+    );
   }
 
   private _valueChanged(ev: HASSDomEvent<HASSDomEvents["value-changed"]>) {
     const { value } = ev.detail;
     if (typeof value !== "number" || isNaN(value)) return;
 
-    this._api.callService("light", "turn_on", {
-      entity_id: this.stateObj!.entity_id,
-      brightness_pct: value,
-    });
+    const stateObj = this.stateObj;
+    this._requests.send({ brightness: (value * 255) / 100 }, stateObj, () =>
+      this._api.callService("light", "turn_on", {
+        entity_id: stateObj.entity_id,
+        brightness_pct: value,
+      })
+    );
+  }
+
+  private get _percentage(): number | undefined {
+    const value =
+      this._requests.request ?? lightControlValue(this.stateObj, "brightness");
+    return value && "brightness" in value
+      ? Math.max(Math.round((value.brightness * 100) / 255), 1)
+      : undefined;
   }
 
   protected render(): TemplateResult {
@@ -79,10 +95,11 @@ export class HaStateControlLightBrightness extends LitElement {
       <ha-control-slider
         touch-action="none"
         vertical
-        .value=${this.value}
+        .value=${this._requests.drag ? noChange : live(this._percentage)}
         min="1"
         max="100"
         .showHandle=${stateActive(this.stateObj)}
+        @slider-moved=${this._sliderMoved}
         @value-changed=${this._valueChanged}
         .label=${this._formatters.formatEntityAttributeName(
           this.stateObj,

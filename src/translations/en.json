@@ -2281,6 +2281,20 @@
           "color_temp": "Temperature",
           "set_white": "Set white",
           "select_effect": "Select effect",
+          "currently": "[%key:ui::dialogs::more_info_control::cover::currently%]",
+          "requested": "[%key:ui::dialogs::more_info_control::cover::requested%]",
+          "color_names": {
+            "red": "[%key:ui::components::color-picker::colors::red%]",
+            "orange": "[%key:ui::components::color-picker::colors::orange%]",
+            "yellow": "[%key:ui::components::color-picker::colors::yellow%]",
+            "green": "[%key:ui::components::color-picker::colors::green%]",
+            "cyan": "[%key:ui::components::color-picker::colors::cyan%]",
+            "blue": "[%key:ui::components::color-picker::colors::blue%]",
+            "purple": "[%key:ui::components::color-picker::colors::purple%]",
+            "magenta": "Magenta",
+            "pink": "[%key:ui::components::color-picker::colors::pink%]",
+            "white": "[%key:ui::components::color-picker::colors::white%]"
+          },
           "color_picker": {
             "title": "Change color",
             "mode": {

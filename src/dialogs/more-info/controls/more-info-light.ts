@@ -10,6 +10,7 @@ import {
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { hs2basicColorName } from "../../../common/color/basic-color-name";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
@@ -25,14 +26,20 @@ import {
   type ExtEntityRegistryEntry,
 } from "../../../data/entity/entity_registry";
 import { forwardHaptic } from "../../../data/haptics";
-import type { LightEntity } from "../../../data/light";
+import type {
+  LightControl,
+  LightControlValue,
+  LightEntity,
+} from "../../../data/light";
 import {
+  lightControlValue,
   LightColorMode,
   LightEntityFeature,
   lightSupportsBrightness,
   lightSupportsColor,
   lightSupportsColorMode,
   lightSupportsFavoriteColors,
+  lightValueReached,
 } from "../../../data/light";
 import "../../../state-control/ha-state-control-toggle";
 import "../../../state-control/light/ha-state-control-light-brightness";
@@ -44,8 +51,6 @@ import "../components/lights/light-color-rgb-picker";
 import "../components/lights/light-color-temp-picker";
 import { moreInfoControlStyle } from "../components/more-info-control-style";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
-
-type MainControl = "brightness" | "color_temp" | "color";
 
 @customElement("more-info-light")
 class MoreInfoLight extends LitElement {
@@ -69,7 +74,11 @@ class MoreInfoLight extends LitElement {
 
   @state() private _effect?: string;
 
-  @state() private _mainControl: MainControl = "brightness";
+  @state() private _mainControl: LightControl = "brightness";
+
+  @state() private _drag?: LightControlValue;
+
+  @state() private _request?: LightControlValue;
 
   private _renderEffectIcon = (value: string) =>
     html`<ha-attribute-icon
@@ -77,6 +86,17 @@ class MoreInfoLight extends LitElement {
       attribute="effect"
       .attributeValue=${value}
     ></ha-attribute-icon>`;
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (
+      changedProps.has("stateObj") &&
+      changedProps.get("stateObj")?.entity_id !== this.stateObj?.entity_id
+    ) {
+      this._drag = undefined;
+      this._request = undefined;
+    }
+  }
 
   protected updated(changedProps: PropertyValues<this>): void {
     if (changedProps.has("stateObj")) {
@@ -103,19 +123,68 @@ class MoreInfoLight extends LitElement {
     });
   }
 
-  private _changeMainControl(control: MainControl) {
+  private _changeMainControl(control: LightControl) {
     this._mainControl = control;
+    this._drag = undefined;
+    this._request = undefined;
     fireEvent(this, "light-main-control-changed", { control });
   }
 
-  private get _stateOverride() {
-    if (this.stateObj?.attributes.brightness) {
-      return this._formatters.formatEntityAttributeValue(
-        this.stateObj!,
-        "brightness"
+  private _handleControlChanged(
+    ev: HASSDomEvent<HASSDomEvents["light-control-changed"]>
+  ) {
+    ev.stopPropagation();
+    this._drag = ev.detail.drag;
+    this._request = ev.detail.request;
+  }
+
+  private _formatValue(value: LightControlValue): string {
+    if ("hs_color" in value) {
+      const [hue, saturation] = value.hs_color;
+      return this._localize(
+        `ui.dialogs.more_info_control.light.color_names.${hs2basicColorName([hue, saturation / 100])}`
       );
     }
-    return undefined;
+    const [attribute, attributeValue] = Object.entries(value)[0];
+    return this._formatters.formatEntityAttributeValue(
+      this.stateObj!,
+      attribute,
+      attributeValue
+    );
+  }
+
+  // The state when the light is not using the selected control, like the color
+  // temperature of a light that is showing a color
+  private _currentText(value: LightControlValue | undefined): string {
+    return value
+      ? this._formatValue(value)
+      : this._formatters.formatEntityState(this.stateObj!);
+  }
+
+  private _hint(
+    current: LightControlValue | undefined,
+    currentText: string
+  ): string | undefined {
+    if (this._drag) {
+      // "On" says nothing about the value that is being picked
+      return current || this.stateObj!.state !== "on"
+        ? this._localize("ui.dialogs.more_info_control.light.currently", {
+            value: currentText,
+          })
+        : undefined;
+    }
+    if (
+      !this._request ||
+      (current && lightValueReached(current, this._request))
+    ) {
+      return undefined;
+    }
+    const requestText = this._formatValue(this._request);
+    return requestText !== currentText
+      ? this._localize("ui.dialogs.more_info_control.light.requested", {
+          value: requestText,
+        })
+      : undefined;
   }
 
   protected render() {
@@ -151,12 +220,20 @@ class MoreInfoLight extends LitElement {
           )))
     );
 
+    const current = lightControlValue(this.stateObj, this._mainControl);
+    const currentText = this._currentText(current);
+
     return html`
       <ha-more-info-state-header
         .stateObj=${this.stateObj}
-        .stateOverride=${this._stateOverride}
+        .stateOverride=${this._drag ? this._formatValue(this._drag) : currentText}
+        .changedTextOverride=${this._hint(current, currentText)}
+        .stateAccent=${this._drag !== undefined}
       ></ha-more-info-state-header>
-      <div class="controls">
+      <div
+        class="controls"
+        @light-control-changed=${this._handleControlChanged}
+      >
         ${
           !supportsBrightness
             ? html`
@@ -416,7 +493,7 @@ declare global {
   }
 
   interface HASSDomEvents {
-    "light-main-control-changed": { control: MainControl };
+    "light-main-control-changed": { control: LightControl };
   }
 
   interface HTMLElementEventMap {

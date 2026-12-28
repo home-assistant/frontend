@@ -1,8 +1,9 @@
 import type { ContextType } from "@lit/context";
 import { mdiEyedropper } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
-import { css, html, LitElement, nothing } from "lit";
+import { css, html, LitElement, noChange, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { live } from "lit/directives/live";
 import { consume } from "../../../../common/decorators/consume";
 import {
   hex2rgb,
@@ -10,23 +11,30 @@ import {
   hsv2rgb,
   rgb2hex,
   rgb2hs,
-  rgb2hsv,
 } from "../../../../common/color/convert-color";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import { fireEvent } from "../../../../common/dom/fire_event";
+import {
+  fireEvent,
+  type HASSDomCurrentTargetEvent,
+  type HASSDomEvent,
+} from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { PendingValueSync } from "../../../../common/util/pending-value-sync";
-import { throttle } from "../../../../common/util/throttle";
 import "../../../../components/ha-hs-color-picker";
 import "../../../../components/ha-icon";
 import "../../../../components/ha-labeled-slider";
 import { apiContext } from "../../../../data/context";
-import type { LightColor, LightEntity } from "../../../../data/light";
+import type {
+  LightColor,
+  LightControlValue,
+  LightEntity,
+} from "../../../../data/light";
 import {
   getLightCurrentModeRgbColor,
   LightColorMode,
   lightSupportsColorMode,
 } from "../../../../data/light";
+import { LightRequestController } from "../../../../state-control/light/light-request-controller";
 
 declare global {
   interface HASSDomEvents {
@@ -58,9 +66,20 @@ class LightRgbColorPicker extends LitElement {
 
   @state() private _hsPickerValue?: [number, number];
 
-  @state() private _isInteracting?: boolean;
+  // The color of the native color picker while it is open
+  @state() private _nativeRgb?: [number, number, number];
 
+  private _requests = new LightRequestController(this, "color");
+
+  // Only for the white and color brightness sliders
   private _pendingSync = new PendingValueSync();
+
+  private get _shownHs(): [number, number] | undefined {
+    const picked = this._requests.drag ?? this._requests.request;
+    return picked && "hs_color" in picked
+      ? [picked.hs_color[0], picked.hs_color[1] / 100]
+      : this._hsPickerValue;
+  }
 
   protected render() {
     if (!this.stateObj) {
@@ -76,11 +95,13 @@ class LightRgbColorPicker extends LitElement {
       !supportsRgbww &&
       lightSupportsColorMode(this.stateObj, LightColorMode.RGBW);
 
-    const hexValue = this._hsPickerValue
+    const shownHs = this._shownHs;
+
+    const hexValue = shownHs
       ? rgb2hex(
           hsv2rgb([
-            this._hsPickerValue[0],
-            this._hsPickerValue[1],
+            shownHs[0],
+            shownHs[1],
             ((this._colorBrightnessSliderValue ?? 100) / 100) * 255,
           ])
         )
@@ -91,8 +112,10 @@ class LightRgbColorPicker extends LitElement {
         <label class="native-color-picker">
           <input
             type="color"
-            .value=${hexValue ?? ""}
-            @input=${this._nativeColorChanged}
+            .value=${this._nativeRgb ? noChange : live(hexValue)}
+            @input=${this._nativeColorMoved}
+            @change=${this._nativeColorChanged}
+            @blur=${this._nativeColorChanged}
           />
           <ha-svg-icon .path=${mdiEyedropper}></ha-svg-icon>
         </label>
@@ -100,7 +123,7 @@ class LightRgbColorPicker extends LitElement {
         <ha-hs-color-picker
           @value-changed=${this._hsColorChanged}
           @cursor-moved=${this._hsColorCursorMoved}
-          .value=${this._hsPickerValue}
+          .value=${shownHs}
           .colorBrightness=${
             this._colorBrightnessSliderValue != null
               ? (this._colorBrightnessSliderValue * 255) / 100
@@ -226,9 +249,13 @@ class LightRgbColorPicker extends LitElement {
         ? Math.round((Math.max(...currentRgbColor.slice(0, 3)) * 100) / 255)
         : undefined;
 
-      this._hsPickerValue = currentRgbColor
-        ? rgb2hs(currentRgbColor.slice(0, 3) as [number, number, number])
-        : undefined;
+      // Lights also report the color that matches their color temperature, but
+      // that is not a color picked on the wheel
+      this._hsPickerValue =
+        currentRgbColor &&
+        stateObj.attributes.color_mode !== LightColorMode.COLOR_TEMP
+          ? rgb2hs(currentRgbColor.slice(0, 3) as [number, number, number])
+          : undefined;
     } else {
       this._hsPickerValue = undefined;
       this._wvSliderValue = undefined;
@@ -245,59 +272,51 @@ class LightRgbColorPicker extends LitElement {
     }
 
     const oldStateObj = changedProps.get("stateObj") as LightEntity | undefined;
-    if (oldStateObj?.entity_id !== this.stateObj?.entity_id) {
-      this._throttleUpdateColor.cancel();
+    this._requests.stateChanged(this.stateObj, oldStateObj);
+    if (oldStateObj?.entity_id !== this.stateObj.entity_id) {
+      this._nativeRgb = undefined;
       this._pendingSync.reset();
-      this._isInteracting = false;
       this._updateSliderValues();
-    } else if (!this._isInteracting && this._pendingSync.shouldSync()) {
+    } else if (this._pendingSync.shouldSync()) {
       this._updateSliderValues();
     } else if (this.stateObj.state === "on") {
-      // Keep the picker values, but the brightness normalization has to
+      // Keep the slider values, but the brightness normalization has to
       // follow the reported state, as it is applied to the next color sent.
       this._updateBrightnessAdjusted();
     }
   }
 
-  private _hsColorCursorMoved(ev: CustomEvent) {
-    const color = ev.detail.value;
-    this._isInteracting = color !== undefined;
-
-    if (color === undefined) {
-      return;
-    }
-    this._hsPickerValue = color;
-    this._pendingSync.schedule();
-
-    this._throttleUpdateColor();
+  private _dragHs(hs: [number, number] | undefined) {
+    this._requests.setDrag(hs && { hs_color: [hs[0], hs[1] * 100] });
   }
 
-  private _throttleUpdateColor = throttle(
-    (pickedRgb?: [number, number, number]) => this._updateColor(pickedRgb),
-    500
-  );
+  private _hsColorCursorMoved(ev: HASSDomEvent<HASSDomEvents["cursor-moved"]>) {
+    this._dragHs(ev.detail.value);
+  }
 
-  private _updateColor(pickedRgb?: [number, number, number]) {
+  private _updateColor(
+    hs: [number, number],
+    pickedRgb?: [number, number, number]
+  ) {
+    const hs_color: [number, number] = [hs[0], hs[1] * 100];
+    const request = { hs_color };
+
     // The color input picks a brightness too, which hue and saturation lose
     if (pickedRgb) {
       if (
         lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW) ||
         lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW)
       ) {
-        this._setRgbWColor(pickedRgb);
+        this._setRgbWColor(pickedRgb, request);
         return;
       }
       if (lightSupportsColorMode(this.stateObj!, LightColorMode.RGB)) {
-        this._applyColor({ rgb_color: pickedRgb });
+        this._applyColor({ rgb_color: pickedRgb }, undefined, request);
         return;
       }
     }
 
-    const hs_color = [
-      this._hsPickerValue![0],
-      this._hsPickerValue![1] * 100,
-    ] as [number, number];
-    const rgb_color = hs2rgb(this._hsPickerValue!);
+    const rgb_color = hs2rgb(hs);
 
     if (
       lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW) ||
@@ -309,7 +328,8 @@ class LightRgbColorPicker extends LitElement {
               rgb_color,
               (this._colorBrightnessSliderValue * 255) / 100
             )
-          : rgb_color
+          : rgb_color,
+        request
       );
     } else if (lightSupportsColorMode(this.stateObj!, LightColorMode.RGB)) {
       if (this._brightnessAdjusted) {
@@ -320,62 +340,50 @@ class LightRgbColorPicker extends LitElement {
         if (brightnessPercentage === 0) {
           // Keep the original channel peak when the intensity is too low to
           // represent as a percentage. Sending zero would turn the light off.
-          this._applyColor({
-            rgb_color: this._adjustColorBrightness(
-              rgb_color,
-              this._brightnessAdjusted
-            ),
-          });
+          this._applyColor(
+            {
+              rgb_color: this._adjustColorBrightness(
+                rgb_color,
+                this._brightnessAdjusted
+              ),
+            },
+            undefined,
+            request
+          );
           return;
         }
         // rgb_color is already at full intensity, brightness_pct dims it
         this._applyColor(
           { rgb_color },
-          { brightness_pct: brightnessPercentage }
+          { brightness_pct: brightnessPercentage },
+          request
         );
       } else {
-        this._applyColor({ rgb_color });
+        this._applyColor({ rgb_color }, undefined, request);
       }
     } else {
-      this._applyColor({ hs_color });
+      this._applyColor({ hs_color }, undefined, request);
     }
   }
 
-  private _nativeColorChanged(ev) {
-    const rgb = hex2rgb(ev.currentTarget.value);
+  private _nativeColorMoved(ev: HASSDomCurrentTargetEvent<HTMLInputElement>) {
+    this._nativeRgb = hex2rgb(ev.currentTarget.value);
+    this._dragHs(rgb2hs(this._nativeRgb));
+  }
 
-    const hsv = rgb2hsv(rgb);
-
-    this._hsPickerValue = [hsv[0], hsv[1]];
-
-    if (
-      lightSupportsColorMode(this.stateObj!, LightColorMode.RGB) ||
-      lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW) ||
-      lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW)
-    ) {
-      this._colorBrightnessSliderValue = hsv[2] / 2.55;
+  private _nativeColorChanged() {
+    const rgb = this._nativeRgb;
+    if (!rgb) {
+      return;
     }
-
-    this._pendingSync.schedule();
-    this._throttleUpdateColor(rgb);
+    this._nativeRgb = undefined;
+    this._updateColor(rgb2hs(rgb), rgb);
   }
 
   private _hsColorChanged(ev: CustomEvent) {
-    this._isInteracting = false;
-    if (!ev.detail.value) {
-      // Nothing is sent, so stop blocking state updates.
-      this._throttleUpdateColor.cancel();
-      this._pendingSync.reset();
-      this._updateSliderValues();
-      return;
+    if (ev.detail.value) {
+      this._updateColor(ev.detail.value);
     }
-
-    // A pending throttled call would otherwise send an older color after the
-    // final one.
-    this._throttleUpdateColor.cancel();
-    this._hsPickerValue = ev.detail.value;
-
-    this._updateColor();
   }
 
   private _wvSliderChanged(ev: CustomEvent) {
@@ -418,17 +426,24 @@ class LightRgbColorPicker extends LitElement {
     });
   }
 
-  private _applyColor(color: LightColor, params?: Record<string, any>) {
+  private _applyColor(
+    color: LightColor,
+    params?: Record<string, any>,
+    request?: LightControlValue
+  ) {
+    const stateObj = this.stateObj!;
     fireEvent(this, "color-changed", color);
-    return this._pendingSync.run(
-      () =>
-        this._api.callService("light", "turn_on", {
-          entity_id: this.stateObj!.entity_id,
-          ...color,
-          ...params,
-        }),
-      () => this._updateSliderValues()
-    );
+    const call = () =>
+      this._api.callService("light", "turn_on", {
+        entity_id: stateObj.entity_id,
+        ...color,
+        ...params,
+      });
+    if (request) {
+      this._requests.send(request, stateObj, call);
+      return;
+    }
+    this._pendingSync.run(call, () => this._updateSliderValues());
   }
 
   private _colorBrightnessSliderChanged(ev: CustomEvent) {
@@ -482,7 +497,10 @@ class LightRgbColorPicker extends LitElement {
     return rgbColor;
   }
 
-  private _setRgbWColor(rgbColor: [number, number, number]) {
+  private _setRgbWColor(
+    rgbColor: [number, number, number],
+    request?: LightControlValue
+  ) {
     if (lightSupportsColorMode(this.stateObj!, LightColorMode.RGBWW)) {
       const rgbwwColor: [number, number, number, number, number] = this
         .stateObj!.attributes.rgbww_color
@@ -495,7 +513,7 @@ class LightRgbColorPicker extends LitElement {
         number,
         number,
       ];
-      this._applyColor({ rgbww_color });
+      this._applyColor({ rgbww_color }, undefined, request);
     } else if (lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW)) {
       const rgbwColor: [number, number, number, number] = this.stateObj!
         .attributes.rgbw_color
@@ -507,7 +525,7 @@ class LightRgbColorPicker extends LitElement {
         number,
         number,
       ];
-      this._applyColor({ rgbw_color });
+      this._applyColor({ rgbw_color }, undefined, request);
     }
   }
 
