@@ -24,7 +24,7 @@ import type {
 } from "home-assistant-js-websocket";
 import { dump } from "js-yaml";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
@@ -109,6 +109,7 @@ import { getEntityTarget } from "../target/get_entity_target";
 import "../target/ha-automation-row-targets";
 import {
   automationTriggerContext,
+  hasCustomTriggerId,
   type AutomationTriggerContext,
 } from "./automation-trigger-id";
 import "./ha-automation-trigger-editor";
@@ -291,9 +292,10 @@ export default class HaAutomationTriggerRow extends LitElement {
   }
 
   private _renderRow() {
-    const triggerIndex = this._triggers?.options.find(
+    const triggerOption = this._triggers?.options.find(
       (option) => option.trigger === this.trigger
-    )?.index;
+    );
+    const triggerIndex = triggerOption?.index;
     const type = this._getType(this.trigger, this.triggerDescriptions);
 
     const supported = this._uiSupported(type);
@@ -404,6 +406,11 @@ export default class HaAutomationTriggerRow extends LitElement {
                 triggerTargetSpec,
                 type !== "device"
               )
+            : nothing
+        }
+        ${
+          triggerOption && hasCustomTriggerId(triggerOption)
+            ? html`<span class="trigger-id">${triggerOption.id}</span>`
             : nothing
         }
         ${
@@ -1357,7 +1364,19 @@ export default class HaAutomationTriggerRow extends LitElement {
   }
 
   static get styles(): CSSResultGroup {
-    return [rowStyles, overflowStyles];
+    return [
+      rowStyles,
+      overflowStyles,
+      css`
+        .trigger-id {
+          min-width: 0;
+          color: var(--ha-color-text-secondary);
+          font-family: var(--ha-font-family-code);
+          font-size: var(--ha-font-size-s);
+          overflow-wrap: anywhere;
+        }
+      `,
+    ];
   }
 }
 
