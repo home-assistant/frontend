@@ -2,7 +2,6 @@ import { expose } from "comlink";
 import type { FuseOptionKey, IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import memoizeOne from "memoize-one";
-import { ipCompare, stringCompare } from "../../common/string/compare";
 import { stripDiacritics } from "../../common/string/strip-diacritics";
 import type {
   ClonedDataTableColumnData,
@@ -10,6 +9,7 @@ import type {
   SortableColumnContainer,
   SortingDirection,
 } from "./ha-data-table";
+import { createRowCompare } from "./sort-compare";
 
 interface FilterKeyConfig {
   key: string;
@@ -172,46 +172,7 @@ const sortData = (
   direction: SortingDirection,
   sortColumn: string,
   language?: string
-) =>
-  data.sort((a, b) => {
-    let sort = 1;
-    if (direction === "desc") {
-      sort = -1;
-    }
-
-    let valA = column.filterKey
-      ? a[column.valueColumn || sortColumn][column.filterKey]
-      : a[column.valueColumn || sortColumn];
-
-    let valB = column.filterKey
-      ? b[column.valueColumn || sortColumn][column.filterKey]
-      : b[column.valueColumn || sortColumn];
-
-    if (column.type === "numeric") {
-      valA = valA == null || isNaN(valA) ? undefined : Number(valA);
-      valB = valB == null || isNaN(valB) ? undefined : Number(valB);
-    } else if (column.type === "ip") {
-      return sort * ipCompare(valA, valB);
-    } else if (typeof valA === "string" && typeof valB === "string") {
-      return sort * stringCompare(valA, valB, language);
-    }
-
-    // Ensure "undefined" and "null" are always sorted to the bottom
-    if (valA == null && valB != null) {
-      return 1;
-    }
-    if (valB == null && valA != null) {
-      return -1;
-    }
-
-    if (valA < valB) {
-      return sort * -1;
-    }
-    if (valA > valB) {
-      return sort * 1;
-    }
-    return 0;
-  });
+) => data.sort(createRowCompare(column, direction, sortColumn, language));
 
 const api = {
   filterData,

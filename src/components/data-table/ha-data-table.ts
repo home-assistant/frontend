@@ -1614,7 +1614,9 @@ export class HaDataTable extends LitElement {
   }
 
   private async _sortFilterData() {
-    const startTime = new Date().getTime();
+    // Later than the previous request, even within the same millisecond. Rows
+    // in order skip the worker, so they can be ready before older ones.
+    const startTime = Math.max(new Date().getTime(), this._curRequest + 1);
     const timeBetweenUpdate = startTime - this._lastUpdate;
     const timeBetweenRequest = startTime - this._curRequest;
     this._curRequest = startTime;
