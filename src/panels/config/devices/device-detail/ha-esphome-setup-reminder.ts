@@ -24,15 +24,17 @@ export class HaESPHomeSetupReminder extends LitElement {
       return nothing;
     }
     const localize = this._i18n.localize;
+    // A lone page speaks for itself, until the user has picked its inputs
+    const page = this.page?.status === "completed" ? undefined : this.page;
     const title =
-      this.remaining > 0
-        ? this.page?.title ||
-          localize("ui.panel.config.devices.esphome.setup_reminder_remaining", {
+      page?.title ||
+      (this.remaining > 0
+        ? localize("ui.panel.config.devices.esphome.setup_reminder_remaining", {
             count: this.remaining,
           })
-        : localize("ui.panel.config.devices.esphome.setup_reminder_done");
+        : localize("ui.panel.config.devices.esphome.setup_reminder_done"));
     const lead = this.page
-      ? this.page.description
+      ? page?.description
       : localize(
           this.remaining > 0
             ? "ui.panel.config.devices.esphome.setup_checklist_intro"
@@ -57,6 +59,8 @@ export class HaESPHomeSetupReminder extends LitElement {
   static styles = css`
     :host {
       display: block;
+      /* A lone page's title and description come from the device */
+      overflow-wrap: anywhere;
     }
     p {
       margin: 0;
