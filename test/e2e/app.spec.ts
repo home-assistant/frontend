@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { load } from "js-yaml";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { HaSankeyChart } from "../../src/components/chart/ha-sankey-chart";
 import {
   appSidebar,
   appSidebarConfig,
@@ -1016,6 +1017,57 @@ test.describe("Config panel", () => {
 });
 
 test.describe("Heat energy", () => {
+  test("updates heat power in Now when the source state changes", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await goToPanel(page, "/?scenario=energy-heat-now#/energy/now");
+    const badge = page.locator("hui-energy-rate-total-badge");
+    await expect(badge).toContainText(/3.5\s*kW/, { timeout: PANEL_TIMEOUT });
+    const setSourcePower = async (state: string) => {
+      await page.evaluate((value) => {
+        window.__mockHass!.addEntities({
+          entity_id: "sensor.district_heat_power",
+          state: value,
+          attributes: {
+            device_class: "power",
+            state_class: "measurement",
+            unit_of_measurement: "W",
+            friendly_name: "District heating power",
+          },
+        });
+      }, state);
+    };
+    await setSourcePower("6000");
+    await expect(badge).toContainText(/6\s*kW/);
+    await setSourcePower("unavailable");
+    await expect(badge).toContainText(/0\s*W/);
+
+    const flow = page.locator(
+      "hui-energy-resource-flow-sankey-card ha-sankey-chart"
+    );
+    // Non-positive source readings must preserve the positive device flows.
+    const expectDeviceFallback = async (state: string) => {
+      await setSourcePower("6000");
+      await expect(badge).toContainText(/6\s*kW/);
+      await setSourcePower(state);
+      await expect
+        .poll(() =>
+          flow.evaluate(
+            (element) =>
+              (element as HaSankeyChart).data.nodes.find(
+                (node) => node.id === "home"
+              )?.value
+          )
+        )
+        .toBe(3000);
+      await expect(badge).toContainText(/0\s*W/);
+    };
+    await expectDeviceFallback("0");
+    await expectDeviceFallback("-1000");
+    expectNoPageErrors(errors);
+  });
+
   test("compares heat consumption and costs with the previous period", async ({
     page,
   }) => {
@@ -1038,7 +1090,7 @@ test.describe("Heat energy", () => {
     const errors = trackPageErrors(page);
     await goToPanel(page, "/?scenario=energy-heat#/config/energy/heat");
     await page.getByRole("link", { name: "District heating" }).click();
-    const editor = page.locator("ha-energy-heat-source-editor");
+    const editor = page.locator("ha-energy-resource-source-editor");
     await expect(editor).toBeVisible();
     await editor
       .getByRole("textbox", { name: "Display name" })
@@ -1051,9 +1103,10 @@ test.describe("Heat energy", () => {
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
     expect(prefs).toMatchObject({
-      energy_sources: [
+      sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           name: "City heat",
           number_energy_price: 0,
           entity_energy_price: null,
@@ -1083,7 +1136,7 @@ test.describe("Heat energy", () => {
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
     expect(saved).toMatchObject({
-      energy_sources: [{ stat_rate: "sensor.district_heat_power" }],
+      sources: [{ stat_rate: "sensor.district_heat_power" }],
     });
     await page
       .getByRole("link", { name: "Add heat source", exact: true })
@@ -1107,7 +1160,7 @@ test.describe("Heat energy", () => {
     const cleared = await page.evaluate(() =>
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
-    expect(cleared.energy_sources[0].stat_rate).toBeUndefined();
+    expect(cleared.sources[0].stat_rate).toBeUndefined();
     expectNoPageErrors(errors);
   });
 
@@ -1122,7 +1175,7 @@ test.describe("Heat energy", () => {
     await page
       .getByRole("link", { name: "External heat", exact: true })
       .click();
-    const editor = page.locator("ha-energy-heat-source-editor");
+    const editor = page.locator("ha-energy-resource-source-editor");
     await expect(editor).toBeVisible();
     await editor
       .getByRole("textbox", { name: "Display name" })
@@ -1133,9 +1186,10 @@ test.describe("Heat energy", () => {
       window.__mockHass!.callWS({ type: "energy/get_prefs" })
     );
     expect(prefs).toMatchObject({
-      energy_sources: [
+      sources: [
         {
-          type: "heat",
+          resource: "heat",
+          type: "meter",
           stat_energy_from: "district:heat",
           stat_cost: "district:cost",
           entity_energy_price: null,

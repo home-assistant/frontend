@@ -1,7 +1,6 @@
 import {
   mdiAlertCircle,
   mdiDelete,
-  mdiDevices,
   mdiDragHorizontalVariant,
   mdiPlus,
 } from "@mdi/js";
@@ -15,7 +14,10 @@ import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-card";
 import "../../../../components/ha-button";
@@ -27,13 +29,20 @@ import type {
   DeviceConsumptionEnergyPreference,
   EnergyPreferences,
   EnergyPreferencesValidation,
+  EnergyResourceType,
   EnergyValidationIssue,
 } from "../../../../data/energy";
 import {
   computeEnergyDeviceLabels,
   computeEnergyStatisticArea,
+  getResourceUnitClass,
   saveEnergyPreferences,
 } from "../../../../data/energy";
+import {
+  ENERGY_RESOURCE_MAP,
+  getResourceDevices,
+  setResourceDevices,
+} from "../../../../data/energy-resources";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import {
   showAlertDialog,
@@ -53,6 +62,7 @@ import type { HomeAssistantFormatters } from "../../../../types";
 import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
+import { deviceTranslationPrefix } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
@@ -60,6 +70,8 @@ import { energyCardStyles } from "./styles";
 
 @customElement("ha-energy-device-settings")
 export class EnergyDeviceSettings extends LitElement {
+  @property({ attribute: false }) public resource!: EnergyResourceType;
+
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -112,38 +124,73 @@ export class EnergyDeviceSettings extends LitElement {
   @consume({ context: uiContext, subscribe: true })
   private _ui!: ContextType<typeof uiContext>;
 
+  private _getDevices = memoizeOne(getResourceDevices);
+
+  private get _devices(): DeviceConsumptionEnergyPreference[] {
+    return this._getDevices(this.preferences, this.resource);
+  }
+
+  private get _icon(): string {
+    const definition = ENERGY_RESOURCE_MAP[this.resource];
+    return definition.deviceIcon ?? definition.icon;
+  }
+
+  // Issues of the devices of the resource, in the order of the devices
+  private _validation(): EnergyValidationIssue[][] | undefined {
+    const issues = this.validationResult?.devices;
+    if (!issues) {
+      return undefined;
+    }
+    return this.preferences.devices.flatMap((device, index) =>
+      device.resource === this.resource ? [issues[index] ?? []] : []
+    );
+  }
+
+  private _withDevices(
+    devices: DeviceConsumptionEnergyPreference[]
+  ): EnergyPreferences {
+    return setResourceDevices(this.preferences, this.resource, devices);
+  }
+
+  private _t(key: string): string {
+    return this._localize(
+      `ui.panel.config.energy.${deviceTranslationPrefix(this.resource)}.${key}` as LocalizeKeys
+    );
+  }
+
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
         .narrow=${this.narrow}
         .backPath=${this.listPath}
-        .config=${this._editorPage(this.editKey)}
+        .config=${this._editorPage(this.editKey, this.resource)}
       ></ha-energy-editor-page>`;
     }
+
+    const devices = this._devices;
+    const validation = this._validation();
 
     return html`
       <ha-card>
         <h1 class="card-header">
-          <ha-svg-icon .path=${mdiDevices}></ha-svg-icon>
-          ${this._localize("ui.panel.config.energy.device_consumption.title")}
+          <ha-svg-icon .path=${this._icon}></ha-svg-icon>
+          ${this._t("title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this._localize("ui.panel.config.energy.device_consumption.sub")}
+            ${this._t("sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
               href=${documentationUrlForVersion(
                 this._haVersion ?? "",
-                "/docs/energy/individual-devices/"
+                ENERGY_RESOURCE_MAP[this.resource].deviceDocsPath
               )}
-              >${this._localize(
-                "ui.panel.config.energy.device_consumption.learn_more"
-              )}</a
+              >${this._t("learn_more")}</a
             >
           </p>
-          ${this.validationResult?.device_consumption.map(
+          ${validation?.map(
             (result) => html`
               <ha-energy-validation-result
                 .issues=${result}
@@ -151,7 +198,7 @@ export class EnergyDeviceSettings extends LitElement {
             `
           )}
           ${
-            this.preferences.device_consumption.length > 0
+            devices.length > 0
               ? html`
                   <ha-sortable
                     handle-selector=".handle"
@@ -159,9 +206,10 @@ export class EnergyDeviceSettings extends LitElement {
                   >
                     <div class="items">
                       ${repeat(
-                        this.preferences.device_consumption,
+                        devices,
                         (device) => device.stat_consumption,
-                        (device, index) => this._renderDevice(device, index)
+                        (device, index) =>
+                          this._renderDevice(device, index, validation?.[index])
                       )}
                     </div>
                   </ha-sortable>
@@ -175,9 +223,7 @@ export class EnergyDeviceSettings extends LitElement {
             size="s"
           >
             <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
-            ${this._localize(
-              "ui.panel.config.energy.device_consumption.add_device"
-            )}
+            ${this._t("add_device")}
           </ha-button>
         </div>
       </ha-card>
@@ -186,7 +232,8 @@ export class EnergyDeviceSettings extends LitElement {
 
   private _renderDevice(
     device: DeviceConsumptionEnergyPreference,
-    index: number
+    index: number,
+    issues: EnergyValidationIssue[] | undefined
   ) {
     const entityState = this._states[device.stat_consumption];
     const areaName = computeEnergyStatisticArea(
@@ -208,7 +255,7 @@ export class EnergyDeviceSettings extends LitElement {
                 ></ha-icon>`
               : html`<ha-svg-icon
                   slot="leading-icon"
-                  .path=${mdiDevices}
+                  .path=${this._icon}
                 ></ha-svg-icon>`
           }
           <div slot="header" class="row-header">
@@ -219,10 +266,7 @@ export class EnergyDeviceSettings extends LitElement {
                 : nothing
             }
           </div>
-          ${this._renderIssueIndicator(
-            this.validationResult?.device_consumption[index],
-            index
-          )}
+          ${this._renderIssueIndicator(issues, index)}
           <ha-icon-button
             slot="icons"
             .label=${this._localize("ui.common.delete")}
@@ -245,7 +289,7 @@ export class EnergyDeviceSettings extends LitElement {
     return this._deviceLabels(
       this._states,
       this._formatEntityName,
-      this.preferences.device_consumption,
+      this._devices,
       this.statsMetadata
     )[device.stat_consumption];
   }
@@ -279,14 +323,11 @@ export class EnergyDeviceSettings extends LitElement {
   private _itemMoved(ev: CustomEvent): void {
     ev.stopPropagation();
     const { oldIndex, newIndex } = ev.detail;
-    const devices = this.preferences.device_consumption.concat();
+    const devices = this._devices.concat();
     const device = devices.splice(oldIndex, 1)[0];
     devices.splice(newIndex, 0, device);
 
-    const newPrefs = {
-      ...this.preferences,
-      device_consumption: devices,
-    };
+    const newPrefs = this._withDevices(devices);
     fireEvent(this, "value-changed", { value: newPrefs });
     this._savePreferences(newPrefs);
   }
@@ -318,16 +359,24 @@ export class EnergyDeviceSettings extends LitElement {
     return {
       kind: "device",
       params: {
+        resource: this.resource,
+        allowedUnitClass: getResourceUnitClass(
+          this.resource,
+          preferences,
+          this.statsMetadata,
+          { statId: device?.stat_consumption, from: "device" }
+        ),
         statsMetadata: this.statsMetadata,
         device: device ? { ...device } : undefined,
-        device_consumptions: preferences.device_consumption,
-        saveCallback: (newDevice) => this._saveDevice(newDevice, device),
+        device_consumptions: getResourceDevices(preferences, this.resource),
+        saveCallback: (newDevice: DeviceConsumptionEnergyPreference) =>
+          this._saveDevice(newDevice, device),
       },
     };
   }
 
   private _deviceIndex(device: DeviceConsumptionEnergyPreference) {
-    const devices = this.preferences.device_consumption;
+    const devices = this._devices;
     const index = devices.indexOf(device);
     if (index !== -1) {
       return index;
@@ -340,11 +389,14 @@ export class EnergyDeviceSettings extends LitElement {
 
   // Kept per item: a save replaces the preferences right before the page leaves
   private _editorPage = memoizeOne(
-    (key: string): EnergyEditorPageConfig | undefined => {
+    (
+      key: string,
+      resource: EnergyResourceType
+    ): EnergyEditorPageConfig | undefined => {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const device = this.preferences.device_consumption.find(
+      const device = getResourceDevices(this.preferences, resource).find(
         (item) => item.stat_consumption === key
       );
       return (
@@ -361,9 +413,7 @@ export class EnergyDeviceSettings extends LitElement {
     if (!device) {
       return {
         editor,
-        title: this._localize(
-          "ui.panel.config.energy.device_consumption.add_device"
-        ),
+        title: this._t("add_device"),
       };
     }
     return {
@@ -380,25 +430,30 @@ export class EnergyDeviceSettings extends LitElement {
     device: DeviceConsumptionEnergyPreference,
     original?: DeviceConsumptionEnergyPreference
   ) {
-    const devices = [...this.preferences.device_consumption];
+    const devices = [...this._devices];
     const index = original ? this._deviceIndex(original) : -1;
     if (index === -1) {
       devices.push(device);
     } else {
       devices[index] = device;
     }
-    const newPrefs = { ...this.preferences, device_consumption: devices };
-    this._sanitizeParents(newPrefs);
-    await this._savePreferences(newPrefs);
+    await this._savePreferences(
+      this._sanitizeParents(this._withDevices(devices))
+    );
   }
 
-  private _sanitizeParents(prefs: EnergyPreferences) {
-    const statIds = prefs.device_consumption.map((d) => d.stat_consumption);
-    prefs.device_consumption.forEach((d) => {
-      if (d.included_in_stat && !statIds.includes(d.included_in_stat)) {
-        delete d.included_in_stat;
-      }
-    });
+  private _sanitizeParents(prefs: EnergyPreferences): EnergyPreferences {
+    const devices = getResourceDevices(prefs, this.resource);
+    const statIds = devices.map((d) => d.stat_consumption);
+    return setResourceDevices(
+      prefs,
+      this.resource,
+      devices.map((d) =>
+        d.included_in_stat && !statIds.includes(d.included_in_stat)
+          ? { ...d, included_in_stat: undefined }
+          : d
+      )
+    );
   }
 
   private _deleteDeviceClicked(ev) {
@@ -422,14 +477,13 @@ export class EnergyDeviceSettings extends LitElement {
       return false;
     }
     try {
-      const newPrefs = {
-        ...this.preferences,
-        device_consumption: this.preferences.device_consumption.filter(
-          (_device, idx) => idx !== index
-        ),
-      };
-      this._sanitizeParents(newPrefs);
-      await this._savePreferences(newPrefs);
+      await this._savePreferences(
+        this._sanitizeParents(
+          this._withDevices(
+            this._devices.filter((_device, idx) => idx !== index)
+          )
+        )
+      );
     } catch (err: any) {
       showAlertDialog(this, {
         title: this._localize("ui.panel.config.energy.save_config_failed", {

@@ -29,7 +29,7 @@ export class HuiButtonsBase extends LitElement {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
-  private _entityStates?: Record<string, HassEntityState>;
+  private _entityStates?: Record<string, HassEntityState> | null;
 
   @state()
   @consumeLocalize()

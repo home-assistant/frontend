@@ -25,7 +25,7 @@ import type {
   EnergyValidationIssue,
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isGridSource, saveEnergyPreferences } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import { showConfigFlowDialog } from "../../../../dialogs/config-flow/show-dialog-config-flow";
@@ -52,10 +52,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isGridSource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is GridSourceTypeEnergyPreference => source.type === "grid";
 
 // At least one of import/export/power must exist (enforced by validation)
 const primaryStat = (source: GridSourceTypeEnergyPreference) =>
@@ -135,14 +131,14 @@ export class EnergyGridSettings extends LitElement {
     const gridSources: GridSourceTypeEnergyPreference[] = [];
     const gridValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isGridSource(source)) {
         return;
       }
       gridSources.push(source);
 
       if (this.validationResult) {
-        gridValidation.push(this.validationResult.energy_sources[idx]);
+        gridValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -384,14 +380,14 @@ export class EnergyGridSettings extends LitElement {
       params: {
         statsMetadata: this.statsMetadata,
         source: source ? { ...source } : undefined,
-        grid_sources: preferences.energy_sources.filter(isGridSource),
+        grid_sources: preferences.sources.filter(isGridSource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };
   }
 
   private _sourceIndex(source: GridSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -409,7 +405,7 @@ export class EnergyGridSettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is GridSourceTypeEnergyPreference =>
           isGridSource(src) && primaryStat(src) === key
       );
@@ -444,7 +440,7 @@ export class EnergyGridSettings extends LitElement {
     source: GridSourceTypeEnergyPreference,
     original?: GridSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -453,7 +449,7 @@ export class EnergyGridSettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -480,9 +476,7 @@ export class EnergyGridSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {

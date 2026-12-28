@@ -486,6 +486,7 @@ export interface ObjectSelector {
   object?: {
     label_field?: string;
     description_field?: string;
+    color_field?: string;
     translation_key?: string;
     fields?: Record<string, ObjectSelectorField>;
     multiple?: boolean;

@@ -60,7 +60,7 @@ conclusions.
 | `computeYAxisFractionDigits`                                                    | `src/components/chart/y-axis-fraction-digits.ts`                       | `chart-helpers.bench.ts`                        | `test/components/chart/y-axis-fraction-digits.test.ts`                           |
 | `getSummedData`, `computeConsumptionData`, `computeConsumptionSingle`           | `src/data/energy.ts`                                                   | `energy.bench.ts`                               | `test/data/energy-characterization.test.ts`                                      |
 | `fillLineGaps`, `computeStatMidpoint`, `getCompareTransform`, `getSuggestedMax` | `src/panels/lovelace/cards/energy/common/energy-chart-options.ts`      | `energy.bench.ts`                               | `test/panels/lovelace/cards/energy/common/energy-chart-options.test.ts`          |
-| `generateEnergyGasGraphData`                                                    | `src/panels/lovelace/cards/energy/energy-gas-graph-data.ts`            | `energy-gas-graph-data.bench.ts`                | `test/panels/lovelace/cards/energy/energy-gas-graph-data.test.ts`                |
+| `generateEnergyResourceGraphData`                                               | `src/panels/lovelace/cards/energy/energy-resource-graph-data.ts`       | `energy-resource-graph-data.bench.ts`           | `test/panels/lovelace/cards/energy/energy-resource-graph-data.test.ts`           |
 | `generateEnergySolarGraphData`                                                  | `src/panels/lovelace/cards/energy/energy-solar-graph-data.ts`          | `energy-solar-graph-card-data.bench.ts`         | `test/panels/lovelace/cards/energy/hui-energy-solar-graph-card-data.test.ts`     |
 | `generateEnergyDevicesDetailGraphData`                                          | `src/panels/lovelace/cards/energy/energy-devices-detail-graph-data.ts` | `hui-energy-devices-detail-graph-data.bench.ts` | `test/panels/lovelace/cards/energy/hui-energy-devices-detail-graph-data.test.ts` |
 | `generatePowerSourcesGraphData`                                                 | `src/panels/lovelace/cards/energy/power-sources-graph-data.ts`         | `power-sources-graph-data.bench.ts`             | `test/panels/lovelace/cards/energy/power-sources-graph-data.test.ts`             |
@@ -86,8 +86,6 @@ These energy graph cards embed their series generation in the Lit component
 (`_processDataSet`, `_processTotal`):
 
 - `src/panels/lovelace/cards/energy/hui-energy-usage-graph-card.ts`
-- `src/panels/lovelace/cards/energy/hui-energy-meter-graph-card.ts`, which
-  the water and heat graph cards extend
 
 To optimize one of these, first repeat the extraction pattern used for
 `statistics-chart-data.ts` / `state-history-chart-line-data.ts`:

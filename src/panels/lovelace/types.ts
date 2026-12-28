@@ -122,6 +122,8 @@ export interface LovelaceConfigEditorTab {
 export interface LovelaceConfigEditorAction {
   default?: UiAction;
   optional?: boolean;
+  /** Actions the user can pick. All actions when not set. */
+  actions?: UiAction[];
 }
 
 export type LovelaceConfigEditorActions = Record<

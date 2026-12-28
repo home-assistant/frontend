@@ -147,7 +147,7 @@ export class HuiStatisticsGraphCardEditor
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_configEntities"] })
-  private _stateObjs?: Record<string, HassEntityState>;
+  private _stateObjs?: Record<string, HassEntityState> | null;
 
   @state() private _metaDatas?: StatisticsMetaData[];
 
@@ -420,7 +420,7 @@ export class HuiStatisticsGraphCardEditor
       this._configEntities,
       this._metaDatas,
       !!this._config!.energy_date_selection,
-      this._stateObjs
+      this._stateObjs ?? undefined
     );
     const configured_stat_types = this._config!.stat_types
       ? ensureArray(this._config.stat_types)

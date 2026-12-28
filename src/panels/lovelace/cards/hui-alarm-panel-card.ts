@@ -123,7 +123,7 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -261,7 +261,7 @@ class HuiAlarmPanelCard extends LitElement implements LovelaceCard {
     if (!this._config) {
       return nothing;
     }
-    const stateObj = this._stateObj;
+    const stateObj = this._stateObj ?? undefined;
     const states =
       this._config.states ||
       filterSupportedAlarmStates(stateObj, DEFAULT_STATES);

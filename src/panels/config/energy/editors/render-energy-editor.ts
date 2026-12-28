@@ -3,13 +3,10 @@ import type { EnergyEditorConfig } from "./energy-editor";
 import "./ha-energy-battery-source-editor";
 import "./ha-energy-device-editor";
 import "./ha-energy-fixed-cost-editor";
-import "./ha-energy-gas-source-editor";
-import "./ha-energy-heat-source-editor";
 import "./ha-energy-grid-source-editor";
 import "./ha-energy-home-source-editor";
 import "./ha-energy-solar-source-editor";
-import "./ha-energy-water-gas-device-editor";
-import "./ha-energy-water-source-editor";
+import "./ha-energy-resource-source-editor";
 
 export const renderEnergyEditor = (config: EnergyEditorConfig) => {
   switch (config.kind) {
@@ -38,26 +35,11 @@ export const renderEnergyEditor = (config: EnergyEditorConfig) => {
         class="energy-editor"
         .params=${config.params}
       ></ha-energy-device-editor>`;
-    case "gas":
-      return html`<ha-energy-gas-source-editor
+    case "resource":
+      return html`<ha-energy-resource-source-editor
         class="energy-editor"
         .params=${config.params}
-      ></ha-energy-gas-source-editor>`;
-    case "heat":
-      return html`<ha-energy-heat-source-editor
-        class="energy-editor"
-        .params=${config.params}
-      ></ha-energy-heat-source-editor>`;
-    case "water":
-      return html`<ha-energy-water-source-editor
-        class="energy-editor"
-        .params=${config.params}
-      ></ha-energy-water-source-editor>`;
-    case "water_gas_device":
-      return html`<ha-energy-water-gas-device-editor
-        class="energy-editor"
-        .params=${config.params}
-      ></ha-energy-water-gas-device-editor>`;
+      ></ha-energy-resource-source-editor>`;
     case "fixed_cost":
       return html`<ha-energy-fixed-cost-editor
         class="energy-editor"

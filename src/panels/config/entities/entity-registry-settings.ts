@@ -56,7 +56,7 @@ export class EntityRegistrySettings extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entry", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;

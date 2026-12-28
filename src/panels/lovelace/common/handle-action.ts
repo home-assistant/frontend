@@ -64,8 +64,9 @@ export const handleAction = async (
 
     let serviceName;
     if (
-      actionConfig.action === "call-service" ||
-      actionConfig.action === "perform-action"
+      (actionConfig.action === "call-service" ||
+        actionConfig.action === "perform-action") &&
+      (actionConfig.perform_action || actionConfig.service)
     ) {
       const [domain, service] = (actionConfig.perform_action ||
         actionConfig.service)!.split(".", 2);

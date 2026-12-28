@@ -101,7 +101,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -297,6 +297,7 @@ export class HuiEntityCard extends LitElement implements LovelaceCard {
             "--accent-color":
               this._config.color && color ? "var(--state-color)" : undefined,
           })}
+          @touchstart=${stopPropagation}
           @touchcancel=${stopPropagation}
           @touchend=${stopPropagation}
           @keydown=${stopPropagation}

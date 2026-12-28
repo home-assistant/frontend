@@ -29,9 +29,13 @@ export const createScopedElementRegistry = (
     );
   }
   const registry = createScopedRegistry() ?? customElements;
-  for (const { tagName, element } of elements) {
-    define(tagName, element, registry);
-  }
+  const defineAll = (definitions: readonly ElementDefinition[]) => {
+    for (const { tagName, element, dependencies } of definitions) {
+      define(tagName, element, registry);
+      defineAll(dependencies ?? []);
+    }
+  };
+  defineAll(elements);
   return registry;
 };
 

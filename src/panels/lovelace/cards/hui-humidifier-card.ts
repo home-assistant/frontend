@@ -99,7 +99,7 @@ export class HuiHumidifierCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HumidifierEntity;
+  private _stateObj?: HumidifierEntity | null;
 
   @state() @consumeLocalize() private _localize?: LocalizeFunc;
 

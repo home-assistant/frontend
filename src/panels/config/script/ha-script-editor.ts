@@ -428,11 +428,10 @@ export class HaScriptEditor extends AutomationScriptEditorMixin<ScriptConfig>(
                               .config=${this.config}
                               .disabled=${this.readOnly}
                               .saving=${this.saving}
+                              .configErrors=${this.configErrors}
                               @value-changed=${this._valueChanged}
                               @save-script=${this._handleSaveScript}
-                            >
-                              ${this.renderConfigErrorsAlert("alerts")}
-                            </blueprint-script-editor>
+                            ></blueprint-script-editor>
                           `
                         : html`
                             <manual-script-editor

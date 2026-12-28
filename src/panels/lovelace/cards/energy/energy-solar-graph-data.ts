@@ -7,7 +7,7 @@ import type {
   EnergySolarForecasts,
   SolarSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { getSuggestedPeriod } from "../../../../data/energy";
+import { getSuggestedPeriod, isSolarSource } from "../../../../data/energy";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
@@ -67,8 +67,8 @@ export function generateEnergySolarGraphData(
   const compareEnd = energyData.endCompare;
 
   const configuredSources: SolarSourceTypeEnergyPreference[] =
-    energyData.prefs.energy_sources.filter(
-      (source) => source.type === "solar"
+    energyData.prefs.sources.filter(
+      isSolarSource
     ) as SolarSourceTypeEnergyPreference[];
 
   const { solarSources, stats, statsCompare } =
@@ -175,7 +175,8 @@ function combineSolarSources(
 ) {
   const statIds = sources.map((source) => source.stat_energy_from);
   const combined: SolarSourceTypeEnergyPreference = {
-    type: "solar",
+    resource: "electricity",
+    type: "production",
     stat_energy_from: COMBINED_SOLAR_ID,
     name: localize("ui.panel.lovelace.cards.energy.energy_distribution.solar"),
     config_entry_solar_forecast: [

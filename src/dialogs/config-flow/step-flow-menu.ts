@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
+import "../../components/ha-domain-icon";
 import "../../components/ha-icon-next";
 import "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
@@ -14,6 +15,7 @@ import type { FlowConfig } from "./show-dialog-data-entry-flow";
 import { configFlowContentStyles } from "./styles";
 import { stringCompare } from "../../common/string/compare";
 
+const DOMAIN_MENU_HANDLERS = ["group", "template"];
 @customElement("step-flow-menu")
 class StepFlowMenu extends LitElement {
   @property({ attribute: false }) public flowConfig!: FlowConfig;
@@ -78,6 +80,10 @@ class StepFlowMenu extends LitElement {
       this.step
     );
 
+    const showIcons =
+      this.step.step_id === "user" &&
+      DOMAIN_MENU_HANDLERS.includes(this.step.handler);
+
     return html`
       ${description ? html`<div class="content">${description}</div>` : nothing}
       <ha-list-base
@@ -95,6 +101,14 @@ class StepFlowMenu extends LitElement {
               .step=${option}
               @click=${this._handleStep}
             >
+              ${
+                showIcons
+                  ? html`<ha-domain-icon
+                      slot="start"
+                      .domain=${option}
+                    ></ha-domain-icon>`
+                  : nothing
+              }
               ${
                 optionDescription
                   ? html`<span slot="supporting-text" class="description"
@@ -142,6 +156,7 @@ class StepFlowMenu extends LitElement {
       .description {
         white-space: normal;
       }
+      ha-domain-icon,
       ha-icon-next {
         color: var(--secondary-text-color);
       }

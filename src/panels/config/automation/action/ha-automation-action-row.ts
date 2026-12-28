@@ -62,6 +62,7 @@ import {
   ACTION_COMBINED_BLOCKS,
   ACTION_ICONS,
   getAutomationActionType,
+  waitTemplateShowsSlots,
   YAML_ONLY_ACTION_TYPES,
 } from "../../../../data/action";
 import type {
@@ -96,6 +97,7 @@ import type {
   NonConditionAction,
   RepeatAction,
   ServiceAction,
+  WaitAction,
 } from "../../../../data/script";
 import { isAction } from "../../../../data/script";
 import { describeAction } from "../../../../data/script_i18n";
@@ -820,6 +822,15 @@ export default class HaAutomationActionRow extends LitElement {
         ? `repeat_${getRepeatType((this.action as RepeatAction).repeat)}`
         : type;
 
+    // A template wait without slots to show has nothing under its row, so it
+    // is drawn as a plain action.
+    const isBlock =
+      [...ACTION_BUILDING_BLOCKS, ...ACTION_COMBINED_BLOCKS].includes(
+        blockType!
+      ) &&
+      (blockType !== "wait_template" ||
+        waitTemplateShowsSlots(this.action as WaitAction));
+
     return html`
       <ha-card outlined>
         ${
@@ -827,10 +838,7 @@ export default class HaAutomationActionRow extends LitElement {
             ? html`<ha-automation-row
                 .disabled=${this.action.enabled === false}
                 .leftChevron=${
-                  [
-                    ...ACTION_BUILDING_BLOCKS,
-                    ...ACTION_COMBINED_BLOCKS,
-                  ].includes(blockType!) ||
+                  isBlock ||
                   (blockType === "condition" &&
                     CONDITION_BUILDING_BLOCKS.includes(
                       (this.action as Condition).condition
@@ -839,10 +847,7 @@ export default class HaAutomationActionRow extends LitElement {
                 .collapsed=${this._collapsed}
                 .selected=${this._selected}
                 .highlight=${this.highlight}
-                .buildingBlock=${[
-                  ...ACTION_BUILDING_BLOCKS,
-                  ...ACTION_COMBINED_BLOCKS,
-                ].includes(blockType!)}
+                .buildingBlock=${isBlock}
                 .sortSelected=${this.sortSelected}
                 .error=${this.pathController.errors.length > 0}
                 .dim=${this._running}
@@ -863,9 +868,7 @@ export default class HaAutomationActionRow extends LitElement {
 
       ${
         this.optionsInSidebar &&
-        ([...ACTION_BUILDING_BLOCKS, ...ACTION_COMBINED_BLOCKS].includes(
-          blockType!
-        ) ||
+        (isBlock ||
           (blockType === "condition" &&
             CONDITION_BUILDING_BLOCKS.includes(
               (this.action as Condition).condition

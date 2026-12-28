@@ -55,6 +55,7 @@ import {
   type RelatedContextItem,
 } from "../../../data/context";
 import type { DeviceRegistryEntry } from "../../../data/device/device_registry";
+import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
 import {
   entityRegistryByEntityId,
@@ -1207,19 +1208,13 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
     }
   }
 
-  private _calculateMetaData(): SceneMetaData {
+  private _calculateMetaData(entities: SceneEntities): SceneMetaData {
     const output: SceneMetaData = {};
 
     for (const entityId of this._single_entities) {
-      const entityState = this._getCurrentState(entityId);
-
-      if (!entityState) {
-        continue;
+      if (entityId in entities) {
+        output[entityId] = { entity_only: true };
       }
-
-      output[entityId] = {
-        entity_only: true,
-      };
     }
 
     return output;
@@ -1229,8 +1224,12 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
     const output: SceneEntities = {};
     this._entities.forEach((entityId) => {
       const entityState = this._getCurrentState(entityId);
-      if (entityState) {
-        output[entityId] = entityState;
+      const sceneState =
+        entityState?.state === UNAVAILABLE
+          ? this._config!.entities[entityId]
+          : entityState;
+      if (sceneState != null) {
+        output[entityId] = sceneState;
       }
     });
     return output;
@@ -1283,10 +1282,11 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
   }
 
   private _generateConfigFromLive() {
+    const entities = this._calculateStates();
     this._config = {
       ...this._config!,
-      entities: this._calculateStates(),
-      metadata: this._calculateMetaData(),
+      entities,
+      metadata: this._calculateMetaData(entities),
     };
   }
 

@@ -78,7 +78,7 @@ export class HaEnergyFixedCostEditor extends EnergyEditorMixin(
     this._saving = false;
     this._cost = params.cost
       ? { ...params.cost }
-      : emptyFixedCostEnergyPreference(params.type);
+      : emptyFixedCostEnergyPreference(params.resource);
     this._amountType = this._cost.entity_amount ? "entity" : "number";
     this._numberAmountText =
       typeof this._cost.number_amount === "number"

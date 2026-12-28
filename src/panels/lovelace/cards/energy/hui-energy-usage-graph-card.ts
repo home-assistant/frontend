@@ -30,7 +30,7 @@ import type {
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
 import {
-  calculateSourceTypeCost,
+  calculateResourceCost,
   computeConsumptionData,
   energySourcesByType,
   getBatteryEnergyStatIds,
@@ -38,6 +38,10 @@ import {
   getBatteryName,
   getSuggestedPeriod,
   getSummedData,
+  getSourceKind,
+  isBatterySource,
+  isGridSource,
+  isSolarSource,
   validateEnergyCollectionKey,
 } from "../../../../data/energy";
 import { EnergyCollectionController } from "../../../../data/energy-collection-controller";
@@ -359,8 +363,8 @@ export class HuiEnergyUsageGraphCard
       (["grid", "battery"] as const).filter(
         (type) =>
           combine &&
-          energyData.prefs.energy_sources.filter(
-            (source) => source.type === type
+          energyData.prefs.sources.filter(
+            (source) => getSourceKind(source) === type
           ).length > 1
       )
     );
@@ -398,8 +402,8 @@ export class HuiEnergyUsageGraphCard
       combined: { to_battery: [], from_battery: [] },
     };
 
-    for (const source of energyData.prefs.energy_sources) {
-      if (source.type === "solar") {
+    for (const source of energyData.prefs.sources) {
+      if (isSolarSource(source)) {
         if (statIds.solar) {
           statIds.solar.push(source.stat_energy_from);
         } else {
@@ -408,7 +412,7 @@ export class HuiEnergyUsageGraphCard
         continue;
       }
 
-      if (source.type === "battery") {
+      if (isBatterySource(source)) {
         const { charge, discharge } = getBatteryEnergyStatIds(source);
         const chargeKey = charge[0];
         const dischargeKey = discharge[0];
@@ -447,7 +451,7 @@ export class HuiEnergyUsageGraphCard
         continue;
       }
 
-      if (source.type !== "grid") {
+      if (!isGridSource(source)) {
         continue;
       }
 
@@ -633,8 +637,8 @@ export class HuiEnergyUsageGraphCard
     this._chartData = datasets;
     this._legendData = this._getLegendData(datasets);
     this._total = this._processTotal(consumption);
-    this._totalCost = calculateSourceTypeCost(
-      "grid",
+    this._totalCost = calculateResourceCost(
+      "electricity",
       energyData.prefs,
       energyData.info,
       energyData.stats

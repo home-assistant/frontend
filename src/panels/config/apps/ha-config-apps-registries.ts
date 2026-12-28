@@ -148,7 +148,7 @@ export class HaConfigAppsRegistries extends LitElement {
             title: this._localize(
               "ui.panel.config.apps.registries.failed_to_remove"
             ),
-            text: extractApiErrorMessage(err),
+            text: extractApiErrorMessage(err, this._localize),
           });
           throw err;
         }
@@ -164,7 +164,7 @@ export class HaConfigAppsRegistries extends LitElement {
         username: result.registries[key].username,
       }));
     } catch (err: any) {
-      this._error = extractApiErrorMessage(err);
+      this._error = extractApiErrorMessage(err, this._localize);
     }
   }
 

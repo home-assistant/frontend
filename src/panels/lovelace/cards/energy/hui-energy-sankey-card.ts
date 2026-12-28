@@ -58,6 +58,7 @@ import {
   fireSankeyNodeMoreInfo,
   MIN_SANKEY_THRESHOLD_FACTOR,
 } from "./common/sankey";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 const DEFAULT_CONFIG: Partial<EnergySankeyCardConfig> = {
   group_by_floor: true,
@@ -369,7 +370,7 @@ class HuiEnergySankeyCard
     const deviceLabels = computeEnergyDeviceLabels(
       this._hub.states,
       this._formatEntityName,
-      prefs.device_consumption,
+      getResourceDevices(prefs, "electricity"),
       this._data.statsMetadata
     );
 
@@ -388,7 +389,7 @@ class HuiEnergySankeyCard
       links: deviceLinks,
       untrackedConsumption,
     } = buildSankeyDeviceNodes({
-      devices: prefs.device_consumption,
+      devices: getResourceDevices(prefs, "electricity"),
       computedStyle,
       localize: this._i18n.localize,
       rootNodeId: "home",

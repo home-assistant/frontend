@@ -462,11 +462,7 @@ export class HatScriptGraph extends LitElement {
   ) {
     const { config: node, path, track } = model;
     if (model.branches.length) {
-      return this._renderWaitForTriggerBranches(
-        model as TraceActionNode<WaitForTriggerAction>,
-        graphStart,
-        graphEnd
-      );
+      return this._renderWaitBranches(model, graphStart, graphEnd);
     }
     return html`
       <hat-graph-node
@@ -490,8 +486,8 @@ export class HatScriptGraph extends LitElement {
     `;
   }
 
-  private _renderWaitForTriggerBranches(
-    node: TraceActionNode<WaitForTriggerAction>,
+  private _renderWaitBranches(
+    node: TraceActionNode<WaitAction | WaitForTriggerAction>,
     graphStart: boolean,
     graphEnd: boolean
   ) {
@@ -512,7 +508,13 @@ export class HatScriptGraph extends LitElement {
       >
         <hat-graph-node
           .graphStart=${graphStart}
-          .iconPath=${ACTION_ICONS.wait_for_trigger}
+          .iconPath=${
+            ACTION_ICONS[
+              "wait_for_trigger" in config
+                ? "wait_for_trigger"
+                : "wait_template"
+            ]
+          }
           building-block
           ?track=${track}
           ?active=${this.selected === path}

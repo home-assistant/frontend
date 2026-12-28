@@ -26,15 +26,24 @@ const config: EnergyDevicesDetailGraphCardConfig = {
 const buildPrefs = (): EnergyPreferences => {
   const prefs = generateEnergyPreferences();
   const devices: DeviceConsumptionEnergyPreference[] = [
-    { stat_consumption: "sensor.grid_consumption", name: "Grid device" },
-    { stat_consumption: "sensor.solar_production", name: "Solar device" },
-    { stat_consumption: "sensor.battery_discharge" },
     {
+      resource: "electricity",
+      stat_consumption: "sensor.grid_consumption",
+      name: "Grid device",
+    },
+    {
+      resource: "electricity",
+      stat_consumption: "sensor.solar_production",
+      name: "Solar device",
+    },
+    { resource: "electricity", stat_consumption: "sensor.battery_discharge" },
+    {
+      resource: "electricity",
       stat_consumption: "sensor.battery_charge",
       included_in_stat: "sensor.grid_consumption",
     },
   ];
-  return { ...prefs, device_consumption: devices };
+  return { ...prefs, devices };
 };
 
 // Many devices arranged as parents each with several children, so the
@@ -49,15 +58,23 @@ const buildHierarchyPrefs = (
   const ids: string[] = [];
   for (let p = 0; p < parents; p++) {
     const parentId = `sensor.device_${p}`;
-    devices.push({ stat_consumption: parentId, name: `Device ${p}` });
+    devices.push({
+      resource: "electricity",
+      stat_consumption: parentId,
+      name: `Device ${p}`,
+    });
     ids.push(parentId);
     for (let c = 0; c < childrenPerParent; c++) {
       const childId = `sensor.device_${p}_child_${c}`;
-      devices.push({ stat_consumption: childId, included_in_stat: parentId });
+      devices.push({
+        resource: "electricity",
+        stat_consumption: childId,
+        included_in_stat: parentId,
+      });
       ids.push(childId);
     }
   }
-  return { prefs: { ...prefs, device_consumption: devices }, ids };
+  return { prefs: { ...prefs, devices }, ids };
 };
 
 const hierarchy = buildHierarchyPrefs(20, 5);
@@ -67,7 +84,7 @@ const hierarchyData = {
     period: "hour",
     prefs: hierarchy.prefs,
   }),
-  // generateEnergyData only generates stats for energy_sources; add stats for
+  // generateEnergyData only generates stats for sources; add stats for
   // the device/child statistic ids so the child summation actually runs.
   stats: {
     ...generateEnergyData(9, {

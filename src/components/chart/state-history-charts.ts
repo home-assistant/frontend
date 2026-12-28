@@ -157,7 +157,7 @@ export class StateHistoryCharts extends LitElement {
      only followed then, rather than on every state change once charts are drawn */
   @state()
   @consumeEntityStates({ entityIdPath: ["_placeholderEntityIds"] })
-  private _placeholderStates?: Record<string, HassEntityState>;
+  private _placeholderStates?: Record<string, HassEntityState> | null;
 
   // Read by @consumeEntityStates
   protected get _placeholderEntityIds(): string[] | undefined {

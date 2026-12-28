@@ -44,7 +44,7 @@ describe("integrationGroupActions", () => {
       ["Hue", "hue"],
       ["Z-Wave", "zwave_js"],
     ]) {
-      const result = render(group);
+      const result = render(group, []);
       expect(result).not.toBe(nothing);
       expect((result as { values: unknown[] }).values).toEqual([domain, group]);
     }
@@ -57,9 +57,9 @@ describe("integrationGroupActions", () => {
       rows,
       rowDomains
     )!;
-    expect(render("No integration")).toBe(nothing);
-    expect(render("Hue, Sonos")).toBe(nothing);
-    expect(render("Shared title")).toBe(nothing);
-    expect(render("Unknown")).toBe(nothing);
+    expect(render("No integration", [])).toBe(nothing);
+    expect(render("Hue, Sonos", [])).toBe(nothing);
+    expect(render("Shared title", [])).toBe(nothing);
+    expect(render("Unknown", [])).toBe(nothing);
   });
 });

@@ -62,7 +62,7 @@ class HuiStateLabelElement extends LitElement implements LovelaceElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()

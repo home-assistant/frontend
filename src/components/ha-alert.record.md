@@ -83,7 +83,7 @@ A `LitElement` with its own layout.
 
 - `accessibility.1` Every type has the `alert` role, so it is announced when it appears.
 - `accessibility.2` The dismiss button has a translated label.
-- `accessibility.4` Mismatch: the alert is left to right, unless its title starts with right-to-left text. So an alert without a title stays left to right, even in a right-to-left interface.
+- `accessibility.4` The alert uses the title to estimate text direction, or the message when there is no title. It inherits the interface direction when the first directional word is right to left or when right-to-left words outnumber left-to-right words. Otherwise it uses left to right.
 - `accessibility.5` The alert itself doesn't take focus. Its action does.
 - `accessibility.6` Tab moves focus to the dismiss button or the alert's own action. Enter or Space selects the focused button.
 - `accessibility.7` An alert that is already there when the page loads is not announced.

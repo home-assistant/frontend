@@ -5,7 +5,12 @@ import type {
   ManualAutomationConfig,
 } from "./automation";
 import { flattenTriggers } from "./automation";
-import type { BlueprintScriptConfig, ScriptConfig } from "./script";
+import type {
+  BlueprintScriptConfig,
+  ScriptConfig,
+  WaitAction,
+  WaitForTriggerAction,
+} from "./script";
 
 interface BaseTraceStep {
   path: string;
@@ -68,6 +73,24 @@ export interface WaitActionTraceStep extends BaseTraceStep {
     timeout?: boolean;
   };
 }
+
+/**
+ * The action slot a wait took: `on_complete` once its trigger fired or its
+ * template became true, `on_timeout` once it timed out, none while waiting.
+ */
+export const waitTakenSlot = (
+  action: WaitAction | WaitForTriggerAction,
+  result: WaitActionTraceStep["result"]
+): "on_complete" | "on_timeout" | undefined =>
+  (
+    "wait_for_trigger" in action
+      ? result?.wait?.trigger
+      : result?.wait?.completed
+  )
+    ? "on_complete"
+    : result?.timeout || result?.wait?.remaining === 0
+      ? "on_timeout"
+      : undefined;
 
 export interface DelayActionTraceStep extends BaseTraceStep {
   result?: { delay: number; done: boolean };
