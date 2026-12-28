@@ -129,28 +129,6 @@ const MONTH_POSITION = /^\p{Nd}+\p{L}?$/u;
 // and Korean dates
 const partType = (part: Intl.DateTimeFormatPart): string => part.type;
 
-// The Gregorian year a Chinese or Korean year starts in, in the language's
-// digits. Without month names, ICU also writes the year as a romanized
-// cycle name like bing-wu, often with no other year.
-const relatedYear = (
-  calendarId: string,
-  language: string,
-  instant: Date
-): string => {
-  const year = new Intl.DateTimeFormat("en", {
-    year: "numeric",
-    calendar: calendarId,
-    timeZone: "UTC",
-  })
-    .formatToParts(instant)
-    .find((value) => partType(value) === "relatedYear")?.value;
-  return year
-    ? new Intl.NumberFormat(language, { useGrouping: false }).format(
-        Number(year)
-      )
-    : "";
-};
-
 // Builds the full date again from its parts with some of them replaced,
 // then tidies the spaces and empty brackets that leaves
 const rebuildText = (
@@ -188,14 +166,11 @@ const dateText = (
   const textFormatter = formatter(calendarId, language, "text");
   const parts = textFormatter.formatToParts(instant);
   const textMonth = parts.find((value) => value.type === "month")?.value ?? "";
-  // "27. M06bis yi-si" becomes "27. 6bis 2025"
+  // "27. M06bis yi-si" becomes "27. 6bis". ICU writes the year as a
+  // romanized cycle name like yi-si, and a Gregorian year next to a month
+  // number would read like a Gregorian date, so the year is left out.
   if (MONTH_CODE.test(textMonth)) {
-    return rebuildText(parts, {
-      month,
-      yearName: parts.some((value) => partType(value) === "relatedYear")
-        ? ""
-        : relatedYear(calendarId, language, instant),
-    });
+    return rebuildText(parts, { month, yearName: "", relatedYear: "" });
   }
   if (NAMED_MONTH_CALENDARS.has(calendarId) && MONTH_POSITION.test(textMonth)) {
     // Some languages only number the month in their long date, like
