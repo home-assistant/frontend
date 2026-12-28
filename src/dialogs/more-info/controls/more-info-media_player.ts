@@ -855,6 +855,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
     .main-controls {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
     }
@@ -880,6 +881,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
     .volume {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: var(--ha-space-3);
@@ -887,7 +889,7 @@ class MoreInfoMediaPlayer extends LitElement {
     }
 
     .volume-slider-container {
-      width: 100%;
+      flex: 1;
     }
 
     .volume ha-svg-icon {
@@ -952,6 +954,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
     .controls-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-around;
     }
@@ -976,6 +979,7 @@ class MoreInfoMediaPlayer extends LitElement {
       gap: var(--ha-space-6);
       align-self: center;
       width: 320px;
+      max-width: 100%;
     }
   `;
 }
