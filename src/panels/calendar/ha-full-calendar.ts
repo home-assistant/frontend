@@ -1028,6 +1028,9 @@ export class HAFullCalendar extends LitElement {
           display: flex;
           flex-direction: column;
           align-items: center;
+          min-width: 0;
+          max-width: 100%;
+          box-sizing: border-box;
         }
 
         .ha-fc-day-number-stacked .ha-fc-day-number-today {
@@ -1041,11 +1044,17 @@ export class HAFullCalendar extends LitElement {
           font-weight: var(--ha-font-weight-normal);
           line-height: var(--ha-line-height-condensed);
           text-align: center;
-          white-space: nowrap;
+          /* Month cells on a phone are narrower than a label with a month
+             name, so it wraps inside the cell. The day number around it
+             does not wrap. */
+          max-width: 100%;
+          white-space: normal;
+          overflow-wrap: anywhere;
         }
 
         .ha-fc-alternate-date {
           display: block;
+          max-width: 100%;
           text-transform: none;
           /* Provider text can be in another script than the interface, so
              its own first letter sets its direction */
