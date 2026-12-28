@@ -116,6 +116,73 @@ const dates = new Map<string, AlternateDate>();
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+// ICU writes a month code like M11 or M06bis when a language has no month
+// names for a calendar
+const MONTH_CODE = /^M\d/u;
+
+// TypeScript's types miss the relatedYear and yearName parts of Chinese
+// and Korean dates
+const partType = (part: Intl.DateTimeFormatPart): string => part.type;
+
+// The Gregorian year a Chinese or Korean year starts in, in the language's
+// digits. Without month names, ICU also writes the year as a romanized
+// cycle name like bing-wu, often with no other year.
+const relatedYear = (
+  calendarId: string,
+  language: string,
+  instant: Date
+): string => {
+  const year = new Intl.DateTimeFormat("en", {
+    year: "numeric",
+    calendar: calendarId,
+    timeZone: "UTC",
+  })
+    .formatToParts(instant)
+    .find((value) => partType(value) === "relatedYear")?.value;
+  return year
+    ? new Intl.NumberFormat(language, { useGrouping: false }).format(
+        Number(year)
+      )
+    : "";
+};
+
+// The full date, built again from its parts when ICU writes a month code:
+// "27. M06bis yi-si" becomes "27. 6bis 2025"
+const dateText = (
+  calendarId: string,
+  language: string,
+  instant: Date,
+  month: string
+): string => {
+  const textFormatter = formatter(calendarId, language, "text");
+  const parts = textFormatter.formatToParts(instant);
+  if (
+    !MONTH_CODE.test(parts.find((value) => value.type === "month")?.value ?? "")
+  ) {
+    return textFormatter.format(instant);
+  }
+  const hasRelatedYear = parts.some(
+    (value) => partType(value) === "relatedYear"
+  );
+  return parts
+    .map((value) => {
+      switch (partType(value)) {
+        case "month":
+          return month;
+        case "yearName":
+          return hasRelatedYear
+            ? ""
+            : relatedYear(calendarId, language, instant);
+        default:
+          return value.value;
+      }
+    })
+    .join("")
+    .replace("()", "")
+    .replace(/\s+/gu, " ")
+    .trim();
+};
+
 /**
  * The date of a `YYYY-MM-DD` day in an alternate calendar, or undefined when
  * the browser does not support the calendar or the day is not valid.
@@ -167,7 +234,7 @@ export const alternateDate = (
     month: NAMED_MONTH_CALENDARS.has(calendarId) ? monthName : part("month"),
     separator,
     monthName,
-    text: formatter(calendarId, language, "text").format(instant),
+    text: dateText(calendarId, language, instant, part("month")),
   };
   if (dates.size >= MAX_CACHED_DATES) {
     dates.clear();
@@ -175,8 +242,6 @@ export const alternateDate = (
   dates.set(key, result);
   return result;
 };
-
-const MONTH_CODE = /^M\d/u;
 
 const dayFirstByLanguage = new Map<string, boolean>();
 

@@ -87,6 +87,21 @@ describe("alternateDate", () => {
     });
   });
 
+  it("writes the full date without month codes or romanized year names", () => {
+    // Without Chinese month names, German ICU writes "27. M06bis yi-si" and
+    // Arabic "2025(yi-si) M06bis 27"; the text should use the month number
+    // and the Gregorian year the Chinese year starts in instead
+    for (const calendarId of ["chinese", "dangi"]) {
+      for (const language of ["de", "ar"]) {
+        const date = alternateDate("2025-08-20", calendarId, language)!;
+        expect(date.text).not.toMatch(/M\d/);
+        expect(date.text).not.toMatch(/\p{Ll}+-\p{Ll}+/u);
+        expect(date.text).toContain(date.month);
+        expect(date.text).toContain("2025");
+      }
+    }
+  });
+
   it("gives text in a language without month names for the calendar", () => {
     const date = alternateDate("2026-12-26", "chinese", "ar");
     expect(date?.day).toBeTruthy();
