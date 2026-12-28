@@ -11,6 +11,7 @@ import {
   hsv2rgb,
   rgb2hex,
   rgb2hs,
+  rgb2hsv,
 } from "../../../../common/color/convert-color";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import {
@@ -69,6 +70,10 @@ class LightRgbColorPicker extends LitElement {
   // The color of the native color picker while it is open
   @state() private _nativeRgb?: [number, number, number];
 
+  // The color brightness of the last color of the native color picker, until
+  // the light settled on the requested color
+  @state() private _nativeBrightness?: number;
+
   private _requests = new LightRequestController(this, "color");
 
   // Only for the white and color brightness sliders
@@ -79,6 +84,10 @@ class LightRgbColorPicker extends LitElement {
     return picked && "hs_color" in picked
       ? [picked.hs_color[0], picked.hs_color[1] / 100]
       : this._hsPickerValue;
+  }
+
+  private get _shownColorBrightness(): number | undefined {
+    return this._nativeBrightness ?? this._colorBrightnessSliderValue;
   }
 
   protected render() {
@@ -102,7 +111,7 @@ class LightRgbColorPicker extends LitElement {
           hsv2rgb([
             shownHs[0],
             shownHs[1],
-            ((this._colorBrightnessSliderValue ?? 100) / 100) * 255,
+            ((this._shownColorBrightness ?? 100) / 100) * 255,
           ])
         )
       : "";
@@ -125,8 +134,8 @@ class LightRgbColorPicker extends LitElement {
           @cursor-moved=${this._hsColorCursorMoved}
           .value=${shownHs}
           .colorBrightness=${
-            this._colorBrightnessSliderValue != null
-              ? (this._colorBrightnessSliderValue * 255) / 100
+            this._shownColorBrightness != null
+              ? (this._shownColorBrightness * 255) / 100
               : undefined
           }
           .wv=${
@@ -156,7 +165,7 @@ class LightRgbColorPicker extends LitElement {
               icon="mdi:brightness-7"
               min="0"
               max="100"
-              .value=${this._colorBrightnessSliderValue}
+              .value=${this._shownColorBrightness}
               @value-changed=${this._colorBrightnessSliderChanged}
             ></ha-labeled-slider>`
           : nothing
@@ -267,6 +276,10 @@ class LightRgbColorPicker extends LitElement {
   public willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
 
+    if (!this._requests.drag && !this._requests.request) {
+      this._nativeBrightness = undefined;
+    }
+
     if (!changedProps.has("stateObj")) {
       return;
     }
@@ -275,6 +288,7 @@ class LightRgbColorPicker extends LitElement {
     this._requests.stateChanged(this.stateObj, oldStateObj);
     if (oldStateObj?.entity_id !== this.stateObj.entity_id) {
       this._nativeRgb = undefined;
+      this._nativeBrightness = undefined;
       this._pendingSync.reset();
       this._updateSliderValues();
     } else if (this._pendingSync.shouldSync()) {
@@ -323,10 +337,10 @@ class LightRgbColorPicker extends LitElement {
       lightSupportsColorMode(this.stateObj!, LightColorMode.RGBW)
     ) {
       this._setRgbWColor(
-        this._colorBrightnessSliderValue
+        this._shownColorBrightness
           ? this._adjustColorBrightness(
               rgb_color,
-              (this._colorBrightnessSliderValue * 255) / 100
+              (this._shownColorBrightness * 255) / 100
             )
           : rgb_color,
         request
@@ -368,7 +382,15 @@ class LightRgbColorPicker extends LitElement {
 
   private _nativeColorMoved(ev: HASSDomCurrentTargetEvent<HTMLInputElement>) {
     this._nativeRgb = hex2rgb(ev.currentTarget.value);
-    this._dragHs(rgb2hs(this._nativeRgb));
+    const [hue, saturation, value] = rgb2hsv(this._nativeRgb);
+    if (
+      lightSupportsColorMode(this.stateObj, LightColorMode.RGB) ||
+      lightSupportsColorMode(this.stateObj, LightColorMode.RGBW) ||
+      lightSupportsColorMode(this.stateObj, LightColorMode.RGBWW)
+    ) {
+      this._nativeBrightness = value / 2.55;
+    }
+    this._dragHs([hue, saturation]);
   }
 
   private _nativeColorChanged() {
@@ -456,6 +478,7 @@ class LightRgbColorPicker extends LitElement {
 
     const oldValue = this._colorBrightnessSliderValue;
     this._colorBrightnessSliderValue = value;
+    this._nativeBrightness = undefined;
 
     value = (value * 255) / 100;
 
