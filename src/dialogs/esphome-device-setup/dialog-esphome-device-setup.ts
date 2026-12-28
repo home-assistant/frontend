@@ -45,9 +45,9 @@ import {
   type ESPHomeDeviceCapabilities,
   type ESPHomeDeviceWizard,
   type ESPHomeSerialPortType,
+  type ESPHomeWizardPage,
 } from "../../data/esphome";
 import {
-  countESPHomeSetupRows,
   deriveESPHomeSetupStatus,
   ESPHOME_CAPABILITY_ACCENTS,
   ESPHOME_CAPABILITY_ICONS,
@@ -57,6 +57,7 @@ import {
   getESPHomeAudioControls,
   getESPHomePageIcon,
   getESPHomeSetupCapabilityIds,
+  getESPHomeSetupSinglePage,
   getESPHomeSwitch,
   getESPHomeWizardInput,
   getESPHomePageRowId,
@@ -257,8 +258,16 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       return nothing;
     }
 
+    const status = this._status();
+    // The serial row only shows once the USB scan returns, so wait for no proxies at all
+    const singlePage =
+      status && !this._capabilities?.serial_proxies.length
+        ? getESPHomeSetupSinglePage(status)
+        : undefined;
+    const page = singlePage && this._wizard?.pages[singlePage.index];
+
     return html`
-      <ha-dialog open width="medium" .headerTitle=${this._dialogTitle()}>
+      <ha-dialog open width="medium" .headerTitle=${this._dialogTitle(page)}>
         ${
           this._view !== "checklist"
             ? html`
@@ -270,12 +279,15 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
               `
             : nothing
         }
-        ${this._renderContent()} ${this._renderFooter()}
+        ${this._renderContent(status, page)} ${this._renderFooter()}
       </ha-dialog>
     `;
   }
 
-  private _renderContent() {
+  private _renderContent(
+    status?: ESPHomeSetupStatus,
+    page?: ESPHomeWizardPage
+  ) {
     if (this._fetching && !this._capabilities) {
       return html`
         <div class="loading">
@@ -302,22 +314,25 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     if (this._view === "audio-protect") {
       return this._renderAudioProtect();
     }
-    return this._renderChecklist();
+    return this._renderChecklist(status, page);
   }
 
-  private _renderChecklist() {
-    const status = this._status();
+  /** A lone wizard page is shown as is, without the checklist around it. */
+  private _renderChecklist(
+    status?: ESPHomeSetupStatus,
+    page?: ESPHomeWizardPage
+  ) {
     if (!status || !this._i18n) {
       return nothing;
     }
-    const ids = getESPHomeSetupCapabilityIds(status);
+    const intro = page
+      ? page.description
+      : this._i18n.localize(
+          "ui.panel.config.devices.esphome.setup_checklist_intro"
+        );
 
     return html`
-      <p class="intro">
-        ${this._i18n.localize("ui.panel.config.devices.esphome.setup_intro", {
-          count: countESPHomeSetupRows(status),
-        })}
-      </p>
+      ${intro ? html`<p class="intro">${intro}</p>` : nothing}
       ${
         this._error
           ? html`<ha-alert alert-type="error">${this._error}</ha-alert>`
@@ -330,10 +345,20 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
             >`
           : nothing
       }
-      <div class="checklist">
-        ${ids.map((id) => this._renderCapability(id, status[id]!))}
-        ${status.pages?.map((page) => this._renderPage(page))}
-      </div>
+      ${
+        page
+          ? this._renderPageContent(page)
+          : html`
+              <div class="checklist">
+                ${getESPHomeSetupCapabilityIds(status).map((id) =>
+                  this._renderCapability(id, status[id]!)
+                )}
+                ${status.pages?.map((pageStatus) =>
+                  this._renderPage(pageStatus)
+                )}
+              </div>
+            `
+      }
     `;
   }
 
@@ -409,22 +434,17 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       () => html`
         <div class="check-body">
           ${page.description ? html`<p>${page.description}</p>` : nothing}
-          <ha-esphome-wizard-page
-            .page=${page}
-            @esphome-wizard-input-changed=${this._wizardInputChanged}
-          ></ha-esphome-wizard-page>
-          ${
-            hasInputs
-              ? html`<p class="hint">
-                  ${localize(
-                    "ui.panel.config.devices.esphome.setup_page_inputs_description"
-                  )}
-                </p>`
-              : nothing
-          }
+          ${this._renderPageContent(page)}
         </div>
       `
     );
+  }
+
+  private _renderPageContent(page: ESPHomeWizardPage) {
+    return html`<ha-esphome-wizard-page
+      .page=${page}
+      @esphome-wizard-input-changed=${this._wizardInputChanged}
+    ></ha-esphome-wizard-page>`;
   }
 
   private _renderRow(
@@ -862,7 +882,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     );
   };
 
-  private _dialogTitle(): string {
+  private _dialogTitle(page?: ESPHomeWizardPage): string {
     const localize = this._i18n!.localize;
     if (this._installingAudio || this._view === "audio-working") {
       return localize(ESPHOME_CAPABILITY_TITLE_KEYS.audio);
@@ -875,7 +895,9 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     if (this._view === "audio-protect") {
       return localize("ui.panel.config.devices.esphome.setup_protect_title");
     }
-    return localize("ui.panel.config.devices.esphome.setup_title");
+    return (
+      page?.title || localize("ui.panel.config.devices.esphome.setup_title")
+    );
   }
 
   private _status(): ESPHomeSetupStatus | undefined {
@@ -1326,6 +1348,12 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       haStyle,
       haStyleDialog,
       css`
+        ha-dialog {
+          /* A page title from the device can be long */
+          --ha-dialog-header-white-space: normal;
+          --ha-dialog-header-title-height: auto;
+          overflow-wrap: anywhere;
+        }
         .loading {
           display: flex;
           justify-content: center;
@@ -1335,6 +1363,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
         .install-status,
         .check-body p {
           margin: 0 0 var(--ha-space-4);
+          overflow-wrap: anywhere;
           color: var(--secondary-text-color);
           line-height: var(--ha-line-height-normal);
         }
@@ -1461,10 +1490,6 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
         }
         .check-body p {
           margin: 0;
-          overflow-wrap: anywhere;
-        }
-        .check-body p.hint {
-          font-size: var(--ha-font-size-s);
         }
         .actions {
           display: flex;

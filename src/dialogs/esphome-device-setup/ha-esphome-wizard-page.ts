@@ -58,6 +58,9 @@ export class HaESPHomeWizardPage extends LitElement {
       display: flex;
       flex-direction: column;
       gap: var(--ha-space-3);
+      /* The device names its entities, so a name can be long */
+      --ha-entity-row-info-white-space: normal;
+      overflow-wrap: anywhere;
     }
   `;
 }

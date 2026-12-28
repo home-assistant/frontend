@@ -259,7 +259,7 @@ export class HuiGenericEntityRow extends LitElement {
     }
     .info,
     .info > * {
-      white-space: nowrap;
+      white-space: var(--ha-entity-row-info-white-space, nowrap);
       overflow: hidden;
       text-overflow: ellipsis;
     }

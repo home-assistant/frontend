@@ -26,7 +26,6 @@ import {
   type ESPHomeDeviceWizard,
 } from "../../../../../../data/esphome";
 import {
-  countESPHomeSetupRows,
   countRemainingESPHomeCapabilities,
   type ESPHomeDeviceEntityRef,
   deriveESPHomeSetupStatus,
@@ -243,7 +242,6 @@ export class ESPHomeSetupController implements ReactiveController {
     }
     return html`<ha-esphome-setup-reminder
       .remaining=${state.remaining}
-      .count=${state.count}
       @esphome-setup=${this._openDialog}
     ></ha-esphome-setup-reminder>`;
   }
@@ -317,7 +315,6 @@ export class ESPHomeSetupController implements ReactiveController {
       status,
       deferred: isESPHomeSetupDeferred(this._userData, deviceId),
       remaining: countRemainingESPHomeCapabilities(status),
-      count: countESPHomeSetupRows(status),
     };
   }
 

@@ -17,9 +17,9 @@ import {
   ESPHOME_CAPABILITY_TITLE_KEYS,
   ESPHOME_PAGE_ACCENT,
   getESPHomeSetupBannerState,
-  countESPHomeSetupRows,
   getESPHomePageIcon,
   getESPHomeSetupCapabilityIds,
+  getESPHomeSetupSinglePage,
   type ESPHomeCapabilityId,
   type ESPHomeSetupPageStatus,
   type ESPHomeSetupStatus,
@@ -40,24 +40,29 @@ export class HaESPHomeSetupBanner extends LitElement {
       return nothing;
     }
     const localize = this._i18n.localize;
-    const ids = getESPHomeSetupCapabilityIds(this.status);
+    // A lone wizard page names the card itself, since one chip would just float
+    const page = getESPHomeSetupSinglePage(this.status);
     const bannerState = getESPHomeSetupBannerState(this.status);
     const title =
-      bannerState === "continue"
+      page?.title ||
+      (bannerState === "continue"
         ? localize("ui.panel.config.devices.esphome.setup_continue_title", {
             name: this.deviceName,
           })
-        : localize("ui.panel.config.devices.esphome.setup_title");
-    const rowCount = countESPHomeSetupRows(this.status);
-    const intro = localize("ui.panel.config.devices.esphome.setup_intro", {
-      count: rowCount,
-    });
+        : localize("ui.panel.config.devices.esphome.setup_title"));
     return html`
       <ha-card outlined>
         <div class="content">
           <div class="text">
             <h2>${title}</h2>
-            <p>${intro}</p>
+            <p>
+              ${
+                page?.description ||
+                localize(
+                  "ui.panel.config.devices.esphome.setup_checklist_intro"
+                )
+              }
+            </p>
             <div class="actions">
               <ha-button @click=${this._setup}>
                 ${localize("ui.panel.config.devices.esphome.setup_action")}
@@ -68,14 +73,18 @@ export class HaESPHomeSetupBanner extends LitElement {
             </div>
           </div>
           ${
-            rowCount
-              ? html`
+            page
+              ? nothing
+              : html`
                   <div class="pips">
-                    ${ids.map((id) => this._renderPip(id))}
-                    ${this.status.pages?.map((page) => this._renderPagePip(page))}
+                    ${getESPHomeSetupCapabilityIds(this.status).map((id) =>
+                      this._renderPip(id)
+                    )}
+                    ${this.status.pages?.map((pageStatus) =>
+                      this._renderPagePip(pageStatus)
+                    )}
                   </div>
                 `
-              : nothing
           }
         </div>
       </ha-card>
@@ -160,6 +169,7 @@ export class HaESPHomeSetupBanner extends LitElement {
       align-items: flex-start;
       gap: var(--ha-space-2);
       min-width: 0;
+      overflow-wrap: anywhere;
     }
     h2 {
       margin: 0;

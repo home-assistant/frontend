@@ -44,6 +44,8 @@ export interface ESPHomeSetupPageStatus {
   index: number;
   /** The title the device gave the page. Can be empty. */
   title: string;
+  /** The description the device gave the page. Can be empty. */
+  description: string;
   /** Missing for a page without inputs, since there is nothing to finish. */
   status?: "not-started" | "completed";
 }
@@ -188,6 +190,7 @@ export const getESPHomeSetupPageStatuses = (
     return {
       index,
       title: page.title,
+      description: page.description,
       status: !inputs.length
         ? undefined
         : inputs.every((input) => input.entity_ids.length > 0)
@@ -524,8 +527,13 @@ const getESPHomeSetupRows = (
   })),
 ];
 
-export const countESPHomeSetupRows = (status: ESPHomeSetupStatus): number =>
-  getESPHomeSetupRows(status).length;
+/** The wizard page that is all there is to set up, so it needs no checklist. */
+export const getESPHomeSetupSinglePage = (
+  status: ESPHomeSetupStatus
+): ESPHomeSetupPageStatus | undefined =>
+  status.pages?.length === 1 && !getESPHomeSetupCapabilityIds(status).length
+    ? status.pages[0]
+    : undefined;
 
 /** The rows still to finish. */
 export const countRemainingESPHomeCapabilities = (

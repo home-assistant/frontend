@@ -15,8 +15,6 @@ export class HaESPHomeSetupReminder extends LitElement {
 
   @property({ type: Number }) public remaining = 0;
 
-  @property({ type: Number }) public count = 0;
-
   protected render() {
     if (!this._i18n) {
       return nothing;
@@ -28,15 +26,11 @@ export class HaESPHomeSetupReminder extends LitElement {
             count: this.remaining,
           })
         : localize("ui.panel.config.devices.esphome.setup_reminder_done");
-    const lead =
+    const lead = localize(
       this.remaining > 0
-        ? localize("ui.panel.config.devices.esphome.setup_reminder_intro", {
-            count: this.count,
-          })
-        : localize(
-            "ui.panel.config.devices.esphome.setup_reminder_done_intro",
-            { count: this.count }
-          );
+        ? "ui.panel.config.devices.esphome.setup_checklist_intro"
+        : "ui.panel.config.devices.esphome.setup_checklist_done"
+    );
     return html`
       <ha-card outlined .header=${title}>
         <div class="card-content">

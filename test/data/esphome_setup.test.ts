@@ -8,7 +8,7 @@ import type {
   ESPHomeZWaveProxyCapabilities,
 } from "../../src/data/esphome";
 import {
-  countESPHomeSetupRows,
+  getESPHomeSetupSinglePage,
   countRemainingESPHomeCapabilities,
   deriveESPHomeSetupStatus,
   deviceHasMediaPlayerEntity,
@@ -885,7 +885,9 @@ describe("ESPHome wizard inputs", () => {
           },
         ],
       })
-    ).toEqual([{ index: 0, title: "Gate", status: undefined }]);
+    ).toEqual([
+      { index: 0, title: "Gate", description: "", status: undefined },
+    ]);
   });
 
   it("replaces only the picked input", () => {
@@ -922,17 +924,18 @@ describe("ESPHome wizard inputs", () => {
     );
     expect(status).toEqual({
       pages: [
-        { index: 0, title: "Gate", status: "not-started" },
-        { index: 1, title: "Relay", status: undefined },
+        { index: 0, title: "Gate", description: "", status: "not-started" },
+        { index: 1, title: "Relay", description: "", status: undefined },
       ],
     });
-    expect(countESPHomeSetupRows(status)).toBe(2);
     // The page that only shows an entity has nothing to finish
     expect(countRemainingESPHomeCapabilities(status)).toBe(1);
     expect(hasStartedNonBluetoothESPHomeSetup(status)).toBe(false);
     expect(
       hasStartedNonBluetoothESPHomeSetup({
-        pages: [{ index: 0, title: "Gate", status: "completed" }],
+        pages: [
+          { index: 0, title: "Gate", description: "", status: "completed" },
+        ],
       })
     ).toBe(true);
     expect(deriveESPHomeSetupStatus(capabilities(), deriveOptions())).toEqual(
@@ -944,18 +947,30 @@ describe("ESPHome wizard inputs", () => {
     const status: ESPHomeSetupStatus = {
       bluetooth: "not-started",
       pages: [
-        { index: 0, title: "Gate", status: "not-started" },
-        { index: 1, title: "Relay", status: undefined },
+        { index: 0, title: "Gate", description: "", status: "not-started" },
+        { index: 1, title: "Relay", description: "", status: undefined },
       ],
     };
-    expect(countESPHomeSetupRows(status)).toBe(3);
     expect(countRemainingESPHomeCapabilities(status)).toBe(2);
+  });
+
+  it("only skips the checklist when one wizard page is all there is", () => {
+    const page = { index: 0, title: "Gate", description: "" };
+    expect(getESPHomeSetupSinglePage({ pages: [page] })).toBe(page);
+    expect(
+      getESPHomeSetupSinglePage({ pages: [page, { ...page, index: 1 }] })
+    ).toBeUndefined();
+    expect(
+      getESPHomeSetupSinglePage({ bluetooth: "completed", pages: [page] })
+    ).toBeUndefined();
+    expect(getESPHomeSetupSinglePage({})).toBeUndefined();
   });
 
   it("opens the first row that needs work", () => {
     const page = (index: number, status?: "not-started" | "completed") => ({
       index,
       title: "",
+      description: "",
       status,
     });
     // A capability that needs work comes before the pages
