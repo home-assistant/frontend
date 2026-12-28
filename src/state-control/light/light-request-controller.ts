@@ -4,8 +4,13 @@ import type {
   LightControl,
   LightControlValue,
   LightEntity,
+  LightRequestStatus,
 } from "../../data/light";
 import { lightControlValue, lightValueReached } from "../../data/light";
+
+// Most lights respond well within this time, so there is no need to tell that
+// they are not there yet.
+const LATE_TIMEOUT = 1000;
 
 // Lights don't report that they are changing, and may settle on another value
 // than the requested one, so a request can't wait forever.
@@ -27,7 +32,7 @@ export class LightRequestController implements ReactiveController {
 
   private _timeout?: number;
 
-  private _settling = false;
+  private _status?: LightRequestStatus;
 
   constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
@@ -50,11 +55,15 @@ export class LightRequestController implements ReactiveController {
 
   public setDrag(drag: LightControlValue | undefined): void {
     // Picking a new value replaces what was requested before
-    this._set(drag, drag ? undefined : this._request);
+    if (drag) {
+      this._set(drag);
+    } else {
+      this._set(undefined, this._request, this._status);
+    }
   }
 
   public clear(): void {
-    this._set(undefined, undefined);
+    this._set();
   }
 
   public send(
@@ -62,8 +71,14 @@ export class LightRequestController implements ReactiveController {
     stateObj: LightEntity,
     call: () => Promise<unknown>
   ): void {
-    this._set(undefined, value);
-    this._endRequestAfter(REQUEST_TIMEOUT);
+    this._set(undefined, value, "sent");
+    this._schedule(() => {
+      this._set(this._drag, value, "late");
+      this._schedule(
+        () => this._endRequest(value),
+        REQUEST_TIMEOUT - LATE_TIMEOUT
+      );
+    }, LATE_TIMEOUT);
     this._checkReached(stateObj);
     // callService already notifies the user when the call fails
     call().catch(() => this._endRequest(value));
@@ -87,44 +102,47 @@ export class LightRequestController implements ReactiveController {
   private _checkReached(stateObj: LightEntity) {
     const current = lightControlValue(stateObj, this._control);
     if (
-      !this._settling &&
+      this._status !== "settling" &&
       current &&
       lightValueReached(current, this._request!)
     ) {
-      this._settling = true;
-      this._endRequestAfter(SETTLE_TIMEOUT);
+      this._set(this._drag, this._request, "settling");
+      this._schedule(() => this._endRequest(this._request), SETTLE_TIMEOUT);
     }
   }
 
-  private _endRequestAfter(delay: number) {
-    const request = this._request;
+  private _schedule(callback: () => void, delay: number) {
     clearTimeout(this._timeout);
-    this._timeout = window.setTimeout(() => this._endRequest(request), delay);
+    this._timeout = window.setTimeout(callback, delay);
   }
 
   // A newer request is left alone
   private _endRequest(request: LightControlValue | undefined) {
     if (request && this._request === request) {
-      this._set(this._drag, undefined);
+      this._set(this._drag);
     }
   }
 
   private _set(
-    drag: LightControlValue | undefined,
-    request: LightControlValue | undefined
+    drag?: LightControlValue,
+    request?: LightControlValue,
+    status?: LightRequestStatus
   ) {
     if (this._request !== request) {
       clearTimeout(this._timeout);
       this._timeout = undefined;
-      this._settling = false;
     }
-    const changed = this._drag !== drag || this._request !== request;
+    const changed =
+      this._drag !== drag ||
+      this._request !== request ||
+      this._status !== status;
     this._drag = drag;
     this._request = request;
+    this._status = status;
     // Also without a change, as the control has to leave the picked value
     this._host.requestUpdate();
     if (changed) {
-      fireEvent(this._host, "light-control-changed", { drag, request });
+      fireEvent(this._host, "light-control-changed", { drag, request, status });
     }
   }
 }

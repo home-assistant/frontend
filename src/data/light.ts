@@ -120,6 +120,14 @@ export type LightControlValue =
   | { hs_color: [number, number] };
 
 /**
+ * What happened to a requested value:
+ * - `sent`: the light didn't report it yet, but it had little time to respond.
+ * - `late`: the light takes longer than usual to report it.
+ * - `settling`: the light reported it, but it can still report other values.
+ */
+export type LightRequestStatus = "sent" | "late" | "settling";
+
+/**
  * The current value of a light control, undefined when the light is not using
  * it, like the color temperature of a light that is showing a color.
  */
@@ -243,12 +251,13 @@ export const computeDefaultFavoriteColors = (
 declare global {
   interface HASSDomEvents {
     /**
-     * The value that is being dragged, and the value that was requested but
-     * that the light didn't report yet.
+     * The value that is being dragged, and the value that was requested until
+     * the light settled on it.
      */
     "light-control-changed": {
       drag?: LightControlValue;
       request?: LightControlValue;
+      status?: LightRequestStatus;
     };
   }
 }

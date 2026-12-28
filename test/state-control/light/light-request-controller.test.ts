@@ -33,6 +33,14 @@ describe("LightRequestController", () => {
     }
   };
 
+  const listen = () => {
+    const listener = vi.fn();
+    host.addEventListener("light-control-changed", (ev) =>
+      listener((ev as CustomEvent).detail)
+    );
+    return listener;
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     host = createHost();
@@ -110,13 +118,39 @@ describe("LightRequestController", () => {
     expect(controller.request).toBeUndefined();
   });
 
-  it("drops the request when a new value is dragged, and reports both", () => {
-    const listener = vi.fn();
-    host.addEventListener("light-control-changed", (ev) =>
-      listener((ev as CustomEvent).detail)
-    );
+  it("is only late when the light takes long to respond", () => {
+    const listener = listen();
     controller.send(full, light(77), success);
-    expect(listener).toHaveBeenLastCalledWith({ request: full });
+    vi.advanceTimersByTime(999);
+    expect(listener).toHaveBeenLastCalledWith({
+      request: full,
+      status: "sent",
+    });
+    vi.advanceTimersByTime(1);
+    expect(listener).toHaveBeenLastCalledWith({
+      request: full,
+      status: "late",
+    });
+  });
+
+  it("does not become late after the light reported the value", () => {
+    const listener = listen();
+    controller.send(full, light(77), success);
+    report(light(77), light(255), light(140));
+    vi.advanceTimersByTime(1500);
+    expect(listener).toHaveBeenLastCalledWith({
+      request: full,
+      status: "settling",
+    });
+  });
+
+  it("drops the request when a new value is dragged, and reports both", () => {
+    const listener = listen();
+    controller.send(full, light(77), success);
+    expect(listener).toHaveBeenLastCalledWith({
+      request: full,
+      status: "sent",
+    });
 
     const drag = { brightness: 100 };
     controller.setDrag(drag);

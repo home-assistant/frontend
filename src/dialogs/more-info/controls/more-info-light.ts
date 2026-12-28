@@ -30,6 +30,7 @@ import type {
   LightControl,
   LightControlValue,
   LightEntity,
+  LightRequestStatus,
 } from "../../../data/light";
 import {
   lightControlValue,
@@ -80,6 +81,8 @@ class MoreInfoLight extends LitElement {
 
   @state() private _request?: LightControlValue;
 
+  @state() private _requestStatus?: LightRequestStatus;
+
   private _renderEffectIcon = (value: string) =>
     html`<ha-attribute-icon
       .stateObj=${this.stateObj}
@@ -95,6 +98,7 @@ class MoreInfoLight extends LitElement {
     ) {
       this._drag = undefined;
       this._request = undefined;
+      this._requestStatus = undefined;
     }
   }
 
@@ -127,6 +131,7 @@ class MoreInfoLight extends LitElement {
     this._mainControl = control;
     this._drag = undefined;
     this._request = undefined;
+    this._requestStatus = undefined;
     fireEvent(this, "light-main-control-changed", { control });
   }
 
@@ -136,6 +141,7 @@ class MoreInfoLight extends LitElement {
     ev.stopPropagation();
     this._drag = ev.detail.drag;
     this._request = ev.detail.request;
+    this._requestStatus = ev.detail.status;
   }
 
   private _formatValue(value: LightControlValue): string {
@@ -161,30 +167,45 @@ class MoreInfoLight extends LitElement {
       : this._formatters.formatEntityState(this.stateObj!);
   }
 
-  private _hint(
-    current: LightControlValue | undefined,
-    currentText: string
-  ): string | undefined {
-    if (this._drag) {
-      // "On" says nothing about the value that is being picked
-      return current || this.stateObj!.state !== "on"
-        ? this._localize("ui.dialogs.more_info_control.light.currently", {
-            value: currentText,
-          })
-        : undefined;
+  // The big value stays on the picked value until the light reports it, so it
+  // doesn't jump back while the light responds. Only a light that is late shows
+  // its current value, with the requested one below.
+  private _header(stateObj: LightEntity): {
+    text: string;
+    hint?: string;
+    accent?: boolean;
+  } {
+    const current = lightControlValue(stateObj, this._mainControl);
+    const currentText = this._currentText(current);
+    const reached =
+      current && this._request && lightValueReached(current, this._request);
+    const picked = this._drag ?? (reached ? undefined : this._request);
+    if (!picked) {
+      return { text: currentText };
     }
-    if (
-      !this._request ||
-      (current && lightValueReached(current, this._request))
-    ) {
-      return undefined;
+    const pickedText = this._formatValue(picked);
+    if (this._drag || this._requestStatus === "sent") {
+      return {
+        text: pickedText,
+        // "On" says nothing about the value that is being picked
+        hint:
+          current || stateObj.state !== "on"
+            ? this._localize("ui.dialogs.more_info_control.light.currently", {
+                value: currentText,
+              })
+            : undefined,
+        accent: true,
+      };
     }
-    const requestText = this._formatValue(this._request);
-    return requestText !== currentText
-      ? this._localize("ui.dialogs.more_info_control.light.requested", {
-          value: requestText,
-        })
-      : undefined;
+    if (this._requestStatus === "settling" || pickedText === currentText) {
+      return { text: pickedText };
+    }
+    return {
+      text: currentText,
+      hint: this._localize("ui.dialogs.more_info_control.light.requested", {
+        value: pickedText,
+      }),
+    };
   }
 
   protected render() {
@@ -220,15 +241,14 @@ class MoreInfoLight extends LitElement {
           )))
     );
 
-    const current = lightControlValue(this.stateObj, this._mainControl);
-    const currentText = this._currentText(current);
+    const header = this._header(this.stateObj);
 
     return html`
       <ha-more-info-state-header
         .stateObj=${this.stateObj}
-        .stateOverride=${this._drag ? this._formatValue(this._drag) : currentText}
-        .changedTextOverride=${this._hint(current, currentText)}
-        .stateAccent=${this._drag !== undefined}
+        .stateOverride=${header.text}
+        .changedTextOverride=${header.hint}
+        .stateAccent=${header.accent ?? false}
       ></ha-more-info-state-header>
       <div
         class="controls"
