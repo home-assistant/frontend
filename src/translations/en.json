@@ -9239,7 +9239,7 @@
             "title": "Network health",
             "loading_error": "Failed to load the device list",
             "network_title": "Your Zigbee network",
-            "snapshot": "Snapshot of your Zigbee network. Signal strength changes often, so a single weak value is not a problem.",
+            "snapshot": "This is a snapshot of your Zigbee network. Signal strength changes often, so a device that is weak now can be fine later. Only look into it if it stays weak.",
             "signal_strong": "{count} strong",
             "signal_fair": "{count} fair",
             "signal_weak": "{count} weak",
