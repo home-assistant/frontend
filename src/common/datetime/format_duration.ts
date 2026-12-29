@@ -12,8 +12,14 @@ export const formatNumericDuration = (
   const d = duration.days || 0;
   const h = duration.hours || 0;
   const m = duration.minutes || 0;
-  const s = duration.seconds || 0;
   const ms = duration.milliseconds || 0;
+  const wholeSeconds = duration.seconds || 0;
+  // Milliseconds on their own keep their unit, otherwise they are a fraction
+  // of the seconds
+  const s =
+    d > 0 || h > 0 || m > 0 || wholeSeconds > 0
+      ? round(wholeSeconds + ms / 1000, 3)
+      : 0;
 
   if (d > 0) {
     return `${Intl.NumberFormat(locale.language, {

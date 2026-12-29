@@ -143,6 +143,17 @@ describe("formatNumericDuration", () => {
     expect(formatNumericDuration(LOCALE, duration)).toBe("1 millisecond");
   });
 
+  it.each([
+    [{ seconds: 1, milliseconds: 500 }, "1.5 seconds"],
+    [{ seconds: 4, milliseconds: 35 }, "4.035 seconds"],
+    [{ minutes: 1, seconds: 5, milliseconds: 250 }, "1:05.25"],
+    [{ minutes: 1, milliseconds: 500 }, "1:00.5"],
+    [{ hours: 1, milliseconds: 500 }, "1:00:00.5"],
+    [{ seconds: 2, milliseconds: 0 }, "2 seconds"],
+  ])("includes the milliseconds of %j", (duration, expected) => {
+    expect(formatNumericDuration(LOCALE, duration)).toBe(expected);
+  });
+
   it("should not format duration with 0", () => {
     const duration = {
       days: 0,
