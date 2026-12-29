@@ -23,6 +23,10 @@ describe("matter-options-page", () => {
         commission: () => Promise<MatterCommissionResult | null>
       ) => Promise<void>
     )(commission);
+  const leave = () =>
+    (
+      page as unknown as { disconnectedCallback: () => void }
+    ).disconnectedCallback();
   const setDevices = (ids: string[]) => {
     internals()["_devices"] = Object.fromEntries(
       ids.map((id) => [id, { id } as DeviceRegistryEntry])
@@ -35,8 +39,6 @@ describe("matter-options-page", () => {
   beforeEach(() => {
     navigate.mockReset();
     page = document.createElement("matter-options-page");
-    // Core only redirects while the page is shown.
-    Object.defineProperty(page, "isConnected", { value: true });
   });
 
   const commissioned = async (): Promise<MatterCommissionResult> => ({
@@ -70,13 +72,41 @@ describe("matter-options-page", () => {
 
   it("does not navigate for a device loaded after the page was left", async () => {
     await commissionAndRedirect(commissioned);
-    (
-      page as unknown as { disconnectedCallback: () => void }
-    ).disconnectedCallback();
+    leave();
     setDevices(["commissioned"]);
 
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["a device", commissioned],
+    ["no device", async () => null],
+    [
+      "a failure",
+      async () => {
+        throw new Error("Failed to commission");
+      },
+    ],
+  ])(
+    "drops %s core reported after the page was left and shown again",
+    async (_name, answer) => {
+      setDevices(["commissioned"]);
+      let settle!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      const done = commissionAndRedirect(async () => {
+        await pending;
+        return answer();
+      });
+      leave();
+      settle();
+      await done;
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(internals()["_error"]).toBeUndefined();
+    }
+  );
 
   it.each([
     ["a null device", { node_id: 5, device_id: null }],

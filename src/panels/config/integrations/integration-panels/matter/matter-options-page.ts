@@ -60,10 +60,14 @@ class MatterOptionsPage extends LitElement {
 
   private _commissionedDeviceId?: string;
 
+  // The page is cached, so it can be shown again while a request is pending.
+  private _visits = 0;
+
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopRedirect();
     this._commissionedDeviceId = undefined;
+    this._visits++;
   }
 
   protected updated(changedProps: PropertyValues): void {
@@ -258,14 +262,17 @@ class MatterOptionsPage extends LitElement {
     // Core reports the device it added, a watch left by the app's flow would
     // redirect to whichever device shows up first.
     this._stopRedirect();
+    const visit = this._visits;
     let result: MatterCommissionResult | null;
     try {
       result = await commission();
     } catch (err: any) {
-      this._error = err.message;
+      if (visit === this._visits) {
+        this._error = err.message;
+      }
       return;
     }
-    if (!this.isConnected) {
+    if (visit !== this._visits) {
       return;
     }
     if (!result?.device_id) {
