@@ -10,7 +10,10 @@ import {
 } from "../../src/external_app/external_app_entrypoint";
 import { showAutomationEditor } from "../../src/data/automation";
 import { getTopOpenDialogTag } from "../../src/dialogs/make-dialog-manager";
-import { showMatterAddDeviceDialog } from "../../src/panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
+import {
+  loadAddDeviceDialog,
+  showMatterAddDeviceDialog,
+} from "../../src/panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
 import type {
   EMIncomingMessageRestart,
   EMIncomingMessageNavigate,
@@ -41,7 +44,10 @@ vi.mock("../../src/dialogs/make-dialog-manager", () => ({
 }));
 vi.mock(
   "../../src/panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device",
-  () => ({ showMatterAddDeviceDialog: vi.fn() })
+  () => ({
+    loadAddDeviceDialog: vi.fn(async () => undefined),
+    showMatterAddDeviceDialog: vi.fn(),
+  })
 );
 
 describe("handleExternalMessage", () => {
@@ -318,7 +324,7 @@ describe("handleExternalMessage", () => {
     },
   ])(
     "handles matter/add_device command with $dialog open that takes it: $takes",
-    ({ dialog, takes, shows, success }) => {
+    async ({ dialog, takes, shows, success }) => {
       vi.mocked(getTopOpenDialogTag).mockReturnValue(dialog);
       const unsub = addExternalMatterSharedDeviceListener(() => takes);
       const msg: EMIncomingMessageMatterAddDevice = {
@@ -328,6 +334,8 @@ describe("handleExternalMessage", () => {
         payload: { code: "34970112332", remaining_seconds: 170 },
       };
       expect(handleExternalMessage(hassMainEl, msg)).toBe(true);
+      expect(fireMessage).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(fireMessage).toHaveBeenCalled());
       unsub();
       expect(vi.mocked(showMatterAddDeviceDialog).mock.calls).toEqual(
         shows ? [[hassMainEl, { sharedDevice: msg.payload }]] : []
@@ -337,6 +345,34 @@ describe("handleExternalMessage", () => {
       );
     }
   );
+
+  it("refuses matter/add_device when the dialog fails to load", async () => {
+    const error = new Error("Failed to fetch dynamically imported module");
+    vi.mocked(loadAddDeviceDialog).mockRejectedValueOnce(error);
+    vi.mocked(getTopOpenDialogTag).mockReturnValue(undefined);
+    // The stale build recovery relies on the rejection staying unhandled.
+    const unhandled = new Promise((resolve) => {
+      const listeners = process.listeners("unhandledRejection");
+      process.removeAllListeners("unhandledRejection");
+      process.once("unhandledRejection", (reason) => {
+        listeners.forEach((l) => process.on("unhandledRejection", l));
+        resolve(reason);
+      });
+    });
+
+    handleExternalMessage(hassMainEl, {
+      type: "command",
+      command: "matter/add_device",
+      id: 15,
+      payload: { code: "34970112332" },
+    });
+
+    expect(await unhandled).toBe(error);
+    expect(showMatterAddDeviceDialog).not.toHaveBeenCalled();
+    expect(fireMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 15, type: "result", success: false })
+    );
+  });
 
   it("handles webrtc/stream/stopped command", () => {
     const msg: EMIncomingMessageWebRtcStreamStopped = {
