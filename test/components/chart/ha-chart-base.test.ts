@@ -101,5 +101,13 @@ describe("ha-chart-base updates", () => {
       }),
       { replaceMerge: ["series"] }
     );
+
+    internals._zoomRange = [40, 45];
+    internals.chart.getModel = () => ({
+      queryComponents: () => [{ getPercentRange: () => [40, 65] }],
+    });
+    internals._applyChartUpdate(new Set(["data"]));
+
+    expect(internals._zoomRange).toEqual([40, 65]);
   });
 });

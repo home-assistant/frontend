@@ -602,6 +602,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
     if (Object.keys(chartOptions).length > 0) {
       this._setChartOptions(chartOptions);
+      if (
+        chartOptions.dataZoom &&
+        this._hasBarSeries() &&
+        this._zoomRange[1] - this._zoomRange[0] < BAR_MIN_ZOOM_SPAN
+      ) {
+        const range = this._getDataZoomModel()?.getPercentRange();
+        if (range) {
+          this._setZoomRange(range[0], range[1]);
+        }
+      }
       if (changedProps.has("options")) {
         this._updateDragToZoom();
       }
@@ -2207,13 +2217,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     this._isZoomed = start !== 0 || end !== 100;
   }
 
-  private _handleDataZoomEvent(e: any) {
-    const zoomData = e.batch?.[0] ?? e;
-    let start: number = zoomData.start;
-    let end: number = zoomData.end;
-    if (typeof start !== "number" || typeof end !== "number") {
-      // A drag selection reports axis values; ECharts already moved the window
-      const dataZoom = this.chart
+  private _getDataZoomModel() {
+    return (
+      this.chart
         // @ts-ignore private method, getOption() would clone all series data
         ?.getModel()
         .queryComponents({ mainType: "dataZoom", id: "dataZoom" })[0] as
@@ -2221,7 +2227,17 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
             getPercentRange(): [number, number] | undefined;
             setRawRange(opt: { start?: number; end?: number }): void;
           }
-        | undefined;
+        | undefined
+    );
+  }
+
+  private _handleDataZoomEvent(e: any) {
+    const zoomData = e.batch?.[0] ?? e;
+    let start: number = zoomData.start;
+    let end: number = zoomData.end;
+    if (typeof start !== "number" || typeof end !== "number") {
+      // A drag selection reports axis values; ECharts already moved the window
+      const dataZoom = this._getDataZoomModel();
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
       const pixels =
