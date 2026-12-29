@@ -2,6 +2,7 @@ import { expose, transfer } from "comlink";
 import type { FuseOptionKey, IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import memoizeOne from "memoize-one";
+import { ipCompare, stringCompare } from "../../common/string/compare";
 import { stripDiacritics } from "../../common/string/strip-diacritics";
 import type {
   ClonedDataTableColumnData,
@@ -9,7 +10,6 @@ import type {
   SortableColumnContainer,
   SortingDirection,
 } from "./ha-data-table";
-import { createValueCompare } from "./sort-compare";
 
 interface FilterKeyConfig {
   key: string;
@@ -171,19 +171,49 @@ const filterData = (
  * the values are copied to the worker, not the rows.
  */
 const sortOrder = (
-  values: unknown[],
+  values: any[],
   column: ClonedDataTableColumnData,
   direction: SortingDirection,
   language?: string
 ) => {
-  const compare = createValueCompare(column, direction, language);
-  const order = new Uint32Array(values.length);
-  for (let i = 0; i < order.length; i++) {
-    order[i] = i;
-  }
-  // Equal values keep their order
-  order.sort((a, b) => compare(values[a], values[b]) || a - b);
-  return transfer(order, [order.buffer]);
+  const order = values.map((_, index) => index);
+  order.sort((a, b) => {
+    let sort = 1;
+    if (direction === "desc") {
+      sort = -1;
+    }
+
+    let valA = values[a];
+    let valB = values[b];
+
+    if (column.type === "numeric") {
+      valA = valA == null || isNaN(valA) ? undefined : Number(valA);
+      valB = valB == null || isNaN(valB) ? undefined : Number(valB);
+    } else if (column.type === "ip") {
+      return sort * ipCompare(valA, valB);
+    } else if (typeof valA === "string" && typeof valB === "string") {
+      return sort * stringCompare(valA, valB, language);
+    }
+
+    // Ensure "undefined" and "null" are always sorted to the bottom
+    if (valA == null && valB != null) {
+      return 1;
+    }
+    if (valB == null && valA != null) {
+      return -1;
+    }
+
+    if (valA < valB) {
+      return sort * -1;
+    }
+    if (valA > valB) {
+      return sort * 1;
+    }
+    return 0;
+  });
+  // Transferred, so the main thread doesn't have to copy it
+  const indices = Uint32Array.from(order);
+  return transfer(indices, [indices.buffer]);
 };
 
 const api = {

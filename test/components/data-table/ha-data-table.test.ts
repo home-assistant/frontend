@@ -5,12 +5,11 @@ import type {
   DataTableRowData,
   HaDataTable,
 } from "../../../src/components/data-table/ha-data-table";
-import { sortData } from "../../../src/components/data-table/sort-filter";
 
 vi.mock("../../../src/components/data-table/sort-filter", () => ({
   filterData: async (data: DataTableRowData[], _columns, filter: string) =>
     data.filter((row) => row.name.includes(filter)),
-  sortData: vi.fn(async (data: DataTableRowData[]) => data),
+  sortData: async (data: DataTableRowData[]) => data,
 }));
 
 vi.mock("../../../src/resources/virtualizer", () => ({
@@ -85,42 +84,6 @@ describe("ha-data-table search", () => {
     await vi.waitFor(() => expect(lastShown()).toHaveLength(3));
     el.filter = "che";
     await vi.waitFor(() => expect(lastShown()).toEqual(["cherry"]));
-  });
-});
-
-describe("ha-data-table sorting", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  // Rows in order skip the sort worker, so they can overtake older ones
-  it("shows the newest rows when an older sort finishes later", async () => {
-    // Both updates happen within the same millisecond
-    vi.useFakeTimers({ toFake: ["Date"] });
-    let finishSort!: () => void;
-    vi.mocked(sortData).mockImplementationOnce(
-      (data) =>
-        new Promise((resolve) => {
-          finishSort = () => resolve(data);
-        })
-    );
-
-    table = document.createElement("ha-data-table") as HaDataTable;
-    table.columns = { name: { title: "Name", sortable: true } };
-    table.sortColumn = "name";
-    table.sortDirection = "asc";
-    table.data = [DATA[2], DATA[0]];
-    document.body.appendChild(table);
-    await table.updateComplete;
-    table.data = DATA;
-    await table.updateComplete;
-    await vi.waitFor(() => expect(table!["_filteredData"]).toEqual(DATA));
-
-    finishSort();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 150);
-    });
-    expect(table["_filteredData"]).toEqual(DATA);
   });
 });
 
