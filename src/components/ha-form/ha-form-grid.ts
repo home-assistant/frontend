@@ -1,6 +1,7 @@
 import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, queryAll } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import type { HomeAssistant } from "../../types";
 import "../ha-input-helper-text";
 import { getHiddenSchemaFields } from "./conditions";
@@ -34,6 +35,8 @@ export class HaFormGrid extends LitElement implements HaFormElement {
   @property({ attribute: false }) public schema!: HaFormGridSchema;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @property() public label?: string;
 
   @property() public helper?: string;
 
@@ -87,8 +90,15 @@ export class HaFormGrid extends LitElement implements HaFormElement {
   protected render(): TemplateResult {
     const hiddenFields = getHiddenSchemaFields(this.schema.schema, this.data);
 
+    // With a helper, the cells form a group that the helper describes, so a
+    // screen reader reads it when focus enters the fields.
     return html`
-      <div class="grid">
+      <div
+        class="grid"
+        role=${ifDefined(this.helper ? "group" : undefined)}
+        aria-label=${ifDefined((this.helper && this.label) || undefined)}
+        aria-describedby=${ifDefined(this.helper ? "helper" : undefined)}
+      >
         ${this.schema.schema
           .filter((item) => !hiddenFields.has(item.name))
           .map(
@@ -108,7 +118,9 @@ export class HaFormGrid extends LitElement implements HaFormElement {
       </div>
       ${
         this.helper
-          ? html`<ha-input-helper-text>${this.helper}</ha-input-helper-text>`
+          ? html`<ha-input-helper-text id="helper"
+              >${this.helper}</ha-input-helper-text
+            >`
           : nothing
       }
     `;
