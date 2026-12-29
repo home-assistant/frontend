@@ -1,6 +1,6 @@
 import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
@@ -15,6 +15,7 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  devicesContext,
 } from "../../../../../data/context";
 import type { MatterCommissionResult } from "../../../../../data/matter";
 import {
@@ -51,11 +52,25 @@ class MatterOptionsPage extends LitElement {
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;
 
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: ContextType<typeof devicesContext>;
+
   private _unsub?: UnsubscribeFunc;
+
+  private _commissionedDeviceId?: string;
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopRedirect();
+    this._commissionedDeviceId = undefined;
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_devices")) {
+      this._navigateToCommissioned();
+    }
   }
 
   protected render() {
@@ -251,8 +266,19 @@ class MatterOptionsPage extends LitElement {
       return;
     }
     if (result?.device_id && this.isConnected) {
-      navigate(`/config/devices/device/${result.device_id}`);
+      this._commissionedDeviceId = result.device_id;
+      this._navigateToCommissioned();
     }
+  }
+
+  // The device page shows an error for a device that is not loaded yet.
+  private _navigateToCommissioned(): void {
+    const deviceId = this._commissionedDeviceId;
+    if (!deviceId || !this._devices?.[deviceId]) {
+      return;
+    }
+    this._commissionedDeviceId = undefined;
+    navigate(`/config/devices/device/${deviceId}`);
   }
 
   private async _acceptSharedDevice(): Promise<void> {

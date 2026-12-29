@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DeviceRegistryEntry } from "../../../../../../src/data/device/device_registry";
 import type { MatterCommissionResult } from "../../../../../../src/data/matter";
 
 const navigate = vi.fn();
@@ -22,6 +23,14 @@ describe("matter-options-page", () => {
         commission: () => Promise<MatterCommissionResult | null>
       ) => Promise<void>
     )(commission);
+  const setDevices = (ids: string[]) => {
+    internals()["_devices"] = Object.fromEntries(
+      ids.map((id) => [id, { id } as DeviceRegistryEntry])
+    );
+    (internals()["updated"] as (changed: Map<string, unknown>) => void)(
+      new Map([["_devices", undefined]])
+    );
+  };
 
   beforeEach(() => {
     navigate.mockReset();
@@ -30,15 +39,43 @@ describe("matter-options-page", () => {
     Object.defineProperty(page, "isConnected", { value: true });
   });
 
+  const commissioned = async (): Promise<MatterCommissionResult> => ({
+    node_id: 5,
+    device_id: "commissioned",
+  });
+
   it("navigates to the device core reported", async () => {
-    await commissionAndRedirect(async () => ({
-      node_id: 5,
-      device_id: "commissioned",
-    }));
+    setDevices(["existing", "commissioned"]);
+    await commissionAndRedirect(commissioned);
 
     expect(navigate).toHaveBeenCalledExactlyOnceWith(
       "/config/devices/device/commissioned"
     );
+  });
+
+  it("navigates once the device core reported is loaded", async () => {
+    setDevices(["existing"]);
+    await commissionAndRedirect(commissioned);
+    setDevices(["existing", "other"]);
+
+    expect(navigate).not.toHaveBeenCalled();
+
+    setDevices(["existing", "other", "commissioned"]);
+    setDevices(["existing", "other", "commissioned"]);
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      "/config/devices/device/commissioned"
+    );
+  });
+
+  it("does not navigate for a device loaded after the page was left", async () => {
+    await commissionAndRedirect(commissioned);
+    (
+      page as unknown as { disconnectedCallback: () => void }
+    ).disconnectedCallback();
+    setDevices(["commissioned"]);
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it.each([
