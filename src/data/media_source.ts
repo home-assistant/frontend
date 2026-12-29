@@ -114,6 +114,31 @@ export const uploadLocalMedia = async (
   return resp.json();
 };
 
+export const LOCAL_MEDIA_UPLOAD_ACCEPT = "audio/*,video/*,image/*";
+
+export const isLocalMediaUploadSupported = (file: File) =>
+  LOCAL_MEDIA_UPLOAD_ACCEPT.split(",").some((accept) =>
+    file.type.startsWith(accept.slice(0, -1))
+  );
+
+/**
+ * Upload files one by one, stopping at the first failure.
+ * @param onProgress called before each upload with the number of files left
+ */
+export const uploadLocalMediaFiles = async (
+  fetchWithAuth: HomeAssistant["fetchWithAuth"],
+  localize: LocalizeFunc,
+  media_content_id: string,
+  files: File[],
+  onProgress: (remaining: number) => void
+) => {
+  for (let i = 0; i < files.length; i++) {
+    onProgress(files.length - i);
+    // eslint-disable-next-line no-await-in-loop
+    await uploadLocalMedia(fetchWithAuth, localize, media_content_id, files[i]);
+  }
+};
+
 export const removeLocalMedia = async (
   callWS: HomeAssistant["callWS"],
   media_content_id: string
