@@ -36,7 +36,7 @@ Built on `LitElement`. A grid of options as boxes, built on `ha-radio-group`.
 
 - Options that explain themselves.
 - Long lists of options.
-- A setting that is on or off.
+- A setting that turns one thing on or off.
 - Picking several options.
 
 ### Anatomy
@@ -120,7 +120,7 @@ Built on `LitElement`. A grid of options as boxes, built on `ha-radio-group`.
 
 - Options that explain themselves: a select (`src/components/ha-select.record.md`) or a radio group (`src/components/radio/ha-radio-group.record.md`). A select box takes more room than it needs.
 - Long lists: a select (`src/components/ha-select.record.md`).
-- A setting that is on or off: a switch (`src/components/ha-switch.record.md`).
+- A setting that turns one thing on or off: a switch (`src/components/ha-switch.record.md`). When both values are ways of showing something, each with its own name, they are options: use a select box. For example Bar and Needle for the display type of the gauge card.
 - Picking several options: checkboxes (`src/components/ha-checkbox.record.md`).
 - Picking an option for a device: a select menu (`src/components/ha-control-select-menu.record.md`).
 - Showing a select box in a form from a schema: a selector (`src/components/ha-selector/ha-selector.record.md`).
@@ -132,10 +132,12 @@ Built on `LitElement`. A grid of options as boxes, built on `ha-radio-group`.
 - Keep the label short: a word or two that names the option, like **Single** or **Restart**. Don't put the whole explanation in the label.
 - Use the description to explain what the choice means, in a sentence or two.
 - Use an image when a picture explains the option faster than words, like the layout of a card. Images are decorative: the label must make sense on its own.
+- Show it once: explain an option with a description or an image, not both. Saying the same thing twice takes room and gives people two chances to misread it. When a live preview already shows the result, a description is enough.
 - Put a heading or label above the select box that names the choice.
 
 ## 5. Decision log
 
-| Date          | Decision                            | Reason                                                                                                                 | By                |
-| ------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | Migrated from the contributors site | [Select box](https://contributors.home-assistant.io/design/components/select-box/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                                                                                               | Reason                                                                                                                                                                                                            | By                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | Migrated from the contributors site                                                                                                    | [Select box](https://contributors.home-assistant.io/design/components/select-box/), contributors site commit `270b5a8`                                                                                            | contributors site |
+| 2026-12-28    | Two named ways of showing something are options, not an on or off setting. Explain an option with a description or an image, not both. | The gauge card display type, Bar or Needle, moved from a switch to a select box, with a description and the live preview. [#57198](https://github.com/home-assistant/frontend/pull/57198#issuecomment-8149084470) | mbb365            |
