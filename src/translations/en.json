@@ -9783,6 +9783,7 @@
               "title": "Device added insecurely",
               "text": "The device {name} has been added to your Z-Wave network.",
               "added_insecurely_text": "{deviceName} has been added without secure inclusion. You can still use your device.",
+              "interviewing_insecure_text": "The device was added without secure inclusion.",
               "try_again_text": "You can try again by removing the device and adding it again.",
               "view_device": "View device",
               "low_security_reason": {
