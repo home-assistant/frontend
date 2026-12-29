@@ -113,6 +113,7 @@ export class RecurrenceRuleEditor extends LitElement {
       changedProps.has("locale") ||
       changedProps.has("_config")
     ) {
+      const previousItems = this._monthlyRepeatItems;
       this._monthlyRepeatItems =
         this.dtstart && this._config
           ? getMonthlyRepeatItems(
@@ -123,6 +124,9 @@ export class RecurrenceRuleEditor extends LitElement {
               this.dtstart
             )
           : [];
+      if (changedProps.has("dtstart")) {
+        this._moveMonthlyRepeat(previousItems);
+      }
     }
 
     if (
@@ -441,6 +445,32 @@ export class RecurrenceRuleEditor extends LitElement {
       this._weekday.clear();
       this._weekday.add(new Weekday(weekdayNum).toString() as WeekdayStr);
     }
+  }
+
+  // Keep the kind of monthly repeat that was picked when the start date moves
+  // to a day it does not match, e.g. from the 2nd Tuesday to the 3rd Thursday
+  private _moveMonthlyRepeat(previousItems: MonthlyRepeatItem[]) {
+    const items = this._monthlyRepeatItems;
+    const matches = (item: MonthlyRepeatItem) =>
+      item.value === this._monthlyRepeat;
+    const previous = previousItems.find(matches);
+    // A rule that did not match the previous start date is left as it is
+    if (!previous || !items.length || items.some(matches)) {
+      return;
+    }
+    let item: MonthlyRepeatItem | undefined;
+    if (previous.byday) {
+      const isLast = previous.byday.n === -1;
+      const weekdays = items.filter(({ byday }) => byday);
+      item =
+        weekdays.find(({ byday }) => (byday!.n === -1) === isLast) ??
+        weekdays[0];
+    }
+    // The first item repeats on the day of the month
+    item ??= items[0];
+    this._monthlyRepeat = item.value;
+    this._monthlyRepeatWeekday = item.byday;
+    this._monthday = item.bymonthday;
   }
 
   private _computeRRule() {
