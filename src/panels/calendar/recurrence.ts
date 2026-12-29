@@ -282,13 +282,12 @@ export function renderRRuleAsText(
         }
         // Build date so we can then format it
         const date = new Date();
-        date.setFullYear(year);
         // As input we already get the localized month name, so we now unfortunately
         // need to convert it back to something Date can work with. The already localized
         // months names are a must in the RRule.Language structure (an empty string[] would
         // mean we get undefined months input in this method here).
-        date.setMonth(monthNames(locale, config).indexOf(month));
-        date.setDate(day);
+        // Set all parts at once: a day the month lacks would move the date to the next month.
+        date.setFullYear(year, monthNames(locale, config).indexOf(month), day);
         return formatDate(date, locale, config);
       }
     )
