@@ -12169,9 +12169,9 @@
                 "label": "Label"
               },
               "severity": {
-                "green": "Green",
-                "red": "Red",
-                "yellow": "Yellow"
+                "green": "Green from",
+                "red": "Red from",
+                "yellow": "Yellow from"
               },
               "description": "This card is a basic card that allows visually seeing sensor data.",
               "sections": {
