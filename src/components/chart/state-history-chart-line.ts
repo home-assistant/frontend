@@ -154,8 +154,6 @@ export class StateHistoryChartLine extends LitElement {
   @consumeEntityStates({ entityIdPath: ["_entityIds"] })
   protected _entityStates?: Record<string, HassEntityState> | null;
 
-  private _optionsEntityStates: Record<string, string | undefined> = {};
-
   protected render() {
     return html`
       <ha-chart-base
@@ -326,14 +324,9 @@ export class StateHistoryChartLine extends LitElement {
       changedProps.has("_yWidth") ||
       changedProps.has("_i18n") ||
       changedProps.has("_hassConfig") ||
-      this._hasEntityStatesChanged()
+      changedProps.has("_entityIds") ||
+      changedProps.has("_entityStates")
     ) {
-      this._optionsEntityStates = Object.fromEntries(
-        this._entityIds.map((entityId) => [
-          entityId,
-          this._hub?.get(entityId)?.state,
-        ])
-      );
       const rtl = computeRTL(
         this._i18n.language,
         this._i18n.translationMetadata.translations
@@ -471,13 +464,6 @@ export class StateHistoryChartLine extends LitElement {
         },
       };
     }
-  }
-
-  private _hasEntityStatesChanged(): boolean {
-    return this._entityIds.some(
-      (entityId) =>
-        this._hub?.get(entityId)?.state !== this._optionsEntityStates[entityId]
-    );
   }
 
   private _generateData() {
