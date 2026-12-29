@@ -166,6 +166,7 @@ export class AssistPipelineDebug extends LitElement {
       clearRefresh = true;
     }
     if (changedProperties.has("_runId")) {
+      this._chatLog = undefined;
       if (this._unsubChatLogUpdates) {
         this._unsubChatLogUpdates.then((unsub) => unsub());
         this._unsubChatLogUpdates = undefined;
