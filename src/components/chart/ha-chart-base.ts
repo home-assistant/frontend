@@ -85,6 +85,8 @@ const ZOOM_RESET_SIZE = 24;
 const ZOOM_RESET_OFFSET = ZOOM_RESET_SIZE + 4;
 // A narrower drag selection is a sloppy click rather than a zoom
 const MIN_DRAG_ZOOM_WIDTH = 8;
+// Minimum visible percentage when zooming bar charts (4x max zoom)
+const BAR_MIN_ZOOM_SPAN = 25;
 export const DEFAULT_CHART_WIDTH = 500;
 // Slack so a chart is up to date before a scroll can reach it. A phone screen
 // is short enough for a whole screenful; on a desktop that would cover the page.
@@ -239,6 +241,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   @state() private _isZoomed = false;
 
   private _pointerDownX?: number;
+
+  private _dragZoomStartX?: number;
+
+  private _dragZoomWidth?: number;
 
   private _selectingRange?: ChartTimeRange;
 
@@ -586,6 +592,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (changedProps.has("options")) {
       chartOptions = { ...chartOptions, ...this._createOptions() };
       this._disposeSonification();
+    } else if (changedProps.has("data")) {
+      const dataZoom = this._getDataZoomConfig();
+      if (dataZoom) {
+        chartOptions.dataZoom = dataZoom;
+      }
     }
     let legendChanged = false;
     if (changedProps.has("options") || changedProps.has("data")) {
@@ -1077,13 +1088,24 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
       this.chart.on("graphroam", this._updateGraphRoamed);
 
+      const zr = this.chart.getZr();
       if (!this.options?.dataZoom) {
-        this.chart.getZr().on("dblclick", this._handleClickZoom);
+        zr.on("dblclick", this._handleClickZoom);
       }
+      zr.on("mousedown", (e: ECElementEvent) => {
+        this._dragZoomStartX = e.offsetX;
+        this._dragZoomWidth = undefined;
+      });
+      zr.on("mouseup", (e: ECElementEvent) => {
+        this._dragZoomWidth =
+          this._dragZoomStartX !== undefined
+            ? Math.abs(e.offsetX - this._dragZoomStartX)
+            : undefined;
+        this._dragZoomStartX = undefined;
+      });
       this.chart.on("finished", this._handleChartRenderFinished);
       if (this._isTouchDevice) {
         // Timed from the first tap's release, as on Android
-        const zr = this.chart.getZr();
         zr.on("mousedown", (e: ECElementEvent) => {
           // The second tap's click is often lost, so this cannot wait for it
           this._doubleTapped = false;
@@ -1324,6 +1346,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     );
   }
 
+  private _hasBarSeries(): boolean {
+    return ensureArray(this.data).some((s) => s.type === "bar");
+  }
+
   private _getDataZoomConfig(): DataZoomComponentOption[] | undefined {
     if (!this._hasZoomableXAxis()) {
       return undefined;
@@ -1335,6 +1361,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         orient: "horizontal",
         filterMode: this._getDataZoomFilterMode() as any,
         xAxisIndex: 0,
+        minSpan: this._hasBarSeries() ? BAR_MIN_ZOOM_SPAN : 0,
         // Panning is left to the slider and horizontal scrolling
         moveOnMouseMove: false,
         preventDefaultMouseMove: false,
@@ -1371,6 +1398,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
       <ha-chart-zoom-slider
         class="zoom-slider"
+        .minRange=${this._hasBarSeries() ? BAR_MIN_ZOOM_SPAN : 1}
         .start=${this._zoomRange[0]}
         .end=${this._zoomRange[1]}
         @zoom-slider-changed=${this._handleZoomSliderChanged}
@@ -1460,7 +1488,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (series.every((s) => s.type === "line")) {
       return "boundaryFilter";
     }
-    if (series.some((s) => s.type === "bar")) {
+    if (this._hasBarSeries()) {
       return "filter";
     }
     return "weakFilter";
@@ -2211,12 +2239,17 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         | undefined;
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
+      const dragWidth = this._dragZoomWidth;
+      this._dragZoomWidth = undefined;
       const pixels =
+        dragWidth ??
         ((end - start) / (prevEnd - prevStart)) * this._getXAxisPixelWidth();
       if (pixels < MIN_DRAG_ZOOM_WIDTH) {
-        // Custom series skip stopping transitions when duration is 0
+        // Custom series skip stopping transitions when duration is 0;
+        // preserve "leave" animations so ECharts still removes faded-out elements
         this.chart!.getZr().storage.traverse((el) => {
-          el.stopAnimation();
+          el.stopAnimation("update");
+          el.stopAnimation("enter");
         });
         this.chart!.dispatchAction(
           {

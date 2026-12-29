@@ -85,4 +85,55 @@ describe("ha-chart-base updates", () => {
     internals._updateHiddenStatsFromOptions(internals.options);
     expect(hiddenUpdates()).toBe(1);
   });
+
+  it("limits bar chart zoom to a 25% minimum span and refreshes dataZoom on data updates", () => {
+    const { internals } = createChart();
+    internals.options = { xAxis: { type: "time" } };
+
+    expect(internals._getDataZoomConfig()?.[0].minSpan).toBe(0);
+
+    internals.data = [{ id: "usage", type: "bar", data: [[0, 1]] }];
+    internals._applyChartUpdate(new Set(["data"]));
+
+    expect(internals.chart.setOption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dataZoom: [expect.objectContaining({ id: "dataZoom", minSpan: 25 })],
+      }),
+      { replaceMerge: ["series"] }
+    );
+  });
+
+  it("still rejects accidental narrow drags when minSpan widens the range", () => {
+    const { internals } = createChart();
+    const dispatchAction = vi.fn();
+    internals.chart = {
+      ...internals.chart,
+      dispatchAction,
+      getWidth: () => 800,
+      getZr: () => ({ storage: { traverse: vi.fn() } }),
+      getModel: () => ({
+        queryComponents: () => [
+          {
+            getPercentRange: () => [30, 55],
+            setRawRange: vi.fn(),
+          },
+        ],
+        getComponent: () => undefined,
+      }),
+    };
+    internals._dragZoomWidth = 3;
+
+    internals._handleDataZoomEvent({ startValue: 30, endValue: 55 });
+
+    expect(internals._zoomRange).toEqual([0, 100]);
+    expect(dispatchAction).toHaveBeenCalledWith(
+      {
+        type: "dataZoom",
+        start: 0,
+        end: 100,
+        animation: { duration: 0 },
+      },
+      { silent: true }
+    );
+  });
 });
