@@ -105,6 +105,10 @@ export const sortData = async (
   }
   sortedValues.delete(column);
 
+  // The rows as they are now, as the caller may change its array while the
+  // worker sorts
+  const rows = [...data];
+
   // The worker only gets the values to sort by, as copying whole rows there
   // and back blocks the main thread
   const order = await getWorker().sortOrder(
@@ -115,7 +119,7 @@ export const sortData = async (
   );
   const sorted = new Array<DataTableRowData>(order.length);
   for (let i = 0; i < order.length; i++) {
-    sorted[i] = data[order[i]];
+    sorted[i] = rows[order[i]];
   }
   return sorted;
 };

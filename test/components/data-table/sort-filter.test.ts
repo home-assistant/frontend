@@ -159,6 +159,18 @@ describe("sortData", () => {
     expect(reversed).toEqual([rows[1], rows[0]]);
     expect(reversed[0]).toBe(rows[1]);
   });
+
+  it("sorts the rows it got when their array changes while the worker sorts", async () => {
+    const rows = createRows({}, ["c", "a", "b"]);
+    const [c, a, b] = rows;
+    const sorting = sortData(rows, {}, "asc", "value");
+
+    // As a caller that removes from and adds to its own array
+    rows.shift();
+    rows.push({ index: 3, value: "0" });
+
+    expect(await sorting).toEqual([a, b, c]);
+  });
 });
 
 describe("sortData for rows that were in order", () => {
