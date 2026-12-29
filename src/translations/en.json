@@ -12212,7 +12212,7 @@
                 "tap_action": "When you tap or click the card.",
                 "hold_action": "When you press and hold the card, or click and hold with a mouse.",
                 "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap.",
-                "severity": "Each color starts at its value. Between the minimum and the lowest value, the gauge uses the info color of the current theme."
+                "severity": "Below the lowest value, the gauge uses your theme's default color."
               },
               "selector": {
                 "color_mode": {
@@ -14910,7 +14910,7 @@
                   "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]"
                 },
                 "data_description": {
-                  "severity": "Each color starts at its value. Below the lowest value, the bar keeps the card color."
+                  "severity": "Below the lowest value, the bar keeps the card's color."
                 },
                 "selector": {
                   "color_mode": {
