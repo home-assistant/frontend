@@ -35,7 +35,9 @@ describe("dialog-matter-add-device", () => {
   const close = () => (internals()["_dialogClosed"] as () => void)();
   const setDevices = (devices: Record<string, DeviceRegistryEntry>) => {
     internals()["_devices"] = devices;
-    (internals()["_showCommissionedDevice"] as () => void)();
+    (internals()["updated"] as (changed: Map<string, unknown>) => void)(
+      new Map([["_devices", undefined]])
+    );
   };
 
   const pendingCommission = () => {
@@ -130,6 +132,7 @@ describe("dialog-matter-add-device", () => {
   ])(
     "closes and lists the Matter devices when core reported %s",
     async (_name, result) => {
+      internals()["_open"] = true;
       const commission = pendingCommission();
       const added = addDevice();
       commission.resolve(result);
