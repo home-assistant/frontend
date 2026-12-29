@@ -3,12 +3,10 @@ import { wrap } from "comlink";
 import type {
   ClonedDataTableColumnData,
   DataTableRowData,
+  SortableColumnContainer,
   SortingDirection,
 } from "./ha-data-table";
-import type { Api } from "./sort-filter-worker";
-
-type FilterDataType = Api["filterData"];
-type FilterDataParamTypes = Parameters<FilterDataType>;
+import type { Api, FilterKeyConfig } from "./sort-filter-worker";
 
 let worker: Remote<Api> | undefined;
 
@@ -24,12 +22,36 @@ const getWorker = () => {
   return worker;
 };
 
-export const filterData = (
-  data: FilterDataParamTypes[0],
-  columns: FilterDataParamTypes[1],
-  filter: FilterDataParamTypes[2]
-): Promise<ReturnType<FilterDataType>> =>
-  getWorker().filterData(data, columns, filter);
+export const filterData = async (
+  data: DataTableRowData[],
+  columns: SortableColumnContainer,
+  filter: string
+): Promise<DataTableRowData[]> => {
+  const filterKeys: FilterKeyConfig[] = Object.entries(columns)
+    .filter(([, column]) => column.filterable)
+    .map(([key, column]) => ({
+      key: column.valueColumn || key,
+      filterKey: column.filterKey,
+    }));
+
+  // The rows as they are now, as the caller may change its array while the
+  // worker filters
+  const rows = [...data];
+
+  if (!filterKeys.length) {
+    return rows;
+  }
+
+  // The worker only gets the values to search, as copying whole rows there
+  // and back blocks the main thread. One array per column copies faster than
+  // one per row.
+  const matches = await getWorker().filterRows(
+    filterKeys.map(({ key }) => rows.map((row) => row[key])),
+    filterKeys,
+    filter
+  );
+  return Array.from(matches, (index) => rows[index]);
+};
 
 export const sortData = async (
   data: DataTableRowData[],

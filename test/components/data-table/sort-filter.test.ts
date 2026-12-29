@@ -1,11 +1,17 @@
 import { expose } from "comlink";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DataTableRowData } from "../../../src/components/data-table/ha-data-table";
-import { sortData } from "../../../src/components/data-table/sort-filter";
+import {
+  filterData,
+  sortData,
+} from "../../../src/components/data-table/sort-filter";
 import type { Api } from "../../../src/components/data-table/sort-filter-worker";
 import "../../../src/components/data-table/sort-filter-worker";
 
-const worker = vi.hoisted(() => ({ sortOrder: vi.fn() }));
+const worker = vi.hoisted(() => ({
+  filterRows: vi.fn(),
+  sortOrder: vi.fn(),
+}));
 
 vi.mock("comlink", () => ({
   expose: vi.fn(),
@@ -14,10 +20,15 @@ vi.mock("comlink", () => ({
 }));
 vi.stubGlobal("Worker", vi.fn());
 
-// The worker's own sort, without a thread
-const { sortOrder } = vi.mocked(expose).mock.calls[0][0] as Api;
+// The worker's own functions, without a thread
+const { filterRows, sortOrder } = vi.mocked(expose).mock.calls[0][0] as Api;
 
 beforeEach(() => {
+  worker.filterRows
+    .mockReset()
+    .mockImplementation(async (...args: Parameters<typeof filterRows>) =>
+      filterRows(...args)
+    );
   worker.sortOrder
     .mockReset()
     .mockImplementation(async (...args: Parameters<typeof sortOrder>) =>
@@ -68,5 +79,58 @@ describe("sortData", () => {
     rows.push({ value: "0" });
 
     expect(await sorting).toEqual([a, b, c]);
+  });
+});
+
+describe("filterData", () => {
+  const columns = {
+    name: { filterable: true },
+    shown: { filterable: true, valueColumn: "other" },
+    device: { filterable: true, filterKey: "label" },
+    state: {},
+  };
+  const row = (name: string): DataTableRowData => ({
+    name,
+    shown: "x",
+    other: `${name} other`,
+    device: { label: "lamp" },
+    state: { big: "object" },
+  });
+
+  it("sends only the values to search and picks the rows themselves", async () => {
+    const [a, b, a2] = ["a1", "b", "a2"].map(row);
+    const filtered = await filterData([a, b, a2], columns, "a1 lamp");
+
+    expect(worker.filterRows).toHaveBeenCalledExactlyOnceWith(
+      [
+        ["a1", "b", "a2"],
+        ["a1 other", "b other", "a2 other"],
+        [{ label: "lamp" }, { label: "lamp" }, { label: "lamp" }],
+      ],
+      [
+        { key: "name", filterKey: undefined },
+        { key: "other", filterKey: undefined },
+        { key: "device", filterKey: "label" },
+      ],
+      "a1 lamp"
+    );
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]).toBe(a);
+  });
+
+  it("filters the rows it got when their array changes while the worker filters", async () => {
+    const [a, b, a2] = ["a1", "b", "a2"].map((name) => ({ name }));
+    const rows = [a, b, a2];
+    const filtering = filterData(rows, { name: { filterable: true } }, "a");
+
+    rows.shift();
+    rows.push({ name: "a3" });
+
+    expect(await filtering).toEqual([a, a2]);
+  });
+
+  it("keeps all rows without filterable columns", async () => {
+    const rows = [{ name: "a" }, { name: "b" }];
+    expect(await filterData(rows, { name: {} }, "a")).toEqual(rows);
   });
 });
