@@ -265,10 +265,16 @@ class MatterOptionsPage extends LitElement {
       this._error = err.message;
       return;
     }
-    if (result?.device_id && this.isConnected) {
-      this._commissionedDeviceId = result.device_id;
-      this._navigateToCommissioned();
+    if (!this.isConnected) {
+      return;
     }
+    if (!result?.device_id) {
+      // Core found no device for the node, so there is none to open.
+      navigate("/config/devices/dashboard?historyBack=1&domain=matter");
+      return;
+    }
+    this._commissionedDeviceId = result.device_id;
+    this._navigateToCommissioned();
   }
 
   // The device page shows an error for a device that is not loaded yet.

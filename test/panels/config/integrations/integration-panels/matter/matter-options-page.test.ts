@@ -81,12 +81,17 @@ describe("matter-options-page", () => {
   it.each([
     ["a null device", { node_id: 5, device_id: null }],
     ["no result", null],
-  ])("stays on the page when core reported %s", async (_name, result) => {
-    await commissionAndRedirect(async () => result);
+  ])(
+    "lists the Matter devices when core reported %s",
+    async (_name, result) => {
+      await commissionAndRedirect(async () => result);
 
-    expect(navigate).not.toHaveBeenCalled();
-    expect(internals()["_error"]).toBeUndefined();
-  });
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(
+        "/config/devices/dashboard?historyBack=1&domain=matter"
+      );
+      expect(internals()["_error"]).toBeUndefined();
+    }
+  );
 
   it("stops a registry watch left by the app's flow before asking core", async () => {
     const unsubscribe = vi.fn();
