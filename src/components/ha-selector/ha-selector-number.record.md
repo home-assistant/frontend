@@ -68,8 +68,8 @@ Built on `LitElement`. Renders `ha-input` as a number field, with `ha-slider` in
 **Content** `[review]`
 
 - `content.1` In box mode the unit is translated through the selector's translation key.
-- `content.2` `[open]` When the selector has a colour swatch, the field shows a swatch of that colour at the start, in box mode only. The label does not change and still names the colour.
-- `content.3` `[open]` The colour swatch sits in the start slot of the number field, before the value, and the label moves past it. It is the same rounded square as in the object selector items and the label picker. Precedent: the gauge and bar gauge segment editors show a swatch in each segment item.
+- `content.2` When the selector has a colour swatch, the field shows a swatch of that colour at the start, in box mode only. The label does not change and still names the colour.
+- `content.3` The colour swatch sits in the start slot of the number field, before the value, and the label moves past it. It is the same rounded square as in the object selector items and the label picker. Precedent: the gauge and bar gauge segment editors show a swatch in each segment item.
 
 **Accessibility** `[review]`
 
@@ -100,6 +100,7 @@ A `LitElement` that renders `ha-slider` and `ha-input` side by side, or `ha-inpu
 
 ## 5. Decision log
 
-| Date          | Decision                                                            | Reason                                                                                         | By           |
-| ------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------ |
-| before record | On Safari, the keypad mode is left unset when negatives are allowed | The iOS and iPadOS number keypads have no minus key; the keyboard Safari shows without it does | code comment |
+| Date          | Decision                                                                                        | Reason                                                                                                                                                                                             | By           |
+| ------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | On Safari, the keypad mode is left unset when negatives are allowed                             | The iOS and iPadOS number keypads have no minus key; the keyboard Safari shows without it does                                                                                                     | code comment |
+| 2026-12-28    | In box mode, the field can show a swatch of a theme colour, and the label keeps the colour name | A custom theme may not use the colour the label names, and colour shouldn't be the only signal. Decided in [#57221](https://github.com/home-assistant/frontend/pull/57221#issuecomment-8150587367) | mbb365       |
