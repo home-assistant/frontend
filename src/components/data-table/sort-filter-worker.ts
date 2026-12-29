@@ -1,4 +1,4 @@
-import { expose } from "comlink";
+import { expose, transfer } from "comlink";
 import type { FuseOptionKey, IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import memoizeOne from "memoize-one";
@@ -9,7 +9,7 @@ import type {
   SortableColumnContainer,
   SortingDirection,
 } from "./ha-data-table";
-import { createRowCompare } from "./sort-compare";
+import { createValueCompare } from "./sort-compare";
 
 interface FilterKeyConfig {
   key: string;
@@ -166,17 +166,29 @@ const filterData = (
   return filterDataFuzzy(data, filterKeys, terms);
 };
 
-const sortData = (
-  data: DataTableRowData[],
+/**
+ * The order of rows by the values they sort by, as indices into them. Only
+ * the values are copied to the worker, not the rows.
+ */
+const sortOrder = (
+  values: unknown[],
   column: ClonedDataTableColumnData,
   direction: SortingDirection,
-  sortColumn: string,
   language?: string
-) => data.sort(createRowCompare(column, direction, sortColumn, language));
+) => {
+  const compare = createValueCompare(column, direction, language);
+  const order = new Uint32Array(values.length);
+  for (let i = 0; i < order.length; i++) {
+    order[i] = i;
+  }
+  // Equal values keep their order
+  order.sort((a, b) => compare(values[a], values[b]) || a - b);
+  return transfer(order, [order.buffer]);
+};
 
 const api = {
   filterData,
-  sortData,
+  sortOrder,
 };
 
 export type Api = typeof api;

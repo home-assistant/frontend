@@ -5,27 +5,28 @@ import type {
   SortingDirection,
 } from "./ha-data-table";
 
-/** The order of the rows, shared by the sort worker and the main thread. */
-export const createRowCompare =
+/** The value of a row that its column sorts by. */
+export const createSortValue = (
+  column: ClonedDataTableColumnData,
+  sortColumn: string
+): ((row: DataTableRowData) => any) => {
+  const key = column.valueColumn || sortColumn;
+  const filterKey = column.filterKey;
+  return filterKey ? (row) => row[key][filterKey] : (row) => row[key];
+};
+
+/** The order of two sort values, shared by the sort worker and the main thread. */
+export const createValueCompare =
   (
     column: ClonedDataTableColumnData,
     direction: SortingDirection,
-    sortColumn: string,
     language?: string
   ) =>
-  (a: DataTableRowData, b: DataTableRowData): number => {
+  (valA: any, valB: any): number => {
     let sort = 1;
     if (direction === "desc") {
       sort = -1;
     }
-
-    let valA = column.filterKey
-      ? a[column.valueColumn || sortColumn][column.filterKey]
-      : a[column.valueColumn || sortColumn];
-
-    let valB = column.filterKey
-      ? b[column.valueColumn || sortColumn][column.filterKey]
-      : b[column.valueColumn || sortColumn];
 
     if (column.type === "numeric") {
       valA = valA == null || isNaN(valA) ? undefined : Number(valA);
