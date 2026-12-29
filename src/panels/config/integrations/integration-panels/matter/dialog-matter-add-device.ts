@@ -190,6 +190,7 @@ class DialogMatterAddDevice extends LitElement {
   private _confirmSharedDevice(device: MatterSharedDevice): void {
     clearTimeout(this._codeExpiryTimeout);
     this._codeExpired = false;
+    this._stopWatchingRegistry();
     this._step = "shared";
     this._pairingCode = device.code;
     this._proposedDeviceName = device.device_name ?? undefined;
@@ -231,6 +232,11 @@ class DialogMatterAddDevice extends LitElement {
   // An app or another controller commissions without telling which device it
   // added, so watch the registry for it.
   private _watchRegistry(): void {
+    // Core reports the shared device once it is added, any other new device is
+    // unrelated.
+    if (this._step === "shared") {
+      return;
+    }
     this._unsub = watchForNewMatterDevice(
       this._connection.connection,
       (device, existing) => this._deviceFound(device, existing)
