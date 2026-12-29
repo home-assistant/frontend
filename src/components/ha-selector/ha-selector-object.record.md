@@ -75,7 +75,7 @@ Built on `LitElement`. Shows a list of items edited in a form dialog when the se
 - `content.6` No swatch shows when the item has no value for the colour field, or when the value is "none" or "state". No space is kept for it.
 - `content.7` A value with a display colour in the field's extra options shows that display colour, like the colour picker.
 - `content.8` `[open]` The drag handle and the colour swatch both sit in the start slot, handle first. Precedent: the home shortcuts editor shows a drag handle, a coloured icon, the label and the actions in that order.
-- `content.9` `[open]` The colour swatch is a rounded square, the same as in the label picker. The colour picker in the form dialog shows a circle for the same colour.
+- `content.9` `[open]` The colour swatch is a rounded square, the same as in the label picker. The colour picker in the form dialog shows the same rounded square for the same colour.
 
 **Accessibility** `[review]`
 

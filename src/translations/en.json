@@ -1545,6 +1545,8 @@
           "highlight_button": "Click here to upload your first media",
           "upload_failed": "Upload failed: {reason}",
           "add_media": "Add media",
+          "drop_to_upload": "Drop files to add them to {folder}",
+          "unsupported_file_type": "Only audio, video, and image files can be added.",
           "uploading": "Uploading {count} {count, plural,\n  one {file}\n  other {files}\n}",
           "confirm_delete": "Do you want to delete {count} {count, plural,\n  one {file}\n  other {files}\n}?",
           "delete": "Delete {count}",

@@ -1,10 +1,11 @@
 import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
-import type { CSSResultGroup } from "lit";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import { navigate } from "../../../../../common/navigate";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-alert";
 import "../../../../../components/ha-button";
@@ -14,7 +15,9 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  devicesContext,
 } from "../../../../../data/context";
+import type { MatterCommissionResult } from "../../../../../data/matter";
 import {
   acceptSharedMatterDevice,
   canCommissionMatterExternal,
@@ -49,11 +52,29 @@ class MatterOptionsPage extends LitElement {
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;
 
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: ContextType<typeof devicesContext>;
+
   private _unsub?: UnsubscribeFunc;
+
+  private _commissionedDeviceId?: string;
+
+  // The page is cached, so it can be shown again while a request is pending.
+  private _visits = 0;
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopRedirect();
+    this._commissionedDeviceId = undefined;
+    this._visits++;
+  }
+
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_devices")) {
+      this._navigateToCommissioned();
+    }
   }
 
   protected render() {
@@ -229,14 +250,48 @@ class MatterOptionsPage extends LitElement {
     if (!code) {
       return;
     }
+    await this._commissionAndRedirect(() =>
+      commissionMatterDevice(this._api.callWS, code, false)
+    );
+  }
+
+  private async _commissionAndRedirect(
+    commission: () => Promise<MatterCommissionResult | null>
+  ): Promise<void> {
     this._error = undefined;
-    this._redirectOnNewMatterDevice();
+    // Core reports the device it added, a watch left by the app's flow would
+    // redirect to whichever device shows up first.
+    this._stopRedirect();
+    const visit = this._visits;
+    let result: MatterCommissionResult | null;
     try {
-      await commissionMatterDevice(this._api.callWS, code, false);
+      result = await commission();
     } catch (err: any) {
-      this._error = err.message;
-      this._stopRedirect();
+      if (visit === this._visits) {
+        this._error = err.message;
+      }
+      return;
     }
+    if (visit !== this._visits) {
+      return;
+    }
+    if (!result?.device_id) {
+      // Core found no device for the node, so there is none to open.
+      navigate("/config/devices/dashboard?historyBack=1&domain=matter");
+      return;
+    }
+    this._commissionedDeviceId = result.device_id;
+    this._navigateToCommissioned();
+  }
+
+  // The device page shows an error for a device that is not loaded yet.
+  private _navigateToCommissioned(): void {
+    const deviceId = this._commissionedDeviceId;
+    if (!deviceId || !this._devices?.[deviceId]) {
+      return;
+    }
+    this._commissionedDeviceId = undefined;
+    navigate(`/config/devices/device/${deviceId}`);
   }
 
   private async _acceptSharedDevice(): Promise<void> {
@@ -255,14 +310,9 @@ class MatterOptionsPage extends LitElement {
     if (!code) {
       return;
     }
-    this._error = undefined;
-    this._redirectOnNewMatterDevice();
-    try {
-      await acceptSharedMatterDevice(this._api.callWS, Number(code));
-    } catch (err: any) {
-      this._error = err.message;
-      this._stopRedirect();
-    }
+    await this._commissionAndRedirect(() =>
+      acceptSharedMatterDevice(this._api.callWS, Number(code))
+    );
   }
 
   private async _setWifi(): Promise<void> {

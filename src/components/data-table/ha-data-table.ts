@@ -51,7 +51,6 @@ import { stringCompare } from "../../common/string/compare";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { debounce } from "../../common/util/debounce";
 import { groupBy } from "../../common/util/group-by";
-import { nextRender } from "../../common/util/render-status";
 import {
   internationalizationContext,
   reducedMotionContext,
@@ -1648,15 +1647,18 @@ export class HaDataTable extends LitElement {
           )
         : filteredData;
 
-    const [data] = await Promise.all([prom, nextRender]);
+    const data = await prom;
 
-    const curTime = new Date().getTime();
-    const elapsed = curTime - startTime;
-
-    if (elapsed < 100) {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 100 - elapsed);
-      });
+    // A request that follows another within 100 ms waits, so a newer one can
+    // replace it and a burst of changes renders once. An idle table and a
+    // forced update show their rows right away.
+    if (!forceUpdate && timeBetweenRequest < 100) {
+      const elapsed = new Date().getTime() - startTime;
+      if (elapsed < 100) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100 - elapsed);
+        });
+      }
     }
 
     if (!forceUpdate && this._curRequest !== startTime) {
