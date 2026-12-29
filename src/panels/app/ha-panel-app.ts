@@ -592,9 +592,11 @@ class HaPanelApp extends LitElement {
   );
 
   static styles = css`
+    /* The page is 100vh tall, which on mobile browsers includes the area behind
+       the address bar. Use the visible height, so the app isn't cut off. */
     :host {
       display: block;
-      height: 100%;
+      height: var(--ha-dynamic-viewport-height);
       position: relative;
     }
 
