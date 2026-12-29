@@ -74,6 +74,8 @@ Built on `LitElement`. Rendered by `ha-chart-base` under a zoomed chart, and by 
 
 `[open]`
 
+- `integration.1` `[open]` The slider uses the chart's minimum span for both thumb movement and accessible bounds.
+
 ### Ruled out
 
 `[open]`

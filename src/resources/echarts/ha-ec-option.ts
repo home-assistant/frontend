@@ -25,6 +25,9 @@ export type HaECSeriesItem = Omit<RawSeriesOption, "tooltip"> & {
 export type HaECSeries = HaECSeriesItem[];
 
 export type HaECOption = {
+  /** Minimum width of the built-in zoom window, in percent of the axis. */
+  minZoomSpan?: number;
+} & {
   [K in keyof ECOption]: K extends "tooltip"
     ? HaTooltipOption | HaTooltipOption[] | undefined
     : K extends "series"

@@ -77,6 +77,7 @@ Built on `LitElement` with `MobileAwareMixin`. Renders an ECharts chart and adds
 - `behaviour.7` Animations are off when reduced motion is requested.
 - `behaviour.8` A theme change rebuilds the chart.
 - `behaviour.9` Legend items that don't fit are hidden behind the expand chip.
+- `behaviour.10` `[open]` A chart can limit zoom to a minimum visible span. A narrower selection keeps the selected time in view.
 
 **Content** `[review]`
 

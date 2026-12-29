@@ -13,6 +13,7 @@ import { isGridSource } from "../../../../../src/data/energy";
 import type { EnergyDevicesDetailGraphCardConfig } from "../../../../../src/panels/lovelace/cards/types";
 import {
   generateEnergyDevicesDetailGraphData,
+  getDeviceZoomOptions,
   limitTooltipParams,
 } from "../../../../../src/panels/lovelace/cards/energy/energy-devices-detail-graph-data";
 import { createMockComputedStyle } from "../../../../fixtures/computed-style";
@@ -640,5 +641,41 @@ describe("limitTooltipParams", () => {
       "compare-sensor.device_3-3",
       "compare-other-devices",
     ]);
+  });
+});
+
+describe("hourly device chart zoom", () => {
+  const start = new Date("2026-03-08T00:00:00Z");
+  const end = new Date("2026-03-08T23:59:59Z");
+  const hour = 3600000;
+
+  it.each([22.5, 23.5, 24.5])(
+    "uses the displayed %f-hour extent for the zoom and tick limits",
+    (hours) => {
+      const max = new Date(start.getTime() + hours * hour);
+      const options = getDeviceZoomOptions("electricity", start, end, {
+        type: "time",
+        min: start,
+        max,
+      });
+      expect(options.minZoomSpan).toBeCloseTo(600 / hours);
+      expect(options.xAxis).toMatchObject({
+        min: start,
+        max,
+        minInterval: hour,
+      });
+    }
+  );
+
+  it("leaves other resources and daily statistics alone", () => {
+    const axis = { type: "time" as const, min: start, max: end };
+    expect(getDeviceZoomOptions("water", start, end, axis)).toEqual({});
+    const weekEnd = new Date("2026-03-14T23:59:59Z");
+    expect(
+      getDeviceZoomOptions("electricity", start, weekEnd, {
+        ...axis,
+        max: weekEnd,
+      })
+    ).toEqual({});
   });
 });

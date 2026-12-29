@@ -597,6 +597,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       this._setChartOptions(chartOptions);
       if (changedProps.has("options")) {
         this._updateDragToZoom();
+        // A shorter date range can raise the minimum while already zoomed.
+        const range = this._constrainZoom(...this._zoomRange);
+        if (range) {
+          this._setZoomWindow(...range, true);
+        }
       }
     }
     if (
@@ -1371,6 +1376,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
       <ha-chart-zoom-slider
         class="zoom-slider"
+        .minRange=${this.options?.minZoomSpan ?? 1}
         .start=${this._zoomRange[0]}
         .end=${this._zoomRange[1]}
         @zoom-slider-changed=${this._handleZoomSliderChanged}
@@ -1467,7 +1473,8 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   }
 
   private _createOptions(): ECOption {
-    let xAxis = this.options?.xAxis;
+    const { minZoomSpan: _minZoomSpan, ...chartOptions } = this.options ?? {};
+    let xAxis = chartOptions.xAxis;
     if (xAxis) {
       xAxis = Array.isArray(xAxis) ? xAxis : [xAxis];
       xAxis = xAxis.map((axis: XAXisOption) => {
@@ -1545,7 +1552,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         },
         iconStyle: { opacity: 0 },
       },
-      ...this.options,
+      ...chartOptions,
       grid: this._getGridOption(),
       legend,
       xAxis,
@@ -1912,6 +1919,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   };
 
   public zoom(start: number, end: number, silent = false) {
+    const range = this._constrainZoom(start, end);
+    if (range) {
+      [start, end] = range;
+    }
     if (!this.chart || this._pendingSetup) {
       // Replayed by _setupChart
       this._setZoomRange(start, end);
@@ -2194,6 +2205,29 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     this._isZoomed = start !== 0 || end !== 100;
   }
 
+  // Center a short selection and keep it inside the previous window so
+  // continuing to pinch at the limit doesn't pan away from the selected time.
+  private _constrainZoom(
+    start: number,
+    end: number
+  ): [number, number] | undefined {
+    const minSpan = this.options?.minZoomSpan;
+    if (!minSpan || end - start >= minSpan) {
+      return undefined;
+    }
+    let [left, right] = this._zoomRange;
+    if (start < left || end > right || right - left < minSpan) {
+      left = 0;
+      right = 100;
+    }
+    const center = (start + end) / 2;
+    const from = Math.max(
+      left,
+      Math.min(center - minSpan / 2, right - minSpan)
+    );
+    return [from, from + minSpan];
+  }
+
   private _handleDataZoomEvent(e: any) {
     const zoomData = e.batch?.[0] ?? e;
     let start: number = zoomData.start;
@@ -2234,7 +2268,13 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       dataZoom?.setRawRange({ start, end });
     }
 
-    this._setZoomRange(start, end);
+    const range = this._constrainZoom(start, end);
+    if (range) {
+      [start, end] = range;
+      this._setZoomWindow(start, end, true);
+    } else {
+      this._setZoomRange(start, end);
+    }
     if (this._isTouchDevice) {
       this.chart?.dispatchAction({ type: "hideTip" });
     }

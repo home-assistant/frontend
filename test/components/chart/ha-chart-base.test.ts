@@ -86,3 +86,45 @@ describe("ha-chart-base updates", () => {
     expect(hiddenUpdates()).toBe(1);
   });
 });
+
+describe("chart zoom limits", () => {
+  it.each([
+    [40, 45, 30, 55],
+    [0, 5, 0, 25],
+    [97, 100, 75, 100],
+  ])("keeps a short zoom from %i to %i in view", (start, end, from, to) => {
+    const { element, internals } = createChart();
+    internals.options = { minZoomSpan: 25 };
+    internals.chart.dispatchAction = vi.fn();
+    const onZoom = vi.fn();
+    element.addEventListener("chart-zoom", onZoom);
+    internals._handleDataZoomEvent({ start, end });
+    expect(internals.chart.dispatchAction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "dataZoom", start: from, end: to }),
+      { silent: true }
+    );
+    expect(internals._zoomRange).toEqual([from, to]);
+    expect(onZoom.mock.calls[0][0].detail).toEqual({ start: from, end: to });
+  });
+
+  it("stays put when pinching at the minimum and still allows panning", () => {
+    const { internals } = createChart();
+    internals.options = { minZoomSpan: 25 };
+    internals.chart.dispatchAction = vi.fn();
+    internals._zoomRange = [30, 55];
+    internals._handleDataZoomEvent({ start: 31, end: 40 });
+    expect(internals._zoomRange).toEqual([30, 55]);
+    internals._handleDataZoomEvent({ start: 35, end: 60 });
+    expect(internals._zoomRange).toEqual([35, 60]);
+  });
+
+  it("only widens a previous zoom when the new options require it", () => {
+    const { internals } = createChart();
+    internals.chart.dispatchAction = vi.fn();
+    internals._handleDataZoomEvent({ start: 40, end: 45 });
+    expect(internals._zoomRange).toEqual([40, 45]);
+    internals.options = { minZoomSpan: 25 };
+    internals._applyChartUpdate(new Set(["options"]));
+    expect(internals._zoomRange).toEqual([30, 55]);
+  });
+});

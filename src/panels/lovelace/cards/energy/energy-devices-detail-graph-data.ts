@@ -23,6 +23,7 @@ import {
   calculateStatisticSumGrowth,
   isExternalStatistic,
 } from "../../../../data/recorder";
+import type { HaECOption } from "../../../../resources/echarts/echarts";
 import type { HomeAssistantFormatters } from "../../../../types";
 import type { EnergyCardDevicesDetailGraphConfig } from "../types";
 import {
@@ -40,6 +41,39 @@ import type { FrontendLocaleData } from "../../../../data/translation";
 import { getResourceDevices } from "../../../../data/energy-resources";
 
 const UNIT = "kWh";
+
+// Match the six divisions of the time axis to the hourly energy buckets.
+const HOUR = 60 * 60 * 1000;
+const SPLIT_NUMBER = 6;
+
+export function getDeviceZoomOptions(
+  resource: EnergyResourceType,
+  start: Date,
+  end: Date,
+  axis: HaECOption["xAxis"]
+): HaECOption {
+  if (
+    resource !== "electricity" ||
+    getSuggestedPeriod(start, end) !== "hour" ||
+    !axis ||
+    Array.isArray(axis) ||
+    axis.type !== "time" ||
+    !(axis.min instanceof Date) ||
+    !(axis.max instanceof Date)
+  ) {
+    return {};
+  }
+
+  // Use the displayed extent, including the last bar's midpoint and any
+  // extension for the comparison period.
+  const span = axis.max.getTime() - axis.min.getTime();
+  return {
+    xAxis: { ...axis, minInterval: HOUR, splitNumber: SPLIT_NUMBER },
+    minZoomSpan:
+      span > 0 ? Math.min(100, (100 * SPLIT_NUMBER * HOUR) / span) : 100,
+  };
+}
+
 export interface EnergyDevicesDetailGraphDataParams {
   /** Which devices to show and what to measure them against. */
   resource?: EnergyResourceType;

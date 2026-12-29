@@ -50,6 +50,7 @@ import { formatNumber } from "../../../../common/number/format_number";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import {
   generateEnergyDevicesDetailGraphData,
+  getDeviceZoomOptions,
   getStatIdFromId,
   limitTooltipParams,
   UNIT,
@@ -207,6 +208,7 @@ export class HuiEnergyDevicesDetailGraphCard
             html`<ha-chart-base
               .data=${this._chartData}
               .options=${this._createOptions(
+                this._resource,
                 this._start,
                 this._end,
                 this._i18n.locale,
@@ -271,6 +273,7 @@ export class HuiEnergyDevicesDetailGraphCard
 
   private _createOptions = memoizeOne(
     (
+      resource: EnergyResourceType,
       start: Date,
       end: Date,
       locale: FrontendLocaleData,
@@ -316,6 +319,7 @@ export class HuiEnergyDevicesDetailGraphCard
 
       return {
         ...commonOptions,
+        ...getDeviceZoomOptions(resource, start, end, commonOptions.xAxis),
         tooltip: {
           ...tooltip,
           formatter: (params: TopLevelFormatterParams) =>
