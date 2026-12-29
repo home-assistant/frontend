@@ -156,10 +156,12 @@ describe("ha-data-table updates", () => {
     table.data = data;
     table.sortColumn = sortColumn;
     shownRows = [];
+    let previous: DataTableRowData[] | undefined;
     table.addController({
       hostUpdated: () => {
         const rows = table!["_filteredData"];
-        if (rows) {
+        if (rows && rows !== previous) {
+          previous = rows;
           shownRows.push(names(rows));
         }
       },
@@ -181,7 +183,7 @@ describe("ha-data-table updates", () => {
     const el = await mountTable(DATA);
     expect(lastShown()).toEqual(names(DATA));
 
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(300);
     el.data = [DATA[0]];
     await settle();
     expect(lastShown()).toEqual(["apple"]);
@@ -189,7 +191,7 @@ describe("ha-data-table updates", () => {
 
   it("renders a burst of changes once, with the last rows", async () => {
     const el = await mountTable(DATA);
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(300);
 
     el.data = [DATA[0]];
     await vi.advanceTimersByTimeAsync(20);
@@ -199,36 +201,165 @@ describe("ha-data-table updates", () => {
     await settle();
     expect(lastShown()).toEqual(["apple"]);
 
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(210);
     expect(lastShown()).toEqual(["cherry"]);
     expect(shownRows).not.toContainEqual(["banana"]);
   });
 
-  it("keeps the newer rows when an older request finishes later", async () => {
-    let finishSort!: () => void;
-    vi.mocked(sortData).mockImplementationOnce(
-      (data) =>
-        new Promise((resolve) => {
-          finishSort = () => resolve(data);
-        })
-    );
-    const older = [DATA[2], DATA[0]];
-    const el = await mountTable(older, "name");
+  it("sorts and renders a steady stream of changes every 100 ms", async () => {
+    const el = await mountTable(DATA, "name");
+    await vi.advanceTimersByTimeAsync(300);
+    vi.mocked(sortData).mockClear();
+    const before = shownRows.length;
 
-    await vi.advanceTimersByTimeAsync(200);
-    el.data = DATA;
-    await settle();
+    let last: DataTableRowData[] = [];
+    for (let i = 0; i < 50; i++) {
+      last = [{ id: String(i), name: `item ${i}` }];
+      el.data = last;
+      // eslint-disable-next-line no-await-in-loop
+      await vi.advanceTimersByTimeAsync(20);
+    }
+
+    expect(shownRows.length - before).toBe(11);
+    expect(sortData).toHaveBeenCalledTimes(11);
+    expect(lastShown()).toEqual(names(last));
+  });
+
+  it("keeps sorting every 100 ms when sorts outlast the changes", async () => {
+    const el = await mountTable(DATA, "name");
+    await vi.advanceTimersByTimeAsync(300);
+    vi.mocked(sortData)
+      .mockClear()
+      .mockImplementation(
+        (data) =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve(data), 50);
+          })
+      );
+    try {
+      let last: DataTableRowData[] = [];
+      for (let i = 0; i < 50; i++) {
+        last = [{ id: String(i), name: `item ${i}` }];
+        el.data = last;
+        // eslint-disable-next-line no-await-in-loop
+        await vi.advanceTimersByTimeAsync(20);
+      }
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(sortData).toHaveBeenCalledTimes(11);
+      expect(lastShown()).toEqual(names(last));
+    } finally {
+      vi.mocked(sortData).mockImplementation(async (data) => data);
+    }
+  });
+
+  it("shows a slow sort's rows, then sorts the latest ones", async () => {
+    const el = await mountTable(DATA, "name");
+    await vi.advanceTimersByTimeAsync(300);
+    let finishSort!: () => void;
+    vi.mocked(sortData)
+      .mockClear()
+      .mockImplementationOnce(
+        (data) =>
+          new Promise((resolve) => {
+            finishSort = () => resolve(data);
+          })
+      );
+
+    el.data = [DATA[0]];
+    await vi.advanceTimersByTimeAsync(300);
+    el.data = [DATA[1]];
+    await vi.advanceTimersByTimeAsync(300);
+    el.data = [DATA[2]];
+    await vi.advanceTimersByTimeAsync(300);
     expect(lastShown()).toEqual(names(DATA));
+    expect(sortData).toHaveBeenCalledTimes(1);
 
     finishSort();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(lastShown()).toEqual(names(DATA));
-    expect(shownRows).not.toContainEqual(names(older));
+    await settle();
+    expect(shownRows.slice(-2)).toEqual([["apple"], ["cherry"]]);
+    expect(sortData).toHaveBeenCalledTimes(2);
+  });
+
+  it("sorts the latest rows once when a slow sort ends", async () => {
+    const el = await mountTable(DATA, "name");
+    await vi.advanceTimersByTimeAsync(300);
+    vi.mocked(sortData)
+      .mockClear()
+      .mockImplementation(
+        (data) =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve(data), 500);
+          })
+      );
+    try {
+      el.data = [DATA[0]];
+      await vi.advanceTimersByTimeAsync(450);
+      el.data = [DATA[1]];
+      await vi.advanceTimersByTimeAsync(25);
+      // Leaves the throttle's trailing call queued while the first sort ends
+      el.data = [DATA[2]];
+      await vi.advanceTimersByTimeAsync(1500);
+
+      expect(
+        vi.mocked(sortData).mock.calls.map(([rows]) => names(rows))
+      ).toEqual([["apple"], ["cherry"]]);
+      expect(lastShown()).toEqual(["cherry"]);
+    } finally {
+      vi.mocked(sortData).mockImplementation(async (data) => data);
+    }
+  });
+
+  it("still sorts a newer request when the running sort fails", async () => {
+    const el = await mountTable(DATA, "name");
+    await vi.advanceTimersByTimeAsync(300);
+    let failSort!: () => void;
+    vi.mocked(sortData)
+      .mockClear()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            failSort = () => reject(new Error("worker failed"));
+          })
+      );
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => rejections.push(reason);
+    process.on("unhandledRejection", onRejection);
+    try {
+      el.data = [DATA[0]];
+      await settle();
+      el.sortDirection = "desc";
+      await settle();
+      failSort();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(rejections).toHaveLength(1);
+      expect(sortData).toHaveBeenCalledTimes(2);
+      expect(lastShown()).toEqual(["apple"]);
+    } finally {
+      process.off("unhandledRejection", onRejection);
+    }
+  });
+
+  it("sorts at once when the sort column changes during a stream", async () => {
+    const el = await mountTable(DATA);
+    await vi.advanceTimersByTimeAsync(300);
+    el.data = [DATA[1]];
+    await settle();
+    el.data = [DATA[2], DATA[0]];
+    await settle();
+    expect(lastShown()).toEqual(["banana"]);
+
+    el.sortColumn = "name";
+    await settle();
+    expect(lastShown()).toEqual(["cherry", "apple"]);
+    expect(sortData).toHaveBeenCalled();
   });
 
   it("shows only the last search term while typing", async () => {
     const el = await mountTable(DATA);
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(300);
 
     el.filter = "a";
     await vi.advanceTimersByTimeAsync(50);
