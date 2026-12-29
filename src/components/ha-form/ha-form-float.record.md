@@ -56,9 +56,10 @@ Built on `LitElement`. Renders an `ha-input` of type number. The field `ha-form`
 **Behaviour** `[review]`
 
 - `behaviour.1` A comma is read as a decimal point.
-- `behaviour.2` No value is sent while the text ends in a point, ends in a zero after a point, or is only `-` or `-0`, so people can keep typing.
+- `behaviour.2` No value is sent while the text ends in a point, or is only `-` or `-0`, so people can keep typing.
 - `behaviour.3` Empty or unreadable text sends no value.
 - `behaviour.4` Fires `value-changed` only when the number changes.
+- `behaviour.5` The text stays as typed when it is the same number as the data, so zeros after the point are kept while typing, as in `ha-selector-number`.
 
 **Content** `[review]`
 
@@ -93,7 +94,8 @@ A `LitElement` that renders `ha-input` and delegates focus to it. No custom prop
 
 ## 5. Decision log
 
-| Date          | Decision                                                     | Reason                                      | By           |
-| ------------- | ------------------------------------------------------------ | ------------------------------------------- | ------------ |
-| before record | No value is sent while the text ends in a zero after a point | So people can keep typing decimal places    | code comment |
-| before record | No value is sent for `-` or `-0`                             | So people can start typing a negative value | code comment |
+| Date          | Decision                                                     | Reason                                                                                                | By           |
+| ------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------ |
+| before record | No value is sent while the text ends in a zero after a point | So people can keep typing decimal places                                                              | code comment |
+| before record | No value is sent for `-` or `-0`                             | So people can start typing a negative value                                                           | code comment |
+| 2026-12-29    | A number that ends in a zero after a point is sent           | Changing 5.05 to 5.0 or pasting 2.50 kept the old value. `behaviour.2` rewritten, `behaviour.5` added | A3drew       |
