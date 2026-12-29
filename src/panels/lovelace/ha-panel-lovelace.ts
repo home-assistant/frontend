@@ -374,9 +374,15 @@ export class LovelacePanel extends LitElement {
       const resourcesProm =
         preloadWindow.llResProm?.catch(fetchDashboardResources) ??
         fetchDashboardResources();
-      resourcesProm.then((resources) =>
-        loadLovelaceResources(resources, this._connection.hassUrl)
-      );
+      resourcesProm
+        .then((resources) =>
+          loadLovelaceResources(resources, this._connection.hassUrl)
+        )
+        .catch((err: unknown) => {
+          resourcesLoaded = false;
+          // eslint-disable-next-line no-console
+          console.error("Unable to load Lovelace resources", err);
+        });
     }
     // Refreshing a YAML config can trigger an update event. We will ignore
     // all update events while fetching the config and for 2 seconds after the config is back.

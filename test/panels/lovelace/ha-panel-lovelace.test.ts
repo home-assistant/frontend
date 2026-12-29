@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { subscribeLovelaceUpdates } from "../../../src/data/lovelace";
 import type { LovelaceRawConfig } from "../../../src/data/lovelace/config/types";
 import { fetchConfig } from "../../../src/data/lovelace/config/types";
+import { fetchResources } from "../../../src/data/lovelace/resource";
 import type { WindowWithPreloads } from "../../../src/data/preloads";
 import { provideHass } from "../../../src/fake_data/provide_hass";
+import { loadLovelaceResources } from "../../../src/panels/lovelace/common/load-resources";
 import "../../../src/panels/lovelace/ha-panel-lovelace";
 
 type LovelacePanel = HTMLElement & {
@@ -92,6 +94,30 @@ afterEach(() => {
   vi.clearAllMocks();
   delete preloadWindow.llConfProm;
   delete preloadWindow.llConfUrlPath;
+});
+
+// Resources load once per page, so this has to be the first test in the file.
+describe("ha-panel-lovelace resources", () => {
+  it("fetches the resources again on reconnect until they loaded once", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    vi.mocked(fetchResources).mockRejectedValueOnce(new Error("closed"));
+    await openPanel("dashboard-test");
+    expect(fetchResources).toHaveBeenCalledTimes(1);
+    expect(loadLovelaceResources).not.toHaveBeenCalled();
+
+    const reconnect = async () => {
+      window.dispatchEvent(
+        new CustomEvent("connection-status", { detail: "connected" })
+      );
+      await flush();
+    };
+    await reconnect();
+    expect(fetchResources).toHaveBeenCalledTimes(2);
+    expect(loadLovelaceResources).toHaveBeenCalledTimes(1);
+
+    await reconnect();
+    expect(fetchResources).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("ha-panel-lovelace config preload", () => {

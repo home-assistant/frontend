@@ -1,4 +1,5 @@
 import type { ContextType } from "@lit/context";
+import { subHours } from "date-fns";
 import type {
   Connection,
   HassConfig,
@@ -326,8 +327,7 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
       return;
     }
     const now = new Date();
-    const start = new Date();
-    start.setHours(start.getHours() - this._hoursToShow - 1);
+    const start = subHours(now, this._hoursToShow + 1);
 
     this._statistics = await fetchStatistics(
       this._api.callWS,
@@ -398,12 +398,11 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     if (!this._config || !this._i18n) {
       return nothing;
     }
-    const now = new Date();
-    now.setHours(now.getHours() - this._hoursToShow);
+    const start = subHours(new Date(), this._hoursToShow);
     const configUrl = `/history?${createSearchParam({
       entity_id: this._entityIds.join(","),
       back: "1",
-      start_date: now.toISOString(),
+      start_date: start.toISOString(),
     })}`;
 
     const columns = this._config.grid_options?.columns ?? 12;

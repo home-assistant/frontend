@@ -85,6 +85,8 @@ const ZOOM_RESET_SIZE = 24;
 const ZOOM_RESET_OFFSET = ZOOM_RESET_SIZE + 4;
 // A narrower drag selection is a sloppy click rather than a zoom
 const MIN_DRAG_ZOOM_WIDTH = 8;
+// Minimum visible percentage when zooming bar charts (4x max zoom)
+const BAR_MIN_ZOOM_SPAN = 25;
 export const DEFAULT_CHART_WIDTH = 500;
 // Slack so a chart is up to date before a scroll can reach it. A phone screen
 // is short enough for a whole screenful; on a desktop that would cover the page.
@@ -586,6 +588,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (changedProps.has("options")) {
       chartOptions = { ...chartOptions, ...this._createOptions() };
       this._disposeSonification();
+    } else if (changedProps.has("data")) {
+      const dataZoom = this._getDataZoomConfig();
+      if (dataZoom) {
+        chartOptions.dataZoom = dataZoom;
+      }
     }
     let legendChanged = false;
     if (changedProps.has("options") || changedProps.has("data")) {
@@ -595,6 +602,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
     if (Object.keys(chartOptions).length > 0) {
       this._setChartOptions(chartOptions);
+      if (
+        chartOptions.dataZoom &&
+        this._hasBarSeries() &&
+        this._zoomRange[1] - this._zoomRange[0] < BAR_MIN_ZOOM_SPAN
+      ) {
+        const range = this._getDataZoomModel()?.getPercentRange();
+        if (range) {
+          this._setZoomRange(range[0], range[1]);
+        }
+      }
       if (changedProps.has("options")) {
         this._updateDragToZoom();
       }
@@ -1324,6 +1341,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     );
   }
 
+  private _hasBarSeries(): boolean {
+    return ensureArray(this.data).some((s) => s.type === "bar");
+  }
+
   private _getDataZoomConfig(): DataZoomComponentOption[] | undefined {
     if (!this._hasZoomableXAxis()) {
       return undefined;
@@ -1335,6 +1356,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         orient: "horizontal",
         filterMode: this._getDataZoomFilterMode() as any,
         xAxisIndex: 0,
+        minSpan: this._hasBarSeries() ? BAR_MIN_ZOOM_SPAN : 0,
         // Panning is left to the slider and horizontal scrolling
         moveOnMouseMove: false,
         preventDefaultMouseMove: false,
@@ -1371,6 +1393,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
       <ha-chart-zoom-slider
         class="zoom-slider"
+        .minRange=${this._hasBarSeries() ? BAR_MIN_ZOOM_SPAN : 1}
         .start=${this._zoomRange[0]}
         .end=${this._zoomRange[1]}
         @zoom-slider-changed=${this._handleZoomSliderChanged}
@@ -1460,7 +1483,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (series.every((s) => s.type === "line")) {
       return "boundaryFilter";
     }
-    if (series.some((s) => s.type === "bar")) {
+    if (this._hasBarSeries()) {
       return "filter";
     }
     return "weakFilter";
@@ -2194,13 +2217,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     this._isZoomed = start !== 0 || end !== 100;
   }
 
-  private _handleDataZoomEvent(e: any) {
-    const zoomData = e.batch?.[0] ?? e;
-    let start: number = zoomData.start;
-    let end: number = zoomData.end;
-    if (typeof start !== "number" || typeof end !== "number") {
-      // A drag selection reports axis values; ECharts already moved the window
-      const dataZoom = this.chart
+  private _getDataZoomModel() {
+    return (
+      this.chart
         // @ts-ignore private method, getOption() would clone all series data
         ?.getModel()
         .queryComponents({ mainType: "dataZoom", id: "dataZoom" })[0] as
@@ -2208,7 +2227,17 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
             getPercentRange(): [number, number] | undefined;
             setRawRange(opt: { start?: number; end?: number }): void;
           }
-        | undefined;
+        | undefined
+    );
+  }
+
+  private _handleDataZoomEvent(e: any) {
+    const zoomData = e.batch?.[0] ?? e;
+    let start: number = zoomData.start;
+    let end: number = zoomData.end;
+    if (typeof start !== "number" || typeof end !== "number") {
+      // A drag selection reports axis values; ECharts already moved the window
+      const dataZoom = this._getDataZoomModel();
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
       const pixels =
