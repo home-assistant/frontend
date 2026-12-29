@@ -17,6 +17,7 @@ import {
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-state-icon";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
   apiContext,
   formattersContext,
@@ -185,6 +186,11 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     return hass ? this._legacyHassStates.apply(hass) : hass;
   }
 
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => !this._useEnergyDateSelect() && !this._statisticLoaded
+  );
+
   constructor() {
     super();
     new EnergyCollectionController(this, {
@@ -327,19 +333,25 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           </div>
         </div>
         <div class="info">
-          <span class="value"
-            >${
-              this._value === undefined
-                ? ""
-                : this._value === null
-                  ? "?"
-                  : formatNumber(
-                      this._value,
-                      this._locale,
-                      getNumberFormatOptions(undefined, this._entity)
-                    )
-            }</span
-          >
+          ${
+            this._statisticLoaded
+              ? html`<span class="value"
+                  >${
+                    this._value === undefined
+                      ? ""
+                      : this._value === null
+                        ? "?"
+                        : formatNumber(
+                            this._value,
+                            this._locale,
+                            getNumberFormatOptions(undefined, this._entity)
+                          )
+                  }</span
+                >`
+              : html`<span class="value placeholder" aria-hidden="true"
+                  >000</span
+                >`
+          }
           <span class="measurement"
             >${
               this._config.unit ||
@@ -527,6 +539,10 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           margin-right: 4px;
           margin-inline-end: 4px;
           margin-inline-start: initial;
+        }
+
+        .value.placeholder {
+          color: transparent;
         }
 
         .measurement {
