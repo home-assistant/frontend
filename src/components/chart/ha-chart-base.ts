@@ -242,10 +242,6 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   private _pointerDownX?: number;
 
-  private _dragZoomStartX?: number;
-
-  private _dragZoomWidth?: number;
-
   private _selectingRange?: ChartTimeRange;
 
   private _maskColor = "";
@@ -1088,24 +1084,13 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
       this.chart.on("graphroam", this._updateGraphRoamed);
 
-      const zr = this.chart.getZr();
       if (!this.options?.dataZoom) {
-        zr.on("dblclick", this._handleClickZoom);
+        this.chart.getZr().on("dblclick", this._handleClickZoom);
       }
-      zr.on("mousedown", (e: ECElementEvent) => {
-        this._dragZoomStartX = e.offsetX;
-        this._dragZoomWidth = undefined;
-      });
-      zr.on("mouseup", (e: ECElementEvent) => {
-        this._dragZoomWidth =
-          this._dragZoomStartX !== undefined
-            ? Math.abs(e.offsetX - this._dragZoomStartX)
-            : undefined;
-        this._dragZoomStartX = undefined;
-      });
       this.chart.on("finished", this._handleChartRenderFinished);
       if (this._isTouchDevice) {
         // Timed from the first tap's release, as on Android
+        const zr = this.chart.getZr();
         zr.on("mousedown", (e: ECElementEvent) => {
           // The second tap's click is often lost, so this cannot wait for it
           this._doubleTapped = false;
@@ -2239,17 +2224,12 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         | undefined;
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
-      const dragWidth = this._dragZoomWidth;
-      this._dragZoomWidth = undefined;
       const pixels =
-        dragWidth ??
         ((end - start) / (prevEnd - prevStart)) * this._getXAxisPixelWidth();
       if (pixels < MIN_DRAG_ZOOM_WIDTH) {
-        // Custom series skip stopping transitions when duration is 0;
-        // preserve "leave" animations so ECharts still removes faded-out elements
+        // Custom series skip stopping transitions when duration is 0
         this.chart!.getZr().storage.traverse((el) => {
-          el.stopAnimation("update");
-          el.stopAnimation("enter");
+          el.stopAnimation();
         });
         this.chart!.dispatchAction(
           {
