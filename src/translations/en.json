@@ -12200,6 +12200,7 @@
                 "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
+                "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
                 "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
                 "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
                 "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]",
@@ -14903,6 +14904,7 @@
                   "max": "[%key:ui::panel::lovelace::editor::features::types::bar-gauge::max%]",
                   "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
                   "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
+                  "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
                   "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
                   "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
                   "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]"
