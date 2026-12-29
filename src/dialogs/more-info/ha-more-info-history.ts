@@ -83,6 +83,9 @@ export class MoreInfoHistory extends LitElement {
 
   private _interval?: number;
 
+  // An old request can finish after a disconnect or a switch back to the same entity.
+  private _historyGeneration = 0;
+
   private _subscribed?: Promise<(() => Promise<void>) | undefined>;
 
   @state() private _error?: { code: string; message: string };
@@ -157,6 +160,7 @@ export class MoreInfoHistory extends LitElement {
       this._statistics = undefined;
 
       if (!this.entityId) {
+        this._unsubscribeHistory();
         return;
       }
 
@@ -197,6 +201,7 @@ export class MoreInfoHistory extends LitElement {
   }
 
   private _unsubscribeHistory() {
+    this._historyGeneration++;
     clearInterval(this._interval);
     if (this._subscribed) {
       this._subscribed.then((unsub) => unsub?.()).catch(() => undefined);
@@ -237,6 +242,7 @@ export class MoreInfoHistory extends LitElement {
   }
 
   private async _fetchStatistics(): Promise<boolean> {
+    const generation = this._historyGeneration;
     // Fire off the metadata and fetch at the same time
     // to avoid waiting in sequence so the UI responds
     // faster.
@@ -250,7 +256,16 @@ export class MoreInfoHistory extends LitElement {
       undefined,
       statTypes
     );
-    const [metadata, statistics] = await Promise.all([_metadata, _statistics]);
+    const result = await Promise.all([_metadata, _statistics]).catch((err) => {
+      if (generation === this._historyGeneration) {
+        this._error = err;
+      }
+    });
+    if (!result || generation !== this._historyGeneration) {
+      return false;
+    }
+    this._error = undefined;
+    const [metadata, statistics] = result;
     if (metadata && Object.keys(metadata).length) {
       this._metadata = metadata;
       this._statistics = statistics;
@@ -261,9 +276,12 @@ export class MoreInfoHistory extends LitElement {
   }
 
   private async _getStateHistory(): Promise<void> {
-    if (!this._hassConfig) {
+    this._unsubscribeHistory();
+    if (!this.isConnected || !this._hassConfig) {
       return;
     }
+    this._error = undefined;
+    const generation = this._historyGeneration;
     if (
       isComponentLoaded(this._hassConfig, "recorder") &&
       computeDomain(this.entityId) === "sensor"
@@ -274,6 +292,9 @@ export class MoreInfoHistory extends LitElement {
       // requires another round-trip to the server.
       if (stateObj && stateObj.attributes.state_class) {
         const hasStatistics = await this._fetchStatistics();
+        if (generation !== this._historyGeneration || this._error) {
+          return;
+        }
         if (hasStatistics) {
           // Using statistics, set up refresh timer
           this._setUpdateTimer();
@@ -285,15 +306,13 @@ export class MoreInfoHistory extends LitElement {
     if (!isComponentLoaded(this._hassConfig, "history")) {
       return;
     }
-    if (this._subscribed) {
-      this._unsubscribeHistory();
-    }
+    this._statistics = undefined;
 
     this._subscribed = subscribeHistoryStatesTimeWindow(
       this._connection!.connection,
       () => this._states ?? {},
       (combinedHistory) => {
-        if (!this._subscribed) {
+        if (generation !== this._historyGeneration || !this._subscribed) {
           // Message came in before we had a chance to unload
           return;
         }
@@ -313,8 +332,11 @@ export class MoreInfoHistory extends LitElement {
       24,
       [this.entityId]
     ).catch((err) => {
-      this._subscribed = undefined;
-      this._error = err;
+      if (generation === this._historyGeneration) {
+        this._subscribed = undefined;
+        clearInterval(this._interval);
+        this._error = err;
+      }
       return undefined;
     });
     this._setUpdateTimer();
