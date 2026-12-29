@@ -84,8 +84,8 @@ describe("createHistoryUpdateCoalescer", () => {
 
   it("applies every update right away when there is no delay", () => {
     const updates = coalescer(0);
-    expect(updates.update(history("1"))).toBe(false);
-    expect(updates.update(history("2"))).toBe(false);
+    updates.update(history("1"));
+    updates.update(history("2"));
     expect(applied).toEqual(["1", "2"]);
   });
 
@@ -93,9 +93,9 @@ describe("createHistoryUpdateCoalescer", () => {
     const updates = coalescer(1000);
     updates.update(history("1"));
     vi.advanceTimersByTime(300);
-    expect(updates.update(history("2"))).toBe(true);
+    updates.update(history("2"));
     vi.advanceTimersByTime(300);
-    expect(updates.update(history("3"))).toBe(true);
+    updates.update(history("3"));
     expect(applied).toEqual(["1"]);
 
     vi.advanceTimersByTime(399);
@@ -121,7 +121,7 @@ describe("createHistoryUpdateCoalescer", () => {
     const updates = coalescer(1000);
     updates.update(history("1"));
     vi.advanceTimersByTime(1500);
-    expect(updates.update(history("2"))).toBe(false);
+    updates.update(history("2"));
     expect(applied).toEqual(["1", "2"]);
   });
 
@@ -130,7 +130,7 @@ describe("createHistoryUpdateCoalescer", () => {
     updates.update(history("1"));
     updates.update(history("2"));
     updates.cancel();
-    expect(updates.update(history("3"))).toBe(false);
+    updates.update(history("3"));
     vi.advanceTimersByTime(5000);
     expect(applied).toEqual(["1"]);
   });

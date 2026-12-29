@@ -1,4 +1,4 @@
-import type { HassConfig } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,6 +7,7 @@ import type { LineSeriesOption } from "echarts/charts";
 import type { YAXisOption } from "echarts/types/dist/shared";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
+import { consumeEntityStates } from "../../common/decorators/consume-context-entry";
 import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import { computeRTL } from "../../common/util/compute_rtl";
 import {
@@ -147,6 +148,11 @@ export class StateHistoryChartLine extends LitElement {
 
   @consume({ context: entityStatesHubContext, subscribe: true })
   private _hub?: EntityStatesHub;
+
+  // Updates the legend values when the states change
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_entityIds"] })
+  protected _entityStates?: Record<string, HassEntityState> | null;
 
   private _optionsEntityStates: Record<string, string | undefined> = {};
 

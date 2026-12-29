@@ -17,6 +17,7 @@ import { consume } from "../../../common/decorators/consume";
 import { consumeEntityStates } from "../../../common/decorators/consume-context-entry";
 import { createSearchParam } from "../../../common/url/search-params";
 import { computeRTL } from "../../../common/util/compute_rtl";
+import { deepEqual } from "../../../common/util/deep-equal";
 import {
   DEFAULT_CHART_WIDTH,
   MIN_TIME_BETWEEN_UPDATES,
@@ -165,6 +166,8 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
     this._computeColors();
   }
 
+  private _names: Record<string, string> = {};
+
   private _computeNames = memoizeOne(
     (
       entities: GraphEntityConfig[],
@@ -193,7 +196,11 @@ export class HuiHistoryGraphCard extends LitElement implements LovelaceCard {
           entity.name
         );
       });
-      return names;
+      // A new object makes the charts rebuild their data
+      if (!deepEqual(names, this._names)) {
+        this._names = names;
+      }
+      return this._names;
     }
   );
 

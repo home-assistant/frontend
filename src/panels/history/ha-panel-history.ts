@@ -769,10 +769,7 @@ class HaPanelHistory extends LitElement {
       (history) => {
         // A replaced subscription can still deliver until its unsubscribe is
         // acknowledged; its cancelled coalescer drops those messages.
-        if (historyUpdates.update(history)) {
-          // Keep the legends current while the update waits
-          this._stateHistoryCharts?.requestUpdate();
-        }
+        historyUpdates.update(history);
       },
       this._startDate,
       this._endDate,

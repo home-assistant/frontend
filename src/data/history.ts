@@ -159,8 +159,8 @@ export const computeHistoryUpdateDelay = (
       );
 
 export interface HistoryUpdateCoalescer {
-  /** Apply the history now, or keep it until `getDelay` has passed since the last applied one. Returns whether it waits. */
-  update: (history: HistoryStates) => boolean;
+  /** Apply the history now, or keep it until `getDelay` has passed since the last applied one */
+  update: (history: HistoryStates) => void;
   /** Drop a waiting history and ignore later ones, for a replaced or ended subscription */
   cancel: () => void;
 }
@@ -190,7 +190,7 @@ export const createHistoryUpdateCoalescer = (
   return {
     update: (history) => {
       if (cancelled) {
-        return false;
+        return;
       }
       const wait =
         lastApplied === undefined
@@ -198,11 +198,10 @@ export const createHistoryUpdateCoalescer = (
           : lastApplied + getDelay(history) - Date.now();
       if (wait <= 0) {
         applyNow(history);
-        return false;
+        return;
       }
       pending = history;
       timer ??= setTimeout(() => applyNow(pending!), wait);
-      return true;
     },
     cancel: () => {
       cancelled = true;
