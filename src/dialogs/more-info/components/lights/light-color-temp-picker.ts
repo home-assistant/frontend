@@ -128,9 +128,16 @@ class LightColorTempPicker extends LitElement {
 
   private _ctColorCursorMoved(ev: HASSDomEvent<HASSDomEvents["slider-moved"]>) {
     const ct = ev.detail.value;
-    this._requests.setDrag(
-      ct === undefined ? undefined : { color_temp_kelvin: ct }
-    );
+    if (ct === undefined) {
+      this._requests.setDrag(undefined);
+      return;
+    }
+    const { drag } = this._requests;
+    if (drag && "color_temp_kelvin" in drag && drag.color_temp_kelvin === ct) {
+      return;
+    }
+    const color = { color_temp_kelvin: ct };
+    this._requests.setDrag(color, () => this._applyColor(color));
   }
 
   private _ctColorChanged(ev: HASSDomEvent<HASSDomEvents["value-changed"]>) {
@@ -138,16 +145,16 @@ class LightColorTempPicker extends LitElement {
     if (typeof ct !== "number" || isNaN(ct)) {
       return;
     }
-
-    const stateObj = this.stateObj;
     const color = { color_temp_kelvin: ct };
+    this._requests.send(color, this.stateObj, () => this._applyColor(color));
+  }
+
+  private _applyColor(color: LightColor) {
     fireEvent(this, "color-changed", color);
-    this._requests.send(color, stateObj, () =>
-      this._api.callService("light", "turn_on", {
-        entity_id: stateObj.entity_id,
-        ...color,
-      })
-    );
+    return this._api.callService("light", "turn_on", {
+      entity_id: this.stateObj.entity_id,
+      ...color,
+    });
   }
 
   static get styles(): CSSResultGroup {

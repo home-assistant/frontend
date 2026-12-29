@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { fireEvent } from "../../common/dom/fire_event";
+import { throttle } from "../../common/util/throttle";
 import type {
   LightControl,
   LightControlValue,
@@ -7,6 +8,9 @@ import type {
   LightRequestStatus,
 } from "../../data/light";
 import { lightControlValue, lightValueReached } from "../../data/light";
+
+// How often a light is updated while a value is being picked
+const LIVE_INTERVAL = 500;
 
 // Most lights respond well within this time, so there is no need to tell that
 // they are not there yet.
@@ -34,6 +38,11 @@ export class LightRequestController implements ReactiveController {
 
   private _status?: LightRequestStatus;
 
+  private _sendLive = throttle((call: () => Promise<unknown>) => {
+    // callService already notifies the user when the call fails
+    call().catch(() => undefined);
+  }, LIVE_INTERVAL);
+
   constructor(
     private readonly _host: ReactiveControllerHost & HTMLElement,
     private readonly _control: LightControl
@@ -53,16 +62,25 @@ export class LightRequestController implements ReactiveController {
     this.clear();
   }
 
-  public setDrag(drag: LightControlValue | undefined): void {
+  /** With a call, the light follows the value while it is being picked. */
+  public setDrag(
+    drag: LightControlValue | undefined,
+    call?: () => Promise<unknown>
+  ): void {
     // Picking a new value replaces what was requested before
     if (drag) {
       this._set(drag);
+      if (call) {
+        this._sendLive(call);
+      }
     } else {
+      this._sendLive.cancel();
       this._set(undefined, this._request, this._status);
     }
   }
 
   public clear(): void {
+    this._sendLive.cancel();
     this._set();
   }
 
@@ -71,6 +89,8 @@ export class LightRequestController implements ReactiveController {
     stateObj: LightEntity,
     call: () => Promise<unknown>
   ): void {
+    // A pending live call would otherwise send an older value after this one
+    this._sendLive.cancel();
     this._set(undefined, value, "sent");
     this._schedule(() => {
       this._set(this._drag, value, "late");

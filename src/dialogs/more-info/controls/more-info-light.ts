@@ -128,6 +128,9 @@ class MoreInfoLight extends LitElement {
   }
 
   private _changeMainControl(control: LightControl) {
+    if (control === this._mainControl) {
+      return;
+    }
     this._mainControl = control;
     this._drag = undefined;
     this._request = undefined;

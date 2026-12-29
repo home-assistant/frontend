@@ -118,6 +118,33 @@ describe("LightRequestController", () => {
     expect(controller.request).toBeUndefined();
   });
 
+  it("updates the light at most twice a second while a value is picked", () => {
+    const calls: number[] = [];
+    const drag = (brightness: number) =>
+      controller.setDrag({ brightness }, async () => {
+        calls.push(brightness);
+      });
+    drag(80);
+    drag(90);
+    drag(100);
+    expect(calls).toEqual([80]);
+    vi.advanceTimersByTime(500);
+    expect(calls).toEqual([80, 100]);
+  });
+
+  it.each([
+    ["a value is requested", () => controller.send(full, light(77), success)],
+    ["the drag is canceled", () => controller.setDrag(undefined)],
+    ["the control is removed", () => controller.hostDisconnected()],
+  ])("sends no older picked value after %s", (_name, end) => {
+    const call = vi.fn(success);
+    controller.setDrag({ brightness: 80 }, call);
+    controller.setDrag({ brightness: 90 }, call);
+    end();
+    vi.advanceTimersByTime(1000);
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
   it("is only late when the light takes long to respond", () => {
     const listener = listen();
     controller.send(full, light(77), success);
