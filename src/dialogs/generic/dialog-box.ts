@@ -96,6 +96,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
         type=${confirmPrompt ? "alert" : "standard"}
         .preventScrimClose=${!!this._params.confirmation || this.isDirtyState}
         @closed=${this._dialogClosed}
+        @keydown=${this._handleKeyDown}
         .accessibleLabel=${this._accessibleLabel(dialogTitle)}
         aria-describedby="dialog-box-description"
       >
@@ -216,6 +217,14 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
         </ha-dialog-footer>
       </ha-dialog>
     `;
+  }
+
+  private _handleKeyDown(ev: KeyboardEvent): void {
+    // The key that opened a confirmation can still be held down, and its
+    // repeats must not press the focused button before the question is read.
+    if (this._params?.confirmation && ev.repeat && ev.key === "Enter") {
+      ev.preventDefault();
+    }
   }
 
   private _cancel(): void {

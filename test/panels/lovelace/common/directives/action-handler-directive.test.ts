@@ -425,3 +425,27 @@ describe("action-handler keyboard-only bindings", () => {
     el.remove();
   });
 });
+
+describe("action-handler key repeat", () => {
+  const keydown = (key: string, repeat: boolean) =>
+    new KeyboardEvent("keydown", {
+      key,
+      repeat,
+      bubbles: true,
+      cancelable: true,
+    });
+
+  it.each(["Enter", " "])("acts once while %j is held down", (key) => {
+    const el = document.createElement("button");
+    document.body.appendChild(el);
+    const actions = actionsOn(el);
+    actionHandlerBind(el, {});
+    el.dispatchEvent(keydown(key, false));
+    const repeated = keydown(key, true);
+    el.dispatchEvent(repeated);
+    expect(actions).toEqual(["tap"]);
+    // Otherwise the browser would click the button for the repeat
+    expect(repeated.defaultPrevented).toBe(true);
+    el.remove();
+  });
+});
