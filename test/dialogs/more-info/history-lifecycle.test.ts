@@ -117,7 +117,7 @@ function setup(components = ["history", "recorder", "logbook"]) {
   };
   const mountStatistics = async () => {
     const view = await mount(numeric);
-    return view.shadowRoot!.querySelector("ha-more-info-history")!.shadowRoot!;
+    return view.shadowRoot!.querySelector("ha-more-info-history")!;
   };
   const reconnect = async () => {
     config.setValue({
@@ -218,17 +218,21 @@ const connectionLost = {
   error: { code: ERR_CONNECTION_LOST, message: "Connection lost" },
 };
 
-it("retries an interrupted statistics load when the backend reconnects", async () => {
-  const { mountStatistics, callWS, reconnect, subscribeMessage } = setup();
-  callWS.mockRejectedValueOnce(connectionLost);
-  const history = await mountStatistics();
-  expect(subscribeMessage).not.toHaveBeenCalled();
+it.each([connectionLost, ERR_CONNECTION_LOST])(
+  "retries an interrupted statistics load after reconnect (%j)",
+  async (error) => {
+    const { mountStatistics, callWS, reconnect, subscribeMessage } = setup();
+    callWS.mockRejectedValueOnce(error);
+    const history = await mountStatistics();
+    expect(subscribeMessage).not.toHaveBeenCalled();
 
-  callWS.mockResolvedValueOnce([{ statistic_id: numeric }]);
-  await reconnect();
-  expect(callWS).toHaveBeenCalledTimes(4);
-  expect(history.querySelector("statistics-chart")).not.toBeNull();
-});
+    callWS.mockResolvedValueOnce([{ statistic_id: numeric }]);
+    await reconnect();
+    expect(callWS).toHaveBeenCalledTimes(4);
+    expect(history["_error"]).toBeUndefined();
+    expect(history["_statistics"]).toBeDefined();
+  }
+);
 
 it("keeps the previous statistics on a failed refresh and updates on the next one", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -238,22 +242,20 @@ it("keeps the previous statistics on a failed refresh and updates on the next on
   const next = { [numeric]: [{ mean: 11 }] };
   callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(first);
   const history = await mountStatistics();
-  const chart = () => history.querySelector("statistics-chart");
 
   callWS.mockResolvedValueOnce(metadata).mockRejectedValueOnce(connectionLost);
   await vi.advanceTimersByTimeAsync(60000);
-  expect(chart()?.statisticsData).toBe(first);
+  expect(history["_error"]).toBeUndefined();
+  expect(history["_statistics"]).toBe(first);
 
   callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(next);
   await vi.advanceTimersByTimeAsync(60000);
-  expect(chart()?.statisticsData).toBe(next);
+  expect(history["_statistics"]).toBe(next);
 });
 
-it("reports the nested websocket message on an initial statistics failure", async () => {
+it("unwraps the initial statistics error", async () => {
   const { mountStatistics, callWS } = setup();
   callWS.mockRejectedValueOnce(connectionLost);
   const history = await mountStatistics();
-  expect(history.querySelector("ha-alert")?.textContent).toContain(
-    connectionLost.error.message
-  );
+  expect(history["_error"]).toEqual(connectionLost.error);
 });

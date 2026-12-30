@@ -1,6 +1,9 @@
 import type { ContextType } from "@lit/context";
 import { startOfYesterday, subHours } from "date-fns";
-import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
+import {
+  ERR_CONNECTION_LOST,
+  isConnectionLost,
+} from "home-assistant-js-websocket";
 import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -289,7 +292,16 @@ export class MoreInfoHistory extends LitElement {
       if (stateObj && stateObj.attributes.state_class) {
         const hasStatistics = await this._fetchStatistics().catch((err) => {
           if (generation === this._historyGeneration) {
-            this._error = err.error ?? err;
+            this._error = isConnectionLost(err)
+              ? {
+                  code: ERR_CONNECTION_LOST,
+                  message:
+                    err.error?.message ??
+                    this._i18n.localize(
+                      "ui.notification_toast.connection_lost"
+                    ),
+                }
+              : (err?.error ?? err);
           }
         });
         if (generation !== this._historyGeneration || this._error) {
@@ -335,7 +347,7 @@ export class MoreInfoHistory extends LitElement {
       if (generation === this._historyGeneration) {
         this._subscribed = undefined;
         clearInterval(this._interval);
-        this._error = err.error ?? err;
+        this._error = err;
       }
       return undefined;
     });
