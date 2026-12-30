@@ -65,8 +65,8 @@ import {
   connectionContext,
   entityStatesHubContext,
   formattersContext,
-  fullEntitiesContext,
   internationalizationContext,
+  mapEntitiesContext,
   uiContext,
 } from "../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../data/entity/entity";
@@ -486,7 +486,7 @@ export class HaMap extends ReactiveElement {
     }
     this._registryConsumer = new ContextSubscriptionController(
       this,
-      fullEntitiesContext,
+      mapEntitiesContext,
       (entries) => {
         this._entityReg = entries;
       }
