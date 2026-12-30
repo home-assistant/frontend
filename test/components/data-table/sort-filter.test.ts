@@ -18,7 +18,18 @@ vi.mock("comlink", () => ({
   transfer: (value: unknown) => value,
   wrap: () => worker,
 }));
-vi.stubGlobal("Worker", vi.fn());
+
+const threads: FakeWorker[] = [];
+
+class FakeWorker extends EventTarget {
+  terminate = vi.fn();
+
+  constructor() {
+    super();
+    threads.push(this);
+  }
+}
+vi.stubGlobal("Worker", FakeWorker);
 
 // The worker's own functions, without a thread
 const { filterRows, sortOrder } = vi.mocked(expose).mock.calls[0][0] as Api;
@@ -133,4 +144,27 @@ describe("filterData", () => {
     const rows = [{ name: "a" }, { name: "b" }];
     expect(await filterData(rows, { name: {} }, "a")).toEqual(rows);
   });
+});
+
+it("rejects waiting calls when the worker fails and then uses a new one", async () => {
+  const rows = [{ name: "b" }, { name: "a" }];
+  const columns = { name: { filterable: true } };
+  worker.filterRows.mockReturnValueOnce(Promise.race([]));
+  worker.sortOrder.mockReturnValueOnce(Promise.race([]));
+  const calls = Promise.allSettled([
+    filterData(rows, columns, "a"),
+    sortData(rows, {}, "asc", "name"),
+  ]);
+  const count = threads.length;
+  const broken = threads[count - 1];
+  broken.dispatchEvent(new Event("error"));
+
+  expect((await calls).map(({ status }) => status)).toEqual([
+    "rejected",
+    "rejected",
+  ]);
+  expect(broken.terminate).toHaveBeenCalledOnce();
+
+  expect(await filterData(rows, columns, "a")).toEqual([rows[1]]);
+  expect(threads).toHaveLength(count + 1);
 });
