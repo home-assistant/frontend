@@ -7,6 +7,7 @@ import {
   mdiGrid,
   mdiListBoxOutline,
   mdiPlus,
+  mdiUpload,
 } from "@mdi/js";
 import type {
   HassEntityStates,
@@ -28,6 +29,7 @@ import "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
 import "../../components/ha-icon-button-arrow-prev";
+import "../../components/ha-spinner";
 import "../../components/ha-svg-icon";
 import "../../components/ha-top-app-bar-fixed";
 import "../../components/media-player/ha-media-manage-button";
@@ -59,7 +61,12 @@ import type {
 } from "../../data/media-player";
 import { BROWSER_PLAYER, mediaPlayerPlayMedia } from "../../data/media-player";
 import type { ResolvedMediaSource } from "../../data/media_source";
-import { resolveMediaSource } from "../../data/media_source";
+import {
+  isLocalMediaSourceContentId,
+  isLocalMediaUploadSupported,
+  resolveMediaSource,
+  uploadLocalMediaFiles,
+} from "../../data/media_source";
 import { showConfigFlowDialog } from "../../dialogs/config-flow/show-dialog-config-flow";
 import { showOptionsFlowDialog } from "../../dialogs/config-flow/show-dialog-options-flow";
 import {
@@ -97,6 +104,10 @@ class PanelMediaBrowser extends LitElement {
   @property({ attribute: false }) public route!: Route;
 
   @state() _currentItem?: MediaPlayerItem;
+
+  @state() private _dragging = false;
+
+  @state() private _uploading = 0;
 
   @state() private _loadingCollection = false;
 
@@ -148,6 +159,13 @@ class PanelMediaBrowser extends LitElement {
   @query("ha-media-player-browse") private _browser!: HaMediaPlayerBrowse;
 
   @query("ha-bar-media-player") private _player!: BarMediaPlayer;
+
+  constructor() {
+    super();
+    this.addEventListener("dragenter", this._handleDragEnter);
+    // Without a dragover handler the browser would open a dropped file
+    this.addEventListener("dragover", this._handleDragEnter);
+  }
 
   public disconnectedCallback() {
     super.disconnectedCallback();
@@ -302,6 +320,38 @@ class PanelMediaBrowser extends LitElement {
         .narrow=${this.narrow}
         @player-picked=${this._playerPicked}
       ></ha-bar-media-player>
+      ${
+        this._dragging || this._uploading > 0
+          ? html`
+              <div
+                class="drop-target"
+                @dragover=${this._handleDragOver}
+                @dragleave=${this._handleDragLeave}
+                @drop=${this._handleDrop}
+              >
+                <div class="drop-message" role="status">
+                  ${
+                    this._uploading > 0
+                      ? html`
+                          <ha-spinner size="small"></ha-spinner>
+                          ${this._localize(
+                            "ui.components.media-browser.file_management.uploading",
+                            { count: this._uploading }
+                          )}
+                        `
+                      : html`
+                          <ha-svg-icon .path=${mdiUpload}></ha-svg-icon>
+                          ${this._localize(
+                            "ui.components.media-browser.file_management.drop_to_upload",
+                            { folder: this._currentItem!.title }
+                          )}
+                        `
+                  }
+                </div>
+              </div>
+            `
+          : nothing
+      }
     `;
   }
 
@@ -616,6 +666,81 @@ class PanelMediaBrowser extends LitElement {
     this._browser.refresh();
   }
 
+  private _canDropFiles(ev: DragEvent): boolean {
+    return (
+      this._uploading === 0 &&
+      !!ev.dataTransfer?.types.includes("Files") &&
+      isLocalMediaSourceContentId(this._currentItem?.media_content_id || "")
+    );
+  }
+
+  private _handleDragEnter = (ev: DragEvent) => {
+    if (!this._canDropFiles(ev)) {
+      return;
+    }
+    ev.preventDefault();
+    this._dragging = true;
+  };
+
+  private _handleDragOver(ev: DragEvent) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.dataTransfer) {
+      ev.dataTransfer.dropEffect = this._uploading > 0 ? "none" : "copy";
+    }
+  }
+
+  private _handleDragLeave() {
+    this._dragging = false;
+  }
+
+  private async _handleDrop(ev: DragEvent) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this._dragging = false;
+
+    const target = this._currentItem?.media_content_id;
+    if (this._uploading > 0 || !target || !ev.dataTransfer?.files.length) {
+      return;
+    }
+
+    const files = Array.from(ev.dataTransfer.files).filter(
+      isLocalMediaUploadSupported
+    );
+    if (!files.length) {
+      showAlertDialog(this, {
+        text: this._localize(
+          "ui.components.media-browser.file_management.unsupported_file_type"
+        ),
+      });
+      return;
+    }
+
+    try {
+      await uploadLocalMediaFiles(
+        this._api.fetchWithAuth,
+        this._localize,
+        target,
+        files,
+        (remaining) => {
+          this._uploading = remaining;
+        }
+      );
+    } catch (err: any) {
+      showAlertDialog(this, {
+        text: this._localize(
+          "ui.components.media-browser.file_management.upload_failed",
+          { reason: err.message || err }
+        ),
+      });
+    }
+    this._uploading = 0;
+    // Skip the refresh when the user browsed elsewhere during the upload
+    if (this._currentItem?.media_content_id === target) {
+      this._refreshMedia();
+    }
+  }
+
   static get styles(): CSSResultGroup {
     return [
       haStyle,
@@ -670,6 +795,36 @@ class PanelMediaBrowser extends LitElement {
               )
           );
         }
+        .drop-target {
+          position: fixed;
+          top: 0;
+          bottom: 0;
+          inset-inline-end: 0;
+          width: var(--ha-top-app-bar-width, 100%);
+          z-index: 10;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-sizing: border-box;
+          padding: var(--ha-space-4);
+          border: 2px dashed var(--primary-color);
+          background-color: rgba(var(--rgb-primary-color), 0.2);
+        }
+
+        .drop-message {
+          display: flex;
+          align-items: center;
+          gap: var(--ha-space-2);
+          max-width: 100%;
+          padding: var(--ha-space-3) var(--ha-space-4);
+          border-radius: var(--ha-border-radius-lg);
+          background-color: var(--card-background-color);
+          color: var(--primary-text-color);
+          box-shadow: var(--ha-box-shadow-m);
+          /* Keeps dragleave from firing while moving over the message */
+          pointer-events: none;
+        }
+
         :host([narrow]) ha-bar-media-player {
           width: calc(
             var(--ha-top-app-bar-width, 100%) - var(

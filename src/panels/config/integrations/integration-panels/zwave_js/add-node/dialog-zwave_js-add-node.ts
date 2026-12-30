@@ -48,6 +48,7 @@ import {
 } from "./data";
 import type { ZWaveJSAddNodeDialogParams } from "./show-dialog-zwave_js-add-node";
 
+import "../../../../../../components/ha-alert";
 import "../../../../../../components/ha-button";
 import "../../../../../../components/ha-dialog-header";
 import "../../../../../../components/ha-dialog-footer";
@@ -376,6 +377,24 @@ class DialogZWaveJSAddNode extends LitElement {
       )
     ) {
       return html`
+        ${
+          this._step === "interviewing" && this._lowSecurity
+            ? html`<ha-alert alert-type="warning">
+                ${
+                  this._lowSecurityReason != null
+                    ? this._localize(
+                        `ui.panel.config.zwave_js.add_node.added_insecure.low_security_reason.${this._lowSecurityReason}`
+                      )
+                    : this._localize(
+                        "ui.panel.config.zwave_js.add_node.added_insecure.interviewing_insecure_text"
+                      )
+                }
+                ${this._localize(
+                  "ui.panel.config.zwave_js.add_node.added_insecure.try_again_text"
+                )}
+              </ha-alert>`
+            : nothing
+        }
         <zwave-js-add-node-loading
           .progress=${
             this._step === "interviewing" ? this._interviewProgress : undefined
@@ -1186,6 +1205,10 @@ class DialogZWaveJSAddNode extends LitElement {
       css`
         ha-fade-in {
           display: block;
+        }
+        ha-alert {
+          display: block;
+          margin-bottom: 16px;
         }
       `,
     ];

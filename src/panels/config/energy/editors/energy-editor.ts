@@ -7,18 +7,16 @@ import { shallowEqual } from "../../../../common/util/shallow-equal";
 import type {
   BatterySourceTypeEnergyPreference,
   DeviceConsumptionEnergyPreference,
-  EnergyGasUnitClass,
   EnergyInfo,
+  EnergyResourceType,
   FixedCostEnergyPreference,
-  FixedCostType,
-  GasSourceTypeEnergyPreference,
-  HeatSourceTypeEnergyPreference,
   GridSourceTypeEnergyPreference,
   HomeSourceTypeEnergyPreference,
+  MeteredResourceType,
+  MeterSourceTypeEnergyPreference,
   SolarSourceTypeEnergyPreference,
-  WaterGasResource,
-  WaterSourceTypeEnergyPreference,
 } from "../../../../data/energy";
+import type { EnergyUsageUnitClass } from "../../../../data/energy-resources";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import type { Constructor } from "../../../../types";
 
@@ -53,48 +51,29 @@ export interface EnergyBatterySourceEditorParams {
   saveCallback: (source: BatterySourceTypeEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyGasSourceEditorParams {
-  source?: GasSourceTypeEnergyPreference;
-  allowedGasUnitClass?: EnergyGasUnitClass;
-  gas_sources: GasSourceTypeEnergyPreference[];
+export interface EnergyResourceSourceEditorParams {
+  resource: MeteredResourceType;
+  source?: MeterSourceTypeEnergyPreference;
+  /** The unit class all meters of the resource share, when it is set */
+  allowedUnitClass?: EnergyUsageUnitClass;
+  sources: MeterSourceTypeEnergyPreference[];
   statsMetadata?: Record<string, StatisticsMetaData>;
-  saveCallback: (source: GasSourceTypeEnergyPreference) => Promise<void>;
-}
-
-export interface EnergyHeatSourceEditorParams {
-  source?: HeatSourceTypeEnergyPreference;
-  heat_sources: HeatSourceTypeEnergyPreference[];
-  statsMetadata?: Record<string, StatisticsMetaData>;
-  saveCallback: (source: HeatSourceTypeEnergyPreference) => Promise<void>;
-}
-
-export interface EnergyWaterSourceEditorParams {
-  source?: WaterSourceTypeEnergyPreference;
-  water_sources: WaterSourceTypeEnergyPreference[];
-  statsMetadata?: Record<string, StatisticsMetaData>;
-  saveCallback: (source: WaterSourceTypeEnergyPreference) => Promise<void>;
+  saveCallback: (source: MeterSourceTypeEnergyPreference) => Promise<void>;
 }
 
 export interface EnergyDeviceEditorParams {
-  /** Unset for electrical devices */
-  resource?: "heat";
+  resource: EnergyResourceType;
+  /** The unit class all meters of the resource share, when it is set */
+  allowedUnitClass?: EnergyUsageUnitClass;
   device?: DeviceConsumptionEnergyPreference;
   device_consumptions: DeviceConsumptionEnergyPreference[];
   statsMetadata?: Record<string, StatisticsMetaData>;
   saveCallback: (device: DeviceConsumptionEnergyPreference) => Promise<void>;
 }
 
-export interface EnergyWaterGasDeviceEditorParams extends Omit<
-  EnergyDeviceEditorParams,
-  "resource"
-> {
-  resource: WaterGasResource;
-  allowedUnitClass?: EnergyGasUnitClass;
-}
-
 export interface EnergyFixedCostEditorParams {
   cost?: FixedCostEnergyPreference;
-  type: FixedCostType;
+  resource: EnergyResourceType;
   saveCallback: (cost: FixedCostEnergyPreference) => Promise<void>;
 }
 
@@ -104,14 +83,14 @@ export type EnergyEditorConfig =
   | { kind: "home"; params: EnergyHomeSourceEditorParams }
   | { kind: "battery"; params: EnergyBatterySourceEditorParams }
   | { kind: "device"; params: EnergyDeviceEditorParams }
-  | { kind: "gas"; params: EnergyGasSourceEditorParams }
-  | { kind: "heat"; params: EnergyHeatSourceEditorParams }
-  | { kind: "water"; params: EnergyWaterSourceEditorParams }
-  | {
-      kind: "water_gas_device";
-      params: EnergyWaterGasDeviceEditorParams;
-    }
+  | { kind: "resource"; params: EnergyResourceSourceEditorParams }
   | { kind: "fixed_cost"; params: EnergyFixedCostEditorParams };
+
+/** Translations of the individual devices of a resource */
+export const deviceTranslationPrefix = (resource: EnergyResourceType) =>
+  resource === "electricity"
+    ? "device_consumption"
+    : (`device_consumption_${resource}` as const);
 
 type PreselectedStatistic =
   (typeof energyEditorQueryParamConfig)["string"][number];

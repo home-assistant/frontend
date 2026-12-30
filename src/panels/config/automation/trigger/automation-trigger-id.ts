@@ -22,6 +22,7 @@ import type {
   ParallelAction,
   RepeatAction,
   SequenceAction,
+  WaitAction,
   WaitForTriggerAction,
 } from "../../../../data/script";
 
@@ -395,8 +396,9 @@ class AutomationTriggerConditionMapper {
         }
         return result;
       }
+      case "wait_template":
       case "wait_for_trigger": {
-        const result = { ...(action as WaitForTriggerAction) };
+        const result = { ...(action as WaitAction | WaitForTriggerAction) };
         if (result.on_complete) {
           result.on_complete = this._mapActions(result.on_complete);
         }

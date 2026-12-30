@@ -17,12 +17,12 @@ import { showAlertDialog } from "../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../resources/styles";
 import "../../config/energy/components/ha-energy-battery-settings";
 import "../../config/energy/components/ha-energy-device-settings";
-import "../../config/energy/components/ha-energy-gas-settings";
 import "../../config/energy/components/ha-energy-grid-settings";
 import "../../config/energy/components/ha-energy-solar-settings";
-import "../../config/energy/components/ha-energy-water-settings";
+import "../../config/energy/components/ha-energy-resource-settings";
 import "../../../components/ha-button";
 import type { Lovelace, LovelaceCard } from "../../lovelace/types";
+import { getResourceDevices } from "../../../data/energy-resources";
 
 // Grid, solar, battery, gas, water, and individual devices
 const STEPS = 6;
@@ -49,11 +49,8 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
   @state() private _step = 0;
 
   @state() private _preferences: EnergyPreferences = {
-    energy_sources: [],
-    device_consumption: [],
-    device_consumption_water: [],
-    device_consumption_gas: [],
-    device_consumption_heat: [],
+    sources: [],
+    devices: [],
     fixed_costs: [],
   };
 
@@ -98,16 +95,19 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
                   @value-changed=${this._prefsChanged}
                 ></ha-energy-battery-settings>`
               : this._step === 3
-                ? html`<ha-energy-gas-settings
+                ? html`<ha-energy-resource-settings
+                    .resource=${"gas"}
                     .preferences=${this._preferences}
                     @value-changed=${this._prefsChanged}
-                  ></ha-energy-gas-settings>`
+                  ></ha-energy-resource-settings>`
                 : this._step === 4
-                  ? html`<ha-energy-water-settings
+                  ? html`<ha-energy-resource-settings
+                      .resource=${"water"}
                       .preferences=${this._preferences}
                       @value-changed=${this._prefsChanged}
-                    ></ha-energy-water-settings>`
+                    ></ha-energy-resource-settings>`
                   : html`<ha-energy-device-settings
+                      .resource=${"electricity"}
                       .preferences=${this._preferences}
                       @value-changed=${this._prefsChanged}
                     ></ha-energy-device-settings>`
@@ -161,8 +161,8 @@ export class EnergySetupWizard extends LitElement implements LovelaceCard {
     }
     // User made no selections during setup
     if (
-      this._preferences.device_consumption.length === 0 &&
-      this._preferences.energy_sources.length === 0
+      getResourceDevices(this._preferences, "electricity").length === 0 &&
+      this._preferences.sources.length === 0
     ) {
       showAlertDialog(this, {
         title: this._i18n.localize(

@@ -9,9 +9,10 @@ import type { MockHomeAssistant } from "../../../src/fake_data/provide_hass";
 
 export const mockEnergy = (hass: MockHomeAssistant) => {
   const prefs: EnergyPreferences = {
-    energy_sources: [
+    sources: [
       {
-        type: "grid",
+        resource: "electricity",
+        type: "meter",
         stat_energy_from: "sensor.energy_consumption_tarif_1",
         stat_energy_to: "sensor.energy_production_tarif_1",
         stat_cost: "sensor.energy_consumption_tarif_1_cost",
@@ -23,7 +24,8 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         stat_rate: "sensor.power_grid",
       },
       {
-        type: "grid",
+        resource: "electricity",
+        type: "meter",
         stat_energy_from: "sensor.energy_consumption_tarif_2",
         stat_energy_to: "sensor.energy_production_tarif_2",
         stat_cost: "sensor.energy_consumption_tarif_2_cost",
@@ -35,26 +37,29 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         stat_rate: "sensor.power_grid_return",
       },
       {
-        type: "solar",
+        resource: "electricity",
+        type: "production",
         stat_energy_from: "sensor.solar_production",
         stat_rate: "sensor.power_solar",
         config_entry_solar_forecast: ["solar_forecast"],
       },
       {
-        type: "battery",
+        resource: "electricity",
+        type: "storage",
         stat_energy_from: "sensor.battery_output",
         stat_energy_to: "sensor.battery_input",
         stat_rate: "sensor.power_battery",
       },
       {
-        type: "battery",
+        resource: "electricity",
+        type: "storage",
         name: "Powerwall",
         stat_energy_from_grid: "sensor.powerwall_from_grid",
         stat_energy_from_solar: "sensor.powerwall_from_solar",
         stat_energy_to_home: "sensor.powerwall_to_home",
         stat_energy_to_grid: "sensor.powerwall_to_grid",
         stat_rate: "sensor.powerwall_power",
-        power_config: {
+        rate_config: {
           stat_rate_from_grid: "sensor.powerwall_power_from_grid",
           stat_rate_from_solar: "sensor.powerwall_power_from_solar",
           stat_rate_to_home: "sensor.powerwall_power_to_home",
@@ -64,63 +69,70 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
         capacity: 13.5,
       },
       {
-        type: "gas",
+        resource: "gas",
+        type: "meter",
         stat_energy_from: "sensor.energy_gas",
         stat_cost: "sensor.energy_gas_cost",
         entity_energy_price: null,
         number_energy_price: null,
       },
       {
-        type: "water",
+        resource: "water",
+        type: "meter",
         stat_energy_from: "sensor.energy_water",
         stat_cost: "sensor.energy_water_cost",
         entity_energy_price: null,
         number_energy_price: null,
       },
     ],
-    device_consumption: [
+    devices: [
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_car",
         stat_rate: "sensor.power_car",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_ac",
         stat_rate: "sensor.power_ac",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_washing_machine",
         stat_rate: "sensor.power_washing_machine",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_dryer",
         stat_rate: "sensor.power_dryer",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_heat_pump",
         stat_rate: "sensor.power_heat_pump",
       },
       {
+        resource: "electricity",
         stat_consumption: "sensor.energy_boiler",
         stat_rate: "sensor.power_boiler",
       },
-    ],
-    device_consumption_water: [
       {
+        resource: "water",
         stat_consumption: "sensor.water_kitchen",
       },
       {
+        resource: "water",
         stat_consumption: "sensor.water_garden",
       },
-    ],
-    device_consumption_gas: [
       {
+        resource: "gas",
         stat_consumption: "sensor.gas_kitchen",
       },
       {
+        resource: "gas",
         stat_consumption: "sensor.gas_heat_pump",
       },
     ],
-    device_consumption_heat: [],
     fixed_costs: [],
   };
   hass.mockWS("energy/get_prefs", (): EnergyPreferences => prefs);
@@ -130,11 +142,8 @@ export const mockEnergy = (hass: MockHomeAssistant) => {
     solar_forecast_domains: [],
   }));
   hass.mockWS("energy/validate", () => ({
-    energy_sources: prefs.energy_sources.map(() => []),
-    device_consumption: prefs.device_consumption.map(() => []),
-    device_consumption_water: prefs.device_consumption_water.map(() => []),
-    device_consumption_gas: prefs.device_consumption_gas.map(() => []),
-    device_consumption_heat: prefs.device_consumption_heat.map(() => []),
+    sources: prefs.sources.map(() => []),
+    devices: prefs.devices.map(() => []),
     fixed_costs: prefs.fixed_costs.map(() => []),
   }));
   hass.mockWS(

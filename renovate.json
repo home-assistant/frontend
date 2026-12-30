@@ -104,8 +104,11 @@
       "rangeStrategy": "widen"
     },
     {
-      "description": "Keep semver ranges for dependencies of the published components package, so consumers can share one copy with other libraries",
-      "matchFileNames": ["packages/components/package.json"],
+      "description": "Keep semver ranges for dependencies of the published packages, so consumers can share one copy with other libraries",
+      "matchFileNames": [
+        "packages/components/package.json",
+        "packages/frontend-sdk/package.json"
+      ],
       "matchDepTypes": ["dependencies"],
       "rangeStrategy": "bump"
     },

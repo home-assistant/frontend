@@ -86,7 +86,7 @@ export class HuiDistributionCardEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_configEntities", "0", "entity"] })
-  private _firstEntityStateObj?: HassEntityState;
+  private _firstEntityStateObj?: HassEntityState | null;
 
   public setConfig(config: DistributionCardConfig): void {
     assert(config, cardConfigStruct);

@@ -518,7 +518,7 @@ class HaConfigSectionStorage extends LitElement {
           "ui.panel.config.storage.network_mounts.errors.reload",
           { mount: mount.name }
         ),
-        text: extractApiErrorMessage(err),
+        text: extractApiErrorMessage(err, this._i18n.localize),
       });
       return;
     }

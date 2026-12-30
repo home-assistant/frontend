@@ -11,10 +11,9 @@ import {
   queryAssignedElements,
   state,
 } from "lit/decorators";
-import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
-import { computeCssColor } from "../common/color/compute-color";
+import { renderColorBadge } from "../common/color/render-color-badge";
 import { fireEvent } from "../common/dom/fire_event";
 import {
   apiContext,
@@ -45,18 +44,6 @@ import {
 import "./ha-svg-icon";
 
 const ADD_NEW_ID = "___ADD_NEW___";
-
-export const renderLabelColorBadge = (color: string | undefined) =>
-  html`<div
-    style=${styleMap({
-      backgroundColor: color ? computeCssColor(color) : undefined,
-      borderRadius: "var(--ha-border-radius-md)",
-      border: "1px solid var(--outline-color)",
-      boxSizing: "border-box",
-      width: "var(--ha-space-5)",
-      height: "var(--ha-space-5)",
-    })}
-  ></div>`;
 
 @customElement("ha-label-picker")
 export class HaLabelPicker extends LitElement {
@@ -159,7 +146,7 @@ export class HaLabelPicker extends LitElement {
       ${
         item.id !== ADD_NEW_ID
           ? html`<div slot="trailing-supporting-text">
-              ${renderLabelColorBadge(item.color)}
+              ${renderColorBadge(item.color)}
             </div>`
           : nothing
       }

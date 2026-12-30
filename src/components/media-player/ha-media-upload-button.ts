@@ -10,7 +10,8 @@ import { apiContext } from "../../data/context";
 import type { MediaPlayerItem } from "../../data/media-player";
 import {
   isLocalMediaSourceContentId,
-  uploadLocalMedia,
+  LOCAL_MEDIA_UPLOAD_ACCEPT,
+  uploadLocalMediaFiles,
 } from "../../data/media_source";
 import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import "../ha-button";
@@ -70,38 +71,34 @@ class MediaUploadButton extends LitElement {
     }
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "audio/*,video/*,image/*";
+    input.accept = LOCAL_MEDIA_UPLOAD_ACCEPT;
     input.multiple = true;
     input.addEventListener(
       "change",
       async () => {
         fireEvent(this, "uploading");
-        const files = input.files!;
+        const files = Array.from(input.files!);
         document.body.removeChild(input);
-        const target = this.currentItem!.media_content_id!;
 
-        for (let i = 0; i < files.length; i++) {
-          this._uploading = files.length - i;
-
-          try {
-            // eslint-disable-next-line no-await-in-loop
-            await uploadLocalMedia(
-              this._api.fetchWithAuth,
-              this._localize,
-              target,
-              files[i]
-            );
-          } catch (err: any) {
-            showAlertDialog(this, {
-              text: this._localize(
-                "ui.components.media-browser.file_management.upload_failed",
-                {
-                  reason: err.message || err,
-                }
-              ),
-            });
-            break;
-          }
+        try {
+          await uploadLocalMediaFiles(
+            this._api.fetchWithAuth,
+            this._localize,
+            this.currentItem!.media_content_id!,
+            files,
+            (remaining) => {
+              this._uploading = remaining;
+            }
+          );
+        } catch (err: any) {
+          showAlertDialog(this, {
+            text: this._localize(
+              "ui.components.media-browser.file_management.upload_failed",
+              {
+                reason: err.message || err,
+              }
+            ),
+          });
         }
         this._uploading = 0;
         fireEvent(this, "media-refresh");

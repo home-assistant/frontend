@@ -6,7 +6,12 @@ import {
   mdiInformationOutline,
 } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import {
+  customElement,
+  property,
+  queryAssignedNodes,
+  state,
+} from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { estimateDirection } from "../common/util/estimate-direction";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
@@ -44,12 +49,54 @@ class HaAlert extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @queryAssignedNodes() private _messageNodes!: Node[];
+
+  @state() private _messageRtl = false;
+
+  // Lit can update text in place without triggering slotchange.
+  private _messageObserver = new MutationObserver(() =>
+    this._updateDirection()
+  );
+
+  public connectedCallback() {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._handleSlotChange();
+    }
+  }
+
+  private _handleSlotChange() {
+    this._messageObserver.disconnect();
+    for (const node of this._messageNodes) {
+      this._messageObserver.observe(node, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+    }
+    this._updateDirection();
+  }
+
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    this._messageObserver.disconnect();
+  }
+
+  private _updateDirection() {
+    const message = this._messageNodes
+      .map((node) => node.textContent)
+      .join(" ");
+    this._messageRtl = estimateDirection(message) === "rtl";
+  }
+
   public render() {
     return html`
       <div
         class="issue-type ${classMap({
           [this.alertType]: true,
-          ltr: estimateDirection(this.title) !== "rtl",
+          ltr: this.title
+            ? estimateDirection(this.title) !== "rtl"
+            : !this._messageRtl,
         })}"
         role="alert"
       >
@@ -65,7 +112,7 @@ class HaAlert extends LitElement {
                 ? html`<div class="title">${this.title}</div>`
                 : nothing
             }
-            <slot></slot>
+            <slot @slotchange=${this._handleSlotChange}></slot>
           </div>
           <div class="action">
             <slot name="action">

@@ -91,7 +91,7 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: WeatherEntity;
+  private _stateObj?: WeatherEntity | null;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })

@@ -4,9 +4,7 @@ import {
   applyServiceFieldVisibility,
   fillServiceFieldDefaults,
   getServiceCallEntityIds,
-  getServiceFieldDefaults,
-  getServiceFieldVisibility,
-  getServiceHiddenFields,
+  getServiceFlatFields,
 } from "../../src/data/service";
 
 describe("getServiceCallEntityIds", () => {
@@ -60,42 +58,20 @@ describe("getServiceCallEntityIds", () => {
 const asFields = (fields: Record<string, unknown>) =>
   fields as unknown as HassService["fields"];
 
-describe("getServiceFieldVisibility", () => {
-  it("keeps the condition of a top level field", () => {
-    expect(
-      getServiceFieldVisibility(
-        asFields({
-          a: { selector: { boolean: {} } },
-          b: { selector: { text: {} }, visible: { field: "a", value: true } },
-        })
-      )
-    ).toEqual([
-      ["a", undefined],
-      ["b", { field: "a", value: true }],
-    ]);
-  });
-
-  it("flattens the fields of a section", () => {
-    expect(
-      getServiceFieldVisibility(
-        asFields({
-          section: {
-            fields: {
-              a: { selector: { boolean: {} } },
-              b: { selector: { text: {} } },
-            },
-          },
-        })
-      )
-    ).toEqual([
-      ["a", []],
-      ["b", []],
-    ]);
+describe("getServiceFlatFields", () => {
+  it("keeps a top level field as it is", () => {
+    const fields = {
+      a: { selector: { boolean: {} } },
+      b: { selector: { text: {} }, visible: { field: "a", value: true } },
+    };
+    expect(getServiceFlatFields(asFields(fields))).toEqual(
+      Object.entries(fields)
+    );
   });
 
   it("gives the fields of a section the condition of the section", () => {
     expect(
-      getServiceFieldVisibility(
+      getServiceFlatFields(
         asFields({
           a: { selector: { boolean: {} } },
           section: {
@@ -111,21 +87,24 @@ describe("getServiceFieldVisibility", () => {
         })
       )
     ).toEqual([
-      ["a", undefined],
-      ["b", [{ field: "a", value: true }]],
+      ["a", { selector: { boolean: {} } }],
+      ["b", { selector: { text: {} }, visible: [{ field: "a", value: true }] }],
       [
         "c",
-        [
-          { field: "a", value: true },
-          { field: "b", operator: "exists" },
-        ],
+        {
+          selector: { text: {} },
+          visible: [
+            { field: "a", value: true },
+            { field: "b", operator: "exists" },
+          ],
+        },
       ],
     ]);
   });
 
   it("hides every field of a section that is never visible", () => {
     expect(
-      getServiceFieldVisibility(
+      getServiceFlatFields(
         asFields({
           section: {
             visible: false,
@@ -133,189 +112,48 @@ describe("getServiceFieldVisibility", () => {
           },
         })
       )
-    ).toEqual([["a", false]]);
+    ).toEqual([["a", { selector: { text: {} }, visible: false }]]);
   });
 });
 
-describe("getServiceHiddenFields", () => {
-  const modeFields = {
-    mode: {
-      required: true,
-      default: "clip",
-      selector: { select: { options: ["clip", "snapshot"] } },
-    },
-    advanced: {
-      fields: {
-        duration: {
-          required: true,
-          selector: { duration: {} },
-          visible: { field: "mode", value: "clip" },
-        },
-      },
-    },
-  } as unknown as HassService["fields"];
-  const visibility = getServiceFieldVisibility(modeFields);
-  const defaults = getServiceFieldDefaults(modeFields);
-
-  it("collects the defaults of fields, including fields in sections", () => {
-    expect(defaults).toEqual({ mode: "clip" });
-  });
-
-  it("evaluates a field without a value with its default", () => {
-    expect(getServiceHiddenFields(visibility, defaults, {})).toEqual(new Set());
-    expect(
-      getServiceHiddenFields(visibility, defaults, { mode: undefined })
-    ).toEqual(new Set());
-  });
-
-  it("never hides a field based on a template", () => {
-    expect(
-      getServiceHiddenFields(visibility, defaults, {
-        mode: "{{ states('input_select.mode') }}",
-      })
-    ).toEqual(new Set());
-  });
-
-  it("keeps the conditions that do not depend on a template", () => {
-    const fields = {
-      enabled: { selector: { boolean: {} } },
-      mode: { selector: { text: {} } },
-      section: {
-        visible: { field: "enabled", value: true },
-        fields: {
-          duration: {
-            selector: { duration: {} },
-            visible: { field: "mode", value: "clip" },
-          },
-        },
-      },
-    } as unknown as HassService["fields"];
-    expect(
-      getServiceHiddenFields(
-        getServiceFieldVisibility(fields),
-        {},
-        {
-          enabled: false,
-          mode: "{{ states('input_select.mode') }}",
-        }
-      )
-    ).toEqual(new Set(["duration"]));
-  });
-
-  it("uses the value of the field when it has one", () => {
-    expect(
-      getServiceHiddenFields(visibility, defaults, { mode: "snapshot" })
-    ).toEqual(new Set(["duration"]));
-  });
-});
-
-const playbackFields = {
+const sectionFields = asFields({
   until_end: {
     required: true,
     default: true,
     selector: { boolean: {} },
   },
-  duration: {
-    default: { seconds: 10 },
-    selector: { duration: {} },
+  advanced: {
     visible: { field: "until_end", value: false },
+    fields: {
+      duration: {
+        default: { seconds: 10 },
+        selector: { duration: {} },
+      },
+      loop: { required: true, selector: { boolean: {} } },
+    },
   },
-  loop: {
-    required: true,
-    selector: { boolean: {} },
-    visible: { field: "until_end", value: false },
-  },
-} as unknown as HassService["fields"];
+});
 
 describe("fillServiceFieldDefaults", () => {
-  it("adds no defaults to hidden fields", () => {
-    expect(fillServiceFieldDefaults(playbackFields, {}, true)).toEqual({
+  it("adds no defaults to the fields of a hidden section", () => {
+    expect(fillServiceFieldDefaults(sectionFields, {}, true)).toEqual({
       values: { until_end: true },
       changed: true,
-    });
-  });
-
-  it("keeps the values of hidden fields that are already set", () => {
-    const data = { until_end: true, duration: { seconds: 5 } };
-    expect(fillServiceFieldDefaults(playbackFields, data, false)).toEqual({
-      values: data,
-      changed: false,
     });
   });
 });
 
 describe("applyServiceFieldVisibility", () => {
-  it("removes the values of fields that get hidden", () => {
+  it("removes the values of the fields of a section that gets hidden", () => {
     expect(
       applyServiceFieldVisibility(
-        playbackFields,
+        sectionFields,
         { until_end: false, duration: { seconds: 5 }, loop: true },
         { until_end: true, duration: { seconds: 5 }, loop: true }
       )
     ).toEqual({
       data: { until_end: true },
       hidden: new Set(["duration", "loop"]),
-    });
-  });
-
-  it("gives fields that show again their default", () => {
-    expect(
-      applyServiceFieldVisibility(
-        playbackFields,
-        { until_end: true },
-        { until_end: false }
-      )
-    ).toEqual({
-      data: { until_end: false, duration: { seconds: 10 }, loop: false },
-      hidden: new Set(),
-    });
-  });
-
-  it("keeps the value of a field that stays visible", () => {
-    const fields = {
-      a: { selector: { boolean: {} } },
-      m: {
-        required: true,
-        selector: { boolean: {} },
-        visible: { field: "a", value: true },
-      },
-      x: {
-        selector: { number: {} },
-        visible: {
-          condition: "or",
-          conditions: [
-            { field: "a", value: false },
-            { field: "m", value: false },
-          ],
-        },
-      },
-    } as unknown as HassService["fields"];
-    expect(
-      applyServiceFieldVisibility(fields, { a: false, x: 5 }, { a: true, x: 5 })
-    ).toEqual({ data: { a: true, m: false, x: 5 }, hidden: new Set() });
-  });
-
-  it("gives defaults to fields shown by a restored default", () => {
-    const fields = {
-      enabled: { selector: { boolean: {} } },
-      mode: {
-        required: true,
-        default: "clip",
-        selector: { select: { options: ["clip", "snapshot"] } },
-        visible: { field: "enabled", value: true },
-      },
-      duration: {
-        required: true,
-        default: 5,
-        selector: { number: {} },
-        visible: { field: "mode", value: "clip" },
-      },
-    } as unknown as HassService["fields"];
-    expect(
-      applyServiceFieldVisibility(fields, { enabled: false }, { enabled: true })
-    ).toEqual({
-      data: { enabled: true, mode: "clip", duration: 5 },
-      hidden: new Set(),
     });
   });
 });

@@ -42,7 +42,11 @@ import {
   type ToolsStateView,
 } from "../../../../common/url/tools-state-query-params";
 import "../../../../components/chips/ha-assist-chip";
-import type { SortingChangedEvent } from "../../../../components/data-table/ha-data-table";
+import type {
+  ColumnWidthsChangedEvent,
+  DataTableColumnWidths,
+  SortingChangedEvent,
+} from "../../../../components/data-table/ha-data-table";
 import "../../../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../../../components/ha-dropdown";
 import "../../../../components/ha-dropdown-item";
@@ -181,6 +185,9 @@ class HaPanelDevState extends LitElement {
 
   @storage({ key: "devToolsStatesColumnOrder", state: true })
   private _columnOrder?: string[];
+
+  @storage({ key: "devToolsStatesColumnWidths", state: true })
+  private _columnWidths?: DataTableColumnWidths;
 
   // What the user last picked comes back on a refresh; a link shows its own
   // values without storing them
@@ -764,11 +771,13 @@ class HaPanelDevState extends LitElement {
         .narrow=${this.narrow}
         .hiddenColumns=${this._hiddenColumns}
         .columnOrder=${this._columnOrder}
+        .columnWidths=${this._columnWidths}
         .openEntityId=${openEntityId}
         .sortColumn=${this._sort.column}
         .sortDirection=${this._sort.direction}
         @tools-state-open=${this._openFromRow}
         @tools-state-columns-changed=${this._columnsChanged}
+        @column-widths-changed=${this._columnWidthsChanged}
         @sorting-changed=${this._sortingChanged}
       >
         ${
@@ -1028,6 +1037,10 @@ class HaPanelDevState extends LitElement {
   ) {
     this._columnOrder = ev.detail.columnOrder;
     this._hiddenColumns = ev.detail.hiddenColumns;
+  }
+
+  private _columnWidthsChanged(ev: HASSDomEvent<ColumnWidthsChangedEvent>) {
+    this._columnWidths = ev.detail.value;
   }
 
   private async _openFromRow(ev: HASSDomEvent<{ entityId: string }>) {

@@ -196,7 +196,7 @@ export class HaEntityContentPicker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -409,7 +409,7 @@ export class HaEntityContentPicker extends LitElement {
     }
     return this._defaultParts(
       this.defaultContent,
-      this._stateObj,
+      this._stateObj ?? undefined,
       this._registries
     );
   }
@@ -665,7 +665,7 @@ export class HaEntityContentPicker extends LitElement {
   ): (PickerComboBoxItem | string)[] => {
     const search = searchString?.trim().toLowerCase();
     const groups = this._getGroups(
-      this._stateObj,
+      this._stateObj ?? undefined,
       this._registries,
       this._localize,
       this._formatters

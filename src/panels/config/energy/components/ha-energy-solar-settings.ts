@@ -21,7 +21,7 @@ import type {
   EnergyValidationIssue,
   SolarSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isSolarSource, saveEnergyPreferences } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import {
@@ -45,10 +45,6 @@ import "../ha-energy-editor-page";
 import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
-
-const isSolarSource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is SolarSourceTypeEnergyPreference => source.type === "solar";
 
 @customElement("ha-energy-solar-settings")
 export class EnergySolarSettings extends LitElement {
@@ -115,14 +111,14 @@ export class EnergySolarSettings extends LitElement {
     const solarSources: SolarSourceTypeEnergyPreference[] = [];
     const solarValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isSolarSource(source)) {
         return;
       }
       solarSources.push(source);
 
       if (this.validationResult) {
-        solarValidation.push(this.validationResult.energy_sources[idx]);
+        solarValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -264,14 +260,14 @@ export class EnergySolarSettings extends LitElement {
         statsMetadata: this.statsMetadata,
         info: this.info!,
         source: source ? { ...source } : undefined,
-        solar_sources: preferences.energy_sources.filter(isSolarSource),
+        solar_sources: preferences.sources.filter(isSolarSource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };
   }
 
   private _sourceIndex(source: SolarSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -289,7 +285,7 @@ export class EnergySolarSettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is SolarSourceTypeEnergyPreference =>
           isSolarSource(src) && src.stat_energy_from === key
       );
@@ -328,7 +324,7 @@ export class EnergySolarSettings extends LitElement {
     source: SolarSourceTypeEnergyPreference,
     original?: SolarSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -337,7 +333,7 @@ export class EnergySolarSettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -364,9 +360,7 @@ export class EnergySolarSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {

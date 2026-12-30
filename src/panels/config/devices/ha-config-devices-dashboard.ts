@@ -119,6 +119,7 @@ import type {
   Route,
 } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
+import { areaGroupActions } from "../areas/area-group-actions";
 import { showAreaRegistryDetailDialog } from "../areas/show-dialog-area-registry-detail";
 import {
   getAreaTableColumn,
@@ -976,12 +977,14 @@ export class HaConfigDeviceDashboard extends LitElement {
           Object.values(this._filters).map((filter) => filter.value)
         )}
         .initialGroupColumn=${this._tableSettings.grouping}
-        .renderGroupActions=${this._groupActions(
-          this._tableSettings.grouping,
-          "integration",
-          devicesOutput,
-          deviceDomains
-        )}
+        .renderGroupActions=${
+          this._groupActions(
+            this._tableSettings.grouping,
+            "integration",
+            devicesOutput,
+            deviceDomains
+          ) ?? this._areaGroupActions(this._tableSettings.grouping, this._areas)
+        }
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
@@ -1448,6 +1451,8 @@ ${rejected
   private _groupActions = memoizeOne(
     integrationGroupActions<{ domains: string[] }>
   );
+
+  private _areaGroupActions = memoizeOne(areaGroupActions);
 
   private _handleCollapseChanged(ev: CustomEvent) {
     this._activeCollapsed = ev.detail.value;

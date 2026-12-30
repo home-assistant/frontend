@@ -78,6 +78,7 @@ import {
   registriesContext,
   statesContext,
 } from "../../../../data/context";
+import { areaGroupActions } from "../../areas/area-group-actions";
 import { getAreaTableColumn } from "../../common/data-table-columns";
 import { KeyboardShortcutMixin } from "../../../../mixins/keyboard-shortcut-mixin";
 import { haStyle } from "../../../../resources/styles";
@@ -642,6 +643,10 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
           .sortColumn=${this._sortColumn}
           .sortDirection=${this._sortDirection}
           .groupColumn=${this._groupColumn}
+          .renderGroupActions=${this._groupActions(
+            this._groupColumn,
+            this._registries.areas
+          )}
           .groupOrder=${this.groupOrder}
           .columnOrder=${this.columnOrder}
           .hiddenColumns=${this.hiddenColumns}
@@ -772,6 +777,8 @@ class HaPanelDevStatistics extends KeyboardShortcutMixin(LitElement) {
         this._setGroupColumn(action);
     }
   };
+
+  private _groupActions = memoizeOne(areaGroupActions);
 
   private _setGroupColumn(columnId?: string) {
     this._groupColumn = columnId;

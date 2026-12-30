@@ -65,7 +65,7 @@ class HuiValvePositionCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: ValveEntity;
+  private _stateObj?: ValveEntity | null;
 
   @state()
   @consumeLocalize()

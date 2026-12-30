@@ -62,7 +62,7 @@ export class HuiAreaControlsCardFeatureEditor
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_controlEntityIds"] })
-  private _controlEntityStates?: Record<string, HassEntityState>;
+  private _controlEntityStates?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

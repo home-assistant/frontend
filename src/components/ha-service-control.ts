@@ -24,6 +24,7 @@ import {
   servicesContext,
   statesContext,
 } from "../data/context";
+import { getHiddenFieldKeys } from "../data/field_visibility";
 import {
   fetchIntegrationManifest,
   type IntegrationManifest,
@@ -42,16 +43,13 @@ import {
   applyServiceFieldVisibility,
   fillServiceFieldDefaults,
   getService,
-  getServiceFieldDefaults,
-  getServiceFieldVisibility,
-  getServiceHiddenFields,
+  getServiceFlatFields,
   type ServiceField,
 } from "../data/service";
 import type { HassServiceTargetWithExclude } from "../data/target";
 import type { HomeAssistantRegistries, ValueChangedEvent } from "../types";
 import { documentationUrlForVersion } from "../util/documentation-url";
 import { getSelectorFallbackValue } from "./ha-form/get-selector-fallback-value";
-import type { HaFormDataContainer, HaFormVisible } from "./ha-form/types";
 import "./ha-checkbox";
 import type { HaCheckbox } from "./ha-checkbox";
 import "./ha-icon-button";
@@ -108,8 +106,6 @@ interface ExtHassService extends Omit<HassService, "fields"> {
   fields: Field[];
   flatFields: Field[];
   hasSelector: string[];
-  fieldVisibility: [string, HaFormVisible | undefined][];
-  fieldDefaults: HaFormDataContainer;
 }
 
 @customElement("ha-service-control")
@@ -308,35 +304,18 @@ export class HaServiceControl extends LitElement {
         selector: value.selector as Selector | undefined,
       }));
 
-      const flatFields: Field[] = [];
-      const hasSelector: string[] = [];
-      fields.forEach((field) => {
-        if ((field as any).fields) {
-          Object.entries((field as any).fields).forEach(([key, subField]) => {
-            flatFields.push({ ...(subField as Field), key });
-            if ((subField as any).selector) {
-              hasSelector.push(key);
-            }
-          });
-        } else {
-          flatFields.push(field);
-          if (field.selector) {
-            hasSelector.push(field.key);
-          }
-        }
-      });
+      const flatFields: Field[] = getServiceFlatFields(
+        serviceDomains[domain][serviceName].fields
+      ).map(([key, field]) => ({ ...field, key }));
+      const hasSelector = flatFields
+        .filter((field) => field.selector)
+        .map((field) => field.key);
 
       return {
         ...serviceDomains[domain][serviceName],
         fields,
         flatFields,
         hasSelector,
-        fieldVisibility: getServiceFieldVisibility(
-          serviceDomains[domain][serviceName].fields
-        ),
-        fieldDefaults: getServiceFieldDefaults(
-          serviceDomains[domain][serviceName].fields
-        ),
       };
     }
   );
@@ -347,9 +326,8 @@ export class HaServiceControl extends LitElement {
       data: Record<string, any> | undefined
     ): Set<string> =>
       serviceData
-        ? getServiceHiddenFields(
-            serviceData.fieldVisibility,
-            serviceData.fieldDefaults,
+        ? getHiddenFieldKeys(
+            serviceData.flatFields.map((field) => [field.key, field]),
             data
           )
         : new Set()

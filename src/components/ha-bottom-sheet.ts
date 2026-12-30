@@ -4,6 +4,7 @@ import type { ContextType } from "@lit/context";
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
+import { findAutofocusElement } from "../common/dom/find-autofocus-element";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { isSwipeLocked } from "../common/dom/is-swipe-locked";
@@ -74,8 +75,6 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
 
   @query("#body") private _bodyElement!: HTMLDivElement;
 
-  @query("[autofocus]") private _autofocusElement?: HTMLElement;
-
   protected get scrollableElement(): HTMLElement | null {
     return this._bodyElement;
   }
@@ -87,17 +86,19 @@ export class HaBottomSheet extends ScrollableFadeMixin(LitElement) {
   private _escapePressed = false;
 
   private _handleShow = async (ev: Event) => {
+    // Ignore bubbled wa-show events from nested elements (e.g., a dropdown)
+    if (ev.eventPhase !== Event.AT_TARGET) {
+      return;
+    }
     this._drawerOpen = true;
     this.open = true;
-    if (ev.eventPhase === Event.AT_TARGET) {
-      setModalOpen(this._drawer, true);
-    }
+    setModalOpen(this._drawer, true);
     fireEvent(this, "opened");
 
     await this.updateComplete;
 
     requestAnimationFrame(() => {
-      const element = this._autofocusElement;
+      const element = findAutofocusElement(this);
       if (
         this._hassConfig?.auth.external &&
         isIosApp(this._hassConfig.auth.external)

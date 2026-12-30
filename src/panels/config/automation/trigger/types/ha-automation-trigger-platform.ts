@@ -10,6 +10,10 @@ import {
   configContext,
   internationalizationContext,
 } from "../../../../../data/context";
+import {
+  applyFieldVisibility,
+  getHiddenFieldKeys,
+} from "../../../../../data/field_visibility";
 import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { afterNextRender } from "../../../../../common/util/render-status";
@@ -18,7 +22,10 @@ import { getSelectorFallbackValue } from "../../../../../components/ha-form/get-
 import "../../../../../components/ha-selector/ha-selector";
 import "../../../../../components/ha-settings-row";
 import type { PlatformTrigger } from "../../../../../data/automation";
-import { TRIGGER_ROW_CONFIG_KEYS } from "../../../../../data/automation";
+import {
+  fillPlatformItemDefaults,
+  TRIGGER_ROW_CONFIG_KEYS,
+} from "../../../../../data/automation";
 import type { IntegrationManifest } from "../../../../../data/integration";
 import { fetchIntegrationManifest } from "../../../../../data/integration";
 import type { TargetSelector } from "../../../../../data/selector";
@@ -140,44 +147,18 @@ export class HaPlatformTrigger extends LitElement {
       this.description?.fields
     ) {
       const hadOptions = "options" in this.trigger;
-      const updatedOptions = this.trigger.options
-        ? { ...this.trigger.options }
-        : {};
-      const loadDefaults = !hadOptions;
-      let updatedDefaultValue = false;
-      // Set mandatory bools without a default value to false
-      Object.entries(this.description.fields).forEach(([key, field]) => {
-        if (
-          field.selector &&
-          field.required &&
-          field.default === undefined &&
-          "boolean" in field.selector &&
-          updatedOptions[key] === undefined
-        ) {
-          updatedDefaultValue = true;
-          updatedOptions[key] = false;
-        } else if (
-          loadDefaults &&
-          field.selector &&
-          field.default !== undefined &&
-          updatedOptions[key] === undefined &&
-          !(
-            field.selector &&
-            "automation_behavior" in field.selector &&
-            this.description?.target &&
-            !this.trigger?.target
-          )
-        ) {
-          updatedDefaultValue = true;
-          updatedOptions[key] = field.default;
-        }
-      });
+      const filled = fillPlatformItemDefaults(
+        this.description,
+        this.trigger.target,
+        this.trigger.options ?? {},
+        !hadOptions
+      );
 
-      if (!hadOptions || updatedDefaultValue) {
+      if (!hadOptions || filled.changed) {
         fireEvent(this, "value-changed", {
           value: {
             ...this.trigger,
-            options: updatedOptions,
+            options: filled.values,
           },
         });
       }
@@ -200,6 +181,11 @@ export class HaPlatformTrigger extends LitElement {
     const triggerDesc = this.description;
 
     const shouldRenderDataYaml = !triggerDesc?.fields;
+
+    const hiddenFields = this._hiddenFields(
+      triggerDesc?.fields,
+      this.trigger.options
+    );
 
     const hasOptional = Boolean(
       triggerDesc?.fields &&
@@ -260,13 +246,15 @@ export class HaPlatformTrigger extends LitElement {
               @value-changed=${this._dataChanged}
             ></ha-yaml-editor>`
           : Object.entries(triggerDesc.fields).map(([fieldName, dataField]) =>
-              this._renderField(
-                fieldName,
-                dataField,
-                hasOptional,
-                domain,
-                triggerName
-              )
+              hiddenFields.has(fieldName)
+                ? nothing
+                : this._renderField(
+                    fieldName,
+                    dataField,
+                    hasOptional,
+                    domain,
+                    triggerName
+                  )
             )
       }
     `;
@@ -279,6 +267,31 @@ export class HaPlatformTrigger extends LitElement {
           ${targetErrorText(this._i18n.localize, error)}
         </ha-input-helper-text>`
       : nothing;
+  }
+
+  private _hiddenFields = memoizeOne(
+    (
+      fields: TriggerDescription["fields"] | undefined,
+      options: Record<string, unknown> | undefined
+    ): Set<string> => {
+      if (!fields) {
+        return new Set();
+      }
+      return getHiddenFieldKeys(Object.entries(fields), options);
+    }
+  );
+
+  private _applyFieldVisibility(options: Record<string, unknown>) {
+    if (!this.description?.fields) {
+      return options;
+    }
+    const result = applyFieldVisibility(
+      Object.entries(this.description.fields),
+      this.trigger.options,
+      options
+    );
+    result.hidden.forEach((key) => this._checkedKeys.delete(key));
+    return result.data;
   }
 
   private _targetSelector = memoizeOne(
@@ -425,7 +438,7 @@ export class HaPlatformTrigger extends LitElement {
     fireEvent(this, "value-changed", {
       value: {
         ...this.trigger,
-        options,
+        options: this._applyFieldVisibility(options),
       },
     });
   }
@@ -478,7 +491,7 @@ export class HaPlatformTrigger extends LitElement {
       fireEvent(this, "value-changed", {
         value: {
           ...this.trigger,
-          options,
+          options: this._applyFieldVisibility(options),
         },
       });
     }
@@ -535,10 +548,15 @@ export class HaPlatformTrigger extends LitElement {
       }
 
       const [behaviorFieldName, behaviorField] = behaviorFieldEntry;
+      const hiddenFields = this._hiddenFields(
+        this.description?.fields,
+        this.trigger?.options
+      );
       if (
         this.trigger?.target &&
         this._resolvedTargetEntityCount > 1 &&
-        this.trigger.options?.[behaviorFieldName] === undefined
+        this.trigger.options?.[behaviorFieldName] === undefined &&
+        !hiddenFields.has(behaviorFieldName)
       ) {
         const behaviorDefault = behaviorField.default;
         if (behaviorDefault !== undefined) {

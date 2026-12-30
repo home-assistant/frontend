@@ -17,6 +17,7 @@ import type { PropertyValues } from "lit";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { renderColorBadge } from "../../../common/color/render-color-badge";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
@@ -42,7 +43,6 @@ import "../../../components/ha-dropdown-item";
 import "../../../components/ha-button";
 import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
-import { renderLabelColorBadge } from "../../../components/ha-label-picker";
 import "../../../components/ha-svg-icon";
 import {
   apiContext,
@@ -195,7 +195,7 @@ export class HaConfigLabels extends LitElement {
           showNarrow: true,
           label: localize("ui.panel.config.labels.headers.color"),
           type: "icon",
-          template: (label) => renderLabelColorBadge(label.color ?? undefined),
+          template: (label) => renderColorBadge(label.color ?? undefined),
         },
         name: {
           title: localize("ui.panel.config.labels.headers.name"),

@@ -65,7 +65,7 @@ class HuiTargetHumidityCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HumidifierEntity | ClimateEntity;
+  private _stateObj?: HumidifierEntity | ClimateEntity | null;
 
   @state()
   @consume({ context: apiContext, subscribe: true })
@@ -114,7 +114,7 @@ class HuiTargetHumidityCardFeature
       return;
     }
     const oldStateObj = changedProp.get("_stateObj") as
-      HassEntityState | undefined;
+      HassEntityState | null | undefined;
     if (oldStateObj?.entity_id !== this._stateObj?.entity_id) {
       this._pendingSync.reset();
       this._syncTargetHumidity();

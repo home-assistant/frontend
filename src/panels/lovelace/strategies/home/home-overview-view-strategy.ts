@@ -10,7 +10,7 @@ import {
 import { floorDefaultIcon } from "../../../../components/ha-floor-icon";
 import type { AreaRegistryEntry } from "../../../../data/area/area_registry";
 import type { EnergyPreferences } from "../../../../data/energy";
-import { getEnergyPreferences } from "../../../../data/energy";
+import { getEnergyPreferences, isGridSource } from "../../../../data/energy";
 import { getHomeBatteryStateOfChargeEntities } from "../../../../data/energy-battery";
 import type { SecurityAlertEntityConfig } from "../../../../data/frontend";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
@@ -396,8 +396,8 @@ export class HomeOverviewViewStrategy extends ReactiveElement {
 
     const hasEnergy =
       hass.panels.energy &&
-      (energyPrefs?.energy_sources.some(
-        (source) => source.type === "grid" && !!source.stat_energy_from
+      (energyPrefs?.sources.some(
+        (source) => isGridSource(source) && !!source.stat_energy_from
       ) ??
         false);
 

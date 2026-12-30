@@ -80,6 +80,11 @@ export default class HaAutomationAction extends AutomationSortableListMixin<Acti
     this.highlightedActions = items;
   }
 
+  protected firstUpdated(changedProps: PropertyValues<this>) {
+    super.firstUpdated(changedProps);
+    this._i18n.loadFragmentTranslation("config");
+  }
+
   protected render() {
     return html`
       <ha-sortable

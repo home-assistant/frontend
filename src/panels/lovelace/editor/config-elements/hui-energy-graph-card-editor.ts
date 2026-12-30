@@ -5,6 +5,7 @@ import {
   assert,
   assign,
   boolean,
+  enums,
   literal,
   object,
   optional,
@@ -22,6 +23,7 @@ import type {
   EnergyDistributionCardConfig,
   PowerSourcesGraphCardConfig,
 } from "../../cards/types";
+import { METERED_RESOURCES } from "../../../../data/energy-resources";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -75,6 +77,7 @@ const SCHEMA: HaFormSchema[] = [
       value: [
         "energy-usage-graph",
         "energy-solar-graph",
+        "energy-resource-graph",
         "energy-gas-graph",
         "energy-heat-graph",
         "energy-water-graph",
@@ -103,8 +106,10 @@ const cardConfigStruct = assign(
       literal("energy-solar-graph"),
       literal("energy-usage-graph"),
       literal("energy-water-graph"),
+      literal("energy-resource-graph"),
       literal("power-sources-graph"),
     ]),
+    resource: optional(enums(METERED_RESOURCES.map(({ key }) => key))),
     title: optional(string()),
     collection_key: optional(string()),
     show_legend: optional(boolean()),

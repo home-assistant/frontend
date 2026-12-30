@@ -5,6 +5,7 @@ import type {
 } from "home-assistant-js-websocket";
 import { hasTemplate } from "../common/string/has-template";
 import { deepEqual } from "../common/util/deep-equal";
+import type { HaFormVisible } from "../components/ha-form/types";
 import type { HomeAssistant } from "../types";
 import { getAutomationActionType } from "./action";
 import type {
@@ -17,9 +18,11 @@ import {
   ACTION_ROW_CONFIG_KEYS,
   CONDITION_ROW_CONFIG_KEYS,
   TRIGGER_ROW_CONFIG_KEYS,
+  fillPlatformItemDefaults,
   pickRowConfig,
 } from "./automation";
 import type { ConditionDescriptions } from "./condition";
+import { applyFieldVisibility } from "./field_visibility";
 import type { Action, ServiceAction } from "./script";
 import {
   applyServiceFieldVisibility,
@@ -28,7 +31,6 @@ import {
   getServiceFlatFields,
 } from "./service";
 import {
-  fillFieldDefaults,
   filterTargetForSelector,
   type Selector,
   type TargetSelector,
@@ -41,6 +43,7 @@ interface Field {
   selector?: Selector;
   required?: boolean;
   default?: unknown;
+  visible?: HaFormVisible;
 }
 
 type Fields = Record<string, Field>;
@@ -130,9 +133,6 @@ const getTargetFilter = (
     ? (description.target ?? {})
     : undefined;
 
-const isAutomationBehavior = (field: Field) =>
-  !!field.selector && "automation_behavior" in field.selector;
-
 // Ids with a dot are platforms even before descriptions load.
 export const isPlatformTrigger = (
   trigger: Trigger,
@@ -193,14 +193,20 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
       areas
     );
   const fields = description.fields ?? {};
+  const ported = portFields(old?.options, fields, old?.description?.fields);
   // Fill the defaults the editors would fill for a new item, so they don't
   // change the replaced item again, which would add a second undo step.
-  const options = fillFieldDefaults(
-    portFields(old?.options, fields, old?.description?.fields),
-    Object.entries(fields),
-    true,
-    (field) => isAutomationBehavior(field) && !!description.target && !target
+  const filled = fillPlatformItemDefaults(
+    description,
+    target,
+    ported,
+    true
   ).values;
+  const { data: options } = applyFieldVisibility(
+    Object.entries(fields),
+    undefined,
+    filled
+  );
   return setTarget({ ...item, options }, target);
 };
 

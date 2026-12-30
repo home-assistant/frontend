@@ -1,4 +1,4 @@
-import type { FieldTranslations } from "../../utils/field/field-base";
+import type { TextFieldTranslations } from "../../utils/field/text-field-base";
 
 export type HacInputType =
   | "date"
@@ -12,23 +12,7 @@ export type HacInputType =
   | "time"
   | "url";
 
-export const VALIDITY_KEYS = [
-  "valueMissing",
-  "typeMismatch",
-  "patternMismatch",
-  "tooLong",
-  "tooShort",
-  "rangeUnderflow",
-  "rangeOverflow",
-  "stepMismatch",
-  "badInput",
-] as const;
-
-/** A constraint of the native input that the value can fail. */
-export type HacInputValidityKey = (typeof VALIDITY_KEYS)[number];
-
-export interface HacInputTranslations
-  extends FieldTranslations, Partial<Record<HacInputValidityKey, string>> {
+export interface HacInputTranslations extends TextFieldTranslations {
   /** Name of the clear button. */
   clear: string;
   /** Name of the button that shows the password. */

@@ -18,6 +18,8 @@ import type {
 import type { LovelaceCardFeatureEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
 
+type EntityModesStyle = "dropdown" | "icons";
+
 export interface EntityModesCardFeatureEditorDescriptor<
   TConfig extends LovelaceCardFeatureConfig,
 > {
@@ -27,7 +29,7 @@ export interface EntityModesCardFeatureEditorDescriptor<
   i18nFeatureId: string;
   /** Config key for the reorderable multiselect (for example `fan_modes`). */
   modeField: keyof TConfig & string;
-  defaultStyle: "dropdown" | "icons";
+  defaultStyle: EntityModesStyle;
   /** Attribute holding the current mode, or undefined when the mode is the state of the entity. */
   stateAttribute?: string;
   /** Modes used when enabling customize without a prior selection. */
@@ -38,6 +40,12 @@ type EntityModesFormData<TConfig extends LovelaceCardFeatureConfig> =
   TConfig & {
     customize_modes: boolean;
   };
+
+// Icons and buttons both render `ha-control-select` segments; `feature_style_buttons` is the number stepper.
+const ENTITY_MODES_STYLE_IMAGES: Record<EntityModesStyle, string> = {
+  dropdown: "dropdown",
+  icons: "segments",
+};
 
 function stripCustomizeModes<TConfig extends LovelaceCardFeatureConfig>(
   value: EntityModesFormData<TConfig>
@@ -58,7 +66,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -83,9 +91,16 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
           selector: {
             select: {
               multiple: false,
-              mode: "list",
+              mode: "box",
               translation_key: "style",
-              options: ["dropdown", "icons"],
+              options: (["dropdown", "icons"] as const).map((style) => ({
+                value: style,
+                image: {
+                  src: `/static/images/form/feature_style_${ENTITY_MODES_STYLE_IMAGES[style]}.svg`,
+                  src_dark: `/static/images/form/feature_style_${ENTITY_MODES_STYLE_IMAGES[style]}_dark.svg`,
+                  flip_rtl: true,
+                },
+              })),
             },
           },
         },
@@ -160,7 +175,7 @@ export abstract class HuiEntityModesCardFeatureEditorBase<
     if (customize_modes && !cfg[modeKey]) {
       cfg = {
         ...cfg,
-        [modeField]: getAvailableModesOrdered(this._stateObj),
+        [modeField]: getAvailableModesOrdered(this._stateObj ?? undefined),
       } as TConfig;
     }
     if (!customize_modes && cfg[modeKey] !== undefined) {

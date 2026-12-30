@@ -49,11 +49,15 @@ import {
   formattersContext,
   fullEntitiesContext,
   internationalizationContext,
+  manifestsContext,
+  servicesContext,
   statesContext,
 } from "../../../../data/context";
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
+import type { DomainManifestLookup } from "../../../../data/integration";
 import type { Action, Option } from "../../../../data/script";
 import { migrateAutomationAction } from "../../../../data/script";
+import { describeAction } from "../../../../data/script_i18n";
 import { showPromptDialog } from "../../../../dialogs/generic/show-dialog-box";
 import type { HomeAssistantFormatters } from "../../../../types";
 import { isMac } from "../../../../util/is_mac";
@@ -95,6 +99,14 @@ export default class HaAutomationOptionRow extends LitElement {
   @state()
   @consume({ context: entitiesContext, subscribe: true })
   private _entities!: ContextType<typeof entitiesContext>;
+
+  @state()
+  @consume({ context: servicesContext, subscribe: true })
+  private _services!: ContextType<typeof servicesContext>;
+
+  @state()
+  @consume({ context: manifestsContext, subscribe: true })
+  private _manifests?: DomainManifestLookup;
 
   @property({ attribute: false }) public option?: Option;
 
@@ -200,7 +212,8 @@ export default class HaAutomationOptionRow extends LitElement {
   }
 
   private _expandedChanged(ev) {
-    if (ev.currentTarget.id !== "option") {
+    // Nested panels bubble their own expanded-changed events
+    if (ev.target !== ev.currentTarget) {
       return;
     }
     this._expanded = ev.detail.expanded;
@@ -233,6 +246,40 @@ export default class HaAutomationOptionRow extends LitElement {
       str += this._localize(
         "ui.panel.config.automation.editor.actions.type.choose.option_description_additional",
         { numberOfAdditionalConditions: conditions.length - 1 }
+      );
+    }
+    return str;
+  }
+
+  private _renderDefaultDescription() {
+    const actions = ensureArray(this.defaultActions ?? []);
+    if (actions.length === 0) {
+      return html`<span class="empty"
+        >${this._localize(
+          "ui.panel.config.automation.editor.actions.type.choose.no_actions"
+        )}</span
+      >`;
+    }
+    let str = capitalizeFirstLetter(
+      describeAction(
+        actions[0],
+        this._entityReg,
+        this._localize,
+        this._i18n.locale,
+        this._config.config,
+        this._states,
+        this._entities,
+        this._services,
+        this._formatters,
+        undefined,
+        undefined,
+        this._manifests
+      )
+    );
+    if (actions.length > 1) {
+      str += this._localize(
+        "ui.panel.config.automation.editor.actions.type.choose.default_description_additional",
+        { numberOfAdditionalActions: actions.length - 1 }
       );
     }
     return str;
@@ -275,9 +322,15 @@ export default class HaAutomationOptionRow extends LitElement {
                 "ui.panel.config.automation.editor.actions.type.choose.option",
                 { number: this.index + 1 }
               )}: ${this.option.alias || (this._expanded ? "" : this._getDescription(!!triggerCondition))}`
-            : this._localize(
-                "ui.panel.config.automation.editor.actions.type.choose.default"
-              )
+            : html`<span
+                >${this._localize(
+                  "ui.panel.config.automation.editor.actions.type.choose.default"
+                )}${
+                  this._expanded
+                    ? nothing
+                    : html`: ${this._renderDefaultDescription()}`
+                }</span
+              >`
         }
         ${
           triggerCondition
@@ -558,7 +611,6 @@ export default class HaAutomationOptionRow extends LitElement {
                 <ha-expansion-panel
                   left-chevron
                   @expanded-changed=${this._expandedChanged}
-                  id="option"
                 >
                   ${this._renderRow()}
                 </ha-expansion-panel>
@@ -828,6 +880,7 @@ export default class HaAutomationOptionRow extends LitElement {
       return;
     }
 
+    this._expanded = true;
     this.updateComplete.then(() => {
       this.shadowRoot!.querySelector("ha-expansion-panel")!.expanded = true;
     });
@@ -874,6 +927,9 @@ export default class HaAutomationOptionRow extends LitElement {
         }
         h4.top {
           margin-top: 0;
+        }
+        .empty {
+          color: var(--ha-color-text-secondary);
         }
       `,
     ];

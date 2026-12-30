@@ -114,7 +114,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
 
   @state()
   @consumeEntityStates({ entityIdPath: ["_trackedEntityIds"] })
-  private _entityStates?: Record<string, HassEntityState>;
+  private _entityStates?: Record<string, HassEntityState> | null;
 
   // Read by @consumeEntityStates
   protected get _trackedEntityIds(): string[] {
@@ -219,7 +219,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
     const hasBattery = types.battery !== undefined;
     const hasGas = types.gas !== undefined;
     const hasWater = types.water !== undefined;
-    const gasUnit = this._data.gasUnit;
+    const gasUnit = this._data.units.gas;
     const gasDisplayPrecisions = types.gas
       ?.filter(
         (source) =>
@@ -284,7 +284,10 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
             soc: source.stat_soc
               ? Number(this._entityStates?.[source.stat_soc]?.state)
               : NaN,
-            capacity: getBatteryCapacity(source, this._entityStates),
+            capacity: getBatteryCapacity(
+              source,
+              this._entityStates ?? undefined
+            ),
           }))
           .filter((battery) => Number.isFinite(battery.soc));
         if (socBatteries.length) {
@@ -514,7 +517,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             ${formatConsumptionShort(
                               this._i18n.locale,
                               gasUsage,
-                              this._data.gasUnit,
+                              this._data.units.gas,
                               undefined,
                               gasDisplayPrecision
                             )}
@@ -545,7 +548,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                               ${formatConsumptionShort(
                                 this._i18n.locale,
                                 waterUsage,
-                                this._data.waterUnit
+                                this._data.units.water
                               )}
                             </div>
                             <div class="flow">
@@ -786,7 +789,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             ${formatConsumptionShort(
                               this._i18n.locale,
                               waterUsage,
-                              this._data.waterUnit
+                              this._data.units.water
                             )}
                           </div>
                           <span class="label"

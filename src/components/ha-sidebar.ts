@@ -996,6 +996,9 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
 
         ha-list-item-button.user {
           --ha-row-item-padding-inline: var(--ha-space-2) 0;
+          /* Line the name up with the other items: 8px + 32px + 12px matches
+             their 12px + 24px + 16px */
+          --ha-row-item-gap: var(--ha-space-3);
         }
 
         .spacer {

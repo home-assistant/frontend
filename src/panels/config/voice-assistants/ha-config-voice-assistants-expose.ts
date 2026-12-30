@@ -64,6 +64,7 @@ import type {
   HomeAssistantInternationalization,
   Route,
 } from "../../../types";
+import { areaGroupActions } from "../areas/area-group-actions";
 import {
   getAreaTableColumn,
   getDomainTableColumn,
@@ -592,6 +593,10 @@ export class VoiceAssistantsExpose extends LitElement {
         clickable
         .initialSorting=${this._tableSettings.sorting}
         .initialGroupColumn=${this._tableSettings.grouping}
+        .renderGroupActions=${this._groupActions(
+          this._tableSettings.grouping,
+          this._areas
+        )}
         .initialCollapsedGroups=${this._activeCollapsed}
         .columnOrder=${this._activeColumnOrder}
         .hiddenColumns=${this._activeHiddenColumns}
@@ -792,6 +797,8 @@ export class VoiceAssistantsExpose extends LitElement {
   private _clearFilter() {
     navigate(window.location.pathname, { replace: true });
   }
+
+  private _groupActions = memoize(areaGroupActions);
 
   private _handleCollapseChanged(ev: CustomEvent) {
     this._activeCollapsed = ev.detail.value;

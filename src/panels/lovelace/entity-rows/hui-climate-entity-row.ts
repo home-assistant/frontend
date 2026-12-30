@@ -20,7 +20,7 @@ class HuiClimateEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: ClimateEntity;
+  private _stateObj?: ClimateEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 

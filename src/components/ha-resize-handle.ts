@@ -33,61 +33,6 @@ export interface HaResizeMenuAction {
 /** An item or visual divider in the resize handle's menu. */
 export type HaResizeMenuItem = HaResizeMenuAction | "divider";
 
-const RESIZE_ANIMATION_MS = 150;
-
-/**
- * Smoothly eases a resize value with cubic ease-out, jumping straight to `to`
- * when motion is reduced or the delta is below `epsilon`. Returns a cancel
- * callback while the animation is running, or `undefined` when it ran at once.
- */
-export const animateResize = ({
-  from,
-  to,
-  onFrame,
-  onDone,
-  duration = RESIZE_ANIMATION_MS,
-  epsilon = 0.05,
-}: {
-  from: number;
-  to: number;
-  onFrame: (value: number) => void;
-  onDone: (value: number) => void;
-  duration?: number;
-  epsilon?: number;
-}): (() => void) | undefined => {
-  if (
-    Math.abs(to - from) < epsilon ||
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  ) {
-    onDone(to);
-    return undefined;
-  }
-
-  let frame: number | undefined;
-  const start = performance.now();
-
-  const step = (now: number) => {
-    const progress = Math.min(1, (now - start) / duration);
-    if (progress < 1) {
-      const eased = 1 - (1 - progress) ** 3;
-      onFrame(from + (to - from) * eased);
-      frame = requestAnimationFrame(step);
-    } else {
-      frame = undefined;
-      onDone(to);
-    }
-  };
-
-  frame = requestAnimationFrame(step);
-
-  return () => {
-    if (frame !== undefined) {
-      cancelAnimationFrame(frame);
-      frame = undefined;
-    }
-  };
-};
-
 const RESIZE_SLOP = 4;
 const RESIZE_TOUCH_SLOP = 8;
 const DOUBLE_CLICK_DELAY = 250;
@@ -567,13 +512,6 @@ export class HaResizeHandle extends LitElement {
       anchor.style.cssText = `left:${offset}px;right:auto;width:1px;top:0;bottom:0`;
     } else {
       anchor.style.cssText = `top:${offset}px;bottom:auto;height:1px;left:0;right:0`;
-    }
-  }
-
-  /** Recalculate the open menu's position after the host moves this handle. */
-  public repositionMenu(): void {
-    if (this._menuOpen) {
-      this._menu?.reposition();
     }
   }
 

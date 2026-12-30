@@ -3,6 +3,9 @@ import type { LocalizeFunc } from "../../../../src/common/translations/localize"
 import type { ConfigPath } from "../../../../src/common/util/config-path";
 import type { ConfigValidationError } from "../../../../src/data/config";
 import {
+  BLUEPRINT_PATH,
+  blueprintInputErrors,
+  blueprintInputOf,
   configErrorPath,
   errorMessage,
   errorOwner,
@@ -103,6 +106,70 @@ describe("automation errors", () => {
     );
     expect(errorText(localize, errors[3], ["triggers", 1])).toBe("row itself");
     expect(errorText(localize, errors[4])).toBe("triggers[2].for: other row");
+  });
+
+  it.each<[ConfigPath, string | undefined]>([
+    [["use_blueprint", "input", "my_triggers", 1], "my_triggers"],
+    [["use_blueprint", "input", "first"], "first"],
+    [["use_blueprint"], undefined],
+    [[], undefined],
+    [["mode"], undefined],
+  ])("at %j are in blueprint input %s", (path, input) => {
+    expect(blueprintInputOf(validationError("e", path))).toBe(input);
+  });
+
+  it("of a blueprint are split by the inputs that are shown", () => {
+    const inList = validationError("bad trigger", [
+      "use_blueprint",
+      "input",
+      "my_triggers",
+      1,
+    ]);
+    const scalar = {
+      ...validationError("value must be one of ['a', 'b']", [
+        "use_blueprint",
+        "input",
+        "first",
+      ]),
+      translation_key: "value_one_of",
+      translation_placeholders: { values: ["a", "b"] },
+    };
+    const notShown = validationError("bad", [
+      "use_blueprint",
+      "input",
+      "hidden",
+    ]);
+    const blueprint = validationError("no input", ["use_blueprint"]);
+    const root = validationError("load failed", []);
+    const mode = validationError("bad mode", ["mode"]);
+
+    const { byInput, other } = blueprintInputErrors(
+      [inList, scalar, notShown, blueprint, root, mode],
+      new Set(["my_triggers", "first"])
+    );
+    expect([...byInput]).toEqual([
+      ["my_triggers", [inList]],
+      ["first", [scalar]],
+    ]);
+    expect(other).toEqual([notShown, blueprint, root, mode]);
+
+    // At the input, the path is relative to it
+    const inputPath = (name: string) => ["use_blueprint", "input", name];
+    expect(errorText(localize, inList, inputPath("my_triggers"))).toBe(
+      "[1]: bad trigger"
+    );
+    expect(errorText(localize, scalar, inputPath("first"))).toBe(
+      "Choose one of a, b."
+    );
+    // Above the card, it is relative to the blueprint
+    expect(
+      other.map((error) => errorText(localize, error, BLUEPRINT_PATH))
+    ).toEqual([
+      "input.hidden: bad",
+      "no input",
+      "load failed",
+      "mode: bad mode",
+    ]);
   });
 
   it("are translated when the frontend knows their key", () => {
