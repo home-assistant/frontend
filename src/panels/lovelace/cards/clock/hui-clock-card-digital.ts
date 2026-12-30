@@ -3,13 +3,8 @@ import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import "../../../../components/ha-marquee-text";
 import type { ClockCardConfig } from "../types";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../../types";
 import { useAmPm } from "../../../../common/datetime/use_am_pm";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import {
   configContext,
   internationalizationContext,
@@ -29,16 +24,18 @@ export class HuiClockCardDigital extends LitElement {
   @property({ attribute: false }) public config?: ClockCardConfig;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config.time_zone,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config.time_zone,
   })
   private _serverTimeZone?: string;
 

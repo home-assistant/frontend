@@ -12,7 +12,6 @@ import { classMap } from "lit/directives/class-map";
 import { repeat } from "lit/directives/repeat";
 import { consume } from "../../../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../../../common/decorators/consume-context-entry";
-import { transform } from "../../../../common/decorators/transform";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeEntityPickerDisplay } from "../../../../common/entity/compute_entity_name_display";
 import { nextRender } from "../../../../common/util/render-status";
@@ -53,9 +52,10 @@ export class HuiHeadingBadgesEditor extends LitElement {
   public badges?: LovelaceHeadingBadgeConfig[];
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (this: HuiHeadingBadgesEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HuiHeadingBadgesEditor, states) {
       const picked: HassEntityStates = {};
       for (const badge of this.badges ?? []) {
         const entityId = (badge as EntityHeadingBadgeConfig | undefined)

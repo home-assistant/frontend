@@ -68,6 +68,7 @@ A `LitElement` with number fields for a time or a duration. `ha-time-input` and 
 - `behaviour.2` Hours are capped at 12 in 12-hour format and 23 in 24-hour format.
 - `behaviour.3` Minutes and seconds show two digits, milliseconds three.
 - `behaviour.4` Clearing fires a change with no value.
+- `behaviour.5` Typing a colon moves focus to the next field. In the last field, a colon does nothing.
 
 **Content**
 

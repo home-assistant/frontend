@@ -16,6 +16,8 @@ import { skeletonOr } from "../../../components/skeleton/skeleton-arrival";
 import "../../../components/ha-yaml-editor";
 import type { HaYamlEditor } from "../../../components/ha-yaml-editor";
 import type { LovelaceConfig } from "../../../data/lovelace/config/types";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import type {
   LovelaceConfigForm,
@@ -69,6 +71,16 @@ export abstract class HuiElementEditor<
   @state() private _config?: T;
 
   @state() protected _configElement?: LovelaceGenericElementEditor;
+
+  // Editors of custom elements expect a new `hass` on every state change.
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this.hass,
+    onHass: (hass) => {
+      if (this._configElement) {
+        this._configElement.hass = hass;
+      }
+    },
+  });
 
   @state() private _subElementEditorConfig?: SubElementEditorConfig;
 
@@ -352,7 +364,7 @@ export abstract class HuiElementEditor<
     super.updated(changedProperties);
 
     if (this._configElement && changedProperties.has("hass")) {
-      this._configElement.hass = this.hass;
+      this._configElement.hass = this._legacyHassStates.apply(this.hass);
     }
     if (
       this._configElement &&
@@ -391,6 +403,7 @@ export abstract class HuiElementEditor<
   }
 
   protected async unloadConfigElement(): Promise<void> {
+    this._legacyHassStates.setActive(false);
     this._configElement = undefined;
     this._guiSupported = undefined;
   }
@@ -424,7 +437,10 @@ export abstract class HuiElementEditor<
     }
 
     if (configElement) {
-      configElement.hass = this.hass;
+      this._legacyHassStates.setActive(
+        hasCustomType([this.value as { type?: string } | undefined])
+      );
+      configElement.hass = this._legacyHassStates.apply(this.hass);
       if ("lovelace" in configElement) {
         configElement.lovelace = this.lovelace;
       }

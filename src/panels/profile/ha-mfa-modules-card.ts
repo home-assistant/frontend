@@ -1,22 +1,30 @@
+import type { ContextType } from "@lit/context";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-card";
 import "../../components/ha-button";
+import { apiContext } from "../../data/context";
 import { showConfirmationDialog } from "../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant, MFAModule } from "../../types";
+import type { MFAModule } from "../../types";
 import { showMfaModuleSetupFlowDialog } from "./show-ha-mfa-module-setup-flow-dialog";
 
 @customElement("ha-mfa-modules-card")
 class HaMfaModulesCard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public mfaModules!: MFAModule[];
 
   protected render(): TemplateResult {
     return html`
-      <ha-card .header=${this.hass.localize("ui.panel.profile.mfa.header")}>
+      <ha-card .header=${this._localize("ui.panel.profile.mfa.header")}>
         ${this.mfaModules.map(
           (module) =>
             html`<ha-settings-row two-line>
@@ -27,7 +35,7 @@ class HaMfaModulesCard extends LitElement {
                 appearance="plain"
                 .module=${module}
                 @click=${module.enabled ? this._disable : this._enable}
-                >${this.hass.localize(
+                >${this._localize(
                   `ui.panel.profile.mfa.${module.enabled ? "disable" : "enable"}`
                 )}</ha-button
               >
@@ -56,7 +64,7 @@ class HaMfaModulesCard extends LitElement {
     const mfamodule = ev.currentTarget.module;
     if (
       !(await showConfirmationDialog(this, {
-        text: this.hass.localize("ui.panel.profile.mfa.confirm_disable", {
+        text: this._localize("ui.panel.profile.mfa.confirm_disable", {
           name: mfamodule.name,
         }),
       }))
@@ -66,7 +74,7 @@ class HaMfaModulesCard extends LitElement {
 
     const mfaModuleId = mfamodule.id;
 
-    this.hass
+    this._api
       .callWS({
         type: "auth/depose_mfa",
         mfa_module_id: mfaModuleId,

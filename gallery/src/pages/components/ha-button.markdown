@@ -69,7 +69,7 @@ Check the [webawesome documentation](https://webawesome.com/docs/components/butt
 | Name         | Type                                           | Default  | Description                                                                                                |
 | ------------ | ---------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
 | appearance   | "accent"/"filled"/"outlined"/"plain"           | "accent" | Sets the button appearance.                                                                                |
-| variants     | "brand"/"danger"/"neutral"/"warning"/"success" | "brand"  | Sets the button color variant. "brand" is default.                                                         |
+| variant      | "brand"/"danger"/"neutral"/"warning"/"success" | "brand"  | Sets the button color variant. "brand" is default.                                                         |
 | size         | "xs"/"s"/"m"/"l"                               | "m"      | Sets the button size.                                                                                      |
 | loading      | Boolean                                        | false    | Shows a loading indicator instead of the buttons label and disable buttons click.                          |
 | disabled     | Boolean                                        | false    | Disables the button and prevents user interaction.                                                         |

@@ -1,20 +1,25 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
+import { consume } from "../common/decorators/consume";
 import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
-import type { LocalizeFunc } from "../common/translations/localize";
 import "../components/ha-button";
 import type { ConfigEntry } from "../data/config_entries";
 import { subscribeConfigEntries } from "../data/config_entries";
 import { subscribeConfigFlowInProgress } from "../data/config_flow";
+import { ConnectionSubscriptionController } from "../data/connection-subscription-controller";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+  uiContext,
+} from "../data/context";
 import { domainToName } from "../data/integration";
 import { scanUSBDevices } from "../data/usb";
-import { SubscribeMixin } from "../mixins/subscribe-mixin";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistantInternationalization } from "../types";
 import "./integration-badge";
 import { onBoardingStyles } from "./styles";
 
@@ -30,12 +35,24 @@ const HIDDEN_DOMAINS = new Set([
 ]);
 
 @customElement("onboarding-integrations")
-class OnboardingIntegrations extends SubscribeMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class OnboardingIntegrations extends LitElement {
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consumeLocalize()
-  private _localize!: LocalizeFunc;
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (value) => value?.themes?.darkMode ?? false,
+  })
+  private _darkMode = false;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entries: ConfigEntry[] = [];
 
@@ -47,65 +64,75 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
 
   @query("h1") private _heading?: HTMLElement;
 
-  public hassSubscribe(): (UnsubscribeFunc | Promise<UnsubscribeFunc>)[] {
-    return [
-      subscribeConfigFlowInProgress(this.hass, (messages) => {
-        messages.forEach((message) => {
-          if (
-            message.type === "removed" ||
-            HIDDEN_DOMAINS.has(message.flow.handler)
-          ) {
-            return;
-          }
-          this._discoveredDomains.add(message.flow.handler);
-        });
-        this.hass.loadBackendTranslation(
-          "title",
-          Array.from(this._discoveredDomains)
-        );
-        this._discoveredDomainsReceived = true;
-      }),
-      subscribeConfigEntries(
-        this.hass,
-        (messages) => {
-          this._entriesReceived = true;
-          let fullUpdate = false;
-          const newEntries: ConfigEntry[] = [];
-          const integrations = new Set<string>();
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeConfigFlowInProgress(connection, (messages) => {
+          const discoveredDomains = new Set(this._discoveredDomains);
           messages.forEach((message) => {
-            if (message.type === null || message.type === "added") {
-              if (HIDDEN_DOMAINS.has(message.entry.domain)) {
-                return;
-              }
-              newEntries.push(message.entry);
-              integrations.add(message.entry.domain);
-              if (message.type === null) {
-                fullUpdate = true;
-              }
-            } else if (message.type === "removed") {
-              this._entries = this._entries!.filter(
-                (entry) => entry.entry_id !== message.entry.entry_id
-              );
-            } else if (message.type === "updated") {
-              if (HIDDEN_DOMAINS.has(message.entry.domain)) {
-                return;
-              }
-              const newEntry = message.entry;
-              this._entries = this._entries!.map((entry) =>
-                entry.entry_id === newEntry.entry_id ? newEntry : entry
-              );
+            if (
+              message.type === "removed" ||
+              HIDDEN_DOMAINS.has(message.flow.handler)
+            ) {
+              return;
             }
+            discoveredDomains.add(message.flow.handler);
           });
-          if (!newEntries.length && !fullUpdate) {
-            return;
-          }
-          this.hass.loadBackendTranslation("title", Array.from(integrations));
-          const existingEntries = fullUpdate ? [] : this._entries;
-          this._entries = [...existingEntries!, ...newEntries];
-        },
-        { type: ["device", "hub", "service"] }
-      ),
-    ];
+          this._discoveredDomains = discoveredDomains;
+          this._i18n.loadBackendTranslation(
+            "title",
+            Array.from(discoveredDomains)
+          );
+          this._discoveredDomainsReceived = true;
+        }),
+    });
+    new ConnectionSubscriptionController(this, {
+      subscribe: (connection) =>
+        subscribeConfigEntries(
+          connection,
+          (messages) => {
+            this._entriesReceived = true;
+            let fullUpdate = false;
+            const newEntries: ConfigEntry[] = [];
+            const integrations = new Set<string>();
+            messages.forEach((message) => {
+              if (message.type === null || message.type === "added") {
+                if (HIDDEN_DOMAINS.has(message.entry.domain)) {
+                  return;
+                }
+                newEntries.push(message.entry);
+                integrations.add(message.entry.domain);
+                if (message.type === null) {
+                  fullUpdate = true;
+                }
+              } else if (message.type === "removed") {
+                this._entries = this._entries!.filter(
+                  (entry) => entry.entry_id !== message.entry.entry_id
+                );
+              } else if (message.type === "updated") {
+                if (HIDDEN_DOMAINS.has(message.entry.domain)) {
+                  return;
+                }
+                const newEntry = message.entry;
+                this._entries = this._entries!.map((entry) =>
+                  entry.entry_id === newEntry.entry_id ? newEntry : entry
+                );
+              }
+            });
+            if (!newEntries.length && !fullUpdate) {
+              return;
+            }
+            this._i18n.loadBackendTranslation(
+              "title",
+              Array.from(integrations)
+            );
+            const existingEntries = fullUpdate ? [] : this._entries;
+            this._entries = [...existingEntries!, ...newEntries];
+          },
+          { type: ["device", "hub", "service"] }
+        ),
+    });
   }
 
   protected render() {
@@ -120,10 +147,10 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
     uniqueDomains = new Set([...uniqueDomains, ...this._discoveredDomains]);
     let domains: [string, string][] = [];
     for (const domain of uniqueDomains.values()) {
-      domains.push([domain, domainToName(this.hass.localize, domain)]);
+      domains.push([domain, domainToName(this._i18n.localize, domain)]);
     }
     domains = domains.sort((a, b) =>
-      stringCompare(a[0], b[0], this.hass.locale.language)
+      stringCompare(a[0], b[0], this._i18n.locale.language)
     );
 
     const foundIntegrations = domains.length;
@@ -133,14 +160,14 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
       return html`
         <div class="all-set-icon">🎉</div>
         <h1 tabindex="-1">
-          ${this._localize("ui.panel.page-onboarding.integration.all_set")}
+          ${this._i18n.localize("ui.panel.page-onboarding.integration.all_set")}
         </h1>
         <p>
-          ${this._localize("ui.panel.page-onboarding.integration.lets_start")}
+          ${this._i18n.localize("ui.panel.page-onboarding.integration.lets_start")}
         </p>
         <div class="footer">
           <ha-button @click=${this._finish}>
-            ${this._localize("ui.panel.page-onboarding.integration.finish")}
+            ${this._i18n.localize("ui.panel.page-onboarding.integration.finish")}
           </ha-button>
         </div>
       `;
@@ -152,22 +179,24 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
 
     return html`
       <h1 tabindex="-1">
-        ${this._localize("ui.panel.page-onboarding.integration.header")}
+        ${this._i18n.localize("ui.panel.page-onboarding.integration.header")}
       </h1>
-      <p>${this._localize("ui.panel.page-onboarding.integration.intro")}</p>
+      <p>
+        ${this._i18n.localize("ui.panel.page-onboarding.integration.intro")}
+      </p>
       <div class="badges">
         ${domains.map(
           ([domain, title]) =>
             html`<integration-badge
               .domain=${domain}
               .title=${title}
-              .darkOptimizedIcon=${this.hass.themes?.darkMode}
+              .darkOptimizedIcon=${this._darkMode}
             ></integration-badge>`
         )}
         ${
           foundIntegrations > domains.length
             ? html`<div class="more">
-                ${this._localize(
+                ${this._i18n.localize(
                   "ui.panel.page-onboarding.integration.more_integrations",
                   { count: foundIntegrations - domains.length }
                 )}
@@ -177,7 +206,7 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
       </div>
       <div class="footer">
         <ha-button @click=${this._finish}>
-          ${this._localize("ui.panel.page-onboarding.integration.finish")}
+          ${this._i18n.localize("ui.panel.page-onboarding.integration.finish")}
         </ha-button>
       </div>
     `;
@@ -185,7 +214,7 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
 
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
-    this.hass.loadBackendTranslation("title");
+    this._i18n.loadBackendTranslation("title");
     this._scanUSBDevices();
   }
 
@@ -202,10 +231,10 @@ class OnboardingIntegrations extends SubscribeMixin(LitElement) {
   }
 
   private async _scanUSBDevices() {
-    if (!isComponentLoaded(this.hass.config, "usb")) {
+    if (!isComponentLoaded(this._hassConfig.config, "usb")) {
       return;
     }
-    await scanUSBDevices(this.hass);
+    await scanUSBDevices(this._api.callWS);
   }
 
   private async _finish() {

@@ -6,10 +6,8 @@ import { normalizeLovelaceConfig } from "../../../src/data/lovelace/config/norma
 import type { LovelaceRawConfig } from "../../../src/data/lovelace/config/types";
 import { isStrategyDashboard } from "../../../src/data/lovelace/config/types";
 import type { LovelaceViewRawConfig } from "../../../src/data/lovelace/config/view";
-import {
-  checkStrategyShouldRegenerate,
-  generateLovelaceDashboardStrategy,
-} from "../../../src/panels/lovelace/strategies/get-strategy";
+import { generateLovelaceDashboardStrategy } from "../../../src/panels/lovelace/strategies/get-strategy";
+import { StrategyDependenciesController } from "../../../src/panels/lovelace/strategies/strategy-dependencies-controller";
 import type { Lovelace } from "../../../src/panels/lovelace/types";
 import type { HomeAssistant } from "../../../src/types";
 import { EmbedElement } from "./embed-element";
@@ -75,8 +73,33 @@ export abstract class EmbedLovelaceElement<
   // Generating again for changed registries keeps the same configuration.
   private _generation = 0;
 
-  // The backend at the last update, to tell what a strategy depends on changed
+  // The backend at the last update, for legacy custom strategies using shouldRegenerate
   private _previousHass?: HomeAssistant;
+
+  private _regenerateQueued = false;
+
+  private _strategyDependencies = new StrategyDependenciesController(this, {
+    getHass: () => this._hass,
+    onRegenerate: () => {
+      if (this._regenerateQueued) {
+        return;
+      }
+      this._regenerateQueued = true;
+      const queuedGeneration = this._generation;
+      queueMicrotask(() => {
+        this._regenerateQueued = false;
+        if (
+          this.isConnected &&
+          this._generation === queuedGeneration &&
+          this._rawConfig &&
+          this._hass
+        ) {
+          this._generate(this._rawConfig, this._hass, ++this._generation);
+        }
+      });
+    },
+    regenerateOnRunning: false,
+  });
 
   /** The dashboard to render. The same object until it changes. */
   protected abstract get rawConfig(): LovelaceRawConfig | undefined;
@@ -134,6 +157,7 @@ export abstract class EmbedLovelaceElement<
         this._rawConfig = undefined;
         this._lovelace = undefined;
         this._generation++;
+        this._strategyDependencies.clear();
       }
 
       return;
@@ -143,24 +167,19 @@ export abstract class EmbedLovelaceElement<
       return;
     }
 
-    // A strategy is only asked whether to generate again when the backend
-    // changed, as in ha-panel-lovelace, not when the generated dashboard
-    // arrives
-    if (
-      raw !== this._rawConfig ||
-      (oldHass &&
-        oldHass !== this._hass &&
-        isStrategyDashboard(raw) &&
-        this._hass.config.state === "RUNNING" &&
-        checkStrategyShouldRegenerate(
-          "dashboard",
-          raw.strategy,
-          oldHass,
-          this._hass
-        ))
-    ) {
+    if (raw !== this._rawConfig) {
       this._rawConfig = raw;
+      if (isStrategyDashboard(raw)) {
+        this._strategyDependencies.setStrategy("dashboard", raw.strategy);
+      } else {
+        this._strategyDependencies.clear();
+      }
       this._generate(raw, this._hass, ++this._generation);
+      return;
+    }
+
+    if (oldHass && oldHass !== this._hass) {
+      this._strategyDependencies.hassUpdated(oldHass, this._hass);
     }
   }
 

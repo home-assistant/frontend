@@ -1,9 +1,12 @@
 import { mdiAlertOutline, mdiClose } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import { ignoreRepeatedActivation } from "../../common/keyboard/ignore-repeated-activation";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-dialog";
 import "../../components/ha-dialog-footer";
@@ -14,7 +17,6 @@ import type { HaTextArea } from "../../components/ha-textarea";
 import "../../components/input/ha-input";
 import type { HaInput } from "../../components/input/ha-input";
 import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin";
-import type { HomeAssistant } from "../../types";
 import type { DialogBoxParams } from "./show-dialog-box";
 
 interface DialogBoxDirtyState {
@@ -25,7 +27,7 @@ interface DialogBoxDirtyState {
 class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
   @state() private _params?: DialogBoxParams;
 
@@ -87,7 +89,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
     const dialogTitle =
       this._params.title ||
       (this._params.confirmation &&
-        this.hass.localize("ui.dialogs.generic.default_confirmation_title"));
+        this._localize?.("ui.dialogs.generic.default_confirmation_title"));
 
     return html`
       <ha-dialog
@@ -104,7 +106,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
               ? html`<slot name="headerNavigationIcon" slot="navigationIcon">
                   <ha-icon-button
                     data-dialog="close"
-                    .label=${this.hass?.localize("ui.common.close") ?? "Close"}
+                    .label=${this._localize?.("ui.common.close") ?? "Close"}
                     .path=${mdiClose}
                   ></ha-icon-button
                 ></slot>`
@@ -176,7 +178,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
               : nothing
           }
         </div>
-        <ha-dialog-footer slot="footer">
+        <ha-dialog-footer slot="footer" @keydown=${this._handleFooterKeydown}>
           ${
             confirmPrompt
               ? html`
@@ -190,7 +192,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
                     ${
                       this._params.dismissText
                         ? this._params.dismissText
-                        : this.hass.localize("ui.common.cancel")
+                        : this._localize?.("ui.common.cancel")
                     }
                   </ha-button>
                 `
@@ -209,12 +211,20 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
             ${
               this._params.confirmText
                 ? this._params.confirmText
-                : this.hass.localize("ui.common.ok")
+                : this._localize?.("ui.common.ok")
             }
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
     `;
+  }
+
+  // The key press that opened the dialog may still be held when a button gets
+  // the focus. Its repeats must not answer the question.
+  private _handleFooterKeydown(ev: KeyboardEvent): void {
+    if (ignoreRepeatedActivation(ev)) {
+      ev.preventDefault();
+    }
   }
 
   private _cancel(): void {

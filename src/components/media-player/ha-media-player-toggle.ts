@@ -30,7 +30,7 @@ class HaMediaPlayerToggle extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @consume({ context: entitiesContext, subscribe: true })
   @state()
@@ -129,10 +129,6 @@ class HaMediaPlayerToggle extends LitElement {
 
         .main-text {
           color: var(--primary-text-color);
-        }
-
-        .main-text[take-height] {
-          line-height: 40px;
         }
 
         .secondary-text {

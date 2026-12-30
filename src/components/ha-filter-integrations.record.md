@@ -89,7 +89,7 @@ A filter for the filter pane, built on `LitElement`. It lists integrations as ch
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads translations and manifests from context.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads translations and manifests from context. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

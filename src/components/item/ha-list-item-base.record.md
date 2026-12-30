@@ -76,7 +76,7 @@ Extends `ha-row-item`. See its record. Only the differences from the parent are 
 **Accessibility** `[review]`
 
 - `accessibility.1` Has the role `listitem`, unless a role is set or a subclass sets another.
-- `accessibility.2` Mismatch: a disabled row is dimmed and ignores the pointer, but isn't announced as disabled. The button and option rows do announce it.
+- `accessibility.2` A disabled row is dimmed and ignores the pointer, but isn't announced as disabled, on purpose: a static row can't be operated. The button and option rows, and controls in the row, announce their own disabled state.
 
 **Integration**
 
@@ -123,3 +123,4 @@ Extends `ha-row-item`. See its record. Only the differences from the parent are 
 | before record | The row tells its list when it starts or stops taking focus                              | The list only reads focusability when a row registers or unregisters                                       | code comment      |
 | before record | Activation clicks the host, and subclasses that wrap a native element click that instead | So browser default actions, like following a link, run                                                     | code comment      |
 | before record | Migrated from the contributors site                                                      | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8` | contributors site |
+| 2026-12-16    | A disabled row isn't announced as disabled, on purpose                                   | A static row can't be operated. Controls in the row announce their own disabled state. Agreed on Slack.    | bramkragten       |

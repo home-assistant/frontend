@@ -7,7 +7,6 @@ import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { RepeatAction } from "../../../../../data/script";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import "../ha-automation-action";
 import type { ActionElement } from "../ha-automation-action-row";
 import { AutomationPathController } from "../../automation-path";
@@ -39,8 +38,6 @@ export class HaRepeatAction extends LitElement implements ActionElement {
     key: "repeat",
     inlineFields: INLINE_FIELDS,
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -144,7 +141,6 @@ export class HaRepeatAction extends LitElement implements ActionElement {
     return html`<ha-form
       .error=${this._formErrors(this._fieldErrors.fields)}
       .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-      .hass=${this.hass}
       .data=${data}
       .schema=${schema}
       .disabled=${this.disabled}

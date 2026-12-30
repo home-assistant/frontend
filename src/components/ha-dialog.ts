@@ -13,6 +13,7 @@ import {
 } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { consume } from "../common/decorators/consume";
+import { findAutofocusElement } from "../common/dom/find-autofocus-element";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { setModalOpen } from "../common/dom/open-modals";
@@ -87,8 +88,6 @@ type DialogHideEvent = CustomEvent<{ source?: Element }>;
  * To automatically focus an element when the dialog opens, add the `autofocus` attribute to it.
  * Components with `delegatesFocus: true` (like `ha-form`) will forward focus to their first focusable child.
  * Example: `<ha-form autofocus .schema=${schema}></ha-form>`
- *
- * @see https://github.com/home-assistant/frontend/issues/27143
  */
 @customElement("ha-dialog")
 export class HaDialog extends ScrollableFadeMixin(LitElement) {
@@ -253,7 +252,7 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
         this._hassConfig?.auth.external &&
         isIosApp(this._hassConfig.auth.external)
       ) {
-        const element = this._autofocusElement();
+        const element = findAutofocusElement(this);
         if (element) {
           if (!element.id) {
             element.id = "ha-dialog-autofocus";
@@ -267,29 +266,9 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
         }
         return;
       }
-      this._autofocusElement()?.focus();
+      findAutofocusElement(this)?.focus();
     });
   };
-
-  // Wrappers like ha-adaptive-dialog pass their content in through slots
-  private _autofocusElement(): HTMLElement | null {
-    const element = this.querySelector<HTMLElement>("[autofocus]");
-    if (element) {
-      return element;
-    }
-    for (const slot of this.querySelectorAll("slot")) {
-      for (const assigned of slot.assignedElements({ flatten: true })) {
-        if (assigned.matches("[autofocus]")) {
-          return assigned as HTMLElement;
-        }
-        const nested = assigned.querySelector<HTMLElement>("[autofocus]");
-        if (nested) {
-          return nested;
-        }
-      }
-    }
-    return null;
-  }
 
   private _handleAfterShow = (ev: Event) => {
     if (ev.eventPhase !== Event.AT_TARGET) {
@@ -484,10 +463,14 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
 
           :host([type="standard"]) wa-dialog::part(dialog) {
             /* Make the dialog fill the whole screen height and not the safe height */
-            min-height: var(--ha-dialog-min-height, 100vh);
-            min-height: var(--ha-dialog-min-height, 100dvh);
-            max-height: var(--ha-dialog-max-height, 100vh);
-            max-height: var(--ha-dialog-max-height, 100dvh);
+            min-height: var(
+              --ha-dialog-min-height,
+              var(--ha-dynamic-viewport-height)
+            );
+            max-height: var(
+              --ha-dialog-max-height,
+              var(--ha-dynamic-viewport-height)
+            );
             margin-top: 0;
             margin-bottom: 0;
             /* Use safe area as padding instead of the container size */
@@ -498,33 +481,6 @@ export class HaDialog extends ScrollableFadeMixin(LitElement) {
             /* Reset the transform to center the dialog */
             transform: none;
           }
-        }
-
-        .header-title-container {
-          display: flex;
-          align-items: center;
-        }
-
-        .header-title {
-          margin: 0;
-          margin-bottom: 0;
-          color: var(--ha-dialog-header-title-color, var(--primary-text-color));
-          font-size: var(
-            --ha-dialog-header-title-font-size,
-            var(--ha-font-size-2xl)
-          );
-          line-height: var(
-            --ha-dialog-header-title-line-height,
-            var(--ha-line-height-condensed)
-          );
-          font-weight: var(
-            --ha-dialog-header-title-font-weight,
-            var(--ha-font-weight-normal)
-          );
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          margin-right: var(--ha-space-3);
         }
 
         wa-dialog::part(body) {

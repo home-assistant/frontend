@@ -108,8 +108,6 @@ export default tseslint.config(
       "symbol-description": "error",
       yoda: "error",
 
-      // TODO: Enable once violations are fixed (43 instances as of 2026-04)
-      // "no-useless-assignment": "error",
       "no-useless-assignment": "error",
 
       // Project rules
@@ -239,6 +237,8 @@ export default tseslint.config(
       "ha/no-unused-element-import": "off",
       "lit/attribute-names": "error",
       "lit/attribute-value-entities": "off",
+      "lit/boolean-property-default-false": "off",
+      "lit/missing-accessor-keyword": "off",
       "lit/no-template-map": "off",
       "lit/no-native-attributes": "error",
       "lit/no-this-assign-in-render": "error",

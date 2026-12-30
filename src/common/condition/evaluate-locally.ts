@@ -1,11 +1,13 @@
 import type {
   Condition,
   ConditionContext,
+  ConditionHass,
   VisibilityCondition,
 } from "../../panels/lovelace/common/validate-condition";
 import { checkConditionsMet } from "../../panels/lovelace/common/validate-condition";
-import type { HomeAssistant } from "../../types";
 import { ensureArray } from "../array/ensure-array";
+import type { EntityStatesLookup } from "../entity/entity_state_lookup";
+import { hasEntityState } from "../entity/entity_state_lookup";
 import {
   isClientCondition,
   isDisabledCondition,
@@ -39,7 +41,7 @@ const orOf = (values: (boolean | undefined)[]): boolean | undefined => {
  */
 const isLocallyEvaluableServerLeaf = (
   condition: VisibilityCondition,
-  states: HomeAssistant["states"],
+  states: EntityStatesLookup,
   context: ConditionContext
 ): boolean => {
   const type = "condition" in condition ? condition.condition : "state";
@@ -52,7 +54,7 @@ const isLocallyEvaluableServerLeaf = (
     const target =
       ("entity" in condition ? condition.entity : undefined) ||
       context.entity_id;
-    return !!target && target in states;
+    return !!target && hasEntityState(states, target);
   }
 
   const core = condition as {
@@ -67,7 +69,7 @@ const isLocallyEvaluableServerLeaf = (
   };
   if (
     typeof core.entity_id !== "string" ||
-    !(core.entity_id in states) ||
+    !hasEntityState(states, core.entity_id) ||
     core.attribute !== undefined ||
     core.for !== undefined ||
     core.match !== undefined ||
@@ -91,7 +93,7 @@ const isLocallyEvaluableServerLeaf = (
  */
 export const evaluateConditionsLocally = (
   conditions: VisibilityCondition[],
-  hass: HomeAssistant,
+  hass: ConditionHass,
   context: ConditionContext
 ): boolean | undefined => {
   const evaluateLeaf = (condition: VisibilityCondition): boolean => {

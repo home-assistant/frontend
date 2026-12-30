@@ -7,18 +7,15 @@ import { LitElement, css, html, nothing } from "lit";
 import type { HomeAssistantFormatters } from "../types";
 import { haStyle } from "../resources/styles";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { formattersContext } from "../data/context";
 
 @customElement("state-card-configurator")
 class StateCardConfigurator extends LitElement {
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 

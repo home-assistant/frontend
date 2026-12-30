@@ -1,18 +1,31 @@
-import type { Connection } from "home-assistant-js-websocket";
+import type { EntityRegistryDisplayEntry as EntityRegistryDisplayEntryContract } from "@home-assistant/frontend-sdk";
+import type {
+  Connection,
+  HassEntityStates,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import { createCollection } from "home-assistant-js-websocket";
 import type { Store } from "home-assistant-js-websocket/dist/store";
 import memoizeOne from "memoize-one";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import { debounce } from "../../common/util/debounce";
-import type { HomeAssistant, HomeAssistantApi } from "../../types";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+} from "../../types";
 import type { LightColor } from "../light";
 import type { NextNamePart, RegistryEntry } from "../registry";
 import type { Segment } from "../vacuum";
 
 export type EntityCategory = "config" | "diagnostic";
 
-export interface EntityRegistryDisplayEntry {
+/**
+ * Custom elements read these entries through `@home-assistant/frontend-sdk`,
+ * so this must stay compatible with the SDK's type.
+ */
+export interface EntityRegistryDisplayEntry extends EntityRegistryDisplayEntryContract {
   entity_id: string;
   name?: string;
   icon?: string;
@@ -255,12 +268,13 @@ export const findBatteryChargingEntity = <T extends { entity_id: string }>(
   });
 
 export const computeEntityRegistryName = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
   entry: EntityRegistryEntry
 ): string | null => {
-  const state = hass.states[entry.entity_id];
+  const state = states[entry.entity_id];
   if (state) {
-    return hass.formatEntityName(state);
+    return formatEntityName(state);
   }
   return entry.name || entry.original_name || entry.entity_id;
 };
@@ -275,10 +289,10 @@ export const getExtendedEntityRegistryEntry = (
   });
 
 export const getExtendedEntityRegistryEntries = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityIds: string[]
 ): Promise<Record<string, ExtEntityRegistryEntry | null>> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/get_entries",
     entity_ids: entityIds,
   });
@@ -295,10 +309,10 @@ export const updateEntityRegistryEntry = (
   });
 
 export const removeEntityRegistryEntry = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entityId: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "config/entity_registry/remove",
     entity_id: entityId,
   });
@@ -339,6 +353,64 @@ export const subscribeEntityRegistry = (
     subscribeEntityRegistryUpdates,
     conn,
     onChange
+  );
+
+/**
+ * Follows registry entries without loading the whole registry: the entries of
+ * some entities, or of every entity in some domains. Core sends every matching
+ * entry first, then only the ones that change. An entity without an entry is
+ * `null`.
+ */
+export const subscribeEntityRegistryEntries = (
+  conn: Connection,
+  request: { entity_ids: string[] } | { domains: string[] },
+  onChange: (entries: Record<string, ExtEntityRegistryEntry | null>) => void
+): Promise<UnsubscribeFunc> => {
+  let entries: Record<string, ExtEntityRegistryEntry | null> = {};
+  // After a reconnect Core sends the current entries again, but not which ones
+  // were removed meanwhile, so the ones known until then are dropped
+  const forgetEntries = () => {
+    entries = {};
+  };
+  conn.addEventListener("ready", forgetEntries);
+  const stopListening = () => conn.removeEventListener("ready", forgetEntries);
+  return conn
+    .subscribeMessage<Record<string, ExtEntityRegistryEntry | null>>(
+      (changes) => {
+        entries = { ...entries, ...changes };
+        onChange(entries);
+      },
+      { type: "config/entity_registry/subscribe_entries", ...request }
+    )
+    .then(
+      (unsub) => () => {
+        stopListening();
+        unsub();
+      },
+      () => {
+        // Core answered with an error, such as a Core without the command: there
+        // are no entries, so nothing waits for them.
+        stopListening();
+        onChange(
+          "entity_ids" in request
+            ? Object.fromEntries(request.entity_ids.map((id) => [id, null]))
+            : {}
+        );
+        return () => undefined;
+      }
+    );
+};
+
+// Map colors come from the entries of these domains, disabled ones included
+const MAP_DOMAINS = ["zone", "person", "device_tracker"];
+
+/** The registry entries of zones, persons and device trackers, for map colors */
+export const subscribeMapEntityRegistry = (
+  conn: Connection,
+  onChange: (entities: EntityRegistryEntry[]) => void
+) =>
+  subscribeEntityRegistryEntries(conn, { domains: MAP_DOMAINS }, (entries) =>
+    onChange(Object.values(entries).filter((entry) => entry !== null))
   );
 
 export const sortEntityRegistryByName = (

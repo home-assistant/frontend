@@ -38,12 +38,16 @@ const NON_STANDARD_CARD_URLS = {
   "heat-devices-graph": "energy/#heat-devices-graph",
   "heat-sankey": "energy/#heat-sankey-graph",
   "power-sources-graph": "energy/#power-sources-graph",
+  "energy-resource-graph": "energy/",
+  "energy-resource-sankey": "energy/",
+  "energy-resource-flow-sankey": "energy/",
 };
 
 const NON_STANDARD_BADGE_URLS = {
   "power-total": "energy/#power-consumption-badge",
   "water-total": "energy/#water-flow-rate-badge",
   "gas-total": "energy/#gas-flow-rate-badge",
+  "energy-rate-total": "energy/",
 };
 
 export const getCardDocumentationURL = (

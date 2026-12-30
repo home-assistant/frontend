@@ -68,7 +68,9 @@ export const DOMAIN_ATTRIBUTES_FORMATERS: Record<
   Record<string, Formatter>
 > = {
   light: {
-    brightness: (value) => Math.round((value / 255) * 100).toString(),
+    // Like the brightness slider, don't round a dim light down to 0%
+    brightness: (value) =>
+      (value > 0 ? Math.max(Math.round((value / 255) * 100), 1) : 0).toString(),
   },
   media_player: {
     volume_level: (value) => Math.round(value * 100).toString(),

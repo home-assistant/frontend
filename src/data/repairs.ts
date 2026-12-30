@@ -43,11 +43,11 @@ export const fetchRepairsIssueData = (
   });
 
 export const ignoreRepairsIssue = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   issue: RepairsIssue,
   ignore: boolean
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "repairs/ignore_issue",
     issue_id: issue.issue_id,
     domain: issue.domain,
@@ -55,27 +55,30 @@ export const ignoreRepairsIssue = async (
   });
 
 export const createRepairsFlow = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   handler: string,
   issue_id: string
 ) =>
-  hass.callApi<DataEntryFlowStep>("POST", "repairs/issues/fix", {
+  callApi<DataEntryFlowStep>("POST", "repairs/issues/fix", {
     handler,
     issue_id,
   });
 
-export const fetchRepairsFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi<DataEntryFlowStep>("GET", `repairs/issues/fix/${flowId}`);
+export const fetchRepairsFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) => callApi<DataEntryFlowStep>("GET", `repairs/issues/fix/${flowId}`);
 
 export const handleRepairsFlowStep = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   flowId: string,
   data: Record<string, any>
-) =>
-  hass.callApi<DataEntryFlowStep>("POST", `repairs/issues/fix/${flowId}`, data);
+) => callApi<DataEntryFlowStep>("POST", `repairs/issues/fix/${flowId}`, data);
 
-export const deleteRepairsFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi("DELETE", `repairs/issues/fix/${flowId}`);
+export const deleteRepairsFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) => callApi("DELETE", `repairs/issues/fix/${flowId}`);
 
 const subscribeRepairsIssueUpdates = (
   conn: Connection,

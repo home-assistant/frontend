@@ -1,14 +1,17 @@
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import { css, html } from "lit";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import type { EntityRegistryEntry } from "../../data/entity/entity_registry";
 import type { TraceId } from "../../data/trace";
 import { getTraceUrl } from "../../data/trace";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantFormatters } from "../../types";
 
 // The child is a script or automation; both are registered with their config
 // id as unique id. A removed script or an automation without an id has no
 // name to show.
 export const computeChildTraceName = (
-  hass: HomeAssistant,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
   entityReg: EntityRegistryEntry[],
   childId: TraceId
 ): string | undefined => {
@@ -16,25 +19,31 @@ export const computeChildTraceName = (
     (entry) =>
       entry.platform === childId.domain && entry.unique_id === childId.item_id
   )?.entity_id;
-  const stateObj = entityId ? hass.states[entityId] : undefined;
-  return stateObj ? hass.formatEntityName(stateObj) : entityId;
+  const stateObj = entityId ? states[entityId] : undefined;
+  return stateObj ? formatEntityName(stateObj) : entityId;
 };
 
 // A link from a step to the run of the script or automation it started.
 export const renderChildTraceLink = (
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  states: HassEntityStates,
+  formatEntityName: HomeAssistantFormatters["formatEntityName"],
   entityReg: EntityRegistryEntry[],
   childId: TraceId
 ) => {
-  const name = computeChildTraceName(hass, entityReg, childId);
+  const name = computeChildTraceName(
+    states,
+    formatEntityName,
+    entityReg,
+    childId
+  );
   return html`<a class="trace-link" href=${getTraceUrl(childId)}
     >${
       name
-        ? hass.localize(
-            "ui.panel.config.automation.trace.path.view_child_trace",
-            { name }
-          )
-        : hass.localize(
+        ? localize("ui.panel.config.automation.trace.path.view_child_trace", {
+            name,
+          })
+        : localize(
             "ui.panel.config.automation.trace.path.view_child_trace_unnamed"
           )
     }</a

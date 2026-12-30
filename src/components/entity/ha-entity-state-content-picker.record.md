@@ -97,7 +97,7 @@ Built on `LitElement`. Picks an ordered list of things to show for an entity's s
 
 - A `LitElement` that renders `ha-generic-picker`, `ha-chip-set`, `ha-input-chip`, `ha-button` and `ha-sortable`.
 - The field's underline animates its height and colour.
-- Mismatch: the disabled underline is styled with `:host([disabled])`, but `disabled` isn't reflected, so that style only applies when the attribute is set by hand.
+- Mismatch: the disabled underline rule never applies, because `disabled` isn't reflected. Making it apply would give a near-invisible line (1.1:1), unlike `ha-picker-field`. To be solved together with the look of both chip pickers.
 
 ## 4. Usage
 

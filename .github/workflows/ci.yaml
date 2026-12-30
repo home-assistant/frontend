@@ -36,13 +36,21 @@ jobs:
   lint:
     name: Lint and check format
     needs: prepare-dependencies
+    # Required check: GitHub counts a skipped job as passed, so run and fail instead
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check that the dependencies were prepared
+        if: ${{ needs.prepare-dependencies.result != 'success' }}
+        run: |
+          echo "::error::Prepare dependencies did not succeed, see that job for the cause"
+          exit 1
       - name: Check out files from GitHub
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Node with shared dependencies
+        id: setup
         uses: $/.github/actions/setup
         with:
           node-modules-cache: true
@@ -50,7 +58,7 @@ jobs:
         run: pnpm dedupe --check
       - name: Build resources
         id: build_resources
-        run: ./node_modules/.bin/gulp gen-icons-json build-translations build-locale-data gather-gallery-pages
+        run: ./node_modules/.bin/gulp gen-icons-json gen-integration-collections build-translations build-locale-data gather-gallery-pages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Setup lint cache
@@ -77,7 +85,7 @@ jobs:
         if: ${{ !cancelled() && steps.build_resources.outcome == 'success' }}
         run: pnpm run lint:licenses
       - name: Check the bundled map sprite sheet
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: ./node_modules/.bin/gulp check-map-sprites
   test:
     name: Run tests
@@ -93,7 +101,7 @@ jobs:
         with:
           node-modules-cache: true
       - name: Build resources
-        run: ./node_modules/.bin/gulp gen-icons-json build-translations build-locale-data
+        run: ./node_modules/.bin/gulp gen-icons-json gen-integration-collections build-translations build-locale-data
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Run Tests

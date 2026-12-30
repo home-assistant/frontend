@@ -4,7 +4,7 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
+import { consumeStates } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import "../../../components/ha-card";
@@ -14,13 +14,11 @@ import "../../../components/tile/ha-tile-info";
 import {
   configContext,
   internationalizationContext,
-  statesContext,
 } from "../../../data/context";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import { countInstallableUpdates } from "../../../data/update";
 import type {
   CurrentUser,
-  HomeAssistantConfig,
   HomeAssistantInternationalization,
 } from "../../../types";
 import { hasAction } from "../common/has-action";
@@ -39,16 +37,18 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, CurrentUser | undefined>({
-    transformer: ({ user }) => user,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
   })
   private _user?: CurrentUser;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, number>({ transformer: countInstallableUpdates })
-  private _updateCount?: number;
+  @consumeStates({ filter: (entityId) => entityId.startsWith("update.") })
+  private _updateStates: HassEntityStates = {};
+
+  private _updateCount = 0;
 
   public setConfig(config: UpdatesCardConfig): void {
     this._config = config;
@@ -93,6 +93,13 @@ export class HuiUpdatesCard extends LitElement implements LovelaceCard {
       hasAction(this._config?.hold_action) ||
       hasAction(this._config?.double_tap_action)
     );
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_updateStates")) {
+      this._updateCount = countInstallableUpdates(this._updateStates);
+    }
   }
 
   protected update(changedProps: PropertyValues): void {

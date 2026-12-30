@@ -6,12 +6,10 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-humidifier-state";
 import { configContext } from "../../../data/context";
 import type { HumidifierEntity } from "../../../data/humidifier";
-import type { HomeAssistantConfig } from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
@@ -22,14 +20,15 @@ class HuiHumidifierEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HumidifierEntity;
+  private _stateObj?: HumidifierEntity | null;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

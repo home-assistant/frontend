@@ -13,16 +13,67 @@ Use this skill when reviewing Home Assistant frontend changes or preparing a pul
 2. Before identifying findings, use the [project skill catalogue](../../../AGENTS.md#project-skills) to load every matching companion's `SKILL.md`. Follow applicable companion references in those skills as well; this review skill supplies the workflow, and companions supply the domain-specific criteria.
 3. Apply all loaded guidance within that scope. Report only problems introduced or worsened by the changeset, anchored to changed lines. Read surrounding code to understand affected behavior, not to generate unrelated cleanup or migration requests.
 
+## Findings
+
+- Report a problem only when someone can run into it in normal use, and say which steps or data lead to it. Leave out a case that needs data nobody writes, data the backend never stores, or a sequence nobody does, such as acting within a few milliseconds. Security problems are the exception: report them even when only crafted data triggers them.
+- Do not report as a bug a behaviour that the description, a code comment or a test shows is intended, or that matches what the code next to it already does. If the choice looks wrong, ask about it once, as a question.
+- Report each problem once, on the first place it shows, and list the other places in the same comment. When the cause is in a shared component that the change only uses, report it once, not on every pull request that uses the component.
+- Flag a finding as pre-existing when the issue already exists on the base branch and the change only touches, moves or sits next to that code. Confirm against the base branch before flagging.
+- Sort each finding as critical, problem, suggestion or nit. Only critical findings and problems make the overall assessment "request changes". Suggestions, nits and pre-existing findings are listed as notes, and a review with nothing else recommends approval.
+- Read the description before asking for something it could hold, such as screenshots, a documentation link or the reason for a choice. Do not ask for what is already there.
+- When the [contributor docs](https://contributors.home-assistant.io/frontend/) explain what a finding is about, link the section, so the author can read the full version. The comment still says what is wrong and how to fix it. Only link a page or section that the skills link or that you have opened.
+- Needing a person to try the change on screen is true of every visible change. It is not a finding and does not change the overall assessment. `ha-frontend-ux-readiness` decides when further UI/UX input is needed.
+
+## Kind of Change
+
+Check that the diff does what the title and description say, and which [kind of change](../ha-frontend-pull-requests/SKILL.md#plan-the-change) it is. Refactors, dependency updates, tests and build changes are **Maintenance**.
+
+Say nothing when the description fits and the kind is clear. Otherwise, ask once in the review summary and link [Kinds of change](https://contributors.home-assistant.io/frontend/development/plan-your-change/#kinds-of-change). Ask when:
+
+- The diff does something the description does not say.
+- It is more than one kind, such as a bug fix that also adds an option. Suggest a pull request for each.
+- It looks like a different kind than the description gives, such as an option for something that should just work.
+- You cannot tell which kind it is.
+
+It is a question for the author, not a finding, and does not change the overall assessment. Do not ask again once it is answered. Members of the Home Assistant organization decide for their own area, so only ask them about the first one.
+
+The **Type of change** boxes in the template use the same names, so check the selected box too. A standards fix is a **Bug fix** there, and a refactor, dependency update, test or build change is **Maintenance**. An older pull request can still have the previous list, which is not a mismatch.
+
+### Something New Without a Conversation
+
+Go by what the diff does, not by the selected box. When it adds, changes or removes something people see or use, first search the code for a place where the interface already does this. The place counts when it is the same kind of element, such as a picker, a table, a card editor or a list in a dialog, and it shows or does the same thing in the same form, so that someone who knows that place expects it here. It does not count when it only uses the same component, shows the same information in another form, or does the same in another kind of element. Something that is only similar is not an existing pattern. If there is one, the change is an existing pattern in a new place, which [does not need a conversation](https://contributors.home-assistant.io/frontend/development/plan-your-change/#straight-to-a-pull-request): leave no comment. The code answers this, so never ask the author where the pattern is used, or point out that the description does not say it.
+
+If there is no such place, look for the conversation that led to the change, because a new feature or changed behavior [starts with one](https://contributors.home-assistant.io/frontend/development/plan-your-change/#talk-about-it-first). Open what the description links and read it to the end, replies included. Then take the first of these that fits:
+
+1. **Nothing is linked** that could be that conversation, such as only a backend or documentation pull request: leave a comment.
+2. **You read what is linked, and it is settled:** leave no comment. There is a decision, or a designer or frontend maintainer agrees with the proposal and no big questions are left open, as [Start with a design discussion](https://contributors.home-assistant.io/frontend/development/plan-your-change/#start-with-a-design-discussion) says. An approved design settles it too, and so does a task or an earlier pull request whose conversation shows that maintainers agreed to this change.
+3. **You read it, and it is not settled:** leave a comment, also when the description says it waits for UX. Name the discussion and what is still undecided in it, and suggest asking for a decision there, not in a new discussion. A quiet discussion is not a yes.
+4. **A link does not open, or you read it and cannot tell how it ended:** ask a question. Say which link, and ask where it was agreed. Do not say that it was not agreed or not settled, and do not tell the author to start a conversation, also not in case it was not agreed.
+
+Leave one inline comment or question, not both, on the first changed line that affects what people see or use. Say what looks new and what the author can do next, link [Kinds of change](https://contributors.home-assistant.io/frontend/development/plan-your-change/#kinds-of-change), and keep other findings out of it. It is about where the change starts, not whether the idea is good.
+
+That line is the only place a comment is raised. The summary then does not mention the selected box or the missing link, and does not repeat it. A different question from the list above still goes in the summary.
+
+Sort it as a suggestion, never as a problem. Like the question about the kind of change, it does not change the overall assessment: a review with nothing else recommends approval.
+
+Leave neither when:
+
+- It is a bug fix, standards fix, maintenance or small technical change, as [Plan the Change](../ha-frontend-pull-requests/SKILL.md#plan-the-change) describes them.
+- It is an existing pattern, and you found where the interface already does this.
+- The description has the **UX review requested** section, and the diff marks the record statement `[open]`, as [`ha-frontend-ux-readiness`](../ha-frontend-ux-readiness/SKILL.md#before-building) asks. The question is already with UX.
+- The pull request has the **Needs UX** label. Reviewers already asked the design team.
+- The author is a member of the Home Assistant organization: `author_association` is `MEMBER` or `OWNER`, or the branch is in this repository instead of a fork. When you cannot tell, treat the author as not a member.
+- A member already answered it on the pull request.
+
+## Changes That Need the Backend
+
+When a pull request depends on a pull request in Core or another repository, it waits until that one is merged, as [Review and release](https://contributors.home-assistant.io/frontend/development/review-and-release/#changes-that-need-the-backend) says. Say so first in the review, suggest the `wait for backend` label, and keep the frontend review short until then. Whether the backend change needs an architecture decision is for that pull request's review.
+
+A linked task or epic shows the work is wanted, not that its design is settled: `ha-frontend-ux-readiness` decides that for what users see.
+
 ## Pull Request Body
 
-When creating a pull request, use `.github/PULL_REQUEST_TEMPLATE.md` as the body.
-
-- Do not omit, reorder, or rewrite template sections.
-- Check the appropriate "Type of change" box based on the actual change.
-- Do not check checklist items on behalf of the user.
-- If the PR includes UI changes, add screenshots or a short video, taken as `ha-frontend-browser-checks` describes. Only ask the user to add them when you can't take them yourself.
-- Explain what the change does for users, not only implementation details.
-- Use Markdown.
+Follow [`ha-frontend-pull-requests`](../ha-frontend-pull-requests/SKILL.md) for the body, and explain what the change does for users, not only implementation details.
 
 ## Documentation Elsewhere
 
@@ -47,6 +98,12 @@ Ask when the description has no screenshots or video, or only says they will fol
 - Text users read: labels, helpers, errors, notifications, or formatted values such as dates, durations and numbers.
 - Behaviour users see: focus, hover, tooltips, animations, drag and drop, loading states, or navigation between screens.
 
+Do not ask when:
+
+- The change fixes one property or removes one text, and the description says so in a sentence.
+- Nothing on screen shows the change yet, or it only changes which results a search returns.
+- A linked pull request of the same stack already shows the screen.
+
 ## Pre-Submission Checklist
 
 - `pnpm lint` passes when practical for the scope.
@@ -54,13 +111,14 @@ Ask when the description has no screenshots or video, or only says they will fol
 - Each test added by the change protects real logic, not the look of a component.
 - User-facing text is localized and follows `ha-frontend-user-facing-text` guidance.
 - Components handle loading, error, unavailable, and missing-entity states.
-- Entity existence is checked before property access.
-- Event listeners and subscriptions are cleaned up.
 - UI is accessible to screen readers and keyboard users.
 - Documentation the change needs in other repositories is linked.
+- A change to the source of a package in `packages/` adds an entry under `## Unreleased` in that package's `CHANGELOG.md`, which decides its next release. Changes people using the package won't notice get the `No changelog` label instead.
 - Visible changes have screenshots or a short video in the description, with before and after when something that exists changed.
 
 ## Recurring Review Issues
+
+Use this list to know where to look. An item is a finding only when it passes [Findings](#findings).
 
 Scope and public surface:
 
@@ -92,8 +150,6 @@ Repository-owned contracts:
 User experience and accessibility:
 
 - Forms need proper labels, helper text, and validation feedback.
-- Form markup should not cause password managers to identify fields incorrectly.
-- Clickable areas should be large enough for touch interaction.
 - Hover, active, disabled, loading, and focus states should be clear.
 
 Dialog and modal patterns:
@@ -101,27 +157,13 @@ Dialog and modal patterns:
 - Multi-step operations should show progress.
 - Dialog state should survive background operations correctly.
 - Cancel and close buttons should behave consistently.
-- Defaults should be helpful without blocking user override.
-
-Component design patterns:
-
-- Terminology should be consistent. Use words like "Join" or "Apply" instead of "Group" when that better matches the user action.
-- Visual hierarchy should use appropriate font sizes, weights, and spacing ratios.
-- Components should align to the design grid.
-- Badges and indicators should be placed consistently.
 
 Code quality:
 
 - Null and undefined paths should be handled explicitly.
 - Potentially undefined array and object access should be guarded.
 - Event handlers, timers, observers, and subscriptions should be cleaned up.
-
-Configuration and props:
-
-- Make configuration fields optional when sensible.
-- Provide reasonable defaults.
-- Keep APIs extensible without adding speculative abstractions.
-- Validate configuration before applying changes.
+- Configuration should be validated before it is applied.
 
 ## UI/UX Evidence
 
@@ -129,7 +171,7 @@ For user-facing changes, establish the existing design context as part of fronte
 
 - Treat an applicable gallery specification as the authoritative repository source for the documented component or interaction. Inspect its written guidance and demos when present.
 - Note relevant production designs, approved designs, and shared `ha-*` components so the implementation can also be compared with established frontend behaviour.
-- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records`.
+- When a PR touches a component in `src/components/`, compare it with its record using `ha-frontend-component-records` (`node script/lookup/records.mts check-diff` lists touched records, statuses, ruled-out items, and related links).
 - Require the applicable gallery documentation or demo to change when the implementation intentionally changes behaviour documented there.
 - Prefer an established input layout or appropriate shared component over a raw input or ad hoc control.
 - Treat explicit UI/UX approval, current repository guidance, and direct human or workflow instructions as stronger evidence than inference.
@@ -144,6 +186,8 @@ For user-facing changes, establish the existing design context as part of fronte
 - Before reviewing a pull request, read its existing comments, reviews, and threads, including their status, resolver, and Copilot resolution reason when available. A comment outside a thread still counts: a request for screenshots with no reply and none added since is still open.
 - Prioritise substantive human feedback, especially from authors marked `MEMBER`, and validate agent-generated feedback against the code and repository guidance.
 - Do not duplicate unresolved findings as new inline comments; reference any that still need action in the review summary. Treat resolved feedback as closed only when the resolution reason or surrounding discussion supports that outcome; otherwise validate it against the current code before suppressing it. Respect **Won't fix** and **Incorrect** reasons.
+- When the author declined a finding and gave a reason, do not raise it again, and do not raise a variant of it. If the reason does not hold, say why in the review summary instead of opening a new thread.
+- When a review is requested again and no commit was added since the last one, only check the open threads and the author's replies. Do not look for new findings in code that was already reviewed. When commits were added, review what they change.
 - When a later commit addresses an unresolved thread, note in the review summary that it looks addressed, linking the thread and the commit, so it can be resolved. Do not report it as still open.
 - Identify behavioral regressions, bugs, accessibility issues, and missing tests that `ha-frontend-testing` calls for first.
 - Do not ask for new tests on visual components. Ask for screenshots instead, as described in [Screenshots](#screenshots).

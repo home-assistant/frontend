@@ -7,7 +7,6 @@ import {
   MediaPlayerEntityFeature,
 } from "../../data/media-player";
 import type { ResolvedMediaSource } from "../../data/media_source";
-import type { HomeAssistant } from "../../types";
 
 export class BrowserMediaPlayer {
   private player: HTMLAudioElement;
@@ -18,7 +17,6 @@ export class BrowserMediaPlayer {
   private _removed = false;
 
   constructor(
-    public hass: HomeAssistant,
     public item: MediaPlayerItem,
     public resolved: ResolvedMediaSource,
     volume: number,

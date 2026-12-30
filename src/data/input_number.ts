@@ -1,4 +1,4 @@
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistantApi } from "../types";
 
 export interface InputNumber {
   id: string;
@@ -25,8 +25,8 @@ export interface InputNumberMutableParams {
   unit_of_measurement?: string;
 }
 
-export const fetchInputNumber = (hass: HomeAssistant) =>
-  hass.callWS<InputNumber[]>({ type: "input_number/list" });
+export const fetchInputNumber = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<InputNumber[]>({ type: "input_number/list" });
 
 export const createInputNumber = (
   callWS: HomeAssistantApi["callWS"],
@@ -38,18 +38,21 @@ export const createInputNumber = (
   });
 
 export const updateInputNumber = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<InputNumberMutableParams>
 ) =>
-  hass.callWS<InputNumber>({
+  callWS<InputNumber>({
     type: "input_number/update",
     input_number_id: id,
     ...updates,
   });
 
-export const deleteInputNumber = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteInputNumber = (
+  callWS: HomeAssistantApi["callWS"],
+  id: string
+) =>
+  callWS({
     type: "input_number/delete",
     input_number_id: id,
   });

@@ -1,10 +1,12 @@
-import type {
-  HassEntityState,
-  UnsubscribeFunc,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import {
+  consumeEntityRegistryEntry,
+  consumeEntityState,
+} from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -15,10 +17,18 @@ import {
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-state-icon";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
-  getEnergyDataCollection,
-  validateEnergyCollectionKey,
-} from "../../../data/energy";
+  apiContext,
+  formattersContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
+import { validateEnergyCollectionKey } from "../../../data/energy";
+import { EnergyCollectionController } from "../../../data/energy-collection-controller";
+import type { EntityRegistryDisplayEntry } from "../../../data/entity/entity_registry";
 import type { StatisticsMetaData } from "../../../data/recorder";
 import {
   fetchStatistic,
@@ -27,10 +37,15 @@ import {
   getStatisticMetadata,
   isExternalStatistic,
 } from "../../../data/recorder";
-import type { HomeAssistant } from "../../../types";
+import type { FrontendLocaleData } from "../../../data/translation";
+import type { Themes } from "../../../data/ws-themes";
+import type {
+  HomeAssistant,
+  HomeAssistantApi,
+  HomeAssistantFormatters,
+} from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
 import { findEntities } from "../common/find-entities";
-import { hasConfigOrEntityChanged } from "../common/has-changed";
 import { createHeaderFooterElement } from "../create-element/create-header-footer-element";
 import type {
   LovelaceCard,
@@ -39,13 +54,28 @@ import type {
   LovelaceHeaderFooter,
 } from "../types";
 import type { HuiErrorCard } from "./hui-error-card";
-import type { EntityCardConfig, StatisticCardConfig } from "./types";
+import type { StatisticCardConfig } from "./types";
 
 /* @deprecated */
 export const PERIOD_ENERGY = "energy_date_selection";
 export const STATISTIC_CARD_DEFAULT_PERIOD = {
   calendar: { period: "month" },
 };
+
+const EMPTY_STATE_OBJ = {
+  state: "unavailable",
+  attributes: {
+    friendly_name: "",
+  },
+  entity_id: "___.empty",
+  context: {
+    id: "",
+    parent_id: null,
+    user_id: null,
+  },
+  last_changed: "",
+  last_updated: "",
+} satisfies HassEntityState;
 
 @customElement("hui-statistic-card")
 export class HuiStatisticCard extends LitElement implements LovelaceCard {
@@ -76,9 +106,56 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (this._footerElement && "hass" in this._footerElement) {
+      this._footerElement.hass = this._footerHass(hass);
+    }
+  }
 
   @state() private _config?: StatisticCardConfig;
+
+  @state()
+  @consumeEntityState({ entityIdPath: ["_config", "entity"] })
+  private _stateObj?: HassEntityState | null;
+
+  @state()
+  @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
+  private _entity?: EntityRegistryDisplayEntry;
+
+  @state()
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
+  })
+  private _locale?: FrontendLocaleData;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
+  })
+  private _themes?: Themes;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
 
   @state() private _value?: number | null;
 
@@ -86,7 +163,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   @state() private _error?: string;
 
-  private _energySub?: UnsubscribeFunc;
+  @state() private _statisticLoaded = false;
 
   @state() private _energyStart?: Date;
 
@@ -96,32 +173,29 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   private _footerElement?: HuiErrorCard | LovelaceHeaderFooter;
 
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unsubscribeEnergy();
-    clearInterval(this._interval);
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._footerElement && "hass" in this._footerElement) {
+        this._footerElement.hass = hass;
+      }
+    },
+  });
+
+  private _footerHass(hass = this._hass) {
+    return hass ? this._legacyHassStates.apply(hass) : hass;
   }
 
-  public connectedCallback() {
-    super.connectedCallback();
-    if (this._useEnergyDateSelect()) {
-      this._subscribeEnergy();
-    } else {
-      this._setFetchStatisticTimer();
-    }
-  }
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => !this._useEnergyDateSelect() && !this._statisticLoaded
+  );
 
-  private _subscribeEnergy() {
-    if (!this._energySub) {
-      this._energySub = getEnergyDataCollection(this.hass!.connection, {
-        callWS: this.hass!.callWS,
-        entities: this.hass!.entities,
-        states: this.hass!.states,
-        locale: this.hass!.locale,
-        config: this.hass!.config,
-        panelUrl: this.hass!.panelUrl,
-        key: this._config?.collection_key,
-      }).subscribe((data) => {
+  constructor() {
+    super();
+    new EnergyCollectionController(this, {
+      config: () => (this._useEnergyDateSelect() ? this._config : undefined),
+      onData: (data) => {
         this._energyStart = data.start;
         // Energy selection defines a "day" as:
         //   start: 00:00:00.000
@@ -138,17 +212,21 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
         }
         this._energyEnd = end;
         this._fetchStatistic();
-      });
-    }
+      },
+      loading: () => !this._statisticLoaded,
+    });
   }
 
-  private _unsubscribeEnergy() {
-    if (this._energySub) {
-      this._energySub();
-      this._energySub = undefined;
+  public disconnectedCallback() {
+    super.disconnectedCallback();
+    clearInterval(this._interval);
+  }
+
+  public connectedCallback() {
+    super.connectedCallback();
+    if (!this._useEnergyDateSelect()) {
+      this._setFetchStatisticTimer();
     }
-    this._energyStart = undefined;
-    this._energyEnd = undefined;
   }
 
   public setConfig(config: StatisticCardConfig): void {
@@ -183,15 +261,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     this._config = config;
     this._error = undefined;
 
+    this._legacyHassStates.setActive(hasCustomType([this._config.footer]));
     if (this._config.footer) {
       const footerElement = createHeaderFooterElement(this._config.footer);
       // A lazy loaded footer has no `hass` accessor before it is upgraded,
-      // so the forwarding in `shouldUpdate` skips it until then
+      // so the forwarding skips it until then
+      if (this.hass && "hass" in footerElement) {
+        footerElement.hass = this._footerHass();
+      }
       footerElement.addEventListener(
         "ll-upgrade",
         () => {
           if ("hass" in footerElement) {
-            footerElement.hass = this.hass;
+            footerElement.hass = this._footerHass();
           }
         },
         { once: true }
@@ -212,7 +294,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._locale || !this._formatEntityName) {
       return nothing;
     }
 
@@ -220,14 +302,15 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
       return html` <ha-alert alert-type="error">${this._error}</ha-alert> `;
     }
 
-    const stateObj = this.hass.states[this._config.entity];
+    const stateObj = this._stateObj;
+    const stateObjs = stateObj ? { [this._config.entity]: stateObj } : {};
     const name =
       (this._config.name
-        ? this.hass.formatEntityName(stateObj, this._config.name)
+        ? this._formatEntityName(stateObj || EMPTY_STATE_OBJ, this._config.name)
         : "") ||
       getStatisticLabel(
-        this.hass.states,
-        this.hass.formatEntityName,
+        stateObjs,
+        this._formatEntityName,
         this._config.entity,
         this._metadata
       );
@@ -250,56 +333,35 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           </div>
         </div>
         <div class="info">
-          <span class="value"
-            >${
-              this._value === undefined
-                ? ""
-                : this._value === null
-                  ? "?"
-                  : formatNumber(
-                      this._value,
-                      this.hass.locale,
-                      getNumberFormatOptions(
-                        undefined,
-                        this.hass.entities[this._config.entity]
-                      )
-                    )
-            }</span
-          >
+          ${
+            this._statisticLoaded
+              ? html`<span class="value"
+                  >${
+                    this._value === undefined
+                      ? ""
+                      : this._value === null
+                        ? "?"
+                        : formatNumber(
+                            this._value,
+                            this._locale,
+                            getNumberFormatOptions(undefined, this._entity)
+                          )
+                  }</span
+                >`
+              : html`<span class="value placeholder" aria-hidden="true"
+                  >000</span
+                >`
+          }
           <span class="measurement"
             >${
               this._config.unit ||
-              getDisplayUnit(
-                this.hass.states,
-                this._config.entity,
-                this._metadata
-              )
+              getDisplayUnit(stateObjs, this._config.entity, this._metadata)
             }</span
           >
         </div>
         ${this._footerElement}
       </ha-card>
     `;
-  }
-
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    // Side Effect used to update footer hass while keeping optimizations
-    if (this._footerElement && "hass" in this._footerElement) {
-      this._footerElement.hass = this.hass;
-    }
-    if (
-      changedProps.has("_value") ||
-      changedProps.has("_metadata") ||
-      changedProps.has("_error") ||
-      changedProps.has("_energyStart") ||
-      changedProps.has("_energyEnd")
-    ) {
-      return true;
-    }
-    if (this._config) {
-      return hasConfigOrEntityChanged(this, changedProps);
-    }
-    return true;
   }
 
   protected willUpdate(changedProps: PropertyValues) {
@@ -309,33 +371,17 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     }
     const oldConfig = changedProps.get("_config") as
       StatisticCardConfig | undefined;
+    const useDateSelect = this._useEnergyDateSelect();
 
-    if (this.hass) {
-      const useDateSelect = this._useEnergyDateSelect();
-      if (useDateSelect && !this._energySub) {
-        this._subscribeEnergy();
-        return;
-      }
-      if (!useDateSelect && this._energySub) {
-        this._unsubscribeEnergy();
-        this._setFetchStatisticTimer();
-        return;
-      }
-      if (
-        useDateSelect &&
-        this._energySub &&
-        changedProps.has("_config") &&
-        oldConfig?.collection_key !== this._config.collection_key
-      ) {
-        this._unsubscribeEnergy();
-        this._subscribeEnergy();
-      }
+    if (!useDateSelect && oldConfig?.energy_date_selection) {
+      this._energyStart = undefined;
+      this._energyEnd = undefined;
+      this._setFetchStatisticTimer();
+    } else if (useDateSelect && !oldConfig?.energy_date_selection) {
+      clearInterval(this._interval);
     }
 
-    if (
-      changedProps.has("_config") &&
-      oldConfig?.entity !== this._config.entity
-    ) {
+    if (oldConfig?.entity !== this._config.entity) {
       this._fetchMetadata().then(() => {
         this._setFetchStatisticTimer();
       });
@@ -349,21 +395,18 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    if (!this._config || !this.hass) {
+    if (!this._config || !this._themes) {
       return;
     }
 
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     const oldConfig = changedProps.get("_config") as
-      EntityCardConfig | undefined;
+      StatisticCardConfig | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      oldHass.themes !== this.hass.themes ||
-      oldConfig.theme !== this._config.theme
+      changedProps.has("_themes") ||
+      (changedProps.has("_config") && oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config!.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -388,12 +431,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   }
 
   private async _fetchStatistic() {
-    if (!this.hass || !this._config) {
+    if (!this._api || !this._locale || !this._config) {
+      return;
+    }
+    if (
+      this._useEnergyDateSelect() &&
+      (!this._energyStart || !this._energyEnd)
+    ) {
       return;
     }
     try {
       const stats = await fetchStatistic(
-        this.hass,
+        this._api.callWS,
+        this._locale,
         this._config.entity,
         this._energyStart && this._energyEnd
           ? { fixed_period: { start: this._energyStart, end: this._energyEnd } }
@@ -406,15 +456,16 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     } catch (e: any) {
       this._error = e.message;
     }
+    this._statisticLoaded = true;
   }
 
   private async _fetchMetadata() {
-    if (!this.hass || !this._config) {
+    if (!this._api || !this._config) {
       return;
     }
     try {
       this._metadata = (
-        await getStatisticMetadata(this.hass.callWS, [this._config.entity])
+        await getStatisticMetadata(this._api.callWS, [this._config.entity])
       )?.[0];
     } catch (e: any) {
       this._error = e.message;
@@ -488,6 +539,10 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           margin-right: 4px;
           margin-inline-end: 4px;
           margin-inline-start: initial;
+        }
+
+        .value.placeholder {
+          color: transparent;
         }
 
         .measurement {

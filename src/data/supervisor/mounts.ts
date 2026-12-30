@@ -172,10 +172,10 @@ export const removeSupervisorMount = async (
   });
 
 export const reloadSupervisorMount = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   data: SupervisorMount
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: `/mounts/${data.name}/reload`,
     method: "post",
@@ -183,10 +183,10 @@ export const reloadSupervisorMount = async (
   });
 
 export const changeMountOptions = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   data: MountOptions
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: `/mounts/options`,
     method: "post",

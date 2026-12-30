@@ -2,14 +2,10 @@ import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { computeRTL, emitRTLDirection } from "../../../common/util/compute_rtl";
 import { internationalizationContext } from "../../../data/context";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
-import type {
-  HomeAssistant,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant } from "../../../types";
 import { createErrorCardElement } from "../create-element/create-element-base";
 import type { LovelaceCard, LovelaceCardEditor } from "../types";
 import "./hui-card";
@@ -30,7 +26,19 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
     return { cards: [] };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this._cards?.forEach((card) => {
+      card.hass = hass;
+    });
+  }
 
   @property({ type: Boolean }) public preview = false;
 
@@ -43,9 +51,10 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
   @property({ attribute: false }) public layout?: string;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, boolean>({
-    transformer: (i18n) =>
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: (i18n) =>
       i18n
         ? computeRTL(i18n.language, i18n.translationMetadata.translations)
         : false,
@@ -79,19 +88,12 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
   protected update(changedProperties: PropertyValues<this>) {
     super.update(changedProperties);
 
-    if (this._cards) {
-      if (changedProperties.has("hass")) {
-        this._cards.forEach((card) => {
-          card.hass = this.hass;
-        });
-      }
-      if (changedProperties.has("preview")) {
-        this._cards.forEach((card) => {
-          card.preview = this.preview;
-        });
-        if (this._errorCard) {
-          this._errorCard.preview = this.preview;
-        }
+    if (this._cards && changedProperties.has("preview")) {
+      this._cards.forEach((card) => {
+        card.preview = this.preview;
+      });
+      if (this._errorCard) {
+        this._errorCard.preview = this.preview;
       }
     }
 
@@ -102,7 +104,7 @@ export abstract class HuiStackCard<T extends StackCardConfig = StackCardConfig>
 
   private _createCardElement(cardConfig: LovelaceCardConfig) {
     const element = document.createElement("hui-card");
-    element.hass = this.hass;
+    element.hass = this._hass;
     element.preview = this.preview;
     element.config = cardConfig;
     element.load();

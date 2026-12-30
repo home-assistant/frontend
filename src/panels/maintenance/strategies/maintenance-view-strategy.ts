@@ -15,6 +15,10 @@ import type { LovelaceSectionRawConfig } from "../../../data/lovelace/config/sec
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
 import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { TileCardConfig } from "../../lovelace/cards/types";
+import type {
+  LovelaceStrategyDependency,
+  LovelaceStrategyGenerateOptions,
+} from "../../lovelace/strategies/types";
 import { BINARY_STATE_ON } from "../../../common/const";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { getDeviceEntityDisplayLookup } from "../../../data/device/device_registry";
@@ -25,6 +29,7 @@ import { getHomeBatteryStateOfChargeEntities } from "../../../data/energy-batter
 
 export interface MaintenanceViewStrategyConfig {
   type: "maintenance";
+  hidden?: string[];
 }
 
 export const maintenanceEntityFilters: EntityFilter[] = [
@@ -38,16 +43,34 @@ export const maintenanceEntityFilters: EntityFilter[] = [
   },
 ];
 
-/**
- * Find the entities the maintenance view tracks.
- * `homeBatteryStateOfChargeEntities` are left out because a low charge on a home battery is normal operation.
- */
+/** Check whether an entity should be left out of the maintenance view. */
+export const isExcludedFromMaintenance = (
+  entities: HomeAssistant["entities"],
+  homeBatteryStateOfChargeEntities: Set<string>,
+  entityId: string
+): boolean =>
+  // A home battery runs low in normal operation, for example on winter days
+  homeBatteryStateOfChargeEntities.has(entityId) ||
+  // People charge their phones and tablets with the companion app themselves
+  entities[entityId]?.platform === "mobile_app";
+
+/** Find the entities the maintenance view tracks. */
 export const findMaintenanceEntities = (
   sources: EntityFilterSources,
-  homeBatteryStateOfChargeEntities: Set<string>
+  homeBatteryStateOfChargeEntities: Set<string>,
+  hiddenEntities?: string[]
 ): string[] =>
-  findFilteredEntities(sources, maintenanceEntityFilters).filter(
-    (entityId) => !homeBatteryStateOfChargeEntities.has(entityId)
+  findFilteredEntities(
+    sources,
+    maintenanceEntityFilters,
+    hiddenEntities
+  ).filter(
+    (entityId) =>
+      !isExcludedFromMaintenance(
+        sources.entities,
+        homeBatteryStateOfChargeEntities,
+        entityId
+      )
   );
 
 /** Return the state of charge sensors of the home batteries in the energy settings. */
@@ -125,26 +148,29 @@ export const filterUnavailableBatteryEntities = (
 const computeMaintenanceTileCard = (
   states: HomeAssistant["states"],
   entities: HomeAssistant["entities"],
-  entityId: string
+  entityId: string,
+  editMode: boolean
 ): TileCardConfig => {
-  const deviceId = entities[entityId]?.device_id;
-  if (!deviceId) {
-    return { type: "tile", entity: entityId, name: { type: "entity" } };
-  }
   const isProblem = states[entityId]?.attributes?.device_class === "problem";
-  return {
+  const card: TileCardConfig = {
     type: "tile",
     entity: entityId,
-    name: isProblem
-      ? [{ type: "device" }, { type: "entity" }]
-      : { type: "device" },
+    name: !entities[entityId]?.device_id
+      ? { type: "entity" }
+      : isProblem
+        ? [{ type: "device" }, { type: "entity" }]
+        : { type: "device" },
   };
+  return editMode
+    ? { ...card, metadata: { id: entityId, hideable: true } }
+    : card;
 };
 
 const processAreasForBattery = (
   areaIds: string[],
   hass: HomeAssistant,
-  entities: string[]
+  entities: string[],
+  editMode: boolean
 ): LovelaceCardConfig[] => {
   const cards: LovelaceCardConfig[] = [];
 
@@ -167,7 +193,12 @@ const processAreasForBattery = (
 
     for (const entityId of areaBatteryEntities) {
       areaCards.push(
-        computeMaintenanceTileCard(hass.states, hass.entities, entityId)
+        computeMaintenanceTileCard(
+          hass.states,
+          hass.entities,
+          entityId,
+          editMode
+        )
       );
     }
 
@@ -192,7 +223,8 @@ const processAreasForBattery = (
 
 const processUnassignedEntities = (
   hass: HomeAssistant,
-  entities: string[]
+  entities: string[],
+  editMode: boolean
 ): LovelaceCardConfig[] => {
   const unassignedFilter = generateEntityFilter(
     hass.states,
@@ -209,7 +241,7 @@ const processUnassignedEntities = (
 
   for (const entityId of unassignedEntities) {
     cards.push(
-      computeMaintenanceTileCard(hass.states, hass.entities, entityId)
+      computeMaintenanceTileCard(hass.states, hass.entities, entityId, editMode)
     );
   }
 
@@ -218,10 +250,20 @@ const processUnassignedEntities = (
 
 @customElement("maintenance-view-strategy")
 export class MaintenanceViewStrategy extends ReactiveElement {
+  static registryDependencies: readonly LovelaceStrategyDependency[] = [
+    "entities",
+    "devices",
+    "areas",
+    "floors",
+    "panels",
+  ];
+
   static async generate(
-    _config: MaintenanceViewStrategyConfig,
-    hass: HomeAssistant
+    config: MaintenanceViewStrategyConfig,
+    hass: HomeAssistant,
+    options?: LovelaceStrategyGenerateOptions
   ): Promise<LovelaceViewConfig> {
+    const editMode = Boolean(options?.editMode);
     const areas = Object.values(hass.areas);
     const floors = Object.values(hass.floors);
     const hierarchy = getAreasFloorHierarchy(floors, areas);
@@ -230,7 +272,8 @@ export class MaintenanceViewStrategy extends ReactiveElement {
 
     const entities = findMaintenanceEntities(
       hass,
-      await fetchHomeBatteryStateOfChargeEntities(hass.callWS, hass.config)
+      await fetchHomeBatteryStateOfChargeEntities(hass.callWS, hass.config),
+      config.hidden
     );
 
     const floorCount =
@@ -257,7 +300,12 @@ export class MaintenanceViewStrategy extends ReactiveElement {
         ],
       };
 
-      const areaCards = processAreasForBattery(areaIds, hass, entities);
+      const areaCards = processAreasForBattery(
+        areaIds,
+        hass,
+        entities,
+        editMode
+      );
 
       if (areaCards.length > 0) {
         section.cards!.push(...areaCards);
@@ -283,7 +331,12 @@ export class MaintenanceViewStrategy extends ReactiveElement {
         ],
       };
 
-      const areaCards = processAreasForBattery(hierarchy.areas, hass, entities);
+      const areaCards = processAreasForBattery(
+        hierarchy.areas,
+        hass,
+        entities,
+        editMode
+      );
 
       if (areaCards.length > 0) {
         section.cards!.push(...areaCards);
@@ -292,7 +345,7 @@ export class MaintenanceViewStrategy extends ReactiveElement {
     }
 
     // Process unassigned entities
-    const unassignedCards = processUnassignedEntities(hass, entities);
+    const unassignedCards = processUnassignedEntities(hass, entities, editMode);
 
     if (unassignedCards.length > 0) {
       const section: LovelaceSectionRawConfig = {

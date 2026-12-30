@@ -26,18 +26,28 @@ import {
   mdiChevronRight,
   mdiStop,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
+import { consume } from "../../../../common/decorators/consume";
 import { goBack } from "../../../../common/navigate";
-import { computeRTLDirection } from "../../../../common/util/compute_rtl";
+import {
+  computeRTL,
+  emitRTLDirection,
+} from "../../../../common/util/compute_rtl";
 import { debounce } from "../../../../common/util/debounce";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-svg-icon";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../data/context";
 import type {
   DebugConsoleExecuteResult,
   DebugConsoleObjects,
@@ -61,7 +71,6 @@ import {
   haTheme,
 } from "../../../../resources/codemirror";
 import { haStyleScrollbar } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import {
   showDebugConsoleWarningDialog,
   type DebugConsoleWarningResult,
@@ -107,9 +116,18 @@ let nextEntryId = 0;
 
 @customElement("tools-debug-console")
 class ToolsDebugConsole extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean, reflect: true }) public narrow = false;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _entries: ConsoleEntry[] = [];
 
@@ -146,11 +164,17 @@ class ToolsDebugConsole extends LitElement {
 
   private _warningDialogOpen = false;
 
-  // Fixed for the lifetime of the console, so values do not update with hass.
+  // Fixed for the lifetime of the console, so values do not rerender.
   private _objects: DebugConsoleObjects = {
-    inspect: (objectId) => inspectDebugConsole(this.hass, objectId),
+    inspect: (objectId) =>
+      inspectDebugConsole(this._api.callWS, this._userId!, objectId),
     getAttribute: (objectId, attribute) =>
-      getDebugConsoleAttribute(this.hass, objectId, attribute),
+      getDebugConsoleAttribute(
+        this._api.callWS,
+        this._userId!,
+        objectId,
+        attribute
+      ),
   };
 
   @query(".log") private _log?: HTMLElement;
@@ -182,10 +206,10 @@ class ToolsDebugConsole extends LitElement {
           <ha-svg-icon .path=${mdiAlertOutline}></ha-svg-icon>
           <div>
             <div>
-              ${this.hass.localize("ui.panel.config.tools.tabs.debug_console.intro")}
+              ${this._i18n.localize("ui.panel.config.tools.tabs.debug_console.intro")}
             </div>
             <div>
-              ${this.hass.localize(
+              ${this._i18n.localize(
                 "ui.panel.config.tools.tabs.debug_console.event_loop"
               )}
             </div>
@@ -194,7 +218,7 @@ class ToolsDebugConsole extends LitElement {
         ${
           this._pending.length
             ? html`<ha-icon-button
-                .label=${this.hass.localize(
+                .label=${this._i18n.localize(
                   "ui.panel.config.tools.tabs.debug_console.stop"
                 )}
                 .path=${mdiStop}
@@ -203,7 +227,7 @@ class ToolsDebugConsole extends LitElement {
             : nothing
         }
         <ha-icon-button
-          .label=${this.hass.localize("ui.panel.config.tools.tabs.debug_console.clear")}
+          .label=${this._i18n.localize("ui.panel.config.tools.tabs.debug_console.clear")}
           .path=${mdiCancel}
           @click=${this._clear}
         ></ha-icon-button>
@@ -217,7 +241,7 @@ class ToolsDebugConsole extends LitElement {
         <div
           class="entries"
           role="log"
-          aria-label=${this.hass.localize(
+          aria-label=${this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.output"
           )}
           dir="ltr"
@@ -287,12 +311,9 @@ class ToolsDebugConsole extends LitElement {
       case "error":
         return html`<div class="entry error"><pre>${entry.text}</pre></div>`;
       case "paste_blocked":
-        return html`<div
-          class="entry warning"
-          dir=${computeRTLDirection(this.hass)}
-        >
+        return html`<div class="entry warning" dir=${this._direction}>
           <ha-svg-icon class="marker" .path=${mdiAlertOutline}></ha-svg-icon>
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.paste_blocked",
             {
               phrase: html`<code>${this._pastePhrase}</code>`,
@@ -300,20 +321,14 @@ class ToolsDebugConsole extends LitElement {
           )}
         </div>`;
       case "output_truncated":
-        return html`<div
-          class="entry notice"
-          dir=${computeRTLDirection(this.hass)}
-        >
-          ${this.hass.localize(
+        return html`<div class="entry notice" dir=${this._direction}>
+          ${this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.output_truncated"
           )}
         </div>`;
       case "paste_allowed":
-        return html`<div
-          class="entry notice"
-          dir=${computeRTLDirection(this.hass)}
-        >
-          ${this.hass.localize(
+        return html`<div class="entry notice" dir=${this._direction}>
+          ${this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.paste_allowed"
           )}
         </div>`;
@@ -322,9 +337,12 @@ class ToolsDebugConsole extends LitElement {
     return nothing;
   }
 
-  protected willUpdate(changedProps: PropertyValues<this>) {
+  protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    const userId = this.hass.user!.id;
+    const userId = this._hassConfig?.user?.id;
+    if (!userId) {
+      return;
+    }
     if (userId !== this._userId) {
       this._userId = userId;
       this._entries = logs.get(userId) ?? [];
@@ -337,8 +355,8 @@ class ToolsDebugConsole extends LitElement {
     }
 
     // A new configuration, like after a restart, can enable or disable it.
-    const oldHass = changedProps.get("hass");
-    if (oldHass && oldHass.config !== this.hass.config) {
+    const oldConfig = changedProps.get("_hassConfig");
+    if (oldConfig && oldConfig.config !== this._hassConfig.config) {
       this._checkAvailability();
     }
   }
@@ -347,19 +365,19 @@ class ToolsDebugConsole extends LitElement {
     switch (this._status) {
       case "disabled":
         return html`<ha-alert alert-type="info">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.disabled"
           )}
         </ha-alert>`;
       case "failed":
         return html`<ha-alert alert-type="error">
-          ${this.hass.localize("ui.panel.config.tools.tabs.debug_console.failed")}
+          ${this._i18n.localize("ui.panel.config.tools.tabs.debug_console.failed")}
           <ha-button
             slot="action"
             appearance="plain"
             @click=${this._checkAvailability}
           >
-            ${this.hass.localize("ui.panel.config.tools.tabs.debug_console.retry")}
+            ${this._i18n.localize("ui.panel.config.tools.tabs.debug_console.retry")}
           </ha-button>
         </ha-alert>`;
     }
@@ -373,7 +391,7 @@ class ToolsDebugConsole extends LitElement {
 
     let info: Awaited<ReturnType<typeof getDebugConsoleInfo>>;
     try {
-      info = await getDebugConsoleInfo(this.hass);
+      info = await getDebugConsoleInfo(this._api.callWS);
     } catch (err: unknown) {
       if (check === this._availabilityCheck) {
         // Without the integration loaded, its commands do not exist at all.
@@ -499,7 +517,7 @@ class ToolsDebugConsole extends LitElement {
         closeBrackets(),
         autocompletion({ override: [this._completions] }),
         placeholder(
-          this.hass.localize(
+          this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.placeholder"
           )
         ),
@@ -509,7 +527,7 @@ class ToolsDebugConsole extends LitElement {
         haSyntaxHighlighting,
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({
-          "aria-label": this.hass.localize(
+          "aria-label": this._i18n.localize(
             "ui.panel.config.tools.tabs.debug_console.prompt"
           ),
         }),
@@ -600,7 +618,8 @@ class ToolsDebugConsole extends LitElement {
     }
 
     const { token, matches } = await completeDebugConsole(
-      this.hass,
+      this._api.callWS,
+      this._userId!,
       context.state.sliceDoc(0, context.pos)
     );
     if (!matches.length) {
@@ -644,8 +663,8 @@ class ToolsDebugConsole extends LitElement {
     let signature: DebugConsoleSignature | undefined;
     try {
       signature =
-        (await getDebugConsoleSignature(this.hass, code)).signature ??
-        undefined;
+        (await getDebugConsoleSignature(this._api.callWS, this._userId!, code))
+          .signature ?? undefined;
     } catch (_err: unknown) {
       // The hint is a convenience; typing goes on without it.
     }
@@ -676,8 +695,17 @@ class ToolsDebugConsole extends LitElement {
     return true;
   };
 
+  private get _direction() {
+    return emitRTLDirection(
+      computeRTL(
+        this._i18n.language,
+        this._i18n.translationMetadata.translations
+      )
+    );
+  }
+
   private get _pastePhrase(): string {
-    return this.hass.localize(
+    return this._i18n.localize(
       "ui.panel.config.tools.tabs.debug_console.paste_phrase"
     );
   }
@@ -755,7 +783,7 @@ class ToolsDebugConsole extends LitElement {
   private async _needsMoreInput(code: string): Promise<boolean> {
     this._checking = true;
     try {
-      return (await checkDebugConsoleInput(this.hass, code)).incomplete;
+      return (await checkDebugConsoleInput(this._api.callWS, code)).incomplete;
     } catch (_err: unknown) {
       // Running it reports what is wrong, like a warning not yet accepted.
       return false;
@@ -768,7 +796,7 @@ class ToolsDebugConsole extends LitElement {
     code: string
   ): Promise<DebugConsoleExecuteResult> => {
     try {
-      return await executeDebugConsole(this.hass, code);
+      return await executeDebugConsole(this._api.callWS, this._userId!, code);
     } catch (err: unknown) {
       // Websocket errors are plain objects with a message, not Error instances.
       const { code: errorCode, message } = err as {
@@ -787,7 +815,7 @@ class ToolsDebugConsole extends LitElement {
 
   private async _stop() {
     try {
-      await stopDebugConsole(this.hass);
+      await stopDebugConsole(this._api.callWS, this._userId!);
     } catch (err: unknown) {
       await this._appendToLog([
         {
@@ -852,7 +880,7 @@ class ToolsDebugConsole extends LitElement {
     }
 
     try {
-      await clearDebugConsole(this.hass);
+      await clearDebugConsole(this._api.callWS, this._userId!);
     } catch (err: unknown) {
       await this._appendToLog([
         {

@@ -10,7 +10,9 @@ const WAVE_SLANT_DEG = 20;
 const WAVE_SLANT = Math.tan((WAVE_SLANT_DEG * Math.PI) / 180);
 
 /* Older browsers don't know :dir(), so they don't mirror the wave either and
-   it's placed left to right there */
+   it's placed left to right there. The CSS :dir(rtl) rule must stay inside
+   :host(): Lightning CSS compiles a top-level :dir() to :lang() for legacy
+   builds, and CSS and JS would then disagree. */
 const DIR_SELECTOR_SUPPORTED = (() => {
   try {
     document.documentElement.matches(":dir(rtl)");

@@ -74,7 +74,7 @@ The row's other parts are those of the list item (`src/components/item/ha-list-i
 
 - `accessibility.1` Controls in the start and end slots stay separate controls for assistive technology.
 - `accessibility.2` In a list, the host is the tab stop and the inner control has `tabindex="-1"`.
-- `accessibility.3` Mismatch: the inner control always has `tabindex="-1"`, and only a parent list gives the host a tabindex, so outside a list the row can't be reached with Tab.
+- `accessibility.3` The inner control always has `tabindex="-1"`, and the parent list gives the host its tabindex, so the row can only be reached with Tab inside a list. It's used inside `ha-list-base`, `ha-list-nav`, `ha-grouped-list` and the sidebar.
 
 **Integration**
 
@@ -114,14 +114,16 @@ Extends `HaListItemBase`, renders its own base with the control and `ha-ripple`,
 
 - Follow the guidelines of the list item (`src/components/item/ha-list-item-base.record.md`).
 - Put a chevron at the end when the row opens something.
+- Use it inside `ha-list-base`, `ha-list-nav` or `ha-grouped-list`. Outside one of those lists it can't be reached with Tab.
 
 ## 5. Decision log
 
-| Date          | Decision                                                         | Reason                                                                                                     | By                |
-| ------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------- |
-| before record | The ripple is rendered after the control and recreated with it   | The ripple binds to the control when it connects                                                           | code comment      |
-| before record | Raised slot content that isn't a control still activates the row | So wrappers without controls behave like the row                                                           | code comment      |
-| before record | The click is passed on as a copy of the event                    | So modifier keys are kept and links can open in a new tab                                                  | code comment      |
-| before record | The hover uses a fast ripple duration                            | To smooth the hover when moving between controls in the row                                                | code comment      |
-| before record | Icons and similar content get a negative z-index                 | Some icons are positioned, so they would otherwise sit above the hit area                                  | code comment      |
-| before record | Migrated from the contributors site                              | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                                         | Reason                                                                                                                                                       | By                |
+| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| before record | The ripple is rendered after the control and recreated with it   | The ripple binds to the control when it connects                                                                                                             | code comment      |
+| before record | Raised slot content that isn't a control still activates the row | So wrappers without controls behave like the row                                                                                                             | code comment      |
+| before record | The click is passed on as a copy of the event                    | So modifier keys are kept and links can open in a new tab                                                                                                    | code comment      |
+| before record | The hover uses a fast ripple duration                            | To smooth the hover when moving between controls in the row                                                                                                  | code comment      |
+| before record | Icons and similar content get a negative z-index                 | Some icons are positioned, so they would otherwise sit above the hit area                                                                                    | code comment      |
+| before record | Migrated from the contributors site                              | [List](https://contributors.home-assistant.io/design/components/list/), contributors site commit `270b5a8`                                                   | contributors site |
+| 2026-12-16    | Only used inside a list                                          | It's used inside `ha-list-base`, `ha-list-nav`, `ha-grouped-list` and the sidebar. Outside one of those lists it can't be reached with Tab. Agreed on Slack. | bramkragten       |

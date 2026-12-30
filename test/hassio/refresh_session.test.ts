@@ -15,14 +15,12 @@ describe("Refresh hassio session", () => {
 
   it("keeps the session when it is still valid", async () => {
     const calls: IngressMessage[] = [];
-    const hass = {
-      callWS: async (msg: IngressMessage) => {
-        calls.push(msg);
-        return {};
-      },
-    } as unknown as Pick<HomeAssistant, "callWS">;
+    const callWS = (async (msg: IngressMessage) => {
+      calls.push(msg);
+      return {};
+    }) as unknown as HomeAssistant["callWS"];
 
-    const session = await refreshHassioSession(hass, "my_app", "old-session");
+    const session = await refreshHassioSession(callWS, "my_app", "old-session");
 
     assert.strictEqual(session, "old-session");
     assert.deepEqual(calls, [
@@ -34,17 +32,15 @@ describe("Refresh hassio session", () => {
     vi.stubGlobal("document", {});
     vi.stubGlobal("location", { protocol: "http:" });
     const calls: IngressMessage[] = [];
-    const hass = {
-      callWS: async (msg: IngressMessage) => {
-        calls.push(msg);
-        if (msg.type === "supervisor/ingress/validate_session") {
-          throw new Error("Unauthorized");
-        }
-        return { session: "new-session" };
-      },
-    } as unknown as Pick<HomeAssistant, "callWS">;
+    const callWS = (async (msg: IngressMessage) => {
+      calls.push(msg);
+      if (msg.type === "supervisor/ingress/validate_session") {
+        throw new Error("Unauthorized");
+      }
+      return { session: "new-session" };
+    }) as unknown as HomeAssistant["callWS"];
 
-    const session = await refreshHassioSession(hass, "my_app", "old-session");
+    const session = await refreshHassioSession(callWS, "my_app", "old-session");
 
     assert.strictEqual(session, "new-session");
     assert.deepEqual(calls, [
@@ -58,14 +54,12 @@ describe("Refresh hassio session", () => {
   });
 
   it("rejects when neither validation nor creation works", async () => {
-    const hass = {
-      callWS: async () => {
-        throw new Error("Connection lost");
-      },
-    } as unknown as Pick<HomeAssistant, "callWS">;
+    const callWS = (async () => {
+      throw new Error("Connection lost");
+    }) as unknown as HomeAssistant["callWS"];
 
     const result = await refreshHassioSession(
-      hass,
+      callWS,
       "my_app",
       "old-session"
     ).then(

@@ -176,19 +176,13 @@ class HaOnboarding extends litLocalizeLiteMixin(HassElement) {
       return html`<onboarding-create-user></onboarding-create-user>`;
     }
     if (step.step === "core_config") {
-      return html`
-        <onboarding-core-config .hass=${this.hass}></onboarding-core-config>
-      `;
+      return html`<onboarding-core-config></onboarding-core-config>`;
     }
     if (step.step === "analytics") {
-      return html`
-        <onboarding-analytics .hass=${this.hass}></onboarding-analytics>
-      `;
+      return html`<onboarding-analytics></onboarding-analytics>`;
     }
     if (step.step === "integration") {
-      return html`
-        <onboarding-integrations .hass=${this.hass}></onboarding-integrations>
-      `;
+      return html`<onboarding-integrations></onboarding-integrations>`;
     }
     return nothing;
   }
@@ -432,7 +426,7 @@ class HaOnboarding extends litLocalizeLiteMixin(HassElement) {
       let result: OnboardingResponses["integration"];
 
       try {
-        result = await onboardIntegrationStep(this.hass!, {
+        result = await onboardIntegrationStep(this.hass!.callApi, {
           client_id: authParams.client_id!,
           redirect_uri: authParams.redirect_uri!,
         });

@@ -7,6 +7,8 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { QueryParamsController } from "../../../../../common/controllers/query-params-controller";
 import type { HASSDomTargetEvent } from "../../../../../common/dom/fire_event";
 import {
@@ -18,15 +20,14 @@ import "../../../../../components/input/ha-input-search";
 import type { HaInputSearch } from "../../../../../components/input/ha-input-search";
 import type { HassioAddonDetails } from "../../../../../data/hassio/addon";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import "../../../logs/error-log-card";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 
 @customElement("supervisor-app-log-tab")
 class SupervisorAppLogDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public addon?: HassioAddonDetails;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _filter = "";
 
@@ -58,7 +59,7 @@ class SupervisorAppLogDashboard extends LitElement {
           @input=${this._filterChanged}
           @blur=${this._flushUrl}
           .value=${this._filter}
-          .placeholder=${this.hass.localize("ui.panel.config.logs.search")}
+          .placeholder=${this._localize("ui.panel.config.logs.search")}
         ></ha-input-search>
       </div>
       <div class="content">

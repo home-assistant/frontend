@@ -8,7 +8,6 @@ import { consume } from "../../../../common/decorators/consume";
 import { deepEqual } from "../../../../common/util/deep-equal";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
-import { transform } from "../../../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -25,7 +24,7 @@ import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import type {
   GridSourceTypeEnergyPreference,
-  PowerConfig,
+  RateConfig,
 } from "../../../../data/energy";
 import {
   computeEnergyLabel,
@@ -48,7 +47,6 @@ import {
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   ValueChangedEvent,
 } from "../../../../types";
@@ -86,7 +84,7 @@ type CostType = "no_cost" | "stat" | "entity" | "number";
 interface GridFormState {
   source: GridSourceTypeEnergyPreference;
   powerType: PowerType;
-  powerConfig: PowerConfig;
+  powerConfig: RateConfig;
   importCostType: CostType;
   exportCostType: CostType;
 }
@@ -100,19 +98,18 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -129,9 +126,10 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
   // Keeps the previous array while the result is unchanged, so other state
   // changes don't render
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, PowerIntegral[]>({
-    transformer: function (this: HaEnergyGridSourceEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaEnergyGridSourceEditor, states) {
       const pending =
         states && this._source && this._energy_units
           ? pendingPowerIntegrals(
@@ -145,7 +143,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
               isPowerChanged(
                 this._powerType,
                 this._powerConfig,
-                this.params.source?.power_config,
+                this.params.source?.rate_config,
                 this.params.source?.stat_rate
               ) || isEnergyChanged(this._source, this.params.source)
             )
@@ -160,7 +158,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
 
   @state() private _powerType: PowerType = "none";
 
-  @state() private _powerConfig: PowerConfig = {};
+  @state() private _powerConfig: RateConfig = {};
 
   @state() private _importCostType: CostType = "no_cost";
 
@@ -192,11 +190,11 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       : emptyGridSourceEnergyPreference();
 
     this._powerType = getPowerTypeFromConfig(
-      params.source?.power_config,
+      params.source?.rate_config,
       params.source?.stat_rate
     );
     this._powerConfig = getInitialPowerConfig(
-      params.source?.power_config,
+      params.source?.rate_config,
       params.source?.stat_rate
     );
 
@@ -782,7 +780,8 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       }
 
       const source: GridSourceTypeEnergyPreference = {
-        type: "grid",
+        resource: "electricity",
+        type: "meter",
         stat_energy_from: draft.stat_energy_from,
         stat_energy_to: draft.stat_energy_to,
         stat_cost: draft.stat_cost,
@@ -804,7 +803,7 @@ export class HaEnergyGridSourceEditor extends EnergyEditorMixin(
       }
 
       if (powerType !== "none") {
-        source.power_config = { ...powerConfig };
+        source.rate_config = { ...powerConfig };
       }
 
       await params.saveCallback(source);

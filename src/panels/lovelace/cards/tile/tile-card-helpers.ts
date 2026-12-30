@@ -1,11 +1,17 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { DOMAINS_TOGGLE } from "../../../../common/const";
 import { computeDomain } from "../../../../common/entity/compute_domain";
+import { computeEntityPicture } from "../../../../common/entity/compute_entity_picture";
+import {
+  entityNameToContent,
+  type EntityContent,
+} from "../../../../common/entity/entity_content";
+import { stateContentToContent } from "../../../../common/entity/legacy_state_content";
 import { cameraUrlWithWidthHeight } from "../../../../data/camera";
 import type { HomeAssistantConnection } from "../../../../types";
 import type { ActionConfigParams } from "../../common/handle-action";
 import { hasAction } from "../../common/has-action";
-import type { TileActionsConfig } from "../types";
+import type { TileActionsConfig, TileCardConfig } from "../types";
 
 export const getEntityDefaultTileIconAction = (entityId: string) => {
   const domain = computeDomain(entityId);
@@ -51,9 +57,7 @@ export const getTileImageUrl = (
   stateObj: HassEntityState,
   size = 80
 ): string | undefined => {
-  const entityPicture =
-    stateObj.attributes.entity_picture_local ||
-    stateObj.attributes.entity_picture;
+  const entityPicture = computeEntityPicture(stateObj);
 
   if (!entityPicture) {
     return undefined;
@@ -64,4 +68,38 @@ export const getTileImageUrl = (
   return computeDomain(stateObj.entity_id) === "camera"
     ? cameraUrlWithWidthHeight(imageUrl, size, size)
     : imageUrl;
+};
+
+const legacyStateToContent = (
+  hideState: boolean | undefined,
+  stateContent: string | string[] | undefined
+): EntityContent | undefined => {
+  if (hideState) {
+    return [];
+  }
+  return stateContentToContent(stateContent);
+};
+
+export const migrateTileCardConfig = (
+  config: TileCardConfig
+): TileCardConfig => {
+  const { name, hide_state, state_content, ...rest } = config;
+  if (
+    name === undefined &&
+    hide_state === undefined &&
+    state_content === undefined
+  ) {
+    return config;
+  }
+  const newConfig: TileCardConfig = { ...rest };
+  const primary = config.primary ?? entityNameToContent(name);
+  const secondary =
+    config.secondary ?? legacyStateToContent(hide_state, state_content);
+  if (primary !== undefined) {
+    newConfig.primary = primary;
+  }
+  if (secondary !== undefined) {
+    newConfig.secondary = secondary;
+  }
+  return newConfig;
 };

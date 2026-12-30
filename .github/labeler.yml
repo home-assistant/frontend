@@ -127,10 +127,9 @@ Dependencies:
               - pnpm-workspace.yaml
               - patches/**
               - .nvmrc
-      # Dependabot and Renovate branches always match (i.e. compatibility tweaks by members considered minor)
+      # Renovate branches always match (compatibility tweaks by members are considered minor)
       - head-branch:
           - "^renovate/"
-          - "^dependabot/"
 
 Devices:
   - changed-files:

@@ -234,6 +234,7 @@ export class HaBaseTimeInput extends LitElement {
                     name="days"
                     @change=${this._valueChanged}
                     @focusin=${this._onFocus}
+                    @keydown=${this._onKeyDown}
                     without-spin-buttons
                     .required=${this.required}
                     .autoValidate=${this.autoValidate}
@@ -256,6 +257,7 @@ export class HaBaseTimeInput extends LitElement {
             name="hours"
             @change=${this._valueChanged}
             @focusin=${this._onFocus}
+            @keydown=${this._onKeyDown}
             without-spin-buttons
             .required=${this.required}
             .autoValidate=${this.autoValidate}
@@ -275,6 +277,7 @@ export class HaBaseTimeInput extends LitElement {
             .placeholder=${this.placeholderLabels ? this.minLabel : ""}
             @change=${this._valueChanged}
             @focusin=${this._onFocus}
+            @keydown=${this._onKeyDown}
             name="minutes"
             without-spin-buttons
             .required=${this.required}
@@ -302,6 +305,7 @@ export class HaBaseTimeInput extends LitElement {
                     .placeholder=${this.placeholderLabels ? this.secLabel : ""}
                     @change=${this._valueChanged}
                     @focusin=${this._onFocus}
+                    @keydown=${this._onKeyDown}
                     name="seconds"
                     without-spin-buttons
                     .required=${this.required}
@@ -328,6 +332,7 @@ export class HaBaseTimeInput extends LitElement {
                   .placeholder=${this.placeholderLabels ? this.millisecLabel : ""}
                   @change=${this._valueChanged}
                   @focusin=${this._onFocus}
+                  @keydown=${this._onKeyDown}
                   name="milliseconds"
                   without-spin-buttons
                   .required=${this.required}
@@ -420,6 +425,16 @@ export class HaBaseTimeInput extends LitElement {
 
   private _onFocus(ev: FocusEvent) {
     (ev.currentTarget as HaInput).select();
+  }
+
+  private _onKeyDown(ev: KeyboardEvent) {
+    if (ev.key !== ":") {
+      return;
+    }
+    ev.preventDefault();
+    const inputs = [...(this._inputs ?? [])];
+    const next = inputs[inputs.indexOf(ev.currentTarget as HaInput) + 1];
+    next?.focus();
   }
 
   /**

@@ -6,12 +6,9 @@ import { internationalizationContext } from "../../data/context";
 import type { UiConditionSelector } from "../../data/selector";
 import "../../panels/lovelace/editor/conditions/ha-card-conditions-editor";
 import type { VisibilityCondition } from "../../panels/lovelace/common/validate-condition";
-import type { HomeAssistant } from "../../types";
 
 @customElement("ha-selector-ui_condition")
 export class HaUiConditionSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public selector!: UiConditionSelector;
 
@@ -34,7 +31,6 @@ export class HaUiConditionSelector extends LitElement {
     return html`
       ${this.label ? html`<label>${this.label}</label>` : nothing}
       <ha-card-conditions-editor
-        .hass=${this.hass}
         .conditions=${this.value ?? []}
         .disabled=${this.disabled}
       ></ha-card-conditions-editor>

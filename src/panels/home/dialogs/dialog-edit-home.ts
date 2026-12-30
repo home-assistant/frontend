@@ -1,7 +1,9 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-alert";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog-footer";
@@ -15,7 +17,7 @@ import type { ShortcutItem } from "../../../data/home_shortcuts";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 import "../../../components/entity/ha-favorites-editor";
 import { computeFavoriteCardsSize } from "../../lovelace/strategies/helpers/favorite-cards";
 import "../components/home-shortcuts-editor";
@@ -42,7 +44,7 @@ export class DialogEditHome
   extends DirtyStateProviderMixin<EditorState>()(LitElement)
   implements HassDialog<EditHomeDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: EditHomeDialogParams;
 
@@ -86,19 +88,17 @@ export class DialogEditHome
     return html`
       <ha-dialog
         .open=${this._open}
-        .headerTitle=${this.hass.localize("ui.panel.home.editor.title")}
-        .headerSubtitle=${this.hass.localize(
-          "ui.panel.home.editor.description"
-        )}
+        .headerTitle=${this._localize("ui.panel.home.editor.title")}
+        .headerSubtitle=${this._localize("ui.panel.home.editor.description")}
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
         <ha-alert alert-type="info">
-          ${this.hass.localize("ui.panel.home.editor.areas_hint", {
+          ${this._localize("ui.panel.home.editor.areas_hint", {
             areas_page: html`<a
               href="/config/areas?historyBack=1"
               @click=${this.closeDialog}
-              >${this.hass.localize("ui.panel.home.editor.areas_page")}</a
+              >${this._localize("ui.panel.home.editor.areas_page")}</a
             >`,
           })}
         </ha-alert>
@@ -106,15 +106,14 @@ export class DialogEditHome
         <ha-expansion-panel
           outlined
           expanded
-          .header=${this.hass.localize("ui.panel.home.editor.personalize")}
-          .secondary=${this.hass.localize(
+          .header=${this._localize("ui.panel.home.editor.personalize")}
+          .secondary=${this._localize(
             "ui.panel.home.editor.personalize_description"
           )}
         >
           <ha-icon slot="leading-icon" icon="mdi:palette-outline"></ha-icon>
           <div class="expansion-content">
             <ha-form
-              .hass=${this.hass}
               .data=${{
                 show_welcome_message: this._state.show_welcome_message,
               }}
@@ -126,17 +125,16 @@ export class DialogEditHome
 
             <ha-favorites-editor
               .favorites=${this._state.favorite_entities}
-              .label=${this.hass.localize(
+              .label=${this._localize(
                 "ui.panel.lovelace.editor.strategy.home.favorite_entities"
               )}
-              .addButtonLabel=${this.hass.localize(
+              .addButtonLabel=${this._localize(
                 "ui.panel.lovelace.editor.strategy.home.add_favorite_entity"
               )}
               @value-changed=${this._favoriteEntitiesChanged}
             ></ha-favorites-editor>
 
             <ha-form
-              .hass=${this.hass}
               .data=${{
                 show_suggested_entities: this._state.show_suggested_entities,
               }}
@@ -154,8 +152,8 @@ export class DialogEditHome
         <ha-expansion-panel
           outlined
           expanded
-          .header=${this.hass.localize("ui.panel.home.editor.summaries")}
-          .secondary=${this.hass.localize(
+          .header=${this._localize("ui.panel.home.editor.summaries")}
+          .secondary=${this._localize(
             "ui.panel.home.editor.summaries_description"
           )}
         >
@@ -165,7 +163,6 @@ export class DialogEditHome
           ></ha-icon>
           <div class="expansion-content">
             <home-shortcuts-editor
-              .hass=${this.hass}
               .shortcuts=${this._state.shortcuts}
               @value-changed=${this._shortcutsChanged}
             ></home-shortcuts-editor>
@@ -179,14 +176,14 @@ export class DialogEditHome
             @click=${this.closeDialog}
             .disabled=${this._submitting}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${this._submitting || !this.isDirtyState}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -205,19 +202,19 @@ export class DialogEditHome
   );
 
   private _computeWelcomeLabel = (): string =>
-    this.hass.localize("ui.panel.home.editor.welcome_message");
+    this._localize("ui.panel.home.editor.welcome_message");
 
   private _computeWelcomeHelper = (): string =>
-    this.hass.localize("ui.panel.home.editor.welcome_message_helper");
+    this._localize("ui.panel.home.editor.welcome_message_helper");
 
   private _computeSuggestedLabel = (): string =>
-    this.hass.localize("ui.panel.home.editor.suggested_entities");
+    this._localize("ui.panel.home.editor.suggested_entities");
 
   private _computeSuggestedHelper = (): string => {
     const favoritesFull =
       computeFavoriteCardsSize(this._state?.favorite_entities ?? []) >=
       SUGGESTED_ENTITIES_CAP;
-    return this.hass.localize(
+    return this._localize(
       favoritesFull
         ? "ui.panel.home.editor.suggested_entities_disabled_description"
         : "ui.panel.home.editor.suggested_entities_description"

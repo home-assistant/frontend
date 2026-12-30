@@ -7,7 +7,6 @@ import { property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { preserveUnchangedEntityStatesRecord } from "../../common/decorators/consume-context-entry";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -68,12 +67,10 @@ export abstract class HaDeviceAutomationPicker<
   protected _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates, HassEntityStates>({
-    transformer: function (
-      this: HaDeviceAutomationPicker<DeviceAutomation>,
-      states
-    ) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaDeviceAutomationPicker<T>, states) {
       const registryById = entityRegistryById(this._entityReg ?? []);
       const picked: HassEntityStates = {};
       [...(this._automations ?? []), this.value].forEach((automation) => {
@@ -92,12 +89,10 @@ export abstract class HaDeviceAutomationPicker<
   private _states: HassEntityStates = {};
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 

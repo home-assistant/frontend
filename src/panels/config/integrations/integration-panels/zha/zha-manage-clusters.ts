@@ -1,9 +1,13 @@
+import type { ContextType } from "@lit/context";
 import { mdiChevronDown } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-generic-picker";
@@ -11,10 +15,11 @@ import type { HaGenericPicker } from "../../../../../components/ha-generic-picke
 import type { PickerComboBoxItem } from "../../../../../components/ha-picker-combo-box";
 import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
+import { apiContext } from "../../../../../data/context";
 import type { Cluster, ZHADevice } from "../../../../../data/zha";
 import { fetchClustersForZhaDevice } from "../../../../../data/zha";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../../types";
+import type { ValueChangedEvent } from "../../../../../types";
 import { computeClusterSecondary, computeClusterValue } from "./functions";
 import "./zha-cluster-attributes";
 import "./zha-cluster-commands";
@@ -32,7 +37,10 @@ const tabs = ["attributes", "commands"] as const;
 
 @customElement("zha-manage-clusters")
 export class ZHAManageClusters extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public device?: ZHADevice;
 
@@ -96,7 +104,7 @@ export class ZHAManageClusters extends LitElement {
     if (!this._clusters.length) {
       return html`
         <ha-card class="empty-card">
-          ${this.hass.localize("ui.panel.config.zha.clusters.no_clusters")}
+          ${this._localize("ui.panel.config.zha.clusters.no_clusters")}
         </ha-card>
       `;
     }
@@ -124,10 +132,7 @@ export class ZHAManageClusters extends LitElement {
           <div class="cluster-description">
             ${
               this._selectedCluster
-                ? computeClusterSecondary(
-                    this._selectedCluster,
-                    this.hass.localize
-                  )
+                ? computeClusterSecondary(this._selectedCluster, this._localize)
                 : nothing
             }
           </div>
@@ -142,13 +147,13 @@ export class ZHAManageClusters extends LitElement {
       <ha-generic-picker
         no-sort
         class="menu"
-        .label=${this.hass.localize("ui.panel.config.zha.clusters.header")}
-        .searchLabel=${this.hass.localize(
+        .label=${this._localize("ui.panel.config.zha.clusters.header")}
+        .searchLabel=${this._localize(
           "ui.panel.config.zha.clusters.change_cluster"
         )}
-        .getItems=${this._clusterItems(this._clusters, this.hass.localize)}
+        .getItems=${this._clusterItems(this._clusters, this._localize)}
         .value=${this._selectedClusterValue}
-        .notFoundLabel=${this.hass.localize(
+        .notFoundLabel=${this._localize(
           "ui.panel.config.zha.clusters.no_clusters"
         )}
         @value-changed=${this._selectedClusterChanged}
@@ -159,7 +164,7 @@ export class ZHAManageClusters extends LitElement {
           appearance="plain"
           @click=${this._openClusterPicker}
         >
-          ${this.hass.localize("ui.panel.config.zha.clusters.change_cluster")}
+          ${this._localize("ui.panel.config.zha.clusters.change_cluster")}
           <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
         </ha-button>
       </ha-generic-picker>
@@ -179,7 +184,7 @@ export class ZHAManageClusters extends LitElement {
               class=${this._currTab === tab ? "active" : ""}
               @click=${this._clusterTabClicked}
             >
-              ${this.hass.localize(`ui.panel.config.zha.clusters.tabs.${tab}`)}
+              ${this._localize(`ui.panel.config.zha.clusters.tabs.${tab}`)}
             </button>
           `
         )}
@@ -192,14 +197,12 @@ export class ZHAManageClusters extends LitElement {
       this._currTab === "attributes"
         ? html`
             <zha-cluster-attributes
-              .hass=${this.hass}
               .device=${this.device}
               .selectedCluster=${this._selectedCluster}
             ></zha-cluster-attributes>
           `
         : html`
             <zha-cluster-commands
-              .hass=${this.hass}
               .device=${this.device}
               .selectedCluster=${this._selectedCluster}
             ></zha-cluster-commands>
@@ -208,10 +211,13 @@ export class ZHAManageClusters extends LitElement {
   }
 
   private async _fetchClustersForZhaDevice(): Promise<void> {
-    if (this.hass && this.device) {
+    if (this.device) {
       const ieee = this.device.ieee;
       try {
-        this._clusters = await fetchClustersForZhaDevice(this.hass, ieee);
+        this._clusters = await fetchClustersForZhaDevice(
+          this._api.callWS,
+          ieee
+        );
         if (this.device?.ieee !== ieee) {
           return;
         }
@@ -221,7 +227,7 @@ export class ZHAManageClusters extends LitElement {
         }
       } catch (_err: any) {
         if (this.device?.ieee === ieee) {
-          this._clustersError = this.hass.localize(
+          this._clustersError = this._localize(
             "ui.panel.config.zha.clusters.load_failed"
           );
         }
@@ -269,14 +275,13 @@ export class ZHAManageClusters extends LitElement {
   }
 
   private _clusterItems = memoizeOne(
-    (clusters: Cluster[], localize: HomeAssistant["localize"]) =>
-      (): PickerComboBoxItem[] =>
-        clusters.map((cluster) => ({
-          id: computeClusterValue(cluster),
-          primary: cluster.name,
-          secondary: computeClusterSecondary(cluster, localize),
-          sorting_label: cluster.name,
-        }))
+    (clusters: Cluster[], localize: LocalizeFunc) => (): PickerComboBoxItem[] =>
+      clusters.map((cluster) => ({
+        id: computeClusterValue(cluster),
+        primary: cluster.name,
+        secondary: computeClusterSecondary(cluster, localize),
+        sorting_label: cluster.name,
+      }))
   );
 
   static get styles(): CSSResultGroup {

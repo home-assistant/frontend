@@ -64,7 +64,7 @@ Built on `ha-generic-picker`. Picks one or more sensor state classes.
 
 - `content.1` Option names are translated from the sensor backend translations, which it loads itself.
 - `content.2` The options can be limited to a given set of state classes.
-- `content.3` Mismatch: the no-match text falls back to an English string when no localisation context is available.
+- `content.3` The no-match text falls back to an English string when no localisation context is available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -94,5 +94,6 @@ A `LitElement` that renders `ha-generic-picker`, with `ha-chip-set` and `ha-inpu
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |

@@ -22,17 +22,12 @@ import {
 } from "../../../common/datetime/relative_date";
 import { relativeTime } from "../../../common/datetime/relative_time";
 import { capitalizeFirstLetter } from "../../../common/string/capitalize-first-letter";
-import { transform } from "../../../common/decorators/transform";
 import {
   configContext,
   internationalizationContext,
 } from "../../../data/context";
 import type { FrontendLocaleData } from "../../../data/translation";
 import { TimeZone } from "../../../data/translation";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../types";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { TimestampRenderingFormat } from "./types";
 import { uid } from "../../../common/util/uid";
@@ -77,23 +72,26 @@ class HuiTimestampDisplay extends LitElement {
   @state() private _relative?: string;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale!: FrontendLocaleData;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, LocalizeFunc>({
-    transformer: ({ localize }) => localize,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ localize }) => localize,
   })
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _config!: HassConfig;
 

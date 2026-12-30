@@ -6,6 +6,7 @@ code:
 figma: "[open]"
 related:
   - src/components/ha-floor-area-tree.record.md
+  - src/components/ha-filter-list.record.md
 lifecycle: built
 status:
   requirements: stub
@@ -42,6 +43,9 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 3. **floor option**: a checkbox option with the floor icon.
 4. **area option**: a checkbox option with the area icon, nested under its floor with a tree indicator.
 5. **other areas heading**: a presentational row above areas without a floor, only when there are floors.
+6. **helper**: the search's hint, a line of text under it, only with `allow-patterns`.
+7. **match option**: a checkbox option for the search text as a pattern, only with `allow-patterns`.
+8. **pattern option**: a ticked checkbox option for each picked pattern.
 
 ### Statements
 
@@ -71,6 +75,8 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 - `behaviour.5` Items without an area are worked out from the device and entity registries, and match the area column of each table.
 - `behaviour.6` The clear button removes the whole selection and clears the list.
 - `behaviour.7` `[open]` The search box's text is the floor and area tree's filter. See its `behaviour.6`.
+- `behaviour.8` `[review]` With `no-lookup`, it fires the filter change without looking anything up, for a page that matches the items itself. Off by default.
+- `behaviour.9` `[open]` With `allow-patterns`, the search, the helper, the match option and the pattern options are an `ha-filter-list` above the tree, so they behave as in the other filters. See its record. The tree then matches the search text as a pattern, so it shows what the match option would match. The page matches area names against the picked patterns. Off by default, and only with `no-lookup`.
 
 **Content** `[review]`
 
@@ -80,6 +86,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 
 - `accessibility.1` The list takes the caption as its accessible name.
 - `accessibility.2` Enter and Space on the clear button clear the filter and don't reach the expansion panel.
+- `accessibility.3` `[review]` The helper is the search's hint, so a screen reader reads it as the search's description.
 
 **Integration** `[review]`
 
@@ -98,7 +105,7 @@ A filter for the filter pane, built on `LitElement`. It lists floors with their 
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads the area, floor, device and entity registries, states and the API from context. The list of floors and areas is an `ha-floor-area-tree` in its no area variant. See its record.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads the area, floor, device and entity registries, states and the API from context. The list of floors and areas is an `ha-floor-area-tree` in its no area variant. See its record. With `allow-patterns`, the search and pattern options are an `ha-filter-list` with no items, given only the value's patterns.
 
 ## 4. Usage
 

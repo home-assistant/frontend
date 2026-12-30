@@ -1,6 +1,5 @@
 import { html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import type { HomeAssistant } from "../../types";
+import { customElement, state } from "lit/decorators";
 import "./cloud/cloud-step-intro";
 import "./cloud/cloud-step-signin";
 import "./cloud/cloud-step-signup";
@@ -10,8 +9,6 @@ import { STEP } from "./voice-assistant-setup-dialog";
 
 @customElement("ha-voice-assistant-setup-step-cloud")
 export class HaVoiceAssistantSetupStepCloud extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _state: "SIGNUP" | "SIGNIN" | "INTRO" = "INTRO";
 
   @state() private _email?: string;
@@ -19,19 +16,16 @@ export class HaVoiceAssistantSetupStepCloud extends LitElement {
   protected override render() {
     if (this._state === "SIGNUP") {
       return html`<cloud-step-signup
-        .hass=${this.hass}
         @cloud-step=${this._cloudStep}
       ></cloud-step-signup>`;
     }
     if (this._state === "SIGNIN") {
       return html`<cloud-step-signin
-        .hass=${this.hass}
         .email=${this._email}
         @cloud-step=${this._cloudStep}
       ></cloud-step-signin>`;
     }
     return html`<cloud-step-intro
-      .hass=${this.hass}
       @cloud-step=${this._cloudStep}
     ></cloud-step-intro>`;
   }

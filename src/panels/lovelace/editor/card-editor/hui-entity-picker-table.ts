@@ -6,7 +6,6 @@ import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../common/entity/compute_domain";
@@ -30,7 +29,7 @@ import {
   statesContext,
 } from "../../../../data/context";
 import { domainToName } from "../../../../data/integration";
-import type { HomeAssistant, HomeAssistantConfig } from "../../../../types";
+import type { HomeAssistant } from "../../../../types";
 
 const ENTITY_ID_STYLE = styleMap({
   fontFamily: "var(--ha-font-family-code)",
@@ -69,9 +68,10 @@ export class HuiEntityPickerTable extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, boolean>({
-    transformer: (value) => Boolean(value?.userData?.showEntityIdPicker),
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => Boolean(value?.userData?.showEntityIdPicker),
   })
   private _showEntityId = false;
 

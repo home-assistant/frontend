@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import type { DataEntryFlowStep } from "../../data/data_entry_flow";
 import { domainToName } from "../../data/integration";
 import type { RepairsIssue } from "../../data/repairs";
@@ -13,7 +14,6 @@ import {
   loadDataEntryFlowDialog,
   showFlowDialog,
 } from "../config-flow/show-dialog-data-entry-flow";
-import type { HomeAssistant } from "../../types";
 import "./dialog-repairs-issue-subtitle";
 
 const mergePlaceholders = (issue: RepairsIssue, step: DataEntryFlowStep) =>
@@ -23,11 +23,11 @@ const mergePlaceholders = (issue: RepairsIssue, step: DataEntryFlowStep) =>
       issue.translation_placeholders ||
       undefined;
 
-const renderIssueDescription = (hass: HomeAssistant, issue: RepairsIssue) =>
+const renderIssueDescription = (localize: LocalizeFunc, issue: RepairsIssue) =>
   issue.breaks_in_ha_version
     ? html`
         <ha-alert alert-type="warning">
-          ${hass.localize("ui.panel.config.repairs.dialog.breaks_in_version", {
+          ${localize("ui.panel.config.repairs.dialog.breaks_in_version", {
             version: issue.breaks_in_ha_version,
           })} </ha-alert
         ><br />
@@ -51,47 +51,47 @@ export const showRepairsFlowDialog = (
     {
       flowType: "repair_flow",
       showDevices: false,
-      createFlow: async (hass, handler) => {
+      createFlow: async (callApi, loadBackendTranslation, _, handler) => {
         const [step] = await Promise.all([
-          createRepairsFlow(hass, handler, issue.issue_id),
-          hass.loadBackendTranslation("issues", issue.domain),
-          hass.loadBackendTranslation("selector", issue.domain),
+          createRepairsFlow(callApi, handler, issue.issue_id),
+          loadBackendTranslation("issues", issue.domain),
+          loadBackendTranslation("selector", issue.domain),
         ]);
         return step;
       },
-      fetchFlow: async (hass, flowId) => {
+      fetchFlow: async (callApi, loadBackendTranslation, _, flowId) => {
         const [step] = await Promise.all([
-          fetchRepairsFlow(hass, flowId),
-          hass.loadBackendTranslation("issues", issue.domain),
-          hass.loadBackendTranslation("selector", issue.domain),
+          fetchRepairsFlow(callApi, flowId),
+          loadBackendTranslation("issues", issue.domain),
+          loadBackendTranslation("selector", issue.domain),
         ]);
         return step;
       },
-      handleFlowStep: handleRepairsFlowStep,
+      handleFlowStep: (callApi, _loadBackendTranslation, flowId, data) =>
+        handleRepairsFlowStep(callApi, flowId, data),
       deleteFlow: deleteRepairsFlow,
 
-      renderAbortHeader(hass) {
-        return hass.localize("ui.dialogs.repair_flow.form.header");
+      renderAbortHeader(localize) {
+        return localize("ui.dialogs.repair_flow.form.header");
       },
 
-      renderAbortSubheader(hass) {
+      renderAbortSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
       },
 
-      renderAbortDescription(hass, step) {
-        const description = hass.localize(
+      renderAbortDescription(localize, step) {
+        const description = localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.abort.${step.reason}`,
           mergePlaceholders(issue, step)
         );
 
-        return html`${renderIssueDescription(hass, issue)}
+        return html`${renderIssueDescription(localize, issue)}
         ${
           description
             ? html`
@@ -105,34 +105,33 @@ export const showRepairsFlowDialog = (
         }`;
       },
 
-      renderShowFormStepHeader(hass, step) {
+      renderShowFormStepHeader(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${issue.domain}.issues.${
               issue.translation_key || issue.issue_id
             }.fix_flow.step.${step.step_id}.title`,
             mergePlaceholders(issue, step)
-          ) || hass.localize("ui.dialogs.repair_flow.form.header")
+          ) || localize("ui.dialogs.repair_flow.form.header")
         );
       },
 
-      renderShowFormStepSubheader(hass) {
+      renderShowFormStepSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
       },
 
-      renderShowFormStepDescription(hass, step) {
-        const description = hass.localize(
+      renderShowFormStepDescription(localize, step) {
+        const description = localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.step.${step.step_id}.description`,
           mergePlaceholders(issue, step)
         );
-        return html`${renderIssueDescription(hass, issue)}
+        return html`${renderIssueDescription(localize, issue)}
         ${
           description
             ? html`
@@ -146,8 +145,8 @@ export const showRepairsFlowDialog = (
         }`;
       },
 
-      renderShowFormStepFieldLabel(hass, step, field, options) {
-        return hass.localize(
+      renderShowFormStepFieldLabel(localize, step, field, options) {
+        return localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.step.${step.step_id}.${options?.prefix ? `section.${options.prefix[0]}.` : ""}data.${field.name}`,
@@ -155,14 +154,14 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderShowFormStepFieldHelper(hass, step, field, options) {
-        const description = hass.localize(
+      renderShowFormStepFieldHelper(localize, step, field, options) {
+        const description = localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.step.${step.step_id}.${options?.prefix ? `section.${options.prefix[0]}.` : ""}data_description.${field.name}`,
           mergePlaceholders(issue, step)
         );
-        return html`${renderIssueDescription(hass, issue)}
+        return html`${renderIssueDescription(localize, issue)}
         ${
           description
             ? html`<ha-markdown breaks .content=${description}></ha-markdown>`
@@ -170,8 +169,8 @@ export const showRepairsFlowDialog = (
         }`;
       },
 
-      renderShowFormStepFieldError(hass, step, error) {
-        return hass.localize(
+      renderShowFormStepFieldError(localize, step, error) {
+        return localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.error.${error}`,
@@ -179,21 +178,18 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderShowFormStepFieldLocalizeValue(hass, _step, key, values) {
-        return hass.localize(
-          `component.${issue.domain}.selector.${key}`,
-          values
-        );
+      renderShowFormStepFieldLocalizeValue(localize, _step, key, values) {
+        return localize(`component.${issue.domain}.selector.${key}`, values);
       },
 
-      renderShowFormStepSubmitButton(hass, step) {
+      renderShowFormStepSubmitButton(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${issue.domain}.issues.${
               issue.translation_key || issue.issue_id
             }.fix_flow.step.${step.step_id}.submit`
           ) ||
-          hass.localize(
+          localize(
             `ui.panel.config.integrations.config_flow.${
               step.last_step === false ? "next" : "submit"
             }`
@@ -201,16 +197,16 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderExternalStepHeader(_hass, _step) {
+      renderExternalStepHeader(_localize, _step) {
         return "";
       },
 
-      renderExternalStepDescription(_hass, _step) {
+      renderExternalStepDescription(_localize, _step) {
         return "";
       },
 
-      renderCreateEntryDescription(hass, step) {
-        const description = hass.localize(
+      renderCreateEntryDescription(localize, step) {
+        const description = localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.create_entry.${step.description || "default"}`,
@@ -228,40 +224,39 @@ export const showRepairsFlowDialog = (
                   ></ha-markdown>
                 `
               : html`<p>
-                  ${hass.localize("ui.dialogs.repair_flow.success.description")}
+                  ${localize("ui.dialogs.repair_flow.success.description")}
                 </p>`
           }
         `;
       },
 
-      renderShowFormProgressHeader(hass, step) {
+      renderShowFormProgressHeader(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${issue.domain}.issues.step.${
               issue.translation_key || issue.issue_id
             }.fix_flow.${step.step_id}.title`,
             mergePlaceholders(issue, step)
-          ) || hass.localize(`component.${issue.domain}.title`)
+          ) || localize(`component.${issue.domain}.title`)
         );
       },
 
-      renderShowFormProgressSubheader(hass) {
+      renderShowFormProgressSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
       },
 
-      renderShowFormProgressDescription(hass, step) {
-        const description = hass.localize(
+      renderShowFormProgressDescription(localize, step) {
+        const description = localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.progress.${step.progress_action}`,
           mergePlaceholders(issue, step)
         );
-        return html`${renderIssueDescription(hass, issue)}${
+        return html`${renderIssueDescription(localize, issue)}${
           description
             ? html`
                 <ha-markdown
@@ -274,34 +269,33 @@ export const showRepairsFlowDialog = (
         }`;
       },
 
-      renderMenuHeader(hass, step) {
+      renderMenuHeader(localize, step) {
         return (
-          hass.localize(
+          localize(
             `component.${issue.domain}.issues.${
               issue.translation_key || issue.issue_id
             }.fix_flow.step.${step.step_id}.title`,
             mergePlaceholders(issue, step)
-          ) || hass.localize(`component.${issue.domain}.title`)
+          ) || localize(`component.${issue.domain}.title`)
         );
       },
 
-      renderMenuSubheader(hass) {
+      renderMenuSubheader() {
         return html`
           <dialog-repairs-issue-subtitle
-            .hass=${hass}
             .issue=${issue}
           ></dialog-repairs-issue-subtitle>
         `;
       },
 
-      renderMenuDescription(hass, step) {
-        const description = hass.localize(
+      renderMenuDescription(localize, step) {
+        const description = localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.step.${step.step_id}.description`,
           mergePlaceholders(issue, step)
         );
-        return html`${renderIssueDescription(hass, issue)}
+        return html`${renderIssueDescription(localize, issue)}
         ${
           description
             ? html`
@@ -315,9 +309,9 @@ export const showRepairsFlowDialog = (
         }`;
       },
 
-      renderMenuOption(hass, step, option) {
+      renderMenuOption(localize, step, option) {
         return (
-          hass.localize(
+          localize(
             `component.${issue.domain}.issues.${
               issue.translation_key || issue.issue_id
             }.fix_flow.step.${step.step_id}.menu_options.${option}`,
@@ -330,8 +324,8 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderMenuOptionDescription(hass, step, option) {
-        return hass.localize(
+      renderMenuOptionDescription(localize, step, option) {
+        return localize(
           `component.${issue.domain}.issues.${
             issue.translation_key || issue.issue_id
           }.fix_flow.step.${step.step_id}.menu_option_descriptions.${option}`,
@@ -339,16 +333,16 @@ export const showRepairsFlowDialog = (
         );
       },
 
-      renderLoadingDescription(hass, reason) {
+      renderLoadingDescription(localize, reason) {
         return (
-          hass.localize(
+          localize(
             `component.${issue.domain}.issues.${
               issue.translation_key || issue.issue_id
             }.fix_flow.loading`
           ) ||
           (reason === "loading_flow" || reason === "loading_step"
-            ? hass.localize(`ui.dialogs.repair_flow.loading.${reason}`, {
-                integration: domainToName(hass.localize, issue.domain),
+            ? localize(`ui.dialogs.repair_flow.loading.${reason}`, {
+                integration: domainToName(localize, issue.domain),
               })
             : "")
         );

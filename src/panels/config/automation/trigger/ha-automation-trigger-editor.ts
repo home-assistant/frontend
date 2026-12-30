@@ -17,14 +17,11 @@ import {
 import type { TriggerDescription } from "../../../../data/trigger";
 import { isTriggerList } from "../../../../data/trigger";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import "../ha-automation-editor-warning";
 import "./types/ha-automation-trigger-platform";
 
 @customElement("ha-automation-trigger-editor")
 export default class HaAutomationTriggerEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: Trigger;
@@ -83,13 +80,11 @@ export default class HaAutomationTriggerEditor extends LitElement {
                   ${
                     this.description
                       ? html`<ha-automation-trigger-platform
-                          .hass=${this.hass}
                           .trigger=${this.trigger}
                           .description=${this.description}
                           .disabled=${this.disabled}
                         ></ha-automation-trigger-platform>`
                       : dynamicElement(`ha-automation-trigger-${type}`, {
-                          hass: this.hass,
                           trigger: this.trigger,
                           disabled: this.disabled,
                         })

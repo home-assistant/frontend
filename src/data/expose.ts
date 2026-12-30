@@ -21,37 +21,40 @@ export interface ExposeEntitySettings {
 }
 
 export const setExposeNewEntities = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   assistant: string,
   expose_new: boolean
 ) =>
-  hass.callWS({
+  callWS({
     type: "homeassistant/expose_new_entities/set",
     assistant,
     expose_new,
   });
 
-export const getExposeNewEntities = (hass: HomeAssistant, assistant: string) =>
-  hass.callWS<{ expose_new: boolean }>({
+export const getExposeNewEntities = (
+  callWS: HomeAssistant["callWS"],
+  assistant: string
+) =>
+  callWS<{ expose_new: boolean }>({
     type: "homeassistant/expose_new_entities/get",
     assistant,
   });
 
 export const exposeEntities = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   assistants: string[],
   entity_ids: string[],
   should_expose: boolean
 ) =>
-  hass.callWS<{ changed_entity_ids: string[] }>({
+  callWS<{ changed_entity_ids: string[] }>({
     type: "homeassistant/expose_entity",
     assistants,
     entity_ids,
     should_expose,
   });
 
-export const listExposedEntities = (hass: HomeAssistant) =>
-  hass.callWS<{ exposed_entities: Record<string, ExposeEntitySettings> }>({
+export const listExposedEntities = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ exposed_entities: Record<string, ExposeEntitySettings> }>({
     type: "homeassistant/expose_entity/list",
   });
 

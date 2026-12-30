@@ -15,10 +15,8 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { formatDateTimeWithSeconds } from "../common/datetime/format_date_time";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { configContext, internationalizationContext } from "../data/context";
 import type { Trace } from "../data/trace";
-import type { HomeAssistantConfig } from "../types";
 import "./ha-button";
 import "./ha-generic-picker";
 import type { HaGenericPicker } from "./ha-generic-picker";
@@ -31,9 +29,10 @@ class HaTracePicker extends LitElement {
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 

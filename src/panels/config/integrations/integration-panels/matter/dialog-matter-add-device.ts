@@ -1,17 +1,34 @@
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { dynamicElement } from "../../../../../common/dom/dynamic-element-directive";
 import type { HASSDomEvent } from "../../../../../common/dom/fire_event";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { computeDeviceName } from "../../../../../common/entity/compute_device_name";
 import { navigate, setRefreshUrl } from "../../../../../common/navigate";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-dialog-footer";
 import "../../../../../components/ha-icon-button-arrow-prev";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
-import type { MatterCommissionFinish } from "../../../../../external_app/external_messaging";
+import {
+  apiContext,
+  configContext,
+  connectionContext,
+  devicesContext,
+  entitiesContext,
+} from "../../../../../data/context";
+import { addExternalMatterSharedDeviceListener } from "../../../../../external_app/external_app_entrypoint";
+import type {
+  MatterCommissionFinish,
+  MatterSharedDevice,
+} from "../../../../../external_app/external_messaging";
+import type { MatterCommissionResult } from "../../../../../data/matter";
 import {
   commissionMatterDevice,
   watchForNewMatterDevice,
@@ -35,9 +52,11 @@ import "./matter-add-device/matter-add-device-google-home";
 import "./matter-add-device/matter-add-device-google-home-fallback";
 import "./matter-add-device/matter-add-device-main";
 import "./matter-add-device/matter-add-device-new";
+import "./matter-add-device/matter-add-device-shared";
 import "./matter-add-device/matter-add-device-commissioning";
 import "./matter-add-device/matter-add-device-device-added";
 import { showToast } from "../../../../../util/toast";
+import type { MatterAddDeviceDialogParams } from "./show-dialog-add-matter-device";
 
 export type MatterAddDeviceStep =
   | "main"
@@ -47,6 +66,7 @@ export type MatterAddDeviceStep =
   | "google_home_fallback"
   | "apple_home"
   | "generic"
+  | "shared"
   | "commissioning"
   | "device_added";
 
@@ -66,13 +86,38 @@ const BACK_STEP: Record<MatterAddDeviceStep, MatterAddDeviceStep | undefined> =
     google_home_fallback: "google_home",
     apple_home: "existing",
     generic: "existing",
+    shared: undefined,
     commissioning: undefined,
     device_added: undefined,
   };
 
+// Steps in which a device is being added, or was.
+const BUSY_STEPS: MatterAddDeviceStep[] = [
+  "new",
+  "commissioning",
+  "device_added",
+];
+
 @customElement("dialog-matter-add-device")
 class DialogMatterAddDevice extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: HomeAssistant["entities"];
+
+  @state()
+  @consume({ context: devicesContext, subscribe: true })
+  private _devices?: HomeAssistant["devices"];
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _dialogOpen = false;
 
@@ -89,6 +134,14 @@ class DialogMatterAddDevice extends LitElement {
   @state() private _proposedDeviceName?: string;
 
   @state() private _commissioningFinished = false;
+
+  @state() private _codeExpired = false;
+
+  @state() private _vendorId?: number;
+
+  private _codeExpiryTimeout?: number;
+
+  private _unsubSharedDevice?: () => void;
 
   @state() private _deviceAddedState: {
     name: string;
@@ -110,26 +163,118 @@ class DialogMatterAddDevice extends LitElement {
 
   private _entityIdsAtOpen = new Set<string>();
 
+  private _deviceIdsAtOpen = new Set<string>();
+
+  // The device core reported for a commissioning this dialog asked it for.
+  private _commissionedDeviceId?: string;
+
+  // Counts the closes, to drop the answer to a commissioning of an earlier open.
+  private _closes = 0;
+
   private _unsub?: UnsubscribeFunc;
 
-  public showDialog(): void {
+  public showDialog({ sharedDevice }: MatterAddDeviceDialogParams): void {
+    if (sharedDevice) {
+      this._confirmSharedDevice(sharedDevice);
+    }
     this._dialogOpen = true;
     this._open = true;
-    this._entityIdsAtOpen = new Set(Object.keys(this.hass.entities));
-    this._unsub = watchForNewMatterDevice(this.hass, (device, existing) => {
-      // make sure a refresh of the page will navigate to the device page, old iOS apps will refresh the webview when commissioning is done
-      setRefreshUrl(`/config/devices/device/${device.id}`);
-      this._deviceExisted = existing;
-      this._newDevice = device;
-      this._fetchMainEntity();
-      this._maybeShowDeviceAdded();
-    });
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._codeExpiryTimeout);
+    this._stopWatching();
+  }
+
+  private _confirmSharedDevice(device: MatterSharedDevice): void {
+    clearTimeout(this._codeExpiryTimeout);
+    this._codeExpired = false;
+    this._stopWatchingRegistry();
+    this._step = "shared";
+    this._pairingCode = device.code;
+    this._proposedDeviceName = device.device_name ?? undefined;
+    this._vendorId = device.vendor_id ?? undefined;
+    if (device.remaining_seconds !== undefined) {
+      this._codeExpiryTimeout = window.setTimeout(() => {
+        this._codeExpired = true;
+      }, device.remaining_seconds * 1000);
+    }
+  }
+
+  // Following the Google Home steps shares the device while this is open.
+  private _takeSharedDevice = (device: MatterSharedDevice): boolean => {
+    if (BUSY_STEPS.includes(this._step)) {
+      return false;
+    }
+    this._confirmSharedDevice(device);
+    return true;
+  };
+
+  private _startWatching(): void {
+    if (this._unsub) {
+      return;
+    }
+    this._entityIdsAtOpen = new Set(Object.keys(this._entities ?? {}));
+    this._deviceIdsAtOpen = new Set(Object.keys(this._devices ?? {}));
+    this._watchRegistry();
+    this._unsubSharedDevice = addExternalMatterSharedDeviceListener(
+      this._takeSharedDevice
+    );
     if (this._waitForCommissioningFinish) {
       window.addEventListener(
         "matter-commission-finish",
         this._handleCommissionFinish
       );
     }
+  }
+
+  // An app or another controller commissions without telling which device it
+  // added, so watch the registry for it.
+  private _watchRegistry(): void {
+    // Core reports the shared device once it is added, any other new device is
+    // unrelated.
+    if (this._step === "shared") {
+      return;
+    }
+    this._unsub = watchForNewMatterDevice(
+      this._connection.connection,
+      (device, existing) => this._deviceFound(device, existing)
+    );
+  }
+
+  private _stopWatchingRegistry(): void {
+    this._unsub?.();
+    this._unsub = undefined;
+  }
+
+  private _deviceFound(device: DeviceRegistryEntry, existing: boolean): void {
+    // make sure a refresh of the page will navigate to the device page, old iOS apps will refresh the webview when commissioning is done
+    setRefreshUrl(`/config/devices/device/${device.id}`);
+    this._deviceExisted = existing;
+    this._newDevice = device;
+    this._fetchMainEntity();
+    this._maybeShowDeviceAdded();
+  }
+
+  private _showCommissionedDevice(): void {
+    if (!this._commissionedDeviceId || this._newDevice) {
+      return;
+    }
+    const device = this._devices?.[this._commissionedDeviceId];
+    if (device) {
+      this._deviceFound(device, this._deviceIdsAtOpen.has(device.id));
+    }
+  }
+
+  private _stopWatching(): void {
+    this._stopWatchingRegistry();
+    this._unsubSharedDevice?.();
+    this._unsubSharedDevice = undefined;
+    window.removeEventListener(
+      "matter-commission-finish",
+      this._handleCommissionFinish
+    );
   }
 
   public closeDialog(): void {
@@ -140,7 +285,7 @@ class DialogMatterAddDevice extends LitElement {
     // When the app supports reporting Matter commissioning status, defer
     // advancing past the spinner of its own flow until we receive
     // matter/commission/finish.
-    return !!this.hass.auth.external?.config.hasMatterStatusReport;
+    return !!this._hassConfig.auth.external?.config.hasMatterStatusReport;
   }
 
   private _maybeShowDeviceAdded(): void {
@@ -172,7 +317,7 @@ class DialogMatterAddDevice extends LitElement {
         return;
       }
       showToast(this, {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.dialogs.matter-add-device.add_device_failed"
         ),
         duration: 2000,
@@ -187,10 +332,17 @@ class DialogMatterAddDevice extends LitElement {
     this._maybeShowDeviceAdded();
   };
 
-  protected updated(changedProps: Map<string, unknown>): void {
-    // Retry fetching main entity when hass updates (entities may not be available immediately)
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
+    if (changedProps.has("_dialogOpen") && this._dialogOpen) {
+      this._startWatching();
+    }
+    if (changedProps.has("_devices")) {
+      this._showCommissionedDevice();
+    }
+    // Retry fetching main entity when entities update (they may not be available immediately)
     if (
-      changedProps.has("hass") &&
+      changedProps.has("_entities") &&
       this._newDevice &&
       !this._mainEntityFetched
     ) {
@@ -199,7 +351,7 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   private _entityIdsAddedTo(device: DeviceRegistryEntry): string[] {
-    return Object.values(this.hass.entities)
+    return Object.values(this._entities ?? {})
       .filter(
         (e) =>
           e.device_id === device.id && !this._entityIdsAtOpen.has(e.entity_id)
@@ -217,7 +369,7 @@ class DialogMatterAddDevice extends LitElement {
     this._mainEntityFetched = true;
 
     const entries = await getExtendedEntityRegistryEntries(
-      this.hass,
+      this._api.callWS,
       entityIds
     );
 
@@ -237,28 +389,28 @@ class DialogMatterAddDevice extends LitElement {
   }
 
   private _dialogClosed(): void {
+    this._closes++;
     this._dialogOpen = false;
     this._open = false;
     this._step = "main";
     this._pairingCode = "";
     this._newDevice = undefined;
+    this._commissionedDeviceId = undefined;
     this._deviceExisted = false;
     this._mainEntity = undefined;
     this._mainEntityFetched = false;
     this._proposedDeviceName = undefined;
     this._commissioningFinished = false;
+    clearTimeout(this._codeExpiryTimeout);
+    this._codeExpired = false;
+    this._vendorId = undefined;
     this._deviceAddedState = {
       name: "",
       area: undefined,
       deviceClass: undefined,
       hasPendingUpdates: false,
     };
-    this._unsub?.();
-    this._unsub = undefined;
-    window.removeEventListener(
-      "matter-commission-finish",
-      this._handleCommissionFinish
-    );
+    this._stopWatching();
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }
 
@@ -298,9 +450,10 @@ class DialogMatterAddDevice extends LitElement {
         ${dynamicElement(
           `matter-add-device-${this._step.replaceAll("_", "-")}`,
           {
-            hass: this.hass,
             device: this._newDevice,
             mainEntity: this._mainEntity,
+            expired: this._codeExpired,
+            vendorId: this._vendorId,
             // The name typed in the app would rename an existing device.
             proposedName: this._deviceExisted
               ? undefined
@@ -314,19 +467,39 @@ class DialogMatterAddDevice extends LitElement {
   private async _addDevice() {
     const code = this._pairingCode;
     const savedStep = this._step;
+    const closes = this._closes;
+    // Core reports the device it added, so there is no need to watch for it.
+    this._stopWatchingRegistry();
+    let result: MatterCommissionResult | null;
     try {
       this._step = "commissioning";
-      await commissionMatterDevice(this.hass, code, true);
+      result = await commissionMatterDevice(this._api.callWS, code, true);
     } catch (_err) {
+      if (closes !== this._closes) {
+        return;
+      }
       showToast(this, {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.dialogs.matter-add-device.add_device_failed"
         ),
         duration: 2000,
       });
       this._step = savedStep;
+      this._watchRegistry();
+      return;
     }
-    // On success, keep showing commissioning spinner until watchForNewMatterDevice fires
+    if (closes !== this._closes) {
+      return;
+    }
+    if (!result?.device_id) {
+      // Core found no device for the node, so there is none to set up here.
+      this.closeDialog();
+      navigate("/config/devices/dashboard?historyBack=1&domain=matter");
+      return;
+    }
+    // Keep showing the commissioning spinner until the device is loaded.
+    this._commissionedDeviceId = result.device_id;
+    this._showCommissionedDevice();
   }
 
   private async _finishDeviceAdded(): Promise<void> {
@@ -341,12 +514,12 @@ class DialogMatterAddDevice extends LitElement {
       const areaChanged = area !== origArea;
 
       if (nameChanged || areaChanged) {
-        await updateDeviceRegistryEntry(this.hass.callWS, device.id, {
+        await updateDeviceRegistryEntry(this._api.callWS, device.id, {
           ...(nameChanged && { name_by_user: name || null }),
           ...(areaChanged && { area_id: area || null }),
         }).catch((err: Error) =>
           showAlertDialog(this, {
-            text: this.hass.localize(
+            text: this._localize(
               "ui.panel.config.integrations.config_flow.error_saving_device",
               { error: err.message }
             ),
@@ -362,12 +535,12 @@ class DialogMatterAddDevice extends LitElement {
           undefined;
         if (deviceClass !== origClass) {
           await updateEntityRegistryEntry(
-            this.hass.callWS,
+            this._api.callWS,
             this._mainEntity.entity_id,
             { device_class: deviceClass || null }
           ).catch((err: Error) =>
             showAlertDialog(this, {
-              text: this.hass.localize(
+              text: this._localize(
                 "ui.panel.config.integrations.config_flow.error_saving_entity",
                 { error: err.message }
               ),
@@ -382,18 +555,18 @@ class DialogMatterAddDevice extends LitElement {
 
         if (entityIds.length) {
           const mapping = await getAutomaticEntityIds(
-            this.hass.callWS,
+            this._api.callWS,
             entityIds
           );
           await Promise.allSettled(
             Object.entries(mapping)
               .filter((entry): entry is [string, string] => !!entry[1])
               .map(([oldId, newId]) =>
-                updateEntityRegistryEntry(this.hass.callWS, oldId, {
+                updateEntityRegistryEntry(this._api.callWS, oldId, {
                   new_entity_id: newId,
                 }).catch((err: Error) =>
                   showAlertDialog(this, {
-                    text: this.hass.localize(
+                    text: this._localize(
                       "ui.panel.config.integrations.config_flow.error_saving_entity",
                       { error: err.message }
                     ),
@@ -413,22 +586,23 @@ class DialogMatterAddDevice extends LitElement {
     if (
       this._step === "apple_home" ||
       this._step === "google_home_fallback" ||
-      this._step === "generic"
+      this._step === "generic" ||
+      this._step === "shared"
     ) {
       return html`
         <ha-button
           slot="primaryAction"
           @click=${this._addDevice}
-          .disabled=${!this._pairingCode}
+          .disabled=${!this._pairingCode || this._codeExpired}
         >
-          ${this.hass.localize("ui.dialogs.matter-add-device.add_device")}
+          ${this._localize("ui.dialogs.matter-add-device.add_device")}
         </ha-button>
       `;
     }
     if (this._step === "new") {
       return html`
         <ha-button slot="primaryAction" @click=${this.closeDialog}>
-          ${this.hass.localize("ui.common.ok")}
+          ${this._localize("ui.common.ok")}
         </ha-button>
       `;
     }
@@ -437,12 +611,10 @@ class DialogMatterAddDevice extends LitElement {
         <ha-button slot="primaryAction" @click=${this._finishDeviceAdded}>
           ${
             this._deviceAddedState.hasPendingUpdates
-              ? this.hass.localize(
+              ? this._localize(
                   "ui.dialogs.matter-add-device.device_added.finish"
                 )
-              : this.hass.localize(
-                  "ui.dialogs.matter-add-device.device_added.skip"
-                )
+              : this._localize("ui.dialogs.matter-add-device.device_added.skip")
           }
         </ha-button>
       `;
@@ -455,7 +627,7 @@ class DialogMatterAddDevice extends LitElement {
       return nothing;
     }
 
-    const title = this.hass.localize(
+    const title = this._localize(
       `ui.dialogs.matter-add-device.${this._step}.header`
     );
 

@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators";
 import "../../../../../components/ha-spinner";
 import type { HassioAddonDetails } from "../../../../../data/hassio/addon";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 import "./supervisor-app-info";
 
@@ -13,8 +13,6 @@ class SupervisorAppInfoDashboard extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: false }) public route!: Route;
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public addon?: HassioAddonDetails;
 

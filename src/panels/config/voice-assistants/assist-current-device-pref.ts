@@ -1,34 +1,41 @@
 import { mdiDevices } from "@mdi/js";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-card";
 import "../../../components/ha-svg-icon";
-import type { HomeAssistant } from "../../../types";
+import { configContext } from "../../../data/context";
+import type { HomeAssistantConfig } from "../../../types";
 
 @customElement("assist-current-device-pref")
 export class AssistCurrentDevicePref extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
 
   protected render() {
     return html`
       <ha-card outlined>
         <h1 class="card-header">
           <ha-svg-icon .path=${mdiDevices} class="header-icon"></ha-svg-icon>
-          ${this.hass.localize(
+          ${this._localize(
             "ui.panel.config.voice_assistants.assistants.current_device.title"
           )}
         </h1>
         <div class="card-content">
           <p>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.voice_assistants.assistants.current_device.description"
             )}
           </p>
         </div>
         <div class="card-actions">
           <ha-button appearance="plain" @click=${this._openSettings}>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.voice_assistants.assistants.current_device.open_settings"
             )}
           </ha-button>
@@ -38,7 +45,7 @@ export class AssistCurrentDevicePref extends LitElement {
   }
 
   private _openSettings() {
-    this.hass.auth.external!.fireMessage({
+    this._hassConfig.auth.external!.fireMessage({
       type: "assist/settings",
     });
   }

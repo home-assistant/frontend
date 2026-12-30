@@ -63,7 +63,7 @@ Built on `ha-select`. Picks a speech-to-text engine.
 **Content** `[review]`
 
 - `content.1` Engines that are entities use the entity name. Others use their own name.
-- `content.2` Mismatch: the "none" label falls back to the English word "None" when there is no translation.
+- `content.2` The "none" label falls back to the English word "None" when there is no translation. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -93,5 +93,6 @@ A `LitElement` that renders `ha-select`. No custom properties of its own.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                   | Reason                                                                                                                                                                                                                          | By          |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten |

@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators";
 import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { TemplateTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import "../../../../../components/ha-form/ha-form";
 import { AutomationFieldErrorsController } from "../../automation-field-errors";
 import { fireEvent } from "../../../../../common/dom/fire_event";
@@ -31,8 +30,6 @@ export class HaTemplateTrigger extends LitElement {
   private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
     inlineFields: ["value_template", "for"],
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -65,7 +62,6 @@ export class HaTemplateTrigger extends LitElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .localizeValue=${this._localize}

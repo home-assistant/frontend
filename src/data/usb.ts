@@ -35,8 +35,8 @@ export interface SerialPortUsage extends SerialPort {
   discovery_flows: SerialPortDiscoveryFlow[];
 }
 
-export const scanUSBDevices = (hass: HomeAssistant) =>
-  hass.callWS({ type: "usb/scan" });
+export const scanUSBDevices = (callWS: HomeAssistant["callWS"]) =>
+  callWS({ type: "usb/scan" });
 
 export const listSerialPorts = (callWS: HomeAssistant["callWS"]) =>
   callWS<SerialPort[]>({ type: "usb/list_serial_ports" });

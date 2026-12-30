@@ -97,5 +97,9 @@ export const getCustomBadgeEntry = (type: string) =>
 export const isCustomType = (type: string) =>
   type.startsWith(CUSTOM_TYPE_PREFIX);
 
+export const hasCustomType = (
+  configs: readonly ({ type?: string } | undefined)[]
+) => configs.some((config) => isCustomType(config?.type ?? ""));
+
 export const stripCustomPrefix = (type: string) =>
   type.slice(CUSTOM_TYPE_PREFIX.length);

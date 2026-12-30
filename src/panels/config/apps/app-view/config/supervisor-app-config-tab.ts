@@ -1,10 +1,11 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-spinner";
 import type { HassioAddonDetails } from "../../../../../data/hassio/addon";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { supervisorAppsStyle } from "../../resources/supervisor-apps-style";
 import "../info/supervisor-app-system-managed";
 import "./supervisor-app-audio";
@@ -13,7 +14,7 @@ import "./supervisor-app-network";
 
 @customElement("supervisor-app-config-tab")
 class SupervisorAppConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public addon?: HassioAddonDetails;
 
@@ -50,7 +51,6 @@ class SupervisorAppConfigDashboard extends LitElement {
                   hasConfiguration
                     ? html`
                         <supervisor-app-config
-                          .hass=${this.hass}
                           .addon=${this.addon}
                           .disabled=${
                             this.addon.system_managed && !this.controlEnabled
@@ -63,7 +63,6 @@ class SupervisorAppConfigDashboard extends LitElement {
                   this.addon.network
                     ? html`
                         <supervisor-app-network
-                          .hass=${this.hass}
                           .addon=${this.addon}
                           .disabled=${
                             this.addon.system_managed && !this.controlEnabled
@@ -76,7 +75,6 @@ class SupervisorAppConfigDashboard extends LitElement {
                   this.addon.audio
                     ? html`
                         <supervisor-app-audio
-                          .hass=${this.hass}
                           .addon=${this.addon}
                           .disabled=${
                             this.addon.system_managed && !this.controlEnabled
@@ -86,7 +84,7 @@ class SupervisorAppConfigDashboard extends LitElement {
                     : nothing
                 }
               `
-            : this.hass.localize(
+            : this._localize(
                 "ui.panel.config.apps.configuration.no_configuration"
               )
         }

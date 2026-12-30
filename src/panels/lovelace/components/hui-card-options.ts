@@ -19,6 +19,7 @@ import {
   state,
 } from "lit/decorators";
 import type { ConfigPath } from "../../../common/util/config-path";
+import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { storage } from "../../../common/decorators/storage";
 import { fireEvent } from "../../../common/dom/fire_event";
@@ -29,6 +30,7 @@ import "../../../components/ha-card";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
 import "../../../components/ha-icon-button";
+import { apiContext } from "../../../data/context";
 import type { LovelaceCardConfig } from "../../../data/lovelace/config/card";
 import { saveConfig } from "../../../data/lovelace/config/types";
 import type { LovelaceViewConfig } from "../../../data/lovelace/config/view";
@@ -38,7 +40,7 @@ import {
   showPromptDialog,
 } from "../../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
+import type { HomeAssistantApi } from "../../../types";
 import type { HuiCard } from "../cards/hui-card";
 import { computeCardSize } from "../common/compute-card-size";
 import { takeCardHighlight } from "../editor/card-highlight";
@@ -61,8 +63,6 @@ import { LOVELACE_EDIT_TOAST_ID } from "../types";
 
 @customElement("hui-card-options")
 export class HuiCardOptions extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ attribute: false }) public path?: ConfigPath;
@@ -76,6 +76,9 @@ export class HuiCardOptions extends LitElement {
   public hidePosition = false;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state()
   @storage({
@@ -436,7 +439,7 @@ export class HuiCardOptions extends LitElement {
             this.path!
           )!;
           await saveConfig(
-            this.hass!,
+            this._api.callWS,
             urlPath,
             addCard(newConfig, toPath, card)
           );

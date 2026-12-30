@@ -72,6 +72,7 @@ const LOAD_ELEMENTS = {
   ui_clock_time_format: () => import("./ha-selector-ui-clock-time-format"),
   ui_color: () => import("./ha-selector-ui-color"),
   ui_condition: () => import("./ha-selector-ui-condition"),
+  ui_entity_content: () => import("./ha-selector-ui-entity-content"),
   ui_state_content: () => import("./ha-selector-ui-state-content"),
   ui_time_format: () => import("./ha-selector-ui-time-format"),
   unit_of_measurement: () => import("./ha-selector-unit-of-measurement"),
@@ -81,7 +82,25 @@ const LEGACY_UI_SELECTORS = new Set(["ui-action", "ui-color"]);
 
 @customElement("ha-selector")
 export class HaSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  static shadowRootOptions = {
+    ...LitElement.shadowRootOptions,
+    delegatesFocus: true,
+  };
+
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    const selector = this._selectorElement;
+    if (selector && "hass" in selector) {
+      selector.hass = hass;
+    }
+  }
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -109,7 +128,7 @@ export class HaSelector extends LitElement {
 
   @property({ attribute: false }) public context?: Record<string, any>;
 
-  @query("#selector", true) private _selectorElement?: HTMLElement;
+  @query("#selector") private _selectorElement?: HTMLElement;
 
   public reportValidity(): boolean {
     if (
@@ -163,7 +182,7 @@ export class HaSelector extends LitElement {
   protected render() {
     return html`
       ${dynamicElement(`ha-selector-${this._type}`, {
-        hass: this.hass,
+        hass: this._hass,
         narrow: this.narrow,
         name: this.name,
         selector: this._handleLegacySelector(this.selector),

@@ -1,10 +1,11 @@
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { DataEntryFlowStepAbort } from "../../data/data_entry_flow";
 import { showAddApplicationCredentialDialog } from "../../panels/config/application_credentials/show-dialog-add-application-credential";
-import type { HomeAssistant } from "../../types";
 import { showConfigFlowDialog } from "./show-dialog-config-flow";
 import type { DataEntryFlowDialogParams } from "./show-dialog-data-entry-flow";
 import { configFlowContentStyles } from "./styles";
@@ -13,7 +14,7 @@ import { configFlowContentStyles } from "./styles";
 class StepFlowAbort extends LitElement {
   @property({ attribute: false }) public params!: DataEntryFlowDialogParams;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public step!: DataEntryFlowStepAbort;
 
@@ -34,7 +35,7 @@ class StepFlowAbort extends LitElement {
     }
     return html`
       <div class="content">
-        ${this.params.flowConfig.renderAbortDescription(this.hass, this.step)}
+        ${this.params.flowConfig.renderAbortDescription(this._localize, this.step)}
       </div>
     `;
   }

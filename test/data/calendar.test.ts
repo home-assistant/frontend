@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  calendarEventFromQueryParams,
   getCalendarColors,
   normalizeSubscriptionEventData,
 } from "../../src/data/calendar";
@@ -67,5 +68,81 @@ describe("normalizeSubscriptionEventData", () => {
       { entity_id: "calendar.home", backgroundColor: "rgba(0, 0, 0, 0.1)" }
     );
     expect(event?.contrastColor).toBe("");
+  });
+});
+
+describe("calendarEventFromQueryParams", () => {
+  it("fills in the new event from a link", () => {
+    expect(
+      calendarEventFromQueryParams({
+        summary: "Dentist",
+        start: "2026-12-20T15:00",
+        end: "2026-12-20T16:00",
+        description: "Check-up",
+        location: "High Street",
+        rrule: "FREQ=YEARLY",
+      })
+    ).toEqual({
+      summary: "Dentist",
+      dtstart: "2026-12-20T15:00",
+      dtend: "2026-12-20T16:00",
+      description: "Check-up",
+      location: "High Street",
+      rrule: "FREQ=YEARLY",
+    });
+  });
+
+  it("keeps an all-day event's exclusive end date", () => {
+    const event = calendarEventFromQueryParams({
+      start: "2026-12-20",
+      end: "2026-12-22",
+    });
+    expect([event.dtstart, event.dtend]).toEqual(["2026-12-20", "2026-12-22"]);
+  });
+
+  it("leaves out a start that isn't valid, and its end", () => {
+    const event = calendarEventFromQueryParams({
+      start: "2026-02-30",
+      end: "2026-03-02",
+    });
+    expect([event.dtstart, event.dtend]).toEqual([undefined, undefined]);
+  });
+
+  it("leaves out an end that isn't valid or isn't after the start", () => {
+    for (const [start, end] of [
+      ["2026-12-20T15:00", "tomorrow"],
+      ["2026-12-20T15:00", "2026-12-20T15:00"],
+      ["2026-12-20T15:00", "2026-12-20T14:00"],
+      ["2026-12-20", "2026-12-20"],
+      ["2026-12-20", "2026-12-19"],
+    ]) {
+      const event = calendarEventFromQueryParams({ start, end });
+      expect([event.dtstart, event.dtend]).toEqual([start, undefined]);
+    }
+  });
+
+  it("strips an RRULE: prefix from the rule", () => {
+    expect(
+      calendarEventFromQueryParams({ rrule: "RRULE:FREQ=WEEKLY;BYDAY=MO" })
+        .rrule
+    ).toBe("FREQ=WEEKLY;BYDAY=MO");
+    expect(
+      calendarEventFromQueryParams({ rrule: "rrule:FREQ=DAILY" }).rrule
+    ).toBe("FREQ=DAILY");
+  });
+
+  it("leaves out an end of the other kind than the start", () => {
+    expect(
+      calendarEventFromQueryParams({
+        start: "2026-12-20",
+        end: "2026-12-21T10:00",
+      }).dtend
+    ).toBe(undefined);
+    expect(
+      calendarEventFromQueryParams({
+        start: "2026-12-20T10:00",
+        end: "2026-12-21",
+      }).dtend
+    ).toBe(undefined);
   });
 });

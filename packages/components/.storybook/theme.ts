@@ -13,7 +13,7 @@ const style = document.createElement("style");
 style.textContent = `${themeStyles}
   body,
   .docs-story {
-    background-color: var(--ha-color-surface-low);
+    background-color: var(--ha-color-surface-default);
     color: var(--ha-color-text-primary);
     font-family: var(--ha-font-family-body);
   }

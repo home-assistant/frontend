@@ -7,17 +7,17 @@ export interface GoogleEntity {
   disable_2fa?: boolean | null;
 }
 
-export const fetchCloudGoogleEntities = (hass: HomeAssistant) =>
-  hass.callWS<GoogleEntity[]>({ type: "cloud/google_assistant/entities" });
+export const fetchCloudGoogleEntities = (callWS: HomeAssistant["callWS"]) =>
+  callWS<GoogleEntity[]>({ type: "cloud/google_assistant/entities" });
 
 export const fetchCloudGoogleEntity = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   entity_id: string
 ) =>
-  hass.callWS<GoogleEntity>({
+  callWS<GoogleEntity>({
     type: "cloud/google_assistant/entities/get",
     entity_id,
   });
 
-export const syncCloudGoogleEntities = (hass: HomeAssistant) =>
-  hass.callApi("POST", "cloud/google_actions/sync");
+export const syncCloudGoogleEntities = (callApi: HomeAssistant["callApi"]) =>
+  callApi("POST", "cloud/google_actions/sync");

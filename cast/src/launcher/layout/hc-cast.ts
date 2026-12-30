@@ -164,6 +164,9 @@ class HcCast extends LitElement {
   protected firstUpdated(changedProps: PropertyValues<this>) {
     super.firstUpdated(changedProps);
 
+    // The launcher can be used with an older Core than this frontend ships
+    // with, so it keeps a fallback for Core before 0.107, which has only the
+    // single legacy dashboard config
     const llColl = atLeastVersion(this.connection.haVersion, 0, 107)
       ? getLovelaceCollection(this.connection)
       : getLegacyLovelaceCollection(this.connection);

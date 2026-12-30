@@ -1,13 +1,14 @@
 import { html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { assert, assign, boolean, object, optional, string } from "superstruct";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { ALERT_DOMAINS } from "../../../../common/entity/alert_active";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 import type { AlertBadgeConfig } from "../../badges/types";
 import { ALERT_BADGE_DEFAULT_CONFIG } from "../../badges/hui-alert-badge";
 import type { LovelaceBadgeEditor } from "../../types";
@@ -56,9 +57,9 @@ export class HuiAlertBadgeEditor
   extends LitElement
   implements LovelaceBadgeEditor
 {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @state() private _config?: AlertBadgeConfig;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public setConfig(config: AlertBadgeConfig): void {
     assert(config, badgeConfigStruct);
@@ -72,15 +73,14 @@ export class HuiAlertBadgeEditor
   private _formData = memoizeOne(badgeContentFormData<AlertBadgeConfig>);
 
   protected render() {
-    if (!this.hass || !this._config) {
+    if (!this._config) {
       return nothing;
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${this._formData(this._config)}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}

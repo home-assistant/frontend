@@ -1,5 +1,6 @@
 import type { TemplateResult } from "lit";
 import { render } from "lit";
+import type { Connection } from "home-assistant-js-websocket";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateEntity, UpdateManualAction } from "../../src/data/update";
 import {
@@ -17,7 +18,6 @@ import {
 import type { HomeAssistant } from "../../src/types";
 import {
   createMockEntityState,
-  createMockHass,
   mockLocale,
   mockLocalize,
 } from "../fixtures/hass";
@@ -50,24 +50,25 @@ describe("checkForEntityUpdates", () => {
   ])(
     "shows the correct message when $scenario",
     async ({ states, messageKey }) => {
-      const hass = {
-        ...createMockHass(
-          Object.fromEntries(states.map((entity) => [entity.entity_id, entity]))
-        ),
-        callService: vi.fn(),
-        connection: { subscribeEvents: vi.fn() },
-      } as unknown as HomeAssistant;
+      const callService = vi.fn();
+      const connection = { subscribeEvents: vi.fn() };
 
       const element = document.createElement("div");
-      await checkForEntityUpdates(element, hass);
+      await checkForEntityUpdates(
+        element,
+        Object.fromEntries(states.map((entity) => [entity.entity_id, entity])),
+        (key) => key,
+        connection as unknown as Connection,
+        callService
+      );
 
       expect(showAlertDialog).toHaveBeenCalledExactlyOnceWith(element, {
         title: `ui.panel.config.updates.${messageKey}.title`,
         text: `ui.panel.config.updates.${messageKey}.description`,
         warning: true,
       });
-      expect(hass.callService).not.toHaveBeenCalled();
-      expect(hass.connection.subscribeEvents).not.toHaveBeenCalled();
+      expect(callService).not.toHaveBeenCalled();
+      expect(connection.subscribeEvents).not.toHaveBeenCalled();
     }
   );
 });

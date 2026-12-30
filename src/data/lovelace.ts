@@ -78,7 +78,7 @@ export const getLovelaceCollection = (
       )
   );
 
-// Legacy functions to support cast for Home Assistion < 0.107
+// Legacy functions only for Cast, which can meet a Home Assistant older than 0.107
 const fetchLegacyConfig = (
   conn: Connection,
   force: boolean

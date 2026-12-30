@@ -11,13 +11,13 @@ import type { HaInput } from "../../../../components/input/ha-input";
 import { cloudForgotPassword } from "../../../../data/cloud";
 import { forgotPasswordHaCloud } from "../../../../data/onboarding";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantApi } from "../../../../types";
+import { consume } from "../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import { apiContext } from "../../../../data/context";
 
 @customElement("cloud-forgot-password-card")
 export class CloudForgotPasswordCard extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: "translation-key-panel" }) public translationKeyPanel:
     | "page-onboarding.restore.ha-cloud.forgot_password"
     | "config.cloud.forgot_password" = "config.cloud.forgot_password";
@@ -29,6 +29,9 @@ export class CloudForgotPasswordCard extends LitElement {
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api?: HomeAssistantApi;
 
   @state() private _inProgress = false;
 
@@ -101,8 +104,8 @@ export class CloudForgotPasswordCard extends LitElement {
     this._inProgress = true;
 
     try {
-      if (this.hass) {
-        await cloudForgotPassword(this.hass, email);
+      if (this._api?.callApi) {
+        await cloudForgotPassword(this._api.callApi, email);
       } else {
         // for onboarding
         await forgotPasswordHaCloud(email);

@@ -180,7 +180,7 @@ export const getAllItems = (
           : [convertToItem(key, options, type, localize)]
     );
 
-  const items = flattenGroups(getGroups(type));
+  const items = sources.servicesOnly ? [] : flattenGroups(getGroups(type));
   if (type === "trigger") {
     items.push(...getTriggerItems(sources, undefined));
   } else if (type === "condition") {
@@ -254,13 +254,15 @@ export const getCollections = (
       );
     }
 
-    groups.push(
-      ...collectionGroups
-        .filter(([, options]) =>
-          groupHasItems(type, options, getDescriptions(sources))
-        )
-        .map(([key, options]) => convertToItem(key, options, type, localize))
-    );
+    if (!sources.servicesOnly) {
+      groups.push(
+        ...collectionGroups
+          .filter(([, options]) =>
+            groupHasItems(type, options, getDescriptions(sources))
+          )
+          .map(([key, options]) => convertToItem(key, options, type, localize))
+      );
+    }
 
     if (groups.length) {
       generatedCollections.push({

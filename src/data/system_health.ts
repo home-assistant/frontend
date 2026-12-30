@@ -1,4 +1,4 @@
-import type { HomeAssistant } from "../types";
+import type { Connection } from "home-assistant-js-websocket";
 
 interface SystemCheckValueDateObject {
   type: "date";
@@ -79,13 +79,13 @@ type SystemHealthEvent =
   | SystemHealthEventFinish;
 
 export const subscribeSystemHealthInfo = (
-  hass: Pick<HomeAssistant, "connection">,
+  connection: Connection,
   callback: (info: SystemHealthInfo | undefined) => void
 ) => {
   let data = {};
   let unsubscribed = false;
 
-  const unsubProm = hass.connection.subscribeMessage<SystemHealthEvent>(
+  const unsubProm = connection.subscribeMessage<SystemHealthEvent>(
     (updateEvent) => {
       if (updateEvent.type === "initial") {
         data = updateEvent.data;

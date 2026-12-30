@@ -29,34 +29,42 @@ export const SYSTEM_PANELS = [MY_REDIRECT_PANEL, NOT_FOUND_PANEL, APP_PANEL];
 /** Panel to show when no panel is picked. */
 export const DEFAULT_PANEL = HOME_PANEL;
 
-export const hasLegacyOverviewPanel = (hass: HomeAssistant): boolean =>
-  Boolean(hass.panels.lovelace?.config);
+export const hasLegacyOverviewPanel = (panels: Panels): boolean =>
+  Boolean(panels.lovelace?.config);
 
 export const getLegacyDefaultPanelUrlPath = (): string | null => {
   const defaultPanel = window.localStorage.getItem("defaultPanel");
   return defaultPanel ? JSON.parse(defaultPanel) : null;
 };
 
-export const getDefaultPanelUrlPath = (hass: HomeAssistant): string => {
+export const getDefaultPanelUrlPath = (
+  userData: HomeAssistant["userData"],
+  systemData: HomeAssistant["systemData"],
+  panels: Panels
+): string => {
   const defaultPanel =
-    hass.userData?.default_panel ||
-    hass.systemData?.default_panel ||
+    userData?.default_panel ||
+    systemData?.default_panel ||
     getLegacyDefaultPanelUrlPath() ||
     DEFAULT_PANEL;
   // If default panel is lovelace and no old overview exists, fall back to home
-  if (defaultPanel === LOVELACE_PANEL && !hasLegacyOverviewPanel(hass)) {
+  if (defaultPanel === LOVELACE_PANEL && !hasLegacyOverviewPanel(panels)) {
     return DEFAULT_PANEL;
   }
   return defaultPanel;
 };
 
-export const getDefaultPanel = (hass: HomeAssistant): PanelInfo => {
-  const panel = getDefaultPanelUrlPath(hass);
+export const getDefaultPanel = (
+  userData: HomeAssistant["userData"],
+  systemData: HomeAssistant["systemData"],
+  panels: Panels
+): PanelInfo => {
+  const panel = getDefaultPanelUrlPath(userData, systemData, panels);
 
   return (
-    (panel ? hass.panels[panel] : undefined) ??
-    hass.panels[DEFAULT_PANEL] ??
-    hass.panels[NOT_FOUND_PANEL]
+    (panel ? panels[panel] : undefined) ??
+    panels[DEFAULT_PANEL] ??
+    panels[NOT_FOUND_PANEL]
   );
 };
 
@@ -223,11 +231,11 @@ export interface PanelMutableParams {
 }
 
 export const updatePanel = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   urlPath: string,
   updates: PanelMutableParams
 ) =>
-  hass.callWS({
+  callWS({
     type: "frontend/update_panel",
     url_path: urlPath,
     ...updates,

@@ -59,7 +59,7 @@ Built on `ha-generic-picker`. Picks a unit of measurement.
 **Content** `[review]`
 
 - `content.1` Units are sorted alphabetically.
-- `content.2` Mismatch: the no-match text falls back to hard-coded English when no localisation context is available.
+- `content.2` The no-match text falls back to hard-coded English when no localisation context is available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -89,6 +89,7 @@ A `LitElement` that renders `ha-generic-picker`. No custom properties of its own
 
 ## 5. Decision log
 
-| Date          | Decision                             | Reason                                                                                    | By           |
-| ------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- | ------------ |
-| before record | "No unit" is not an item in the list | It is an empty field, which the clear button already gives and which `ha-form` leaves out | code comment |
+| Date          | Decision                                                   | Reason                                                                                                                                                                                                                          | By           |
+| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | "No unit" is not an item in the list                       | It is an empty field, which the clear button already gives and which `ha-form` leaves out                                                                                                                                       | code comment |
+| 2026-12-16    | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |

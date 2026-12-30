@@ -22,7 +22,6 @@ import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import { internationalizationContext } from "../../../../data/context";
 import type {
-  HomeAssistant,
   HomeAssistantInternationalization,
   ValueChangedEvent,
 } from "../../../../types";
@@ -70,8 +69,6 @@ const UI_CONDITION = [
 
 @customElement("ha-card-conditions-editor")
 export class HaCardConditionsEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @storage({
     key: "dashboardConditionClipboard",
     state: false,
@@ -186,7 +183,6 @@ export class HaCardConditionsEditor extends LitElement {
                 @move-down=${this._moveDown}
                 @move-up=${this._moveUp}
                 @value-changed=${this._conditionChanged}
-                .hass=${this.hass}
                 .condition=${cond}
                 .disabled=${this.disabled}
               >

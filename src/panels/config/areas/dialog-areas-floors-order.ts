@@ -1,7 +1,8 @@
 import { mdiDragHorizontalVariant, mdiTextureBox } from "@mdi/js";
-import type { CSSResultGroup } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import {
   type AreasFloorHierarchy,
@@ -9,7 +10,10 @@ import {
   getAreasOrder,
   getFloorOrder,
 } from "../../../common/areas/areas-floor-hierarchy";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-floor-icon";
@@ -24,10 +28,10 @@ import {
   reorderAreaRegistryEntries,
   updateAreaRegistryEntry,
 } from "../../../data/area/area_registry";
+import { apiContext, areasContext, floorsContext } from "../../../data/context";
 import { reorderFloorRegistryEntries } from "../../../data/floor_registry";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyle, haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { showToast } from "../../../util/toast";
 import type { AreasFloorsOrderDialogParams } from "./show-dialog-areas-floors-order";
 
@@ -47,7 +51,18 @@ interface OrderState {
 class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
   LitElement
 ) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @state()
+  @consume({ context: floorsContext, subscribe: true })
+  private _floors!: ContextType<typeof floorsContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _open = false;
 
@@ -59,13 +74,19 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
     _params: AreasFloorsOrderDialogParams
   ): Promise<void> {
     this._open = true;
-    this._computeHierarchy();
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (this._open && !this._hierarchy && this._areas && this._floors) {
+      this._computeHierarchy();
+    }
   }
 
   private _computeHierarchy(): void {
     this._hierarchy = getAreasFloorHierarchy(
-      Object.values(this.hass.floors),
-      Object.values(this.hass.areas)
+      Object.values(this._floors),
+      Object.values(this._areas)
     );
     this._initDirtyTracking({ type: "deep" }, this._currentOrder());
   }
@@ -101,7 +122,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
     }
 
     const hasFloors = this._hierarchy.floors.length > 0;
-    const dialogTitle = this.hass.localize(
+    const dialogTitle = this._localize(
       hasFloors
         ? "ui.panel.config.areas.dialog.reorder_floors_areas_title"
         : "ui.panel.config.areas.dialog.reorder_areas_title"
@@ -137,14 +158,14 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
             @click=${this.closeDialog}
             appearance="plain"
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${this._saving || !this.isDirtyState}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -152,7 +173,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
   }
 
   private _renderFloor(floor: { id: string; areas: string[] }) {
-    const floorEntry = this.hass.floors[floor.id];
+    const floorEntry = this._floors[floor.id];
     if (!floorEntry) {
       return nothing;
     }
@@ -180,7 +201,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
               floor.areas.length > 0
                 ? floor.areas.map((areaId) => this._renderArea(areaId))
                 : html`<p class="empty">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.areas.dialog.empty_floor"
                     )}
                   </p>`
@@ -200,9 +221,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
           hasFloors
             ? html`<div class="floor-header">
                 <span class="floor-name">
-                  ${this.hass.localize(
-                    "ui.panel.config.areas.dialog.other_areas"
-                  )}
+                  ${this._localize("ui.panel.config.areas.dialog.other_areas")}
                 </span>
               </div>`
             : nothing
@@ -222,7 +241,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
                     this._renderArea(areaId)
                   )
                 : html`<p class="empty">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.areas.dialog.empty_unassigned"
                     )}
                   </p>`
@@ -234,7 +253,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
   }
 
   private _renderArea(areaId: string) {
-    const area = this.hass.areas[areaId];
+    const area = this._areas[areaId];
     if (!area) {
       return nothing;
     }
@@ -368,7 +387,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
     // Check areas assigned to floors
     for (const floor of this._hierarchy.floors) {
       for (const areaId of floor.areas) {
-        const originalFloorId = this.hass.areas[areaId]?.floor_id ?? null;
+        const originalFloorId = this._areas[areaId]?.floor_id ?? null;
         if (floor.id !== originalFloorId) {
           changes.push({ areaId, floorId: floor.id });
         }
@@ -377,7 +396,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
 
     // Check unassigned areas
     for (const areaId of this._hierarchy.areas) {
-      const originalFloorId = this.hass.areas[areaId]?.floor_id ?? null;
+      const originalFloorId = this._areas[areaId]?.floor_id ?? null;
       if (originalFloorId !== null) {
         changes.push({ areaId, floorId: null });
       }
@@ -400,7 +419,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
       // Update floor assignments for areas that changed floors
       const floorChanges = this._computeFloorChanges();
       const floorChangePromises = floorChanges.map(({ areaId, floorId }) =>
-        updateAreaRegistryEntry(this.hass.callWS, areaId, {
+        updateAreaRegistryEntry(this._api.callWS, areaId, {
           floor_id: floorId,
         })
       );
@@ -408,8 +427,8 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
       await Promise.all(floorChangePromises);
 
       // Reorder areas and floors
-      await reorderAreaRegistryEntries(this.hass, areaOrder);
-      await reorderFloorRegistryEntries(this.hass, floorOrder);
+      await reorderAreaRegistryEntries(this._api.callWS, areaOrder);
+      await reorderFloorRegistryEntries(this._api.callWS, floorOrder);
 
       this._markDirtyStateClean();
       this.closeDialog();
@@ -417,7 +436,7 @@ class DialogAreasFloorsOrder extends DirtyStateProviderMixin<OrderState>()(
       showToast(this, {
         message:
           err.message ||
-          this.hass.localize("ui.panel.config.areas.dialog.reorder_failed"),
+          this._localize("ui.panel.config.areas.dialog.reorder_failed"),
       });
       this._saving = false;
     }

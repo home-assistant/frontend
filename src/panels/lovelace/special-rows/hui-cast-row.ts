@@ -9,18 +9,17 @@ import {
   ensureConnectedCastSession,
 } from "../../../cast/receiver_messages";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import "../../../components/ha-button";
 import "../../../components/ha-icon";
 import { configContext } from "../../../data/context";
-import type { HomeAssistantConfig } from "../../../types";
 import type { CastConfig, LovelaceRow } from "../entity-rows/types";
 
 @customElement("hui-cast-row")
 class HuiCastRow extends LitElement implements LovelaceRow {
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, Auth>({
-    transformer: ({ auth }) => auth,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth,
   })
   private _auth!: Auth;
 

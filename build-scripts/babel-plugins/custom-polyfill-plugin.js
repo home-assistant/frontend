@@ -18,6 +18,8 @@ const polyfillSupport = {
     safari: 17.4,
     samsung: 15.0,
   },
+  // Only Chrome 67-68 and Samsung 9 in [legacy] lack it; drop the polyfill when
+  // the [legacy] Chrome floor is 69 and the Samsung floor is 10
   "element-toggleattribute": {
     android: 69,
     chrome: 69,

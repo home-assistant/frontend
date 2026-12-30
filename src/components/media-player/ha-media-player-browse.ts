@@ -20,7 +20,6 @@ import {
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { getShadowRootHost } from "../../common/dom/get-shadow-root-host";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
@@ -59,10 +58,7 @@ import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { panelIsReady } from "../../layouts/panel-ready";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 import { getWsErrorMessage } from "../../util/ws-error";
 import "../entity/ha-entity-picker";
@@ -197,9 +193,10 @@ export class HaMediaPlayerBrowse extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
@@ -217,6 +214,12 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   @query("lit-virtualizer") private _virtualizer?: LitVirtualizer;
 
+  @query("lit-virtualizer .child > ha-card") private _gridCard?: HTMLElement;
+
+  @state() private _gridCardHeight?: number;
+
+  private _gridCardObserver?: ResizeObserver;
+
   @query("ha-list-virtualized") private _list?: HaListVirtualized;
 
   private _listScroller?: HTMLElement;
@@ -233,6 +236,7 @@ export class HaMediaPlayerBrowse extends LitElement {
     super.connectedCallback();
     if (this.hasUpdated) {
       this._observeListScroll();
+      this._observeGridCard();
     }
     this.updateComplete.then(() => this._attachResizeObserver());
   }
@@ -242,25 +246,37 @@ export class HaMediaPlayerBrowse extends LitElement {
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
     }
+    this._gridCardObserver?.disconnect();
     this._listScroller?.removeEventListener("scroll", this._listScrolled);
     this._listScroller = undefined;
   }
 
   public async refresh() {
-    const currentId = this.navigateIds[this.navigateIds.length - 1];
+    const { entityId, navigateIds } = this;
+    const currentId = navigateIds[navigateIds.length - 1];
+    const isCurrent = () =>
+      this.isConnected &&
+      this.navigateIds === navigateIds &&
+      this.entityId === entityId;
     try {
-      this._currentItem = await this._fetchData(
-        this.entityId,
+      const item = await this._fetchData(
+        entityId,
         currentId.media_content_id,
         currentId.media_content_type
       );
+      if (!isCurrent()) {
+        return;
+      }
+      this._currentItem = item;
       // Update the parent with latest item.
       fireEvent(this, "media-browsed", {
-        ids: this.navigateIds,
-        current: this._currentItem,
+        ids: navigateIds,
+        current: item,
       });
     } catch (err) {
-      this._setError(err);
+      if (isCurrent()) {
+        this._setError(err);
+      }
     }
   }
 
@@ -430,6 +446,9 @@ export class HaMediaPlayerBrowse extends LitElement {
     super.updated(changedProps);
 
     this._observeListScroll();
+    if (!this._virtualizer) {
+      this._gridCardObserver?.disconnect();
+    }
 
     if (
       changedProps.has("_scrolled") ||
@@ -547,6 +566,10 @@ export class HaMediaPlayerBrowse extends LitElement {
     const childrenMediaClass = getMediaClassBrowserSetting(
       currentItem.children_media_class
     );
+
+    const gridCardHeight =
+      this._gridCardHeight ??
+      (childrenMediaClass.thumbnail_ratio === "portrait" ? 312 : 225);
 
     const canPickCurrent =
       currentItem?.can_play ||
@@ -750,19 +773,16 @@ export class HaMediaPlayerBrowse extends LitElement {
                               .layout=${grid({
                                 itemSize: {
                                   width: "175px",
-                                  height:
-                                    childrenMediaClass.thumbnail_ratio ===
-                                    "portrait"
-                                      ? "312px"
-                                      : "225px",
+                                  height: `${gridCardHeight}px`,
                                 },
                                 gap: "16px",
-                                flex: { preserve: "aspect-ratio" },
+                                flex: { preserve: "height" },
                                 justify: "space-evenly",
                                 direction: "vertical",
                               })}
                               .items=${children}
                               .renderItem=${this._renderGridItem}
+                              @rangeChanged=${this._observeGridCard}
                               class="children ha-scrollbar ${classMap({
                                 portrait:
                                   childrenMediaClass.thumbnail_ratio ===
@@ -1025,6 +1045,28 @@ export class HaMediaPlayerBrowse extends LitElement {
         this._searching = false;
       }
     }
+  }
+
+  // Only the thumbnail scales with the column width. Measure one card,
+  // including its single-line title, and follow it as the grid recycles rows.
+  private _observeGridCard(): void {
+    // The virtualizer renders the new range during the event.
+    queueMicrotask(() => {
+      const card = this._gridCard;
+      if (!this.isConnected || !card) {
+        return;
+      }
+      this._gridCardObserver ??= new ResizeObserver(([entry]) => {
+        const height =
+          entry.borderBoxSize?.[0]?.blockSize ??
+          (entry.target as HTMLElement).offsetHeight;
+        if (height > 0) {
+          this._gridCardHeight = Math.ceil(height);
+        }
+      });
+      this._gridCardObserver.disconnect();
+      this._gridCardObserver.observe(card, { box: "border-box" });
+    });
   }
 
   private _renderGridItem = (child: MediaPlayerItem): TemplateResult => {

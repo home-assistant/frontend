@@ -1,22 +1,23 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-card";
 import "../../../layouts/hass-subpage";
 import { ChildPanelReady } from "../../../layouts/panel-ready";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import { configSections } from "../config-sections";
 import "../dashboard/ha-config-navigation";
 import "../ha-config-section";
 
 @customElement("ha-config-connectivity")
 class HaConfigConnectivity extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   public constructor() {
     super();
@@ -24,21 +25,13 @@ class HaConfigConnectivity extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const title = this.hass.localize(
-      "ui.panel.config.dashboard.connectivity.main"
-    );
+    const title = this._localize("ui.panel.config.dashboard.connectivity.main");
 
     return html`
-      <hass-subpage
-        .hass=${this.hass}
-        back-path="/config"
-        .header=${title}
-        .narrow=${this.narrow}
-      >
+      <hass-subpage back-path="/config" .header=${title} .narrow=${this.narrow}>
         <ha-config-section .isWide=${this.isWide} full-width>
           <ha-card outlined>
             <ha-config-navigation
-              .hass=${this.hass}
               .narrow=${this.narrow}
               .pages=${configSections.connectivity}
               .label=${title}

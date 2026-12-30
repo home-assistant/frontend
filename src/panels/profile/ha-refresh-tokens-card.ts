@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import {
   mdiAndroid,
   mdiApple,
@@ -9,26 +10,29 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
-import { relativeTime } from "../../common/datetime/relative_time";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-card";
 import "../../components/ha-dropdown";
 import type { HaDropdownSelectEvent } from "../../components/ha-dropdown";
 import "../../components/ha-dropdown-item";
 import "../../components/ha-icon-button";
+import "../../components/ha-relative-time";
 import "../../components/item/ha-list-item-base";
 import "../../components/list/ha-list-base";
 import { deleteAllRefreshTokens } from "../../data/auth";
+import { apiContext } from "../../data/context";
 import type { RefreshToken } from "../../data/refresh_token";
 import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../dialogs/generic/show-dialog-box";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 
 // Client ID used by iOS app
 const iOSclientId = "https://home-assistant.io/iOS";
@@ -49,7 +53,10 @@ const compareTokenLastUsedAt = (tokenA: RefreshToken, tokenB: RefreshToken) => {
 
 @customElement("ha-refresh-tokens-card")
 class HaRefreshTokens extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public refreshTokens?: RefreshToken[];
 
@@ -62,10 +69,10 @@ class HaRefreshTokens extends LitElement {
 
   private _formatTokenName = (token: RefreshToken): string => {
     if (token.client_id === iOSclientId) {
-      return this.hass.localize("ui.panel.profile.refresh_tokens.ios_app");
+      return this._localize("ui.panel.profile.refresh_tokens.ios_app");
     }
     if (token.client_id === androidClientId) {
-      return this.hass.localize("ui.panel.profile.refresh_tokens.android_app");
+      return this._localize("ui.panel.profile.refresh_tokens.android_app");
     }
     return token.client_name || token.client_id || "";
   };
@@ -76,10 +83,10 @@ class HaRefreshTokens extends LitElement {
       : [];
     return html`
       <ha-card
-        .header=${this.hass.localize("ui.panel.profile.refresh_tokens.header")}
+        .header=${this._localize("ui.panel.profile.refresh_tokens.header")}
       >
         <div class="card-content">
-          ${this.hass.localize("ui.panel.profile.refresh_tokens.description")}
+          ${this._localize("ui.panel.profile.refresh_tokens.description")}
           <ha-list-base>
             ${
               refreshTokens.length
@@ -100,13 +107,12 @@ class HaRefreshTokens extends LitElement {
                           ${this._formatTokenName(token)}
                         </span>
                         <div slot="supporting-text">
-                          ${this.hass.localize(
+                          ${this._localize(
                             "ui.panel.profile.refresh_tokens.created_at",
                             {
-                              date: relativeTime(
-                                new Date(token.created_at),
-                                this.hass.locale
-                              ),
+                              date: html`<ha-relative-time
+                                .datetime=${token.created_at}
+                              ></ha-relative-time>`,
                             }
                           )}
                         </div>
@@ -116,23 +122,22 @@ class HaRefreshTokens extends LitElement {
                               ? html`
                                   <span class="current-session">
                                     <span class="dot"></span>
-                                    ${this.hass.localize(
+                                    ${this._localize(
                                       "ui.panel.profile.refresh_tokens.current_session"
                                     )}
                                   </span>
                                 `
                               : token.last_used_at
-                                ? this.hass.localize(
+                                ? this._localize(
                                     "ui.panel.profile.refresh_tokens.last_used",
                                     {
-                                      date: relativeTime(
-                                        new Date(token.last_used_at),
-                                        this.hass.locale
-                                      ),
+                                      date: html`<ha-relative-time
+                                        .datetime=${token.last_used_at}
+                                      ></ha-relative-time>`,
                                       location: token.last_used_ip,
                                     }
                                   )
-                                : this.hass.localize(
+                                : this._localize(
                                     "ui.panel.profile.refresh_tokens.not_used"
                                   )
                           }
@@ -140,16 +145,15 @@ class HaRefreshTokens extends LitElement {
                         <div slot="supporting-text">
                           ${
                             token.expire_at
-                              ? this.hass.localize(
+                              ? this._localize(
                                   "ui.panel.profile.refresh_tokens.expires_in",
                                   {
-                                    date: relativeTime(
-                                      new Date(token.expire_at),
-                                      this.hass.locale
-                                    ),
+                                    date: html`<ha-relative-time
+                                      .datetime=${token.expire_at}
+                                    ></ha-relative-time>`,
                                   }
                                 )
-                              : this.hass.localize(
+                              : this._localize(
                                   "ui.panel.profile.refresh_tokens.never_expires"
                                 )
                           }
@@ -160,7 +164,7 @@ class HaRefreshTokens extends LitElement {
                         >
                           <ha-icon-button
                             slot="trigger"
-                            .label=${this.hass.localize("ui.common.menu")}
+                            .label=${this._localize("ui.common.menu")}
                             .path=${mdiDotsVertical}
                           ></ha-icon-button>
                           <ha-dropdown-item
@@ -177,10 +181,10 @@ class HaRefreshTokens extends LitElement {
                             ></ha-svg-icon>
                             ${
                               token.expire_at
-                                ? this.hass.localize(
+                                ? this._localize(
                                     "ui.panel.profile.refresh_tokens.disable_token_expiration"
                                   )
-                                : this.hass.localize(
+                                : this._localize(
                                     "ui.panel.profile.refresh_tokens.enable_token_expiration"
                                   )
                             }
@@ -195,7 +199,7 @@ class HaRefreshTokens extends LitElement {
                               slot="icon"
                               .path=${mdiDelete}
                             ></ha-svg-icon>
-                            ${this.hass.localize("ui.common.delete")}
+                            ${this._localize("ui.common.delete")}
                           </ha-dropdown-item>
                         </ha-dropdown>
                       </ha-list-item-base>
@@ -211,7 +215,7 @@ class HaRefreshTokens extends LitElement {
             appearance="filled"
             @click=${this._deleteAllTokens}
           >
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.profile.refresh_tokens.delete_all_tokens"
             )}
           </ha-button>
@@ -237,14 +241,14 @@ class HaRefreshTokens extends LitElement {
     if (!enable) {
       if (
         !(await showConfirmationDialog(this, {
-          title: this.hass.localize(
+          title: this._localize(
             "ui.panel.profile.refresh_tokens.confirm_disable_token_expiration_title"
           ),
-          text: this.hass.localize(
+          text: this._localize(
             "ui.panel.profile.refresh_tokens.confirm_disable_token_expiration_text",
             { name: this._formatTokenName(token) }
           ),
-          confirmText: this.hass.localize("ui.common.disable"),
+          confirmText: this._localize("ui.common.disable"),
           destructive: true,
         }))
       ) {
@@ -253,7 +257,7 @@ class HaRefreshTokens extends LitElement {
     }
 
     try {
-      await this.hass.callWS({
+      await this._api.callWS({
         type: "auth/refresh_token_set_expiry",
         refresh_token_id: token.id,
         enable_expiry: enable,
@@ -265,7 +269,7 @@ class HaRefreshTokens extends LitElement {
           ? (err.message as string)
           : String(err);
       await showAlertDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           `ui.panel.profile.refresh_tokens.${enable ? "enable" : "disable"}_expiration_failed`
         ),
         text: message,
@@ -276,30 +280,28 @@ class HaRefreshTokens extends LitElement {
   private async _deleteToken(token: RefreshToken): Promise<void> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.profile.refresh_tokens.confirm_delete_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.profile.refresh_tokens.confirm_delete_text",
           { name: this._formatTokenName(token) }
         ),
-        confirmText: this.hass.localize("ui.common.delete"),
+        confirmText: this._localize("ui.common.delete"),
         destructive: true,
       }))
     ) {
       return;
     }
     try {
-      await this.hass.callWS({
+      await this._api.callWS({
         type: "auth/delete_refresh_token",
         refresh_token_id: token.id,
       });
       fireEvent(this, "hass-refresh-tokens");
     } catch (err: any) {
       await showAlertDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.profile.refresh_tokens.delete_failed"
-        ),
+        title: this._localize("ui.panel.profile.refresh_tokens.delete_failed"),
         text: err.message,
       });
     }
@@ -308,26 +310,24 @@ class HaRefreshTokens extends LitElement {
   private async _deleteAllTokens(): Promise<void> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.profile.refresh_tokens.confirm_delete_all_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.profile.refresh_tokens.confirm_delete_all"
         ),
-        confirmText: this.hass.localize("ui.common.delete_all"),
+        confirmText: this._localize("ui.common.delete_all"),
         destructive: true,
       }))
     ) {
       return;
     }
     try {
-      await deleteAllRefreshTokens(this.hass, "normal", false);
+      await deleteAllRefreshTokens(this._api.callWS, "normal", false);
       fireEvent(this, "hass-refresh-tokens");
     } catch (err: any) {
       await showAlertDialog(this, {
-        title: this.hass.localize(
-          "ui.panel.profile.refresh_tokens.delete_failed"
-        ),
+        title: this._localize("ui.panel.profile.refresh_tokens.delete_failed"),
         text: err.message,
       });
     }

@@ -26,9 +26,9 @@ export interface HassioResolution {
 }
 
 export const fetchHassioResolution = async (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<HassioResolution> =>
-  hass.callWS({
+  callWS({
     type: "supervisor/api",
     endpoint: "/resolution/info",
     method: "get",

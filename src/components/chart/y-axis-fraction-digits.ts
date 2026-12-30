@@ -2,8 +2,15 @@ import { intervalScaleEnsureValidExtent } from "echarts/lib/scale/helper";
 import { getPrecision, nice, round } from "echarts/lib/util/number";
 
 // A range smaller than this fraction of the axis magnitude is floating-point
-// noise (e.g. from summed statistics), not real precision.
+// noise (e.g. from summed or averaged statistics), not real precision.
 const NEGLIGIBLE_RANGE_RATIO = 1e-10;
+
+const isNegligibleRange = (min: number, max: number): boolean => {
+  const range = max - min;
+  if (!Number.isFinite(range) || range <= 0) return true;
+  const magnitude = Math.max(Math.abs(min), Math.abs(max));
+  return range <= magnitude * NEGLIGIBLE_RANGE_RATIO;
+};
 
 // Intervals the axis aims for. Passed to ECharts rather than assumed, so the
 // precision derived here cannot drift from the ticks it renders.
@@ -35,13 +42,10 @@ export function computeYAxisFractionDigits(
 ): number {
   const lo = includeZero ? Math.min(min, 0) : min;
   const hi = includeZero ? Math.max(max, 0) : max;
-  const range = hi - lo;
-  if (!Number.isFinite(range) || range <= 0) return 1;
   // A near-zero range is fp noise; deriving digits from it would pad the labels
   // with a tail of zeros (e.g. "0.20000000000000"), so treat it as flat.
-  const magnitude = Math.max(Math.abs(lo), Math.abs(hi));
-  if (range <= magnitude * NEGLIGIBLE_RANGE_RATIO) return 1;
-  return getPrecision(nice(range / SPLIT_NUMBER, true));
+  if (isNegligibleRange(lo, hi)) return 1;
+  return getPrecision(nice((hi - lo) / SPLIT_NUMBER, true));
 }
 
 interface YAxisExtentValues {
@@ -109,8 +113,9 @@ export function createYAxisPrecisionBounds(options: {
     ) {
       return { min: resolvedMin, max: resolvedMax, gap: 0 };
     }
-    if (values.min === values.max) {
-      const flat = flatSeriesExtent(values.min, [
+    if (isNegligibleRange(values.min, values.max)) {
+      const value = values.min + (values.max - values.min) / 2;
+      const flat = flatSeriesExtent(value, [
         resolvedMin !== undefined,
         resolvedMax !== undefined,
       ]);

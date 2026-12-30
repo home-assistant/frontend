@@ -4,7 +4,6 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LovelaceCardConfig } from "../../../../data/lovelace/config/card";
-import type { HomeAssistant } from "../../../../types";
 import type { VisibilityCondition } from "../../common/validate-condition";
 import { conditionsEntityContext } from "../conditions/context";
 import "../conditions/ha-card-conditions-editor";
@@ -12,8 +11,6 @@ import "../conditions/ha-visibility-status";
 
 @customElement("hui-badge-visibility-editor")
 export class HuiBadgeVisibilityEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public config!: LovelaceCardConfig;
 
   @property({ attribute: false }) public entityId?: string;
@@ -36,7 +33,6 @@ export class HuiBadgeVisibilityEditor extends LitElement {
     return html`
       <ha-visibility-status .conditions=${conditions}></ha-visibility-status>
       <ha-card-conditions-editor
-        .hass=${this.hass}
         .conditions=${conditions}
         @value-changed=${this._valueChanged}
       >

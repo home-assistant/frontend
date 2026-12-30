@@ -68,8 +68,8 @@ export const getIcon = (iconName: string) =>
     };
 
     promiseTimeout(1000, readIcons()).catch((e) => {
-      // Firefox in private mode doesn't support IDB
-      // Safari sometime doesn't open the DB so we time out
+      // IndexedDB can be missing or never open (Firefox before 115 in private
+      // browsing, or storage blocked), so we time out
       for (const [, , reject_] of toRead) {
         reject_(e);
       }

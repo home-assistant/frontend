@@ -1,13 +1,14 @@
 import type { BarSeriesOption } from "echarts/charts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
+import { getEntityState } from "../../../../common/entity/entity_state_lookup";
 import { getGraphColorByIndex } from "../../../../common/color/colors";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import type { CustomLegendOption } from "../../../../components/chart/ha-chart-base";
 import type {
   DeviceConsumptionEnergyPreference,
-  DeviceConsumptionResource,
+  EnergyResourceType,
   EnergyData,
 } from "../../../../data/energy";
 import {
@@ -16,7 +17,6 @@ import {
   energySourcesByType,
   getSuggestedPeriod,
   getSummedData,
-  getWaterGasHeatDevices,
 } from "../../../../data/energy";
 import type { Statistics } from "../../../../data/recorder";
 import {
@@ -37,14 +37,15 @@ import {
 } from "./common/energy-chart-options";
 import { getEnergyColor } from "./common/color";
 import type { FrontendLocaleData } from "../../../../data/translation";
+import { getResourceDevices } from "../../../../data/energy-resources";
 
 const UNIT = "kWh";
 export interface EnergyDevicesDetailGraphDataParams {
   /** Which devices to show and what to measure them against. */
-  resource?: DeviceConsumptionResource;
+  resource?: EnergyResourceType;
   localize: LocalizeFunc;
   locale: FrontendLocaleData;
-  states: HassEntityStates;
+  states: EntityStatesLookup;
   formatEntityName: HomeAssistantFormatters["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
@@ -401,15 +402,8 @@ export function generateEnergyDevicesDetailGraphData(
   const compareData = energyData.statsCompare;
 
   const isElectricity = resource === "electricity";
-  const devices = isElectricity
-    ? energyData.prefs.device_consumption
-    : getWaterGasHeatDevices(energyData.prefs, resource);
-  const unit =
-    resource === "water"
-      ? energyData.waterUnit
-      : resource === "gas"
-        ? energyData.gasUnit
-        : UNIT;
+  const devices = getResourceDevices(energyData.prefs, resource);
+  const unit = energyData.units[resource] ?? UNIT;
 
   const ctx: ProcessContext = {
     localize,
@@ -556,7 +550,8 @@ export function generateEnergyDevicesDetailGraphData(
         color: d.color as string,
         borderColor: d.itemStyle?.borderColor as string,
       },
-      noLabelClick: isExternalStatistic(statId) || !states[statId],
+      noLabelClick:
+        isExternalStatistic(statId) || !getEntityState(states, statId),
     };
   });
 

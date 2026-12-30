@@ -4,6 +4,8 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { getGraphColorByIndex } from "../../../common/color/colors";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/chart/ha-sunburst-chart";
 import type { SunburstNode } from "../../../components/chart/ha-sunburst-chart";
 import "../../../components/ha-alert";
@@ -12,14 +14,12 @@ import "../../../components/ha-segmented-bar";
 import type { Segment } from "../../../components/ha-segmented-bar";
 import "../../../components/ha-spinner";
 import type { HassioHostInfo, HostDisksUsage } from "../../../data/hassio/host";
-import type { HomeAssistant } from "../../../types";
 import { roundWithOneDecimal } from "../../../util/calculate";
 import { bidiIsolate } from "../../../common/bidi";
 
 @customElement("storage-breakdown-chart")
 export class StorageBreakdownChart extends LitElement {
-  @property({ attribute: false })
-  public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false })
   public hostInfo?: HassioHostInfo;
@@ -40,8 +40,8 @@ export class StorageBreakdownChart extends LitElement {
     );
 
     const hasChildren = Boolean(this.storageInfo?.children?.length);
-    const heading = this.hass.localize("ui.panel.config.storage.used_space");
-    const description = this.hass.localize(
+    const heading = this._localize("ui.panel.config.storage.used_space");
+    const description = this._localize(
       "ui.panel.config.storage.detailed_description",
       {
         used: this._formatGB(usedSpaceGB),
@@ -60,9 +60,7 @@ export class StorageBreakdownChart extends LitElement {
           .path=${
             this._chartType === "sunburst" ? mdiViewArray : mdiChartDonutVariant
           }
-          .label=${this.hass.localize(
-            "ui.panel.config.storage.change_chart_type"
-          )}
+          .label=${this._localize("ui.panel.config.storage.change_chart_type")}
           .disabled=${!hasChildren}
           @click=${this._handleChartTypeChange}
         ></ha-icon-button>
@@ -76,11 +74,15 @@ export class StorageBreakdownChart extends LitElement {
                 .segments=${this._computeSegments(
                   this.storageInfo,
                   usedSpaceGB,
-                  freeSpaceGB
+                  freeSpaceGB,
+                  this._localize
                 )}
               ></ha-segmented-bar>`
             : html`<ha-sunburst-chart
-                .data=${this._transformToSunburstData(this.storageInfo!)}
+                .data=${this._transformToSunburstData(
+                  this.storageInfo!,
+                  this._localize
+                )}
                 .valueFormatter=${this._formatBytes}
               ></ha-sunburst-chart>`
         }
@@ -90,7 +92,7 @@ export class StorageBreakdownChart extends LitElement {
         !this.storageInfo || this.storageInfo === null
           ? html`<ha-alert alert-type="info">
               <ha-spinner slot="icon"></ha-spinner>
-              ${this.hass.localize(
+              ${this._localize(
                 "ui.panel.config.storage.loading_detailed"
               )}</ha-alert
             >`
@@ -131,7 +133,8 @@ export class StorageBreakdownChart extends LitElement {
     (
       storageInfo: HostDisksUsage | null | undefined,
       usedSpaceGB: number,
-      freeSpaceGB: number
+      freeSpaceGB: number,
+      localize: LocalizeFunc
     ): Segment[] => {
       const computedStyles = getComputedStyle(this);
       const segments: Segment[] = [];
@@ -144,9 +147,7 @@ export class StorageBreakdownChart extends LitElement {
               value: space,
               color: getGraphColorByIndex(index, computedStyles),
               label: html`${
-                  this.hass.localize(
-                    `ui.panel.config.storage.segments.${child.id}`
-                  ) ||
+                  localize(`ui.panel.config.storage.segments.${child.id}`) ||
                   child.label ||
                   child.id
                 }
@@ -160,9 +161,7 @@ export class StorageBreakdownChart extends LitElement {
         segments.push({
           value: usedSpaceGB,
           color: "var(--primary-color)",
-          label: html`${this.hass.localize(
-              "ui.panel.config.storage.segments.used"
-            )}
+          label: html`${localize("ui.panel.config.storage.segments.used")}
             <span style="color: var(--secondary-text-color)"
               >${this._formatGB(usedSpaceGB)}</span
             >`,
@@ -173,9 +172,7 @@ export class StorageBreakdownChart extends LitElement {
         value: freeSpaceGB,
         color:
           "var(--ha-bar-background-color, var(--secondary-background-color))",
-        label: html`${this.hass.localize(
-            "ui.panel.config.storage.segments.free"
-          )}
+        label: html`${localize("ui.panel.config.storage.segments.free")}
           <span style="color: var(--secondary-text-color)"
             >${this._formatGB(freeSpaceGB)}</span
           >`,
@@ -186,14 +183,17 @@ export class StorageBreakdownChart extends LitElement {
   );
 
   private _transformToSunburstData = memoizeOne(
-    (storageInfo: HostDisksUsage): SunburstNode => {
+    (storageInfo: HostDisksUsage, localize: LocalizeFunc): SunburstNode => {
       const transform = (
         node: HostDisksUsage,
         parentNode?: HostDisksUsage
       ): SunburstNode => ({
         // prefix with parent id to avoid duplicate ids
         id: parentNode ? `${parentNode.id}.${node.id}` : node.id,
-        name: this._formatLabel(node.id) || node.label,
+        name:
+          localize(`ui.panel.config.storage.segments.${node.id}`) ||
+          node.id ||
+          node.label,
         value: node.used_bytes,
         children: node.children?.map((child) => transform(child, node)),
       });
@@ -209,9 +209,6 @@ export class StorageBreakdownChart extends LitElement {
   private _formatGB = (GB: number): string => {
     return bidiIsolate(`${roundWithOneDecimal(GB)} GB`);
   };
-
-  private _formatLabel = (id: string): string =>
-    this.hass.localize(`ui.panel.config.storage.segments.${id}`) || id;
 
   private _bytesToGB(bytes: number): number {
     return bytes / 1024 / 1024 / 1024;

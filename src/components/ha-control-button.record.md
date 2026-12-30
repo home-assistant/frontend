@@ -115,5 +115,5 @@ Built on `LitElement`. Renders a native `<button>`.
 
 | Date          | Decision                            | Reason                                                                                                             | By                |
 | ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | The button sets a stacking context  | So Safari clips the background to the rounded corners                                                              | code comment      |
+| before record | The button sets a stacking context  | So Safari before 16.4 clips the background to the rounded corners (WebKit 68196)                                   | code comment      |
 | before record | Migrated from the contributors site | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site |

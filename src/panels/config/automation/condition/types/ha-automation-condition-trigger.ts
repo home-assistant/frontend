@@ -24,10 +24,7 @@ import {
   type AutomationTriggerContext,
   type TriggerIdOption,
 } from "../../trigger/automation-trigger-id";
-import {
-  describeHassFromContexts,
-  describeTrigger,
-} from "../../../../../data/automation_i18n";
+import { describeTrigger } from "../../../../../data/automation_i18n";
 import {
   configContext,
   entitiesContext,
@@ -78,16 +75,6 @@ export class HaTriggerCondition extends LitElement {
       condition: "trigger",
       id: "",
     };
-  }
-
-  private get _describeHass() {
-    return describeHassFromContexts(
-      this._i18n,
-      this._states,
-      this._entities,
-      this._config,
-      this._formatters
-    );
   }
 
   protected render() {
@@ -181,8 +168,13 @@ export class HaTriggerCondition extends LitElement {
                 ${capitalizeFirstLetter(
                   describeTrigger(
                     option.trigger,
-                    this._describeHass,
-                    this._entityReg
+                    this._entityReg,
+                    this._i18n.localize,
+                    this._i18n.locale,
+                    this._config.config,
+                    this._states,
+                    this._entities,
+                    this._formatters
                   )
                 )}
               </span>

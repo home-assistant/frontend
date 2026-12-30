@@ -1,11 +1,13 @@
+import type { ContextType } from "@lit/context";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   HAS_RESOLVED_IANA_TIME_ZONE,
   LOCAL_TIME_ZONE,
 } from "../common/datetime/resolve-time-zone";
+import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
 import { fireEvent } from "../common/dom/fire_event";
 import type { LocalizeFunc } from "../common/translations/localize";
@@ -16,21 +18,23 @@ import "../components/ha-form/ha-form";
 import type { HaForm } from "../components/ha-form/ha-form";
 import type { HaFormSchema } from "../components/ha-form/types";
 import "../components/ha-spinner";
+import { apiContext } from "../data/context";
 import type { ConfigUpdateValues } from "../data/core";
 import { saveCoreConfig } from "../data/core";
 import { countryCurrency } from "../data/currency";
 import { onboardCoreConfigStep } from "../data/onboarding";
-import type { HomeAssistant, ValueChangedEvent } from "../types";
+import type { ValueChangedEvent } from "../types";
 import { getLocalLanguage } from "../util/common-translation";
 import "./onboarding-location";
 
 @customElement("onboarding-core-config")
 class OnboardingCoreConfig extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _working = false;
 
@@ -74,14 +78,13 @@ class OnboardingCoreConfig extends LitElement {
   ]);
 
   private _computeLabel = (schema: HaFormSchema) =>
-    this.hass.localize(
+    this._localize(
       `ui.panel.config.core.section.core.core_config.${schema.name}` as any
     );
 
   protected render(): TemplateResult {
     if (!this._location) {
       return html`<onboarding-location
-        .hass=${this.hass}
         @value-changed=${this._locationChanged}
       ></onboarding-location>`;
     }
@@ -102,7 +105,6 @@ class OnboardingCoreConfig extends LitElement {
       </p>
 
       <ha-form
-        .hass=${this.hass}
         .data=${{
           country: this._country ?? "",
           time_zone: this._timeZone,
@@ -180,7 +182,7 @@ class OnboardingCoreConfig extends LitElement {
     ev.preventDefault();
     this._working = true;
     try {
-      await saveCoreConfig(this.hass, {
+      await saveCoreConfig(this._api.callWS, {
         location_name: this._localize(
           "ui.panel.page-onboarding.core-config.location_name_default"
         ),
@@ -197,7 +199,7 @@ class OnboardingCoreConfig extends LitElement {
         country: this._country,
         language: this._language,
       });
-      const result = await onboardCoreConfigStep(this.hass);
+      const result = await onboardCoreConfigStep(this._api.callApi);
       fireEvent(this, "onboarding-step", {
         type: "core_config",
         result,

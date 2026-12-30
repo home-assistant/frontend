@@ -11,7 +11,6 @@ import type {
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-dropdown-item";
 import type { ScriptFieldSidebarConfig } from "../../../../data/automation";
-import type { HomeAssistant } from "../../../../types";
 import "../../script/ha-script-field-selector-editor";
 import type HaAutomationConditionEditor from "../action/ha-automation-action-editor";
 import { overflowStyles, sidebarEditorStyles } from "../styles";
@@ -21,8 +20,6 @@ import { renderCtrlOrCmd } from "../../../../common/keyboard/ctrl-or-cmd";
 
 @customElement("ha-automation-sidebar-script-field-selector")
 export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public config!: ScriptFieldSidebarConfig;
@@ -125,7 +122,6 @@ export default class HaAutomationSidebarScriptFieldSelector extends LitElement {
         this.sidebarKey,
         html`<ha-script-field-selector-editor
           class="sidebar-editor"
-          .hass=${this.hass}
           .field=${this.config.config.field}
           .disabled=${this.disabled}
           @value-changed=${this._valueChangedSidebar}

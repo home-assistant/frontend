@@ -1,17 +1,18 @@
 /// <reference types="leaflet.markercluster" />
 import type {
+  Circle,
   CircleMarker,
   Control,
   DivIcon,
   Map,
+  Marker,
   MarkerCluster,
   MarkerClusterGroup,
   MarkerClusterGroupOptions,
   Polyline,
 } from "leaflet";
-import type { LeafletModuleType } from "../../dom/setup-leaflet-map";
-import type { MapBaseLayer } from "../base-layer";
-import { createBaseLayer, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from "../base-layer";
+import type { LeafletModuleType } from "../base-layer";
+import { createRasterLayer, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from "../base-layer";
 import { DecoratedMarker } from "../decorated_marker";
 import { isTouch } from "../../../util/is_touch";
 import type {
@@ -29,7 +30,7 @@ import type {
   MapPathHandle,
   MapView,
 } from "../map-engine";
-import type { ResolvedMapStyle } from "../map-styles";
+import { nearestWorldCopy } from "../map-engine";
 import { setMarkerAccessibility } from "../marker-accessibility";
 
 /** A leaflet marker that knows the engine handle it was created for */
@@ -57,8 +58,6 @@ export class LeafletMapEngine implements MapEngine {
   public leafletMap?: Map;
 
   public Leaflet?: LeafletModuleType;
-
-  private _baseLayer?: MapBaseLayer;
 
   private _clusterable: HandledMarker[] = [];
 
@@ -105,14 +104,7 @@ export class LeafletMapEngine implements MapEngine {
     root.appendChild(style);
     map.setView(options.center, options.zoom);
 
-    // The base layer adds itself; a vector layer may still fall back to raster
-    this._baseLayer = await createBaseLayer(
-      Leaflet,
-      map,
-      options.mapStyle,
-      options.token,
-      options.rasterOnly ?? false
-    );
+    createRasterLayer(Leaflet, map, options.token);
     this.leafletMap = map;
     this.Leaflet = Leaflet;
     map.zoomControl?.setPosition(options.zoomControlPosition);
@@ -129,6 +121,9 @@ export class LeafletMapEngine implements MapEngine {
     if (events.moveStart) {
       map.on("movestart", () => events.moveStart!());
     }
+    // Leaflet draws a layer at its literal longitude only, so one across ±180°
+    // from the center would be missing from the world copy in view
+    map.on("moveend", () => this._wrapToView());
     // Leaflet draws its container as soon as the layer is on it, and fills the
     // tiles in over an opaque background from there
     events.drawn?.();
@@ -138,7 +133,6 @@ export class LeafletMapEngine implements MapEngine {
     this.leafletMap?.remove();
     this.leafletMap = undefined;
     this.Leaflet = undefined;
-    this._baseLayer = undefined;
     this._cluster = undefined;
     this._clusterable = [];
     this._scaleControl = undefined;
@@ -165,8 +159,8 @@ export class LeafletMapEngine implements MapEngine {
     return false;
   }
 
-  public setMapStyle(style: ResolvedMapStyle): void {
-    this._baseLayer?.setMapStyle(style);
+  public setMapStyle(): void {
+    // Raster has no styles; ha-map inverts it for dark mode
   }
 
   public setZoomControlPosition(position: MapControlPosition): void {
@@ -218,7 +212,20 @@ export class LeafletMapEngine implements MapEngine {
     if (!this.leafletMap || !this.Leaflet || !points.length) {
       return;
     }
-    const bounds = this.Leaflet.latLngBounds(points).pad(options?.pad ?? 0.5);
+    // Leaflet animates to literal longitudes, the long way round from a view
+    // on another world copy, so animated fits land on the copy nearest the
+    // view, as fits animate unless told not to. A first fit jumps, and stays
+    // on the literal copy where history paths are drawn. A whole turn keeps
+    // the intervals of zones and radii.
+    const centerLng = this.Leaflet.latLngBounds(points).getCenter().lng;
+    const shift =
+      options?.animate !== false
+        ? nearestWorldCopy(centerLng, this.leafletMap.getCenter().lng) -
+          centerLng
+        : 0;
+    const bounds = this.Leaflet.latLngBounds(
+      points.map(([lat, lng]): MapLatLng => [lat, lng + shift])
+    ).pad(options?.pad ?? 0.5);
     const fit = options?.fly
       ? this.leafletMap.flyToBounds
       : this.leafletMap.fitBounds;
@@ -238,7 +245,47 @@ export class LeafletMapEngine implements MapEngine {
   }
 
   public containsLocation(location: MapLatLng): boolean {
-    return this.leafletMap?.getBounds().contains(location) ?? false;
+    // Checked on the world copy in view, where layers are drawn
+    return (
+      this.leafletMap?.getBounds().contains(this._nearView(location)) ?? false
+    );
+  }
+
+  /** A location on the world copy nearest the view center */
+  private _nearView([lat, lng]: MapLatLng): MapLatLng {
+    return [lat, nearestWorldCopy(lng, this.leafletMap!.getCenter().lng)];
+  }
+
+  /** Moves the markers and circles to the world copy nearest the view center */
+  private _wrapToView(): void {
+    // A debounced moveend can still come after destroy
+    const map = this.leafletMap;
+    if (!map) {
+      return;
+    }
+    const centerLng = map.getCenter().lng;
+    const wrap = (layer: Marker | Circle) => {
+      const { lat, lng } = layer.getLatLng();
+      const wrappedLng = nearestWorldCopy(lng, centerLng);
+      if (wrappedLng !== lng) {
+        layer.setLatLng([lat, wrappedLng]);
+      }
+    };
+    // Clustered markers and their decorations are off the map until shown
+    const markers = new Set<HandledMarker>(this._clusterable);
+    map.eachLayer((layer) => {
+      if (layer instanceof DecoratedMarker) {
+        markers.add(layer);
+      } else if (layer instanceof this.Leaflet!.Circle) {
+        wrap(layer);
+      }
+    });
+    markers.forEach((marker) => {
+      wrap(marker);
+      if (marker.decorationLayer instanceof this.Leaflet!.Circle) {
+        wrap(marker.decorationLayer);
+      }
+    });
   }
 
   public addMarker(
@@ -246,8 +293,9 @@ export class LeafletMapEngine implements MapEngine {
     location: MapLatLng,
     options: MapMarkerOptions
   ): MapMarkerHandle {
+    const drawn = this._nearView(location);
     const decoration = options.decoration
-      ? this.Leaflet!.circle(location, {
+      ? this.Leaflet!.circle(drawn, {
           interactive: false,
           color: options.decoration.color,
           stroke: options.decoration.outline !== false,
@@ -263,7 +311,7 @@ export class LeafletMapEngine implements MapEngine {
       element.title = options.title;
     }
     setMarkerAccessibility(element, options.title, focusable);
-    const marker: HandledMarker = new DecoratedMarker(location, decoration, {
+    const marker: HandledMarker = new DecoratedMarker(drawn, decoration, {
       zIndexOffset: options.raised ? 1000 : 0,
       icon: this.Leaflet!.divIcon({
         html: element,
@@ -304,7 +352,7 @@ export class LeafletMapEngine implements MapEngine {
     center: MapLatLng,
     options: MapCircleOptions
   ): MapCircleHandle {
-    const circle = this.Leaflet!.circle(center, {
+    const circle = this.Leaflet!.circle(this._nearView(center), {
       interactive: false,
       color: options.color,
       stroke: options.outline !== false,
@@ -313,7 +361,7 @@ export class LeafletMapEngine implements MapEngine {
     return {
       update: (newCenter, newOptions) => {
         circle
-          .setLatLng(newCenter)
+          .setLatLng(this._nearView(newCenter))
           .setRadius(newOptions.radius)
           .setStyle({
             color: newOptions.color,

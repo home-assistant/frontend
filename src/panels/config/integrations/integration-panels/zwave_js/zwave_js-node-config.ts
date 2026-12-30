@@ -4,14 +4,18 @@ import {
   mdiCloseCircle,
   mdiProgressClock,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { computeDeviceNameDisplay } from "../../../../../common/entity/compute_device_name";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import { sanitizeHttpUrl } from "../../../../../common/url/sanitize-http-url";
 import { groupBy } from "../../../../../common/util/group-by";
 import "../../../../../components/buttons/ha-progress-button";
@@ -26,6 +30,12 @@ import "../../../../../components/ha-selector/ha-selector-boolean";
 import "../../../../../components/ha-settings-row";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/input/ha-input";
+import {
+  apiContext,
+  connectionContext,
+  devicesContext,
+} from "../../../../../data/context";
+import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
 import type {
   ZWaveJSNodeConfigParam,
   ZWaveJSNodeConfigParams,
@@ -46,11 +56,7 @@ import "../../../../../layouts/hass-error-screen";
 import "../../../../../layouts/hass-loading-screen";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type {
-  HomeAssistant,
-  Route,
-  ValueChangedEvent,
-} from "../../../../../types";
+import type { Route, ValueChangedEvent } from "../../../../../types";
 import "../../../ha-config-section";
 import "./zwave_js-custom-param";
 
@@ -67,7 +73,14 @@ interface ConfigParamResult {
 
 @customElement("zwave_js-node-config")
 class ZWaveJSNodeConfig extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection?: ContextType<typeof connectionContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public route!: Route;
 
@@ -78,6 +91,21 @@ class ZWaveJSNodeConfig extends LitElement {
   @property({ attribute: false }) public configEntryId?: string;
 
   @property({ attribute: false }) public deviceId!: string;
+
+  @state()
+  @consume({
+    context: devicesContext,
+    subscribe: true,
+    // null while the device registry has not loaded yet
+    transform: function (this: ZWaveJSNodeConfig, devices) {
+      if (!devices) {
+        return null;
+      }
+      return this.deviceId ? devices[this.deviceId] : undefined;
+    },
+    watch: ["deviceId"],
+  })
+  private _device?: DeviceRegistryEntry | null;
 
   @state() private _nodeMetadata?: ZwaveJSNodeMetadata;
 
@@ -121,11 +149,17 @@ class ZWaveJSNodeConfig extends LitElement {
     }
   }
 
-  protected updated(changedProps: PropertyValues<this>): void {
+  protected updated(changedProps: PropertyValues): void {
+    super.updated(changedProps);
     if (changedProps.has("deviceId")) {
       this._fetchData();
       this._subscribeConfigParameterUpdates();
-    } else if (!this._config) {
+    } else if (
+      !this._config &&
+      (changedProps.has("_device") ||
+        changedProps.has("_connection") ||
+        changedProps.has("configEntryId"))
+    ) {
       this._fetchData();
     }
   }
@@ -133,8 +167,7 @@ class ZWaveJSNodeConfig extends LitElement {
   protected render(): TemplateResult {
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
-        .error=${this.hass.localize(
+        .error=${this._localize(
           `ui.panel.config.zwave_js.node_config.error_${this._error}`
         )}
       ></hass-error-screen>`;
@@ -144,19 +177,16 @@ class ZWaveJSNodeConfig extends LitElement {
       return html`<hass-loading-screen></hass-loading-screen>`;
     }
 
-    const device = this.hass.devices[this.deviceId];
+    const device = this._device;
 
     const deviceName = device
-      ? computeDeviceNameDisplay(device, this.hass.localize)
+      ? computeDeviceNameDisplay(device, this._localize)
       : "";
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize(
-          "ui.panel.config.zwave_js.node_config.header"
-        )}
+        .header=${this._localize("ui.panel.config.zwave_js.node_config.header")}
         back-path="/config/devices/device/${this.deviceId}"
       >
         <ha-config-section
@@ -165,7 +195,7 @@ class ZWaveJSNodeConfig extends LitElement {
           vertical
         >
           <div slot="header">
-            ${this.hass.localize("ui.panel.config.zwave_js.node_config.header")}
+            ${this._localize("ui.panel.config.zwave_js.node_config.header")}
           </div>
 
           <div slot="introduction">
@@ -179,12 +209,12 @@ class ZWaveJSNodeConfig extends LitElement {
                   `
                 : ``
             }
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.zwave_js.node_config.introduction"
             )}
             <p>
               <em>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.node_config.attribution",
                   {
                     device_database: html`<a
@@ -195,7 +225,7 @@ class ZWaveJSNodeConfig extends LitElement {
                         ) || "https://devices.zwave-js.io"
                       }
                       target="_blank"
-                      >${this.hass.localize(
+                      >${this._localize(
                         "ui.panel.config.zwave_js.node_config.zwave_js_device_database"
                       )}</a
                     >`,
@@ -212,7 +242,7 @@ class ZWaveJSNodeConfig extends LitElement {
             ([endpoint, configParamEntries]) =>
               html`<div class="content">
                 <h3>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.zwave_js.node_config.endpoint",
                     { endpoint }
                   )}
@@ -245,7 +275,7 @@ class ZWaveJSNodeConfig extends LitElement {
                     .progress=${this._resetDialogProgress}
                     @click=${this._openResetDialog}
                   >
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.zwave_js.node_config.reset_to_default.button_label"
                     )}
                   </ha-progress-button>
@@ -253,18 +283,17 @@ class ZWaveJSNodeConfig extends LitElement {
               : nothing
           }
           <h3>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.zwave_js.node_config.custom_config"
             )}
           </h3>
           <span class="secondary">
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.zwave_js.node_config.custom_config_description"
             )}
           </span>
           <ha-card class="custom-config">
             <zwave_js-custom-param
-              .hass=${this.hass}
               .deviceId=${this.deviceId}
               @new-value=${this._handleNewValue}
             ></zwave_js-custom-param>
@@ -286,13 +315,13 @@ class ZWaveJSNodeConfig extends LitElement {
 
     const labelAndDescription = html`
       <span slot="prefix" class="prefix">
-        ${this.hass.localize("ui.panel.config.zwave_js.node_config.parameter")}
+        ${this._localize("ui.panel.config.zwave_js.node_config.parameter")}
         <br />
         <span>${item.property}</span>
         ${
           item.property_key !== null
             ? html`<br />
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.node_config.bitmask"
                 )}
                 <br />
@@ -313,7 +342,7 @@ class ZWaveJSNodeConfig extends LitElement {
         ${
           !item.metadata.writeable
             ? html`<em>
-                ${this.hass.localize(
+                ${this._localize(
                   "ui.panel.config.zwave_js.node_config.parameter_is_read_only"
                 )}
               </em>`
@@ -331,7 +360,7 @@ class ZWaveJSNodeConfig extends LitElement {
                   class="result-icon"
                   slot="item-icon"
                 ></ha-svg-icon>
-                ${this.hass.localize(
+                ${this._localize(
                   `ui.panel.config.zwave_js.node_config.set_param_${result.status}`
                 )}
                 ${
@@ -347,10 +376,10 @@ class ZWaveJSNodeConfig extends LitElement {
 
     const defaultLabel =
       item.metadata.writeable && item.metadata.default !== undefined
-        ? `${this.hass.localize("ui.panel.config.zwave_js.node_config.default")}:
+        ? `${this._localize("ui.panel.config.zwave_js.node_config.default")}:
           ${
             isTypeBoolean
-              ? this.hass.localize(
+              ? this._localize(
                   item.metadata.default === 1 ? "ui.common.yes" : "ui.common.no"
                 )
               : item.metadata.states?.[item.metadata.default]
@@ -396,7 +425,7 @@ class ZWaveJSNodeConfig extends LitElement {
             .disabled=${!item.metadata.writeable}
             .invalid=${result?.status === "error"}
             .placeholder=${item.metadata.unit}
-            .helper=${`${this.hass.localize("ui.panel.config.zwave_js.node_config.between_min_max", { min: item.metadata.min, max: item.metadata.max })}${defaultLabel ? `, ${defaultLabel}` : ""}`}
+            .helper=${`${this._localize("ui.panel.config.zwave_js.node_config.between_min_max", { min: item.metadata.min, max: item.metadata.max })}${defaultLabel ? `, ${defaultLabel}` : ""}`}
             .valueRenderer=${this._enumeratedPickerValueRenderer(
               item.metadata.states
             )}
@@ -417,7 +446,7 @@ class ZWaveJSNodeConfig extends LitElement {
           .key=${id}
           .disabled=${!item.metadata.writeable}
           @change=${this._numericInputChanged}
-          .hint=${`${this.hass.localize("ui.panel.config.zwave_js.node_config.between_min_max", { min: item.metadata.min, max: item.metadata.max })}${defaultLabel ? `, ${defaultLabel}` : ""}`}
+          .hint=${`${this._localize("ui.panel.config.zwave_js.node_config.between_min_max", { min: item.metadata.min, max: item.metadata.max })}${defaultLabel ? `, ${defaultLabel}` : ""}`}
         >
           ${
             item.metadata.unit
@@ -480,11 +509,12 @@ class ZWaveJSNodeConfig extends LitElement {
 
   private _subscribeConfigParameterUpdates(): void {
     this._unsubscribeConfigParameterUpdates();
-    if (!this.isConnected || !this.hass || !this.deviceId) {
+    const connection = this._connection?.connection;
+    if (!this.isConnected || !connection || !this.deviceId) {
       return;
     }
     this._unsubConfigParamUpdates = subscribeZwaveNodeConfigParameterUpdates(
-      this.hass,
+      connection,
       this.deviceId,
       this._handleConfigParameterUpdate
     );
@@ -603,9 +633,7 @@ class ZWaveJSNodeConfig extends LitElement {
     if (isNaN(value)) {
       this._setError(
         ev.target.key,
-        this.hass.localize(
-          "ui.panel.config.zwave_js.node_config.error_not_numeric"
-        )
+        this._localize("ui.panel.config.zwave_js.node_config.error_not_numeric")
       );
       return;
     }
@@ -615,7 +643,7 @@ class ZWaveJSNodeConfig extends LitElement {
     ) {
       this._setError(
         ev.target.key,
-        this.hass.localize(
+        this._localize(
           "ui.panel.config.zwave_js.node_config.error_not_in_range",
           { min: ev.target.min, max: ev.target.max }
         )
@@ -681,7 +709,7 @@ class ZWaveJSNodeConfig extends LitElement {
   private async _updateConfigParameter(target, value) {
     try {
       const result = await setZwaveNodeConfigParameter(
-        this.hass,
+        this._api.callWS,
         this.deviceId,
         target.property,
         target.endpoint ?? 0,
@@ -736,20 +764,24 @@ class ZWaveJSNodeConfig extends LitElement {
   }
 
   private async _fetchData() {
-    if (!this.configEntryId) {
+    const connection = this._connection?.connection;
+    if (!this.configEntryId || !connection) {
       return;
     }
 
-    const device = this.hass.devices[this.deviceId];
+    const device = this._device;
+    if (device === null) {
+      return;
+    }
     if (!device) {
       this._error = "device_not_found";
       return;
     }
 
     const [nodeMetadata, config, capabilities] = await Promise.all([
-      fetchZwaveNodeMetadata(this.hass, device.id),
-      fetchZwaveNodeConfigParameters(this.hass, device.id),
-      fetchZwaveNodeCapabilities(this.hass, device.id),
+      fetchZwaveNodeMetadata(this._api.callWS, device.id),
+      fetchZwaveNodeConfigParameters(this._api.callWS, device.id),
+      fetchZwaveNodeCapabilities(connection, device.id),
     ]);
     if (device.id !== this.deviceId) {
       // The user navigated to another node while the data was loading
@@ -771,13 +803,13 @@ class ZWaveJSNodeConfig extends LitElement {
 
     await showConfirmationDialog(this, {
       destructive: true,
-      title: this.hass.localize(
+      title: this._localize(
         "ui.panel.config.zwave_js.node_config.reset_to_default.dialog.title"
       ),
-      text: this.hass.localize(
+      text: this._localize(
         "ui.panel.config.zwave_js.node_config.reset_to_default.dialog.text"
       ),
-      confirmText: this.hass.localize(
+      confirmText: this._localize(
         "ui.panel.config.zwave_js.node_config.reset_to_default.dialog.reset"
       ),
       confirm: () => this._resetAllConfigParameters(progressButton),
@@ -787,18 +819,18 @@ class ZWaveJSNodeConfig extends LitElement {
   private async _resetAllConfigParameters(progressButton: HaProgressButton) {
     this._resetDialogProgress = true;
     fireEvent(this, "hass-notification", {
-      message: this.hass.localize(
+      message: this._localize(
         "ui.panel.config.zwave_js.node_config.reset_to_default.dialog.text_loading"
       ),
     });
 
     try {
-      const device = this.hass.devices[this.deviceId];
+      const device = this._device;
       if (!device) {
         throw new Error("device_not_found");
       }
       await invokeZWaveCCApi(
-        this.hass,
+        this._api.callWS,
         device.id,
         0x70, // 0x70 is the command class for Configuration
         undefined,
@@ -808,7 +840,7 @@ class ZWaveJSNodeConfig extends LitElement {
       );
 
       fireEvent(this, "hass-notification", {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.panel.config.zwave_js.node_config.reset_to_default.dialog.text_success"
         ),
       });
@@ -817,7 +849,7 @@ class ZWaveJSNodeConfig extends LitElement {
       progressButton.actionSuccess();
     } catch (_err: any) {
       fireEvent(this, "hass-notification", {
-        message: this.hass.localize(
+        message: this._localize(
           "ui.panel.config.zwave_js.node_config.reset_to_default.dialog.text_error"
         ),
       });

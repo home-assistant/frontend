@@ -5,7 +5,7 @@ export interface LLMApi {
   name: string;
 }
 
-export const fetchLLMApis = (hass: HomeAssistant) =>
-  hass
-    .callWS<{ apis: LLMApi[] }>({ type: "llm/api/list" })
-    .then((result) => result.apis);
+export const fetchLLMApis = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ apis: LLMApi[] }>({ type: "llm/api/list" }).then(
+    (result) => result.apis
+  );

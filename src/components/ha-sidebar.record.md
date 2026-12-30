@@ -26,7 +26,7 @@ editors: []
 
 `[review]`
 
-Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's main navigation.
+Built on `LitElement` with `ScrollableFadeMixin`. The app's main navigation.
 
 ### Out of scope
 
@@ -49,7 +49,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 - `function.1` Shows the panels in the user's order, without hidden panels. The default panel always shows.
 - `function.2` Holding the header opens the dialog to edit the sidebar.
 - `function.3` The toggle button fires `hass-toggle-menu`. Notifications fires `hass-show-notifications`.
-- `function.4` Admins get settings with a badge for updates and repairs. Others get the companion app settings when the app has them.
+- `function.4` Admins get settings with a badge for updates, repairs and a pending restart or reboot, which counts as one. Others get the companion app settings when the app has them.
 
 **Variants** `[review]`
 
@@ -65,7 +65,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 
 - `behaviour.1` Without a stored order, dashboards come first, then built-in panels in a fixed order, then the rest by name.
 - `behaviour.2` Tooltips are only shown when not always expanded, and not on mobile.
-- `behaviour.3` The update count is recalculated at most every few seconds.
+- `behaviour.3` The update count is recalculated when an `update.*` entity state or the entity registry changes.
 - `behaviour.4` Transitions are cut short when reduced motion is asked for.
 
 **Content** `[review]`
@@ -80,7 +80,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 **Integration** `[review]`
 
 - `integration.1` Uses the action handler directive from `src/panels/lovelace/`.
-- `integration.2` Uses the legacy `hass` property instead of context.
+- `integration.2` Keeps `hass` as a non-reactive property for custom sidebar plugins that read `sidebar.hass`, and never reads it itself. It consumes the UI, config, internationalization, entities and connection contexts, and reads `update.*` entity states from the entity states hub through `consumeStates`.
 - `integration.3` Reads the panel order from user data, with older `localStorage` values as fallback.
 
 ### Ruled out
@@ -95,7 +95,7 @@ Built on `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`. The app's
 
 `[review]`
 
-A `LitElement` with `SubscribeMixin` and `ScrollableFadeMixin`, built from `ha-list-nav` and `ha-list-item-button`. Also exports `computePanels`.
+A `LitElement` with `ScrollableFadeMixin`, built from `ha-list-nav` and `ha-list-item-button`. User data, repairs and system state use `ConnectionSubscriptionController`, with repairs and system state only for admins. Persistent notifications are resubscribed when the connection comes back. Context changes rerender only for the fields the sidebar shows, such as panels, user and localization. Also exports `computePanels`.
 
 ## 4. Usage
 

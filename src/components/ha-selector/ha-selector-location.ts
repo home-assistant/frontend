@@ -4,7 +4,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import type { HASSDomCurrentTargetEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../common/translations/localize";
@@ -18,10 +17,7 @@ import {
   formatOpenStreetMapPlace,
   searchPlaces,
 } from "../../data/openstreetmap";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import type { SchemaUnion } from "../ha-form/types";
 import type { HaListItemButton } from "../item/ha-list-item-button";
 import { searchResultsStatus } from "../list/search-results-status";
@@ -62,9 +58,10 @@ export class HaLocationSelector extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig | undefined>({
-    transformer: ({ config }) => config ?? undefined,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config ?? undefined,
   })
   private _hassConfig?: HassConfig;
 

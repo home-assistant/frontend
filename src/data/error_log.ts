@@ -1,6 +1,5 @@
 import type { Connection, UnsubscribeFunc } from "home-assistant-js-websocket";
 import { isComponentLoaded } from "../common/config/is_component_loaded";
-import { atLeastVersion } from "../common/config/version";
 import type {
   HomeAssistantApi,
   HomeAssistantConfig,
@@ -17,9 +16,9 @@ export interface LogProvider {
   addon?: HassioAddonInfo;
 }
 
-const hasSupervisorCoreLogDownload = (config: HomeAssistantConfig): boolean =>
-  isComponentLoaded(config.config, "hassio") &&
-  atLeastVersion(config.config.version, 2025, 10);
+const hasSupervisorCoreLogDownload = (
+  config: HomeAssistantConfig["config"]
+): boolean => isComponentLoaded(config, "hassio");
 
 export const fetchErrorLog = (api: HomeAssistantApi) =>
   api.callApi<string>("GET", "error_log");
@@ -47,17 +46,19 @@ export const downloadIntegrationLog = (
   fileDownload(url, `home-assistant_${integration}_${timeString}.log`);
 };
 
-export const getErrorLogDownloadUrl = (config: HomeAssistantConfig) =>
+export const getErrorLogDownloadUrl = (
+  config: HomeAssistantConfig["config"]
+) =>
   hasSupervisorCoreLogDownload(config)
     ? supervisorUrl("core/logs/latest")
     : "/api/error_log";
 
 export const getCoreLogFileDownloadUnavailableReason = (
-  config: HomeAssistantConfig
+  config: HomeAssistantConfig["config"]
 ): LogFileDisabledReason | undefined => {
   if (hasSupervisorCoreLogDownload(config)) {
     return undefined;
   }
 
-  return config.config.logging?.log_file_disabled_reason ?? undefined;
+  return config.logging?.log_file_disabled_reason ?? undefined;
 };

@@ -59,7 +59,7 @@ class HuiMediaPlayerPlaybackCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state()
   @consumeLocalize()
@@ -101,7 +101,9 @@ class HuiMediaPlayerPlaybackCardFeature
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
     return (
-      hasConfigChanged(this, changedProps) || changedProps.has("_stateObj")
+      hasConfigChanged(this, changedProps) ||
+      changedProps.has("context") ||
+      changedProps.has("_stateObj")
     );
   }
 

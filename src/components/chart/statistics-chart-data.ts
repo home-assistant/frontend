@@ -312,7 +312,7 @@ export function generateStatisticsChartData(
           symbol: "none",
           // minmax sampling operates independently per series, breaking stacking alignment
           // echarts stacks before it samples, so its lttb keeps stacks aligned
-          // https://github.com/apache/echarts/issues/11879
+          // https://github.com/apache/echarts/issues/11879 (echarts 6.1.0; closed as not planned upstream)
           sampling:
             band || (chartStacked && chartType === "line") ? "lttb" : "minmax",
           animationDurationUpdate: 0,

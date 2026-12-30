@@ -1,15 +1,17 @@
 import { mdiDragHorizontalVariant } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { repeat } from "lit/directives/repeat";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import {
   fireEvent,
   type HASSDomEvent,
   type HASSDomTargetEvent,
 } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { HaNavigationPicker } from "../../../components/ha-navigation-picker";
 import "../../../components/ha-icon";
 import "../../../components/ha-navigation-picker";
@@ -28,7 +30,7 @@ import {
   HOME_SUMMARIES_ICONS,
   type HomeSummary,
 } from "../../lovelace/strategies/home/helpers/home-summaries";
-import type { HomeAssistant, ValueChangedEvent } from "../../../types";
+import type { ValueChangedEvent } from "../../../types";
 import { showEditShortcutDialog } from "../dialogs/show-dialog-edit-shortcut";
 import "./home-shortcut-list-item";
 
@@ -40,7 +42,7 @@ const WEATHER_COLOR = "teal";
 
 @customElement("home-shortcuts-editor")
 export class HomeShortcutsEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public shortcuts: ShortcutItem[] = [];
 
@@ -110,7 +112,6 @@ export class HomeShortcutsEditor extends LitElement {
                   </div>
                   <home-shortcut-list-item
                     class="row-content"
-                    .hass=${this.hass}
                     .item=${item}
                     .index=${index}
                     @edit-shortcut=${this._editShortcut}
@@ -123,7 +124,7 @@ export class HomeShortcutsEditor extends LitElement {
         </div>
       </ha-sortable>
       <ha-navigation-picker
-        .addButtonLabel=${this.hass.localize(
+        .addButtonLabel=${this._localize(
           "ui.panel.home.editor.add_custom_shortcut"
         )}
         .excludePaths=${excludePaths}
@@ -134,11 +135,11 @@ export class HomeShortcutsEditor extends LitElement {
 
   private _getSummaryLabel(key: string): string {
     if (key === "weather") {
-      return this.hass.localize(
+      return this._localize(
         "ui.panel.lovelace.strategy.home.summary_list.weather"
       );
     }
-    return getSummaryLabel(this.hass.localize, key as HomeSummary);
+    return getSummaryLabel(this._localize, key as HomeSummary);
   }
 
   private _summaryMeta(

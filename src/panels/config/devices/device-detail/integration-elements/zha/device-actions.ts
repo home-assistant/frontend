@@ -9,13 +9,15 @@ import { goBack, navigate } from "../../../../../../common/navigate";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
 import { fetchZHADevice, ZHADeviceType } from "../../../../../../data/zha";
 import { showConfirmationDialog } from "../../../../../../dialogs/generic/show-dialog-box";
-import type { HomeAssistant } from "../../../../../../types";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
+import type { HomeAssistantApi } from "../../../../../../types";
 import { showZHAReconfigureDeviceDialog } from "../../../../integrations/integration-panels/zha/show-dialog-zha-reconfigure-device";
 import type { DeviceAction } from "../../../ha-config-device-page";
 
 export const getZHADeviceActions = async (
   el: HTMLElement,
-  hass: HomeAssistant,
+  api: HomeAssistantApi,
+  localize: LocalizeFunc,
   device: DeviceRegistryEntry
 ): Promise<DeviceAction[]> => {
   const zigbeeConnection = device.connections.find(
@@ -26,7 +28,7 @@ export const getZHADeviceActions = async (
     return [];
   }
 
-  const zhaDevice = await fetchZHADevice(hass, zigbeeConnection[1]);
+  const zhaDevice = await fetchZHADevice(api.callWS, zigbeeConnection[1]);
 
   if (!zhaDevice) {
     return [];
@@ -37,7 +39,7 @@ export const getZHADeviceActions = async (
 
   if (!zhaDevice.active_coordinator && !isGreenPower) {
     actions.push({
-      label: hass.localize("ui.dialogs.zha_device_info.buttons.reconfigure"),
+      label: localize("ui.dialogs.zha_device_info.buttons.reconfigure"),
       icon: mdiCogRefresh,
       action: () => showZHAReconfigureDeviceDialog(el, { device: zhaDevice }),
     });
@@ -51,7 +53,7 @@ export const getZHADeviceActions = async (
     actions.push(
       ...[
         {
-          label: hass.localize("ui.dialogs.zha_device_info.buttons.add"),
+          label: localize("ui.dialogs.zha_device_info.buttons.add"),
           icon: mdiPlus,
           action: () => navigate(`/config/zha/add/${zhaDevice!.ieee}`),
         },
@@ -63,15 +65,13 @@ export const getZHADeviceActions = async (
     actions.push(
       ...[
         {
-          label: hass.localize("ui.dialogs.zha_device_info.buttons.manage"),
+          label: localize("ui.dialogs.zha_device_info.buttons.manage"),
           icon: mdiGroup,
           action: () =>
             navigate(`/config/zha/device/${zhaDevice.ieee}/clusters`),
         },
         {
-          label: hass.localize(
-            "ui.dialogs.zha_device_info.buttons.view_network"
-          ),
+          label: localize("ui.dialogs.zha_device_info.buttons.view_network"),
           icon: mdiFamilyTree,
           action: () =>
             navigate(`/config/zha/visualization/${zhaDevice!.device_reg_id}`),
@@ -82,19 +82,19 @@ export const getZHADeviceActions = async (
 
   if (!zhaDevice.active_coordinator) {
     actions.push({
-      label: hass.localize("ui.dialogs.zha_device_info.buttons.remove"),
+      label: localize("ui.dialogs.zha_device_info.buttons.remove"),
       icon: mdiDelete,
       classes: "warning",
       action: async () => {
         const confirmed = await showConfirmationDialog(el, {
-          title: hass.localize(
+          title: localize(
             "ui.dialogs.zha_device_info.confirmations.remove_title"
           ),
-          text: hass.localize(
+          text: localize(
             "ui.dialogs.zha_device_info.confirmations.remove_text"
           ),
-          confirmText: hass.localize("ui.common.remove"),
-          dismissText: hass.localize("ui.common.cancel"),
+          confirmText: localize("ui.common.remove"),
+          dismissText: localize("ui.common.cancel"),
           destructive: true,
         });
 
@@ -102,7 +102,7 @@ export const getZHADeviceActions = async (
           return;
         }
 
-        await hass.callService("zha", "remove", {
+        await api.callService("zha", "remove", {
           ieee: zhaDevice.ieee,
         });
 

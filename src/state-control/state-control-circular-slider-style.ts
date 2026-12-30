@@ -6,6 +6,7 @@ export const stateControlCircularSliderStyle = css`
   /* Layout elements */
   :host {
     width: 320px;
+    max-width: 100%;
   }
   .container {
     position: relative;
@@ -45,6 +46,7 @@ export const stateControlCircularSliderStyle = css`
     line-height: var(--ha-line-height-normal);
     min-height: 1.5em;
     white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .label span {
     white-space: nowrap;

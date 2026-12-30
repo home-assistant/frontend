@@ -65,7 +65,6 @@ Wraps the Web Awesome textarea, from the Home Assistant fork `@home-assistant/we
 - `state.4` Disabled: the disabled background and a not-allowed cursor.
 - `state.5` Required: a marker after the label.
 - `state.6` Hover: the hover background.
-- `state.7` Mismatch: the `resize="auto"` styles use an attribute selector on the host, but `resize` is not reflected. Setting it as a property does not apply them.
 - `state.8` Empty: the label sits inside the field, at the size of the text. When it moves up, it gets smaller.
 - `state.9` With a placeholder, the label is always up.
 - `state.10` The label has the background of the field, so text that scrolls under it stays readable.
@@ -139,7 +138,8 @@ Wraps the Web Awesome textarea, from the Home Assistant fork `@home-assistant/we
 
 ## 5. Decision log
 
-| Date          | Decision                                               | Reason                                                                                                             | By                |
-| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| before record | The size adjuster is capped at the same maximum height | It shares a grid cell with the textarea, so without the cap it pushes the textarea down instead of scrolling       | code comment      |
-| before record | Migrated from the contributors site                    | [Textarea](https://contributors.home-assistant.io/design/components/textarea/), contributors site commit `270b5a8` | contributors site |
+| Date          | Decision                                               | Reason                                                                                                              | By                |
+| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| before record | The size adjuster is capped at the same maximum height | It shares a grid cell with the textarea, so without the cap it pushes the textarea down instead of scrolling        | code comment      |
+| before record | Migrated from the contributors site                    | [Textarea](https://contributors.home-assistant.io/design/components/textarea/), contributors site commit `270b5a8`  | contributors site |
+| 2026-12-15    | Style that never applied fixed                         | `resize` is now reflected, so `auto` also works when set as a property. `state.7` removed, `variant.1` describes it | matthiasdebaat    |

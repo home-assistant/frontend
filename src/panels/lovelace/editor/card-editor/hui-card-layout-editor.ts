@@ -80,15 +80,19 @@ export class HuiCardLayoutEditor extends LitElement {
       options?.columns === undefined && options?.rows === undefined
   );
 
-  private _configGridOptions = (config: LovelaceCardConfig) => {
-    if (config.grid_options) {
-      return config.grid_options;
+  // Memoize so the grid size picker gets the same value object across
+  // re-renders. A new object resets its preview while the slider is dragged.
+  private _configGridOptions = memoizeOne(
+    (config: LovelaceCardConfig): LovelaceGridOptions => {
+      if (config.grid_options) {
+        return config.grid_options;
+      }
+      if (config.layout_options) {
+        return migrateLayoutToGridOptions(config.layout_options);
+      }
+      return {};
     }
-    if (config.layout_options) {
-      return migrateLayoutToGridOptions(config.layout_options);
-    }
-    return {};
-  };
+  );
 
   render() {
     const configOptions = this._configGridOptions(this.config);

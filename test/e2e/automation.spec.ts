@@ -5,6 +5,8 @@
  *   pnpm test:e2e:app -g "Automation editor"
  */
 import { expect, test } from "@playwright/test";
+import { toAreaRegistryEntry } from "../../demo/src/stubs/area_registry";
+import { toDeviceRegistryEntry } from "../../demo/src/stubs/device_registry";
 import {
   addAutomationElement,
   automationEditor,
@@ -34,6 +36,139 @@ test.describe("Automation editor", () => {
 
   test.afterEach(() => {
     expectNoPageErrors(errors);
+  });
+
+  test("announces empty searches and focuses the added entity after keyboard selection", async ({
+    page,
+  }) => {
+    const editor = automationEditor(page);
+    await editor
+      .getByRole("button", { name: "Add trigger", exact: true })
+      .click();
+    const dialog = page.locator("add-automation-element-dialog");
+    await dialog.locator("ha-input-search input").fill("state changed");
+    await dialog
+      .getByRole("button", { name: /^State changed Triggers/ })
+      .click();
+
+    const entities = editor.locator("ha-entities-picker").first();
+    const entityField = entities.getByRole("button", {
+      name: "Select an entity *",
+    });
+    // Wait for the previous dialog to release focus before testing focus().
+    await entityField.click({ trial: true });
+    await entities
+      .locator("ha-entity-picker")
+      .first()
+      .evaluate((picker) => picker.focus());
+    await expect(entityField).toBeFocused();
+    await entityField.click();
+    const search = entities.locator("ha-input-search input");
+    await expect(search).toBeFocused();
+    const combo = entities.locator("ha-picker-combo-box");
+    await expect(combo).toHaveJSProperty("accessibleLabel", "Select an entity");
+    await expect(combo).not.toHaveAttribute("aria-label");
+    await expect(
+      entities.getByRole("listbox", { name: "Select an entity" })
+    ).toBeAttached();
+    await search.fill("qzxqzxqzxqzx");
+    // An arrow key before the debounced result count must preserve the message.
+    await search.press("ArrowDown");
+    const status = entities.locator("ha-picker-combo-box [role=status]");
+    await expect(status).toContainText(/No entities found for.*qzxqzxqzxqzx/);
+    await search.press("ArrowUp");
+    await expect(status).toContainText(/No entities found for.*qzxqzxqzxqzx/);
+    await search.fill("");
+    await page.keyboard.type("battery");
+    // The placeholder is gone, so the name has to come from the picker.
+    await expect(search).toHaveAccessibleName("Select an entity");
+    // Wait for the top match to be highlighted, so one key reaches the second.
+    await expect(
+      entities.getByRole("option", { name: "Battery Input sensor" })
+    ).toHaveAttribute("active");
+    await search.press("ArrowDown");
+    await search.press("Enter");
+
+    await expect(search).toBeHidden();
+    await expect(
+      entities.getByRole("button", { name: "Battery Output" })
+    ).toBeFocused();
+  });
+
+  test("announces the integration for same-named devices during keyboard navigation", async ({
+    page,
+  }) => {
+    const area = toAreaRegistryEntry({ area_id: "workshop", name: "Workshop" });
+    const devices = [
+      { id: "hue-device", name: "Shared device", entry: "mock-hue" },
+      { id: "sonos-device", name: "Shared device", entry: "mock-sonos" },
+      { id: "unlinked-device", name: "Unlinked device", entry: null },
+    ].map(({ id, name, entry }) => ({
+      ...toDeviceRegistryEntry({ id, name, area_id: area.area_id }),
+      config_entries: entry ? [entry] : [],
+      primary_config_entry: entry,
+    }));
+    await page.evaluate(
+      ({ devices: testDevices, area: testArea }) => {
+        window.__mockHass.updateHass({
+          devices: Object.fromEntries(
+            testDevices.map((device) => [device.id, device])
+          ),
+          areas: { [testArea.area_id]: testArea },
+        });
+      },
+      { devices, area }
+    );
+    const integrationNames = await page.evaluate(() =>
+      ["hue", "sonos"].map(
+        (domain) =>
+          window.__mockHass.localize(`component.${domain}.title`) || domain
+      )
+    );
+
+    await automationEditor(page)
+      .getByRole("button", { name: "Add trigger", exact: true })
+      .click();
+    const dialog = page.locator("add-automation-element-dialog");
+    await dialog.locator("ha-input-search input").fill("Device");
+    await dialog.getByRole("button", { name: /^Device Triggers when/ }).click();
+
+    const picker = automationEditor(page).locator("ha-device-picker").first();
+    await picker.getByRole("button", { name: /Device/ }).click();
+    const search = picker.locator("ha-input-search input");
+    const status = picker.locator("ha-picker-combo-box [role=status]");
+    await search.fill("Shared device");
+    await expect(
+      picker.getByRole("option", { name: /Shared device/ })
+    ).toHaveCount(2);
+    await expect(
+      picker.getByRole("option", { name: /Shared device/ }).first()
+    ).toHaveAttribute("active");
+    await search.press("ArrowDown");
+    await expect(status).toContainText("2 of 2");
+    const second = await status.textContent();
+    await search.press("ArrowUp");
+    await expect(status).toContainText("1 of 2");
+    const first = await status.textContent();
+    expect([first, second]).toEqual(
+      expect.arrayContaining(
+        integrationNames.map((name) => expect.stringContaining(name))
+      )
+    );
+    expect([first, second]).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Shared device, Workshop"),
+      ])
+    );
+
+    await search.fill("Unlinked device");
+    await expect(
+      picker.getByRole("option", { name: /Unlinked device/ })
+    ).toHaveAttribute("active");
+    await search.press("ArrowDown");
+    await expect(status).toHaveText("Unlinked device, Workshop, 1 of 1");
+    await search.press("Enter");
+    await expect(picker).toHaveJSProperty("value", "unlinked-device");
   });
 
   test("creates an automation through the save dialog", async ({ page }) => {

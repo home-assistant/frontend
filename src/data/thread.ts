@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 
 export interface ThreadRouter {
@@ -57,11 +58,11 @@ class DiscoveryStream {
 }
 
 export const subscribeDiscoverThreadRouters = (
-  hass: HomeAssistant,
+  connection: Connection,
   callbackFunction: (routers: ThreadRouter[]) => void
 ) => {
   const stream = new DiscoveryStream();
-  return hass.connection.subscribeMessage<ThreadRouterDiscoveryEvent>(
+  return connection.subscribeMessage<ThreadRouterDiscoveryEvent>(
     (message) => callbackFunction(stream.processEvent(message)),
     {
       type: "thread/discover_routers",
@@ -70,54 +71,54 @@ export const subscribeDiscoverThreadRouters = (
 };
 
 export const listThreadDataSets = (
-  hass: HomeAssistant
+  callWS: HomeAssistant["callWS"]
 ): Promise<{ datasets: ThreadDataSet[] }> =>
-  hass.callWS({
+  callWS({
     type: "thread/list_datasets",
   });
 
 export const getThreadDataSetTLV = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   dataset_id: string
 ): Promise<{ tlv: string }> =>
-  hass.callWS({ type: "thread/get_dataset_tlv", dataset_id });
+  callWS({ type: "thread/get_dataset_tlv", dataset_id });
 
 export const addThreadDataSet = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   source: string,
   tlv: string
 ): Promise<{ result: "stored" | "discarded" }> =>
-  hass.callWS({
+  callWS({
     type: "thread/add_dataset_tlv",
     source,
     tlv,
   });
 
 export const removeThreadDataSet = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   dataset_id: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "thread/delete_dataset",
     dataset_id,
   });
 
 export const setPreferredThreadDataSet = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   dataset_id: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "thread/set_preferred_dataset",
     dataset_id,
   });
 
 export const setPreferredBorderAgent = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   dataset_id: string,
   border_agent_id: string | null,
   extended_address: string
 ): Promise<void> =>
-  hass.callWS({
+  callWS({
     type: "thread/set_preferred_border_agent",
     dataset_id,
     border_agent_id,

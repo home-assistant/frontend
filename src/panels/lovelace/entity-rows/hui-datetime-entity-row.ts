@@ -2,10 +2,9 @@ import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import { format } from "date-fns";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import {
   apiContext,
   configContext,
@@ -13,12 +12,16 @@ import {
   internationalizationContext,
 } from "../../../data/context";
 import "../../../components/ha-date-input";
+import type { HaDateInput } from "../../../components/ha-date-input";
 import "../../../components/ha-time-input";
-import { setDateTimeValue } from "../../../data/datetime";
+import type { HaTimeInput } from "../../../components/ha-time-input";
+import {
+  setDateTimeValue,
+  setInitialDateTimeValue,
+} from "../../../data/datetime";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type {
   HomeAssistantApi,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   ValueChangedEvent,
@@ -33,31 +36,34 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
+
+  @query("ha-date-input") private _dateInput?: HaDateInput;
+
+  @query("ha-time-input") private _timeInput?: HaTimeInput;
 
   public setConfig(config: EntityConfig): void {
     if (!config) {
@@ -127,6 +133,10 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
   private _timeChanged(ev: ValueChangedEvent<string>): void {
     if (ev.detail.value) {
       const stateObj = this._stateObj!;
+      if (stateObj.state === UNKNOWN) {
+        this._setInitialValue();
+        return;
+      }
       const dateObj = new Date(stateObj.state);
       const newTime = ev.detail.value.split(":").map(Number);
       dateObj.setHours(newTime[0], newTime[1], newTime[2]);
@@ -138,12 +148,25 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
   private _dateChanged(ev: ValueChangedEvent<string>): void {
     if (ev.detail.value) {
       const stateObj = this._stateObj!;
+      if (stateObj.state === UNKNOWN) {
+        this._setInitialValue();
+        return;
+      }
       const dateObj = new Date(stateObj.state);
       const newDate = ev.detail.value.split("-").map(Number);
       dateObj.setFullYear(newDate[0], newDate[1] - 1, newDate[2]);
 
       setDateTimeValue(this._api.callService, stateObj.entity_id, dateObj);
     }
+  }
+
+  private _setInitialValue(): void {
+    setInitialDateTimeValue(
+      this._api.callService,
+      this._stateObj!.entity_id,
+      this._dateInput?.value,
+      this._timeInput?.value
+    );
   }
 
   static styles = css`

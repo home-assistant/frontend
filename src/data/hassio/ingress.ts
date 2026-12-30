@@ -19,16 +19,15 @@ export interface IngressAppInfo {
 }
 
 export const fetchIngressAppInfo = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   slug: string
-): Promise<IngressAppInfo> =>
-  hass.callWS({ type: "supervisor/ingress/info", slug });
+): Promise<IngressAppInfo> => callWS({ type: "supervisor/ingress/info", slug });
 
 export const createHassioSession = async (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   slug: string
 ): Promise<string> => {
-  const wsResponse: { session: string } = await hass.callWS({
+  const wsResponse: { session: string } = await callWS({
     type: "supervisor/ingress/session",
     slug,
   });
@@ -55,23 +54,23 @@ export const getIngressPanelInfoCollection = (conn: Connection) =>
   );
 
 export const validateHassioSession = async (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   session: string
 ): Promise<void> => {
-  await hass.callWS({ type: "supervisor/ingress/validate_session", session });
+  await callWS({ type: "supervisor/ingress/validate_session", session });
 };
 
 // Extends the session, or replaces it with a new one for the app if it has
 // expired. Returns the session to keep using.
 export const refreshHassioSession = async (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   slug: string,
   session: string
 ): Promise<string> => {
   try {
-    await validateHassioSession(hass, session);
+    await validateHassioSession(callWS, session);
     return session;
   } catch (_err: any) {
-    return createHassioSession(hass, slug);
+    return createHassioSession(callWS, slug);
   }
 };

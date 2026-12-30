@@ -11,7 +11,7 @@ import secondsToDuration from "../common/datetime/seconds_to_duration";
 import { formatNumericDuration } from "../common/datetime/format_duration";
 import type { FormatEntityStateFunc } from "../common/translations/entity-state";
 import type { HaDurationData } from "../components/ha-duration-input";
-import type { HomeAssistant, HomeAssistantApi } from "../types";
+import type { HomeAssistantApi } from "../types";
 import type { FrontendLocaleData } from "./translation";
 
 export type TimerEntity = HassEntityStateBase & {
@@ -45,8 +45,8 @@ export interface TimerMutableParams {
   restore: boolean;
 }
 
-export const fetchTimer = (hass: HomeAssistant) =>
-  hass.callWS<Timer[]>({ type: "timer/list" });
+export const fetchTimer = (callWS: HomeAssistantApi["callWS"]) =>
+  callWS<Timer[]>({ type: "timer/list" });
 
 export const createTimer = (
   callWS: HomeAssistantApi["callWS"],
@@ -58,18 +58,18 @@ export const createTimer = (
   });
 
 export const updateTimer = (
-  hass: HomeAssistant,
+  callWS: HomeAssistantApi["callWS"],
   id: string,
   updates: Partial<TimerMutableParams>
 ) =>
-  hass.callWS<Timer>({
+  callWS<Timer>({
     type: "timer/update",
     timer_id: id,
     ...updates,
   });
 
-export const deleteTimer = (hass: HomeAssistant, id: string) =>
-  hass.callWS({
+export const deleteTimer = (callWS: HomeAssistantApi["callWS"], id: string) =>
+  callWS({
     type: "timer/delete",
     timer_id: id,
   });

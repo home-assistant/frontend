@@ -57,7 +57,7 @@ export class HuiBadgeSuggestionPicker extends LitElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_entityId"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })

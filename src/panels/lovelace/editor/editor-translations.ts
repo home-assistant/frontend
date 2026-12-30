@@ -9,6 +9,13 @@ export interface EditorTranslations {
   localizeValue: (key: string) => string;
 }
 
+const GENERIC_ACTIONS = new Set(["hold_action", "double_tap_action"]);
+
+const isGenericAction = (schema: HaFormSchema) =>
+  GENERIC_ACTIONS.has(schema.name) &&
+  "selector" in schema &&
+  "ui_action" in schema.selector;
+
 export const editorTranslations = (
   localize: LocalizeFunc,
   base: EditorTranslationBase
@@ -23,7 +30,13 @@ export const editorTranslations = (
     if (schema.type === "expandable") {
       return localize(`${base}.sections.${schema.name}.description`);
     }
-    return localize(`${base}.data_description.${schema.name}`);
+    const description = localize(`${base}.data_description.${schema.name}`);
+    if (description || !isGenericAction(schema)) {
+      return description;
+    }
+    return localize(
+      `ui.panel.lovelace.editor.action-editor.descriptions.${schema.name}`
+    );
   },
   localizeValue: (key) => localize(`${base}.selector.${key}`),
 });

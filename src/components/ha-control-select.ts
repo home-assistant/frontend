@@ -283,7 +283,9 @@ export class HaControlSelect extends LitElement {
       align-items: center;
       justify-content: center;
       border-radius: var(--control-select-button-border-radius);
-      /* For safari border-radius overflow */
+      /* Stacking context so Safari before 16.4 clips composited children to
+         the border radius (WebKit 68196). Remove when the [legacy] Safari
+         floor is 16.4. */
       z-index: 0;
       outline: none;
       transition: box-shadow 180ms ease-in-out;

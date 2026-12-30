@@ -3,7 +3,9 @@ import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import type { ConfigPath } from "../../../../common/util/config-path";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-yaml-editor";
 import "../../../../components/ha-dialog-footer";
@@ -29,6 +31,8 @@ import type { SuggestCardDialogParams } from "./show-suggest-card-dialog";
 @customElement("hui-dialog-suggest-card")
 export class HuiDialogSuggestCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: SuggestCardDialogParams;
 
@@ -124,7 +128,7 @@ export class HuiDialogSuggestCard extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass!.localize(
+        header-title=${this._localize(
           "ui.panel.lovelace.editor.suggest_card.header"
         )}
         @closed=${this._dialogClosed}
@@ -153,8 +157,8 @@ export class HuiDialogSuggestCard extends LitElement {
           >
             ${
               this._params.yaml
-                ? this.hass!.localize("ui.common.close")
-                : this.hass!.localize("ui.common.cancel")
+                ? this._localize("ui.common.close")
+                : this._localize("ui.common.cancel")
             }
           </ha-button>
           ${
@@ -168,7 +172,7 @@ export class HuiDialogSuggestCard extends LitElement {
                             slot="secondaryAction"
                             @click=${this._pickCard}
                           >
-                            ${this.hass!.localize(
+                            ${this._localize(
                               "ui.panel.lovelace.editor.suggest_card.create_own"
                             )}
                           </ha-button>
@@ -181,7 +185,7 @@ export class HuiDialogSuggestCard extends LitElement {
                     @click=${this._save}
                     .loading=${this._saving}
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.lovelace.editor.suggest_card.add"
                     )}
                   </ha-button>

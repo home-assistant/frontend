@@ -39,7 +39,6 @@ import { LegendFitController } from "../../common/controllers/legend-fit-control
 import { consume } from "../../common/decorators/consume";
 import { ensureArray } from "../../common/array/ensure-array";
 import { getAllGraphColors } from "../../common/color/colors";
-import { transform } from "../../common/decorators/transform";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
@@ -61,11 +60,7 @@ import type {
   HaECSeriesItem,
   HaTooltipOption,
 } from "../../resources/echarts/echarts";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-  HomeAssistantUI,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { isMac } from "../../util/is_mac";
 import "../chips/ha-assist-chip";
 import "../ha-icon-button";
@@ -90,6 +85,8 @@ const ZOOM_RESET_SIZE = 24;
 const ZOOM_RESET_OFFSET = ZOOM_RESET_SIZE + 4;
 // A narrower drag selection is a sloppy click rather than a zoom
 const MIN_DRAG_ZOOM_WIDTH = 8;
+// Minimum visible percentage when zooming bar charts (4x max zoom)
+const BAR_MIN_ZOOM_SPAN = 25;
 export const DEFAULT_CHART_WIDTH = 500;
 // Slack so a chart is up to date before a scroll can reach it. A phone screen
 // is short enough for a whole screenful; on a desktop that would cover the page.
@@ -178,6 +175,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
 
   @property({ type: String }) public height?: string;
 
+  // While the data loads, the chart is read as one block and its legend as
+  // one line, or as its items when the legend has them already, so a
+  // skeleton drawn over it takes the size it will have
+  @property({ type: Boolean }) public loading = false;
+
   // Lets cards that key their data on ids have display names announced
   // instead when the chart is navigated with Chart2Music.
   @property({ attribute: false })
@@ -215,9 +217,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   public extraComponents?: any[];
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _themes!: Themes;
 
@@ -225,9 +228,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
@@ -584,6 +588,11 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (changedProps.has("options")) {
       chartOptions = { ...chartOptions, ...this._createOptions() };
       this._disposeSonification();
+    } else if (changedProps.has("data")) {
+      const dataZoom = this._getDataZoomConfig();
+      if (dataZoom) {
+        chartOptions.dataZoom = dataZoom;
+      }
     }
     let legendChanged = false;
     if (changedProps.has("options") || changedProps.has("data")) {
@@ -593,6 +602,16 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     }
     if (Object.keys(chartOptions).length > 0) {
       this._setChartOptions(chartOptions);
+      if (
+        chartOptions.dataZoom &&
+        this._hasBarSeries() &&
+        this._zoomRange[1] - this._zoomRange[0] < BAR_MIN_ZOOM_SPAN
+      ) {
+        const range = this._getDataZoomModel()?.getPercentRange();
+        if (range) {
+          this._setZoomRange(range[0], range[1]);
+        }
+      }
       if (changedProps.has("options")) {
         this._updateDragToZoom();
       }
@@ -696,6 +715,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
             class="chart ${classMap({
               "touch-scrub": this._isTouchDevice && this._hasZoomableXAxis(),
             })}"
+            data-skeleton=${ifDefined(this.loading ? "block" : undefined)}
             role=${ifDefined(sonifiable ? "application" : undefined)}
             tabindex=${ifDefined(
               sonifiable ? "0" : this._sonificationFocusHeld ? "-1" : undefined
@@ -776,6 +796,19 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (!items) {
       return nothing;
     }
+
+    // A card that knows its legend before its data shows it under the
+    // skeleton, so the skeleton has as many legend rows as it will
+    if (this.loading && !items.length) {
+      return html`<div class="chart-legend">
+        <ul>
+          <li>
+            <span class="legend-placeholder" data-skeleton="text"></span>
+          </li>
+        </ul>
+      </div>`;
+    }
+
     const fit = this._legendFit.fit ?? items.length;
     return html`<div
       class=${classMap({
@@ -1308,6 +1341,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     );
   }
 
+  private _hasBarSeries(): boolean {
+    return ensureArray(this.data).some((s) => s.type === "bar");
+  }
+
   private _getDataZoomConfig(): DataZoomComponentOption[] | undefined {
     if (!this._hasZoomableXAxis()) {
       return undefined;
@@ -1319,6 +1356,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         orient: "horizontal",
         filterMode: this._getDataZoomFilterMode() as any,
         xAxisIndex: 0,
+        minSpan: this._hasBarSeries() ? BAR_MIN_ZOOM_SPAN : 0,
         // Panning is left to the slider and horizontal scrolling
         moveOnMouseMove: false,
         preventDefaultMouseMove: false,
@@ -1355,6 +1393,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       }
       <ha-chart-zoom-slider
         class="zoom-slider"
+        .minRange=${this._hasBarSeries() ? BAR_MIN_ZOOM_SPAN : 1}
         .start=${this._zoomRange[0]}
         .end=${this._zoomRange[1]}
         @zoom-slider-changed=${this._handleZoomSliderChanged}
@@ -1444,7 +1483,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     if (series.every((s) => s.type === "line")) {
       return "boundaryFilter";
     }
-    if (series.some((s) => s.type === "bar")) {
+    if (this._hasBarSeries()) {
       return "filter";
     }
     return "weakFilter";
@@ -2048,7 +2087,8 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
   private _handleChartPointer(ev: PointerEvent) {
     const touchInput = this._isTouchDevice && ev.pointerType !== "mouse";
     if (ev.type === "pointerdown") {
-      // zrender listens to pointer events instead of mouse events on Edge
+      // zrender listens to pointer events instead of mouse events on Edge,
+      // Chromium Edge included (zrender matches `Edg/`)
       this._handleChartMouseDown(ev);
       // Drag to zoom cancels the press, so a focused slider would never blur
       this._zoomSliderHeld = false;
@@ -2177,22 +2217,36 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     this._isZoomed = start !== 0 || end !== 100;
   }
 
+  private _getDataZoomModel() {
+    return (
+      this.chart
+        // @ts-ignore private method, getOption() would clone all series data
+        ?.getModel()
+        .queryComponents({ mainType: "dataZoom", id: "dataZoom" })[0] as
+        | {
+            getPercentRange(): [number, number] | undefined;
+            setRawRange(opt: { start?: number; end?: number }): void;
+          }
+        | undefined
+    );
+  }
+
   private _handleDataZoomEvent(e: any) {
     const zoomData = e.batch?.[0] ?? e;
     let start: number = zoomData.start;
     let end: number = zoomData.end;
     if (typeof start !== "number" || typeof end !== "number") {
       // A drag selection reports axis values; ECharts already moved the window
-      const dataZoom = this.chart
-        // @ts-ignore private method, getOption() would clone all series data
-        ?.getModel()
-        .queryComponents({ mainType: "dataZoom", id: "dataZoom" })[0] as
-        { getPercentRange(): [number, number] | undefined } | undefined;
+      const dataZoom = this._getDataZoomModel();
       [start, end] = dataZoom?.getPercentRange() ?? [0, 100];
       const [prevStart, prevEnd] = this._zoomRange;
       const pixels =
         ((end - start) / (prevEnd - prevStart)) * this._getXAxisPixelWidth();
       if (pixels < MIN_DRAG_ZOOM_WIDTH) {
+        // Custom series skip stopping transitions when duration is 0
+        this.chart!.getZr().storage.traverse((el) => {
+          el.stopAnimation();
+        });
         this.chart!.dispatchAction(
           {
             type: "dataZoom",
@@ -2204,11 +2258,9 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
         );
         return;
       }
-      // In percent, like every other zoom, so it stays in step with _zoomRange
-      this.chart!.dispatchAction(
-        { type: "dataZoom", start, end },
-        { silent: true }
-      );
+      // Switch to percent mode in place; a second synchronous dataZoom action
+      // restarts update animations before frame 1 and reverses custom transitions
+      dataZoom?.setRawRange({ start, end });
     }
 
     this._setZoomRange(start, end);
@@ -2568,6 +2620,13 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend.multiple-items li {
       max-width: 220px;
     }
+    .chart-legend li:has(.legend-placeholder) {
+      width: 40%;
+    }
+    .legend-placeholder {
+      width: 100%;
+      height: var(--ha-font-size-s);
+    }
     .chart-legend.multiple-items li:has(.value) {
       max-width: 300px;
     }
@@ -2648,7 +2707,7 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
     .chart-legend .label:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: 2px;
-      border-radius: var(--ha-border-radius-small, 4px);
+      border-radius: var(--ha-border-radius-sm);
     }
     .chart-legend .legend-toggle ha-svg-icon {
       --mdc-icon-size: 18px;
@@ -2661,8 +2720,10 @@ export class HaChartBase extends MobileAwareMixin(LitElement) {
       .chart-legend ul {
         row-gap: 0;
       }
-      /* Only grow the toggle rows, not the expand/collapse chip's row. */
-      .chart-legend li:has(.legend-toggle) {
+      /* Only grow the toggle rows, not the expand/collapse chip's row. The
+         loading row stands in for toggle rows, so it grows too. */
+      .chart-legend li:has(.legend-toggle),
+      .chart-legend li:has(.legend-placeholder) {
         height: 40px;
         padding: 0;
       }

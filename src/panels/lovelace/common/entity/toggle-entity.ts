@@ -14,5 +14,5 @@ export const toggleEntity = (
     return hass.callService(domain, "toggle", { entity_id: entityId });
   }
   const turnOn = STATES_OFF.includes(hass.states[entityId].state);
-  return turnOnOffEntity(hass, entityId, turnOn);
+  return turnOnOffEntity(hass.callService, entityId, turnOn);
 };

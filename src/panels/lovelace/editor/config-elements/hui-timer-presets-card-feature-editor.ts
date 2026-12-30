@@ -14,15 +14,30 @@ import type {
 import type { LovelaceCardFeatureEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
 
+type TimerPresetsStyle = "buttons" | "dropdown";
+
+// Buttons render a row of preset buttons; `feature_style_buttons` is the number stepper.
+const TIMER_PRESETS_STYLE_IMAGES: Record<TimerPresetsStyle, string> = {
+  buttons: "segments",
+  dropdown: "dropdown",
+};
+
 const SCHEMA = [
   {
     name: "style",
     selector: {
       select: {
         multiple: false,
-        mode: "list",
+        mode: "box",
         translation_key: "style",
-        options: ["buttons", "dropdown"],
+        options: (["buttons", "dropdown"] as const).map((style) => ({
+          value: style,
+          image: {
+            src: `/static/images/form/feature_style_${TIMER_PRESETS_STYLE_IMAGES[style]}.svg`,
+            src_dark: `/static/images/form/feature_style_${TIMER_PRESETS_STYLE_IMAGES[style]}_dark.svg`,
+            flip_rtl: true,
+          },
+        })),
       },
     },
   },

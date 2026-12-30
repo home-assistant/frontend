@@ -27,7 +27,6 @@ import type {
   SchemaUnion,
 } from "../../../../../components/ha-form/types";
 import type { StateTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import { baseTriggerStruct, forDictStruct } from "../../structs";
 import type { TriggerElement } from "../ha-automation-trigger-row";
 
@@ -62,8 +61,6 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
   private readonly _fieldErrors = new AutomationFieldErrorsController(this, {
     inlineFields: ["entity_id", "attribute", "from", "to", "for"],
   });
-
-  @property({ attribute: false }) public hass!: HomeAssistant;
 
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
@@ -321,7 +318,6 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .localizeValue=${this._localize}

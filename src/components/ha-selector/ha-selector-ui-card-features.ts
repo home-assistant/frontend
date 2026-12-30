@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, query } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import type { HASSDomEvent } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -9,13 +9,28 @@ import type {
   LovelaceCardFeatureContext,
 } from "../../panels/lovelace/card-features/types";
 import "../../panels/lovelace/editor/config-elements/hui-card-features-editor";
-import type { FeatureType } from "../../panels/lovelace/editor/config-elements/hui-card-features-editor";
+import type {
+  FeatureType,
+  HuiCardFeaturesEditor,
+} from "../../panels/lovelace/editor/config-elements/hui-card-features-editor";
 import type { EditDetailElementEvent } from "../../panels/lovelace/editor/types";
 import type { HomeAssistant } from "../../types";
 
 @customElement("ha-selector-ui_card_features")
 export class HaSelectorUiCardFeatures extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (this._editor) {
+      this._editor.hass = hass;
+    }
+  }
 
   @property({ attribute: false })
   public selector!: UiCardFeaturesSelector;
@@ -26,13 +41,16 @@ export class HaSelectorUiCardFeatures extends LitElement {
 
   @property() public label?: string;
 
+  @query("hui-card-features-editor")
+  private _editor?: HuiCardFeaturesEditor;
+
   protected render() {
     return html`
       ${this.label ? html`<label id="label">${this.label}</label>` : nothing}
       <hui-card-features-editor
         role="group"
         aria-labelledby=${ifDefined(this.label ? "label" : undefined)}
-        .hass=${this.hass}
+        .hass=${this._hass}
         .context=${this.context}
         .featuresTypes=${
           this.selector.ui_card_features?.types as FeatureType[] | undefined

@@ -22,33 +22,37 @@ export interface ApplicationCredential {
   auth_domain?: string;
 }
 
-export const fetchApplicationCredentialsConfig = async (hass: HomeAssistant) =>
-  hass.callWS<ApplicationCredentialsConfig>({
+export const fetchApplicationCredentialsConfig = async (
+  callWS: HomeAssistant["callWS"]
+) =>
+  callWS<ApplicationCredentialsConfig>({
     type: "application_credentials/config",
   });
 
 export const fetchApplicationCredentialsConfigEntry = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   configEntryId: string
 ) =>
-  hass.callWS<ApplicationCredentialsConfigEntry>({
+  callWS<ApplicationCredentialsConfigEntry>({
     type: "application_credentials/config_entry",
     config_entry_id: configEntryId,
   });
 
-export const fetchApplicationCredentials = async (hass: HomeAssistant) =>
-  hass.callWS<ApplicationCredential[]>({
+export const fetchApplicationCredentials = async (
+  callWS: HomeAssistant["callWS"]
+) =>
+  callWS<ApplicationCredential[]>({
     type: "application_credentials/list",
   });
 
 export const createApplicationCredential = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   domain: string,
   clientId: string,
   clientSecret: string,
   name?: string
 ) =>
-  hass.callWS<ApplicationCredential>({
+  callWS<ApplicationCredential>({
     type: "application_credentials/create",
     domain,
     client_id: clientId,
@@ -57,10 +61,10 @@ export const createApplicationCredential = async (
   });
 
 export const deleteApplicationCredential = async (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   applicationCredentialsId: string
 ) =>
-  hass.callWS<undefined>({
+  callWS<undefined>({
     type: "application_credentials/delete",
     application_credentials_id: applicationCredentialsId,
   });

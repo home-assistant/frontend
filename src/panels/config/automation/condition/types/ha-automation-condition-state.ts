@@ -23,7 +23,6 @@ import type { SchemaUnion } from "../../../../../components/ha-form/types";
 import type { StateCondition } from "../../../../../data/automation";
 import { STATE_CONDITION_HIDDEN_ATTRIBUTES } from "../../../../../data/entity/entity_attributes";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
-import type { HomeAssistant } from "../../../../../types";
 import { forDictStruct } from "../../structs";
 import type { ConditionElement } from "../ha-automation-condition-row";
 
@@ -77,8 +76,6 @@ export class HaStateCondition extends LitElement implements ConditionElement {
     inlineFields: ["entity_id", "attribute", "state", "for"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public condition!: StateCondition;
@@ -128,7 +125,6 @@ export class HaStateCondition extends LitElement implements ConditionElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA(hasAttribute)}
         .disabled=${this.disabled}

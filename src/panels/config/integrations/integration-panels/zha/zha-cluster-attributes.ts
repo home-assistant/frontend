@@ -1,11 +1,16 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/buttons/ha-call-service-button";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
 import "../../../../../components/input/ha-input";
+import { apiContext } from "../../../../../data/context";
 import { forwardHaptic } from "../../../../../data/haptics";
 import type {
   Attribute,
@@ -18,13 +23,15 @@ import {
   readAttributeValue,
 } from "../../../../../data/zha";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { formatAsPaddedHex } from "./functions";
 import type { SetAttributeServiceData } from "./types";
 
 @customElement("zha-cluster-attributes")
 export class ZHAClusterAttributes extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public device?: ZHADevice;
 
@@ -62,7 +69,7 @@ export class ZHAClusterAttributes extends LitElement {
       <div class="content">
         <div class="attribute-picker">
           <ha-select
-            .label=${this.hass!.localize(
+            .label=${this._localize(
               "ui.panel.config.zha.cluster_attributes.attributes_of_cluster"
             )}
             class="menu"
@@ -88,25 +95,21 @@ export class ZHAClusterAttributes extends LitElement {
     return html`
       <div class="input-text">
         <ha-input
-          .label=${this.hass!.localize("ui.panel.config.zha.common.value")}
+          .label=${this._localize("ui.panel.config.zha.common.value")}
           .value=${this._attributeValue}
           @change=${this._onAttributeValueChanged}
-          .placeholder=${this.hass!.localize(
-            "ui.panel.config.zha.common.value"
-          )}
+          .placeholder=${this._localize("ui.panel.config.zha.common.value")}
         ></ha-input>
       </div>
       <div class="input-text">
         <ha-input
-          .label=${this.hass!.localize(
+          .label=${this._localize(
             "ui.panel.config.zha.common.manufacturer_code_override"
           )}
           type="number"
           .value=${this._manufacturerCodeOverride}
           @change=${this._onManufacturerCodeOverrideChanged}
-          .placeholder=${this.hass!.localize(
-            "ui.panel.config.zha.common.value"
-          )}
+          .placeholder=${this._localize("ui.panel.config.zha.common.value")}
         ></ha-input>
       </div>
       <div class="card-actions">
@@ -115,7 +118,7 @@ export class ZHAClusterAttributes extends LitElement {
           service="set_zigbee_cluster_attribute"
           .data=${this._setAttributeServiceData}
         >
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.config.zha.cluster_attributes.write_zigbee_attribute"
           )}
         </ha-call-service-button>
@@ -124,7 +127,7 @@ export class ZHAClusterAttributes extends LitElement {
           .progress=${this._readingAttribute}
           .disabled=${this._readingAttribute}
         >
-          ${this.hass!.localize(
+          ${this._localize(
             "ui.panel.config.zha.cluster_attributes.read_zigbee_attribute"
           )}
         </ha-progress-button>
@@ -133,9 +136,9 @@ export class ZHAClusterAttributes extends LitElement {
   }
 
   private async _fetchAttributesForCluster(): Promise<void> {
-    if (this.device && this.selectedCluster && this.hass) {
+    if (this.device && this.selectedCluster) {
       this._attributes = await fetchAttributesForCluster(
-        this.hass,
+        this._api.callWS,
         this.device!.ieee,
         this.selectedCluster!.endpoint_id,
         this.selectedCluster!.id,
@@ -196,10 +199,10 @@ export class ZHAClusterAttributes extends LitElement {
   private async _onGetZigbeeAttributeClick(ev: CustomEvent): Promise<void> {
     const button = ev.currentTarget as any;
     const data = this._computeReadAttributeServiceData();
-    if (data && this.hass) {
+    if (data) {
       this._readingAttribute = true;
       try {
-        this._attributeValue = await readAttributeValue(this.hass, data);
+        this._attributeValue = await readAttributeValue(this._api.callWS, data);
         forwardHaptic(this, "success");
         button.actionSuccess();
       } catch (_err: any) {
