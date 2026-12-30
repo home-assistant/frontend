@@ -330,16 +330,11 @@ export class HaControlSlider extends LitElement {
   }
 
   private _getPercentageFromEvent = (e: HammerInput) => {
-    if (this.vertical) {
-      const y = e.center.y;
-      const offset = e.target.getBoundingClientRect().top;
-      const total = e.target.clientHeight;
-      return Math.max(Math.min(1, 1 - (y - offset) / total), 0);
-    }
-    const x = e.center.x;
-    const offset = e.target.getBoundingClientRect().left;
-    const total = e.target.clientWidth;
-    return Math.max(Math.min(1, (x - offset) / total), 0);
+    const rect = e.target.getBoundingClientRect();
+    const percentage = this.vertical
+      ? 1 - (e.center.y - rect.top) / rect.height
+      : (e.center.x - rect.left) / rect.width;
+    return Math.max(Math.min(1, percentage), 0);
   };
 
   private _ariaValueText() {
