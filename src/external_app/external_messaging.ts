@@ -417,6 +417,24 @@ export interface EMIncomingMessageMatterCommissionFinish extends EMMessage {
   payload: MatterCommissionFinish;
 }
 
+export interface MatterSharedDevice {
+  code: string; // Manual pairing code
+  device_name?: string | null;
+  remaining_seconds?: number; // Until the code expires
+  room_name?: string | null;
+  vendor_id?: number | null;
+  product_id?: number | null;
+}
+
+// Sent when the user picked Home Assistant for a device outside the app. An
+// error result means the app has to add the device itself.
+export interface EMIncomingMessageMatterAddDevice extends EMMessage {
+  id: number;
+  type: "command";
+  command: "matter/add_device";
+  payload: MatterSharedDevice;
+}
+
 export interface WebRtcStreamStopped {
   session_id: string;
   code: WebRtcStreamErrorCode;
@@ -443,6 +461,7 @@ export type EMIncomingMessageCommands =
   | EMIncomingMessageImprovDeviceDiscovered
   | EMIncomingMessageImprovDeviceSetupDone
   | EMIncomingMessageMatterCommissionFinish
+  | EMIncomingMessageMatterAddDevice
   | EMIncomingMessageKioskModeSet
   | EMIncomingMessageWebRtcStreamStopped;
 

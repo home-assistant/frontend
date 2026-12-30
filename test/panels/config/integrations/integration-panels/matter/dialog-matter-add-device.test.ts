@@ -169,4 +169,55 @@ describe("dialog-matter-add-device", () => {
     expect(internals()["_step"]).toBe("main");
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["google_home", true],
+    ["shared", true],
+    ["new", false],
+    ["commissioning", false],
+    ["device_added", false],
+  ])("on the %s step, takes a shared device: %s", (step, takes) => {
+    internals()["_step"] = step;
+    const take = internals()["_takeSharedDevice"] as (d: {
+      code: string;
+    }) => boolean;
+
+    expect(take({ code: "34970112332" })).toBe(takes);
+    expect(internals()["_step"]).toBe(takes ? "shared" : step);
+    expect(internals()["_pairingCode"]).toBe(
+      takes ? "34970112332" : "12345678"
+    );
+  });
+
+  it("ignores other new devices while a shared device waits, also after a failure", async () => {
+    const take = internals()["_takeSharedDevice"] as (d: {
+      code: string;
+    }) => boolean;
+    take({ code: "34970112332" });
+    expect(unsubscribe).toHaveBeenCalledOnce();
+
+    const commission = pendingCommission();
+    const added = addDevice();
+    commission.reject(new Error("failed"));
+    await added;
+
+    expect(internals()["_step"]).toBe("shared");
+    expect(watchForNewMatterDevice).toHaveBeenCalledOnce();
+  });
+
+  it("does not watch the registry when opened with a shared device", () => {
+    close();
+    (internals()["_stopWatching"] as () => void)();
+    watchForNewMatterDevice.mockClear();
+
+    (
+      internals()["showDialog"] as (params: {
+        sharedDevice: { code: string };
+      }) => void
+    ).call(dialog, { sharedDevice: { code: "34970112332" } });
+    startWatching();
+
+    expect(internals()["_step"]).toBe("shared");
+    expect(watchForNewMatterDevice).not.toHaveBeenCalled();
+  });
 });
