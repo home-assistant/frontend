@@ -50,6 +50,7 @@ import type {
   DataTableColumnContainer,
   RowClickedEvent,
   SelectionChangedEvent,
+  DataTableRowData,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/chips/ha-assist-chip";
 import "../../../components/data-table/ha-data-table-labels";
@@ -576,6 +577,7 @@ class HaScriptPicker extends LitElement {
         has-fab
         clickable
         class=${this.narrow ? "narrow" : ""}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
       >
         <ha-icon-button
@@ -1157,13 +1159,18 @@ ${rejected
     }
   }
 
+  private _scriptUrl(entityId: string) {
+    const entry = this._entityReg.find((e) => e.entity_id === entityId);
+    return entry
+      ? `/config/script/edit/${entry.unique_id}`
+      : `/config/script/show/${entityId}`;
+  }
+
+  private _getRowHref = (script: DataTableRowData) =>
+    this._scriptUrl(script.entity_id);
+
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
-    const entry = this._entityReg.find((e) => e.entity_id === ev.detail.id);
-    if (entry) {
-      navigate(`/config/script/edit/${entry.unique_id}`);
-    } else {
-      navigate(`/config/script/show/${ev.detail.id}`);
-    }
+    navigate(this._scriptUrl(ev.detail.id));
   }
 
   private _createNew() {

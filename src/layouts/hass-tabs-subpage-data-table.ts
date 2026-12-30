@@ -104,6 +104,13 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
   @property({ type: Boolean }) public clickable = false;
 
   /**
+   * With `clickable`, returns the URL of the page a row opens.
+   */
+  @property({ attribute: false }) public getRowHref?: (
+    row: DataTableRowData
+  ) => string | undefined;
+
+  /**
    * Do we need to add padding for a fab.
    * @type {Boolean}
    */
@@ -623,6 +630,7 @@ export class HaTabsSubpageDataTable extends KeyboardShortcutMixin(LitElement) {
                   .selectable=${this._selectMode}
                   .id=${this.id}
                   .clickable=${this.clickable}
+                  .getRowHref=${this.getRowHref}
                   .appendRow=${this.appendRow}
                   .sortColumn=${this._sortColumn}
                   .sortDirection=${this._sortDirection}

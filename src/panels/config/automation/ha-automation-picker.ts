@@ -644,6 +644,7 @@ class HaAutomationPicker extends LitElement {
         @collapsed-changed=${this._handleCollapseChanged}
         .data=${automations}
         .empty=${!this.automations.length}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         .noDataText=${this._i18n.localize(
           "ui.panel.config.automation.picker.no_automations"
@@ -1436,18 +1437,21 @@ class HaAutomationPicker extends LitElement {
     });
   }
 
+  private _automationUrl(entityId: string, id?: string) {
+    return id
+      ? `/config/automation/edit/${encodeURIComponent(id)}`
+      : `/config/automation/show/${encodeURIComponent(entityId)}`;
+  }
+
+  private _getRowHref = (automation: DataTableRowData) =>
+    this._automationUrl(automation.entity_id, automation.attributes.id);
+
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const automation = this.automations.find(
       (a) => a.entity_id === ev.detail.id
     );
 
-    if (automation?.attributes.id) {
-      navigate(
-        `/config/automation/edit/${encodeURIComponent(automation.attributes.id)}`
-      );
-    } else {
-      navigate(`/config/automation/show/${encodeURIComponent(ev.detail.id)}`);
-    }
+    navigate(this._automationUrl(ev.detail.id, automation?.attributes.id));
   }
 
   private _handleSelectionChanged(

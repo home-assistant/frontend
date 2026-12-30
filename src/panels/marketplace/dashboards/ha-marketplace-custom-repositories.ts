@@ -171,6 +171,7 @@ export class HaMarketplaceCustomRepositories extends LitElement {
         @selection-changed=${this._handleSelectionChanged}
         has-fab
         clickable
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
       >
         <ha-assist-chip
@@ -186,6 +187,9 @@ export class HaMarketplaceCustomRepositories extends LitElement {
       </hass-tabs-subpage-data-table>
     `;
   }
+
+  private _getRowHref = (repository: DataTableRowData) =>
+    `/marketplace/repository/${repository.id}`;
 
   private _handleRowClicked(ev: CustomEvent<RowClickedEvent>) {
     navigate(`/marketplace/repository/${ev.detail.id}`);

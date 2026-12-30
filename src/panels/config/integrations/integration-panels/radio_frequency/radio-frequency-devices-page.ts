@@ -12,6 +12,7 @@ import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type {
   DataTableColumnContainer,
   RowClickedEvent,
+  DataTableRowData,
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-relative-time";
 import {
@@ -188,6 +189,7 @@ export class RadioFrequencyDevicesPage extends LitElement {
         .noDataText=${this._i18n.localize(
           "ui.panel.config.radio_frequency.no_devices"
         )}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
@@ -196,6 +198,9 @@ export class RadioFrequencyDevicesPage extends LitElement {
       ></hass-tabs-subpage-data-table>
     `;
   }
+
+  private _getRowHref = (device: DataTableRowData) =>
+    device.device_id ? `/config/devices/device/${device.device_id}` : undefined;
 
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const device = this.devices.find((d) => d.entity_id === ev.detail.id);

@@ -41,6 +41,7 @@ import type {
   DataTableColumnContainer,
   DataTableGroupActions,
   SelectionChangedEvent,
+  DataTableRowData,
 } from "../../../components/data-table/ha-data-table";
 import "../../../layouts/hass-tabs-subpage";
 import "../../../layouts/hass-tabs-subpage-data-table";
@@ -447,6 +448,7 @@ export class HaMarketplaceDashboard extends LitElement {
         @columns-changed=${this._handleColumnsChanged}
         @grouping-changed=${this._tableSettings.groupingChanged}
         @collapsed-changed=${this._handleCollapseChanged}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         ?selectable=${this.tab === "installed"}
         .selected=${this._selected.length}
@@ -1260,6 +1262,9 @@ export class HaMarketplaceDashboard extends LitElement {
       return undefined;
     }
   );
+
+  private _getRowHref = (repository: DataTableRowData) =>
+    `/marketplace/repository/${repository.id}`;
 
   private _handleRowClicked(ev: CustomEvent) {
     navigate(`/marketplace/repository/${ev.detail.id}`);

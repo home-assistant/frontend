@@ -4,7 +4,7 @@
  * Run with:
  *   pnpm test:e2e:app
  */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { load } from "js-yaml";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -1199,5 +1199,176 @@ test.describe("Heat energy", () => {
       ],
     });
     expectNoPageErrors(errors);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Data table row links
+// ---------------------------------------------------------------------------
+
+test.describe("Data table row links", () => {
+  const addRows = (page: Page) =>
+    page.evaluate(() => {
+      window.__mockHass!.addEntities([
+        {
+          entity_id: "automation.e2e",
+          state: "on",
+          attributes: { id: "111", friendly_name: "E2E automation" },
+        },
+        {
+          entity_id: "script.e2e",
+          state: "off",
+          attributes: { friendly_name: "E2E script" },
+        },
+        {
+          entity_id: "scene.e2e",
+          state: "unknown",
+          attributes: { id: "222", friendly_name: "E2E scene" },
+        },
+        {
+          entity_id: "scene.e2e_yaml",
+          state: "unknown",
+          attributes: { friendly_name: "E2E YAML scene" },
+        },
+      ]);
+    });
+
+  // Rows added while the app is still starting can be lost, so add them again
+  // until the row the test needs shows up
+  const openTable = async (page: Page, path: string, name: string) => {
+    await goToPanel(page, path);
+    await expect(async () => {
+      await addRows(page);
+      await expect(
+        page.locator("ha-data-table .row-button", { hasText: name })
+      ).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: PANEL_TIMEOUT });
+  };
+
+  const rowLink = (page: Page, name: string) =>
+    page.locator("ha-data-table a.row-button", { hasText: name });
+
+  const TABLES = [
+    {
+      path: "/config/automation/dashboard",
+      name: "E2E automation",
+      href: "/config/automation/edit/111",
+    },
+    {
+      path: "/config/script/dashboard",
+      name: "E2E script",
+      href: "/config/script/show/script.e2e",
+    },
+    {
+      path: "/config/scene/dashboard",
+      name: "E2E scene",
+      href: "/config/scene/edit/222",
+    },
+    {
+      path: "/config/lovelace/dashboards",
+      name: "Lights",
+      href: "/light",
+    },
+  ];
+
+  for (const { path, name, href } of TABLES) {
+    test(`${path} row name is a link`, async ({ page }) => {
+      const errors = trackPageErrors(page);
+      await openTable(page, path, name);
+
+      await expect(rowLink(page, name)).toHaveAttribute("href", href, {
+        timeout: PANEL_TIMEOUT,
+      });
+      expectNoPageErrors(errors);
+    });
+  }
+
+  test("plain click opens the page without reloading", async ({ page }) => {
+    await openTable(page, "/config/automation/dashboard", "E2E automation");
+    await expect(rowLink(page, "E2E automation")).toBeVisible({
+      timeout: PANEL_TIMEOUT,
+    });
+    // Record the page loads of the editor, to catch a second navigation
+    await page.evaluate(() => {
+      const pushed: string[] = [];
+      (window as any).__pushed = pushed;
+      const pushState = history.pushState.bind(history);
+      history.pushState = (data, unused, url) => {
+        pushed.push(String(url));
+        pushState(data, unused, url);
+      };
+    });
+
+    await rowLink(page, "E2E automation").click();
+
+    await expect(page).toHaveURL(/#\/config\/automation\/edit\/111$/);
+    // Still defined, so there was no reload, and the editor was pushed once
+    expect(
+      await page.evaluate(() =>
+        (window as any).__pushed?.filter((url: string) =>
+          url.includes("/edit/111")
+        )
+      )
+    ).toHaveLength(1);
+  });
+
+  for (const [action, options] of [
+    ["Ctrl/Cmd-click", { modifiers: ["ControlOrMeta" as const] }],
+    ["middle-click", { button: "middle" as const }],
+  ] as const) {
+    test(`${action} opens a new tab and keeps this one`, async ({
+      page,
+      context,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "needs a mouse and keyboard");
+      await openTable(page, "/config/automation/dashboard", "E2E automation");
+      const link = rowLink(page, "E2E automation");
+      await expect(link).toBeVisible({ timeout: PANEL_TIMEOUT });
+      const url = page.url();
+
+      const [newTab] = await Promise.all([
+        context.waitForEvent("page"),
+        link.click(options as Parameters<typeof link.click>[0]),
+      ]);
+
+      await newTab.waitForURL(/\/config\/automation\/edit\/111/);
+      expect(page.url()).toBe(url);
+    });
+  }
+
+  test("Enter on a focused name opens the page", async ({ page }) => {
+    await openTable(page, "/config/scene/dashboard", "E2E scene");
+
+    await rowLink(page, "E2E scene").press("Enter");
+
+    await expect(page).toHaveURL(/#\/config\/scene\/edit\/222$/);
+  });
+
+  test("click elsewhere on the row still opens the page", async ({ page }) => {
+    await openTable(page, "/config/automation/dashboard", "E2E automation");
+    const row = page.locator("ha-data-table .mdc-data-table__row", {
+      hasText: "E2E automation",
+    });
+    const box = (await row.boundingBox({ timeout: PANEL_TIMEOUT }))!;
+
+    // Right of the name, inside the name column
+    const nameBox = (await rowLink(page, "E2E automation").boundingBox())!;
+    await page.mouse.click(
+      nameBox.x + nameBox.width + 8,
+      box.y + box.height / 2
+    );
+
+    await expect(page).toHaveURL(/#\/config\/automation\/edit\/111$/);
+  });
+
+  test("a row without a page keeps a button", async ({ page }) => {
+    await openTable(page, "/config/scene/dashboard", "E2E YAML scene");
+
+    await expect(
+      page.locator("ha-data-table button.row-button", {
+        hasText: "E2E YAML scene",
+      })
+    ).toBeVisible({ timeout: PANEL_TIMEOUT });
   });
 });

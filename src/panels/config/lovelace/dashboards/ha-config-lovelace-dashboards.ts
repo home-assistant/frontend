@@ -27,6 +27,7 @@ import type {
   DataTableColumnContainer,
   RowClickedEvent,
   SelectionChangedEvent,
+  DataTableRowData,
 } from "../../../../components/data-table/ha-data-table";
 import "../../../../components/chips/ha-assist-chip";
 import "../../../../components/ha-alert";
@@ -484,6 +485,7 @@ export class HaConfigLovelaceDashboards extends LitElement {
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
         ?sync-url=${!this._loading && !this._loadFailed}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         selectable
         .selected=${this._selected.length}
@@ -648,6 +650,9 @@ export class HaConfigLovelaceDashboards extends LitElement {
     this._loading = true;
     this._getDashboards();
   }
+
+  private _getRowHref = (dashboard: DataTableRowData) =>
+    `/${dashboard.url_path}`;
 
   private _handleRowClicked(ev: CustomEvent) {
     ev.stopPropagation();

@@ -13,6 +13,7 @@ import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type {
   DataTableColumnContainer,
   RowClickedEvent,
+  DataTableRowData,
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-icon-button";
@@ -135,6 +136,7 @@ export class ZHAGroupsDashboard extends LitElement {
         @retry-load=${this._retryFetchGroups}
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         clickable
         has-fab
@@ -163,6 +165,9 @@ export class ZHAGroupsDashboard extends LitElement {
     this._loading = true;
     this._fetchGroups();
   }
+
+  private _getRowHref = (group: DataTableRowData) =>
+    `/config/zha/group/${group.id}`;
 
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const groupId = ev.detail.id;

@@ -1,4 +1,4 @@
-import { nothing } from "lit";
+import { nothing, render, type TemplateResult } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../../src/components/data-table/ha-data-table";
 import type {
@@ -131,5 +131,59 @@ describe("ha-data-table group actions", () => {
     await vi.waitFor(() =>
       expect(calls.Pies).toEqual(["apple pie", "cherry pie"])
     );
+  });
+});
+
+describe("ha-data-table row links", () => {
+  const mountTable = async (getRowHref?: HaDataTable["getRowHref"]) => {
+    table = document.createElement("ha-data-table") as HaDataTable;
+    table.clickable = true;
+    table.columns = { name: { title: "Name", main: true } };
+    table.data = DATA;
+    table.getRowHref = getRowHref;
+    document.body.appendChild(table);
+    await table.updateComplete;
+    return table;
+  };
+
+  const renderRow = (el: HaDataTable) => {
+    const container = document.createElement("div");
+    render(
+      el["_renderMainValue"](DATA[0].name, DATA[0]) as TemplateResult,
+      container
+    );
+    return container.firstElementChild!;
+  };
+
+  const clickRow = (el: HaDataTable, target: string) => {
+    const rowClick = vi.fn();
+    el.addEventListener("row-click", rowClick);
+    el["_handleRowClick"]({
+      composedPath: () => [document.createElement(target)],
+      currentTarget: { rowId: "1" },
+    } as any);
+    return rowClick;
+  };
+
+  it("renders the main value as a link to the row's URL", async () => {
+    const el = await mountTable((row) => `/item/${row.id}`);
+    const main = renderRow(el);
+    expect(main.localName).toBe("a");
+    expect(main.getAttribute("href")).toBe("/item/1");
+  });
+
+  it("keeps the button for a row without a URL", async () => {
+    const el = await mountTable(() => undefined);
+    expect(renderRow(el).localName).toBe("button");
+  });
+
+  it("leaves a click on the link to the browser", async () => {
+    const el = await mountTable((row) => `/item/${row.id}`);
+    expect(clickRow(el, "a")).not.toHaveBeenCalled();
+  });
+
+  it("still fires row-click for a click elsewhere on the row", async () => {
+    const el = await mountTable((row) => `/item/${row.id}`);
+    expect(clickRow(el, "div")).toHaveBeenCalledOnce();
   });
 });

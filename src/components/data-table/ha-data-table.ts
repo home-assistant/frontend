@@ -253,6 +253,15 @@ export class HaDataTable extends LitElement {
   @property({ type: Boolean }) public clickable = false;
 
   /**
+   * With `clickable`, returns the URL of the page a row opens. The main value
+   * of that row is then a real link, so it can be opened in a new tab. Rows
+   * without a URL keep a button.
+   */
+  @property({ attribute: false }) public getRowHref?: (
+    row: DataTableRowData
+  ) => string | undefined;
+
+  /**
    * Add an extra row at the bottom of the data table
    * @type {TemplateResult}
    */
@@ -473,7 +482,7 @@ export class HaDataTable extends LitElement {
     const row = Array.from(this._rows).find(
       (element) => String(element.rowId) === rowId
     );
-    const button = row?.querySelector<HTMLButtonElement>(".row-button");
+    const button = row?.querySelector<HTMLElement>(".row-button");
 
     if (button) {
       button.focus({ preventScroll: true });
@@ -1344,17 +1353,28 @@ export class HaDataTable extends LitElement {
         ? `group-${row.groupHeader}`
         : row;
 
-  private _renderMainValue(value: unknown) {
-    return this.clickable
-      ? html`<button
+  private _renderMainValue(value: unknown, row: DataTableRowData) {
+    if (!this.clickable) {
+      return value;
+    }
+    const href = this.getRowHref?.(row);
+    return href
+      ? html`<a
+          class="row-button"
+          href=${href}
+          @mouseover=${this._setTitle}
+          @focus=${this._setTitle}
+        >
+          ${value}
+        </a>`
+      : html`<button
           type="button"
           class="row-button"
           @mouseover=${this._setTitle}
           @focus=${this._setTitle}
         >
           ${value}
-        </button>`
-      : value;
+        </button>`;
   }
 
   private _countRows = memoizeOne(
@@ -1464,11 +1484,11 @@ export class HaDataTable extends LitElement {
               ${
                 column.template
                   ? column.main
-                    ? this._renderMainValue(column.template(row))
+                    ? this._renderMainValue(column.template(row), row)
                     : column.template(row)
                   : narrow && column.main
                     ? html`<div class="primary">
-                          ${this._renderMainValue(row[key])}
+                          ${this._renderMainValue(row[key], row)}
                         </div>
                         <div class="secondary">
                           ${join(
@@ -1491,7 +1511,9 @@ export class HaDataTable extends LitElement {
                             : nothing
                         }`
                     : html`${
-                        column.main ? this._renderMainValue(row[key]) : row[key]
+                        column.main
+                          ? this._renderMainValue(row[key], row)
+                          : row[key]
                       }${
                         column.extraTemplate
                           ? column.extraTemplate(row)
@@ -1961,11 +1983,13 @@ export class HaDataTable extends LitElement {
   private _handleRowClick = (
     ev: HASSDomCurrentTargetEvent<HTMLElement & { rowId: string }>
   ) => {
+    // The row's link navigates by itself, and can also open in a new tab
     if (
       ev
         .composedPath()
         .find((el) =>
           [
+            "a",
             "ha-checkbox",
             "ha-button",
             "ha-button",
@@ -2847,6 +2871,12 @@ export class HaDataTable extends LitElement {
 
         .mdc-data-table__cell a {
           color: inherit;
+          text-decoration: none;
+        }
+
+        a.row-button {
+          display: inline-block;
+          vertical-align: top;
           text-decoration: none;
         }
 

@@ -330,6 +330,7 @@ export class LoRaWANDevices extends LitElement {
       sync-url
       clickable
       back-path="/config/lorawan"
+      .getRowHref=${this._getRowHref}
       @row-click=${this._rowClicked}
       @retry-load=${this._subscribe}
       @clear-filter=${this._clearFilter}
@@ -352,6 +353,10 @@ export class LoRaWANDevices extends LitElement {
       ></ha-select>
     </hass-tabs-subpage-data-table>`;
   }
+
+  // Devices missing from the device registry open a dialog instead
+  private _getRowHref = (device: DataTableRowData) =>
+    device.device_id ? `/config/devices/device/${device.device_id}` : undefined;
 
   private _rowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const device = this._devices!.find(

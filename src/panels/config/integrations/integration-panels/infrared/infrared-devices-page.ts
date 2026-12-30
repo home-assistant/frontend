@@ -11,6 +11,7 @@ import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type {
   DataTableColumnContainer,
   RowClickedEvent,
+  DataTableRowData,
 } from "../../../../../components/data-table/ha-data-table";
 import "../../../../../components/ha-icon-button";
 import "../../../../../components/ha-relative-time";
@@ -116,11 +117,17 @@ export class InfraredDevicesPage extends LitElement {
         .noDataText=${this._localize("ui.panel.config.infrared.no_devices")}
         .filter=${this._tableSettings.search}
         @search-changed=${this._tableSettings.searchChanged}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         sync-url
       ></hass-tabs-subpage-data-table>
     `;
   }
+
+  private _getRowHref = (device: DataTableRowData) =>
+    this._registryDevices?.[device.id]
+      ? `/config/devices/device/${device.id}`
+      : undefined;
 
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const deviceId = ev.detail.id;

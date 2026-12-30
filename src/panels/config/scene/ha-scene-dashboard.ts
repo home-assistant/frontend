@@ -48,6 +48,7 @@ import type {
   DataTableColumnContainer,
   RowClickedEvent,
   SelectionChangedEvent,
+  DataTableRowData,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/chips/ha-assist-chip";
 import "../../../components/data-table/ha-data-table-labels";
@@ -634,6 +635,7 @@ class HaSceneDashboard extends LitElement {
         sync-url
         has-fab
         clickable
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
       >
         <ha-icon-button
@@ -1046,11 +1048,17 @@ class HaSceneDashboard extends LitElement {
     this._selected = ev.detail.value;
   }
 
+  // Scenes without an ID can't be edited, their row opens more info instead
+  private _getRowHref = (scene: DataTableRowData) =>
+    scene.attributes.id
+      ? `/config/scene/edit/${scene.attributes.id}`
+      : undefined;
+
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const scene = this.scenes.find((a) => a.entity_id === ev.detail.id);
 
     if (scene?.attributes.id) {
-      navigate(`/config/scene/edit/${scene?.attributes.id}`);
+      navigate(this._getRowHref(scene)!);
     } else if (scene) {
       this._showInfo(scene);
     }

@@ -47,6 +47,7 @@ import type {
   DataTableColumnContainer,
   RowClickedEvent,
   SelectionChangedEvent,
+  DataTableRowData,
 } from "../../../components/data-table/ha-data-table";
 import "../../../components/data-table/ha-data-table-labels";
 import "../../../components/entity/ha-battery-icon";
@@ -995,6 +996,7 @@ export class HaConfigDeviceDashboard extends LitElement {
         @sorting-changed=${this._tableSettings.sortingChanged}
         @grouping-changed=${this._tableSettings.groupingChanged}
         @collapsed-changed=${this._handleCollapseChanged}
+        .getRowHref=${this._getRowHref}
         @row-click=${this._handleRowClicked}
         clickable
         sync-url
@@ -1236,6 +1238,9 @@ export class HaConfigDeviceDashboard extends LitElement {
     );
     return batteryChargingEntity ? batteryChargingEntity.entity_id : undefined;
   }
+
+  private _getRowHref = (device: DataTableRowData) =>
+    `/config/devices/device/${device.id}`;
 
   private _handleRowClicked(ev: HASSDomEvent<RowClickedEvent>) {
     const deviceId = ev.detail.id;
