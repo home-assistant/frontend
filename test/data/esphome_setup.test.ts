@@ -74,6 +74,7 @@ const deriveOptions = (
   mediaPlayerSupported: false,
   musicAssistantConfigured: false,
   serialConfigured: false,
+  entities: [],
   ...overrides,
 });
 
@@ -345,6 +346,7 @@ describe("deriveESPHomeSetupStatus", () => {
       deriveESPHomeSetupStatus(caps, {
         mediaPlayerSupported: false,
         musicAssistantConfigured: false,
+        entities: [],
       }).serial
     ).toBeUndefined();
   });
@@ -800,6 +802,8 @@ describe("ESPHome wizard inputs", () => {
             entity("switch.gate_auto_close"),
             entity(null),
             entity("switch.gate_disabled"),
+            // The dialog gets a list without the disabled entities
+            entity("switch.gate_unlisted"),
             entity("switch.gate_bluetooth", "ble.enabled"),
             entity("select.gate_speed", "gate.speed"),
           ],
@@ -845,6 +849,17 @@ describe("ESPHome wizard inputs", () => {
       [2, "Entities"],
     ]);
     expect(getESPHomeSetupPageStatuses(undefined, registry)).toEqual([]);
+  });
+
+  it("gives the picker the input's filters", () => {
+    expect(
+      getESPHomeWizardInputSelector({
+        multiple: false,
+        entity_filters: [{ domain: ["binary_sensor"] }],
+      })
+    ).toEqual({
+      entity: { multiple: false, filter: [{ domain: ["binary_sensor"] }] },
+    });
   });
 
   it("allows every entity without filters", () => {

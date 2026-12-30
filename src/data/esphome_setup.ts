@@ -150,7 +150,8 @@ export const getESPHomeWizardSwitches = (
   return switches;
 };
 
-// The device page passes full registry entries, including disabled ones
+// The device page passes full registry entries, where disabled ones are
+// flagged. The dialog passes a list that leaves them out.
 const isEnabledEntity = (
   entityId: string | null | undefined,
   entities: Iterable<ESPHomeDeviceEntityRef>
@@ -426,7 +427,7 @@ export const deriveESPHomeSetupStatus = (
     serialConfigured?: boolean;
     wizard?: ESPHomeDeviceWizard;
     /** The registry entries the wizard entities are looked up in. */
-    entities?: ESPHomeDeviceEntityRef[];
+    entities: ESPHomeDeviceEntityRef[];
     zwaveFlowInProgress?: boolean;
   }
 ): ESPHomeSetupStatus => {
@@ -468,10 +469,7 @@ export const deriveESPHomeSetupStatus = (
     status.serial = options.serialConfigured ? "completed" : "not-started";
   }
 
-  const pages = getESPHomeSetupPageStatuses(
-    options.wizard,
-    options.entities ?? []
-  );
+  const pages = getESPHomeSetupPageStatuses(options.wizard, options.entities);
   if (pages.length) {
     status.pages = pages;
   }
