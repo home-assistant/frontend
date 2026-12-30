@@ -381,7 +381,7 @@ class DialogZWaveJSAddNode extends LitElement {
           this._step === "interviewing" && this._lowSecurity
             ? html`<ha-alert alert-type="warning">
                 ${
-                  this._lowSecurityReason !== undefined
+                  this._lowSecurityReason != null
                     ? this._localize(
                         `ui.panel.config.zwave_js.add_node.added_insecure.low_security_reason.${this._lowSecurityReason}`
                       )
