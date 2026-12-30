@@ -319,6 +319,76 @@ describe("generateEnergySolarGraphData", () => {
     }
   });
 
+  it.each([
+    { interval: 1, reversed: false },
+    { interval: 1, reversed: true },
+    { interval: 2, reversed: false },
+    { interval: 2, reversed: true },
+  ])(
+    "aligns daylight-only and $interval-hour forecasts (reversed: $reversed)",
+    ({ interval, reversed }) => {
+      const HOUR = dayMs / 24;
+      const prefs = solarPrefs({ sources: 2, forecast: true });
+      if (reversed) {
+        prefs.sources.reverse();
+      }
+      const energyData = generateEnergyData(7, {
+        days: 2,
+        period: "hour",
+        prefs,
+      });
+      const continuous: Record<string, number> = {};
+      const daylight: Record<string, number> = {};
+      const times: number[] = [];
+      for (let hour = 0; hour < 48; hour++) {
+        const time = energyData.start.getTime() + hour * HOUR;
+        const date = new Date(time).toISOString();
+        const sunny = hour % 24 >= 8 && hour % 24 < 16;
+        if (hour % interval === 0) {
+          continuous[date] = sunny ? 1000 : 0;
+        }
+        if (sunny) {
+          daylight[date] = 2000;
+        }
+        if (sunny || hour % interval === 0) {
+          times.push(time + HOUR / 2);
+        }
+      }
+
+      const { chartData } = generateEnergySolarGraphData({
+        ...baseParams,
+        energyData,
+        forecasts: {
+          entry_0: { wh_hours: continuous },
+          entry_1: { wh_hours: daylight },
+        },
+        computedStyles,
+        now,
+      });
+      const lines = chartData.filter((series) => series.stack === "forecast");
+      const [first, second] = lines.map(
+        (series) => series.data as [number, number][]
+      );
+      expect(first.map(([time]) => time)).toEqual(times);
+      expect(second.map(([time]) => time)).toEqual(times);
+      const totals = [first, second].map((points) =>
+        points.reduce((sum, [, value]) => sum + value, 0)
+      );
+      expect(totals).toEqual(
+        reversed ? [32, 16 / interval] : [16 / interval, 32]
+      );
+      first.forEach(([time, value], index) => {
+        const hour = new Date(time).getUTCHours();
+        const stack = value + second[index][1];
+        if (hour < 8 || hour >= 16) {
+          expect(stack).toBe(0);
+        } else if (hour === 12) {
+          expect(stack).toBe(3);
+        }
+      });
+    }
+  );
+
   it("orders forecast points by time regardless of payload order", () => {
     const HOUR = 60 * 60 * 1000;
     const energyData = generateEnergyData(7, {
