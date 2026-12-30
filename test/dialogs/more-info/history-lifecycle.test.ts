@@ -1,4 +1,5 @@
 import { ContextProvider } from "@lit/context";
+import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import { afterEach, expect, it, vi } from "vitest";
 import * as contexts from "../../../src/data/context";
 import { EntityStatesHub } from "../../../src/state/entity-states-hub";
@@ -48,6 +49,7 @@ const flush = () =>
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -77,7 +79,7 @@ function setup(components = ["history", "recorder", "logbook"]) {
     callWS,
     config: { ...hass.config, components },
   });
-  new ContextProvider(host, {
+  const config = new ContextProvider(host, {
     context: contexts.configContext,
     initialValue: hass,
   });
@@ -113,7 +115,26 @@ function setup(components = ["history", "recorder", "logbook"]) {
     await flush();
     return view;
   };
-  return { mount, ready, subscribeMessage, unsub, callWS };
+  const mountStatistics = async () => {
+    const view = await mount(numeric);
+    return view.shadowRoot!.querySelector("ha-more-info-history")!.shadowRoot!;
+  };
+  const reconnect = async () => {
+    config.setValue({
+      ...hass,
+      config: { ...hass.config, components: [...components] },
+    });
+    await flush();
+  };
+  return {
+    mount,
+    mountStatistics,
+    ready,
+    subscribeMessage,
+    unsub,
+    callWS,
+    reconnect,
+  };
 }
 
 it("a late empty statistics result cannot start a detached stream", async () => {
@@ -191,4 +212,48 @@ it("A to B to A ignores late statistics for the original A", async () => {
   await flush();
   expect(subscribeMessage).toHaveBeenCalledTimes(2);
   expect(ready.size).toBe(1);
+});
+
+const connectionLost = {
+  error: { code: ERR_CONNECTION_LOST, message: "Connection lost" },
+};
+
+it("retries an interrupted statistics load when the backend reconnects", async () => {
+  const { mountStatistics, callWS, reconnect, subscribeMessage } = setup();
+  callWS.mockRejectedValueOnce(connectionLost);
+  const history = await mountStatistics();
+  expect(subscribeMessage).not.toHaveBeenCalled();
+
+  callWS.mockResolvedValueOnce([{ statistic_id: numeric }]);
+  await reconnect();
+  expect(callWS).toHaveBeenCalledTimes(4);
+  expect(history.querySelector("statistics-chart")).not.toBeNull();
+});
+
+it("keeps the previous statistics on a failed refresh and updates on the next one", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { mountStatistics, callWS } = setup();
+  const metadata = [{ statistic_id: numeric }];
+  const first = { [numeric]: [{ mean: 10 }] };
+  const next = { [numeric]: [{ mean: 11 }] };
+  callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(first);
+  const history = await mountStatistics();
+  const chart = () => history.querySelector("statistics-chart");
+
+  callWS.mockResolvedValueOnce(metadata).mockRejectedValueOnce(connectionLost);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(chart()?.statisticsData).toBe(first);
+
+  callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(next);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(chart()?.statisticsData).toBe(next);
+});
+
+it("reports the nested websocket message on an initial statistics failure", async () => {
+  const { mountStatistics, callWS } = setup();
+  callWS.mockRejectedValueOnce(connectionLost);
+  const history = await mountStatistics();
+  expect(history.querySelector("ha-alert")?.textContent).toContain(
+    connectionLost.error.message
+  );
 });

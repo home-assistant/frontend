@@ -1,5 +1,6 @@
 import type { ContextType } from "@lit/context";
 import { startOfYesterday, subHours } from "date-fns";
+import { ERR_CONNECTION_LOST } from "home-assistant-js-websocket";
 import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -88,7 +89,7 @@ export class MoreInfoHistory extends LitElement {
 
   private _subscribed?: Promise<(() => Promise<void>) | undefined>;
 
-  @state() private _error?: { code: string; message: string };
+  @state() private _error?: { code: string | number; message: string };
 
   private _metadata?: Record<string, StatisticsMetaData>;
 
@@ -177,7 +178,7 @@ export class MoreInfoHistory extends LitElement {
       changedProps.has("_hassConfig") &&
       this.entityId &&
       !this._subscribed &&
-      !this._error
+      (!this._error || this._error.code === ERR_CONNECTION_LOST)
     ) {
       // Retry when components become available after backend restart
       const oldConfig = changedProps.get("_hassConfig") as
@@ -220,7 +221,8 @@ export class MoreInfoHistory extends LitElement {
     this._interval = window.setInterval(() => {
       // If using statistics, refresh the data
       if (this._statistics) {
-        this._fetchStatistics();
+        // Keep the last chart on a failed refresh and retry on the next tick.
+        this._fetchStatistics().catch(() => undefined);
       }
       // If using history, redraw the graph to update the time axis
       if (this._stateHistory) {
@@ -256,16 +258,10 @@ export class MoreInfoHistory extends LitElement {
       undefined,
       statTypes
     );
-    const result = await Promise.all([_metadata, _statistics]).catch((err) => {
-      if (generation === this._historyGeneration) {
-        this._error = err;
-      }
-    });
-    if (!result || generation !== this._historyGeneration) {
+    const [metadata, statistics] = await Promise.all([_metadata, _statistics]);
+    if (generation !== this._historyGeneration) {
       return false;
     }
-    this._error = undefined;
-    const [metadata, statistics] = result;
     if (metadata && Object.keys(metadata).length) {
       this._metadata = metadata;
       this._statistics = statistics;
@@ -291,7 +287,11 @@ export class MoreInfoHistory extends LitElement {
       // has not opted into statistics so there is no need to check as it
       // requires another round-trip to the server.
       if (stateObj && stateObj.attributes.state_class) {
-        const hasStatistics = await this._fetchStatistics();
+        const hasStatistics = await this._fetchStatistics().catch((err) => {
+          if (generation === this._historyGeneration) {
+            this._error = err.error ?? err;
+          }
+        });
         if (generation !== this._historyGeneration || this._error) {
           return;
         }
@@ -335,7 +335,7 @@ export class MoreInfoHistory extends LitElement {
       if (generation === this._historyGeneration) {
         this._subscribed = undefined;
         clearInterval(this._interval);
-        this._error = err;
+        this._error = err.error ?? err;
       }
       return undefined;
     });
