@@ -1,12 +1,14 @@
 import type { Remote } from "comlink";
 import { wrap } from "comlink";
+import type {
+  ClonedDataTableColumnData,
+  DataTableRowData,
+  SortingDirection,
+} from "./ha-data-table";
 import type { Api } from "./sort-filter-worker";
 
 type FilterDataType = Api["filterData"];
 type FilterDataParamTypes = Parameters<FilterDataType>;
-
-type SortDataType = Api["sortData"];
-type SortDataParamTypes = Parameters<SortDataType>;
 
 let worker: Remote<Api> | undefined;
 
@@ -29,11 +31,27 @@ export const filterData = (
 ): Promise<ReturnType<FilterDataType>> =>
   getWorker().filterData(data, columns, filter);
 
-export const sortData = (
-  data: SortDataParamTypes[0],
-  columns: SortDataParamTypes[1],
-  direction: SortDataParamTypes[2],
-  sortColumn: SortDataParamTypes[3],
-  language?: SortDataParamTypes[4]
-): Promise<ReturnType<SortDataType>> =>
-  getWorker().sortData(data, columns, direction, sortColumn, language);
+export const sortData = async (
+  data: DataTableRowData[],
+  column: ClonedDataTableColumnData,
+  direction: SortingDirection,
+  sortColumn: string,
+  language?: string
+): Promise<DataTableRowData[]> => {
+  const key = column.valueColumn || sortColumn;
+  const filterKey = column.filterKey;
+
+  // The rows as they are now, as the caller may change its array while the
+  // worker sorts
+  const rows = [...data];
+
+  // The worker only gets the values to sort by, as copying whole rows there
+  // and back blocks the main thread
+  const order = await getWorker().sortOrder(
+    rows.map((row) => (filterKey ? row[key][filterKey] : row[key])),
+    column,
+    direction,
+    language
+  );
+  return Array.from(order, (index) => rows[index]);
+};

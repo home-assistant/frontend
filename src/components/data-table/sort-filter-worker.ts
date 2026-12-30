@@ -1,4 +1,4 @@
-import { expose } from "comlink";
+import { expose, transfer } from "comlink";
 import type { FuseOptionKey, IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import memoizeOne from "memoize-one";
@@ -166,26 +166,25 @@ const filterData = (
   return filterDataFuzzy(data, filterKeys, terms);
 };
 
-const sortData = (
-  data: DataTableRowData[],
+/**
+ * The order of rows by the values they sort by, as indices into them. Only
+ * the values are copied to the worker, not the rows.
+ */
+const sortOrder = (
+  values: any[],
   column: ClonedDataTableColumnData,
   direction: SortingDirection,
-  sortColumn: string,
   language?: string
-) =>
-  data.sort((a, b) => {
+) => {
+  const order = values.map((_, index) => index);
+  order.sort((a, b) => {
     let sort = 1;
     if (direction === "desc") {
       sort = -1;
     }
 
-    let valA = column.filterKey
-      ? a[column.valueColumn || sortColumn][column.filterKey]
-      : a[column.valueColumn || sortColumn];
-
-    let valB = column.filterKey
-      ? b[column.valueColumn || sortColumn][column.filterKey]
-      : b[column.valueColumn || sortColumn];
+    let valA = values[a];
+    let valB = values[b];
 
     if (column.type === "numeric") {
       valA = valA == null || isNaN(valA) ? undefined : Number(valA);
@@ -212,10 +211,14 @@ const sortData = (
     }
     return 0;
   });
+  // Transferred, so the main thread doesn't have to copy it
+  const indices = Uint32Array.from(order);
+  return transfer(indices, [indices.buffer]);
+};
 
 const api = {
   filterData,
-  sortData,
+  sortOrder,
 };
 
 export type Api = typeof api;
