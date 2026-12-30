@@ -476,7 +476,10 @@ const VALUE_VALID_FOR = /^[^\s,[\]{}#"']*$/;
 interface ValueTarget {
   from: number;
   typed: string;
-  quoted: boolean;
+  /** The quote the value is in. */
+  quote?: string;
+  /** Whether the value is an item of a flow sequence. */
+  inFlow?: boolean;
 }
 
 /**
@@ -490,17 +493,33 @@ const valueTarget = (value: string, from: number): ValueTarget | undefined => {
     if (value.includes("]", separator)) return undefined;
     const after = value.slice(separator + 1);
     const start = after.length - after.trimStart().length;
-    return valueTarget(after.trimStart(), from + separator + 1 + start);
+    const target = valueTarget(after.trimStart(), from + separator + 1 + start);
+    return target && { ...target, inFlow: true };
   }
   if (value.startsWith('"') || value.startsWith("'")) {
     const typed = value.slice(1);
     if (typed.includes(value[0]) || /^[{]/.test(typed)) return undefined;
-    return { from: from + 1, typed, quoted: true };
+    return { from: from + 1, typed, quote: value[0] };
   }
   if (/^[{|>&*!#]/.test(value) || /\s#/.test(value)) {
     return undefined;
   }
-  return { from, typed: value, quoted: false };
+  return { from, typed: value };
+};
+
+/**
+ * How much of the text after the cursor belongs to the value being typed.
+ * Undefined when another value starts there.
+ */
+const valueRest = (target: ValueTarget, after: string): number | undefined => {
+  if (target.quote) {
+    const end = after.indexOf(target.quote);
+    return end === -1 ? after.trimEnd().length : end;
+  }
+  const rest = target.inFlow
+    ? /^[^,\]]*/.exec(after)![0].trimEnd()
+    : stripYamlComment(after);
+  return /^\s*["'[{|>&*!]/.test(rest) ? undefined : rest.length;
 };
 
 const indentation = (col: number) => " ".repeat(col);
@@ -528,7 +547,8 @@ const keyCompletions = (
     .filter(([key, field]) => !used.has(key) && !field.legacy)
     .map(([key, field]) => ({
       label: key,
-      type: "yaml-key",
+      // Picking a "yaml-key" opens the completions for its value.
+      type: replacesKey ? "property" : "yaml-key",
       detail: field.required ? required : undefined,
       info: describeYamlField(field, ctx.localize),
       // When the key already has a colon after the cursor, only the name is
@@ -555,21 +575,37 @@ const cursorField = (
   return { resolver: new YamlSchemaResolver(schema), outline, token };
 };
 
+// Selectors this source completes values for.
+const COMPLETED_SELECTORS = new Set([
+  "area",
+  "attribute",
+  "boolean",
+  "device",
+  "entity",
+  "floor",
+  "label",
+  "select",
+  "state",
+  "template",
+]);
+
 /**
- * The field whose value the cursor is in, if the schema knows it. Lets other
- * completion sources stay out of the way where this one has better
- * suggestions.
+ * Whether the schema knows which values fit at the cursor. Lets other
+ * completion sources stay out of the way only where this one knows better.
  */
-export const yamlSchemaFieldAtCursor = (
+export const yamlSchemaCompletesValue = (
   state: EditorState,
   pos: number,
   schema: YamlFieldSchema
-): YamlFieldSchema | undefined => {
+): boolean => {
   const cursor = cursorField(state, pos, schema);
-  if (!cursor) return undefined;
+  if (!cursor) return false;
   const { token, resolver } = cursor;
-  if (token.kind === "entry" && token.partial) return undefined;
-  return resolver.fieldOfToken(token);
+  if (token.kind === "entry" && token.partial) return false;
+  // Flow mappings are not outlined, so their keys are not known.
+  if (token.value.startsWith("{")) return false;
+  const type = selectorType(resolver.fieldOfToken(token)?.selector);
+  return !!type && COMPLETED_SELECTORS.has(type);
 };
 
 const keyResult = (
@@ -606,15 +642,14 @@ const valueResult = (
   if (!field) return null;
   const target = valueTarget(value, valueFrom);
   if (!target) return null;
-  const options = valueCompletions(field, siblings, ctx, target.quoted);
-  if (!options?.length) return null;
   const line = context.state.doc.lineAt(context.pos);
-  const rest = /^[^\s,[\]{}#"']*/.exec(
-    line.text.slice(context.pos - line.from)
-  );
+  const rest = valueRest(target, line.text.slice(context.pos - line.from));
+  if (rest === undefined) return null;
+  const options = valueCompletions(field, siblings, ctx, !!target.quote);
+  if (!options?.length) return null;
   return {
     from: target.from,
-    to: rest?.[0] ? context.pos + rest[0].length : undefined,
+    to: rest ? context.pos + rest : undefined,
     options,
     validFor: VALUE_VALID_FOR,
   };
@@ -639,6 +674,11 @@ export const haYamlCompletionSource =
     if (token.kind === "entry") {
       const mapping = token.parent;
       if (token.partial) {
+        // Next to the dashes of a list, a key would not be part of the list.
+        const { owner } = mapping;
+        if ((owner ? owner.child : cursor.outline.root) !== mapping) {
+          return null;
+        }
         const used = new Set(
           mapping.entries.filter((e) => e !== token).map((e) => e.key)
         );
@@ -671,13 +711,19 @@ export const haYamlCompletionSource =
       owner?.kind === "entry" ? owner.parent : undefined
     );
     if (holdsMappings(field) && /^[\w-]*$/.test(token.value)) {
-      const fields = yamlFieldsFor(field, resolver.view());
       const line = context.state.doc.lineAt(token.valueFrom);
+      const col = token.valueFrom - line.from;
+      // The other keys of the item, when its first key is being typed.
+      const view = resolver.view(
+        token.child?.kind === "mapping" && token.child.col === col
+          ? token.child
+          : undefined
+      );
       return keyResult(
         context,
-        fields,
-        new Set(),
-        token.valueFrom - line.from,
+        yamlFieldsFor(field, view),
+        new Set(view.keys),
+        col,
         token.valueFrom,
         ctx
       );

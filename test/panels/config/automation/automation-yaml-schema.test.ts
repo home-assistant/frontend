@@ -76,6 +76,17 @@ const SERVICES = {
 } as unknown as HassServices;
 
 const TRIGGER_DESCRIPTIONS: TriggerDescriptions = {
+  mqtt: {
+    fields: {
+      topic: { required: true, selector: { text: {} } },
+      payload: { selector: { text: {} } },
+    },
+  },
+  "sun.sunrise": {
+    fields: {
+      offset: { required: true, default: 0, selector: { duration: {} } },
+    },
+  },
   "light.turned_on": {
     target: { entity: [{ domain: ["light"] }] },
     fields: {
@@ -191,8 +202,36 @@ describe("automationYamlSchema", () => {
     const doc = (custom: string) =>
       `actions:\n  - action: test.conditional\n    data:\n      custom: ${custom}\n      `;
 
-    expect(labels(complete(`${doc("false")}|`))).not.toContain("level");
+    expect(complete(`${doc("false")}|`)).toBeNull();
     expect(labels(complete(`${doc("true")}|`))).toContain("level");
+  });
+
+  test("offers the declared fields of a script", () => {
+    expect(
+      labels(
+        complete("actions:\n  - action: script.my_script\n    data:\n      |")
+      )
+    ).toEqual(["who"]);
+  });
+
+  test("offers target IDs in the data only for actions with a target", () => {
+    expect(
+      labels(
+        complete(
+          "actions:\n  - action: conversation.process\n    data:\n      |"
+        )
+      )
+    ).toEqual(["text"]);
+  });
+
+  // MQTT describes only some of the fields it takes.
+  test("offers the fields of a built-in trigger, also in options", () => {
+    expect(labels(complete("triggers:\n  - trigger: mqtt\n    |"))).toEqual(
+      expect.arrayContaining(["topic", "payload", "qos"])
+    );
+    expect(
+      labels(complete("triggers:\n  - trigger: mqtt\n    options:\n      |"))
+    ).toEqual(expect.arrayContaining(["topic", "payload", "qos"]));
   });
 
   test("offers the keys of a numeric threshold", () => {

@@ -408,7 +408,12 @@ export const parseYamlOutline = (
       lastToken.value = value;
       lastToken.valueFrom = from + col;
       lastToken.valueTo = from + col + value.length;
-      if (!isEmptyValue(stripYamlComment(value))) {
+      // On the cursor line it can also be the first key of a mapping that goes
+      // on below.
+      if (
+        !isEmptyValue(stripYamlComment(value)) &&
+        !(isCursorLine && PARTIAL_KEY.test(rest))
+      ) {
         scalarCol = lastToken.dashFrom - from;
       }
     }

@@ -72,7 +72,7 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 - `behaviour.4` Focus asked for while CodeMirror loads is applied once it exists.
 - `behaviour.5` The completion info is hidden on narrow screens.
 - `behaviour.6` After a key is picked from the completions, the completions for its value open.
-- `behaviour.7` Where the schema knows a field, the guesses of the entity autocomplete for YAML keys stay out of the way.
+- `behaviour.7` Where the schema knows which values fit, the guesses of the entity autocomplete for YAML keys stay out of the way.
 
 **Content** `[review]`
 

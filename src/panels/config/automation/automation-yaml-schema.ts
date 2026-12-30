@@ -258,6 +258,15 @@ const yamlSelector = (
   return { selector };
 };
 
+/**
+ * Whether a field must be written. The UI always sets required fields with a
+ * default and required booleans, which Home Assistant itself does not ask for.
+ */
+const isRequired = ({ required, selector, ...rest }: DescriptionField) =>
+  !!required &&
+  rest.default === undefined &&
+  !(selector && "boolean" in selector);
+
 const descriptionField = (
   descriptionField_: DescriptionField,
   descriptionKey: LocalizeKeys,
@@ -266,7 +275,7 @@ const descriptionField = (
 ): YamlFieldSchema => ({
   descriptionKey,
   description: descriptionField_.description,
-  required: descriptionField_.required,
+  required: isRequired(descriptionField_),
   example: descriptionField_.example,
   default: descriptionField_.default,
   ...yamlSelector(descriptionField_.selector, domain, localize),
@@ -347,7 +356,7 @@ const platformFields = (
     const hidden = getHiddenFieldKeys(options, undefined);
     fields.options = field(`${kind}.options`, undefined, {
       required: options.some(
-        ([key, option]) => option.required && !hidden.has(key)
+        ([key, option]) => isRequired(option) && !hidden.has(key)
       ),
       ...visibleFields(
         options,
@@ -367,6 +376,19 @@ const platformFields = (
   }
   return fields;
 };
+
+/**
+ * The fields of a built-in trigger or condition. They go next to its type, or
+ * all of them in `options`.
+ */
+const builtInFields = (
+  kind: "trigger" | "condition",
+  fields: YamlFieldSchemaMap,
+  inOptions: boolean
+): YamlFieldSchemaMap =>
+  inOptions
+    ? { options: field(`${kind}.options`, undefined, { fields }) }
+    : fields;
 
 // ---------------------------------------------------------------------------
 // Triggers
@@ -537,9 +559,10 @@ const triggerResolver = memoizeOne(
 
     const fieldsOfType = (
       type: string | undefined,
-      legacy: boolean
+      legacy: boolean,
+      inOptions: boolean
     ): YamlFieldSchemaMap => {
-      const cacheKey = `${legacy}:${type ?? ""}`;
+      const cacheKey = `${legacy}:${inOptions}:${type ?? ""}`;
       const cached = cache.get(cacheKey);
       if (cached) {
         return cached;
@@ -550,13 +573,17 @@ const triggerResolver = memoizeOne(
       let fields: YamlFieldSchemaMap;
       if (!type) {
         fields = common;
+      } else if (builtIn) {
+        // Also when it is described: MQTT describes only some of its fields.
+        fields = {
+          ...common,
+          ...builtInFields("trigger", builtIn, inOptions),
+        };
       } else if (description) {
         fields = {
           ...common,
           ...platformFields("trigger", type, description, localize),
         };
-      } else if (builtIn) {
-        fields = { ...common, ...builtIn };
       } else {
         // A trigger the frontend doesn't know, such as one of an
         // integration that is not loaded.
@@ -570,13 +597,14 @@ const triggerResolver = memoizeOne(
 
     const resolve: FieldResolver = (mapping) => {
       const keys = mapping.keys;
+      const inOptions = keys.includes("options");
       if (!keys.includes("trigger") && keys.includes("platform")) {
-        return fieldsOfType(typeOf(mapping, "platform"), true);
+        return fieldsOfType(typeOf(mapping, "platform"), true, inOptions);
       }
       if (!keys.includes("trigger") && keys.includes("triggers")) {
         return listFields;
       }
-      return fieldsOfType(typeOf(mapping, "trigger"), false);
+      return fieldsOfType(typeOf(mapping, "trigger"), false, inOptions);
     };
 
     listFields.triggers = field("trigger.triggers", TRIGGERS, {
@@ -693,8 +721,11 @@ const conditionResolver = memoizeOne(
       return fields;
     };
 
-    const fieldsOfType = (type: string | undefined): YamlFieldSchemaMap =>
-      cached(`type:${type ?? ""}`, () => {
+    const fieldsOfType = (
+      type: string | undefined,
+      inOptions: boolean
+    ): YamlFieldSchemaMap =>
+      cached(`type:${inOptions}:${type ?? ""}`, () => {
         if (!type) {
           return base;
         }
@@ -716,7 +747,10 @@ const conditionResolver = memoizeOne(
         }
         const builtIn = own(BUILT_IN_CONDITION_FIELDS, type);
         if (builtIn) {
-          return { ...base, ...builtIn };
+          return {
+            ...base,
+            ...builtInFields("condition", builtIn, inOptions),
+          };
         }
         return base;
       });
@@ -747,7 +781,10 @@ const conditionResolver = memoizeOne(
       if (Array.isArray(mapping.value("condition"))) {
         return shorthandFields("condition");
       }
-      return fieldsOfType(typeOf(mapping, "condition"));
+      return fieldsOfType(
+        typeOf(mapping, "condition"),
+        mapping.keys.includes("options")
+      );
     }
 
     return resolve;
@@ -796,9 +833,6 @@ const dataElsewhere = (mapping: YamlMappingView): DataElsewhere =>
       ? "ids"
       : undefined;
 
-// These domains take any data, as variables of the script.
-const OPEN_DATA_DOMAINS = new Set(["script", "python_script"]);
-
 const TARGET_IDS = Object.keys(targetIdFields());
 
 const serviceDataFields = (
@@ -808,7 +842,7 @@ const serviceDataFields = (
   localize: LocalizeFunc,
   elsewhere: DataElsewhere
 ): Pick<YamlFieldSchema, "fields" | "resolveFields"> => {
-  if (!service || OPEN_DATA_DOMAINS.has(domain)) {
+  if (!service) {
     return { fields: {} };
   }
   const descriptions = getServiceFlatFields(service.fields);
@@ -833,7 +867,10 @@ const serviceDataFields = (
     fields[key] = schema;
   }
   // The target can also be written in the data.
-  return visibleFields(descriptions, { ...targetIdFields(), ...fields });
+  return visibleFields(
+    descriptions,
+    service.target ? { ...targetIdFields(), ...fields } : fields
+  );
 };
 
 const serviceResolver = memoizeOne(
@@ -1359,11 +1396,7 @@ export const performActionYamlSchema = memoizeOne(
         );
         let result = withoutResponse.get(fields);
         if (!result) {
-          const {
-            response_variable: _responseVariable,
-            metadata: _metadata,
-            ...rest
-          } = fields;
+          const { response_variable: _responseVariable, ...rest } = fields;
           result = rest;
           withoutResponse.set(fields, result);
         }

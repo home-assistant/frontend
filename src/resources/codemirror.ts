@@ -90,7 +90,7 @@ export type { HassArgHoverContext, JinjaArgType } from "./jinja_ha_completions";
 export {
   haYamlCompletionSource,
   haYamlHoverSource,
-  yamlSchemaFieldAtCursor,
+  yamlSchemaCompletesValue,
 } from "./yaml_ha_completions";
 export { closePercentBrace };
 

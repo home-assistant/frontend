@@ -1702,11 +1702,11 @@ export class HaCodeEditor extends ReactiveElement {
       }
     }
 
-    // The YAML field schema knows better what a field takes.
+    // The YAML field schema knows better which values fit here.
     if (
       this.mode === "yaml" &&
       this.yamlFieldSchema &&
-      this._loadedCodeMirror!.yamlSchemaFieldAtCursor(
+      this._loadedCodeMirror!.yamlSchemaCompletesValue(
         context.state,
         context.pos,
         this.yamlFieldSchema

@@ -10,7 +10,7 @@ import type { HaYamlCompletionContext } from "../../src/resources/yaml_ha_comple
 import {
   haYamlCompletionSource,
   haYamlHoverSource,
-  yamlSchemaFieldAtCursor,
+  yamlSchemaCompletesValue,
 } from "../../src/resources/yaml_ha_completions";
 import type {
   YamlFieldSchema,
@@ -190,6 +190,16 @@ describe("haYamlCompletionSource keys", () => {
     expect(pick("mo|", "mode")).toBe("mode: ");
   });
 
+  test("offers nothing at the column of the dashes of a list", () => {
+    expect(complete("triggers:\n  - trigger: state\n  |")).toBeNull();
+  });
+
+  test("takes the other keys into account when typing the first of an item", () => {
+    expect(
+      labels(complete("triggers:\n  - al|\n    trigger: zone\n    zone: a"))
+    ).toEqual(["alias", "event"]);
+  });
+
   test("only replaces the name when editing an existing key", () => {
     expect(pick("mo|de: single", "mode")).toBe("mode: single");
   });
@@ -205,6 +215,19 @@ describe("haYamlCompletionSource values", () => {
 
   test("replaces the whole value being edited", () => {
     expect(pick("mode: si|ngle", "queued")).toBe("mode: queued");
+  });
+
+  test("replaces a value with spaces or in quotes as a whole", () => {
+    expect(pick("mode: Living| Room # note", "queued")).toBe(
+      "mode: queued # note"
+    );
+    expect(pick('mode: "si|ngle one"', "queued")).toBe('mode: "queued"');
+    expect(pick("mode: [si|ngle one, b]", "queued")).toBe("mode: [queued, b]");
+  });
+
+  test("offers nothing in front of another value", () => {
+    expect(complete('mode: |"single"')).toBeNull();
+    expect(complete("mode: |[single]")).toBeNull();
   });
 
   test("offers booleans, but not inside quotes", () => {
@@ -273,24 +296,27 @@ describe("haYamlCompletionSource values", () => {
   });
 });
 
-describe("yamlSchemaFieldAtCursor", () => {
-  const fieldAt = (doc: string) => {
+describe("yamlSchemaCompletesValue", () => {
+  const completesValue = (doc: string) => {
     const pos = doc.indexOf("|");
-    return yamlSchemaFieldAtCursor(
+    return yamlSchemaCompletesValue(
       stateFor(doc.slice(0, pos) + doc.slice(pos + 1)),
       pos,
       SCHEMA
     );
   };
 
-  test("finds the field of the value at the cursor", () => {
+  test("is true for a field with values to complete", () => {
     expect(
-      fieldAt("triggers:\n  - trigger: state\n    entity_id: li|")?.selector
-    ).toEqual({ entity: {} });
+      completesValue("triggers:\n  - trigger: state\n    entity_id: li|")
+    ).toBe(true);
   });
 
-  test("knows no field for a key the schema doesn't describe", () => {
-    expect(fieldAt("data:\n  entity_id: li|")).toBeUndefined();
+  // The editor offers entities there instead.
+  test("is false where the schema has no values to offer", () => {
+    expect(completesValue("data:\n  entity_id: li|")).toBe(false);
+    expect(completesValue("variables: li|")).toBe(false);
+    expect(completesValue("mode: { entity_id: li|")).toBe(false);
   });
 });
 
