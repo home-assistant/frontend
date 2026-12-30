@@ -15,6 +15,7 @@ export type HaFormSchema =
   | HaFormSelector
   | HaFormGridSchema
   | HaFormExpandableSchema
+  | HaFormSectionSchema
   | HaFormOptionalActionsSchema;
 
 export interface HaFormBaseSchema {
@@ -84,6 +85,14 @@ export interface HaFormExpandableSchema extends HaFormBaseSchema {
   schema: readonly HaFormSchema[];
 }
 
+export interface HaFormSectionSchema extends HaFormBaseSchema {
+  type: "section";
+  flatten?: boolean;
+  title?: string;
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
+  schema: readonly HaFormSchema[];
+}
+
 export interface HaFormOptionalActionsSchema extends HaFormBaseSchema {
   type: "optional_actions";
   flatten?: boolean;
@@ -148,7 +157,10 @@ export type SchemaUnion<
   SchemaArray extends readonly HaFormSchema[],
   Schema = SchemaArray[number],
 > = Schema extends
-  HaFormGridSchema | HaFormExpandableSchema | HaFormOptionalActionsSchema
+  | HaFormGridSchema
+  | HaFormExpandableSchema
+  | HaFormSectionSchema
+  | HaFormOptionalActionsSchema
   ? SchemaUnion<Schema["schema"]> | Schema
   : Schema;
 

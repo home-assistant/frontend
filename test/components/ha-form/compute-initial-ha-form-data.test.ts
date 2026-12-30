@@ -210,6 +210,26 @@ describe("computeInitialHaFormData", () => {
     });
   });
 
+  // Without this, the defaults of the fields in a section would be lost.
+  it("initializes the fields of a section", () => {
+    expect(
+      computeInitialHaFormData([
+        {
+          name: "group",
+          type: "section",
+          schema: [requiredField({ text: {} })],
+        },
+        {
+          name: "empty",
+          type: "section",
+          schema: [optionalField({ text: {} })],
+        },
+      ])
+    ).toEqual({
+      group: { value: "" },
+    });
+  });
+
   it("initializes a required date selector with a date-only value", () => {
     const result = computeInitialHaFormData([requiredField({ date: {} })]);
 

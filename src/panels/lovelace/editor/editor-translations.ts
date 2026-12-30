@@ -16,18 +16,21 @@ const isGenericAction = (schema: HaFormSchema) =>
   "selector" in schema &&
   "ui_action" in schema.selector;
 
+const isTitledGroup = (schema: HaFormSchema) =>
+  schema.type === "expandable" || schema.type === "section";
+
 export const editorTranslations = (
   localize: LocalizeFunc,
   base: EditorTranslationBase
 ): EditorTranslations => ({
   computeLabel: (schema) => {
-    if (schema.type === "expandable") {
+    if (isTitledGroup(schema)) {
       return localize(`${base}.sections.${schema.name}.name`);
     }
     return localize(`${base}.data.${schema.name}`);
   },
   computeHelper: (schema) => {
-    if (schema.type === "expandable") {
+    if (isTitledGroup(schema)) {
       return localize(`${base}.sections.${schema.name}.description`);
     }
     const description = localize(`${base}.data_description.${schema.name}`);

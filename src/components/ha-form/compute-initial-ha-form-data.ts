@@ -40,11 +40,11 @@ export const computeInitialHaFormData = (
       );
     } else if ("default" in field) {
       data[field.name] = setDefaultValue(field, field.default);
-    } else if (field.type === "expandable") {
-      const expandableData = computeInitialHaFormData(field.schema, options);
-      if (field.required || Object.keys(expandableData).length) {
-        // Only add expandable data if it's required or any of its children have initial values.
-        data[field.name] = expandableData;
+    } else if (field.type === "expandable" || field.type === "section") {
+      const groupData = computeInitialHaFormData(field.schema, options);
+      if (field.required || Object.keys(groupData).length) {
+        // Only add the group's data if it's required or any of its children have initial values.
+        data[field.name] = groupData;
       }
     } else if (!field.required) {
       // Do nothing.
