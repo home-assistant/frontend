@@ -1,14 +1,12 @@
-import type {
-  Connection,
-  HassConfig,
-  HassEntityState,
-  UnsubscribeFunc,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../common/decorators/consume";
-import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
+import {
+  consumeEntityRegistryEntry,
+  consumeEntityState,
+} from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { isValidEntityId } from "../../../common/entity/valid_entity_id";
@@ -19,22 +17,18 @@ import {
 import "../../../components/ha-alert";
 import "../../../components/ha-card";
 import "../../../components/ha-state-icon";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import {
   apiContext,
-  configContext,
-  connectionContext,
-  entitiesContext,
-  entityStatesHubContext,
   formattersContext,
   internationalizationContext,
   uiContext,
 } from "../../../data/context";
 import { hasCustomType } from "../../../data/lovelace_custom_cards";
 import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
-import {
-  getEnergyDataCollection,
-  validateEnergyCollectionKey,
-} from "../../../data/energy";
+import { validateEnergyCollectionKey } from "../../../data/energy";
+import { EnergyCollectionController } from "../../../data/energy-collection-controller";
+import type { EntityRegistryDisplayEntry } from "../../../data/entity/entity_registry";
 import type { StatisticsMetaData } from "../../../data/recorder";
 import {
   fetchStatistic,
@@ -44,12 +38,11 @@ import {
   isExternalStatistic,
 } from "../../../data/recorder";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type { EntityStatesHub } from "../../../state/entity-states-hub";
+import type { Themes } from "../../../data/ws-themes";
 import type {
   HomeAssistant,
   HomeAssistantApi,
   HomeAssistantFormatters,
-  HomeAssistantUI,
 } from "../../../types";
 import { computeCardSize } from "../common/compute-card-size";
 import { findEntities } from "../common/find-entities";
@@ -83,8 +76,6 @@ const EMPTY_STATE_OBJ = {
   last_changed: "",
   last_updated: "",
 } satisfies HassEntityState;
-
-type StatisticCardUI = Pick<HomeAssistantUI, "themes" | "panelUrl">;
 
 @customElement("hui-statistic-card")
 export class HuiStatisticCard extends LitElement implements LovelaceCard {
@@ -131,15 +122,13 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   @state() private _config?: StatisticCardConfig;
 
-  // Only read to create the energy collection, so it never rerenders the card
-  @consume({ context: entityStatesHubContext, subscribe: true })
-  private _hub?: EntityStatesHub;
-
-  private _unsubHubReady?: UnsubscribeFunc;
-
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
   private _stateObj?: HassEntityState | null;
+
+  @state()
+  @consumeEntityRegistryEntry({ entityIdPath: ["_config", "entity"] })
+  private _entity?: EntityRegistryDisplayEntry;
 
   @state()
   @consume({
@@ -161,36 +150,12 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
   @consume({
     context: uiContext,
     subscribe: true,
-    transform: function (this: HuiStatisticCard, { themes, panelUrl }) {
-      const ui = this._ui;
-      return ui?.themes === themes && ui.panelUrl === panelUrl
-        ? ui
-        : { themes, panelUrl };
-    },
+    transform: ({ themes }) => themes,
   })
-  private _ui?: StatisticCardUI;
-
-  @state()
-  @consume({
-    context: connectionContext,
-    subscribe: true,
-    transform: ({ connection }) => connection,
-  })
-  private _connection?: Connection;
+  private _themes?: Themes;
 
   @consume({ context: apiContext, subscribe: true })
   private _api?: HomeAssistantApi;
-
-  @consume({
-    context: configContext,
-    subscribe: true,
-    transform: ({ config }) => config,
-  })
-  private _hassConfig?: HassConfig;
-
-  @state()
-  @consume({ context: entitiesContext, subscribe: true })
-  private _entities?: HomeAssistant["entities"];
 
   @state() private _value?: number | null;
 
@@ -198,7 +163,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   @state() private _error?: string;
 
-  private _energySub?: UnsubscribeFunc;
+  @state() private _statisticLoaded = false;
 
   @state() private _energyStart?: Date;
 
@@ -221,88 +186,47 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     return hass ? this._legacyHassStates.apply(hass) : hass;
   }
 
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => !this._useEnergyDateSelect() && !this._statisticLoaded
+  );
+
+  constructor() {
+    super();
+    new EnergyCollectionController(this, {
+      config: () => (this._useEnergyDateSelect() ? this._config : undefined),
+      onData: (data) => {
+        this._energyStart = data.start;
+        // Energy selection defines a "day" as:
+        //   start: 00:00:00.000
+        //   end:   23:59:59.999
+        // this is fine for recorder/statistics_during_period, which returns a
+        // full 24 hour dataset for this start/end pair.
+        // recorder/statistic_during_period however expects a full day to be
+        // 00:00:00 to 00:00:00 and in some cases will only use 23 hours worth
+        // of data if the end is before midnight.
+        let end = data.end;
+        if (end && end.getMilliseconds() === 999) {
+          end = new Date(end);
+          end.setMilliseconds(1000);
+        }
+        this._energyEnd = end;
+        this._fetchStatistic();
+      },
+      loading: () => !this._statisticLoaded,
+    });
+  }
+
   public disconnectedCallback() {
     super.disconnectedCallback();
-    this._unsubscribeEnergy();
     clearInterval(this._interval);
   }
 
   public connectedCallback() {
     super.connectedCallback();
-    if (this._useEnergyDateSelect()) {
-      this._subscribeEnergy();
-    } else {
+    if (!this._useEnergyDateSelect()) {
       this._setFetchStatisticTimer();
     }
-  }
-
-  private _subscribeEnergy() {
-    if (
-      this._energySub ||
-      !this.isConnected ||
-      !this._connection ||
-      !this._api ||
-      !this._entities ||
-      !this._hub ||
-      !this._locale ||
-      !this._hassConfig
-    ) {
-      return;
-    }
-    const hub = this._hub;
-    if (!hub.ready) {
-      this._unsubHubReady ??= hub.subscribe(() => {
-        if (hub.ready) {
-          this._stopWaitingForHub();
-          if (this._useEnergyDateSelect()) {
-            this._subscribeEnergy();
-          }
-        }
-      });
-      return;
-    }
-    this._stopWaitingForHub();
-    this._energySub = getEnergyDataCollection(this._connection, {
-      callWS: this._api.callWS,
-      entities: this._entities,
-      states: hub.states,
-      locale: this._locale,
-      config: this._hassConfig,
-      panelUrl: this._ui?.panelUrl ?? "",
-      key: this._config?.collection_key,
-    }).subscribe((data) => {
-      this._energyStart = data.start;
-      // Energy selection defines a "day" as:
-      //   start: 00:00:00.000
-      //   end:   23:59:59.999
-      // this is fine for recorder/statistics_during_period, which returns a
-      // full 24 hour dataset for this start/end pair.
-      // recorder/statistic_during_period however expects a full day to be
-      // 00:00:00 to 00:00:00 and in some cases will only use 23 hours worth
-      // of data if the end is before midnight.
-      let end = data.end;
-      if (end && end.getMilliseconds() === 999) {
-        end = new Date(end);
-        end.setMilliseconds(1000);
-      }
-      this._energyEnd = end;
-      this._fetchStatistic();
-    });
-  }
-
-  private _stopWaitingForHub() {
-    this._unsubHubReady?.();
-    this._unsubHubReady = undefined;
-  }
-
-  private _unsubscribeEnergy() {
-    this._stopWaitingForHub();
-    if (this._energySub) {
-      this._energySub();
-      this._energySub = undefined;
-    }
-    this._energyStart = undefined;
-    this._energyEnd = undefined;
   }
 
   public setConfig(config: StatisticCardConfig): void {
@@ -409,22 +333,25 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           </div>
         </div>
         <div class="info">
-          <span class="value"
-            >${
-              this._value === undefined
-                ? ""
-                : this._value === null
-                  ? "?"
-                  : formatNumber(
-                      this._value,
-                      this._locale,
-                      getNumberFormatOptions(
-                        undefined,
-                        this._entities?.[this._config.entity]
-                      )
-                    )
-            }</span
-          >
+          ${
+            this._statisticLoaded
+              ? html`<span class="value"
+                  >${
+                    this._value === undefined
+                      ? ""
+                      : this._value === null
+                        ? "?"
+                        : formatNumber(
+                            this._value,
+                            this._locale,
+                            getNumberFormatOptions(undefined, this._entity)
+                          )
+                  }</span
+                >`
+              : html`<span class="value placeholder" aria-hidden="true"
+                  >000</span
+                >`
+          }
           <span class="measurement"
             >${
               this._config.unit ||
@@ -439,33 +366,19 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   protected willUpdate(changedProps: PropertyValues) {
     super.willUpdate(changedProps);
-    if (!this._config) {
-      return;
-    }
-
-    const useDateSelect = this._useEnergyDateSelect();
-    if (useDateSelect && !this._energySub) {
-      this._subscribeEnergy();
-      return;
-    }
-    if (!changedProps.has("_config")) {
+    if (!this._config || !changedProps.has("_config")) {
       return;
     }
     const oldConfig = changedProps.get("_config") as
       StatisticCardConfig | undefined;
+    const useDateSelect = this._useEnergyDateSelect();
 
-    if (!useDateSelect && this._energySub) {
-      this._unsubscribeEnergy();
+    if (!useDateSelect && oldConfig?.energy_date_selection) {
+      this._energyStart = undefined;
+      this._energyEnd = undefined;
       this._setFetchStatisticTimer();
-      return;
-    }
-    if (
-      useDateSelect &&
-      this._energySub &&
-      oldConfig?.collection_key !== this._config.collection_key
-    ) {
-      this._unsubscribeEnergy();
-      this._subscribeEnergy();
+    } else if (useDateSelect && !oldConfig?.energy_date_selection) {
+      clearInterval(this._interval);
     }
 
     if (oldConfig?.entity !== this._config.entity) {
@@ -482,19 +395,18 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
 
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
-    if (!this._config || !this._ui?.themes) {
+    if (!this._config || !this._themes) {
       return;
     }
 
     const oldConfig = changedProps.get("_config") as
       StatisticCardConfig | undefined;
-    const oldUi = changedProps.get("_ui") as StatisticCardUI | undefined;
 
     if (
-      (changedProps.has("_ui") && oldUi?.themes !== this._ui.themes) ||
+      changedProps.has("_themes") ||
       (changedProps.has("_config") && oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this._ui.themes, this._config.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -522,6 +434,12 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     if (!this._api || !this._locale || !this._config) {
       return;
     }
+    if (
+      this._useEnergyDateSelect() &&
+      (!this._energyStart || !this._energyEnd)
+    ) {
+      return;
+    }
     try {
       const stats = await fetchStatistic(
         this._api.callWS,
@@ -538,6 +456,7 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
     } catch (e: any) {
       this._error = e.message;
     }
+    this._statisticLoaded = true;
   }
 
   private async _fetchMetadata() {
@@ -620,6 +539,10 @@ export class HuiStatisticCard extends LitElement implements LovelaceCard {
           margin-right: 4px;
           margin-inline-end: 4px;
           margin-inline-start: initial;
+        }
+
+        .value.placeholder {
+          color: transparent;
         }
 
         .measurement {
