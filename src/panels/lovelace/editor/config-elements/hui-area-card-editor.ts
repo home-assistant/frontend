@@ -340,8 +340,7 @@ export class AreaCardEditor implements LovelaceConfigEditor<
     const appearance: HaFormSchema[] = [
       {
         name: "display",
-        type: "expandable",
-        expanded: true,
+        type: "section",
         flatten: true,
         schema: [
           {
@@ -371,13 +370,12 @@ export class AreaCardEditor implements LovelaceConfigEditor<
       },
     ];
 
-    // ha-form shows an expandable even when all its fields are hidden, so
-    // outside compact the group is hidden with the features position.
+    // ha-form shows a section even when all its fields are hidden, so
+    // outside compact the section is hidden with the features position.
     if (structureFields.length) {
       appearance.push({
         name: "structure",
-        type: "expandable",
-        expanded: true,
+        type: "section",
         flatten: true,
         visible: compact
           ? undefined
