@@ -101,6 +101,22 @@ describe("action-handler container (resolve) bindings", () => {
     expect(bActions).toEqual([]);
   });
 
+  it("leaves a child's repeated keydowns uncancelled", () => {
+    bindByHalf();
+    const input = document.createElement("textarea");
+    container.appendChild(input);
+    const ev = new KeyboardEvent("keydown", {
+      key: " ",
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(aActions).toEqual([]);
+    expect(bActions).toEqual([]);
+  });
+
   it("stays inert when the resolver returns null", () => {
     actionHandlerBind(container, { resolve: () => null });
     container.dispatchEvent(mouse("mousedown"));
@@ -422,6 +438,31 @@ describe("action-handler keyboard-only bindings", () => {
       })
     );
     expect(actions).toEqual(["tap"]);
+    el.remove();
+  });
+
+  it("taps once when a key is held down", () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const actions = actionsOn(el);
+    actionHandlerBind(el, { keyboardOnly: true });
+    const keydowns = [false, true, true].map(
+      (repeat) =>
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          repeat,
+          bubbles: true,
+          cancelable: true,
+        })
+    );
+    keydowns.forEach((ev) => el.dispatchEvent(ev));
+    expect(actions).toEqual(["tap"]);
+    // The repeats are cancelled too, so they can't scroll or click natively
+    expect(keydowns.map((ev) => ev.defaultPrevented)).toEqual([
+      true,
+      true,
+      true,
+    ]);
     el.remove();
   });
 });
