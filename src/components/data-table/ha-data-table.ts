@@ -1623,7 +1623,7 @@ export class HaDataTable extends LitElement {
   }
 
   private async _sortFilterData() {
-    const version = this._sortFilterVersion;
+    let version = this._sortFilterVersion;
     this._sortFilterRequestedVersion = version;
     if (this._sortFilterRunning || version === this._sortFilterShownVersion) {
       return;
@@ -1631,16 +1631,17 @@ export class HaDataTable extends LitElement {
     this._sortFilterRunning = true;
     try {
       const sourceData = this.data;
+      const columns = this._sortColumns;
       const filter = this._filter;
       const filteredData = filter
-        ? await this._memFilterData(
-            sourceData,
-            this._sortColumns,
-            filter.trim()
-          )
+        ? await this._memFilterData(sourceData, columns, filter.trim())
         : sourceData;
       if (this._filter !== filter) {
         return;
+      }
+      // Only the sorting can have changed, and this run still picks that up
+      if (this.data === sourceData && this._sortColumns === columns) {
+        version = this._sortFilterVersion;
       }
       const sortedData =
         this.sortColumn && this._sortColumns[this.sortColumn]

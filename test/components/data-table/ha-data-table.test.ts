@@ -392,6 +392,37 @@ describe("ha-data-table updates", () => {
     }
   );
 
+  it.each([
+    { change: "sorting", data: DATA, sorts: 1 },
+    { change: "sorting and data", data: [DATA[2]], sorts: 2 },
+  ])(
+    "sorts $sorts time(s) when $change changes during a slow filter",
+    async ({ data, sorts }) => {
+      const el = await mountTable(DATA, "name");
+      await vi.advanceTimersByTimeAsync(300);
+      vi.mocked(sortData).mockClear();
+      let finish!: () => void;
+      vi.mocked(filterData).mockImplementationOnce(
+        (rows) =>
+          new Promise<DataTableRowData[]>((resolve) => {
+            finish = () => resolve(rows);
+          })
+      );
+
+      el.filter = "e";
+      await vi.advanceTimersByTimeAsync(150);
+      el.sortDirection = "desc";
+      el.data = data;
+      await settle();
+      finish();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(sortData).toHaveBeenCalledTimes(sorts);
+      expect(vi.mocked(sortData).mock.lastCall![2]).toBe("desc");
+      expect(lastShown()).toEqual(names(data));
+    }
+  );
+
   it("filters again for the same search after a failed filter", async () => {
     const el = await mountTable(DATA);
     await vi.advanceTimersByTimeAsync(300);
