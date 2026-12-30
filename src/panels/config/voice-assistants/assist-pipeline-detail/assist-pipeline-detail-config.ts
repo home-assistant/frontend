@@ -7,7 +7,10 @@ import type {
   LocalizeKeys,
 } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { AssistPipeline } from "../../../../data/assist_pipeline";
+import {
+  isAssistGreetingValid,
+  type AssistPipeline,
+} from "../../../../data/assist_pipeline";
 
 @customElement("assist-pipeline-detail-config")
 export class AssistPipelineDetailConfig extends LitElement {
@@ -93,6 +96,15 @@ export class AssistPipelineDetailConfig extends LitElement {
           .data=${this.data}
           .computeLabel=${this._computeLabel}
           .computeHelper=${this._computeHelper}
+          .error=${
+            isAssistGreetingValid(this.data?.greeting)
+              ? undefined
+              : {
+                  greeting: this._localize(
+                    "ui.panel.config.voice_assistants.assistants.pipeline.detail.form.greeting_too_long"
+                  ),
+                }
+          }
         ></ha-form>
       </div>
     `;

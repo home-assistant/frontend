@@ -16,7 +16,10 @@ import type {
   AssistPipeline,
   AssistPipelineMutableParams,
 } from "../../../data/assist_pipeline";
-import { fetchAssistPipelineLanguages } from "../../../data/assist_pipeline";
+import {
+  fetchAssistPipelineLanguages,
+  isAssistGreetingValid,
+} from "../../../data/assist_pipeline";
 import {
   apiContext,
   configContext,
@@ -279,7 +282,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             slot="primaryAction"
             @click=${this._updatePipeline}
             .loading=${this._submitting}
-            .disabled=${!this.isDirtyState}
+            .disabled=${!this.isDirtyState || !isAssistGreetingValid(this._data?.greeting)}
           >
             ${
               isExistingPipeline
@@ -318,6 +321,9 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
   }
 
   private async _updatePipeline() {
+    if (!isAssistGreetingValid(this._data?.greeting)) {
+      return;
+    }
     this._submitting = true;
     try {
       const data = this._data!;
