@@ -52,6 +52,10 @@ export class AssistPipelineDetailConfig extends LitElement {
               : { name: "", type: "constant" },
           ] as const,
         },
+        {
+          name: "greeting",
+          selector: { text: {} },
+        },
       ] as const
   );
 
@@ -59,6 +63,13 @@ export class AssistPipelineDetailConfig extends LitElement {
     schema.name
       ? this._localize(
           `ui.panel.config.voice_assistants.assistants.pipeline.detail.form.${schema.name}` as LocalizeKeys
+        )
+      : "";
+
+  private _computeHelper = (schema): string =>
+    schema.name === "greeting"
+      ? this._localize(
+          "ui.panel.config.voice_assistants.assistants.pipeline.detail.form.greeting_description"
         )
       : "";
 
@@ -81,6 +92,7 @@ export class AssistPipelineDetailConfig extends LitElement {
           .schema=${this._schema(this.supportedLanguages)}
           .data=${this.data}
           .computeLabel=${this._computeLabel}
+          .computeHelper=${this._computeHelper}
         ></ha-form>
       </div>
     `;

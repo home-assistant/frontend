@@ -220,7 +220,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
           <assist-pipeline-detail-config
             .data=${this._data}
             .supportedLanguages=${this._supportedLanguages}
-            keys="name,language"
+            keys="name,language,greeting"
             @value-changed=${this._valueChanged}
             ?autofocus=${!isExistingPipeline}
           ></assist-pipeline-detail-config>
@@ -324,6 +324,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
       const values: AssistPipelineMutableParams = {
         name: data.name!,
         language: data.language!,
+        greeting: data.greeting?.trim() || null,
         conversation_engine: data.conversation_engine!,
         conversation_language: data.conversation_language ?? null,
         prefer_local_intents: data.prefer_local_intents ?? true,
