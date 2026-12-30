@@ -313,6 +313,10 @@ export interface TrendGraphCardFeatureConfig {
   type: "trend-graph";
   hours_to_show?: number;
   detail?: boolean;
+  limits?: {
+    min?: number;
+    max?: number;
+  };
 }
 
 export type ForecastResolution = "daily" | "twice_daily" | "hourly";

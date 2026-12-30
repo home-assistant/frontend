@@ -14970,7 +14970,9 @@
                 "detail": "Show more detail",
                 "data": {
                   "hours_to_show": "[%key:ui::panel::lovelace::editor::card::generic::hours_to_show%]",
-                  "detail": "[%key:ui::panel::lovelace::editor::features::types::trend-graph::detail%]"
+                  "detail": "[%key:ui::panel::lovelace::editor::features::types::trend-graph::detail%]",
+                  "min": "[%key:ui::panel::lovelace::editor::card::sensor::limit_min%]",
+                  "max": "[%key:ui::panel::lovelace::editor::card::sensor::limit_max%]"
                 }
               },
               "temperature-forecast": {
