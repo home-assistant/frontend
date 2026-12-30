@@ -5,11 +5,16 @@ import type {
   DataTableRowData,
   HaDataTable,
 } from "../../../src/components/data-table/ha-data-table";
-import { sortData } from "../../../src/components/data-table/sort-filter";
+import {
+  filterData,
+  sortData,
+} from "../../../src/components/data-table/sort-filter";
 
 vi.mock("../../../src/components/data-table/sort-filter", () => ({
-  filterData: async (data: DataTableRowData[], _columns, filter: string) =>
-    data.filter((row) => row.name.includes(filter)),
+  filterData: vi.fn(
+    async (data: DataTableRowData[], _columns, filter: string) =>
+      data.filter((row) => row.name.includes(filter))
+  ),
   sortData: vi.fn(async (data: DataTableRowData[]) => data),
 }));
 
@@ -355,6 +360,57 @@ describe("ha-data-table updates", () => {
     await settle();
     expect(lastShown()).toEqual(["cherry", "apple"]);
     expect(sortData).toHaveBeenCalled();
+  });
+
+  it.each([
+    { step: "filter", mock: filterData, sorts: 1 },
+    { step: "sort", mock: sortData, sorts: 2 },
+  ])(
+    "never shows the old search when it changes during a slow $step",
+    async ({ mock, sorts }) => {
+      const el = await mountTable(DATA, "name");
+      await vi.advanceTimersByTimeAsync(300);
+      vi.mocked(sortData).mockClear();
+      let finish!: () => void;
+      vi.mocked(mock).mockImplementationOnce(
+        () =>
+          new Promise<DataTableRowData[]>((resolve) => {
+            finish = () => resolve([DATA[0]]);
+          })
+      );
+
+      el.filter = "app";
+      await vi.advanceTimersByTimeAsync(150);
+      el.filter = "che";
+      await vi.advanceTimersByTimeAsync(150);
+      finish();
+      await settle();
+
+      expect(lastShown()).toEqual(["cherry"]);
+      expect(shownRows).not.toContainEqual(["apple"]);
+      expect(sortData).toHaveBeenCalledTimes(sorts);
+    }
+  );
+
+  it("filters again for the same search after a failed filter", async () => {
+    const el = await mountTable(DATA);
+    await vi.advanceTimersByTimeAsync(300);
+    vi.mocked(filterData).mockRejectedValueOnce(new Error("worker failed"));
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => rejections.push(reason);
+    process.on("unhandledRejection", onRejection);
+    try {
+      el.filter = "che";
+      await vi.advanceTimersByTimeAsync(150);
+      await settle();
+      expect(rejections).toHaveLength(1);
+
+      el.sortColumn = "name";
+      await settle();
+      expect(lastShown()).toEqual(["cherry"]);
+    } finally {
+      process.off("unhandledRejection", onRejection);
+    }
   });
 
   it("shows only the last search term while typing", async () => {

@@ -8,18 +8,41 @@ import type {
 } from "./ha-data-table";
 import type { Api, FilterKeyConfig } from "./sort-filter-worker";
 
-let worker: Remote<Api> | undefined;
+let current: { worker: Worker; api: Remote<Api> } | undefined;
 
 const getWorker = () => {
-  if (!worker) {
-    worker = wrap(
-      new Worker(
-        /* webpackChunkName: "sort-filter-worker" */
-        new URL("./sort-filter-worker", import.meta.url)
-      )
+  if (!current) {
+    const worker = new Worker(
+      /* webpackChunkName: "sort-filter-worker" */
+      new URL("./sort-filter-worker", import.meta.url)
     );
+    current = { worker, api: wrap<Api>(worker) };
   }
-  return worker;
+  return current;
+};
+
+// Comlink only listens for messages, so a call to a worker that fails to load
+// would never settle
+const callWorker = async <T>(
+  call: (api: Remote<Api>) => Promise<T>
+): Promise<T> => {
+  const used = getWorker();
+  let onError!: (ev: ErrorEvent) => void;
+  const failed = new Promise<never>((_resolve, reject) => {
+    onError = (ev) => {
+      if (current === used) {
+        current = undefined;
+        used.worker.terminate();
+      }
+      reject(new Error(ev.message || "The sort and filter worker failed"));
+    };
+  });
+  used.worker.addEventListener("error", onError);
+  try {
+    return await Promise.race([call(used.api), failed]);
+  } finally {
+    used.worker.removeEventListener("error", onError);
+  }
 };
 
 export const filterData = async (
@@ -45,10 +68,12 @@ export const filterData = async (
   // The worker only gets the values to search, as copying whole rows there
   // and back blocks the main thread. One array per column copies faster than
   // one per row.
-  const matches = await getWorker().filterRows(
-    filterKeys.map(({ key }) => rows.map((row) => row[key])),
-    filterKeys,
-    filter
+  const matches = await callWorker((api) =>
+    api.filterRows(
+      filterKeys.map(({ key }) => rows.map((row) => row[key])),
+      filterKeys,
+      filter
+    )
   );
   return Array.from(matches, (index) => rows[index]);
 };
@@ -69,11 +94,13 @@ export const sortData = async (
 
   // The worker only gets the values to sort by, as copying whole rows there
   // and back blocks the main thread
-  const order = await getWorker().sortOrder(
-    rows.map((row) => (filterKey ? row[key][filterKey] : row[key])),
-    column,
-    direction,
-    language
+  const order = await callWorker((api) =>
+    api.sortOrder(
+      rows.map((row) => (filterKey ? row[key][filterKey] : row[key])),
+      column,
+      direction,
+      language
+    )
   );
   return Array.from(order, (index) => rows[index]);
 };

@@ -1631,14 +1631,18 @@ export class HaDataTable extends LitElement {
     this._sortFilterRunning = true;
     try {
       const sourceData = this.data;
-      const filteredData = this._filter
+      const filter = this._filter;
+      const filteredData = filter
         ? await this._memFilterData(
             sourceData,
             this._sortColumns,
-            this._filter.trim()
+            filter.trim()
           )
         : sourceData;
-      this._filteredData =
+      if (this._filter !== filter) {
+        return;
+      }
+      const sortedData =
         this.sortColumn && this._sortColumns[this.sortColumn]
           ? await sortData(
               filteredData,
@@ -1648,8 +1652,15 @@ export class HaDataTable extends LitElement {
               this._i18n?.locale?.language
             )
           : filteredData;
+      if (this._filter !== filter) {
+        return;
+      }
+      this._filteredData = sortedData;
       this._filteredDataSourceLength = sourceData.length;
       this._sortFilterShownVersion = version;
+    } catch (err) {
+      this._memFilterData.clear();
+      throw err;
     } finally {
       this._sortFilterRunning = false;
       if (this._sortFilterRequestedVersion !== version) {
