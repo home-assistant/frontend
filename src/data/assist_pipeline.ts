@@ -1,6 +1,10 @@
 import type { Connection } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
-import type { ChatLogToolResult } from "./chat_log";
+import type {
+  ChatLogAssistantContent,
+  ChatLogToolResult,
+  ChatLogToolResultContent,
+} from "./chat_log";
 import {
   conversationAgentHandlesAudio,
   type ConversationResult,
@@ -268,6 +272,53 @@ export interface PipelineRun {
   tts?: PipelineTTSStartEvent["data"] &
     Partial<PipelineTTSEndEvent["data"]> & { done: boolean };
 }
+
+// Rebuild the tool calls and tool results of a run from its intent-progress
+// events, for when the chat log of the conversation is no longer available.
+export const toolContentFromEvents = (
+  events: PipelineRunEvent[]
+): (ChatLogAssistantContent | ChatLogToolResultContent)[] => {
+  const content: (ChatLogAssistantContent | ChatLogToolResultContent)[] = [];
+  let pending: ChatLogAssistantContent | undefined;
+
+  const flush = () => {
+    if (pending) {
+      content.push(pending);
+      pending = undefined;
+    }
+  };
+
+  for (const event of events) {
+    if (event.type !== "intent-progress") {
+      continue;
+    }
+    const delta = event.data.chat_log_delta;
+    if (!delta) {
+      continue;
+    }
+    if (delta.role === "tool_result") {
+      flush();
+      content.push({ ...delta, created: new Date(delta.created) });
+      continue;
+    }
+    // A delta with a role starts a new assistant message.
+    if (delta.role === "assistant") {
+      flush();
+    }
+    if (delta.tool_calls?.length) {
+      pending ??= {
+        role: "assistant",
+        agent_id: "",
+        created: new Date(event.timestamp),
+        tool_calls: [],
+      };
+      pending.tool_calls!.push(...delta.tool_calls);
+    }
+  }
+  flush();
+
+  return content;
+};
 
 export const processEvent = (
   run: PipelineRun | undefined,
