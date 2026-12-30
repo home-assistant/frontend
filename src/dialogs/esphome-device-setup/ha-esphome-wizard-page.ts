@@ -1,12 +1,15 @@
+import type { ContextType } from "@lit/context";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { ensureArray } from "../../common/array/ensure-array";
+import { consume } from "../../common/decorators/consume";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomEvent,
 } from "../../common/dom/fire_event";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-selector/ha-selector";
+import { entitiesContext } from "../../data/context";
 import type { ESPHomeWizardPage } from "../../data/esphome";
 import {
   getESPHomeWizardInputSelector,
@@ -21,9 +24,16 @@ import { entityRowElement } from "../../panels/lovelace/entity-rows/entity-row-e
 export class HaESPHomeWizardPage extends LitElement {
   @property({ attribute: false }) public page!: ESPHomeWizardPage;
 
+  @state()
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities?: ContextType<typeof entitiesContext>;
+
   protected render() {
     return html`
-      ${getESPHomeWizardPageEntities(this.page).map(
+      ${getESPHomeWizardPageEntities(
+        this.page,
+        this._entities ? Object.values(this._entities) : []
+      ).map(
         (entity) =>
           html`${entityRowElement(entity.entity_id, entity.description)}`
       )}

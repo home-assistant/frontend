@@ -51,9 +51,9 @@ export interface ESPHomeWizardInput {
   /** Identifies the input within the device's wizard. */
   key: number;
   description: string;
-  multiple?: boolean;
+  multiple: boolean;
   /** An entity can be picked when it matches any of them. Empty allows every entity. */
-  entity_filters?: ESPHomeWizardEntityFilter[];
+  entity_filters: ESPHomeWizardEntityFilter[];
   /** What the user picked. Empty when nothing is picked yet. */
   entity_ids: string[];
 }

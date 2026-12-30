@@ -67,6 +67,7 @@ const deriveOptions = (
     sendspinEnabled: boolean;
     serialConfigured: boolean;
     wizard: ESPHomeDeviceWizard;
+    entities: { entity_id: string }[];
     zwaveFlowInProgress: boolean;
   }> = {}
 ) => ({
@@ -767,13 +768,23 @@ describe("ESPHome wizard inputs", () => {
   const input = (key: number, entityIds: string[] = []) => ({
     key,
     description: "Door sensor",
+    multiple: false,
+    entity_filters: [],
     entity_ids: entityIds,
   });
   const wizard = (...inputs: ReturnType<typeof input>[]) => ({
     pages: [{ title: "Door", description: "", entities: [], inputs }],
   });
 
-  it("lists the page entities that have no row of their own", () => {
+  const registry = [
+    { entity_id: "switch.a" },
+    { entity_id: "switch.gate_auto_close" },
+    { entity_id: "switch.gate_bluetooth" },
+    { entity_id: "select.gate_speed" },
+    { entity_id: "switch.gate_disabled", disabled_by: "integration" },
+  ];
+
+  it("lists the enabled page entities that have no row of their own", () => {
     // The Bluetooth and Sendspin switches have a row in the dialog already
     const entity = (entity_id: string | null, role = "") => ({
       entity_id,
@@ -781,16 +792,20 @@ describe("ESPHome wizard inputs", () => {
       role,
     });
     expect(
-      getESPHomeWizardPageEntities({
-        title: "Door",
-        description: "",
-        entities: [
-          entity("switch.gate_auto_close"),
-          entity(null),
-          entity("switch.gate_bluetooth", "ble.enabled"),
-          entity("select.gate_speed", "gate.speed"),
-        ],
-      }).map(({ entity_id }) => entity_id)
+      getESPHomeWizardPageEntities(
+        {
+          title: "Door",
+          description: "",
+          entities: [
+            entity("switch.gate_auto_close"),
+            entity(null),
+            entity("switch.gate_disabled"),
+            entity("switch.gate_bluetooth", "ble.enabled"),
+            entity("select.gate_speed", "gate.speed"),
+          ],
+        },
+        registry
+      ).map(({ entity_id }) => entity_id)
     ).toEqual(["switch.gate_auto_close", "select.gate_speed"]);
   });
 
@@ -810,61 +825,38 @@ describe("ESPHome wizard inputs", () => {
       inputs,
     });
     expect(
-      getESPHomeSetupPageStatuses({
-        pages: [
-          // Only the Bluetooth switch, which has a row of its own
-          page("Wireless", [["switch.gate_bluetooth", "ble.enabled"]]),
-          page("Inputs", [], [input(1)]),
-          page("Entities", [["switch.gate_auto_close", ""]]),
-          // Home Assistant has no entity for it
-          page("Missing", [[null, ""]]),
-          page("Empty", []),
-        ],
-      }).map(({ index, title }) => [index, title])
+      getESPHomeSetupPageStatuses(
+        {
+          pages: [
+            // Only the Bluetooth switch, which has a row of its own
+            page("Wireless", [["switch.gate_bluetooth", "ble.enabled"]]),
+            page("Inputs", [], [input(1)]),
+            page("Entities", [["switch.gate_auto_close", ""]]),
+            // Home Assistant has no entity for it
+            page("Missing", [[null, ""]]),
+            page("Disabled", [["switch.gate_disabled", ""]]),
+            page("Empty", []),
+          ],
+        },
+        registry
+      ).map(({ index, title }) => [index, title])
     ).toEqual([
       [1, "Inputs"],
       [2, "Entities"],
     ]);
-    expect(getESPHomeSetupPageStatuses(undefined)).toEqual([]);
+    expect(getESPHomeSetupPageStatuses(undefined, registry)).toEqual([]);
   });
 
-  it("drops filter fields the device left empty", () => {
-    // The selector would match no entity for an empty domain list
+  it("allows every entity without filters", () => {
+    // An empty filter list would match no entity in the selector
     expect(
-      getESPHomeWizardInputSelector({
-        multiple: false,
-        entity_filters: [
-          { integration: "", domain: ["binary_sensor"], device_class: [] },
-          { integration: "met", supported_features: [3] },
-        ],
-      })
-    ).toEqual({
-      entity: {
-        multiple: false,
-        filter: [
-          { domain: ["binary_sensor"] },
-          { integration: "met", supported_features: [3] },
-        ],
-      },
-    });
+      getESPHomeWizardInputSelector({ multiple: true, entity_filters: [] })
+    ).toEqual({ entity: { multiple: true } });
   });
-
-  it.each([undefined, []])(
-    "allows every entity with filters %j",
-    (entityFilters) => {
-      // An empty filter list would match no entity in the selector
-      expect(
-        getESPHomeWizardInputSelector({
-          multiple: true,
-          entity_filters: entityFilters,
-        })
-      ).toEqual({ entity: { multiple: true } });
-    }
-  );
 
   it("gives a page with inputs a status once every input has an entity", () => {
     const status = (...inputs: ReturnType<typeof input>[]) =>
-      getESPHomeSetupPageStatuses(wizard(...inputs))[0].status;
+      getESPHomeSetupPageStatuses(wizard(...inputs), registry)[0].status;
     expect(status(input(1))).toBe("not-started");
     expect(status(input(1, ["binary_sensor.door"]), input(2))).toBe(
       "not-started"
@@ -876,15 +868,18 @@ describe("ESPHome wizard inputs", () => {
 
   it("gives a page that only shows entities no status", () => {
     expect(
-      getESPHomeSetupPageStatuses({
-        pages: [
-          {
-            title: "Gate",
-            description: "",
-            entities: [{ entity_id: "switch.a", description: "", role: "" }],
-          },
-        ],
-      })
+      getESPHomeSetupPageStatuses(
+        {
+          pages: [
+            {
+              title: "Gate",
+              description: "",
+              entities: [{ entity_id: "switch.a", description: "", role: "" }],
+            },
+          ],
+        },
+        registry
+      )
     ).toEqual([
       { index: 0, title: "Gate", description: "", status: undefined },
     ]);
@@ -920,7 +915,10 @@ describe("ESPHome wizard inputs", () => {
     ];
     const status = deriveESPHomeSetupStatus(
       capabilities(),
-      deriveOptions({ wizard: { pages } })
+      deriveOptions({
+        wizard: { pages },
+        entities: [{ entity_id: "switch.a" }],
+      })
     );
     expect(status).toEqual({
       pages: [
@@ -1021,16 +1019,22 @@ describe("resolveESPHomeWizardTexts", () => {
           {
             key: 1,
             description: placeholder("fan::entity_component::_::name"),
+            multiple: false,
+            entity_filters: [],
             entity_ids: [],
           },
           {
             key: 2,
             description: placeholder("lock::title"),
+            multiple: false,
+            entity_filters: [],
             entity_ids: [],
           },
           {
             key: 3,
             description: placeholder("light::entity_component::_::name"),
+            multiple: false,
+            entity_filters: [],
             entity_ids: ["light.a"],
           },
         ],

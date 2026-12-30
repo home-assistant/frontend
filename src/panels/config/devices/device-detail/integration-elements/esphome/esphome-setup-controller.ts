@@ -291,7 +291,9 @@ export class ESPHomeSetupController implements ReactiveController {
           this._getEntities()
         ),
         mediaPlayerSupported: audio.supported,
-        wizardPages: getESPHomeSetupPageStatuses(this._wizard).length > 0,
+        wizardPages:
+          getESPHomeSetupPageStatuses(this._wizard, this._getEntities())
+            .length > 0,
       })
     ) {
       return undefined;
@@ -304,6 +306,7 @@ export class ESPHomeSetupController implements ReactiveController {
       musicAssistantConfigured: this._musicAssistantConfigured,
       serialConfigured: this._serialConfigured,
       wizard: this._wizard,
+      entities: this._getEntities(),
     });
     // Unknown usage is not a completed setup. List the row so the banner stays,
     // without storing a configured or unconfigured scan.

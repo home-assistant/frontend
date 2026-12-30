@@ -150,17 +150,35 @@ export const getESPHomeWizardSwitches = (
   return switches;
 };
 
+// The device page passes full registry entries, including disabled ones
+const isEnabledEntity = (
+  entityId: string | null | undefined,
+  entities: Iterable<ESPHomeDeviceEntityRef>
+): entityId is string => {
+  if (!entityId) {
+    return false;
+  }
+  for (const entity of entities) {
+    if (entity.entity_id === entityId) {
+      return !entity.disabled_by;
+    }
+  }
+  return false;
+};
+
 /**
  * The entities of a wizard page that the user can see and control, without the
- * ones Home Assistant has no entity for and the ones the setup dialog already
- * shows in a row of their own.
+ * ones Home Assistant has no enabled entity for and the ones the setup dialog
+ * already shows in a row of their own.
  */
 export const getESPHomeWizardPageEntities = (
-  page: ESPHomeWizardPage
+  page: ESPHomeWizardPage,
+  entities: ESPHomeDeviceEntityRef[]
 ): (ESPHomeWizardEntity & { entity_id: string })[] =>
   page.entities.filter(
     (entity): entity is ESPHomeWizardEntity & { entity_id: string } =>
-      Boolean(entity.entity_id) && !(entity.role in WIZARD_SWITCH_ROLES)
+      !(entity.role in WIZARD_SWITCH_ROLES) &&
+      isEnabledEntity(entity.entity_id, entities)
   );
 
 const getESPHomeWizardInputs = (
@@ -180,11 +198,15 @@ export const getESPHomeWizardInput = (
  * show is skipped, and a page without inputs has no status.
  */
 export const getESPHomeSetupPageStatuses = (
-  wizard: ESPHomeDeviceWizard | undefined
+  wizard: ESPHomeDeviceWizard | undefined,
+  entities: ESPHomeDeviceEntityRef[]
 ): ESPHomeSetupPageStatus[] =>
   (wizard?.pages ?? []).flatMap((page, index) => {
     const inputs = page.inputs ?? [];
-    if (!inputs.length && !getESPHomeWizardPageEntities(page).length) {
+    if (
+      !inputs.length &&
+      !getESPHomeWizardPageEntities(page, entities).length
+    ) {
       return [];
     }
     return {
@@ -285,43 +307,15 @@ export const withESPHomeWizardInput = (
 
 /** The entity selector that picks the entities an input accepts. */
 export const getESPHomeWizardInputSelector = (input: {
-  multiple?: boolean;
-  entity_filters?: ESPHomeWizardEntityFilter[];
-}): EntitySelector => {
-  // Core sends unset fields as "" or [], which the selector would read as a filter nothing matches
-  const filter = (input.entity_filters ?? []).map((entityFilter) => ({
-    ...(entityFilter.integration && { integration: entityFilter.integration }),
-    ...(entityFilter.domain?.length && { domain: entityFilter.domain }),
-    ...(entityFilter.device_class?.length && {
-      device_class: entityFilter.device_class,
-    }),
-    ...(entityFilter.supported_features?.length && {
-      supported_features: entityFilter.supported_features,
-    }),
-  }));
-  return {
-    entity: {
-      multiple: Boolean(input.multiple),
-      ...(filter.length && { filter }),
-    },
-  };
-};
-
-// The device page passes full registry entries, including disabled ones
-const isEnabledEntity = (
-  entityId: string | undefined,
-  entities: Iterable<ESPHomeDeviceEntityRef>
-): entityId is string => {
-  if (!entityId) {
-    return false;
-  }
-  for (const entity of entities) {
-    if (entity.entity_id === entityId) {
-      return !entity.disabled_by;
-    }
-  }
-  return false;
-};
+  multiple: boolean;
+  entity_filters: ESPHomeWizardEntityFilter[];
+}): EntitySelector => ({
+  entity: {
+    multiple: input.multiple,
+    // An empty filter list would match no entity in the selector
+    ...(input.entity_filters.length && { filter: input.entity_filters }),
+  },
+});
 
 export const deviceHasMediaPlayerEntity = (
   deviceId: string,
@@ -431,6 +425,8 @@ export const deriveESPHomeSetupStatus = (
     sendspinEnabled?: boolean;
     serialConfigured?: boolean;
     wizard?: ESPHomeDeviceWizard;
+    /** The registry entries the wizard entities are looked up in. */
+    entities?: ESPHomeDeviceEntityRef[];
     zwaveFlowInProgress?: boolean;
   }
 ): ESPHomeSetupStatus => {
@@ -472,7 +468,10 @@ export const deriveESPHomeSetupStatus = (
     status.serial = options.serialConfigured ? "completed" : "not-started";
   }
 
-  const pages = getESPHomeSetupPageStatuses(options.wizard);
+  const pages = getESPHomeSetupPageStatuses(
+    options.wizard,
+    options.entities ?? []
+  );
   if (pages.length) {
     status.pages = pages;
   }

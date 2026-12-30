@@ -923,6 +923,7 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
               this._serialPorts
             ),
       wizard: this._wizard,
+      entities: this._entities ? Object.values(this._entities) : [],
       zwaveFlowInProgress:
         findESPHomeZWaveFlow(this._zwaveFlows, this._macAddress) !== undefined,
     });
