@@ -163,6 +163,7 @@ class HuiNumberEntityRow extends LitElement implements LovelaceRow {
       flex-grow: 2;
     }
     .state {
+      flex-shrink: 0;
       min-width: 45px;
       text-align: end;
     }
