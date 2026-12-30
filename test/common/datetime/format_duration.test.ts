@@ -7,6 +7,7 @@ import {
   formatDurationNarrow,
   formatNumericDuration,
 } from "../../../src/common/datetime/format_duration";
+import type { HaDurationData } from "../../../src/components/ha-duration-input";
 import type { FrontendLocaleData } from "../../../src/data/translation";
 import {
   DateFormat,
@@ -151,6 +152,32 @@ describe("formatNumericDuration", () => {
     [{ hours: 1, milliseconds: 500 }, "1:00:00.5"],
     [{ seconds: 2, milliseconds: 0 }, "2 seconds"],
   ])("includes the milliseconds of %j", (duration, expected) => {
+    expect(formatNumericDuration(LOCALE, duration)).toBe(expected);
+  });
+
+  it.each([
+    [{ seconds: "1" }, "1 second"],
+    [{ seconds: "1", milliseconds: "500" }, "1.5 seconds"],
+    [{ minutes: "1", seconds: "5" }, "1:05"],
+  ])("adds up the quoted numbers of %j", (duration, expected) => {
+    expect(
+      formatNumericDuration(LOCALE, duration as unknown as HaDurationData)
+    ).toBe(expected);
+  });
+
+  it.each([
+    [{ minutes: 1, seconds: 59, milliseconds: 1500 }, "2:00.5"],
+    [{ hours: 1, minutes: 59, seconds: 59, milliseconds: 1500 }, "2:00:00.5"],
+    [
+      { days: 1, hours: 23, minutes: 59, seconds: 59, milliseconds: 1000 },
+      "2 days 0:00:00",
+    ],
+    [{ minutes: 1, seconds: 59, milliseconds: 999.9 }, "2:00"],
+    // A unit that is not used stays unused
+    [{ seconds: 90 }, "90 seconds"],
+    [{ minutes: 90 }, "90:00"],
+    [{ minutes: 1, seconds: 59.9995 }, "1:59.9995"],
+  ])("carries the overflow of %j", (duration, expected) => {
     expect(formatNumericDuration(LOCALE, duration)).toBe(expected);
   });
 
