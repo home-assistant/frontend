@@ -28,10 +28,12 @@
   },
   "lockFileMaintenance": {
     "description": [
-      "Weekly, because this is how transitive dependencies get their security fixes"
+      "Weekly, because this is how transitive dependencies get their security fixes",
+      "It has no release timestamp, so a minimum release age would stay pending forever. pnpm still enforces the one in pnpm-workspace.yaml"
     ],
     "enabled": true,
-    "schedule": ["before 4am on monday"]
+    "schedule": ["before 4am on monday"],
+    "minimumReleaseAge": null
   },
   "customDatasources": {
     "ha-core-python": {
