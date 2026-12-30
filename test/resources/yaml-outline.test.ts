@@ -10,8 +10,8 @@ import {
   unquoteYamlScalar,
 } from "../../src/resources/yaml_outline";
 
-// The outline decides which field the cursor is in for completions, hover and
-// lint. A mistake here sends suggestions and warnings to the wrong level.
+// The outline decides which field the cursor is in for completions and
+// hover. A mistake here sends suggestions to the wrong level.
 
 const lines = (doc: string) => doc.split("\n");
 

@@ -1,10 +1,10 @@
 /**
- * Field-aware completions, hover tooltips and lint diagnostics for YAML
- * documents described by a `YamlFieldSchema`, such as triggers, conditions,
+ * Field-aware completions and hover tooltips for YAML documents
+ * described by a `YamlFieldSchema`, such as triggers, conditions,
  * actions, automations and scripts.
  *
- * Everything works on a `YamlOutline` of the document, so completions, hover
- * and lint agree on which field a key or value belongs to.
+ * Everything works on a `YamlOutline` of the document, so completions and
+ * hover agree on which field a key or value belongs to.
  *
  * The module is free of Lit and Home Assistant runtime state so it can live in
  * the same lazy chunk as CodeMirror.
@@ -16,7 +16,6 @@ import type {
   CompletionResult,
 } from "@codemirror/autocomplete";
 import { snippetCompletion } from "@codemirror/autocomplete";
-import type { Diagnostic } from "@codemirror/lint";
 import type { EditorState, Text } from "@codemirror/state";
 import type { EditorView, Tooltip } from "@codemirror/view";
 import type {
@@ -47,7 +46,6 @@ import type {
 } from "./yaml_field_schema";
 import {
   describeYamlField,
-  hasAllowUnknownFields,
   selectorType,
   yamlFieldsFor,
 } from "./yaml_field_schema";
@@ -811,133 +809,4 @@ export const haYamlHoverSource = (
     above: true,
     create: () => ({ dom }),
   };
-};
-
-// ---------------------------------------------------------------------------
-// Linting
-// ---------------------------------------------------------------------------
-
-const isTemplateOrAlias = (value: string) =>
-  value.includes("{{") || value.includes("{%") || /^[*!&]/.test(value);
-
-/**
- * Produces lint diagnostics for a YAML document, at every mapping level the
- * schema describes:
- *   - keys the schema doesn't know, unless the level was marked with
- *     `allowUnknownFields()`
- *   - required keys that are missing
- *   - values that are not one of the options of a select
- *
- * All are warnings: Home Assistant decides what is valid, not the schema.
- */
-export const haYamlLintSource = (
-  view: EditorView,
-  schema: YamlFieldSchema,
-  localize?: LocalizeFunc
-): Diagnostic[] => {
-  const outline = outlineOf(view.state.doc);
-  if (!outline.root) return [];
-  const resolver = new YamlSchemaResolver(schema);
-  const diagnostics: Diagnostic[] = [];
-
-  const lintValue = (token: YamlOutlineToken, field: YamlFieldSchema) => {
-    const selector = field.selector as SelectSelector | undefined;
-    if (!selector?.select || selector.select.custom_value) return;
-    const options = selectOptions(selector).map((option) => option.value);
-    if (!options.length) return;
-    const isOption = (text: string) =>
-      options.includes(text) ||
-      (field.ignoreCase &&
-        options.some((option) => option.toLowerCase() === text.toLowerCase()));
-    const value = stripYamlComment(token.value);
-    const scalars = value.startsWith("[")
-      ? splitYamlFlowSequence(value)
-      : value
-        ? [{ text: value, offset: 0 }]
-        : [];
-    for (const scalar of scalars) {
-      const text = unquoteYamlScalar(scalar.text);
-      if (isTemplateOrAlias(scalar.text) || isOption(text)) continue;
-      diagnostics.push({
-        from: token.valueFrom + scalar.offset,
-        to: token.valueFrom + scalar.offset + scalar.text.length,
-        severity: "warning",
-        message:
-          localize?.("ui.components.yaml-editor.schema.unknown_value", {
-            value: text,
-            options: options.join(", "),
-          }) ||
-          `Unknown value "${text}". Expected one of: ${options.join(", ")}`,
-      });
-    }
-  };
-
-  const lintToken = (token: YamlOutlineToken) => {
-    if (token.child?.kind === "mapping") {
-      lintMapping(token.child);
-    } else if (token.child?.kind === "sequence") {
-      token.child.items.forEach(lintToken);
-    } else {
-      const field = resolver.fieldOfToken(token);
-      if (field) lintValue(token, field);
-    }
-  };
-
-  const lintMapping = (mapping: YamlOutlineMapping) => {
-    const fields = resolver.fieldsOf(mapping);
-    if (!fields || !mapping.entries.length) return;
-    // A merge key brings in keys from elsewhere, so the type of the mapping
-    // and the keys it holds aren't known.
-    const merged = mapping.entries.some((entry) => entry.key === "<<");
-    const open = merged || hasAllowUnknownFields(fields);
-    const present = new Set<string>();
-
-    for (const entry of mapping.entries) {
-      present.add(entry.key);
-      if (fieldOf(fields, entry.key)) {
-        lintToken(entry);
-      } else if (!open) {
-        diagnostics.push({
-          from: entry.keyFrom,
-          to: entry.keyTo,
-          severity: "warning",
-          message:
-            localize?.("ui.components.yaml-editor.schema.unknown_field", {
-              field: entry.key,
-            }) || `Unknown field "${entry.key}"`,
-        });
-      }
-    }
-
-    if (merged) return;
-
-    // Point missing keys at the key or list item holding the mapping, or at
-    // its first key for the document itself.
-    const owner = mapping.owner;
-    const anchor =
-      owner?.kind === "entry"
-        ? { from: owner.keyFrom, to: owner.keyTo }
-        : owner?.kind === "item"
-          ? { from: owner.dashFrom, to: owner.dashFrom + 1 }
-          : { from: mapping.entries[0].keyFrom, to: mapping.entries[0].keyTo };
-    for (const [key, field] of Object.entries(fields)) {
-      if (field.required && !present.has(key)) {
-        diagnostics.push({
-          ...anchor,
-          severity: "warning",
-          message:
-            localize?.("ui.components.yaml-editor.schema.missing_field", {
-              field: key,
-            }) || `Required field "${key}" is missing`,
-        });
-      }
-    }
-  };
-
-  if (outline.root.kind === "mapping") {
-    lintMapping(outline.root);
-  } else {
-    outline.root.items.forEach(lintToken);
-  }
-  return diagnostics;
 };

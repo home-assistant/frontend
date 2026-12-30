@@ -1,7 +1,6 @@
 /**
  * YAML field schemas of automations, scripts and their triggers, conditions
- * and actions. The YAML editor uses them for completions, hover tooltips and
- * linting.
+ * and actions. The YAML editor uses them for completions and hover tooltips.
  *
  * The schemas combine static descriptions of the built-in types with the
  * trigger, condition and action descriptions the backend sends. They don't
@@ -46,10 +45,6 @@ import type {
   YamlFieldSchemaMap,
   YamlMappingView,
 } from "../../../resources/yaml_field_schema";
-import {
-  allowUnknownFields,
-  hasAllowUnknownFields,
-} from "../../../resources/yaml_field_schema";
 
 // ---------------------------------------------------------------------------
 // Building blocks
@@ -84,15 +79,6 @@ const field = (
 });
 
 type FieldResolver = (mapping: YamlMappingView) => YamlFieldSchemaMap;
-
-/** Copies a map with extra fields, keeping whether it allows unknown keys. */
-const extendFields = (
-  fields: YamlFieldSchemaMap,
-  extra: YamlFieldSchemaMap
-): YamlFieldSchemaMap => {
-  const result = { ...fields, ...extra };
-  return hasAllowUnknownFields(fields) ? allowUnknownFields(result) : result;
-};
 
 /** A value of a record by key, ignoring keys of the object prototype. */
 const own = <T>(
@@ -466,10 +452,7 @@ const BUILT_IN_TRIGGER_FIELDS: Record<string, YamlFieldSchemaMap> = {
     for: field("triggers.state.for", DURATION),
   },
   sun: {
-    event: field("triggers.sun.event", SUN_EVENTS, {
-      required: true,
-      ignoreCase: true,
-    }),
+    event: field("triggers.sun.event", SUN_EVENTS, { required: true }),
     offset: field("triggers.sun.offset", TEXT),
   },
   tag: {
@@ -497,8 +480,7 @@ const BUILT_IN_TRIGGER_FIELDS: Record<string, YamlFieldSchemaMap> = {
     webhook_id: field("triggers.webhook.webhook_id", TEXT, { required: true }),
     allowed_methods: field(
       "triggers.webhook.allowed_methods",
-      select(["GET", "HEAD", "POST", "PUT"], { multiple: true }),
-      { ignoreCase: true }
+      select(["GET", "HEAD", "POST", "PUT"], { multiple: true })
     ),
     local_only: field("triggers.webhook.local_only", BOOLEAN),
   },
@@ -508,9 +490,6 @@ const BUILT_IN_TRIGGER_FIELDS: Record<string, YamlFieldSchemaMap> = {
     event: field("triggers.zone.event", ENTER_LEAVE),
   },
 };
-
-// Device triggers take fields that depend on the integration.
-const OPEN_TRIGGER_TYPES = new Set(["device"]);
 
 const triggerResolver = memoizeOne(
   (localize: LocalizeFunc, descriptions?: TriggerDescriptions) => {
@@ -578,19 +557,16 @@ const triggerResolver = memoizeOne(
         };
       } else if (builtIn) {
         fields = { ...common, ...builtIn };
-        if (OPEN_TRIGGER_TYPES.has(type)) {
-          allowUnknownFields(fields);
-        }
       } else {
         // A trigger the frontend doesn't know, such as one of an
         // integration that is not loaded.
-        fields = allowUnknownFields({ ...common });
+        fields = common;
       }
       cache.set(cacheKey, fields);
       return fields;
     };
 
-    const listFields: YamlFieldSchemaMap = allowUnknownFields({});
+    const listFields: YamlFieldSchemaMap = {};
 
     const resolve: FieldResolver = (mapping) => {
       const keys = mapping.keys;
@@ -638,13 +614,11 @@ const BUILT_IN_CONDITION_FIELDS: Record<string, YamlFieldSchemaMap> = {
     attribute: field("conditions.state.attribute", ATTRIBUTE),
     state: field("conditions.state.state", STATES, { required: true }),
     for: field("conditions.state.for", DURATION),
-    match: field("conditions.state.match", select(["all", "any"]), {
-      ignoreCase: true,
-    }),
+    match: field("conditions.state.match", select(["all", "any"])),
   },
   sun: {
-    after: field("conditions.sun.after", SUN_EVENTS, { ignoreCase: true }),
-    before: field("conditions.sun.before", SUN_EVENTS, { ignoreCase: true }),
+    after: field("conditions.sun.after", SUN_EVENTS),
+    before: field("conditions.sun.before", SUN_EVENTS),
     after_offset: field("conditions.sun.after_offset", TEXT),
     before_offset: field("conditions.sun.before_offset", TEXT),
   },
@@ -670,8 +644,6 @@ const BUILT_IN_CONDITION_FIELDS: Record<string, YamlFieldSchemaMap> = {
 };
 
 const LOGICAL_CONDITIONS = ["and", "or", "not"] as const;
-
-const OPEN_CONDITION_TYPES = new Set(["device"]);
 
 const conditionResolver = memoizeOne(
   (localize: LocalizeFunc, descriptions?: ConditionDescriptions) => {
@@ -744,12 +716,9 @@ const conditionResolver = memoizeOne(
         }
         const builtIn = own(BUILT_IN_CONDITION_FIELDS, type);
         if (builtIn) {
-          const fields = { ...base, ...builtIn };
-          return OPEN_CONDITION_TYPES.has(type)
-            ? allowUnknownFields(fields)
-            : fields;
+          return { ...base, ...builtIn };
         }
-        return allowUnknownFields({ ...base });
+        return base;
       });
 
     // `and: [...]`, `or: [...]` and `not: [...]`, and `condition: [...]` for
@@ -840,12 +809,12 @@ const serviceDataFields = (
   elsewhere: DataElsewhere
 ): Pick<YamlFieldSchema, "fields" | "resolveFields"> => {
   if (!service || OPEN_DATA_DOMAINS.has(domain)) {
-    return { fields: allowUnknownFields({}) };
+    return { fields: {} };
   }
   const descriptions = getServiceFlatFields(service.fields);
   // Services without described fields often take data anyway.
   if (!descriptions.length) {
-    return { fields: allowUnknownFields({}) };
+    return { fields: {} };
   }
   const fields: YamlFieldSchemaMap = {};
   for (const [key, description] of descriptions) {
@@ -991,13 +960,13 @@ const actionResolver = memoizeOne(
           { legacy: true }
         ),
       },
-      device_action: allowUnknownFields({
+      device_action: {
         device_id: field("actions.device.device_id", DEVICE, {
           required: true,
         }),
         domain: field("actions.device.domain", TEXT, { required: true }),
         type: field("actions.device.type", TEXT),
-      }),
+      },
       repeat: {
         repeat: field("actions.repeat.repeat", undefined, {
           required: true,
@@ -1062,7 +1031,7 @@ const actionResolver = memoizeOne(
     const fieldsOfType = (type: string): YamlFieldSchemaMap => {
       let fields = withBase.get(type);
       if (!fields) {
-        fields = extendFields(byType[type]!, ACTION_BASE);
+        fields = { ...byType[type]!, ...ACTION_BASE };
         withBase.set(type, fields);
       }
       return fields;
@@ -1073,7 +1042,7 @@ const actionResolver = memoizeOne(
       string,
       YamlFieldSchema,
     ] => [key, { ...value, required: false }];
-    const unknownFields: YamlFieldSchemaMap = allowUnknownFields({
+    const unknownFields: YamlFieldSchemaMap = {
       ...Object.fromEntries(
         [
           ["action", resolveService(undefined, false, {}).action] as [
@@ -1098,7 +1067,7 @@ const actionResolver = memoizeOne(
         ].map(optional)
       ),
       ...ACTION_BASE,
-    });
+    };
 
     const conditionActions = new WeakMap<
       YamlFieldSchemaMap,
@@ -1122,7 +1091,8 @@ const actionResolver = memoizeOne(
         const fields = resolveCondition(mapping);
         let result = conditionActions.get(fields);
         if (!result) {
-          result = extendFields(fields, {
+          result = {
+            ...fields,
             ...(fields.condition
               ? {
                   condition: {
@@ -1132,7 +1102,7 @@ const actionResolver = memoizeOne(
                 }
               : {}),
             continue_on_error: ACTION_BASE.continue_on_error,
-          });
+          };
           conditionActions.set(fields, result);
         }
         return result;
@@ -1165,8 +1135,7 @@ const modeFields = (localize: LocalizeFunc): YamlFieldSchemaMap => ({
       "info",
       "debug",
       "notset",
-    ]),
-    { ignoreCase: true }
+    ])
   ),
   mode: field(
     "automation.mode",
@@ -1278,13 +1247,13 @@ const automationResolver = memoizeOne(
         return result;
       },
       // Values set next to the blueprint override the ones it creates.
-      allowUnknownFields({
+      {
         alias: field("automation.alias", TEXT),
         description: field("automation.description", MULTILINE_TEXT),
         id: field("automation.id", TEXT),
         initial_state: field("automation.initial_state", BOOLEAN),
         use_blueprint: blueprintFields("automation.use_blueprint"),
-      })
+      }
     );
   }
 );
@@ -1316,15 +1285,12 @@ const scriptResolver = memoizeOne(
       }),
       trace: TRACE,
     };
-    return withBlueprint(
-      () => fields,
-      allowUnknownFields({
-        alias: field("script.alias", TEXT),
-        description: field("script.description", MULTILINE_TEXT),
-        icon: field("script.icon", { icon: null }),
-        use_blueprint: blueprintFields("script.use_blueprint"),
-      })
-    );
+    return withBlueprint(() => fields, {
+      alias: field("script.alias", TEXT),
+      description: field("script.description", MULTILINE_TEXT),
+      icon: field("script.icon", { icon: null }),
+      use_blueprint: blueprintFields("script.use_blueprint"),
+    });
   }
 );
 

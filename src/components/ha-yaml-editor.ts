@@ -40,8 +40,8 @@ export class HaYamlEditor extends LitElement {
   @property({ attribute: false }) public yamlSchema: Schema = YAML11_SCHEMA;
 
   /**
-   * Describes the fields of the document, for completions, hover tooltips
-   * and linting in the code editor.
+   * Describes the fields of the document, for completions and hover tooltips
+   * in the code editor.
    */
   @property({ attribute: false })
   public yamlFieldSchema?: YamlFieldSchema;

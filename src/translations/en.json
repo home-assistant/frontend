@@ -1829,9 +1829,6 @@
           "required": "Required",
           "example": "Example: {value}",
           "default": "Default: {value}",
-          "unknown_field": "Unknown field: {field}",
-          "missing_field": "Required field missing: {field}",
-          "unknown_value": "Unknown value: {value}. Expected one of: {options}",
           "jinja_template": "Jinja2 template",
           "jinja_block": "Jinja2 block"
         }

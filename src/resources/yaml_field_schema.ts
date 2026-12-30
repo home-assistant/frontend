@@ -21,8 +21,8 @@ export interface YamlMappingView {
 }
 
 /**
- * Describes a YAML field for editor assistance: completions, hover tooltips
- * and linting in `ha-code-editor`.
+ * Describes a YAML field for editor assistance: completions and hover
+ * tooltips in `ha-code-editor`.
  *
  * It maps closely to the fields of trigger, condition and service
  * descriptions, so those can be forwarded with little conversion. It is
@@ -46,8 +46,6 @@ export interface YamlFieldSchema {
    * `service`, which `action` replaced.
    */
   legacy?: boolean;
-  /** Whether the options of the selector also match in another case. */
-  ignoreCase?: boolean;
   /** Example value shown on hover. */
   example?: unknown;
   /** Default value shown on hover. */
@@ -65,34 +63,8 @@ export interface YamlFieldSchema {
   resolveFields?: (mapping: YamlMappingView) => YamlFieldSchemaMap | undefined;
 }
 
-/**
- * A map of YAML key to field schema.
- *
- * Keys are the YAML keys valid at this mapping level. See
- * `allowUnknownFields()` for levels where that set is not known up front.
- */
+/** A map of the YAML keys known at a mapping level to their field schema. */
 export type YamlFieldSchemaMap = Record<string, YamlFieldSchema>;
-
-// A WeakSet rather than a property, so spreading a marked map into a new one
-// doesn't carry the mark along without the caller asking for it.
-const OPEN_MAPS = new WeakSet<YamlFieldSchemaMap>();
-
-/**
- * Mark a `YamlFieldSchemaMap` so the linter does not warn about keys it does
- * not list. Use it where the full set of valid keys is not known, such as
- * device triggers that take integration-specific fields. Returns the same
- * object.
- */
-export const allowUnknownFields = (
-  map: YamlFieldSchemaMap
-): YamlFieldSchemaMap => {
-  OPEN_MAPS.add(map);
-  return map;
-};
-
-/** Whether the map was marked with `allowUnknownFields()`. */
-export const hasAllowUnknownFields = (map: YamlFieldSchemaMap): boolean =>
-  OPEN_MAPS.has(map);
 
 /** The translated description of a field, if it has one. */
 export const describeYamlField = (
