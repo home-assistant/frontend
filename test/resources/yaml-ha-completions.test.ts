@@ -10,20 +10,22 @@ import type { HaYamlCompletionContext } from "../../src/resources/yaml_ha_comple
 import {
   haYamlCompletionSource,
   haYamlHoverSource,
+  haYamlLintSource,
   yamlSchemaCompletesValue,
 } from "../../src/resources/yaml_ha_completions";
 import type {
   YamlFieldSchema,
   YamlFieldSchemaMap,
 } from "../../src/resources/yaml_field_schema";
+import { allowUnknownFields } from "../../src/resources/yaml_field_schema";
 
-// These tests protect which keys and values the YAML editor offers at each
-// level of a document.
+// These tests protect which keys and values the YAML editor offers and flags
+// at each level of a document.
 
 const stateFor = (doc: string) =>
   EditorState.create({ doc, extensions: [jinja({ base: yaml() })] });
 
-// The hover source only reads `view.state`.
+// The lint and hover sources only read `view.state`.
 const viewFor = (doc: string) => ({ state: stateFor(doc) }) as EditorView;
 
 const entity = (
@@ -100,7 +102,7 @@ const SCHEMA: YamlFieldSchema = {
     value_template: { selector: { template: null } },
     trace: { fields: { stored_traces: { selector: { number: null } } } },
     variables: { selector: { object: null } },
-    data: { fields: {} },
+    data: { fields: allowUnknownFields({}) },
   },
 };
 
@@ -317,6 +319,82 @@ describe("yamlSchemaCompletesValue", () => {
     expect(completesValue("data:\n  entity_id: li|")).toBe(false);
     expect(completesValue("variables: li|")).toBe(false);
     expect(completesValue("mode: { entity_id: li|")).toBe(false);
+  });
+});
+
+describe("haYamlLintSource", () => {
+  const lint = (doc: string) =>
+    haYamlLintSource(viewFor(doc), SCHEMA).map((diagnostic) => ({
+      severity: diagnostic.severity,
+      text: doc.slice(diagnostic.from, diagnostic.to),
+      message: diagnostic.message,
+    }));
+
+  test("accepts a document that matches the schema", () => {
+    expect(
+      lint(
+        "triggers:\n  - trigger: state\n    entity_id: light.kitchen\nmode: single\n"
+      )
+    ).toEqual([]);
+  });
+
+  test("warns about keys the schema doesn't know, at any depth", () => {
+    expect(
+      lint("triggers:\n  - trigger: state\n    entity_id: a\n    too: on")
+    ).toEqual([expect.objectContaining({ severity: "warning", text: "too" })]);
+  });
+
+  test("allows any key where the schema says so", () => {
+    expect(lint("triggers: []\ndata:\n  anything: 1")).toEqual([]);
+  });
+
+  test("reports a missing required key at the key or item holding it", () => {
+    expect(lint("triggers:\n  - trigger: state\n    for: 5")).toEqual([
+      expect.objectContaining({ severity: "warning", text: "-" }),
+    ]);
+    expect(lint("alias: Test")).toEqual([
+      expect.objectContaining({ severity: "warning", text: "alias" }),
+    ]);
+  });
+
+  test("accepts any keys, and misses none, next to a merge key", () => {
+    expect(lint("triggers:\n  - <<: *base\n    for: 5\nmode: single")).toEqual(
+      []
+    );
+  });
+
+  test("accepts legacy keys", () => {
+    expect(
+      lint("triggers:\n  - trigger: state\n    entity_id: a\n    platform: x")
+    ).toEqual([]);
+  });
+
+  test("warns about values that are not an option of a select", () => {
+    expect(lint("triggers: []\nmode: singel")).toEqual([
+      expect.objectContaining({ severity: "warning", text: "singel" }),
+    ]);
+    expect(
+      lint("triggers:\n  - trigger: zone\n    event: [enter, leeve]")
+    ).toEqual([expect.objectContaining({ text: "leeve" })]);
+  });
+
+  test("accepts templates, and any value of a select with custom values", () => {
+    expect(
+      lint("triggers:\n  - trigger: custom.trigger\nmode: \"{{ 'single' }}\"")
+    ).toEqual([]);
+  });
+
+  test("localizes its messages", () => {
+    const [diagnostic] = haYamlLintSource(
+      viewFor("triggers: []\nnot_a_field: 1"),
+      SCHEMA,
+      ((key: string, values?: Record<string, string>) =>
+        `${key}|${values?.field}`) as never
+    );
+
+    expect(diagnostic.message).toBe(
+      "ui.components.yaml-editor.schema.unknown_field|not_a_field"
+    );
   });
 });
 

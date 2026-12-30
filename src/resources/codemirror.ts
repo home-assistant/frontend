@@ -38,7 +38,12 @@ export {
   search,
   searchKeymap,
 } from "@codemirror/search";
-export { lintGutter, lintKeymap, setDiagnostics } from "@codemirror/lint";
+export {
+  lintGutter,
+  lintKeymap,
+  setDiagnostics,
+  linter,
+} from "@codemirror/lint";
 export { EditorState } from "@codemirror/state";
 export {
   crosshairCursor,
@@ -90,6 +95,7 @@ export type { HassArgHoverContext, JinjaArgType } from "./jinja_ha_completions";
 export {
   haYamlCompletionSource,
   haYamlHoverSource,
+  haYamlLintSource,
   yamlSchemaCompletesValue,
 } from "./yaml_ha_completions";
 export { closePercentBrace };
@@ -99,6 +105,7 @@ export const readonlyCompartment = new Compartment();
 export const linewrapCompartment = new Compartment();
 export const yamlLintCompartment = new Compartment();
 export const phrasesCompartment = new Compartment();
+export const yamlSchemaCompartment = new Compartment();
 
 // CodeMirror renders the search panel, the go to line dialog and the fold
 // markers with hardcoded English text, looked up through `state.phrase()`.
