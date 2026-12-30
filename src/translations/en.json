@@ -10548,7 +10548,7 @@
             "container_images": "Container images",
             "containers": "Container data",
             "build_cache": "Build cache",
-            "journal": "Journal",
+            "journal": "System logs",
             "swap": "Swap file",
             "reserved": "Reserved by filesystem",
             "other": "Other",
