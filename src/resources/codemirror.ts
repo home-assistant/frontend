@@ -43,7 +43,6 @@ export {
   lintKeymap,
   setDiagnostics,
   linter,
-  forceLinting,
 } from "@codemirror/lint";
 export { EditorState } from "@codemirror/state";
 export {

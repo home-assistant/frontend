@@ -42,10 +42,12 @@ export interface YamlFieldSchema {
   /** Whether the field must be present. */
   required?: boolean;
   /**
-   * Whether the field is still accepted but replaced by another, such as
-   * `service` by `action`. Legacy fields are not offered as completions.
+   * Whether the field is accepted but not offered as a completion, such as
+   * `service`, which `action` replaced.
    */
   legacy?: boolean;
+  /** Whether the options of the selector also match in another case. */
+  ignoreCase?: boolean;
   /** Example value shown on hover. */
   example?: unknown;
   /** Default value shown on hover. */

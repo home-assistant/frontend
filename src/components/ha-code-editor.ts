@@ -235,11 +235,9 @@ export class HaCodeEditor extends ReactiveElement {
     } | null
   ): void {
     this._yamlError = err;
-    if (!this.codemirror || !this._loadedCodeMirror) return;
-    if (this._yamlSchemaActive) {
-      // The schema linter reports the syntax error together with its own
-      // diagnostics, which setDiagnostics would replace.
-      this._loadedCodeMirror.forceLinting(this.codemirror);
+    // The schema linter reports the syntax error together with its own
+    // diagnostics, once typing stops.
+    if (!this.codemirror || !this._loadedCodeMirror || this._yamlSchemaActive) {
       return;
     }
     this.codemirror.dispatch(

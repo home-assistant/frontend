@@ -125,10 +125,14 @@ const labels = (result: CompletionResult | null) =>
   result?.options.map((option) => option.label);
 
 /** The document after picking the completion with this label. */
-const pick = (doc: string, label: string): string => {
+const pick = (
+  doc: string,
+  label: string,
+  extra?: Partial<HaYamlCompletionContext>
+): string => {
   const pos = doc.indexOf("|");
   const text = doc.slice(0, pos) + doc.slice(pos + 1);
-  const result = complete(doc)!;
+  const result = complete(doc, extra)!;
   const option = result.options.find((o) => o.label === label)!;
   const apply = typeof option.apply === "string" ? option.apply : label;
   return text.slice(0, result.from) + apply + text.slice(result.to ?? pos);
@@ -225,6 +229,19 @@ describe("haYamlCompletionSource values", () => {
     expect(labels(result)).toEqual(expect.arrayContaining(["on", "off"]));
   });
 
+  // Home Assistant only takes strings here, a plain `on` is a boolean in YAML.
+  test("quotes a state that YAML would not read as a string", () => {
+    const doc = (value: string) =>
+      `triggers:\n  - trigger: state\n    entity_id: switch.fan\n    to: ${value}`;
+
+    expect(pick(doc("|"), "on", { language: "en" })).toBe(doc('"on"'));
+    expect(pick(doc('"|"'), "on", { language: "en" })).toBe(doc('"on"'));
+    expect(pick(doc("[|"), "off", { language: "en" })).toBe(doc('["off"'));
+    expect(pick(doc("|"), "unavailable", { language: "en" })).toBe(
+      doc("unavailable")
+    );
+  });
+
   test("offers the attributes of the entity next to the value", () => {
     const result = complete(
       "triggers:\n  - trigger: state\n    entity_id: light.kitchen\n    attribute: |"
@@ -307,11 +324,17 @@ describe("haYamlLintSource", () => {
 
   test("reports a missing required key at the key or item holding it", () => {
     expect(lint("triggers:\n  - trigger: state\n    for: 5")).toEqual([
-      expect.objectContaining({ severity: "error", text: "-" }),
+      expect.objectContaining({ severity: "warning", text: "-" }),
     ]);
     expect(lint("alias: Test")).toEqual([
-      expect.objectContaining({ severity: "error", text: "alias" }),
+      expect.objectContaining({ severity: "warning", text: "alias" }),
     ]);
+  });
+
+  test("accepts any keys, and misses none, next to a merge key", () => {
+    expect(lint("triggers:\n  - <<: *base\n    for: 5\nmode: single")).toEqual(
+      []
+    );
   });
 
   test("accepts legacy keys", () => {

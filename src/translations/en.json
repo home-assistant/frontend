@@ -7460,7 +7460,9 @@
                 "wait_template": {
                   "wait_template": "Wait until this template renders true.",
                   "timeout": "How long to wait at most.",
-                  "continue_on_timeout": "Keep going when the timeout is reached. Defaults to true."
+                  "continue_on_timeout": "Keep going when the timeout is reached. Defaults to true.",
+                  "on_complete": "Actions to run when the template rendered true.",
+                  "on_timeout": "[%key:ui::panel::config::automation::editor::yaml_schema::actions::wait_for_trigger::on_timeout%]"
                 },
                 "wait_for_trigger": {
                   "wait_for_trigger": "Wait until one of these triggers fires.",

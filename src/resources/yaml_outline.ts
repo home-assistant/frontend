@@ -95,7 +95,7 @@ const PLAIN_KEY = /^([^\s#'"[\]{}|>&*!%@`,][^#]*?)[ \t]*:(?=[ \t]|$)/;
 const PARTIAL_KEY = /^[^\s:#'"[\]{}|>&*!%@`,]*$/;
 // A value that holds only an anchor or tag still leaves room for a block
 // value on the next lines.
-const PROPERTIES_ONLY = /^(?:[&!]\S*\s*)*$/;
+const PROPERTIES_ONLY = /^(?:[&!]\S*(?:\s+|$))*$/;
 
 /**
  * Remove a trailing comment, leaving `#` inside quotes and inside plain

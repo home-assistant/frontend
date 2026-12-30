@@ -21,6 +21,8 @@ import type {
   ConditionDescription,
   ConditionDescriptions,
 } from "../../../data/condition";
+import type { FieldWithVisibility } from "../../../data/field_visibility";
+import { getHiddenFieldKeys } from "../../../data/field_visibility";
 import type { Action } from "../../../data/script";
 import { getActionType, MODES } from "../../../data/script";
 import type {
@@ -34,6 +36,7 @@ import {
   AUTOMATION_CONDITION_BEHAVIORS,
   AUTOMATION_TRIGGER_BEHAVIORS,
 } from "../../../data/selector";
+import { getServiceFlatFields } from "../../../data/service";
 import type {
   TriggerDescription,
   TriggerDescriptions,
@@ -215,11 +218,8 @@ const NUMERIC_THRESHOLD_FIELDS: YamlFieldSchemaMap = {
   }),
 };
 
-interface DescriptionField {
+interface DescriptionField extends FieldWithVisibility {
   example?: unknown;
-  default?: unknown;
-  required?: boolean;
-  selector?: Selector | {};
   description?: string;
 }
 
@@ -283,8 +283,59 @@ const descriptionField = (
   required: descriptionField_.required,
   example: descriptionField_.example,
   default: descriptionField_.default,
-  ...yamlSelector(descriptionField_.selector as Selector, domain, localize),
+  ...yamlSelector(descriptionField_.selector, domain, localize),
 });
+
+/** A value from the document, with the type its selector gives it. */
+const typedValue = (
+  value: string | string[] | undefined,
+  selector: Selector | undefined
+): unknown => {
+  if (typeof value !== "string" || !selector) {
+    return value;
+  }
+  if ("boolean" in selector) {
+    return /^(?:true|yes|on)$/i.test(value)
+      ? true
+      : /^(?:false|no|off)$/i.test(value)
+        ? false
+        : value;
+  }
+  if ("number" in selector) {
+    return value && !isNaN(Number(value)) ? Number(value) : value;
+  }
+  return value;
+};
+
+/**
+ * The keys of a mapping described by the backend. Keys that are hidden by the
+ * values of others are accepted, but neither offered nor required.
+ */
+const visibleFields = (
+  descriptions: [string, DescriptionField][],
+  fields: YamlFieldSchemaMap
+): Pick<YamlFieldSchema, "fields" | "resolveFields"> => {
+  if (descriptions.every(([, { visible }]) => visible === undefined)) {
+    return { fields };
+  }
+  return {
+    fields,
+    resolveFields: (mapping) => {
+      const data = Object.fromEntries(
+        mapping.keys.map((key) => [
+          key,
+          // A key without a readable value holds a mapping.
+          typedValue(mapping.value(key), own(fields, key)?.selector) ?? {},
+        ])
+      );
+      const result = { ...fields };
+      getHiddenFieldKeys(descriptions, data).forEach((key) => {
+        result[key] = { ...fields[key], required: false, legacy: true };
+      });
+      return result;
+    },
+  };
+};
 
 /** The fields of a trigger or condition the backend describes. */
 const platformFields = (
@@ -302,20 +353,29 @@ const platformFields = (
       { fields: targetFields(description.target) }
     );
   }
-  const options = Object.entries(description.fields);
+  const options = Object.entries(description.fields) as [
+    string,
+    DescriptionField,
+  ][];
   if (options.length) {
+    const hidden = getHiddenFieldKeys(options, undefined);
     fields.options = field(`${kind}.options`, undefined, {
-      required: options.some(([, option]) => option.required),
-      fields: Object.fromEntries(
-        options.map(([key, option]) => [
-          key,
-          descriptionField(
-            option,
-            `component.${domain}.${kind}s.${name}.fields.${key}.description`,
-            domain,
-            localize
-          ),
-        ])
+      required: options.some(
+        ([key, option]) => option.required && !hidden.has(key)
+      ),
+      ...visibleFields(
+        options,
+        Object.fromEntries(
+          options.map(([key, option]) => [
+            key,
+            descriptionField(
+              option,
+              `component.${domain}.${kind}s.${name}.fields.${key}.description`,
+              domain,
+              localize
+            ),
+          ])
+        )
       ),
     });
   }
@@ -351,7 +411,7 @@ const BUILT_IN_TRIGGER_FIELDS: Record<string, YamlFieldSchemaMap> = {
       fields: {
         user_id: field("triggers.event.user_id", TEXT),
         parent_id: field("triggers.event.parent_id", TEXT),
-        context_id: field("triggers.event.context_id", TEXT),
+        id: field("triggers.event.context_id", TEXT),
       },
     }),
   },
@@ -406,7 +466,10 @@ const BUILT_IN_TRIGGER_FIELDS: Record<string, YamlFieldSchemaMap> = {
     for: field("triggers.state.for", DURATION),
   },
   sun: {
-    event: field("triggers.sun.event", SUN_EVENTS, { required: true }),
+    event: field("triggers.sun.event", SUN_EVENTS, {
+      required: true,
+      ignoreCase: true,
+    }),
     offset: field("triggers.sun.offset", TEXT),
   },
   tag: {
@@ -434,7 +497,8 @@ const BUILT_IN_TRIGGER_FIELDS: Record<string, YamlFieldSchemaMap> = {
     webhook_id: field("triggers.webhook.webhook_id", TEXT, { required: true }),
     allowed_methods: field(
       "triggers.webhook.allowed_methods",
-      select(["GET", "HEAD", "POST", "PUT"], { multiple: true })
+      select(["GET", "HEAD", "POST", "PUT"], { multiple: true }),
+      { ignoreCase: true }
     ),
     local_only: field("triggers.webhook.local_only", BOOLEAN),
   },
@@ -574,11 +638,13 @@ const BUILT_IN_CONDITION_FIELDS: Record<string, YamlFieldSchemaMap> = {
     attribute: field("conditions.state.attribute", ATTRIBUTE),
     state: field("conditions.state.state", STATES, { required: true }),
     for: field("conditions.state.for", DURATION),
-    match: field("conditions.state.match", select(["all", "any"])),
+    match: field("conditions.state.match", select(["all", "any"]), {
+      ignoreCase: true,
+    }),
   },
   sun: {
-    after: field("conditions.sun.after", SUN_EVENTS),
-    before: field("conditions.sun.before", SUN_EVENTS),
+    after: field("conditions.sun.after", SUN_EVENTS, { ignoreCase: true }),
+    before: field("conditions.sun.before", SUN_EVENTS, { ignoreCase: true }),
     after_offset: field("conditions.sun.after_offset", TEXT),
     before_offset: field("conditions.sun.before_offset", TEXT),
   },
@@ -748,42 +814,57 @@ const serviceOptions = (
     }))
   );
 
+/**
+ * Which data of an action is set outside `data`: the IDs of its target, or
+ * possibly anything in `data_template`. Home Assistant merges them.
+ */
+type DataElsewhere = "ids" | "any" | undefined;
+
+const dataElsewhere = (mapping: YamlMappingView): DataElsewhere =>
+  mapping.keys.includes("data_template")
+    ? "any"
+    : mapping.keys.includes("target") || mapping.keys.includes("entity_id")
+      ? "ids"
+      : undefined;
+
 // These domains take any data, as variables of the script.
 const OPEN_DATA_DOMAINS = new Set(["script", "python_script"]);
+
+const TARGET_IDS = Object.keys(targetIdFields());
 
 const serviceDataFields = (
   domain: string,
   name: string,
   service: HassService | undefined,
-  localize: LocalizeFunc
-): YamlFieldSchemaMap => {
+  localize: LocalizeFunc,
+  elsewhere: DataElsewhere
+): Pick<YamlFieldSchema, "fields" | "resolveFields"> => {
   if (!service || OPEN_DATA_DOMAINS.has(domain)) {
-    return allowUnknownFields({});
+    return { fields: allowUnknownFields({}) };
+  }
+  const descriptions = getServiceFlatFields(service.fields);
+  // Services without described fields often take data anyway.
+  if (!descriptions.length) {
+    return { fields: allowUnknownFields({}) };
   }
   const fields: YamlFieldSchemaMap = {};
-  for (const [key, serviceField] of Object.entries(service.fields)) {
-    // Fields of a section are written next to the other fields.
-    const sectionFields = (
-      serviceField as { fields?: Record<string, DescriptionField> }
-    ).fields;
-    const entries: [string, DescriptionField][] = sectionFields
-      ? Object.entries(sectionFields)
-      : [[key, serviceField as DescriptionField]];
-    for (const [fieldKey, value] of entries) {
-      fields[fieldKey] = descriptionField(
-        value,
-        `component.${domain}.services.${name}.fields.${fieldKey}.description`,
-        domain,
-        localize
-      );
+  for (const [key, description] of descriptions) {
+    const schema = descriptionField(
+      description,
+      `component.${domain}.services.${name}.fields.${key}.description`,
+      domain,
+      localize
+    );
+    if (
+      elsewhere === "any" ||
+      (elsewhere === "ids" && TARGET_IDS.includes(key))
+    ) {
+      schema.required = false;
     }
-  }
-  // Services without described fields often take data anyway.
-  if (!Object.keys(fields).length) {
-    return allowUnknownFields({});
+    fields[key] = schema;
   }
   // The target can also be written in the data.
-  return { ...targetIdFields(), ...fields };
+  return visibleFields(descriptions, { ...targetIdFields(), ...fields });
 };
 
 const serviceResolver = memoizeOne(
@@ -796,9 +877,10 @@ const serviceResolver = memoizeOne(
     return (
       action: string | undefined,
       legacy: boolean,
-      base: YamlFieldSchemaMap
+      base: YamlFieldSchemaMap,
+      elsewhere?: DataElsewhere
     ): YamlFieldSchemaMap => {
-      const cacheKey = `${legacy}:${action ?? ""}:${base === ACTION_BASE}`;
+      const cacheKey = `${legacy}:${action ?? ""}:${base === ACTION_BASE}:${elsewhere ?? ""}`;
       const cached = cache.get(cacheKey);
       if (cached) {
         return cached;
@@ -817,18 +899,17 @@ const serviceResolver = memoizeOne(
           required: legacy,
           legacy: true,
         }),
-        ...(!service || service.target
-          ? {
-              target: field(
-                "actions.service.target",
-                { target: target ?? null },
-                { fields: targetFields(target) }
-              ),
-            }
-          : {}),
-        data: field("actions.service.data", OBJECT, {
-          fields: serviceDataFields(domain, name, service, localize),
-        }),
+        // Accepted for every action, as Home Assistant merges it into the data.
+        target: field(
+          "actions.service.target",
+          { target: target ?? null },
+          { fields: targetFields(target), legacy: !!service && !service.target }
+        ),
+        data: field(
+          "actions.service.data",
+          OBJECT,
+          serviceDataFields(domain, name, service, localize, elsewhere)
+        ),
         data_template: field("actions.service.data_template", OBJECT, {
           legacy: true,
         }),
@@ -883,6 +964,8 @@ const actionResolver = memoizeOne(
           "actions.wait_template.continue_on_timeout",
           BOOLEAN
         ),
+        on_complete: actions("actions.wait_template.on_complete"),
+        on_timeout: actions("actions.wait_template.on_timeout"),
       },
       wait_for_trigger: {
         wait_for_trigger: triggers(
@@ -1031,7 +1114,8 @@ const actionResolver = memoizeOne(
         return resolveService(
           typeOf(mapping, legacy ? "service" : "action"),
           legacy,
-          ACTION_BASE
+          ACTION_BASE,
+          dataElsewhere(mapping)
         );
       }
       if (type === "check_condition") {
@@ -1081,7 +1165,8 @@ const modeFields = (localize: LocalizeFunc): YamlFieldSchemaMap => ({
       "info",
       "debug",
       "notset",
-    ])
+    ]),
+    { ignoreCase: true }
   ),
   mode: field(
     "automation.mode",
@@ -1303,7 +1388,8 @@ export const performActionYamlSchema = memoizeOne(
         const fields = resolveService(
           typeOf(mapping, legacy ? "service" : "action"),
           legacy,
-          {}
+          {},
+          dataElsewhere(mapping)
         );
         let result = withoutResponse.get(fields);
         if (!result) {

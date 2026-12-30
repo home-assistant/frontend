@@ -23,6 +23,7 @@ import type {
   HassEntityState,
   HassEntityStates,
 } from "home-assistant-js-websocket";
+import { load, YAML11_SCHEMA } from "js-yaml";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../common/array/ensure-array";
 import { computeDomain } from "../common/entity/compute_domain";
@@ -32,6 +33,7 @@ import type {
   AttributeSelector,
   EntitySelector,
   EntitySelectorFilter,
+  Selector,
   SelectSelector,
   StateSelector,
 } from "../data/selector";
@@ -370,18 +372,38 @@ const selectOptions = (
     typeof option === "string" ? { value: option } : option
   );
 
-const valueCompletions = (
-  field: YamlFieldSchema,
-  siblings: YamlMappingView,
-  ctx: HaYamlCompletionContext,
-  quoted: boolean
-): Completion[] | null => {
-  const { selector } = field;
-  if (!selector) return null;
-
-  if ("boolean" in selector) {
-    return quoted ? null : BOOLEAN_COMPLETIONS;
+/**
+ * A string as a YAML scalar, quoted when YAML would read it as something else:
+ * a plain `on` is a boolean, and the state `21` a number.
+ */
+const yamlString = (value: string): string => {
+  // IDs such as `light.turn_on` are never anything but a string.
+  if (/^[a-z]\w*\.\w+$/i.test(value)) return value;
+  try {
+    // In a flow sequence, where fewer characters can go without quotes.
+    const loaded = load(`[${value}]`, { schema: YAML11_SCHEMA });
+    if (Array.isArray(loaded) && loaded.length === 1 && loaded[0] === value) {
+      return value;
+    }
+  } catch (_err) {
+    // Not valid without quotes.
   }
+  return JSON.stringify(value);
+};
+
+const quoteCompletion = (completion: Completion): Completion => {
+  const value = completion.apply ?? completion.label;
+  if (typeof value !== "string") return completion;
+  const text = yamlString(value);
+  return text === value ? completion : { ...completion, apply: text };
+};
+
+/** Completions for a selector whose values are strings, not quoted yet. */
+const stringCompletions = (
+  selector: Selector,
+  siblings: YamlMappingView,
+  ctx: HaYamlCompletionContext
+): Completion[] | null => {
   if ("select" in selector) {
     return selectOptions(selector as SelectSelector).map((option) => ({
       label: option.value,
@@ -422,10 +444,28 @@ const valueCompletions = (
       ctx
     );
   }
+  return null;
+};
+
+const valueCompletions = (
+  field: YamlFieldSchema,
+  siblings: YamlMappingView,
+  ctx: HaYamlCompletionContext,
+  quoted: boolean
+): Completion[] | null => {
+  const { selector } = field;
+  if (!selector) return null;
+
+  if ("boolean" in selector) {
+    return quoted ? null : BOOLEAN_COMPLETIONS;
+  }
   if ("template" in selector) {
     return templateCompletions(ctx, quoted);
   }
-  return null;
+  const completions = stringCompletions(selector, siblings, ctx);
+  return quoted || !completions
+    ? completions
+    : completions.map(quoteCompletion);
 };
 
 // ---------------------------------------------------------------------------
@@ -783,10 +823,12 @@ const isTemplateOrAlias = (value: string) =>
 /**
  * Produces lint diagnostics for a YAML document, at every mapping level the
  * schema describes:
- *   - keys the schema doesn't know (warning), unless the level was marked
- *     with `allowUnknownFields()`
- *   - required keys that are missing (error)
- *   - values that are not one of the options of a select (warning)
+ *   - keys the schema doesn't know, unless the level was marked with
+ *     `allowUnknownFields()`
+ *   - required keys that are missing
+ *   - values that are not one of the options of a select
+ *
+ * All are warnings: Home Assistant decides what is valid, not the schema.
  */
 export const haYamlLintSource = (
   view: EditorView,
@@ -803,6 +845,10 @@ export const haYamlLintSource = (
     if (!selector?.select || selector.select.custom_value) return;
     const options = selectOptions(selector).map((option) => option.value);
     if (!options.length) return;
+    const isOption = (text: string) =>
+      options.includes(text) ||
+      (field.ignoreCase &&
+        options.some((option) => option.toLowerCase() === text.toLowerCase()));
     const value = stripYamlComment(token.value);
     const scalars = value.startsWith("[")
       ? splitYamlFlowSequence(value)
@@ -811,7 +857,7 @@ export const haYamlLintSource = (
         : [];
     for (const scalar of scalars) {
       const text = unquoteYamlScalar(scalar.text);
-      if (isTemplateOrAlias(scalar.text) || options.includes(text)) continue;
+      if (isTemplateOrAlias(scalar.text) || isOption(text)) continue;
       diagnostics.push({
         from: token.valueFrom + scalar.offset,
         to: token.valueFrom + scalar.offset + scalar.text.length,
@@ -840,7 +886,10 @@ export const haYamlLintSource = (
   const lintMapping = (mapping: YamlOutlineMapping) => {
     const fields = resolver.fieldsOf(mapping);
     if (!fields || !mapping.entries.length) return;
-    const open = hasAllowUnknownFields(fields);
+    // A merge key brings in keys from elsewhere, so the type of the mapping
+    // and the keys it holds aren't known.
+    const merged = mapping.entries.some((entry) => entry.key === "<<");
+    const open = merged || hasAllowUnknownFields(fields);
     const present = new Set<string>();
 
     for (const entry of mapping.entries) {
@@ -860,6 +909,8 @@ export const haYamlLintSource = (
       }
     }
 
+    if (merged) return;
+
     // Point missing keys at the key or list item holding the mapping, or at
     // its first key for the document itself.
     const owner = mapping.owner;
@@ -873,7 +924,7 @@ export const haYamlLintSource = (
       if (field.required && !present.has(key)) {
         diagnostics.push({
           ...anchor,
-          severity: "error",
+          severity: "warning",
           message:
             localize?.("ui.components.yaml-editor.schema.missing_field", {
               field: key,

@@ -57,6 +57,26 @@ const SERVICES = {
   },
   homeassistant: {
     restart: { fields: {} },
+    update_entity: {
+      fields: {
+        entity_id: {
+          required: true,
+          selector: { entity: { multiple: true } },
+        },
+      },
+    },
+  },
+  test: {
+    conditional: {
+      fields: {
+        custom: { selector: { boolean: {} } },
+        level: {
+          required: true,
+          selector: { number: {} },
+          visible: { field: "custom", value: true },
+        },
+      },
+    },
   },
   script: {
     my_script: { fields: { who: { selector: { text: {} } } } },
@@ -153,6 +173,12 @@ triggers:
         value:
           active_choice: number
           number: 20
+  - trigger: sun
+    event: SUNRISE
+  - trigger: event
+    event_type: test
+    context:
+      id: abc
   - trigger: device
     device_id: abc
     domain: zha
@@ -195,6 +221,23 @@ actions:
     data:
       text: Hello
     response_variable: result
+  - action: homeassistant.update_entity
+    target:
+      entity_id: light.kitchen
+  - action: homeassistant.update_entity
+    target:
+      entity_id: light.kitchen
+    data:
+      area_id: kitchen
+  - action: homeassistant.update_entity
+    data_template:
+      entity_id: light.kitchen
+  - wait_template: "{{ true }}"
+    timeout: 5
+    on_complete:
+      - delay: 1
+    on_timeout:
+      - delay: 1
   - action: script.my_script
     data:
       anything: 1
@@ -242,7 +285,7 @@ actions:
     entity_id: light.kitchen
 mode: queued
 max: 5
-max_exceeded: silent
+max_exceeded: WARNING
 trace:
   stored_traces: 10
 `;
@@ -286,7 +329,7 @@ mode: sometimes
 `)
     ).toEqual([
       { severity: "warning", text: "entitiy_id" },
-      { severity: "error", text: "-" },
+      { severity: "warning", text: "-" },
       { severity: "warning", text: "any" },
       { severity: "warning", text: "brightnes" },
       { severity: "warning", text: "response_variable" },
@@ -296,8 +339,8 @@ mode: sometimes
 
   test("requires triggers and actions", () => {
     expect(lint("alias: Empty")).toEqual([
-      { severity: "error", text: "alias" },
-      { severity: "error", text: "alias" },
+      { severity: "warning", text: "alias" },
+      { severity: "warning", text: "alias" },
     ]);
   });
 
@@ -355,6 +398,18 @@ mode: sometimes
     expect(keys).not.toContain("target");
     expect(keys).not.toContain("response_variable");
     expect(keys).not.toContain("metadata");
+  });
+
+  test("follows the conditional visibility of fields", () => {
+    const doc = (custom: string) =>
+      `actions:\n  - action: test.conditional\n    data:\n      custom: ${custom}\n      `;
+
+    expect(labels(complete(`${doc("false")}|`))).not.toContain("level");
+    expect(labels(complete(`${doc("true")}|`))).toContain("level");
+    expect(lint(`triggers: []\n${doc("false")}`)).toEqual([]);
+    expect(lint(`triggers: []\n${doc("true")}`)).toEqual([
+      { severity: "warning", text: "data" },
+    ]);
   });
 
   test("offers the keys of a numeric threshold", () => {

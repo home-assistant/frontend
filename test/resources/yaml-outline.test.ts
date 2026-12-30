@@ -208,4 +208,12 @@ describe("YAML scalar helpers", () => {
       { text: '"li', offset: 4 },
     ]);
   });
+
+  // Took seconds for a few dozen characters, on every keystroke.
+  test("reads a value of many exclamation marks quickly", () => {
+    const start = performance.now();
+    parseYamlOutline([`message: ${"!".repeat(1000)} x`]);
+
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
