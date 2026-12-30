@@ -18,6 +18,7 @@ import { UNAVAILABLE } from "../../../data/entity/entity";
 import { forwardHaptic } from "../../../data/haptics";
 import type { InputSelectEntity } from "../../../data/input_select";
 import { setInputSelectOption } from "../../../data/input_select";
+import { getSelectedOption } from "../../../data/select";
 import type { HomeAssistantApi, HomeAssistantFormatters } from "../../../types";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import "../components/hui-generic-entity-row";
@@ -86,7 +87,7 @@ class HuiInputSelectEntityRow extends LitElement implements LovelaceRow {
       >
         <ha-select
           .label=${name}
-          .value=${stateObj.state}
+          .value=${getSelectedOption(stateObj)}
           .options=${stateObj.attributes.options}
           .disabled=${
             stateObj.state === UNAVAILABLE /* UNKNOWN state is allowed */
