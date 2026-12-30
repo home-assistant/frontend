@@ -7,6 +7,7 @@ import type { LocalizeFunc } from "../../../../../../common/translations/localiz
 import "../../../../../../components/ha-icon-next";
 import "../../../../../../components/item/ha-list-item-button";
 import "../../../../../../components/list/ha-list-base";
+import "../../../../../../components/voice-assistant-brand-icon";
 import type { MatterAddDeviceStep } from "../dialog-matter-add-device";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 
@@ -47,6 +48,20 @@ class MatterAddDeviceExisting extends LitElement {
           <span slot="headline">
             ${this._localize(
               `ui.dialogs.matter-add-device.existing.answer_apple_home`
+            )}
+          </span>
+          <ha-icon-next slot="end"></ha-icon-next>
+        </ha-list-item-button>
+        <ha-list-item-button .step=${"alexa"} @click=${this._onItemClick}>
+          <voice-assistant-brand-icon
+            aria-hidden="true"
+            class="logo"
+            slot="start"
+            .voiceAssistantId=${"cloud.alexa"}
+          ></voice-assistant-brand-icon>
+          <span slot="headline">
+            ${this._localize(
+              `ui.dialogs.matter-add-device.existing.answer_alexa`
             )}
           </span>
           <ha-icon-next slot="end"></ha-icon-next>
