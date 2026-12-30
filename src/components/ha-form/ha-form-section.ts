@@ -60,6 +60,11 @@ export class HaFormSection extends LitElement implements HaFormElement {
     return this._form?.reportValidity() ?? true;
   }
 
+  private _renderDescription() {
+    const description = this.computeHelper?.(this.schema);
+    return description ? html`<p>${description}</p>` : nothing;
+  }
+
   private _computeLabel = (
     schema: HaFormSchema,
     data?: HaFormDataContainer,
@@ -86,8 +91,6 @@ export class HaFormSection extends LitElement implements HaFormElement {
   };
 
   protected render() {
-    const description = this.computeHelper?.(this.schema);
-
     return html`
       <div
         class="title"
@@ -96,7 +99,7 @@ export class HaFormSection extends LitElement implements HaFormElement {
       >
         ${this.schema.title || this.computeLabel?.(this.schema)}
       </div>
-      ${description ? html`<p>${description}</p>` : nothing}
+      ${this._renderDescription()}
       <ha-form
         .hass=${this._hass}
         .data=${this.data}

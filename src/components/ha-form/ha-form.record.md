@@ -46,7 +46,7 @@ Built on `LitElement`. Renders a list of fields from a schema.
 4. **field**: the control for one value, with its label and helper. An `ha-selector` for a selector schema, which is most fields, or an `ha-form-<type>` element.
 5. **grid**: optional, fields next to each other, an `ha-form-grid`.
 6. **expandable section**: optional, fields under a header that opens and closes, an `ha-form-expandable`.
-7. **section**: optional, fields under a title that are always visible, an `ha-form-section`.
+7. **section**: optional, fields under a title that can't be collapsed, an `ha-form-section`.
 
 ### Statements
 

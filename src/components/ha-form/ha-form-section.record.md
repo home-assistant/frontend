@@ -24,7 +24,7 @@ editors: []
 
 `[review]`
 
-A section groups fields of a form under a title. The fields are always visible.
+A section groups fields of a form under a title. Unlike an expandable section, it can't be collapsed.
 
 ### Scope
 
@@ -102,7 +102,7 @@ A `LitElement` that renders a title and an `ha-form`. `ha-form` sets the space b
 
 **When to use**
 
-- A few groups of fields that people should all see, like **Display** and **Structure** in the appearance tab of a card editor.
+- A few groups of fields that don't need to be collapsed, like **Display** and **Structure** in the appearance tab of a card editor.
 
 **Use something else**
 
