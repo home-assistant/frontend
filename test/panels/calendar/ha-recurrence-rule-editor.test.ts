@@ -6,6 +6,7 @@ import {
   configContext,
   internationalizationContext,
 } from "../../../src/data/context";
+import { TimeZone } from "../../../src/data/translation";
 import type {
   HomeAssistantConfig,
   HomeAssistantInternationalization,
@@ -106,5 +107,39 @@ describe("ha-recurrence-rule-editor monthly repeat", () => {
     await setStart("2026-12-17");
 
     expect(element.value).toBe("FREQ=MONTHLY;BYDAY=+1FR");
+  });
+
+  // Los Angeles is 8 hours behind UTC, so its December 8 ends at 8 AM UTC
+  describe("when Home Assistant is in another time zone", () => {
+    beforeEach(async () => {
+      element.timezone = "America/Los_Angeles";
+      element.dtstart = new Date("2026-12-08T23:00:00Z");
+      await element.updateComplete;
+      await choose("monthly", "BYDAY=+2TU");
+    });
+
+    it("keeps the repeat when only the time changes", async () => {
+      element.dtstart = new Date("2026-12-09T01:00:00Z");
+      await element.updateComplete;
+
+      expect(element.value).toBe("FREQ=MONTHLY;BYDAY=+2TU");
+      expect(select("monthly").value).toBe("BYDAY=+2TU");
+    });
+
+    it("moves the repeat to the day in the time zone of Home Assistant", async () => {
+      element.dtstart = new Date("2026-12-18T01:00:00Z");
+      await element.updateComplete;
+
+      expect(element.value).toBe("FREQ=MONTHLY;BYDAY=+3TH");
+    });
+
+    it("uses the day that is shown for an all-day event", async () => {
+      element.locale = { ...element.locale, time_zone: TimeZone.local };
+      element.allDay = true;
+      element.dtstart = new Date("2026-12-17T00:00:00");
+      await element.updateComplete;
+
+      expect(element.value).toBe("FREQ=MONTHLY;BYDAY=+3TH");
+    });
   });
 });

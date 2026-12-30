@@ -9,6 +9,7 @@ import { formatDate, formatTime } from "../../common/datetime/calc_date";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { firstWeekdayIndex } from "../../common/datetime/first_weekday";
+import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
@@ -108,6 +109,8 @@ export class RecurrenceRuleEditor extends LitElement {
 
     if (
       changedProps.has("dtstart") ||
+      changedProps.has("allDay") ||
+      changedProps.has("timezone") ||
       changedProps.has("_interval") ||
       changedProps.has("_localize") ||
       changedProps.has("locale") ||
@@ -121,10 +124,10 @@ export class RecurrenceRuleEditor extends LitElement {
               this.locale,
               this._config,
               this._interval,
-              this.dtstart
+              this._startDay(this.dtstart)
             )
           : [];
-      if (changedProps.has("dtstart")) {
+      if (changedProps.has("dtstart") || changedProps.has("allDay")) {
         this._moveMonthlyRepeat(previousItems);
       }
     }
@@ -445,6 +448,15 @@ export class RecurrenceRuleEditor extends LitElement {
       this._weekday.clear();
       this._weekday.add(new Weekday(weekdayNum).toString() as WeekdayStr);
     }
+  }
+
+  // The day an event is saved on: a time is saved in the time zone of Home
+  // Assistant, an all-day event on the day that is shown
+  private _startDay(dtstart: Date): Date {
+    const timeZone = this.allDay
+      ? resolveTimeZone(this.locale.time_zone, this.timezone!)
+      : this.timezone!;
+    return new Date(`${formatDate(dtstart, timeZone)}T00:00:00`);
   }
 
   // Keep the kind of monthly repeat that was picked when the start date moves
