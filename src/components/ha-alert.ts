@@ -173,7 +173,7 @@ class HaAlert extends LitElement {
     }
     .action {
       z-index: 1;
-      width: min-content;
+      flex-shrink: 0;
       --mdc-theme-primary: var(--primary-text-color);
     }
     .main-content {
