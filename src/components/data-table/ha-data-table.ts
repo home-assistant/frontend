@@ -877,7 +877,8 @@ export class HaDataTable extends LitElement {
           this._collapsedGroups,
           this.sortColumn,
           this.sortDirection,
-          this.renderGroupActions
+          this.renderGroupActions,
+          this.flexibleRowHeight && !this.autoHeight
         )
       : [];
 
@@ -1681,7 +1682,8 @@ export class HaDataTable extends LitElement {
       collapsedGroups: string[],
       sortColumn: string | undefined,
       sortDirection: SortingDirection,
-      renderGroupActions: DataTableGroupActions | undefined
+      renderGroupActions: DataTableGroupActions | undefined,
+      flexibleRowHeight: boolean
     ) => {
       if (appendRow || groupColumn) {
         let items = [...data];
@@ -1757,11 +1759,13 @@ export class HaDataTable extends LitElement {
           items.push({ append: true, selectable: false, content: appendRow });
         }
 
-        items.push({ empty: true });
+        if (!flexibleRowHeight) {
+          items.push({ empty: true });
+        }
 
         return items;
       }
-      return [...data, { empty: true }];
+      return flexibleRowHeight ? data : [...data, { empty: true }];
     }
   );
 
@@ -1892,7 +1896,8 @@ export class HaDataTable extends LitElement {
       this._collapsedGroups,
       this.sortColumn,
       this.sortDirection,
-      this.renderGroupActions
+      this.renderGroupActions,
+      this.flexibleRowHeight && !this.autoHeight
     );
 
     if (
@@ -2726,6 +2731,15 @@ export class HaDataTable extends LitElement {
         .flexible-row-height .mdc-data-table__cell--wrap .secondary {
           white-space: normal;
           overflow-wrap: anywhere;
+        }
+
+        /* Reserve the bottom inset outside the virtual rows to avoid
+           incorrect size estimates with very tall rows. */
+        .flexible-row-height .scroller {
+          margin-bottom: var(
+            --data-table-empty-row-height,
+            var(--safe-area-inset-bottom, 0px)
+          );
         }
 
         .mdc-data-table__row.empty-row {
