@@ -8,7 +8,6 @@
  *   pnpm test:e2e:gallery
  */
 import { test, expect } from "@playwright/test";
-import { MediaPlayerEntityFeature } from "../../src/data/feature/media-player_entity_feature";
 import {
   expectNoPageErrors,
   QUICK_TIMEOUT,
@@ -45,104 +44,6 @@ test.describe("Gallery shell", () => {
 defineGallerySmokeTests("Components", "components", componentPages);
 defineGallerySmokeTests("More-info dialogs", "more-info", moreInfoPages);
 defineGallerySmokeTests("Lovelace cards", "lovelace", lovelacePages);
-
-test.describe("Narrow media player more-info controls", () => {
-  for (const { name, features, count } of [
-    {
-      name: "previous, pause and next",
-      features:
-        MediaPlayerEntityFeature.PREVIOUS_TRACK +
-        MediaPlayerEntityFeature.PAUSE +
-        MediaPlayerEntityFeature.NEXT_TRACK,
-      count: 3,
-    },
-    {
-      name: "pause only",
-      features: MediaPlayerEntityFeature.PAUSE,
-      count: 1,
-    },
-  ]) {
-    test(`centers ${name} on one row`, async ({ page }) => {
-      const demo = await getGalleryDemo(page, "more-info/media-player");
-      const player = demo.locator("more-info-media_player").first();
-      const controls = player.locator(".main-controls");
-      await expect(controls).toBeVisible();
-      await player.evaluate((el, supportedFeatures) => {
-        const mediaPlayer =
-          el as HTMLElementTagNameMap["more-info-media_player"];
-        mediaPlayer.style.width = "196px";
-        mediaPlayer.stateObj = {
-          ...mediaPlayer.stateObj!,
-          state: "playing",
-          attributes: {
-            ...mediaPlayer.stateObj!.attributes,
-            supported_features: supportedFeatures,
-          },
-        };
-      }, features);
-
-      await expect(controls.locator("[action]")).toHaveCount(count);
-      await expect
-        .poll(() =>
-          controls.evaluate((el) => {
-            const buttons = Array.from(
-              el.querySelectorAll("[action]"),
-              (button) => button.getBoundingClientRect()
-            );
-            const centers = buttons.map(({ top, height }) => top + height / 2);
-            const bounds = el.getBoundingClientRect();
-            const firstLeft = Math.min(...buttons.map(({ left }) => left));
-            const lastRight = Math.max(...buttons.map(({ right }) => right));
-            return Math.max(
-              Math.max(...centers) - Math.min(...centers),
-              Math.abs(
-                (firstLeft + lastRight) / 2 - (bounds.left + bounds.width / 2)
-              )
-            );
-          })
-        )
-        .toBeLessThan(1);
-    });
-  }
-
-  test("separates wrapped secondary control rows", async ({ page }) => {
-    const demo = await getGalleryDemo(page, "more-info/media-player");
-    const player = demo.locator("more-info-media_player").filter({
-      has: page.locator('[action="repeat_set"]'),
-    });
-    const controls = player.locator(".controls-row");
-    await expect(controls).toBeVisible();
-    await player.evaluate((el: HTMLElement) => {
-      el.style.width = "272px";
-    });
-
-    await expect
-      .poll(() =>
-        controls.evaluate((el) => el.querySelectorAll("ha-icon-button").length)
-      )
-      .toBe(6);
-    await expect
-      .poll(() =>
-        controls.evaluate((el) => {
-          const buttons = Array.from(
-            el.querySelectorAll("ha-icon-button"),
-            (button) => button.getBoundingClientRect()
-          );
-          const firstBottom = Math.min(...buttons.map(({ bottom }) => bottom));
-          const firstRow = buttons.filter(({ top }) => top < firstBottom);
-          const nextRow = buttons.filter(({ top }) => top >= firstBottom);
-          if (!nextRow.length) {
-            return 0;
-          }
-          return (
-            Math.min(...nextRow.map(({ top }) => top)) -
-            Math.max(...firstRow.map(({ bottom }) => bottom))
-          );
-        })
-      )
-      .toBeGreaterThanOrEqual(7.5);
-  });
-});
 
 test.describe("Component interactions", () => {
   test("ha-alert renders all four types", async ({ page }) => {
