@@ -2,11 +2,7 @@ import { ResizeController } from "@lit-labs/observers/resize-controller";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators";
-import type {
-  Connection,
-  UnsubscribeFunc,
-  HassEntityState,
-} from "home-assistant-js-websocket";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import { consume } from "../../../common/decorators/consume";
 import {
   consumeEntityState,
@@ -15,7 +11,8 @@ import {
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
-import { apiContext, connectionContext } from "../../../data/context";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import { apiContext } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import {
   computeDefaultFavoriteColors,
@@ -32,7 +29,7 @@ import type {
 } from "./types";
 import {
   type EntityRegistryEntry,
-  subscribeEntityRegistry,
+  subscribeEntityRegistryEntries,
 } from "../../../data/entity/entity_registry";
 import "../../../dialogs/more-info/components/lights/ha-favorite-color-button";
 import { actionHandler } from "../common/directives/action-handler-directive";
@@ -40,9 +37,6 @@ import { getMoreInfoHintCardFeatureEditor } from "./get-more-info-hint-card-feat
 
 const PILL_GAP = 8;
 const PILL_MIN_SIZE = 32;
-
-/* How long to wait for the entity's settings before showing without them */
-const ENTRY_TIMEOUT = 5000;
 
 const supportsLightColorFavoritesCardFeatureFromState = (
   stateObj: HassEntityState
@@ -81,28 +75,16 @@ class HuiLightColorFavoritesCardFeature
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
-  @state()
-  @consume({
-    context: connectionContext,
-    subscribe: true,
-    transform: ({ connection }) => connection,
-  })
-  private _connection?: Connection;
-
   @state() private _config?: LightColorFavoritesCardFeatureConfig;
 
   @state() private _entry?: EntityRegistryEntry | null;
 
   @state() private _favoriteColors: LightColor[] = [];
 
-  private _unsubEntityRegistry?: UnsubscribeFunc;
-
-  private _entryTimeout?: number;
-
   // The favourites are read from the entity's settings
   protected readonly _skeletonLoading = new SkeletonLoadingController(
     this,
-    () => this._unsubEntityRegistry !== undefined && this._entry === undefined
+    () => Boolean(this.context?.entity_id) && this._entry === undefined
   );
 
   private _resizeController = new ResizeController(this, {
@@ -115,49 +97,22 @@ class HuiLightColorFavoritesCardFeature
     },
   });
 
-  public connectedCallback() {
-    super.connectedCallback();
-    this._subscribeEntityEntry();
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unsubscribeEntityRegistry();
-  }
-
-  private _unsubscribeEntityRegistry() {
-    window.clearTimeout(this._entryTimeout);
-
-    if (this._unsubEntityRegistry) {
-      this._unsubEntityRegistry();
-      this._unsubEntityRegistry = undefined;
-    }
-  }
-
-  private _subscribeEntityEntry() {
-    if (this._connection && this.context?.entity_id) {
-      const id = this.context.entity_id;
-      try {
-        this._unsubEntityRegistry = subscribeEntityRegistry(
-          this._connection,
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => Boolean(this.context?.entity_id),
+      key: () => this.context?.entity_id,
+      subscribe: (connection) => {
+        const entityId = this.context!.entity_id!;
+        return subscribeEntityRegistryEntries(
+          connection,
+          { entity_ids: [entityId] },
           (entries) => {
-            // Without an entry, there are no favourites to wait for
-            this._entry = entries.find((e) => e.entity_id === id) ?? null;
+            this._entry = entries[entityId];
           }
         );
-      } catch (_e) {
-        this._entry = null;
-      }
-
-      // The registry gives no word when it fails to load, so stop waiting
-      // after a while. The entry still applies if it comes later.
-      window.clearTimeout(this._entryTimeout);
-      this._entryTimeout = window.setTimeout(() => {
-        if (this._entry === undefined) {
-          this._entry = null;
-        }
-      }, ENTRY_TIMEOUT);
-    }
+      },
+    });
   }
 
   private get _maxVisible() {
@@ -173,16 +128,6 @@ class HuiLightColorFavoritesCardFeature
       } else {
         this._favoriteColors = [];
       }
-    }
-  }
-
-  protected updated(changedProps: PropertyValues): void {
-    if (changedProps.has("context") || changedProps.has("_connection")) {
-      this._unsubscribeEntityRegistry();
-      this._subscribeEntityEntry();
-      // The skeleton controller has already checked this update, so it
-      // checks again now the subscription has started
-      this.requestUpdate();
     }
   }
 

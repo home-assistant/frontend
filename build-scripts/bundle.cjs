@@ -1,3 +1,5 @@
+const browserslist = require("browserslist");
+const lightningcss = require("lightningcss");
 const path = require("path");
 const env = require("./env.cjs");
 const paths = require("./paths.cjs");
@@ -89,7 +91,10 @@ module.exports.htmlMinifierOptions = {
   removeComments: true,
   removeRedundantAttributes: true,
   minifyCSS: {
-    compatibility: "*,-properties.zeroUnits",
+    targets: lightningcss.browserslistToTargets(
+      browserslist(null, { env: "legacy" })
+    ),
+    include: lightningcss.Features.HexAlphaColors,
   },
 };
 

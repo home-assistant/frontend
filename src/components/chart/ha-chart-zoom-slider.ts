@@ -18,8 +18,6 @@ const THUMB_SIZE = 20;
 const THUMB_INSET = (ZOOM_SLIDER_HEIGHT - THUMB_SIZE) / 2;
 // Leaves room to grab the range between its thumbs, however small it gets
 const RANGE_MIN_WIDTH = 2 * (THUMB_INSET + THUMB_SIZE) + ZOOM_SLIDER_HEIGHT;
-// The smallest visible range the thumbs can be dragged to, in percent
-const MIN_RANGE = 1;
 // A press this soon after a tap's release shows the full range again
 const DOUBLE_PRESS_TIME = 300;
 // A press that moves further than this is a drag, not a tap
@@ -32,6 +30,8 @@ export class HaChartZoomSlider extends LitElement {
   @property({ type: Number }) public start = 0;
 
   @property({ type: Number }) public end = 100;
+
+  @property({ type: Number, attribute: "min-range" }) public minRange = 1;
 
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
@@ -97,11 +97,11 @@ export class HaChartZoomSlider extends LitElement {
               aria-valuemin=${
                 part === "start"
                   ? 0
-                  : Math.round(Math.min(start + MIN_RANGE, end))
+                  : Math.round(Math.min(start + this.minRange, end))
               }
               aria-valuemax=${
                 part === "start"
-                  ? Math.round(Math.max(end - MIN_RANGE, start))
+                  ? Math.round(Math.max(end - this.minRange, start))
                   : 100
               }
               aria-valuenow=${Math.round(part === "start" ? start : end)}
@@ -254,12 +254,12 @@ export class HaChartZoomSlider extends LitElement {
     } else if (part === "start") {
       newStart = Math.min(
         Math.max(start + shift, 0),
-        Math.max(end - MIN_RANGE, start)
+        Math.max(end - this.minRange, start)
       );
     } else {
       newEnd = Math.max(
         Math.min(end + shift, 100),
-        Math.min(start + MIN_RANGE, end)
+        Math.min(start + this.minRange, end)
       );
     }
     if (newStart === this.start && newEnd === this.end) {

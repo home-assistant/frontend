@@ -172,8 +172,8 @@ class HaPanelDevTemplate extends LitElement {
     const editorCard = this._renderEditorCard();
     const resultCard = this._renderResultCard(resultType);
 
-    // On narrow viewports side-by-side is too cramped, so force the (still
-    // resizable) stacked layout and hide the orientation toggle.
+    // On narrow viewports side-by-side is too cramped, so force the stacked
+    // layout and hide the orientation toggle.
     const orientation = this.narrow ? "vertical" : this._splitOrientation;
 
     return html`
@@ -553,12 +553,7 @@ class HaPanelDevTemplate extends LitElement {
           --ha-split-panel-min: 20%;
           --ha-split-panel-max: 80%;
           --ha-split-panel-divider-hit-area: var(--ha-space-4);
-        }
-
-        /* On wide viewports we slot our own handle (the orientation toggle)
-           into the divider, so hide the default grip. On narrow there is no
-           toggle, so keep the default grip as the resize affordance. */
-        :host(:not([narrow])) .panes {
+          /* The orientation toggle is slotted into the divider as its handle */
           --ha-split-panel-grip-display: none;
         }
 
@@ -646,8 +641,8 @@ class HaPanelDevTemplate extends LitElement {
 
         .edit-pane ha-code-editor {
           flex: 1;
+          min-width: 0;
           min-height: 0;
-          width: 100%;
           --code-mirror-height: 100%;
         }
 
@@ -708,6 +703,33 @@ class HaPanelDevTemplate extends LitElement {
           --ha-icon-button-size: 24px;
           --mdc-icon-size: 18px;
           color: var(--secondary-text-color);
+        }
+
+        /* Splitting the viewport leaves no room to edit once the on-screen
+           keyboard opens, so let the cards grow and the page scroll. */
+        :host([narrow]) {
+          height: auto;
+        }
+
+        :host([narrow]) .panes {
+          display: block;
+        }
+
+        :host([narrow]) .panes::part(divider) {
+          display: none;
+        }
+
+        :host([narrow]) .pane {
+          height: auto;
+          contain: none;
+        }
+
+        :host([narrow]) .panes .pane[slot="start"] {
+          padding-block-end: 0;
+        }
+
+        :host([narrow]) .edit-pane ha-code-editor {
+          --code-mirror-height: auto;
         }
 
         .empty {

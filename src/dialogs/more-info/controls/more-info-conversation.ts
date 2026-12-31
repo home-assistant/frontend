@@ -106,6 +106,7 @@ class MoreInfoConversation extends LitElement {
     }
     ha-assist-chat {
       flex: 1;
+      min-width: 0;
       min-height: 400px;
     }
   `;

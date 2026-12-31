@@ -5,6 +5,7 @@ import { classMap } from "lit/directives/class-map";
 import { ifDefined } from "lit/directives/if-defined";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
+import { ignoreRepeatedActivation } from "../../common/keyboard/ignore-repeated-activation";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-button";
 import "../../components/ha-dialog";
@@ -177,7 +178,7 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
               : nothing
           }
         </div>
-        <ha-dialog-footer slot="footer">
+        <ha-dialog-footer slot="footer" @keydown=${this._handleFooterKeydown}>
           ${
             confirmPrompt
               ? html`
@@ -216,6 +217,14 @@ class DialogBox extends DirtyStateProviderMixin<DialogBoxDirtyState>()(
         </ha-dialog-footer>
       </ha-dialog>
     `;
+  }
+
+  // The key press that opened the dialog may still be held when a button gets
+  // the focus. Its repeats must not answer the question.
+  private _handleFooterKeydown(ev: KeyboardEvent): void {
+    if (ignoreRepeatedActivation(ev)) {
+      ev.preventDefault();
+    }
   }
 
   private _cancel(): void {

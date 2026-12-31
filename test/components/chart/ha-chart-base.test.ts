@@ -85,4 +85,29 @@ describe("ha-chart-base updates", () => {
     internals._updateHiddenStatsFromOptions(internals.options);
     expect(hiddenUpdates()).toBe(1);
   });
+
+  it("limits bar chart zoom to a 25% minimum span and refreshes dataZoom on data updates", () => {
+    const { internals } = createChart();
+    internals.options = { xAxis: { type: "time" } };
+
+    expect(internals._getDataZoomConfig()?.[0].minSpan).toBe(0);
+
+    internals.data = [{ id: "usage", type: "bar", data: [[0, 1]] }];
+    internals._applyChartUpdate(new Set(["data"]));
+
+    expect(internals.chart.setOption).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dataZoom: [expect.objectContaining({ id: "dataZoom", minSpan: 25 })],
+      }),
+      { replaceMerge: ["series"] }
+    );
+
+    internals._zoomRange = [40, 45];
+    internals.chart.getModel = () => ({
+      queryComponents: () => [{ getPercentRange: () => [40, 65] }],
+    });
+    internals._applyChartUpdate(new Set(["data"]));
+
+    expect(internals._zoomRange).toEqual([40, 65]);
+  });
 });

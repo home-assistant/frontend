@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import "../../../../src/panels/lovelace/cards/hui-area-card";
+import { HuiAreaCard } from "../../../../src/panels/lovelace/cards/hui-area-card";
 import type { AreaCardConfig } from "../../../../src/panels/lovelace/cards/types";
+import { AreaCardEditor } from "../../../../src/panels/lovelace/editor/config-elements/hui-area-card-editor";
 import type { LovelaceCard } from "../../../../src/panels/lovelace/types";
+import type { HomeAssistant } from "../../../../src/types";
 
 // The picture of an area card has its own tap action, which defaults to more
 // info on the area's camera. These tests pin down which action a tap sends
@@ -83,6 +85,26 @@ describe("hui-area-card image tap", () => {
     ).toEqual({
       entity: undefined,
       tap_action: { action: "navigate", navigation_path: "/lights" },
+    });
+  });
+});
+
+// The editor form fills in default classes, but the card shows none when they
+// are missing. A new card has to carry the defaults, or its preview differs
+// from the form until the first edit.
+describe("hui-area-card stub config", () => {
+  it("carries the default classes the editor form shows", async () => {
+    const stub = await HuiAreaCard.getStubConfig({
+      areas: { living_room: { area_id: "living_room" } },
+    } as unknown as HomeAssistant);
+    const { alert_classes, sensor_classes } = new AreaCardEditor().configToData(
+      { type: "area", area: "living_room" }
+    );
+    expect(stub).toEqual({
+      type: "area",
+      area: "living_room",
+      alert_classes,
+      sensor_classes,
     });
   });
 });

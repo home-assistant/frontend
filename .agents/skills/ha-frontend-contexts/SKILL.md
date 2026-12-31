@@ -40,7 +40,7 @@ Container components may keep `hass` when they own it and feed providers. Leaf c
 | `reducedMotionContext`                                               | `prefers-reduced-motion` media query                                                                      |
 | `brandsAccessTokenContext`                                           | the `hass` rerender that brand images wait for to get their token                                         |
 
-Lazy contexts subscribe on first consumer and tear down after the last consumer: `statesContext`, `labelsContext`, `fullEntitiesContext`, `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
+Lazy contexts subscribe on first consumer and tear down after the last consumer: `statesContext`, `labelsContext`, `fullEntitiesContext`, `mapEntitiesContext` (only zones, persons and device trackers, for map colors), `configEntriesContext`, `manifestsContext`, `triggerDescriptionsContext`, and `conditionDescriptionsContext`.
 
 `hass` does not change when entity states change. `hass.states` is a getter that builds the record when read, so it suits one-shot reads (strategies, `getStubConfig`, actions) but never triggers a render. Copy `hass` with `withHassStates` (`src/state/legacy-hass-states.ts`) or property descriptors, never with a spread, which builds the record. Custom cards, badges, rows, features, panels, editors and legacy strategies still get a new `hass` on every state change: their host activates a `LegacyHassStatesController` while it holds a custom element, and passes it every `hass` through `apply()`.
 
