@@ -1,3 +1,4 @@
+import { toZonedDate } from "../common/datetime/to-zoned-date";
 import type { HomeAssistantApi } from "../types";
 
 export const setDateTimeValue = (
@@ -7,7 +8,8 @@ export const setDateTimeValue = (
 ) =>
   callService("datetime", "set_value", {
     entity_id: entityId,
-    datetime: datetime.toISOString(),
+    // A TZDate would be sent with its own offset instead of in UTC
+    datetime: new Date(datetime.getTime()).toISOString(),
   });
 
 /**
@@ -18,16 +20,17 @@ export const setInitialDateTimeValue = (
   callService: HomeAssistantApi["callService"],
   entityId: string,
   date?: string,
-  time?: string
+  time?: string,
+  timeZone?: string
 ) => {
   if (!date || !time) {
     return;
   }
   const [year, month, day] = date.split("-").map(Number);
   const [hours, minutes, seconds] = time.split(":").map(Number);
-  setDateTimeValue(
-    callService,
-    entityId,
-    new Date(year, month - 1, day, hours, minutes, seconds)
-  );
+  // Only used for its time zone, the date and time are set below
+  const datetime = toZonedDate(date, timeZone);
+  datetime.setFullYear(year, month - 1, day);
+  datetime.setHours(hours, minutes, seconds, 0);
+  setDateTimeValue(callService, entityId, datetime);
 };

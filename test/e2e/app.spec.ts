@@ -1016,6 +1016,111 @@ test.describe("Config panel", () => {
   );
 });
 
+test.describe("Developer tools states", () => {
+  test("keeps the scroll position inside a long attributes row", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "devToolsStatesColumnOrder",
+        JSON.stringify(["name", "entityId", "state", "attributes"])
+      );
+      localStorage.setItem("devToolsStatesHiddenColumns", JSON.stringify([]));
+      localStorage.setItem(
+        "devToolsStatesColumnWidths",
+        JSON.stringify({
+          name: 300,
+          entityId: 240,
+          state: 100,
+          attributes: 350,
+        })
+      );
+    });
+    await goToPanel(page, "/?search=scroll_probe#/config/tools/state");
+    await page.evaluate(() => {
+      window.__mockHass!.addEntities(
+        Array.from({ length: 4 }, (_, index) => ({
+          entity_id: `sensor.scroll_probe_${index}`,
+          state: "ready",
+          attributes: {
+            friendly_name: `Scroll probe ${index}`,
+            ...Object.fromEntries(
+              Array.from({ length: index === 3 ? 300 : 4 }, (__, line) => [
+                `line_${String(line).padStart(3, "0")}`,
+                `Attribute value ${line}`,
+              ])
+            ),
+          },
+        })),
+        true
+      );
+    });
+
+    const scroll = page.locator("tools-state ha-data-table .scroller");
+    await expect(scroll).toContainText("line_299", { timeout: PANEL_TIMEOUT });
+    await expect
+      .poll(() => scroll.evaluate((element) => element.scrollHeight))
+      .toBeGreaterThan(3000);
+
+    const initial = await scroll.evaluate((element) => ({
+      height: element.scrollHeight,
+      viewport: element.clientHeight,
+    }));
+    await scroll.hover({ position: { x: 30, y: 150 } });
+
+    // Wheel through the tall row until the preceding rows leave the virtual
+    // render range. Refreshing states must not create a second scroll jump.
+    /* eslint-disable no-await-in-loop -- Each wheel event must settle before sending the next. */
+    for (
+      let offset = 200;
+      offset < initial.height - initial.viewport - 400;
+      offset += 200
+    ) {
+      await page.mouse.wheel(0, 200);
+      await expect
+        .poll(() => scroll.evaluate((element) => element.scrollTop))
+        .toBeCloseTo(offset, -1);
+      await page.evaluate(() => {
+        window.__mockHass!.addEntities({
+          entity_id: "sensor.unrelated",
+          state: String(Date.now()),
+          attributes: {},
+        });
+      });
+      await expect
+        .poll(async () => {
+          const height = await scroll.evaluate(
+            (element) => element.scrollHeight
+          );
+          return Math.abs(height - initial.height);
+        })
+        .toBeLessThanOrEqual(10);
+    }
+
+    /* eslint-enable no-await-in-loop */
+
+    // A bottom sheet can increase the table's bottom inset after layout.
+    await scroll.evaluate((element) => {
+      element.style.setProperty("--data-table-empty-row-height", "250px");
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect
+      .poll(() => scroll.evaluate((element) => element.clientHeight))
+      .toBeCloseTo(initial.viewport - 250, -1);
+    await expect
+      .poll(() =>
+        scroll.evaluate((element) => {
+          const lastRow = element.querySelector('[aria-rowindex="5"]')!;
+          return (
+            element.parentElement!.getBoundingClientRect().bottom -
+            lastRow.getBoundingClientRect().bottom
+          );
+        })
+      )
+      .toBeCloseTo(250, -1);
+  });
+});
+
 test.describe("Heat energy", () => {
   test("updates heat power in Now when the source state changes", async ({
     page,
