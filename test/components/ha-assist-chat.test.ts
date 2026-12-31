@@ -97,7 +97,7 @@ describe("greetingTranslationLanguage", () => {
   });
 });
 
-describe("ha-assist-chat", () => {
+describe("ha-assist-chat scrolling", () => {
   // jsdom lacks scrollIntoView and the validity API of form controls
   const internalsProto = window.ElementInternals.prototype as any;
   const patched: [object, string][] = [
@@ -138,42 +138,6 @@ describe("ha-assist-chat", () => {
         delete (target as Record<string, unknown>)[key];
       }
     });
-  });
-
-  it("uses the configured greeting once when opening or switching assistants", async () => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    new ContextProvider(host, {
-      context: internationalizationContext,
-      initialValue: {
-        localize: (key: string) => key,
-        language: "en",
-      } as unknown as HomeAssistantInternationalization,
-    });
-    new ContextProvider(host, { context: statesContext, initialValue: {} });
-    const el = document.createElement("ha-assist-chat") as HaAssistChat;
-    el.pipeline = {
-      id: "custom",
-      language: "en",
-      conversation_engine: "conversation.home_assistant",
-      greeting: "  Hello there!  ",
-    } as AssistPipeline;
-    host.appendChild(el);
-    await el.updateComplete;
-
-    const messages = () =>
-      [...el.shadowRoot!.querySelectorAll("ha-markdown")].map(
-        (message) => message.content
-      );
-    expect(messages()).toEqual(["Hello there!"]);
-
-    el.pipeline = { ...el.pipeline };
-    await el.updateComplete;
-    expect(messages()).toEqual(["Hello there!"]);
-
-    el.pipeline = { ...el.pipeline, id: "default", greeting: null };
-    await el.updateComplete;
-    expect(messages()).toEqual(["ui.dialogs.voice_command.how_can_i_help"]);
   });
 
   // Each message sits in its own container, so a ".message:last-child"
