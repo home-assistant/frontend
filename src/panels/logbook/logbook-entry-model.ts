@@ -433,33 +433,46 @@ export interface LogbookValue {
 
 export interface LogbookAttributeChange {
   name: string;
+  shortName: string;
   oldValue?: string;
   newValue: string;
 }
 
 const computeAttributeChanges = (
+  localize: LocalizeFunc,
   formatters: LogbookStateFormatters,
   item: LogbookEntry,
+  domain: string | undefined,
   stateObj: HassEntityState | undefined
 ): LogbookAttributeChange[] =>
   stateObj
     ? Object.entries(item.attribute_changes ?? {}).map(
-        ([attribute, change]) => ({
-          name: formatters.formatEntityAttributeName(stateObj, attribute),
-          oldValue:
-            change.old === undefined
-              ? undefined
-              : formatters.formatEntityAttributeValue(
-                  stateObj,
-                  attribute,
-                  change.old
-                ),
-          newValue: formatters.formatEntityAttributeValue(
+        ([attribute, change]) => {
+          const name = formatters.formatEntityAttributeName(
             stateObj,
-            attribute,
-            change.new
-          ),
-        })
+            attribute
+          );
+          return {
+            name,
+            shortName:
+              localize(
+                `ui.components.logbook.attribute_short_name.${domain}.${attribute}` as LocalizeKeys
+              ) || name,
+            oldValue:
+              change.old === undefined
+                ? undefined
+                : formatters.formatEntityAttributeValue(
+                    stateObj,
+                    attribute,
+                    change.old
+                  ),
+            newValue: formatters.formatEntityAttributeValue(
+              stateObj,
+              attribute,
+              change.new
+            ),
+          };
+        }
       )
     : [];
 
@@ -475,11 +488,11 @@ const computeLogbookValue = (
   const changes = attributeChanges.map((change) =>
     change.oldValue === undefined
       ? localize("ui.components.logbook.attribute_set", {
-          attribute: change.name,
+          attribute: change.shortName,
           value: change.newValue,
         })
       : localize("ui.components.logbook.attribute_change", {
-          attribute: change.name,
+          attribute: change.shortName,
           old_value: change.oldValue,
           arrow: transitionArrow(isRTL),
           new_value: change.newValue,
@@ -580,8 +593,10 @@ export const computeLogbookItem = (
     : undefined;
 
   const attributeChanges = computeAttributeChanges(
+    localize,
     formatters,
     entry,
+    domain,
     historicStateObj
   );
 

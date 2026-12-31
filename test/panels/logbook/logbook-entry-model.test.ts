@@ -588,6 +588,12 @@ describe("attribute changes", () => {
       ({
         "ui.components.logbook.attribute_change": `${args?.attribute}: ${args?.old_value} ${args?.arrow} ${args?.new_value}`,
         "ui.components.logbook.attribute_set": `${args?.attribute}: ${args?.value}`,
+        "ui.components.logbook.attribute_short_name.climate.temperature":
+          "Target",
+        "ui.components.logbook.attribute_short_name.climate.target_temp_low":
+          "Lower target",
+        "ui.components.logbook.attribute_short_name.climate.target_temp_high":
+          "Upper target",
       })[key] ?? "") as HomeAssistant["localize"],
     formatEntityAttributeName: ((_stateObj, attribute) =>
       `<${attribute}>`) as HomeAssistant["formatEntityAttributeName"],
@@ -604,14 +610,14 @@ describe("attribute changes", () => {
     const item = itemOf(values, targetChange);
     expect(item.category).toBe("entity");
     expect(item.value).toEqual({
-      text: "<temperature>: 72 °F → 68 °F",
+      text: "Target: 72 °F → 68 °F",
       type: "attribute",
     });
   });
 
   it("points the arrow to the new value in right-to-left languages", () => {
     expect(itemOf(values, targetChange, { isRTL: true }).value!.text).toBe(
-      "<temperature>: 72 °F ← 68 °F"
+      "Target: 72 °F ← 68 °F"
     );
   });
 
@@ -627,14 +633,40 @@ describe("attribute changes", () => {
       })
     );
     expect(item.value!.text).toBe(
-      "<target_temp_low>: 66 °F → 68 °F · <target_temp_high>: 76 °F → 74 °F"
+      "Lower target: 66 °F → 68 °F · Upper target: 76 °F → 74 °F"
     );
+  });
+
+  it.each([
+    ["target_temp_low", "Lower target: 72 °F → 74 °F"],
+    ["target_temp_high", "Upper target: 72 °F → 74 °F"],
+  ])("shows only the end of a range that changed: %s", (attribute, text) => {
+    const item = itemOf(
+      values,
+      entry({
+        entity_id: "climate.hallway",
+        attribute_changes: { [attribute]: { old: 72, new: 74 } },
+      })
+    );
+    expect(item.value!.text).toBe(text);
+    expect(item.attributeChanges).toHaveLength(1);
+  });
+
+  it("uses the full name of an attribute without a short name", () => {
+    const item = itemOf(
+      values,
+      entry({
+        entity_id: "climate.hallway",
+        attribute_changes: { humidity: { old: 72, new: 74 } },
+      })
+    );
+    expect(item.value!.text).toBe("<humidity>: 72 °F → 74 °F");
   });
 
   it("adds the change to the state it came with", () => {
     const item = itemOf(values, { ...targetChange, state: "cool" });
     expect(item.value).toEqual({
-      text: "cool · <temperature>: 72 °F → 68 °F",
+      text: "cool · Target: 72 °F → 68 °F",
       type: "state",
     });
   });
@@ -652,12 +684,22 @@ describe("attribute changes", () => {
       })
     );
     expect(item.value!.text).toBe(
-      "heat_cool · <target_temp_low>: 67 °F · <target_temp_high>: 72 °F"
+      "heat_cool · Lower target: 67 °F · Upper target: 72 °F"
     );
     // The details dialog renders these
     expect(item.attributeChanges).toEqual([
-      { name: "<target_temp_low>", oldValue: undefined, newValue: "67 °F" },
-      { name: "<target_temp_high>", oldValue: undefined, newValue: "72 °F" },
+      {
+        name: "<target_temp_low>",
+        shortName: "Lower target",
+        oldValue: undefined,
+        newValue: "67 °F",
+      },
+      {
+        name: "<target_temp_high>",
+        shortName: "Upper target",
+        oldValue: undefined,
+        newValue: "72 °F",
+      },
     ]);
   });
 
