@@ -1,19 +1,46 @@
 import { mdiHomeAutomation } from "@mdi/js";
 import { LitElement, css, html } from "lit";
 import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../../../common/decorators/consume";
 import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-icon-next";
 import "../../../../../../components/item/ha-list-item-button";
 import "../../../../../../components/list/ha-list-base";
-import "../../../../../../components/voice-assistant-brand-icon";
+import {
+  brandsAccessTokenContext,
+  configContext,
+  uiContext,
+} from "../../../../../../data/context";
+import { brandsUrl } from "../../../../../../util/brands-url";
 import type { MatterAddDeviceStep } from "../dialog-matter-add-device";
 import { sharedStyles } from "./matter-add-device-shared-styles";
 
 @customElement("matter-add-device-existing")
 class MatterAddDeviceExisting extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
+  })
+  private _darkMode?: boolean;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
+  })
+  private _hassUrl!: string;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
 
   render() {
     return html`
@@ -53,12 +80,21 @@ class MatterAddDeviceExisting extends LitElement {
           <ha-icon-next slot="end"></ha-icon-next>
         </ha-list-item-button>
         <ha-list-item-button .step=${"alexa"} @click=${this._onItemClick}>
-          <voice-assistant-brand-icon
-            aria-hidden="true"
+          <img
+            src=${brandsUrl(
+              {
+                domain: "alexa",
+                type: "icon",
+                darkOptimized: this._darkMode,
+              },
+              this._hassUrl
+            )}
+            crossorigin="anonymous"
+            referrerpolicy="no-referrer"
+            alt=""
             class="logo"
             slot="start"
-            .voiceAssistantId=${"cloud.alexa"}
-          ></voice-assistant-brand-icon>
+          />
           <span slot="headline">
             ${this._localize(
               `ui.dialogs.matter-add-device.existing.answer_alexa`
