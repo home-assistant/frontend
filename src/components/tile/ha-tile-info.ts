@@ -140,9 +140,8 @@ export class HaTileInfo extends LitElement {
     }
     .secondary span,
     ::slotted([slot="secondary"]) {
-      /* Let descenders fit below the line without making the tile taller. */
-      padding-block-end: 0.125em;
-      margin-block-end: -0.125em;
+      /* Only clip inline, so descenders are never cut off. */
+      overflow: clip visible;
     }
     .primary {
       display: flex;
