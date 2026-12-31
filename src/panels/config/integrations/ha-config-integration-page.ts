@@ -1831,9 +1831,6 @@ class HaConfigIntegrationPage extends LitElement {
           display: flex;
           gap: var(--ha-space-2);
         }
-        .debug-actions ha-button::part(label) {
-          white-space: nowrap;
-        }
         .section-header {
           margin-inline-start: 16px;
           margin-top: 6px;

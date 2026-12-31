@@ -695,10 +695,6 @@ export class CloudAccountOverview extends LitElement {
           display: block;
           --ha-alert-padding: var(--ha-space-3);
         }
-        .subscription-alert ha-button[slot="action"] {
-          width: max-content;
-          white-space: nowrap;
-        }
         .account-header {
           display: flex;
           align-items: center;
