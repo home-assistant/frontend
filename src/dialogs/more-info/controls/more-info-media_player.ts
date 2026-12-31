@@ -955,6 +955,7 @@ class MoreInfoMediaPlayer extends LitElement {
     .controls-row {
       display: flex;
       flex-wrap: wrap;
+      row-gap: var(--ha-space-2);
       align-items: center;
       justify-content: space-around;
     }
@@ -980,6 +981,17 @@ class MoreInfoMediaPlayer extends LitElement {
       align-self: center;
       width: 320px;
       max-width: 100%;
+      container-type: inline-size;
+    }
+
+    @container (max-width: 250px) {
+      .spacer {
+        display: none;
+      }
+
+      .main-controls {
+        justify-content: center;
+      }
     }
   `;
 }
