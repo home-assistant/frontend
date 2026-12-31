@@ -4470,6 +4470,7 @@
               "description": "Your backup will be stored on these locations when this default backup is created. You can use all locations for custom backups.",
               "no_location": "No location selected",
               "no_location_description": "You have to select at least one location to create a backup.",
+              "select_location": "Select location",
               "more_locations": "Explore more locations",
               "manage_network_storage": "Manage storage",
               "ha_cloud_backup": "{home_assistant_cloud} backup",

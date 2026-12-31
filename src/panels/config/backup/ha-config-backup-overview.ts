@@ -51,6 +51,7 @@ import { showBackupOnboardingDialog } from "./dialogs/show-dialog-backup_onboard
 import { showGenerateBackupDialog } from "./dialogs/show-dialog-generate-backup";
 import { showNewBackupDialog } from "./dialogs/show-dialog-new-backup";
 import { showUploadBackupDialog } from "./dialogs/show-dialog-upload-backup";
+import { confirmBackupLocation } from "./helper/confirm_backup_location";
 
 @customElement("ha-config-backup-overview")
 class HaConfigBackupOverview extends LitElement {
@@ -210,6 +211,9 @@ class HaConfigBackupOverview extends LitElement {
 
         await generateBackup(this._api.callWS, params);
       } else if (type === "automatic") {
+        if (!(await confirmBackupLocation(this, this._i18n.localize, config))) {
+          return;
+        }
         await generateBackupWithAutomaticSettings(this._api.callWS);
       }
     } catch (err: any) {
