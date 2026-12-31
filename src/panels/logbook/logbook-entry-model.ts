@@ -1,5 +1,7 @@
-import { isSameDay } from "date-fns";
-import type { HassEntityState } from "home-assistant-js-websocket";
+import { differenceInCalendarDays } from "date-fns";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
+import { formatDate } from "../../common/datetime/format_date";
+import { toZonedDate } from "../../common/datetime/to-zoned-date";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeEntityNameParts } from "../../common/entity/compute_entity_name_display";
 import type { EntityStatesLookup } from "../../common/entity/entity_state_lookup";
@@ -11,6 +13,7 @@ import type {
 } from "../../common/translations/localize";
 import { domainToName } from "../../data/integration";
 import type { LogbookEntry, LogbookStateFormatters } from "../../data/logbook";
+import type { FrontendLocaleData } from "../../data/translation";
 import {
   createHistoricState,
   logbookUserCauseKey,
@@ -123,8 +126,24 @@ export const entityDisplay = (
 const hasContext = (item: LogbookEntry) =>
   item.context_event_type || item.context_state || item.context_message;
 
-export const sameDay = (a?: LogbookEntry, b?: LogbookEntry) =>
-  !!a?.when && !!b?.when && isSameDay(a.when * 1000, b.when * 1000);
+// Entries belong to the same day if they are shown with the same date, so a day
+// starts and ends in the time zone of the profile.
+export const sameDay = (
+  a: LogbookEntry | undefined,
+  b: LogbookEntry | undefined,
+  locale: FrontendLocaleData,
+  config: HassConfig
+) =>
+  !!a?.when &&
+  !!b?.when &&
+  formatDate(new Date(a.when * 1000), locale, config) ===
+    formatDate(new Date(b.when * 1000), locale, config);
+
+export const daysAgo = (date: Date, timeZone: string, now = new Date()) =>
+  differenceInCalendarDays(
+    toZonedDate(now, timeZone),
+    toZonedDate(date, timeZone)
+  );
 
 export const isSameLogbookEntry = (a: LogbookEntry, b: LogbookEntry) =>
   a.when === b.when &&

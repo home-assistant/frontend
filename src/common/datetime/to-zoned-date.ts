@@ -2,7 +2,10 @@ import { TZDate } from "@date-fns/tz";
 
 // A datetime is shown in the time zone picked in the user's profile, so its
 // parts are read and changed in that time zone too.
-export const toZonedDate = (value: string, timeZone?: string): Date => {
+export const toZonedDate = (
+  value: string | number | Date,
+  timeZone?: string
+): Date => {
   const date = new Date(value);
 
   if (!timeZone) {

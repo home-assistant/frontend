@@ -6,6 +6,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, eventOptions, property, state } from "lit/decorators";
 import { formatDate } from "../../common/datetime/format_date";
+import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import { capitalizeFirstLetter } from "../../common/string/capitalize-first-letter";
 import { consume } from "../../common/decorators/consume";
 import { restoreScroll } from "../../common/decorators/restore-scroll";
@@ -19,7 +20,7 @@ import { loadVirtualizer } from "../../resources/virtualizer";
 import "./ha-logbook-entry";
 import type { LogbookEntrySelectedDetail } from "./ha-logbook-entry";
 import type { LogbookNameDetail } from "./logbook-entry-model";
-import { sameDay } from "./logbook-entry-model";
+import { daysAgo, sameDay } from "./logbook-entry-model";
 import { showLogbookDetailDialog } from "./show-dialog-logbook-detail";
 
 declare global {
@@ -152,8 +153,11 @@ class HaLogbookRenderer extends LitElement {
   private _renderItem = (item: LogbookEntry, index: number) => {
     const previous = this.entries[index - 1] as LogbookEntry | undefined;
     const next = this.entries[index + 1] as LogbookEntry | undefined;
-    const firstOfDay = index === 0 || !sameDay(item, previous);
-    const lastOfDay = index === this.entries.length - 1 || !sameDay(item, next);
+    const firstOfDay =
+      index === 0 || !sameDay(item, previous, this._i18n.locale, this._config);
+    const lastOfDay =
+      index === this.entries.length - 1 ||
+      !sameDay(item, next, this._i18n.locale, this._config);
 
     // The virtualizer positions one element per item, so the date header and
     // the row share a single wrapper.
@@ -193,17 +197,11 @@ class HaLogbookRenderer extends LitElement {
     });
   }
 
-  private _dayOf(index: number): number | undefined {
-    const entry = this.entries[index];
-    return entry ? new Date(entry.when * 1000).setHours(0, 0, 0, 0) : undefined;
-  }
-
   private _formatDateHeader(date: Date): string {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const d = new Date(date);
-    d.setHours(0, 0, 0, 0);
-    const diffDays = Math.round((today.getTime() - d.getTime()) / 86400000);
+    const diffDays = daysAgo(
+      date,
+      resolveTimeZone(this._i18n.locale.time_zone, this._config.time_zone)
+    );
     const fullDate = formatDate(date, this._i18n.locale, this._config);
     if (diffDays === 0 || diffDays === 1) {
       const rtf = new Intl.RelativeTimeFormat(this._i18n.locale.language, {
@@ -223,7 +221,14 @@ class HaLogbookRenderer extends LitElement {
   @eventOptions({ passive: true })
   private _visibilityChanged(e: VisibilityChangedEvent) {
     const first = Math.max(0, e.first);
-    if (this._dayOf(first) !== this._dayOf(this._firstVisibleIndex)) {
+    if (
+      !sameDay(
+        this.entries[first],
+        this.entries[this._firstVisibleIndex],
+        this._i18n.locale,
+        this._config
+      )
+    ) {
       this._firstVisibleIndex = first;
     }
     fireEvent(this, "hass-logbook-live", {
