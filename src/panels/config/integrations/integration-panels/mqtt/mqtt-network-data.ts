@@ -93,7 +93,7 @@ const iconSymbol = (
   const border = borderColor
     ? ` stroke="${borderColor}" stroke-width="${FADED_BORDER_WIDTH}"`
     : "";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="0.5" y="0.5" width="31" height="31" rx="6" fill="${color.trim()}"${border}/><path transform="translate(6 6) scale(0.8333)" fill="${iconColor}" d="${iconPath}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="0.5" y="0.5" width="31" height="31" rx="6" fill="${color.trim()}"${border}/><path transform="translate(6 6) scale(0.8333)" fill="${iconColor}" d="${iconPath}"/></svg>`;
   return `image://data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
 
