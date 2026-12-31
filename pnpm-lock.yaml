@@ -191,6 +191,7 @@ overrides:
   '@home-assistant/webawesome>@lit-labs/ssr': '-'
 
 patchedDependencies:
+  '@lit-labs/virtualizer@2.1.1': 4d386fe4b53ca7a06a1e1e619a00b83fed0855daf40cca999331e59edc465eeb
   echarts@6.1.0: bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be
   sortablejs@1.15.7: f25f02dcc8720341c3cfac312e0502081328108270852ad039187c2c5e2ea432
   tinykeys@4.0.1: cdc7ece96d53357d38ff3c124a2553f86e3a5dc333d641d223eb6f07e28275f0
@@ -286,7 +287,7 @@ importers:
         version: 2.1.0
       '@lit-labs/virtualizer':
         specifier: 2.1.1
-        version: 2.1.1
+        version: 2.1.1(patch_hash=4d386fe4b53ca7a06a1e1e619a00b83fed0855daf40cca999331e59edc465eeb)
       '@lit/context':
         specifier: 1.1.6
         version: 1.1.6
@@ -10973,7 +10974,7 @@ snapshots:
 
   '@lit-labs/ssr-dom-shim@1.6.0': {}
 
-  '@lit-labs/virtualizer@2.1.1':
+  '@lit-labs/virtualizer@2.1.1(patch_hash=4d386fe4b53ca7a06a1e1e619a00b83fed0855daf40cca999331e59edc465eeb)':
     dependencies:
       lit: 3.3.3
       tslib: 2.9.1
