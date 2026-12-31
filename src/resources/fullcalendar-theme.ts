@@ -48,6 +48,22 @@ export const fullCalendarStyles = [
       --fc-classic-muted-foreground: var(--secondary-text-color);
       --fc-classic-border: var(--divider-color);
       --fc-classic-strong-border: var(--divider-color);
+      --fc-classic-view-radius: 0;
+      --fc-classic-border-style: solid;
+      --fc-classic-day-header-font-size: 14px;
+      --fc-classic-day-number-font-size: 14px;
+      --fc-classic-day-number-padding: 4px;
+      --fc-classic-slot-header-font-size: 14px;
+      --fc-classic-now-line-width: 1px;
+      --fc-classic-event-font-size: 12px;
+      --fc-classic-event-radius: 4px;
+      --fc-classic-event-padding: 1px;
+      --fc-classic-event-margin-inline: 2px;
+      --fc-classic-event-margin-bottom: 1px;
+      --fc-classic-more-link-font-size: 12px;
+      --fc-classic-popover-radius: 0;
+      --fc-classic-popover-shadow:
+        0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a;
     }
 
     .ha-fc-view {

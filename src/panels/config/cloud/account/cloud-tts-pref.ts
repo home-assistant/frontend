@@ -1,29 +1,28 @@
-import { mdiContentCopy, mdiPlayCircleOutline, mdiRobot } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import {
+  mdiContentCopy,
+  mdiPlayCircleOutline,
+  mdiRobot,
+  mdiWeb,
+} from "@mdi/js";
+import type { HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consume } from "../../../../common/decorators/consume";
-import {
-  consumeLocalize,
-  preserveUnchangedEntityStatesRecord,
-} from "../../../../common/decorators/consume-context-entry";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { storage } from "../../../../common/decorators/storage";
 import { fireEvent } from "../../../../common/dom/fire_event";
-import { computeStateDomain } from "../../../../common/entity/compute_state_domain";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { copyToClipboard } from "../../../../common/util/copy-clipboard";
+import "../../../../components/entity/ha-entity-picker";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import "../../../../components/ha-icon-button";
 import "../../../../components/ha-language-picker";
 import "../../../../components/ha-select";
-import type {
-  HaSelectOption,
-  HaSelectSelectEvent,
-} from "../../../../components/ha-select";
+import type { HaSelectSelectEvent } from "../../../../components/ha-select";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-textarea";
 import type { HaTextArea } from "../../../../components/ha-textarea";
@@ -39,23 +38,20 @@ import {
   getCloudTTSInfo,
   getCloudTtsLanguages,
 } from "../../../../data/cloud/tts";
-import {
-  apiContext,
-  configContext,
-  formattersContext,
-  statesContext,
-} from "../../../../data/context";
+import { apiContext, configContext } from "../../../../data/context";
 import { MediaPlayerEntityFeature } from "../../../../data/media-player";
 import { convertTextToSpeech } from "../../../../data/tts";
 import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type {
-  HomeAssistantApi,
-  HomeAssistantFormatters,
-} from "../../../../types";
+import type { HomeAssistantApi, ValueChangedEvent } from "../../../../types";
 import { showToast } from "../../../../util/toast";
 import { cloudSubpageStyle } from "./cloud-subpage-style";
+
+const MEDIA_PLAYER_DOMAINS = ["media_player"];
+
+const canPlayMedia = (entity: HassEntityState) =>
+  supportsFeature(entity, MediaPlayerEntityFeature.PLAY_MEDIA);
 
 export const getCloudTtsSupportedVoices = (
   language: string,
@@ -98,33 +94,6 @@ export class CloudTTSPref extends LitElement {
   })
   private _userName?: string;
 
-  @state()
-  @consume({
-    context: formattersContext,
-    subscribe: true,
-    transform: ({ formatEntityName }) => formatEntityName,
-  })
-  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
-
-  @state()
-  @consume({
-    context: statesContext,
-    subscribe: true,
-    transform: function (this: CloudTTSPref, states) {
-      const players: HassEntityStates = {};
-      for (const [entityId, stateObj] of Object.entries(states ?? {})) {
-        if (
-          computeStateDomain(stateObj) === "media_player" &&
-          supportsFeature(stateObj, MediaPlayerEntityFeature.PLAY_MEDIA)
-        ) {
-          players[entityId] = stateObj;
-        }
-      }
-      return preserveUnchangedEntityStatesRecord(this._mediaPlayers, players);
-    },
-  })
-  private _mediaPlayers: HassEntityStates = {};
-
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
 
@@ -146,11 +115,6 @@ export class CloudTTSPref extends LitElement {
     const voices = this.getSupportedVoices(defaultVoice[0], this.ttsInfo);
 
     const target = this._target || "browser";
-    const targetOptions = this._getTargetOptions(
-      this._mediaPlayers,
-      this._formatEntityName,
-      this._localize("ui.panel.config.cloud.account.tts.dialog.target_browser")
-    );
 
     return html`
       <hass-subpage
@@ -286,15 +250,26 @@ export class CloudTTSPref extends LitElement {
                     )
                   }
                 ></ha-textarea>
-                <ha-select
+                <ha-entity-picker
                   id="target"
+                  hide-clear-icon
                   .label=${this._localize(
                     "ui.panel.config.cloud.account.tts.dialog.target"
                   )}
                   .value=${target}
-                  @selected=${this._handleTargetChanged}
-                  .options=${targetOptions}
-                ></ha-select>
+                  .includeDomains=${MEDIA_PLAYER_DOMAINS}
+                  .entityFilter=${canPlayMedia}
+                  .extraOptions=${[
+                    {
+                      id: "browser",
+                      primary: this._localize(
+                        "ui.panel.config.cloud.account.tts.dialog.target_browser"
+                      ),
+                      icon_path: mdiWeb,
+                    },
+                  ]}
+                  @value-changed=${this._handleTargetChanged}
+                ></ha-entity-picker>
                 <div class="try-actions">
                   <ha-button
                     appearance="plain"
@@ -385,20 +360,6 @@ export class CloudTTSPref extends LitElement {
 
   private getSupportedVoices = memoizeOne(getCloudTtsSupportedVoices);
 
-  private _getTargetOptions = memoizeOne(
-    (
-      mediaPlayers: HassEntityStates,
-      formatEntityName: HomeAssistantFormatters["formatEntityName"],
-      browserLabel: string
-    ): HaSelectOption[] => [
-      { value: "browser", label: browserLabel },
-      ...Object.values(mediaPlayers).map((entity) => ({
-        value: entity.entity_id,
-        label: formatEntityName(entity),
-      })),
-    ]
-  );
-
   private async _copyVoiceId(ev: Event) {
     ev.preventDefault();
     await copyToClipboard(this.cloudStatus!.prefs.tts_default_voice[1]);
@@ -407,8 +368,8 @@ export class CloudTTSPref extends LitElement {
     });
   }
 
-  private _handleTargetChanged(ev: HaSelectSelectEvent) {
-    this._target = ev.detail.value;
+  private _handleTargetChanged(ev: ValueChangedEvent<string | undefined>) {
+    this._target = ev.detail.value || "browser";
     this.requestUpdate("_target");
   }
 
@@ -571,7 +532,7 @@ export class CloudTTSPref extends LitElement {
         margin-bottom: var(--ha-space-2);
       }
       .try-tts ha-textarea,
-      .try-tts ha-select {
+      .try-tts ha-entity-picker {
         display: block;
         width: 100%;
         margin-bottom: var(--ha-space-2);

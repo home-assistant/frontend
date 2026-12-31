@@ -1,3 +1,19 @@
+diff --git a/lib/chart/helper/Line.js b/lib/chart/helper/Line.js
+index d5d7f2c78cd7a2b9b22dbae9c3804b7fef6378ca..b5b4f46948a85242f9b83289242d0ea3ea920aa3 100644
+--- a/lib/chart/helper/Line.js
++++ b/lib/chart/helper/Line.js
+@@ -266,7 +266,10 @@ var Line = /** @class */function (_super) {
+     leaveEmphasis(this);
+   };
+   Line.prototype.updateLayout = function (lineData, idx) {
+-    this.childOfName('line').stopAnimation();
++    // Keep the fade of the hover states, which would stop half done
++    var line = this.childOfName('line');
++    line.stopAnimation('enter', true);
++    line.stopAnimation('update', true);
+     this.setLinePoints(lineData.getItemLayout(idx));
+   };
+   Line.prototype.setLinePoints = function (points) {
 diff --git a/lib/component/helper/RoamController.js b/lib/component/helper/RoamController.js
 index 95366713472f3ec5f3649547bb1fe202b806a2e6..e91f99229d554e79077486e1caf3602c8702ea66 100644
 --- a/lib/component/helper/RoamController.js

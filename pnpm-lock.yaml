@@ -192,7 +192,7 @@ overrides:
 
 patchedDependencies:
   '@lit-labs/virtualizer@2.1.1': 4d386fe4b53ca7a06a1e1e619a00b83fed0855daf40cca999331e59edc465eeb
-  echarts@6.1.0: 4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5
+  echarts@6.1.0: bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be
   sortablejs@1.15.7: f25f02dcc8720341c3cfac312e0502081328108270852ad039187c2c5e2ea432
   tinykeys@4.0.1: cdc7ece96d53357d38ff3c124a2553f86e3a5dc333d641d223eb6f07e28275f0
   workbox-build@7.4.1: 75e6346ad8d8af554c167f77ac7d9b9652f010398efdc6b399925a4795133099
@@ -359,10 +359,10 @@ importers:
         version: 0.0.1
       echarts:
         specifier: 6.1.0
-        version: 6.1.0(patch_hash=4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5)
+        version: 6.1.0(patch_hash=bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be)
       echarts-extension-chart2music:
         specifier: 0.1.1
-        version: 0.1.1(echarts@6.1.0(patch_hash=4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5))(typescript@6.0.3)
+        version: 0.1.1(echarts@6.1.0(patch_hash=bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be))(typescript@6.0.3)
       element-internals-polyfill:
         specifier: 3.0.2
         version: 3.0.2
@@ -617,8 +617,8 @@ importers:
         specifier: 0.13.11
         version: 0.13.11(supports-color@8.1.1)
       eslint-plugin-import-x:
-        specifier: 4.20.4
-        version: 4.20.4(@typescript-eslint/parser@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
+        specifier: 4.20.5
+        version: 4.20.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-lit:
         specifier: 2.4.0
         version: 2.4.0(eslint@10.17.0(supports-color@8.1.1))
@@ -753,17 +753,17 @@ importers:
         specifier: 1.1.4
         version: 1.1.4(core-js@3.52.0)(typescript@6.0.3)
       '@storybook/addon-a11y':
-        specifier: 11.1.0
-        version: 11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))
+        specifier: 11.1.1
+        version: 11.1.1(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))
       '@storybook/addon-docs':
-        specifier: 11.1.0
-        version: 11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))
+        specifier: 11.1.1
+        version: 11.1.1(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))
       '@storybook/web-components-vite':
-        specifier: 11.1.0
-        version: 11.1.0(lit@3.3.3)(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+        specifier: 11.1.1
+        version: 11.1.1(lit@3.3.3)(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
       '@wc-toolkit/storybook-helpers':
         specifier: 10.7.7
-        version: 10.7.7(lit@3.3.3)(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))
+        version: 10.7.7(lit@3.3.3)(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))
       lit:
         specifier: 3.3.3
         version: 3.3.3
@@ -771,8 +771,8 @@ importers:
         specifier: 3.10.3
         version: 3.10.3
       storybook:
-        specifier: 11.1.0
-        version: 11.1.0(prettier@3.10.3)(react@19.3.1)
+        specifier: 11.1.1
+        version: 11.1.1(prettier@3.10.3)(react@19.3.1)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -3909,24 +3909,24 @@ packages:
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
 
-  '@storybook/addon-a11y@11.1.0':
-    resolution: {integrity: sha512-DquxTVZjr5xiQKYGNw49f6qukULRs3FKt8SaPNyF/D49YlPU1ivoI02ZKAU6SGKkadC2wklXCwRBkceCnmTmqw==}
+  '@storybook/addon-a11y@11.1.1':
+    resolution: {integrity: sha512-ela5uIkYGoYK8Hq2+3KjtYdcC7neP+ba90qGDrQ6w7X/LErXc/GEPzu7j7rDbdj1Q6Lz2bQoZsw5bxCK25o2DQ==}
     peerDependencies:
-      storybook: ^11.1.0
+      storybook: ^11.1.1
 
-  '@storybook/addon-docs@11.1.0':
-    resolution: {integrity: sha512-JAJOv800HYBJRjWVu+/RfGMFcypWn2uK4LBWMb03c51f1Q1/rvHJN4/zZeyJ18IuEJY3qHnvOmO3r8rOEkkyiA==}
+  '@storybook/addon-docs@11.1.1':
+    resolution: {integrity: sha512-7vfM3Nsgy00Ro2QLv5zIi1+RiasaGBNk/m5Lq9HtpDsXYq5LljzWFXJ4fmulgh2G5ofdXHRgLzEP954MbyLXzw==}
     peerDependencies:
       '@types/react': ^18.0.0 || ^19.0.0
-      storybook: ^11.1.0
+      storybook: ^11.1.1
     peerDependenciesMeta:
       '@types/react':
         optional: true
 
-  '@storybook/builder-vite@11.1.0':
-    resolution: {integrity: sha512-uOc9uAMGIs6B6l5Lq9EKE5VaLHIG5hqoTXthwhChS3u/xqvNKBgNm1Vl+tJh5azPEGKYfHPJ9mBOElHY6WIgGw==}
+  '@storybook/builder-vite@11.1.1':
+    resolution: {integrity: sha512-mDO3FOJeUH0CiKYf5bdnhcLPbzNX4p/86DdwbF20NhbTMPabTVC9n5e/IwieG+FZXqiXFaMtPtSoaVDOIHS98A==}
     peerDependencies:
-      storybook: ^11.1.0
+      storybook: ^11.1.1
       vite: ^6.3.0 || ^7.0.0 || ^8.0.0
 
   '@storybook/global@5.0.0':
@@ -3937,18 +3937,18 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  '@storybook/web-components-vite@11.1.0':
-    resolution: {integrity: sha512-exvSwVzqFFaBevAi3TkxrySvScoGYtqmsm482eq50vuDQO1oHlLHdkO0K4bF5KcS9DcIeTE84NQj9d+spadQhw==}
+  '@storybook/web-components-vite@11.1.1':
+    resolution: {integrity: sha512-oMJvyjkU6P6f/sdZbdYjOzPbKs9Tv2L0jez+x1cdWppVGE/UyzCEPhWgM51E0bb9Mb4Y1mVdxshWWXfnjOVUCg==}
     peerDependencies:
-      storybook: ^11.1.0
+      storybook: ^11.1.1
       typescript: ^5.9.0 || ^6.0.0 || ^7.0.0
       vite: ^6.3.0 || ^7.0.0 || ^8.0.0
 
-  '@storybook/web-components@11.1.0':
-    resolution: {integrity: sha512-l5CDkEF3rOFk/ALbTRE7IEJPZlcXARzefmfKGrPI0rPzgcD/6Mt8uYNuy9IJbPjLblXUYrqkALoPjwBH8Rzjug==}
+  '@storybook/web-components@11.1.1':
+    resolution: {integrity: sha512-Iw1YNpRPlczaRgPRD06n3Iq95/8CKOCTJAQ2xg8u0B1zH2bIX/N0yYwsRf0YD25qhpaLcH6y44/Wjk5Yc2+hCA==}
     peerDependencies:
       lit: 3.3.3
-      storybook: ^11.1.0
+      storybook: ^11.1.1
       typescript: ^5.9.0 || ^6.0.0 || ^7.0.0
 
   '@sveltejs/acorn-typescript@1.0.13':
@@ -5760,8 +5760,8 @@ packages:
       eslint-plugin-import: '>=1.4.0'
       webpack: '>=1.11.0'
 
-  eslint-plugin-import-x@4.20.4:
-    resolution: {integrity: sha512-yQKYwPDIe4S/F59sqE2x3nsQVEbOC3WcSH1rVnkgWs0M8cIRyBIbW9VgOwu2LtrXAvFZ7F3Cdk34gZYdkvN5DQ==}
+  eslint-plugin-import-x@4.20.5:
+    resolution: {integrity: sha512-XdXiy7Lxh+K5wy4rWIIrZ+sGWI/fdwxCmc2qg67MiHCd+J3lRWZX/UuZBCHHCN1+lvqInMmmhCYobmWl+4hqtw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       '@typescript-eslint/parser': '*'
@@ -8028,8 +8028,8 @@ packages:
     resolution: {integrity: sha512-eLoXW/DHyl62zxY4SCaIgnRhuMr6ri4juEYARS8E6sCEqzKpOiE521Ucofdx+KnDZl5xmvGYaaKCk5FEOxJCoQ==}
     engines: {node: '>= 0.4'}
 
-  storybook@11.1.0:
-    resolution: {integrity: sha512-uQBtP89iLSgt19M29nQKYcBltWRjmmqIlxB0MwV4hoiqscyMNBoamHQl9Fp0CkGURIc0Vg8KEb7S8qkCOtBrlg==}
+  storybook@11.1.1:
+    resolution: {integrity: sha512-+VqtArBOd7PExYEFR+yvqz9V1ayyMK889BlDMGpT4gOFOuuIxmg/Aq2dOVdx5sLhhcWOPM75NY+puEc38WqcXA==}
     hasBin: true
     peerDependencies:
       '@types/react': ^18.0.0 || ^19.0.0
@@ -12311,23 +12311,23 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@storybook/addon-a11y@11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))':
+  '@storybook/addon-a11y@11.1.1(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))':
     dependencies:
       axe-core: 4.14.1
-      storybook: 11.1.0(prettier@3.10.3)(react@19.3.1)
+      storybook: 11.1.1(prettier@3.10.3)(react@19.3.1)
 
-  '@storybook/addon-docs@11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))':
+  '@storybook/addon-docs@11.1.1(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))':
     dependencies:
       '@mdx-js/react': 3.1.1(react@19.3.1)
       '@storybook/icons': 2.2.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 11.1.0(prettier@3.10.3)(react@19.3.1)
+      storybook: 11.1.1(prettier@3.10.3)(react@19.3.1)
       unplugin: 2.3.11
 
-  '@storybook/builder-vite@11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/builder-vite@11.1.1(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      storybook: 11.1.0(prettier@3.10.3)(react@19.3.1)
+      storybook: 11.1.1(prettier@3.10.3)(react@19.3.1)
       vite: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
 
   '@storybook/global@5.0.0': {}
@@ -12336,23 +12336,23 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@storybook/web-components-vite@11.1.0(lit@3.3.3)(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/web-components-vite@11.1.1(lit@3.3.3)(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      '@storybook/builder-vite': 11.1.0(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
-      '@storybook/web-components': 11.1.0(lit@3.3.3)(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)
-      storybook: 11.1.0(prettier@3.10.3)(react@19.3.1)
+      '@storybook/builder-vite': 11.1.1(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      '@storybook/web-components': 11.1.1(lit@3.3.3)(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)
+      storybook: 11.1.1(prettier@3.10.3)(react@19.3.1)
       typescript: 6.0.3
       vite: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - lit
 
-  '@storybook/web-components@11.1.0(lit@3.3.3)(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)':
+  '@storybook/web-components@11.1.1(lit@3.3.3)(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))(typescript@6.0.3)':
     dependencies:
       '@wc-toolkit/cem-generator': 0.2.10
       '@wc-toolkit/cem-generator-lit': 0.1.27
       custom-elements-manifest: 2.1.0
       lit: 3.3.3
-      storybook: 11.1.0(prettier@3.10.3)(react@19.3.1)
+      storybook: 11.1.1(prettier@3.10.3)(react@19.3.1)
       ts-dedent: 2.3.0
       typescript: 6.0.3
 
@@ -12985,10 +12985,10 @@ snapshots:
       postcss: 8.5.35
       typescript: 6.0.3
 
-  '@wc-toolkit/storybook-helpers@10.7.7(lit@3.3.3)(storybook@11.1.0(prettier@3.10.3)(react@19.3.1))':
+  '@wc-toolkit/storybook-helpers@10.7.7(lit@3.3.3)(storybook@11.1.1(prettier@3.10.3)(react@19.3.1))':
     dependencies:
       lit: 3.3.3
-      storybook: 11.1.0(prettier@3.10.3)(react@19.3.1)
+      storybook: 11.1.1(prettier@3.10.3)(react@19.3.1)
 
   '@web/config-loader@0.1.3':
     dependencies:
@@ -13863,14 +13863,14 @@ snapshots:
     optionalDependencies:
       wcwidth: 1.0.1
 
-  echarts-extension-chart2music@0.1.1(echarts@6.1.0(patch_hash=4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5))(typescript@6.0.3):
+  echarts-extension-chart2music@0.1.1(echarts@6.1.0(patch_hash=bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be))(typescript@6.0.3):
     dependencies:
       chart2music: 1.20.0(typescript@6.0.3)
-      echarts: 6.1.0(patch_hash=4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5)
+      echarts: 6.1.0(patch_hash=bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be)
     transitivePeerDependencies:
       - typescript
 
-  echarts@6.1.0(patch_hash=4c014bd1952b4d1f21311ed2212dc87192e70b6e782597ecc7a485270247bbb5):
+  echarts@6.1.0(patch_hash=bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be):
     dependencies:
       tslib: 2.9.1
       zrender: 6.1.0
@@ -14105,7 +14105,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import-x@4.20.4(@typescript-eslint/parser@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
+  eslint-plugin-import-x@4.20.5(@typescript-eslint/parser@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(@typescript-eslint/utils@8.77.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       cjs-module-lexer: 2.3.0
       comment-parser: 1.4.11
@@ -16701,7 +16701,7 @@ snapshots:
       es-errors: 1.3.0
       internal-slot: 1.1.0
 
-  storybook@11.1.0(prettier@3.10.3)(react@19.3.1):
+  storybook@11.1.1(prettier@3.10.3)(react@19.3.1):
     dependencies:
       '@storybook/global': 5.0.0
       '@storybook/icons': 2.2.0(react@19.3.1)

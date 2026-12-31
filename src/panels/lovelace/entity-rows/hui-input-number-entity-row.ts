@@ -168,6 +168,7 @@ class HuiInputNumberEntityRow extends LitElement implements LovelaceRow {
       text-align: end;
     }
     ha-slider {
+      flex: 1;
       width: 100%;
       max-width: 200px;
       /* Horizontal margin leaves room for the thumb at min and max so it
