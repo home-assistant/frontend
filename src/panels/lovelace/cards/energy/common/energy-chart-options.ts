@@ -300,7 +300,7 @@ function formatTooltip(
   for (const param of params) {
     const y = param.value?.[1] as number;
     const formatOptions = y < 0.1 ? { maximumFractionDigits: 3 } : undefined;
-    if (formatNumber(y, locale, formatOptions) === "0") {
+    if (y === 0 || formatNumber(y, locale, formatOptions) === "0") {
       continue;
     }
     // Only the positive bars (consumption) are summed into a total. Negative
