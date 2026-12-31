@@ -294,10 +294,10 @@ class DialogLogbookDetail
   private _renderTransition(oldValue: string | undefined, newValue: string) {
     return html`${
         oldValue
-          ? html`<span class="old-state">${oldValue}</span
+          ? html`<span class="old-state">${bidiIsolate(oldValue)}</span
               ><span class="arrow">${transitionArrow(this._isRTL())}</span>`
           : nothing
-      }<span class="new-state">${newValue}</span>`;
+      }<span class="new-state">${bidiIsolate(newValue)}</span>`;
   }
 
   // Mirrors the target picker: icon, name, area ▸ device.
@@ -400,10 +400,7 @@ class DialogLogbookDetail
           ? this._formatters.formatEntityState(stateObj, previousState)
           : previousState
         : undefined;
-    return {
-      oldState: bidiIsolate(oldState),
-      newState: bidiIsolate(newState),
-    };
+    return { oldState, newState };
   }
 
   private _moreInfoOpened() {

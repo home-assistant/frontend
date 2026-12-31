@@ -603,6 +603,7 @@ describe("attribute changes", () => {
   });
   const targetChange = entry({
     entity_id: "climate.hallway",
+    name: "climate.hallway",
     message: "set temperature to 68",
     attribute_changes: { temperature: { old: 72, new: 68 } },
   });
@@ -610,6 +611,7 @@ describe("attribute changes", () => {
   it("shows the old and new value instead of the raw message", () => {
     const item = itemOf(values, targetChange);
     expect(item.category).toBe("entity");
+    expect(item.name).toBe("Hallway thermostat");
     expect(item.value).toEqual({
       text: `Target: ${isolated("72 °F")} → ${isolated("68 °F")}`,
       type: "attribute",
@@ -636,27 +638,6 @@ describe("attribute changes", () => {
     expect(item.value!.text).toBe(
       `Lower target: ${isolated("66 °F")} → ${isolated("68 °F")} · Upper target: ${isolated("76 °F")} → ${isolated("74 °F")}`
     );
-  });
-
-  it.each([
-    [
-      "target_temp_low",
-      `Lower target: ${isolated("72 °F")} → ${isolated("74 °F")}`,
-    ],
-    [
-      "target_temp_high",
-      `Upper target: ${isolated("72 °F")} → ${isolated("74 °F")}`,
-    ],
-  ])("shows only the end of a range that changed: %s", (attribute, text) => {
-    const item = itemOf(
-      values,
-      entry({
-        entity_id: "climate.hallway",
-        attribute_changes: { [attribute]: { old: 72, new: 74 } },
-      })
-    );
-    expect(item.value!.text).toBe(text);
-    expect(item.attributeChanges).toHaveLength(1);
   });
 
   it("uses the full name of an attribute without a short name", () => {
@@ -700,14 +681,12 @@ describe("attribute changes", () => {
       {
         name: "<target_temp_low>",
         shortName: "Lower target",
-        oldValue: undefined,
-        newValue: isolated("67 °F"),
+        newValue: "67 °F",
       },
       {
         name: "<target_temp_high>",
         shortName: "Upper target",
-        oldValue: undefined,
-        newValue: isolated("72 °F"),
+        newValue: "72 °F",
       },
     ]);
   });

@@ -445,41 +445,28 @@ const computeAttributeChanges = (
   item: LogbookEntry,
   domain: string | undefined,
   stateObj: HassEntityState | undefined
-): LogbookAttributeChange[] =>
-  stateObj
-    ? Object.entries(item.attribute_changes ?? {}).map(
-        ([attribute, change]) => {
-          const name = formatters.formatEntityAttributeName(
-            stateObj,
-            attribute
-          );
-          return {
-            name,
-            shortName:
-              localize(
-                `ui.components.logbook.attribute_short_name.${domain}.${attribute}` as LocalizeKeys
-              ) || name,
-            oldValue:
-              change.old === undefined
-                ? undefined
-                : bidiIsolate(
-                    formatters.formatEntityAttributeValue(
-                      stateObj,
-                      attribute,
-                      change.old
-                    )
-                  ),
-            newValue: bidiIsolate(
-              formatters.formatEntityAttributeValue(
-                stateObj,
-                attribute,
-                change.new
-              )
-            ),
-          };
-        }
-      )
-    : [];
+): LogbookAttributeChange[] => {
+  if (!stateObj) {
+    return [];
+  }
+  return Object.entries(item.attribute_changes ?? {}).map(
+    ([attribute, change]) => {
+      const name = formatters.formatEntityAttributeName(stateObj, attribute);
+      const formatValue = (value: unknown) =>
+        formatters.formatEntityAttributeValue(stateObj, attribute, value);
+      return {
+        name,
+        shortName:
+          localize(
+            `ui.components.logbook.attribute_short_name.${domain}.${attribute}` as LocalizeKeys
+          ) || name,
+        oldValue:
+          change.old === undefined ? undefined : formatValue(change.old),
+        newValue: formatValue(change.new),
+      };
+    }
+  );
+};
 
 const computeLogbookValue = (
   localize: LocalizeFunc,
@@ -494,13 +481,13 @@ const computeLogbookValue = (
     change.oldValue === undefined
       ? localize("ui.components.logbook.attribute_set", {
           attribute: change.shortName,
-          value: change.newValue,
+          value: bidiIsolate(change.newValue),
         })
       : localize("ui.components.logbook.attribute_change", {
           attribute: change.shortName,
-          old_value: change.oldValue,
+          old_value: bidiIsolate(change.oldValue),
           arrow: transitionArrow(isRTL),
-          new_value: change.newValue,
+          new_value: bidiIsolate(change.newValue),
         })
   );
   if (item.entity_id && item.state) {
