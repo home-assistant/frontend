@@ -59,6 +59,7 @@ import {
 import type { FrontendLocaleData } from "../../data/translation";
 import { haStyleScrollbar } from "../../resources/styles";
 import { loadVirtualizer } from "../../resources/virtualizer";
+import { DataTableFlowLayout } from "./data-table-flow-layout";
 import "../animation/ha-fade-in";
 import "../ha-alert";
 import "../ha-button";
@@ -1220,6 +1221,7 @@ export class HaDataTable extends LitElement {
                         @visibilityChanged=${this._handleVisibilityChanged}
                         .items=${items}
                         .keyFunction=${this._keyFunction}
+                        .layout=${this._virtualizerLayout}
                         .renderItem=${renderRow}
                         ${
                           this._scrollEdges || this._pinMainColumn
@@ -1353,6 +1355,11 @@ export class HaDataTable extends LitElement {
       : row?.groupHeader !== undefined
         ? `group-${row.groupHeader}`
         : row;
+
+  private _virtualizerLayout = {
+    type: DataTableFlowLayout,
+    keyFunction: this._keyFunction,
+  };
 
   private _renderMainValue(value: unknown) {
     return this.clickable
