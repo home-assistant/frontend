@@ -12,6 +12,7 @@ import {
   NetworkFirst,
   StaleWhileRevalidate,
 } from "workbox-strategies";
+import { rejectEmptyResponsePlugin } from "../util/service-worker-empty-response";
 import {
   createNavigationFallbackPlugin,
   getInvalidProxyCredentialReason,
@@ -50,7 +51,10 @@ const initRouting = () => {
     ({ url }) =>
       url.origin === location.origin &&
       /^\/(static|frontend_latest|frontend_es5)\/.+/.test(url.pathname),
-    new CacheFirst({ matchOptions: { ignoreSearch: true } })
+    new CacheFirst({
+      matchOptions: { ignoreSearch: true },
+      plugins: [rejectEmptyResponsePlugin],
+    })
   );
 
   // Cache any brand images used for 1 day
