@@ -36,7 +36,8 @@ export interface LogbookEntry {
   state?: string; // The state of the entity
   attributes?: { event_type?: string }; // Selected attributes the backend surfaces
   // Attributes the backend lists the changes of. Without a state, only these changed.
-  attribute_changes?: Record<string, { old: unknown; new: unknown }>;
+  // An attribute that had no value before has no old value.
+  attribute_changes?: Record<string, { old?: unknown; new: unknown }>;
   // Context data
   context_id?: string;
   context_user_id?: string;

@@ -796,6 +796,7 @@
         "automation_triggered": "Triggered",
         "script_ran": "Ran",
         "attribute_change": "{attribute}: {old_value} {arrow} {new_value}",
+        "attribute_set": "{attribute}: {value}",
         "view_trace": "View trace",
         "trigger_type": {
           "calendar": "[%key:ui::panel::config::automation::editor::triggers::type::calendar::label%]",

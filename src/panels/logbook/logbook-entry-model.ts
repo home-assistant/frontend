@@ -433,7 +433,7 @@ export interface LogbookValue {
 
 export interface LogbookAttributeChange {
   name: string;
-  oldValue: string;
+  oldValue?: string;
   newValue: string;
 }
 
@@ -446,11 +446,14 @@ const computeAttributeChanges = (
     ? Object.entries(item.attribute_changes ?? {}).map(
         ([attribute, change]) => ({
           name: formatters.formatEntityAttributeName(stateObj, attribute),
-          oldValue: formatters.formatEntityAttributeValue(
-            stateObj,
-            attribute,
-            change.old
-          ),
+          oldValue:
+            change.old === undefined
+              ? undefined
+              : formatters.formatEntityAttributeValue(
+                  stateObj,
+                  attribute,
+                  change.old
+                ),
           newValue: formatters.formatEntityAttributeValue(
             stateObj,
             attribute,
@@ -470,12 +473,17 @@ const computeLogbookValue = (
   isRTL: boolean
 ): LogbookValue | undefined => {
   const changes = attributeChanges.map((change) =>
-    localize("ui.components.logbook.attribute_change", {
-      attribute: change.name,
-      old_value: change.oldValue,
-      arrow: transitionArrow(isRTL),
-      new_value: change.newValue,
-    })
+    change.oldValue === undefined
+      ? localize("ui.components.logbook.attribute_set", {
+          attribute: change.name,
+          value: change.newValue,
+        })
+      : localize("ui.components.logbook.attribute_change", {
+          attribute: change.name,
+          old_value: change.oldValue,
+          arrow: transitionArrow(isRTL),
+          new_value: change.newValue,
+        })
   );
   if (item.entity_id && item.state) {
     const stateText = stateObj

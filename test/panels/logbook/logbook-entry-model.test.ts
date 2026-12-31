@@ -585,9 +585,10 @@ describe("attribute changes", () => {
       }),
     },
     localize: ((key: string, args?: Record<string, string>) =>
-      key === "ui.components.logbook.attribute_change"
-        ? `${args!.attribute}: ${args!.old_value} ${args!.arrow} ${args!.new_value}`
-        : "") as HomeAssistant["localize"],
+      ({
+        "ui.components.logbook.attribute_change": `${args?.attribute}: ${args?.old_value} ${args?.arrow} ${args?.new_value}`,
+        "ui.components.logbook.attribute_set": `${args?.attribute}: ${args?.value}`,
+      })[key] ?? "") as HomeAssistant["localize"],
     formatEntityAttributeName: ((_stateObj, attribute) =>
       `<${attribute}>`) as HomeAssistant["formatEntityAttributeName"],
     formatEntityAttributeValue: ((_stateObj, _attribute, value) =>
@@ -636,6 +637,28 @@ describe("attribute changes", () => {
       text: "cool · <temperature>: 72 °F → 68 °F",
       type: "state",
     });
+  });
+
+  it("shows only the new value of targets that came with a new mode", () => {
+    const item = itemOf(
+      values,
+      entry({
+        entity_id: "climate.hallway",
+        state: "heat_cool",
+        attribute_changes: {
+          target_temp_low: { new: 67 },
+          target_temp_high: { new: 72 },
+        },
+      })
+    );
+    expect(item.value!.text).toBe(
+      "heat_cool · <target_temp_low>: 67 °F · <target_temp_high>: 72 °F"
+    );
+    // The details dialog renders these
+    expect(item.attributeChanges).toEqual([
+      { name: "<target_temp_low>", oldValue: undefined, newValue: "67 °F" },
+      { name: "<target_temp_high>", oldValue: undefined, newValue: "72 °F" },
+    ]);
   });
 
   it("falls back to the message for an entity that is gone", () => {
