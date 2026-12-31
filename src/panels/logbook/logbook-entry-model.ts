@@ -41,7 +41,7 @@ export const classifyLogbookEntry = (
 ): LogbookEntryCategory => {
   // State changes win even for automation/script entities (e.g. toggling an
   // automation on/off is a state change, not a run).
-  if (item.entity_id && item.state !== undefined) {
+  if (item.entity_id && (item.state !== undefined || item.attribute_changes)) {
     return "entity";
   }
   if (item.domain && TRIGGER_DOMAINS.includes(item.domain)) {
@@ -163,12 +163,15 @@ export const computeRunTraceLink = (
     : computeTraceLink(traceContexts, row.context_id);
 };
 
+export const transitionArrow = (isRTL: boolean) => (isRTL ? "←" : "→");
+
 // Unavailable is flagged with an orange badge by the row, not a color change.
+// An attribute change has no state to take the color from.
 export const nodeColor = (
   category: LogbookEntryCategory,
   historicStateObj: HassEntityState | undefined
 ): string | undefined => {
-  if (category !== "entity" || !historicStateObj) {
+  if (category !== "entity" || historicStateObj?.state === undefined) {
     return undefined;
   }
   return stateColorCss(historicStateObj);
@@ -425,30 +428,70 @@ export const computeLogbookGlyph = (
 
 export interface LogbookValue {
   text: string;
-  type: "state" | "message";
+  type: "state" | "attribute" | "message";
 }
+
+export interface LogbookAttributeChange {
+  name: string;
+  oldValue: string;
+  newValue: string;
+}
+
+const computeAttributeChanges = (
+  formatters: LogbookStateFormatters,
+  item: LogbookEntry,
+  stateObj: HassEntityState | undefined
+): LogbookAttributeChange[] =>
+  stateObj
+    ? Object.entries(item.attribute_changes ?? {}).map(
+        ([attribute, change]) => ({
+          name: formatters.formatEntityAttributeName(stateObj, attribute),
+          oldValue: formatters.formatEntityAttributeValue(
+            stateObj,
+            attribute,
+            change.old
+          ),
+          newValue: formatters.formatEntityAttributeValue(
+            stateObj,
+            attribute,
+            change.new
+          ),
+        })
+      )
+    : [];
 
 const computeLogbookValue = (
   localize: LocalizeFunc,
   formatters: LogbookStateFormatters,
   item: LogbookEntry,
   domain: string | undefined,
-  stateObj: HassEntityState | undefined
+  stateObj: HassEntityState | undefined,
+  attributeChanges: LogbookAttributeChange[],
+  isRTL: boolean
 ): LogbookValue | undefined => {
+  const changes = attributeChanges.map((change) =>
+    localize("ui.components.logbook.attribute_change", {
+      attribute: change.name,
+      old_value: change.oldValue,
+      arrow: transitionArrow(isRTL),
+      new_value: change.newValue,
+    })
+  );
   if (item.entity_id && item.state) {
-    return {
-      text: stateObj
-        ? localizeStateMessage(
-            localize,
-            formatters,
-            item.state,
-            stateObj,
-            domain!,
-            item
-          )
-        : item.state,
-      type: "state",
-    };
+    const stateText = stateObj
+      ? localizeStateMessage(
+          localize,
+          formatters,
+          item.state,
+          stateObj,
+          domain!,
+          item
+        )
+      : item.state;
+    return { text: [stateText, ...changes].join(" · "), type: "state" };
+  }
+  if (changes.length) {
+    return { text: changes.join(" · "), type: "attribute" };
   }
   // Core sends run rows (carrying the automation/script entity) with a raw
   // English message; use our own label. Other messages, like logbook.log on an
@@ -488,6 +531,7 @@ export interface LogbookItem {
   name?: string;
   context?: string;
   value?: LogbookValue;
+  attributeChanges: LogbookAttributeChange[];
   cause?: LogbookCause;
   when: number;
 }
@@ -527,12 +571,18 @@ export const computeLogbookItem = (
       )
     : undefined;
 
+  const attributeChanges = computeAttributeChanges(
+    formatters,
+    entry,
+    historicStateObj
+  );
+
   return {
     category,
     glyph: computeLogbookGlyph(entry, category, historicStateObj, domain),
     entityId: entry.entity_id,
     name:
-      entry.state === undefined &&
+      category !== "entity" &&
       !(category === "automation" && isRunMessage(domain!, entry.message))
         ? entry.name || display?.primary
         : (display?.primary ?? entry.name),
@@ -542,8 +592,11 @@ export const computeLogbookItem = (
       formatters,
       entry,
       domain,
-      historicStateObj
+      historicStateObj,
+      attributeChanges,
+      opts.isRTL ?? false
     ),
+    attributeChanges,
     cause: computeRowCause(
       states,
       registries,

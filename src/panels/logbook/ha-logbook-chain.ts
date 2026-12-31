@@ -562,6 +562,8 @@ class HaLogbookChain extends LitElement {
         .chain-trailing {
           text-align: end;
           flex-shrink: 0;
+          /* A long value wraps instead of pushing out the name. */
+          max-width: 60%;
         }
 
         .trailing-state {

@@ -7,6 +7,7 @@ import {
   entityDisplay,
   computeLogbookCause,
   computeLogbookGlyph,
+  nodeColor,
   isSameLogbookEntry,
 } from "../../../src/panels/logbook/logbook-entry-model";
 import type { LogbookEntry } from "../../../src/data/logbook";
@@ -31,13 +32,19 @@ const baseValues = ({
   localize = (() => "") as HomeAssistant["localize"],
   formatEntityState = ((_stateObj, state) =>
     state ?? "") as HomeAssistant["formatEntityState"],
+  formatEntityAttributeName = ((_stateObj, attribute) =>
+    attribute) as HomeAssistant["formatEntityAttributeName"],
   formatEntityAttributeValue = (() =>
     "") as HomeAssistant["formatEntityAttributeValue"],
 }: Partial<HomeAssistant>) => ({
   states,
   registries: { entities, devices, areas, floors },
   localize,
-  formatters: { formatEntityState, formatEntityAttributeValue },
+  formatters: {
+    formatEntityState,
+    formatEntityAttributeName,
+    formatEntityAttributeValue,
+  },
 });
 
 type TestValues = ReturnType<typeof baseValues>;
@@ -565,6 +572,84 @@ describe("computeLogbookItem", () => {
       {}
     );
     expect(model.value).toEqual({ text: "Ran", type: "state" });
+  });
+});
+
+describe("attribute changes", () => {
+  const values = baseValues({
+    states: {
+      "climate.hallway": mockStateObj({
+        entity_id: "climate.hallway",
+        state: "off",
+        attributes: { friendly_name: "Hallway thermostat" },
+      }),
+    },
+    localize: ((key: string, args?: Record<string, string>) =>
+      key === "ui.components.logbook.attribute_change"
+        ? `${args!.attribute}: ${args!.old_value} ${args!.arrow} ${args!.new_value}`
+        : "") as HomeAssistant["localize"],
+    formatEntityAttributeName: ((_stateObj, attribute) =>
+      `<${attribute}>`) as HomeAssistant["formatEntityAttributeName"],
+    formatEntityAttributeValue: ((_stateObj, _attribute, value) =>
+      `${value} °F`) as HomeAssistant["formatEntityAttributeValue"],
+  });
+  const targetChange = entry({
+    entity_id: "climate.hallway",
+    message: "set temperature to 68",
+    attribute_changes: { temperature: { old: 72, new: 68 } },
+  });
+
+  it("shows the old and new value instead of the raw message", () => {
+    const item = itemOf(values, targetChange);
+    expect(item.category).toBe("entity");
+    expect(item.value).toEqual({
+      text: "<temperature>: 72 °F → 68 °F",
+      type: "attribute",
+    });
+  });
+
+  it("points the arrow to the new value in right-to-left languages", () => {
+    expect(itemOf(values, targetChange, { isRTL: true }).value!.text).toBe(
+      "<temperature>: 72 °F ← 68 °F"
+    );
+  });
+
+  it("shows both ends of a range", () => {
+    const item = itemOf(
+      values,
+      entry({
+        entity_id: "climate.hallway",
+        attribute_changes: {
+          target_temp_low: { old: 66, new: 68 },
+          target_temp_high: { old: 76, new: 74 },
+        },
+      })
+    );
+    expect(item.value!.text).toBe(
+      "<target_temp_low>: 66 °F → 68 °F · <target_temp_high>: 76 °F → 74 °F"
+    );
+  });
+
+  it("adds the change to the state it came with", () => {
+    const item = itemOf(values, { ...targetChange, state: "cool" });
+    expect(item.value).toEqual({
+      text: "cool · <temperature>: 72 °F → 68 °F",
+      type: "state",
+    });
+  });
+
+  it("falls back to the message for an entity that is gone", () => {
+    expect(itemOf(baseValues({}), targetChange).value).toEqual({
+      text: "set temperature to 68",
+      type: "message",
+    });
+  });
+
+  it("has no state to color the node with", () => {
+    const { glyph, category } = itemOf(values, targetChange);
+    expect(
+      nodeColor(category, glyph.type === "state" ? glyph.stateObj : undefined)
+    ).toBeUndefined();
   });
 });
 

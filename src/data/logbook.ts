@@ -35,6 +35,8 @@ export interface LogbookEntry {
   run_id?: string; // The run of a run row, for its trace
   state?: string; // The state of the entity
   attributes?: { event_type?: string }; // Selected attributes the backend surfaces
+  // Attributes the backend lists the changes of. Without a state, only these changed.
+  attribute_changes?: Record<string, { old: unknown; new: unknown }>;
   // Context data
   context_id?: string;
   context_user_id?: string;
@@ -323,7 +325,9 @@ const RESTORABLE_BUTTON_DOMAINS = new Set(["button", "input_button"]);
 
 export type LogbookStateFormatters = Pick<
   HomeAssistantFormatters,
-  "formatEntityState" | "formatEntityAttributeValue"
+  | "formatEntityState"
+  | "formatEntityAttributeName"
+  | "formatEntityAttributeValue"
 >;
 
 export const localizeStateMessage = (

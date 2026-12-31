@@ -40,11 +40,11 @@ import {
   computeCausePhrase,
   computeLogbookItem,
   nodeColor,
+  transitionArrow,
 } from "./logbook-entry-model";
 import {
   renderLogbookCauseIcon,
   renderLogbookGlyph,
-  transitionArrow,
 } from "./logbook-entry-templates";
 
 type EntryLayout = "timeline" | "list" | "inline";
