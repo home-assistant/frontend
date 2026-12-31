@@ -184,7 +184,7 @@ settings:
 overrides:
   lit: 3.3.3
   lit-html: 3.3.3
-  html-minifier-next: npm:html-minifier@5.6.4
+  html-minifier-next: npm:html-minifier@5.6.5
   '@lit/reactive-element': 2.1.2
   tslib: 2.9.1
   mermaid>elkjs: '-'
@@ -6255,6 +6255,16 @@ packages:
 
   html-minifier@5.6.4:
     resolution: {integrity: sha512-HhnY1O8Ln33RjLm6mZkMcTXBD2CKO5DSbaiCVnAfJyvtM6xLwCwuzyPFztWeORaGIp8fYVojhHl3vYQbPBCsgQ==}
+    engines: {node: '>=22.13'}
+    hasBin: true
+    peerDependencies:
+      '@swc/core': ^1.15.7
+    peerDependenciesMeta:
+      '@swc/core':
+        optional: true
+
+  html-minifier@5.6.5:
+    resolution: {integrity: sha512-lcGAnmwCag6v6eXTkTx49vjAwrx+2LV3eSVVuN22coTm8+KClFdBBy1+KNGxN2AnRQosXJjLOEjYgl5jIKjCtw==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -14702,6 +14712,15 @@ snapshots:
       svgo: 4.1.0
       terser: 5.51.4
 
+  html-minifier@5.6.5:
+    dependencies:
+      acorn: 8.19.2
+      commander: 15.1.0
+      entities: 9.0.0
+      lightningcss: 1.33.0
+      svgo: 4.1.0
+      terser: 5.51.4
+
   html-standard@0.0.14:
     dependencies:
       vscode-css-languageservice: 6.3.10
@@ -15478,7 +15497,7 @@ snapshots:
     dependencies:
       '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.2)
       acorn: 8.19.2
-      html-minifier-next: html-minifier@5.6.4
+      html-minifier-next: html-minifier@5.6.5
       lightningcss: 1.33.0
       magic-string: 1.5.3
     transitivePeerDependencies:
