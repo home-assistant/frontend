@@ -385,8 +385,8 @@ importers:
         specifier: 13.0.0
         version: 13.0.0
       js-yaml:
-        specifier: 5.6.1
-        version: 5.6.1
+        specifier: 5.6.2
+        version: 5.6.2
       leaflet:
         specifier: 1.9.4
         version: 1.9.4
@@ -6253,16 +6253,6 @@ packages:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
 
-  html-minifier@5.6.4:
-    resolution: {integrity: sha512-HhnY1O8Ln33RjLm6mZkMcTXBD2CKO5DSbaiCVnAfJyvtM6xLwCwuzyPFztWeORaGIp8fYVojhHl3vYQbPBCsgQ==}
-    engines: {node: '>=22.13'}
-    hasBin: true
-    peerDependencies:
-      '@swc/core': ^1.15.7
-    peerDependenciesMeta:
-      '@swc/core':
-        optional: true
-
   html-minifier@5.6.5:
     resolution: {integrity: sha512-lcGAnmwCag6v6eXTkTx49vjAwrx+2LV3eSVVuN22coTm8+KClFdBBy1+KNGxN2AnRQosXJjLOEjYgl5jIKjCtw==}
     engines: {node: '>=22.13'}
@@ -6628,8 +6618,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@5.6.1:
-    resolution: {integrity: sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==}
+  js-yaml@5.6.2:
+    resolution: {integrity: sha512-sdRI1lX9CcF2TGbGBgpzy7A4+IBwOKVtasPmXuU/L/vrW2IJABgSUpsZu0+N1OoSSsIgarWLaFCR7VvqQv2/5w==}
     hasBin: true
 
   jsdom@31.3.0:
@@ -13652,7 +13642,7 @@ snapshots:
   cosmiconfig@10.0.1:
     dependencies:
       env-paths: 2.2.1
-      js-yaml: 5.6.1
+      js-yaml: 5.6.2
 
   crelt@1.0.7: {}
 
@@ -14703,15 +14693,6 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  html-minifier@5.6.4:
-    dependencies:
-      acorn: 8.19.2
-      commander: 15.1.0
-      entities: 9.0.0
-      lightningcss: 1.33.0
-      svgo: 4.1.0
-      terser: 5.51.4
-
   html-minifier@5.6.5:
     dependencies:
       acorn: 8.19.2
@@ -15059,7 +15040,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@5.6.1:
+  js-yaml@5.6.2:
     dependencies:
       argparse: 3.0.5
 
