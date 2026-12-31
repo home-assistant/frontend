@@ -15,6 +15,7 @@ const hass = createMockHass();
 const historyArgs = [
   hass.states,
   hass.entities,
+  hass.devices,
   hass.config,
   hass.locale,
   hass.localize,
@@ -68,7 +69,15 @@ describe("convertStatisticsToHistory", () => {
 describe("mergeHistoryResults", () => {
   test("month of LTS + recent history, 10 entities", async ({ bench }) => {
     await bench("month of LTS + recent history, 10 entities", () => {
-      mergeHistoryResults(historyResult, ltsResult);
+      mergeHistoryResults(
+        historyResult,
+        ltsResult,
+        hass.states,
+        hass.entities,
+        hass.devices,
+        hass.formatEntityName,
+        false
+      );
     }).run();
   });
 });

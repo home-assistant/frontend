@@ -25,6 +25,7 @@ const hass = createMockHass();
 const historyArgs = [
   hass.states,
   hass.entities,
+  hass.devices,
   hass.config,
   hass.locale,
   hass.localize,

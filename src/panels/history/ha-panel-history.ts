@@ -19,6 +19,7 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { ensureArray } from "../../common/array/ensure-array";
 import { consume } from "../../common/decorators/consume";
+
 import { storage } from "../../common/decorators/storage";
 import type {
   HASSDomCurrentTargetEvent,
@@ -505,7 +506,15 @@ class HaPanelHistory extends LitElement {
       if (this._statisticsHistory && this._stateHistory) {
         this._mungedStateHistory = mergeHistoryResults(
           this._stateHistory,
-          this._statisticsHistory
+          this._statisticsHistory,
+          this._allStates,
+          this._registries.entities,
+          this._registries.devices,
+          this._formatters.formatEntityName,
+          computeRTL(
+            this._i18n.language,
+            this._i18n.translationMetadata.translations
+          )
         );
       } else {
         this._mungedStateHistory =
@@ -691,6 +700,7 @@ class HaPanelHistory extends LitElement {
     this._statisticsHistory = convertStatisticsToHistory(
       this._allStates,
       this._registries.entities,
+      this._registries.devices,
       this._hassConfig.config,
       this._i18n.locale,
       this._i18n.localize,
@@ -742,6 +752,7 @@ class HaPanelHistory extends LitElement {
       this._stateHistory = computeHistory(
         this._allStates,
         this._registries.entities,
+        this._registries.devices,
         this._hassConfig.config,
         this._i18n.locale,
         this._i18n.localize,

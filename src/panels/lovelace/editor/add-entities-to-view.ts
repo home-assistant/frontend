@@ -59,6 +59,7 @@ export const addEntitiesToLovelaceView = async (
         sectionConfig: options.sectionConfig,
         entities: options.entities,
       }));
+
   await loadFragmentTranslation("lovelace");
   const dashboards = await fetchDashboards(callWS);
 
@@ -85,6 +86,7 @@ export const addEntitiesToLovelaceView = async (
 
   let lovelaceConfig: LovelaceRawConfig | undefined;
   let urlPath: string | null = null;
+
   if (mainLovelaceMode === "storage") {
     try {
       lovelaceConfig = await fetchConfig(connection, null, false);
@@ -104,13 +106,16 @@ export const addEntitiesToLovelaceView = async (
           storageDash.url_path,
           false
         );
+
         if (!hasViewList(dashConfig)) {
           continue;
         }
+
         if (!hasViewList(lovelaceConfig)) {
           lovelaceConfig = dashConfig;
           urlPath = storageDash.url_path;
         }
+
         if (hasViews(dashConfig)) {
           lovelaceConfig = dashConfig;
           urlPath = storageDash.url_path;
@@ -154,6 +159,7 @@ export const addEntitiesToLovelaceView = async (
         alert(localize("ui.panel.lovelace.add_entities.saving_failed"));
         return;
       }
+
       const dashboardPath = viewUrlPath ?? LOVELACE_PANEL;
       const viewPath = newConfig.views[viewIndex].path || viewIndex;
       const dashboardTitle = getPanelTitleFromUrlPath(
@@ -161,6 +167,7 @@ export const addEntitiesToLovelaceView = async (
         panels,
         dashboardPath
       );
+
       showToast(element, {
         message: dashboardTitle
           ? {
@@ -176,6 +183,7 @@ export const addEntitiesToLovelaceView = async (
     };
 
     const view = config.views[viewIndex];
+
     if (
       sectionStrategy &&
       !isStrategyView(view) &&

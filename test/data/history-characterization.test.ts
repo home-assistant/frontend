@@ -25,15 +25,16 @@ import { createMockEntityState, createMockHass } from "../fixtures/hass";
 import { generateStatistics } from "../fixtures/statistics";
 import type { HomeAssistant } from "../../src/types";
 
-const historyArgs = (hass: HomeAssistant) =>
+const historyArgs = (hass: HomeAssistant, rtl = false) =>
   [
     hass.states,
     hass.entities,
+    hass.devices,
     hass.config,
     hass.locale,
     hass.localize,
     hass.formatEntityName,
-    false,
+    rtl,
   ] as const;
 
 const buildTinyHistory = () => ({
@@ -315,8 +316,28 @@ describe("mergeHistoryResults characterization", () => {
       },
       []
     );
+    expect(
+      mergeHistoryResults(
+        historyResult,
+        ltsResult,
+        hass.states,
+        hass.entities,
+        hass.devices,
+        hass.formatEntityName,
+        false
+      )
+    ).toMatchSnapshot();
 
-    expect(mergeHistoryResults(historyResult, ltsResult)).toMatchSnapshot();
-    expect(mergeHistoryResults(historyResult, undefined)).toBe(historyResult);
+    expect(
+      mergeHistoryResults(
+        historyResult,
+        undefined,
+        hass.states,
+        hass.entities,
+        hass.devices,
+        hass.formatEntityName,
+        false
+      )
+    ).toBe(historyResult);
   });
 });
