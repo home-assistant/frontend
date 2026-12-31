@@ -44,6 +44,11 @@ declare global {
   }
 }
 
+interface HistoryError {
+  code: string | number;
+  message: string;
+}
+
 const statTypes: StatisticsTypes = ["state", "min", "mean", "max"];
 
 @customElement("ha-more-info-history")
@@ -92,7 +97,7 @@ export class MoreInfoHistory extends LitElement {
 
   private _subscribed?: Promise<(() => Promise<void>) | undefined>;
 
-  @state() private _error?: { code: string | number; message: string };
+  @state() private _error?: HistoryError;
 
   private _metadata?: Record<string, StatisticsMetaData>;
 
@@ -274,6 +279,25 @@ export class MoreInfoHistory extends LitElement {
     return false;
   }
 
+  private _setHistoryError(
+    err: HistoryError | { error: HistoryError } | typeof ERR_CONNECTION_LOST
+  ) {
+    const error =
+      err === ERR_CONNECTION_LOST
+        ? undefined
+        : typeof err === "object" && err && "error" in err
+          ? err.error
+          : err;
+    this._error = isConnectionLost(err)
+      ? {
+          code: ERR_CONNECTION_LOST,
+          message:
+            error?.message ??
+            this._i18n.localize("ui.notification_toast.connection_lost"),
+        }
+      : error;
+  }
+
   private async _getStateHistory(): Promise<void> {
     this._unsubscribeHistory();
     if (!this.isConnected || !this._hassConfig) {
@@ -291,18 +315,10 @@ export class MoreInfoHistory extends LitElement {
       // requires another round-trip to the server.
       if (stateObj && stateObj.attributes.state_class) {
         const hasStatistics = await this._fetchStatistics().catch((err) => {
-          if (generation === this._historyGeneration) {
-            this._error = isConnectionLost(err)
-              ? {
-                  code: ERR_CONNECTION_LOST,
-                  message:
-                    err.error?.message ??
-                    this._i18n.localize(
-                      "ui.notification_toast.connection_lost"
-                    ),
-                }
-              : (err?.error ?? err);
+          if (generation === this._historyGeneration && !this._statistics) {
+            this._setHistoryError(err);
           }
+          return !!this._statistics;
         });
         if (generation !== this._historyGeneration || this._error) {
           return;
@@ -347,7 +363,7 @@ export class MoreInfoHistory extends LitElement {
       if (generation === this._historyGeneration) {
         this._subscribed = undefined;
         clearInterval(this._interval);
-        this._error = err;
+        this._setHistoryError(err);
       }
       return undefined;
     });

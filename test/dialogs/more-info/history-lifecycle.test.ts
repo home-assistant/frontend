@@ -234,24 +234,35 @@ it.each([connectionLost, ERR_CONNECTION_LOST])(
   }
 );
 
-it("keeps the previous statistics on a failed refresh and updates on the next one", async () => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  const { mountStatistics, callWS } = setup();
-  const metadata = [{ statistic_id: numeric }];
-  const first = { [numeric]: [{ mean: 10 }] };
-  const next = { [numeric]: [{ mean: 11 }] };
-  callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(first);
-  const history = await mountStatistics();
+it.each(["refresh", "reconnect"])(
+  "keeps statistics after a failed %s and updates on the next tick",
+  async (trigger) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const { mountStatistics, callWS, reconnect, subscribeMessage } = setup();
+    const metadata = [{ statistic_id: numeric }];
+    const first = { [numeric]: [{ mean: 10 }] };
+    const next = { [numeric]: [{ mean: 11 }] };
+    callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(first);
+    const history = await mountStatistics();
 
-  callWS.mockResolvedValueOnce(metadata).mockRejectedValueOnce(connectionLost);
-  await vi.advanceTimersByTimeAsync(60000);
-  expect(history["_error"]).toBeUndefined();
-  expect(history["_statistics"]).toBe(first);
+    callWS
+      .mockResolvedValueOnce(metadata)
+      .mockRejectedValueOnce(connectionLost);
+    if (trigger === "reconnect") {
+      await reconnect();
+    } else {
+      await vi.advanceTimersByTimeAsync(60000);
+    }
+    expect(subscribeMessage).not.toHaveBeenCalled();
+    expect(history["_error"]).toBeUndefined();
+    expect(history["_statistics"]).toBe(first);
 
-  callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(next);
-  await vi.advanceTimersByTimeAsync(60000);
-  expect(history["_statistics"]).toBe(next);
-});
+    callWS.mockResolvedValueOnce(metadata).mockResolvedValueOnce(next);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(callWS).toHaveBeenCalledTimes(6);
+    expect(history["_statistics"]).toBe(next);
+  }
+);
 
 it("unwraps the initial statistics error", async () => {
   const { mountStatistics, callWS } = setup();
@@ -259,3 +270,23 @@ it("unwraps the initial statistics error", async () => {
   const history = await mountStatistics();
   expect(history["_error"]).toEqual(connectionLost.error);
 });
+
+it.each([
+  [connectionLost, connectionLost.error.message],
+  [ERR_CONNECTION_LOST, "ui.notification_toast.connection_lost"],
+] as const)(
+  "retries an interrupted history subscription after reconnect (%j)",
+  async (error, message) => {
+    const { mount, subscribeMessage, reconnect, ready } = setup();
+    subscribeMessage.mockRejectedValueOnce(error);
+    const view = await mount(sensor);
+    const history = view.shadowRoot!.querySelector("ha-more-info-history")!;
+    expect(history["_error"]).toEqual({ code: ERR_CONNECTION_LOST, message });
+    expect(ready.size).toBe(0);
+
+    await reconnect();
+    expect(subscribeMessage).toHaveBeenCalledTimes(2);
+    expect(history["_error"]).toBeUndefined();
+    expect(ready.size).toBe(1);
+  }
+);
