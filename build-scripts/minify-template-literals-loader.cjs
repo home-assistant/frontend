@@ -34,6 +34,7 @@ const initLoader = (browserslistEnv) => {
 
         return {
           minifyHTMLLiterals: minifyModule.minifyHTMLLiterals,
+          transformCSS: lightningcssModule.transform,
           lightningcssTargets,
           // With the legacy floor at Chrome 67, lightningcss rewrites rgba()
           // to 8-digit hex (#rrggbbaa). Some kiosk webviews served the legacy
@@ -52,9 +53,9 @@ const initLoader = (browserslistEnv) => {
 
 // HTML options mirror the previous babel-plugin-template-html-minifier config
 // (html-minifier is option-compatible with html-minifier-terser). CSS in
-// css`` templates and inline <style> is handled by minify-literals'
-// lightningcss. We pass in the targets from browserslist so lightningcss
-// can minify CSS appropriately for the build environment.
+// css`` templates goes through minifyCSSTemplate below, inline <style> through
+// minify-literals' lightningcss. We pass in the targets from browserslist so
+// lightningcss can minify CSS appropriately for the build environment.
 //
 // `keepClosingSlash` is required for `svg`` templates: SVG elements such as
 // `<path />` and `<circle />` are not void elements in HTML, so dropping the
@@ -70,20 +71,103 @@ const htmlOptions = {
   removeRedundantAttributes: true,
 };
 
+const TEMPLATE_ESCAPES = {
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+  0: "\0",
+};
+
+const cookTemplateText = (raw) =>
+  raw.replace(
+    /\\(u\{[\dA-Fa-f]+\}|u[\dA-Fa-f]{4}|x[\dA-Fa-f]{2}|\r\n|[\s\S])/g,
+    (_match, seq) => {
+      if (seq.length > 1 && (seq[0] === "u" || seq[0] === "x")) {
+        return String.fromCodePoint(
+          parseInt(seq.slice(1).replace(/[{}]/g, ""), 16)
+        );
+      }
+      if (/^(?:\r\n|[\n\r\u2028\u2029])$/.test(seq)) {
+        return "";
+      }
+      return TEMPLATE_ESCAPES[seq] ?? seq;
+    }
+  );
+
+const escapeTemplateText = (text) =>
+  text.replace(/[\\`]|\$\{/g, (match) => `\\${match}`);
+
+// minify-literals passes css`` templates to lightningcss as raw source text and
+// writes the result back as is, so an escape lightningcss adds, such as the one
+// in `content:"\""`, would be read as a template literal escape at runtime.
+// Minify the cooked text instead and escape the result for the template.
+// A CSS escape that runs into a ${} expression, as in `"\\${code}"`, would
+// lose its backslash to the placeholder minify-literals puts there.
+const ESCAPE_BEFORE_EXPRESSION =
+  /(?<!\\)(?:\\\\)*\\[\dA-Fa-f]{0,5}@TEMPLATE_EXPRESSION/;
+
+const minifyCSSTemplate = (transformCSS, cssOptions, warn) => (raw) => {
+  const css = cookTemplateText(raw);
+  if (ESCAPE_BEFORE_EXPRESSION.test(css)) {
+    return raw;
+  }
+  const transform = (code) =>
+    transformCSS({
+      filename: "style.css",
+      code: Buffer.from(code),
+      minify: true,
+      ...cssOptions,
+    }).code.toString();
+
+  let minified;
+  try {
+    minified = transform(css);
+  } catch (stylesheetError) {
+    // css`` templates that only hold declarations
+    const prefix = ".__MINIFY_LITERALS__{";
+    try {
+      const output = transform(`${prefix}${css}}`);
+      if (!output.startsWith(prefix) || !output.endsWith("}")) {
+        throw stylesheetError;
+      }
+      minified = output.slice(prefix.length, -1);
+    } catch {
+      warn(stylesheetError);
+      return raw;
+    }
+  }
+  return escapeTemplateText(minified);
+};
+
 module.exports = function minifyTemplateLiteralsLoader(source, map, meta) {
   const callback = this.async();
   const { browserslistEnv } = this.getOptions();
 
   initLoader(browserslistEnv)
-    .then(({ minifyHTMLLiterals, lightningcssTargets, lightningcssInclude }) =>
-      minifyHTMLLiterals(source, {
-        fileName: this.resourcePath,
-        html: htmlOptions,
-        css: {
+    .then(
+      ({
+        minifyHTMLLiterals,
+        transformCSS,
+        lightningcssTargets,
+        lightningcssInclude,
+      }) => {
+        const cssOptions = {
           targets: lightningcssTargets,
           include: lightningcssInclude,
-        },
-      })
+        };
+        return minifyHTMLLiterals(source, {
+          fileName: this.resourcePath,
+          // minify-literals swaps a function here for its default options when
+          // it minifies CSS inside html`` templates, so pass the options too.
+          html: { ...htmlOptions, minifyCSS: cssOptions },
+          css: minifyCSSTemplate(transformCSS, cssOptions, (error) =>
+            this.emitWarning(error)
+          ),
+        });
+      }
     )
     .then((result) => {
       if (!result) {
