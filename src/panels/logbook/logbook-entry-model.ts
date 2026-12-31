@@ -1,5 +1,6 @@
 import { isSameDay } from "date-fns";
 import type { HassEntityState } from "home-assistant-js-websocket";
+import { bidiIsolate } from "../../common/bidi";
 import { computeDomain } from "../../common/entity/compute_domain";
 import { computeEntityNameParts } from "../../common/entity/compute_entity_name_display";
 import type { EntityStatesLookup } from "../../common/entity/entity_state_lookup";
@@ -461,15 +462,19 @@ const computeAttributeChanges = (
             oldValue:
               change.old === undefined
                 ? undefined
-                : formatters.formatEntityAttributeValue(
-                    stateObj,
-                    attribute,
-                    change.old
+                : bidiIsolate(
+                    formatters.formatEntityAttributeValue(
+                      stateObj,
+                      attribute,
+                      change.old
+                    )
                   ),
-            newValue: formatters.formatEntityAttributeValue(
-              stateObj,
-              attribute,
-              change.new
+            newValue: bidiIsolate(
+              formatters.formatEntityAttributeValue(
+                stateObj,
+                attribute,
+                change.new
+              )
             ),
           };
         }

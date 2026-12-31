@@ -799,7 +799,7 @@
         "attribute_set": "{attribute}: {value}",
         "attribute_short_name": {
           "climate": {
-            "temperature": "Target",
+            "temperature": "[%key:ui::card::climate::target%]",
             "target_temp_low": "Lower target",
             "target_temp_high": "Upper target"
           }

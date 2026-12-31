@@ -576,6 +576,7 @@ describe("computeLogbookItem", () => {
 });
 
 describe("attribute changes", () => {
+  const isolated = (value: string) => `\u2068${value}\u2069`;
   const values = baseValues({
     states: {
       "climate.hallway": mockStateObj({
@@ -610,14 +611,14 @@ describe("attribute changes", () => {
     const item = itemOf(values, targetChange);
     expect(item.category).toBe("entity");
     expect(item.value).toEqual({
-      text: "Target: 72 °F → 68 °F",
+      text: `Target: ${isolated("72 °F")} → ${isolated("68 °F")}`,
       type: "attribute",
     });
   });
 
   it("points the arrow to the new value in right-to-left languages", () => {
     expect(itemOf(values, targetChange, { isRTL: true }).value!.text).toBe(
-      "Target: 72 °F ← 68 °F"
+      `Target: ${isolated("72 °F")} ← ${isolated("68 °F")}`
     );
   });
 
@@ -633,13 +634,19 @@ describe("attribute changes", () => {
       })
     );
     expect(item.value!.text).toBe(
-      "Lower target: 66 °F → 68 °F · Upper target: 76 °F → 74 °F"
+      `Lower target: ${isolated("66 °F")} → ${isolated("68 °F")} · Upper target: ${isolated("76 °F")} → ${isolated("74 °F")}`
     );
   });
 
   it.each([
-    ["target_temp_low", "Lower target: 72 °F → 74 °F"],
-    ["target_temp_high", "Upper target: 72 °F → 74 °F"],
+    [
+      "target_temp_low",
+      `Lower target: ${isolated("72 °F")} → ${isolated("74 °F")}`,
+    ],
+    [
+      "target_temp_high",
+      `Upper target: ${isolated("72 °F")} → ${isolated("74 °F")}`,
+    ],
   ])("shows only the end of a range that changed: %s", (attribute, text) => {
     const item = itemOf(
       values,
@@ -660,13 +667,15 @@ describe("attribute changes", () => {
         attribute_changes: { humidity: { old: 72, new: 74 } },
       })
     );
-    expect(item.value!.text).toBe("<humidity>: 72 °F → 74 °F");
+    expect(item.value!.text).toBe(
+      `<humidity>: ${isolated("72 °F")} → ${isolated("74 °F")}`
+    );
   });
 
   it("adds the change to the state it came with", () => {
     const item = itemOf(values, { ...targetChange, state: "cool" });
     expect(item.value).toEqual({
-      text: "cool · Target: 72 °F → 68 °F",
+      text: `cool · Target: ${isolated("72 °F")} → ${isolated("68 °F")}`,
       type: "state",
     });
   });
@@ -684,7 +693,7 @@ describe("attribute changes", () => {
       })
     );
     expect(item.value!.text).toBe(
-      "heat_cool · Lower target: 67 °F · Upper target: 72 °F"
+      `heat_cool · Lower target: ${isolated("67 °F")} · Upper target: ${isolated("72 °F")}`
     );
     // The details dialog renders these
     expect(item.attributeChanges).toEqual([
@@ -692,13 +701,13 @@ describe("attribute changes", () => {
         name: "<target_temp_low>",
         shortName: "Lower target",
         oldValue: undefined,
-        newValue: "67 °F",
+        newValue: isolated("67 °F"),
       },
       {
         name: "<target_temp_high>",
         shortName: "Upper target",
         oldValue: undefined,
-        newValue: "72 °F",
+        newValue: isolated("72 °F"),
       },
     ]);
   });

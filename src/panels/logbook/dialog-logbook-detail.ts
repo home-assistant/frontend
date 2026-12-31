@@ -5,6 +5,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { bidiIsolate } from "../../common/bidi";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { consume } from "../../common/decorators/consume";
@@ -399,7 +400,10 @@ class DialogLogbookDetail
           ? this._formatters.formatEntityState(stateObj, previousState)
           : previousState
         : undefined;
-    return { oldState, newState };
+    return {
+      oldState: bidiIsolate(oldState),
+      newState: bidiIsolate(newState),
+    };
   }
 
   private _moreInfoOpened() {
