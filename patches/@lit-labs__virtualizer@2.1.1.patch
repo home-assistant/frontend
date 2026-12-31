@@ -1,0 +1,60 @@
+diff --git a/layouts/flow.js b/layouts/flow.js
+index 77ea288c5525ac46221c709f9eb97d8f5da14aeb..cb41251c07ec74c6a9fd124879df2769ea0161e1 100644
+--- a/layouts/flow.js
++++ b/layouts/flow.js
+@@ -68,6 +68,14 @@ class MetricsCache {
+         this._marginSizeCache.clear();
+         this._metricsCache.clear();
+     }
++    /**
++     * Forget the metrics of children past the end of a list that got shorter.
++     */
++    truncate(length, direction) {
++        const kept = [...this._metricsCache].filter(([k]) => k < length);
++        this.clear();
++        this.update(Object.fromEntries(kept), direction);
++    }
+ }
+ export class FlowLayout extends BaseLayout {
+     constructor() {
+@@ -115,6 +123,14 @@ export class FlowLayout extends BaseLayout {
+     get measureChildren() {
+         return this._measureChildren;
+     }
++    // Sizes of removed items would count for the average size, and so for the
++    // scroll size: https://github.com/lit/lit/issues/4789
++    _setItems(items) {
++        if (items.length < this._items.length) {
++            this._metricsCache.truncate(items.length, this.direction);
++        }
++        super._setItems(items);
++    }
+     /**
+      * Determine the average size of all children represented in the sizes
+      * argument.
+@@ -138,8 +154,8 @@ export class FlowLayout extends BaseLayout {
+         return this._newPhysicalItems.get(idx) ?? this._physicalItems.get(idx);
+     }
+     _getSize(idx) {
+-        const item = this._getPhysicalItem(idx);
+-        return item && this._metricsCache.getChildSize(idx);
++        // Also for an item that comes into range, as the scroll size counts it
++        return this._metricsCache.getChildSize(idx);
+     }
+     _getAverageSize() {
+         return this._metricsCache.averageChildSize || this._itemSize[this._sizeDim];
+@@ -271,8 +287,12 @@ export class FlowLayout extends BaseLayout {
+         }
+         // If we are scrolling to a specific index or if we are doing another
+         // pass to stabilize a previously started reflow, we will already
+-        // have an anchor. If not, establish an anchor now.
+-        if (this._anchorIdx === null || this._anchorPos === null) {
++        // have an anchor. If not, or if it's no longer in range, establish an
++        // anchor now: https://github.com/lit/lit/issues/5418
++        if (this._anchorIdx === null ||
++            this._anchorPos === null ||
++            (this.pin === null &&
++                (this._anchorPos > upper || this._anchorPos < lower))) {
+             this._anchorIdx = this._getAnchor(lower, upper);
+             this._anchorPos = this._getPosition(this._anchorIdx);
+         }

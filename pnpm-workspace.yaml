@@ -11,6 +11,8 @@ minimumReleaseAgeExclude:
   # Our own packages, published from our own CI. Keep in sync with renovate.json
   - home-assistant-js-websocket
   - "@home-assistant/*"
+  # Security update
+  - html-minifier@5.6.4
 trustPolicy: no-downgrade
 trustPolicyExclude:
   # Backports published after provenance-signed 7.x releases
@@ -32,13 +34,16 @@ allowBuilds:
 overrides:
   lit: 3.3.3
   lit-html: 3.3.3
-  clean-css: 5.3.3
+  html-minifier-next: npm:html-minifier@5.6.4
   "@lit/reactive-element": 2.1.2
   tslib: 2.9.1
   # ELK is copyleft (EPL-2.0 or GPL-3.0) and diagrams use dagre, so leave it out
   "mermaid>elkjs": "-"
+  # Only used for server-side rendering
+  "@home-assistant/webawesome>@lit-labs/ssr": "-"
 
 patchedDependencies:
+  "@lit-labs/virtualizer@2.1.1": patches/@lit-labs__virtualizer@2.1.1.patch
   echarts@6.1.0: patches/echarts@6.1.0.patch
   sortablejs@1.15.7: patches/sortablejs@1.15.7.patch
   tinykeys@4.0.1: patches/tinykeys@4.0.1.patch

@@ -3,6 +3,8 @@ import { format } from "date-fns";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
+import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
+import { toZonedDate } from "../../../common/datetime/to-zoned-date";
 import { consume } from "../../../common/decorators/consume";
 import { consumeEntityState } from "../../../common/decorators/consume-context-entry";
 import {
@@ -65,6 +67,13 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
 
   @query("ha-time-input") private _timeInput?: HaTimeInput;
 
+  private get _timeZone(): string {
+    return resolveTimeZone(
+      this._i18n.locale.time_zone,
+      this._hassConfig.time_zone
+    );
+  }
+
   public setConfig(config: EntityConfig): void {
     if (!config) {
       throw new Error("Invalid configuration");
@@ -92,7 +101,7 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
     const dateObj =
       stateObj.state === UNAVAILABLE || stateObj.state === UNKNOWN
         ? undefined
-        : new Date(stateObj.state);
+        : toZonedDate(stateObj.state, this._timeZone);
     const time = dateObj ? format(dateObj, "HH:mm:ss") : undefined;
     const date = dateObj ? format(dateObj, "yyyy-MM-dd") : undefined;
 
@@ -137,7 +146,7 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
         this._setInitialValue();
         return;
       }
-      const dateObj = new Date(stateObj.state);
+      const dateObj = toZonedDate(stateObj.state, this._timeZone);
       const newTime = ev.detail.value.split(":").map(Number);
       dateObj.setHours(newTime[0], newTime[1], newTime[2]);
 
@@ -152,7 +161,7 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
         this._setInitialValue();
         return;
       }
-      const dateObj = new Date(stateObj.state);
+      const dateObj = toZonedDate(stateObj.state, this._timeZone);
       const newDate = ev.detail.value.split("-").map(Number);
       dateObj.setFullYear(newDate[0], newDate[1] - 1, newDate[2]);
 
@@ -165,7 +174,8 @@ class HuiInputDatetimeEntityRow extends LitElement implements LovelaceRow {
       this._api.callService,
       this._stateObj!.entity_id,
       this._dateInput?.value,
-      this._timeInput?.value
+      this._timeInput?.value,
+      this._timeZone
     );
   }
 

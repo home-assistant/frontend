@@ -78,6 +78,7 @@ A `LitElement` with its own layout.
 
 - `content.1` Long words in the message wrap anywhere.
 - `content.2` A slotted list has no extra margin.
+- `content.3` The action keeps its full width, so a button label stays on one line. The message wraps in the space that is left.
 
 **Accessibility** `[review]`
 

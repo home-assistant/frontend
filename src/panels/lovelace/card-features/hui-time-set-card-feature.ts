@@ -9,6 +9,7 @@ import {
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
 import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
+import { toZonedDate } from "../../../common/datetime/to-zoned-date";
 import { useAmPm } from "../../../common/datetime/use_am_pm";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -29,12 +30,7 @@ import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type { TimeParts, TimeWrite } from "./common/time-set";
-import {
-  confirmTimeWrites,
-  parseTime,
-  timeKey,
-  toZonedDate,
-} from "./common/time-set";
+import { confirmTimeWrites, parseTime, timeKey } from "./common/time-set";
 import type {
   LovelaceCardFeatureContext,
   TimeSetCardFeatureConfig,

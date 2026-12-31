@@ -7,7 +7,7 @@ import {
 } from "browserslist-useragent-regexp";
 import fs from "fs-extra";
 import gulp from "gulp";
-import { minify } from "html-minifier-terser";
+import { minify } from "html-minifier";
 import template from "lodash.template";
 import { dirname, extname, resolve } from "node:path";
 import { htmlMinifierOptions, terserOptions } from "../bundle.cjs";

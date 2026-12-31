@@ -62,8 +62,8 @@ import {
   entitiesContext,
   entityStatesHubContext,
   formattersContext,
-  fullEntitiesContext,
   internationalizationContext,
+  mapEntitiesContext,
   uiContext,
 } from "../../../data/context";
 import type { EntityStatesHub } from "../../../state/entity-states-hub";
@@ -130,7 +130,7 @@ interface GeoEntity {
 class HuiMapCard extends LitElement implements LovelaceCard {
   constructor() {
     super();
-    new ContextSubscriptionController(this, fullEntitiesContext, (entries) => {
+    new ContextSubscriptionController(this, mapEntitiesContext, (entries) => {
       this._entityReg = entries;
       this._mapEntities = this._getMapEntities();
     });

@@ -9,6 +9,7 @@ import {
   formattersContext,
   internationalizationContext,
 } from "../../../../src/data/context";
+import { TimeZone } from "../../../../src/data/translation";
 import "../../../../src/dialogs/more-info/controls/more-info-datetime";
 import "../../../../src/panels/lovelace/entity-rows/hui-datetime-entity-row";
 import { EntityStatesHub } from "../../../../src/state/entity-states-hub";
@@ -23,12 +24,16 @@ const ENTITY_ID = "datetime.next_session";
 
 const mount = async (
   tag: "hui-datetime-entity-row" | "more-info-datetime",
-  state: string
+  state: string,
+  timeZone = TimeZone.local
 ) => {
   const callService = vi.fn();
   const stateObj = createMockEntityState(ENTITY_ID, state);
+  const mockHass = createMockHass();
   const hass = {
-    ...createMockHass(),
+    ...mockHass,
+    config: { ...mockHass.config, time_zone: "America/New_York" },
+    locale: { ...mockHass.locale, time_zone: timeZone },
     formatEntityName: () => "Next session",
     callService,
   } as any;
@@ -70,6 +75,10 @@ const mount = async (
   };
   const root = element.shadowRoot!;
   return {
+    shown: () => [
+      root.querySelector("ha-date-input")!.value,
+      root.querySelector("ha-time-input")!.value,
+    ],
     setDate: (value: string) =>
       change(root.querySelector("ha-date-input")!, value),
     setTime: (value: string) =>
@@ -106,12 +115,35 @@ describe.each(["hui-datetime-entity-row", "more-info-datetime"] as const)(
       const state = iso(2026, 11, 24, 15, 10, 5);
 
       const date = await mount(tag, state);
+      expect(date.shown()).toEqual(["2026-12-24", "15:10:05"]);
       date.setDate("2026-12-21");
       expect(date.sent()).toEqual([iso(2026, 11, 21, 15, 10, 5)]);
 
       const time = await mount(tag, state);
       time.setTime("18:30:00");
       expect(time.sent()).toEqual([iso(2026, 11, 24, 18, 30, 0)]);
+    });
+
+    // Tests run in UTC, the server is in New York
+    it("shows and changes a value in the server time zone when the profile uses it", async () => {
+      const state = "2026-12-24T03:10:05+00:00";
+
+      const date = await mount(tag, state, TimeZone.server);
+      expect(date.shown()).toEqual(["2026-12-23", "22:10:05"]);
+      // The time of day stays the same across a daylight saving time change
+      date.setDate("2026-07-01");
+      expect(date.sent()).toEqual(["2026-07-02T02:10:05.000Z"]);
+
+      const time = await mount(tag, state, TimeZone.server);
+      time.setTime("18:30:00");
+      expect(time.sent()).toEqual(["2026-12-23T23:30:00.000Z"]);
+    });
+
+    it("sends an unknown datetime in the server time zone when the profile uses it", async () => {
+      const element = await mount(tag, "unknown", TimeZone.server);
+      element.setDate("2026-12-21");
+      element.setTime("22:30:00");
+      expect(element.sent()).toEqual(["2026-12-22T03:30:00.000Z"]);
     });
   }
 );

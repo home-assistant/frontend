@@ -1049,7 +1049,7 @@ export class HaEntityContentPicker extends LitElement {
 
     .text-edit .label::before,
     .text-edit .label::after {
-      content: '"';
+      content: "\\22";
       visibility: hidden;
     }
 

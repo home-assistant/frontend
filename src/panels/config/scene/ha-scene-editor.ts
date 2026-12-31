@@ -1521,10 +1521,6 @@ export class HaSceneEditor extends DirtyStateProviderMixin<number>()(
           display: block;
           margin-bottom: 24px;
         }
-        ha-alert ha-button[slot="action"] {
-          width: max-content;
-          white-space: nowrap;
-        }
         ha-button[slot="fab"].dirty {
           bottom: 0;
         }

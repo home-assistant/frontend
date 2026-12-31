@@ -12,14 +12,28 @@
   ],
   "enabledManagers": ["npm", "nvm", "custom.regex", "github-actions"],
   "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": {
+    "description": [
+      "Security updates wait 1 day instead of 3. This reads Dependabot alerts, so keep those enabled in the repository settings"
+    ],
+    "enabled": true,
+    "minimumReleaseAge": "1 day"
+  },
+  "toolSettings": {
+    "minimumReleaseAgeExcludeSecurityUpdates": true
+  },
   "postUpdateOptions": ["pnpmDedupe"],
   "constraints": {
     "ghActionsLock": "v0.5.1"
   },
   "lockFileMaintenance": {
-    "description": ["Run after patch releases but before next beta"],
+    "description": [
+      "Weekly, because this is how transitive dependencies get their security fixes",
+      "It has no release timestamp, so a minimum release age would stay pending forever. pnpm still enforces the one in pnpm-workspace.yaml"
+    ],
     "enabled": true,
-    "schedule": ["on the 19th day of the month before 4am"]
+    "schedule": ["before 4am on monday"],
+    "minimumReleaseAge": null
   },
   "customDatasources": {
     "ha-core-python": {

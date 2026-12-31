@@ -392,11 +392,11 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
       const oldConnection = changedProps.get("_connection") as
         typeof this._connection | undefined;
       const connection = this._connection;
+      // The connection resubscribes by itself after a reconnect
       if (
         this.isConnected &&
         connection &&
-        (connection.connection !== oldConnection?.connection ||
-          (oldConnection?.connected === false && connection.connected))
+        connection.connection !== oldConnection?.connection
       ) {
         this._subscribePersistentNotifications();
       }

@@ -83,12 +83,13 @@ import {
 import type { EntitySources } from "../../data/entity/entity_sources";
 import { fetchEntitySourcesWithCache } from "../../data/entity/entity_sources";
 import { entityTypesNeedStates } from "../../data/entity/entity_type";
-import type { HistoryResult, HistoryStates } from "../../data/history";
+import type { HistoryResult, HistoryUpdateCoalescer } from "../../data/history";
 import {
   computeHistory,
   computeHistoryUpdateDelay,
   convertStatisticsToHistory,
   countHistoryStates,
+  createHistoryUpdateCoalescer,
   mergeHistoryResults,
   subscribeHistory,
 } from "../../data/history";
@@ -223,9 +224,7 @@ class HaPanelHistory extends LitElement {
 
   private _interval?: number;
 
-  private _historyUpdateTimer?: number;
-
-  private _historyGeneration = 0;
+  private _historyUpdates?: HistoryUpdateCoalescer;
 
   public constructor() {
     super();
@@ -733,68 +732,44 @@ class HaPanelHistory extends LitElement {
     const now = new Date();
 
     // The first message is applied right away, live updates to a large history are coalesced
-    const generation = this._historyGeneration;
-    let lastApplied = 0;
-    let pending: HistoryStates | undefined;
-    const applyHistory = (history: HistoryStates) => {
-      lastApplied = Date.now();
-      this._isLoading = false;
-      this._stateHistory = computeHistory(
-        this._allStates,
-        this._registries.entities,
-        this._hassConfig.config,
-        this._i18n.locale,
-        this._i18n.localize,
-        this._formatters.formatEntityName,
-        computeRTL(
-          this._i18n.language,
-          this._i18n.translationMetadata.translations
-        ),
-        history,
-        entityIds,
-        true
-      );
-    };
+    const historyUpdates = createHistoryUpdateCoalescer(
+      (history) => {
+        this._isLoading = false;
+        this._stateHistory = computeHistory(
+          this._allStates,
+          this._registries.entities,
+          this._hassConfig.config,
+          this._i18n.locale,
+          this._i18n.localize,
+          this._formatters.formatEntityName,
+          computeRTL(
+            this._i18n.language,
+            this._i18n.translationMetadata.translations
+          ),
+          history,
+          entityIds,
+          true
+        );
+      },
+      (history) =>
+        computeHistoryUpdateDelay(
+          countHistoryStates(history),
+          Math.min(this._endDate.getTime(), Date.now()) -
+            this._startDate.getTime(),
+          (this._stateHistoryCharts?.clientWidth || DEFAULT_CHART_WIDTH) *
+            window.devicePixelRatio,
+          MIN_TIME_BETWEEN_UPDATES
+        )
+    );
+    this._historyUpdates = historyUpdates;
 
     this._subscribed = subscribeHistory(
       this._connection.connection,
       () => this._allStates,
       (history) => {
-        // A replaced subscription can still deliver until its unsubscribe is acknowledged
-        if (generation !== this._historyGeneration) {
-          return;
-        }
-        const delay = lastApplied
-          ? computeHistoryUpdateDelay(
-              countHistoryStates(history),
-              Math.min(this._endDate.getTime(), Date.now()) -
-                this._startDate.getTime(),
-              (this._stateHistoryCharts?.clientWidth || DEFAULT_CHART_WIDTH) *
-                window.devicePixelRatio,
-              MIN_TIME_BETWEEN_UPDATES
-            )
-          : 0;
-        const wait = lastApplied + delay - Date.now();
-        if (wait <= 0) {
-          window.clearTimeout(this._historyUpdateTimer);
-          this._historyUpdateTimer = undefined;
-          pending = undefined;
-          applyHistory(history);
-          return;
-        }
-        // Every message carries the complete history, so the latest one wins.
-        pending = history;
-        this._stateHistoryCharts?.requestUpdate();
-        if (this._historyUpdateTimer === undefined) {
-          this._historyUpdateTimer = window.setTimeout(() => {
-            this._historyUpdateTimer = undefined;
-            if (pending) {
-              const latest = pending;
-              pending = undefined;
-              applyHistory(latest);
-            }
-          }, wait);
-        }
+        // A replaced subscription can still deliver until its unsubscribe is
+        // acknowledged; its cancelled coalescer drops those messages.
+        historyUpdates.update(history);
       },
       this._startDate,
       this._endDate,
@@ -831,9 +806,8 @@ class HaPanelHistory extends LitElement {
       clearInterval(this._interval);
       this._interval = undefined;
     }
-    window.clearTimeout(this._historyUpdateTimer);
-    this._historyUpdateTimer = undefined;
-    this._historyGeneration++;
+    this._historyUpdates?.cancel();
+    this._historyUpdates = undefined;
     if (this._subscribed) {
       this._subscribed.then((unsub) => unsub?.()).catch(() => undefined);
       this._subscribed = undefined;

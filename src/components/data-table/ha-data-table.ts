@@ -51,6 +51,7 @@ import { stringCompare } from "../../common/string/compare";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { debounce } from "../../common/util/debounce";
 import { groupBy } from "../../common/util/group-by";
+import { throttle } from "../../common/util/throttle";
 import {
   internationalizationContext,
   reducedMotionContext,
@@ -443,9 +444,15 @@ export class HaDataTable extends LitElement {
 
   private _sortColumns: SortableColumnContainer = {};
 
-  private _curRequest = 0;
+  private _sortFilterRunning = false;
 
-  private _lastUpdate = 0;
+  private _sortFilterVersion = 0;
+
+  private _sortFilterRequestedVersion = 0;
+
+  private _sortFilterShownVersion = -1;
+
+  private _throttleSortFilter = throttle(() => this._sortFilterData(), 100);
 
   // @ts-ignore
   @restoreScroll(".scroller") private _savedScrollPos?: number;
@@ -686,13 +693,16 @@ export class HaDataTable extends LitElement {
     }
 
     if (
-      properties.has("data") ||
-      properties.has("columns") ||
       properties.has("_filter") ||
       properties.has("sortColumn") ||
       properties.has("sortDirection")
     ) {
+      this._sortFilterVersion++;
+      this._throttleSortFilter.cancel();
       this._sortFilterData();
+    } else if (properties.has("data") || properties.has("columns")) {
+      this._sortFilterVersion++;
+      this._throttleSortFilter();
     }
 
     if (
@@ -867,7 +877,8 @@ export class HaDataTable extends LitElement {
           this._collapsedGroups,
           this.sortColumn,
           this.sortDirection,
-          this.renderGroupActions
+          this.renderGroupActions,
+          this.flexibleRowHeight && !this.autoHeight
         )
       : [];
 
@@ -1613,65 +1624,51 @@ export class HaDataTable extends LitElement {
   }
 
   private async _sortFilterData() {
-    const startTime = new Date().getTime();
-    const timeBetweenUpdate = startTime - this._lastUpdate;
-    const timeBetweenRequest = startTime - this._curRequest;
-    this._curRequest = startTime;
-
-    const forceUpdate =
-      !this._lastUpdate ||
-      (timeBetweenUpdate > 500 && timeBetweenRequest < 500);
-
-    const sourceData = this.data;
-    let filteredData = sourceData;
-    if (this._filter) {
-      filteredData = await this._memFilterData(
-        sourceData,
-        this._sortColumns,
-        this._filter.trim()
-      );
-    }
-
-    if (!forceUpdate && this._curRequest !== startTime) {
+    let version = this._sortFilterVersion;
+    this._sortFilterRequestedVersion = version;
+    if (this._sortFilterRunning || version === this._sortFilterShownVersion) {
       return;
     }
-
-    const prom =
-      this.sortColumn && this._sortColumns[this.sortColumn]
-        ? sortData(
-            filteredData,
-            this._sortColumns[this.sortColumn],
-            this.sortDirection,
-            this.sortColumn,
-            this._i18n?.locale?.language
-          )
-        : filteredData;
-
-    const data = await prom;
-
-    // A request that follows another within 100 ms waits, so a newer one can
-    // replace it and a burst of changes renders once. An idle table and a
-    // forced update show their rows right away.
-    if (!forceUpdate && timeBetweenRequest < 100) {
-      const elapsed = new Date().getTime() - startTime;
-      if (elapsed < 100) {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 100 - elapsed);
-        });
+    this._sortFilterRunning = true;
+    try {
+      const sourceData = this.data;
+      const columns = this._sortColumns;
+      const filter = this._filter;
+      const filteredData = filter
+        ? await this._memFilterData(sourceData, columns, filter.trim())
+        : sourceData;
+      if (this._filter !== filter) {
+        return;
+      }
+      // Only the sorting can have changed, and this run still picks that up
+      if (this.data === sourceData && this._sortColumns === columns) {
+        version = this._sortFilterVersion;
+      }
+      const sortedData =
+        this.sortColumn && this._sortColumns[this.sortColumn]
+          ? await sortData(
+              filteredData,
+              this._sortColumns[this.sortColumn],
+              this.sortDirection,
+              this.sortColumn,
+              this._i18n?.locale?.language
+            )
+          : filteredData;
+      if (this._filter !== filter) {
+        return;
+      }
+      this._filteredData = sortedData;
+      this._filteredDataSourceLength = sourceData.length;
+      this._sortFilterShownVersion = version;
+    } catch (err) {
+      this._memFilterData.clear();
+      throw err;
+    } finally {
+      this._sortFilterRunning = false;
+      if (this._sortFilterRequestedVersion !== version) {
+        this._sortFilterData();
       }
     }
-
-    if (!forceUpdate && this._curRequest !== startTime) {
-      return;
-    }
-
-    if (startTime < this._lastUpdate) {
-      return;
-    }
-
-    this._lastUpdate = startTime;
-    this._filteredData = data;
-    this._filteredDataSourceLength = sourceData.length;
   }
 
   private _groupData = memoizeOne(
@@ -1685,7 +1682,8 @@ export class HaDataTable extends LitElement {
       collapsedGroups: string[],
       sortColumn: string | undefined,
       sortDirection: SortingDirection,
-      renderGroupActions: DataTableGroupActions | undefined
+      renderGroupActions: DataTableGroupActions | undefined,
+      flexibleRowHeight: boolean
     ) => {
       if (appendRow || groupColumn) {
         let items = [...data];
@@ -1761,11 +1759,13 @@ export class HaDataTable extends LitElement {
           items.push({ append: true, selectable: false, content: appendRow });
         }
 
-        items.push({ empty: true });
+        if (!flexibleRowHeight) {
+          items.push({ empty: true });
+        }
 
         return items;
       }
-      return [...data, { empty: true }];
+      return flexibleRowHeight ? data : [...data, { empty: true }];
     }
   );
 
@@ -1896,7 +1896,8 @@ export class HaDataTable extends LitElement {
       this._collapsedGroups,
       this.sortColumn,
       this.sortDirection,
-      this.renderGroupActions
+      this.renderGroupActions,
+      this.flexibleRowHeight && !this.autoHeight
     );
 
     if (
@@ -2730,6 +2731,15 @@ export class HaDataTable extends LitElement {
         .flexible-row-height .mdc-data-table__cell--wrap .secondary {
           white-space: normal;
           overflow-wrap: anywhere;
+        }
+
+        /* Reserve the bottom inset outside the virtual rows to avoid
+           incorrect size estimates with very tall rows. */
+        .flexible-row-height .scroller {
+          margin-bottom: var(
+            --data-table-empty-row-height,
+            var(--safe-area-inset-bottom, 0px)
+          );
         }
 
         .mdc-data-table__row.empty-row {

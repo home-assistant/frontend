@@ -272,6 +272,18 @@ export interface MatterCommissionResult {
   device_id: string | null;
 }
 
+/** Resolves to null when the vendor is unknown. */
+export const fetchMatterVendorName = async (
+  callWS: HomeAssistant["callWS"],
+  vendorId: number
+): Promise<string | null> => {
+  const result = await callWS<{ vendor_name: string | null }>({
+    type: "matter/vendor_name",
+    vendor_id: vendorId,
+  });
+  return result.vendor_name;
+};
+
 export const commissionMatterDevice = (
   callWS: HomeAssistant["callWS"],
   code: string,

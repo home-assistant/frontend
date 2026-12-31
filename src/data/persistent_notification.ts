@@ -56,6 +56,10 @@ class NotificationStream {
       for (const notificationId of Object.keys(streamMessage.notifications)) {
         delete this.notifications[notificationId];
       }
+    } else if (streamMessage.type === "current") {
+      // Sent on (re)subscribe, so it replaces what we had: notifications
+      // dismissed while disconnected must not stay behind
+      this.notifications = { ...streamMessage.notifications };
     } else {
       this.notifications = {
         ...this.notifications,

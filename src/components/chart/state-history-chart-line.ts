@@ -1,4 +1,4 @@
-import type { HassConfig } from "home-assistant-js-websocket";
+import type { HassConfig, HassEntityState } from "home-assistant-js-websocket";
 import type { PropertyValues, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,6 +7,7 @@ import type { LineSeriesOption } from "echarts/charts";
 import type { YAXisOption } from "echarts/types/dist/shared";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../common/decorators/consume";
+import { consumeEntityStates } from "../../common/decorators/consume-context-entry";
 import { pickEntityStates } from "../../common/entity/pick_entity_states";
 import { computeRTL } from "../../common/util/compute_rtl";
 import {
@@ -148,7 +149,10 @@ export class StateHistoryChartLine extends LitElement {
   @consume({ context: entityStatesHubContext, subscribe: true })
   private _hub?: EntityStatesHub;
 
-  private _optionsEntityStates: Record<string, string | undefined> = {};
+  // Updates the legend values when the states change
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_entityIds"] })
+  protected _entityStates?: Record<string, HassEntityState> | null;
 
   protected render() {
     return html`
@@ -320,14 +324,9 @@ export class StateHistoryChartLine extends LitElement {
       changedProps.has("_yWidth") ||
       changedProps.has("_i18n") ||
       changedProps.has("_hassConfig") ||
-      this._hasEntityStatesChanged()
+      changedProps.has("_entityIds") ||
+      changedProps.has("_entityStates")
     ) {
-      this._optionsEntityStates = Object.fromEntries(
-        this._entityIds.map((entityId) => [
-          entityId,
-          this._hub?.get(entityId)?.state,
-        ])
-      );
       const rtl = computeRTL(
         this._i18n.language,
         this._i18n.translationMetadata.translations
@@ -465,13 +464,6 @@ export class StateHistoryChartLine extends LitElement {
         },
       };
     }
-  }
-
-  private _hasEntityStatesChanged(): boolean {
-    return this._entityIds.some(
-      (entityId) =>
-        this._hub?.get(entityId)?.state !== this._optionsEntityStates[entityId]
-    );
   }
 
   private _generateData() {

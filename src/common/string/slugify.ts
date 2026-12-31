@@ -1,20 +1,28 @@
 // https://gist.github.com/hagemann/382adfc57adbd5af078dc93feef01fe1
+const SPECIAL_CHARACTERS =
+  "àáâäæãåāăąабçćčđďдèéêëēėęěеёэфğǵгґḧîïíīįìıİиіїйкłлḿмñńǹňнôöòóœøōõőоṕпŕřрßśšşșсťțтûüùúūǘůűųувẃẍÿýыžźżз·";
+// The last special character is replaced with the delimiter
+const REPLACEMENT_CHARACTERS =
+  "aaaaaaaaaaabcccdddeeeeeeeeeeefgggghiiiiiiiiiiijkllmmnnnnnoooooooooopprrrsssssstttuuuuuuuuuuvwxyyyzzzz";
+// Built once: compiling it for every call took most of the time of a call
+const SPECIAL_CHARACTERS_REGEX = new RegExp(
+  SPECIAL_CHARACTERS.split("").join("|"),
+  "g"
+);
+const COMPLEX_CYRILLIC = {
+  ж: "zh",
+  х: "kh",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "shch",
+  ю: "iu",
+  я: "ia",
+  є: "ie",
+};
+
 export const slugify = (value: string, delimiter = "_") => {
-  const a =
-    "àáâäæãåāăąабçćčđďдèéêëēėęěеёэфğǵгґḧîïíīįìıİиіїйкłлḿмñńǹňнôöòóœøōõőоṕпŕřрßśšşșсťțтûüùúūǘůűųувẃẍÿýыžźżз·";
-  const b = `aaaaaaaaaaabcccdddeeeeeeeeeeefgggghiiiiiiiiiiijkllmmnnnnnoooooooooopprrrsssssstttuuuuuuuuuuvwxyyyzzzz${delimiter}`;
-  const p = new RegExp(a.split("").join("|"), "g");
-  const complex_cyrillic = {
-    ж: "zh",
-    х: "kh",
-    ц: "ts",
-    ч: "ch",
-    ш: "sh",
-    щ: "shch",
-    ю: "iu",
-    я: "ia",
-    є: "ie",
-  };
+  const replacements = `${REPLACEMENT_CHARACTERS}${delimiter}`;
 
   let slugified;
 
@@ -24,8 +32,10 @@ export const slugify = (value: string, delimiter = "_") => {
     slugified = value
       .toString()
       .toLowerCase()
-      .replace(p, (c) => b.charAt(a.indexOf(c))) // Replace special characters
-      .replace(/[а-яє]/g, (c) => complex_cyrillic[c] || "") // Replace some cyrillic characters
+      .replace(SPECIAL_CHARACTERS_REGEX, (c) =>
+        replacements.charAt(SPECIAL_CHARACTERS.indexOf(c))
+      ) // Replace special characters
+      .replace(/[а-яє]/g, (c) => COMPLEX_CYRILLIC[c] || "") // Replace some cyrillic characters
       .replace(/(\d),(?=\d)/g, "$1") // Remove Commas between numbers
       .replace(/[^a-z0-9]+/g, delimiter) // Replace all non-word characters
       .replace(new RegExp(`(${delimiter})\\1+`, "g"), "$1") // Replace multiple delimiters with single delimiter
