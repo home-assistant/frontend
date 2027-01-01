@@ -36,7 +36,11 @@ import type { HomeAssistantApi, Route } from "../../../types";
 
 // Import app-view components
 import "./app-view/supervisor-app-router";
-import { shouldReloadAppOnEvent } from "./common/app-event-reload";
+import {
+  shouldApplyDeferredAppReload,
+  shouldDeferAppReload,
+  shouldReloadAppOnEvent,
+} from "./common/app-event-reload";
 
 @customElement("ha-config-app-dashboard")
 class HaConfigAppDashboard extends LitElement {
@@ -58,6 +62,12 @@ class HaConfigAppDashboard extends LitElement {
   @state() private _fromStore = false;
 
   @state() private _loading = true;
+
+  // Refreshed app held back while the Configuration tab is open, so a
+  // background refresh cannot discard unsaved editor drafts.
+  private _deferredAddon?: HassioAddonDetails;
+
+  private _backgroundLoadId = 0;
 
   constructor() {
     super();
@@ -106,7 +116,17 @@ class HaConfigAppDashboard extends LitElement {
       const [, newSlug, newTab = "info"] = this.route.path.split("/");
 
       if (oldSlug !== newSlug && newSlug && !this._loading) {
+        this._deferredAddon = undefined;
         this._loadAddon();
+      } else if (
+        this._deferredAddon?.slug === newSlug &&
+        shouldApplyDeferredAppReload(oldRoute?.path, this.route.path)
+      ) {
+        // Leaving Configuration: apply the held-back refresh so the next
+        // visit shows the new options and schema.
+        this._addon = this._deferredAddon;
+        this._deferredAddon = undefined;
+        this._error = undefined;
       } else if (oldRoute && oldTab !== "info" && newTab === "info") {
         // The app can change while another tab shows
         this._loadAddon();
@@ -181,16 +201,48 @@ class HaConfigAppDashboard extends LitElement {
     `;
   }
 
-  private async _loadAddon(repositoryUrl?: string | null): Promise<void> {
+  private async _loadAddon(
+    repositoryUrl?: string | null,
+    background = false
+  ): Promise<void> {
     const slug = this.route.path.split("/")[1];
     if (!slug) {
       this._error = "No addon specified";
       return;
     }
+    const backgroundLoadId = background ? ++this._backgroundLoadId : 0;
 
     try {
-      this._addon = await fetchHassioAddonInfo(this._api.callWS, slug);
+      const addon = await fetchHassioAddonInfo(this._api.callWS, slug);
+      if (background) {
+        // Only the latest background refresh for the app still on screen
+        // may replace or defer the current app.
+        if (
+          backgroundLoadId !== this._backgroundLoadId ||
+          this.route.path.split("/")[1] !== slug
+        ) {
+          return;
+        }
+        if (
+          this._addon?.slug === slug &&
+          shouldDeferAppReload(this.route.path)
+        ) {
+          this._deferredAddon = addon;
+          this._error = undefined;
+          return;
+        }
+      }
+      this._addon = addon;
+      this._deferredAddon = undefined;
+      // A successful fetch must clear a previous error, otherwise a
+      // transient background failure leaves the error screen stuck.
+      this._error = undefined;
     } catch (err: any) {
+      if (background && this._addon) {
+        // Keep showing the current app (and any unsaved drafts) when a
+        // background refresh fails transiently.
+        return;
+      }
       if (repositoryUrl) {
         try {
           await this._handleMissingRepository(slug, repositoryUrl);
@@ -278,13 +330,13 @@ class HaConfigAppDashboard extends LitElement {
     }
     const slug = this.route?.path.split("/")[1];
     if (shouldReloadAppOnEvent(appEvent, slug)) {
-      this._loadAddon();
+      this._loadAddon(undefined, true);
     }
   }
 
   private _reloadAfterMissedEvents() {
     if (!this._loading) {
-      this._loadAddon();
+      this._loadAddon(undefined, true);
     }
   }
 

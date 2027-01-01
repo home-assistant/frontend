@@ -11,3 +11,33 @@ export const shouldReloadAppOnEvent = (
 ): boolean =>
   appEvent.type === "store" ||
   (appEvent.type === "job" && appEvent.done && appEvent.slug === slug);
+
+const appRouteParts = (
+  path: string | undefined
+): { slug: string | undefined; tab: string } => {
+  const [, slug, tab = "info"] = path?.split("/") ?? [];
+  return { slug, tab };
+};
+
+/**
+ * A background refresh must not replace the app while the Configuration
+ * tab is open: the config, network and audio editors reset their drafts
+ * whenever they receive a new app object, which would silently discard
+ * unsaved edits. The refreshed app is applied on leaving the tab instead.
+ */
+export const shouldDeferAppReload = (path: string | undefined): boolean =>
+  appRouteParts(path).tab === "config";
+
+export const shouldApplyDeferredAppReload = (
+  oldPath: string | undefined,
+  newPath: string | undefined
+): boolean => {
+  const oldRoute = appRouteParts(oldPath);
+  const newRoute = appRouteParts(newPath);
+  return (
+    oldRoute.tab === "config" &&
+    newRoute.tab !== "config" &&
+    oldRoute.slug !== undefined &&
+    oldRoute.slug === newRoute.slug
+  );
+};
