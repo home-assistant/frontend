@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   backgroundAppLoadFailureAction,
+  isAppShownForRoute,
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
   shouldDeferBackgroundAppReload,
   shouldLoadAppOnSlugChange,
+  shouldQueueAppReloadWhileLoading,
   shouldReloadAppOnEvent,
+  shouldRetryDeferredAppReload,
   shouldSuppressBackgroundAppError,
 } from "../../../../src/panels/config/apps/common/app-event-reload";
 
@@ -157,6 +160,61 @@ describe("background reload races", () => {
     expect(
       backgroundAppLoadFailureAction(undefined, undefined, "core_ssh")
     ).toBe("error");
+  });
+});
+
+describe("deferred reload retry and route rendering", () => {
+  it("retries a failed deferred refresh when entering Configuration", () => {
+    expect(
+      shouldRetryDeferredAppReload("/core_ssh/info", "/core_ssh/config")
+    ).toBe(true);
+    expect(
+      shouldRetryDeferredAppReload("/core_ssh/logs", "/core_ssh/config")
+    ).toBe(true);
+    expect(
+      shouldRetryDeferredAppReload("/core_ssh/config", "/core_ssh/config")
+    ).toBe(false);
+    expect(
+      shouldRetryDeferredAppReload("/core_ssh/info", "/core_mosquitto/config")
+    ).toBe(false);
+  });
+
+  it("never shows the previous app under the new app's URL", () => {
+    expect(isAppShownForRoute("core_ssh", "/core_ssh/info")).toBe(true);
+    // Navigating A -> B: A is still held while B loads or fails.
+    expect(isAppShownForRoute("core_ssh", "/core_mosquitto/info")).toBe(false);
+    expect(isAppShownForRoute(undefined, "/core_ssh/info")).toBe(false);
+    expect(isAppShownForRoute("core_ssh", "/")).toBe(false);
+  });
+
+  it("queues a job finishing during the initial load", () => {
+    const jobDone = {
+      type: "job",
+      slug: "core_ssh",
+      operation: "update",
+      done: true,
+    } as const;
+    expect(shouldQueueAppReloadWhileLoading(jobDone, "core_ssh", true)).toBe(
+      true
+    );
+    expect(shouldQueueAppReloadWhileLoading(jobDone, "core_ssh", false)).toBe(
+      false
+    );
+    expect(
+      shouldQueueAppReloadWhileLoading({ type: "store" }, "core_ssh", true)
+    ).toBe(true);
+    expect(
+      shouldQueueAppReloadWhileLoading(
+        {
+          type: "job",
+          slug: "core_mosquitto",
+          operation: "update",
+          done: true,
+        },
+        "core_ssh",
+        true
+      )
+    ).toBe(false);
   });
 });
 

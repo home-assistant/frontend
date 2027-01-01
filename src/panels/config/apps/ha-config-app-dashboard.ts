@@ -38,11 +38,14 @@ import type { HomeAssistantApi, Route } from "../../../types";
 import "./app-view/supervisor-app-router";
 import {
   backgroundAppLoadFailureAction,
+  isAppShownForRoute,
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferBackgroundAppReload,
   shouldLoadAppOnSlugChange,
+  shouldQueueAppReloadWhileLoading,
   shouldReloadAppOnEvent,
+  shouldRetryDeferredAppReload,
 } from "./common/app-event-reload";
 
 @customElement("ha-config-app-dashboard")
@@ -80,6 +83,11 @@ class HaConfigAppDashboard extends LitElement {
   // background load supersedes its response, so the background load must
   // apply in its place instead of deferring on the Configuration tab.
   private _pendingForegroundSlug?: string;
+
+  // A job finished (or events were missed) during the initial load,
+  // whose fetch may return the pre-update snapshot. Reload in the
+  // background once the initial load finishes instead of dropping it.
+  private _reloadAfterInitialLoad = false;
 
   private _subscribed = false;
 
@@ -130,6 +138,10 @@ class HaConfigAppDashboard extends LitElement {
     await this._loadInitialAddon(repositoryUrl);
     this.addEventListener("hass-api-called", (ev) => this._apiCalled(ev));
     this._loading = false;
+    if (this._reloadAfterInitialLoad) {
+      this._reloadAfterInitialLoad = false;
+      this._loadAddon(undefined, true);
+    }
   }
 
   protected updated(changedProperties: PropertyValues<this>) {
@@ -155,7 +167,17 @@ class HaConfigAppDashboard extends LitElement {
         // shows the new options and schema, including settings saved
         // while the refresh was deferred.
         this._deferredReload = false;
-        this._loadAddon(undefined, true);
+        this._loadAddon(undefined, true, true);
+      } else if (
+        this._deferredReload &&
+        shouldRetryDeferredAppReload(oldRoute?.path, this.route.path)
+      ) {
+        // The deferred fetch failed transiently and kept its flag.
+        // Entering Configuration again retries and applies it before
+        // the editors collect unsaved drafts, instead of showing the
+        // stale options and schema for this visit.
+        this._deferredReload = false;
+        this._loadAddon(undefined, true, true, true);
       } else if (oldRoute && oldTab !== "info" && newTab === "info") {
         // The app can change while another tab shows
         this._loadAddon();
@@ -170,7 +192,13 @@ class HaConfigAppDashboard extends LitElement {
       ></hass-error-screen>`;
     }
 
-    if (!this._addon) {
+    // Never render the previous app under the new app's URL while it
+    // loads (or its load fails): show the loading screen until the app
+    // on screen is the app in the route.
+    if (
+      !this._addon ||
+      !isAppShownForRoute(this._addon.slug, this.route?.path)
+    ) {
       return html`<hass-loading-screen
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
@@ -250,7 +278,9 @@ class HaConfigAppDashboard extends LitElement {
 
   private async _loadAddon(
     repositoryUrl?: string | null,
-    background = false
+    background = false,
+    deferredRetry = false,
+    forceApply = false
   ): Promise<void> {
     const slug = this.route.path.split("/")[1];
     if (!slug) {
@@ -260,6 +290,11 @@ class HaConfigAppDashboard extends LitElement {
     const generation = ++this._loadGeneration;
     if (!background) {
       this._pendingForegroundSlug = slug;
+      if (this._addon?.slug !== slug) {
+        // The previous app's error must not cover the new app's URL
+        // while it loads.
+        this._error = undefined;
+      }
     }
 
     try {
@@ -280,6 +315,7 @@ class HaConfigAppDashboard extends LitElement {
       }
       if (
         background &&
+        !forceApply &&
         this._addon?.slug === slug &&
         shouldDeferBackgroundAppReload(
           this.route.path,
@@ -328,7 +364,12 @@ class HaConfigAppDashboard extends LitElement {
         }
         if (failureAction === "suppress") {
           // Keep showing the current app (and any unsaved drafts) when a
-          // background refresh fails transiently.
+          // background refresh fails transiently. A deferred refresh
+          // keeps its flag, so entering Configuration retries it instead
+          // of keeping the stale options and schema.
+          if (deferredRetry) {
+            this._deferredReload = true;
+          }
           return;
         }
       }
@@ -430,17 +471,20 @@ class HaConfigAppDashboard extends LitElement {
   }
 
   private _handleAppEvent(appEvent: SupervisorAppEvent) {
-    if (this._loading) {
+    const slug = this.route?.path.split("/")[1];
+    if (shouldQueueAppReloadWhileLoading(appEvent, slug, this._loading)) {
+      this._reloadAfterInitialLoad = true;
       return;
     }
-    const slug = this.route?.path.split("/")[1];
-    if (shouldReloadAppOnEvent(appEvent, slug)) {
+    if (!this._loading && shouldReloadAppOnEvent(appEvent, slug)) {
       this._loadAddon(undefined, true);
     }
   }
 
   private _reloadAfterMissedEvents() {
-    if (!this._loading) {
+    if (this._loading) {
+      this._reloadAfterInitialLoad = true;
+    } else {
       this._loadAddon(undefined, true);
     }
   }

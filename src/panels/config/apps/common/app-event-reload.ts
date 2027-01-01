@@ -104,6 +104,50 @@ export const shouldApplyDeferredAppReload = (
 };
 
 /**
+ * A deferred refresh whose fetch failed transiently keeps its deferred
+ * flag instead of being dropped, otherwise the Configuration tab would
+ * keep the stale options and schema on the next visit. Entering
+ * Configuration again retries the fetch and applies it: the editors have
+ * just mounted, so there are no unsaved drafts to protect yet.
+ */
+export const shouldRetryDeferredAppReload = (
+  oldPath: string | undefined,
+  newPath: string | undefined
+): boolean => {
+  const oldRoute = appRouteParts(oldPath);
+  const newRoute = appRouteParts(newPath);
+  return (
+    oldRoute.tab !== "config" &&
+    newRoute.tab === "config" &&
+    oldRoute.slug !== undefined &&
+    oldRoute.slug === newRoute.slug
+  );
+};
+
+/**
+ * The app on screen must be the app in the URL. While navigating from
+ * app A to B the previous app object is still held until B loads (or
+ * fails); rendering it would show A's dashboard, tabs and editors under
+ * B's URL, so the loading screen shows instead.
+ */
+export const isAppShownForRoute = (
+  shownSlug: string | undefined,
+  path: string | undefined
+): boolean => shownSlug !== undefined && shownSlug === appRouteParts(path).slug;
+
+/**
+ * A job finishing (or a store reload) during the initial load must not
+ * be dropped: the initial fetch can return the pre-update snapshot, and
+ * no later event would refresh the Configuration tab. The reload is
+ * queued and runs in the background once the initial load finishes.
+ */
+export const shouldQueueAppReloadWhileLoading = (
+  appEvent: SupervisorAppEvent,
+  slug: string | undefined,
+  loading: boolean
+): boolean => loading && shouldReloadAppOnEvent(appEvent, slug);
+
+/**
  * Only the latest load for the app still on screen may apply its result.
  * Foreground and background loads share one generation counter, so a slow
  * background refresh started before a foreground reload (for example the
