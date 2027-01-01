@@ -46,6 +46,17 @@ import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
 
+// With an assumed state, each of these gets its own button
+const ASSUMED_STATE_BUTTONS = [
+  MediaPlayerEntityFeature.TURN_ON,
+  MediaPlayerEntityFeature.PREVIOUS_TRACK,
+  MediaPlayerEntityFeature.PLAY,
+  MediaPlayerEntityFeature.PAUSE,
+  MediaPlayerEntityFeature.STOP,
+  MediaPlayerEntityFeature.NEXT_TRACK,
+  MediaPlayerEntityFeature.TURN_OFF,
+];
+
 @customElement("hui-media-player-entity-row")
 class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
   @state() private _config?: EntityConfig;
@@ -74,6 +85,9 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
   @state() private _narrow?: boolean = false;
 
   @state() private _veryNarrow?: boolean = false;
+
+  // How many buttons fit beside the name
+  @state() private _maxButtons = Infinity;
 
   private _resizeObserver?: ResizeObserver;
 
@@ -128,6 +142,11 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
     const entityState = stateObj.state;
     const controlButton = this._computeControlButton(stateObj);
     const assumedState = stateObj.attributes.assumed_state === true;
+    const playbackBelow =
+      assumedState &&
+      !supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_SET) &&
+      !supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_STEP) &&
+      this._countButtons(stateObj) > this._maxButtons;
 
     const buttons = html`
       ${
@@ -245,6 +264,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
               : ""
           }
           ${
+            !playbackBelow &&
             !supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_SET) &&
             !supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_STEP) &&
             (stateActive(stateObj) ||
@@ -268,6 +288,15 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
           }
         </div>
       </hui-generic-entity-row>
+      ${
+        playbackBelow
+          ? html`
+              <div class="flex">
+                <div class="controls">${buttons}</div>
+              </div>
+            `
+          : ""
+      }
       ${
         (supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_STEP) ||
           supportsFeature(stateObj, MediaPlayerEntityFeature.VOLUME_SET)) &&
@@ -361,6 +390,18 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
     }
     this._narrow = (this.clientWidth || 0) < 300;
     this._veryNarrow = (this.clientWidth || 0) < 225;
+    if (this.clientWidth) {
+      // Buttons take 52px, the icon and paddings 64px, and the name needs 60px
+      this._maxButtons = Math.floor((this.clientWidth - 124) / 52);
+    }
+  }
+
+  private _countButtons(stateObj: HassEntityState): number {
+    return ASSUMED_STATE_BUTTONS.filter(
+      (feature) =>
+        supportsFeature(stateObj, feature) &&
+        !(this._narrow && feature === MediaPlayerEntityFeature.PREVIOUS_TRACK)
+    ).length;
   }
 
   private _computeControlButton(stateObj: HassEntityState): ControlButton {
