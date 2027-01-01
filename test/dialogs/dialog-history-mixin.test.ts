@@ -1,14 +1,11 @@
 import { html, LitElement } from "lit";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent } from "../../src/common/dom/fire_event";
-import { nextRender } from "../../src/common/util/render-status";
 import { DialogHistoryMixin } from "../../src/dialogs/dialog-history-mixin";
 import { DialogMixin } from "../../src/dialogs/dialog-mixin";
-import {
-  closeDialogWithHandoff,
-  showDialog,
-} from "../../src/dialogs/make-dialog-manager";
+import { showDialog } from "../../src/dialogs/make-dialog-manager";
 import { urlSyncMixin } from "../../src/state/url-sync-mixin";
+import { nextRender } from "../../src/common/util/render-status";
 
 // Back must go up a level, and closing must go back past all of the dialog's
 // entries before a follow-up dialog may push its own.
@@ -59,10 +56,6 @@ customElements.define("test-history-dialog", TestHistoryDialog);
 declare global {
   interface HTMLElementTagNameMap {
     "test-history-dialog": TestHistoryDialog;
-    "test-plain-dialog": TestPlainDialog;
-    "test-history-host": TestHost;
-    "test-handoff-chooser": TestHandoffChooser;
-    "test-handoff-next": TestHandoffNext;
   }
 }
 
@@ -110,189 +103,108 @@ describe("DialogHistoryMixin", () => {
   });
 });
 
-// Back from the first level must dismiss only the dialog that owns it.
-class TestPlainDialog extends DialogMixin(LitElement) {
+class SharedLower extends DialogMixin(LitElement) {
   protected render() {
     return html`<ha-dialog></ha-dialog>`;
   }
 }
-customElements.define("test-plain-dialog", TestPlainDialog);
-class TestHandoffChooser extends TestPlainDialog {}
-class TestHandoffNext extends TestPlainDialog {}
-customElements.define("test-handoff-chooser", TestHandoffChooser);
-customElements.define("test-handoff-next", TestHandoffNext);
-
-class TestHostBase extends LitElement {
+class SharedUpper extends SharedLower {}
+class SharedNext extends SharedLower {}
+class SharedRefusing extends SharedLower {
+  public closeDialog(): boolean {
+    return false;
+  }
+}
+class SharedHostBase extends LitElement {
   public provideHass() {
     return undefined;
   }
 }
-class TestHost extends urlSyncMixin(TestHostBase) {}
-customElements.define("test-history-host", TestHost);
+class SharedHost extends urlSyncMixin(SharedHostBase) {}
+customElements.define("test-shared-lower", SharedLower);
+customElements.define("test-shared-upper", SharedUpper);
+customElements.define("test-shared-next", SharedNext);
+customElements.define("test-shared-refusing", SharedRefusing);
+customElements.define("test-shared-host", SharedHost);
+declare global {
+  interface HTMLElementTagNameMap {
+    "test-shared-lower": SharedLower;
+    "test-shared-upper": SharedUpper;
+    "test-shared-next": SharedNext;
+    "test-shared-refusing": SharedRefusing;
+    "test-shared-host": SharedHost;
+  }
+}
 
-it("closes a leveled dialog without closing a dialog below it", async () => {
-  const host = new TestHost();
+it("reuses the shared entry on Back after a delayed dialog handoff", async () => {
+  const host = new SharedHost();
   document.body.append(host);
   await host.updateComplete;
+  const push = vi.spyOn(window.history, "pushState");
   try {
     window.history.replaceState({ opener: true }, "");
-    await showDialog(host, "test-plain-dialog", {}, () => Promise.resolve());
-    await showDialog(host, "test-history-dialog", {}, () => Promise.resolve());
-    const lower = host.shadowRoot!.querySelector("test-plain-dialog")!;
-    const upper = host.shadowRoot!.querySelector(
-      "test-history-dialog"
-    )! as TestHistoryDialog;
+    await showDialog(host, "test-shared-lower", {}, () => Promise.resolve());
+    await showDialog(host, "test-shared-upper", {}, () => Promise.resolve());
+    const lower = host.shadowRoot!.querySelector("test-shared-lower")!;
+    const upper = host.shadowRoot!.querySelector("test-shared-upper")!;
     await upper.updateComplete;
-    upper.goDown();
+    const length = window.history.length;
+    push.mockClear();
+    await upper.closeDialog();
+    // A later callback opens the next dialog, after the old one has closed.
+    await nextRender();
+    await showDialog(host, "test-shared-next", {}, () => Promise.resolve());
+    const next = host.shadowRoot!.querySelector("test-shared-next")!;
+    await next.updateComplete;
+    expect(window.history.length).toBe(length);
+    expect(push).not.toHaveBeenCalled();
 
     window.history.back();
-    await popstate();
-    expect(upper.level).toBe(0);
-    expect(upper.isConnected).toBe(true);
+    await vi.waitFor(() =>
+      expect(window.history.state).toEqual({ dialog: "test-shared-lower" })
+    );
+    expect(next.isConnected).toBe(false);
+    expect(lower.isConnected).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    expect(window.history.length).toBe(length);
 
+    window.history.back();
+    await vi.waitFor(() => expect(lower.isConnected).toBe(false));
+    expect(window.history.state).toEqual({ opener: true, opensDialog: true });
+    expect(push).not.toHaveBeenCalled();
+  } finally {
+    push.mockRestore();
+    host.remove();
+    await nextRender();
+    window.history.replaceState(null, "");
+  }
+});
+
+it("restores a refusing ordinary stacked dialog without pushing", async () => {
+  const host = new SharedHost();
+  document.body.append(host);
+  await host.updateComplete;
+  const push = vi.spyOn(window.history, "pushState");
+  try {
+    window.history.replaceState({ opener: true }, "");
+    await showDialog(host, "test-shared-lower", {}, () => Promise.resolve());
+    await showDialog(host, "test-shared-refusing", {}, () => Promise.resolve());
+    const lower = host.shadowRoot!.querySelector("test-shared-lower")!;
+    const top = host.shadowRoot!.querySelector("test-shared-refusing")!;
+    await top.updateComplete;
+    push.mockClear();
     window.history.back();
     await popstate();
     await vi.waitFor(() =>
-      expect(window.history.state).toEqual({ dialog: "test-plain-dialog" })
+      expect(window.history.state).toEqual({ dialog: "test-shared-refusing" })
     );
-    expect(upper.isConnected).toBe(false);
+    expect(top.isConnected).toBe(true);
     expect(lower.isConnected).toBe(true);
-
-    window.history.back();
-    await popstate();
-    expect(lower.isConnected).toBe(false);
+    expect(push).not.toHaveBeenCalled();
   } finally {
+    push.mockRestore();
     host.remove();
     await nextRender();
     window.history.replaceState(null, "");
   }
 });
-
-// A chooser-to-dialog handoff must replace its entry without traversing back
-// and then pushing a new entry (which Chromium can skip on native Back).
-it.each([false, true])(
-  "replaces a chooser entry with another dialog (underlying dialog: %s)",
-  async (withLower) => {
-    const host = new TestHost();
-    document.body.append(host);
-    await host.updateComplete;
-    const push = vi.spyOn(window.history, "pushState");
-    const back = vi.spyOn(window.history, "back");
-    try {
-      window.history.replaceState({ opener: true }, "");
-      if (withLower) {
-        await showDialog(host, "test-plain-dialog", {}, () =>
-          Promise.resolve()
-        );
-      }
-      await showDialog(host, "test-handoff-chooser", {}, () =>
-        Promise.resolve()
-      );
-      const chooser = host.shadowRoot!.querySelector("test-handoff-chooser")!;
-      await chooser.updateComplete;
-      push.mockClear();
-      back.mockClear();
-      await closeDialogWithHandoff("test-handoff-chooser", () =>
-        showDialog(host, "test-handoff-next", {}, () => Promise.resolve())
-      );
-      const next = host.shadowRoot!.querySelector("test-handoff-next")!;
-      await next.updateComplete;
-      expect(chooser.isConnected).toBe(false);
-      expect(window.history.state).toEqual({ dialog: "test-handoff-next" });
-      expect(push).not.toHaveBeenCalled();
-      expect(back).not.toHaveBeenCalled();
-      window.history.back();
-      await popstate();
-      await vi.waitFor(() => expect(next.isConnected).toBe(false));
-      if (withLower) {
-        const lower = host.shadowRoot!.querySelector("test-plain-dialog")!;
-        expect(lower.isConnected).toBe(true);
-        window.history.back();
-        await popstate();
-        await vi.waitFor(() => expect(lower.isConnected).toBe(false));
-      }
-    } finally {
-      push.mockRestore();
-      back.mockRestore();
-      host.remove();
-      await nextRender();
-      window.history.replaceState(null, "");
-    }
-  }
-);
-
-it("preserves a covered level when replacing a chooser", async () => {
-  const host = new TestHost();
-  document.body.append(host);
-  await host.updateComplete;
-  try {
-    window.history.replaceState({ opener: true }, "");
-    await showDialog(host, "test-history-dialog", {}, () => Promise.resolve());
-    const lower = host.shadowRoot!.querySelector("test-history-dialog")!;
-    await lower.updateComplete;
-    lower.goDown();
-    const level = window.history.state;
-    await showDialog(host, "test-handoff-chooser", {}, () => Promise.resolve());
-    const chooser = host.shadowRoot!.querySelector("test-handoff-chooser")!;
-    await chooser.updateComplete;
-    await closeDialogWithHandoff("test-handoff-chooser", () =>
-      showDialog(host, "test-handoff-next", {}, () => Promise.resolve())
-    );
-    const next = host.shadowRoot!.querySelector("test-handoff-next")!;
-    await next.updateComplete;
-    await next.closeDialog();
-    expect(window.history.state).toEqual(level);
-    expect(lower.isConnected).toBe(true);
-    window.history.back();
-    await popstate();
-    expect(lower.level).toBe(0);
-    await lower.closeDialog();
-  } finally {
-    host.remove();
-    await nextRender();
-    window.history.replaceState(null, "");
-  }
-});
-
-// An action that fails or doesn't open a new dialog must release the entry.
-it.each([false, true])(
-  "releases an unused chooser entry (action fails: %s)",
-  async (fails) => {
-    const host = new TestHost();
-    document.body.append(host);
-    await host.updateComplete;
-    try {
-      window.history.replaceState({ opener: true }, "");
-      await showDialog(host, "test-plain-dialog", {}, () => Promise.resolve());
-      await showDialog(host, "test-handoff-chooser", {}, () =>
-        Promise.resolve()
-      );
-      const chooser = host.shadowRoot!.querySelector("test-handoff-chooser")!;
-      await chooser.updateComplete;
-      const closed = closeDialogWithHandoff(
-        "test-handoff-chooser",
-        async () => {
-          if (fails) throw new Error("test failure");
-        }
-      );
-      if (fails) {
-        await expect(closed).rejects.toThrow("test failure");
-      } else {
-        await closed;
-      }
-      await vi.waitFor(() =>
-        expect(window.history.state).toEqual({ dialog: "test-plain-dialog" })
-      );
-      expect(chooser.isConnected).toBe(false);
-      const lower = host.shadowRoot!.querySelector("test-plain-dialog")!;
-      expect(lower.isConnected).toBe(true);
-      window.history.back();
-      await popstate();
-      await vi.waitFor(() => expect(lower.isConnected).toBe(false));
-    } finally {
-      host.remove();
-      await nextRender();
-      window.history.replaceState(null, "");
-    }
-  }
-);

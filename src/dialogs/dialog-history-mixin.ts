@@ -106,12 +106,6 @@ export const DialogHistoryMixin = <
       if (!this._historyDepth) {
         this._hasManagerHistoryEntry =
           mainWindow.history.state?.dialog === this.localName;
-        if (this._hasManagerHistoryEntry) {
-          mainWindow.history.replaceState(
-            { ...mainWindow.history.state, dialogHasLevels: true },
-            ""
-          );
-        }
       }
       this._historyDepth++;
       mainWindow.history.pushState(

@@ -7,7 +7,6 @@ import "../../components/ha-svg-icon";
 import "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
 import { DialogMixin } from "../dialog-mixin";
-import { closeDialogWithHandoff } from "../make-dialog-manager";
 import type { ListItem, ListItemsDialogParams } from "./show-list-items-dialog";
 
 @customElement("dialog-list-items")
@@ -19,12 +18,8 @@ export class ListItemsDialog extends DialogMixin<ListItemsDialogParams>(
     if (!item) {
       return;
     }
-    if (item.next) {
-      await closeDialogWithHandoff(this.localName, () => item.action());
-    } else {
-      await this.closeDialog();
-      item.action();
-    }
+    await this.closeDialog();
+    item.action();
   }
 
   protected render() {

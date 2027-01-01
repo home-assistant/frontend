@@ -4,11 +4,10 @@ import { fireEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
 import { updateHistoryState } from "../common/navigate";
 import {
-  closeDialog,
   closeLastDialog,
   isEntryOfDialogBelow,
-  isEntryOfTopDialog,
   restoreClosedDialogSearch,
+  restoreForwardDialogEntry,
 } from "../dialogs/make-dialog-manager";
 import type { ProvideHassElement } from "../mixins/provide-hass-lit-mixin";
 import type { Constructor } from "../types";
@@ -65,6 +64,9 @@ export const urlSyncMixin = <
         }
 
         private _popstateChangeListener = (ev: PopStateEvent) => {
+          if (restoreForwardDialogEntry(ev.state)) {
+            return;
+          }
           if (ev.state) {
             if (DEBUG) {
               console.log("popstate", ev);
@@ -84,17 +86,9 @@ export const urlSyncMixin = <
             } else if (isEntryOfDialogBelow(ev.state)) {
               closeLastDialog(ev.state);
             } else if ("dialog" in ev.state) {
-              if (isEntryOfTopDialog(ev.state)) {
-                if (ev.state.dialogHasLevels) {
-                  // Back from the first level closes the dialog and its entry.
-                  closeDialog(ev.state.dialog);
-                } else {
-                  restoreClosedDialogSearch();
-                }
-              } else {
-                // A dialog that closed itself can leave an entry behind.
-                mainWindow.history.back();
-              }
+              // coming to a dialog
+              // the dialog stack must be empty in this case so this state should be cleaned up
+              mainWindow.history.back();
             }
           }
         };
