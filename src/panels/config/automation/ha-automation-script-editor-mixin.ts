@@ -294,30 +294,18 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
 
     /**
      * Core saves actions without their required fields, and only logs an error
-     * when they run. Marks those fields after saving, the config stays saved.
+     * when they run. Marks those fields, the config stays saved.
      */
-    protected async showMissingFields(config: TConfig) {
+    protected async showMissingFields(config: TConfig, reveal = true) {
       const errors = this._missingFieldErrors(config);
       if (!errors.length || config !== this.config) {
         return;
       }
       this._validationRun++;
       this._setConfigErrors(errors);
-      showEditorToast(this, {
-        id: CONFIG_ERRORS_TOAST_ID,
-        message:
-          errors.length === 1
-            ? errorMessage(
-                this.i18n.localize,
-                errors[0],
-                String(errors[0].path[errors[0].path.length - 1])
-              )
-            : this.i18n.localize(
-                "ui.panel.config.automation.editor.errors.problems_found",
-                { count: errors.length }
-              ),
-      });
-      await this._revealErrors();
+      if (reveal) {
+        await this._revealErrors();
+      }
     }
 
     private _missingFieldErrors(config: TConfig): ConfigValidationError[] {
@@ -622,6 +610,10 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
             entityRegistryUpdate: this.entityRegistryUpdate,
           }
         );
+        // An unavailable config gets the errors core reports instead
+        if (this.currentStateObj?.state !== UNAVAILABLE) {
+          this.showMissingFields(this.config, false);
+        }
         this.checkValidation();
       } catch (err: any) {
         if (!this.isConnected) {
