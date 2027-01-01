@@ -10,26 +10,29 @@ function setIngressCookie(session: string): string {
   return session;
 }
 
-// Every tab shares that one cookie, so also record which session each user put
-// there last. Storage can be blocked or full: tabs then keep their own session.
-const sessionKey = (userId: string) => `ingressSession-${userId}`;
+// Every tab shares that one cookie, so also record the session put there last
+// and whose it is, and nothing more. Storage can be blocked or full: tabs then
+// keep their own session.
+const SESSION_KEY = "ingressSession";
 
-function storeSession(userId: string, session: string) {
-  const key = sessionKey(userId);
+function storeSession(userId: string | undefined, session: string) {
   try {
     // An older record must not outlive a failed write, or refreshes follow it
-    localStorage.removeItem(key);
-    localStorage.setItem(key, session);
+    localStorage.removeItem(SESSION_KEY);
+    if (userId) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ userId, session }));
+    }
   } catch (_err: any) {
     // Nothing to record it in
   }
 }
 
-function loadSession(userId: string): string | null {
+function loadSession(userId: string): string | undefined {
   try {
-    return localStorage.getItem(sessionKey(userId));
+    const record = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
+    return record?.userId === userId ? record.session : undefined;
   } catch (_err: any) {
-    return null;
+    return undefined;
   }
 }
 
@@ -55,9 +58,7 @@ export const createHassioSession = async (
     type: "supervisor/ingress/session",
     slug,
   });
-  if (userId) {
-    storeSession(userId, wsResponse.session);
-  }
+  storeSession(userId, wsResponse.session);
   return setIngressCookie(wsResponse.session);
 };
 
