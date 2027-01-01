@@ -210,8 +210,9 @@ export class HaSnowflakes extends LitElement {
       color: #fff;
     }
 
+    /* Keeps the animation running, so the snowflake stays on the shared clock */
     .snowflake.hide-narrow {
-      display: none;
+      visibility: hidden;
     }
 
     @keyframes fall {
