@@ -62,6 +62,8 @@ export const validateHassioSession = async (
 
 // Extends the session, or replaces it with a new one for the app if it has
 // expired. Returns the session to keep using.
+// Tabs share the cookie, so write it again: the tab that wrote it last may have
+// closed, and its session then expires.
 export const refreshHassioSession = async (
   callWS: HomeAssistant["callWS"],
   slug: string,
@@ -69,7 +71,7 @@ export const refreshHassioSession = async (
 ): Promise<string> => {
   try {
     await validateHassioSession(callWS, session);
-    return session;
+    return setIngressCookie(session);
   } catch (_err: any) {
     return createHassioSession(callWS, slug);
   }
