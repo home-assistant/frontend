@@ -397,16 +397,26 @@ class DialogZHAReconfigureDevice extends LitElement {
       this._unsubscribe();
       this._status = this._allSuccessful ? "finished" : "failed";
     } else {
-      const clusterConfigurationStatus =
-        this._clusterConfigurationStatuses!.get(
-          message.zha_channel_msg_data.cluster_id
-        );
+      const { cluster_id: id, cluster_name: name } =
+        message.zha_channel_msg_data;
+      let clusterConfigurationStatus =
+        this._clusterConfigurationStatuses!.get(id);
+      if (!clusterConfigurationStatus) {
+        // The interview can find clusters that the device did not have when
+        // the list was loaded.
+        clusterConfigurationStatus = {
+          cluster: { id, name },
+          bindSuccess: undefined,
+          attributes: new Map<number, AttributeConfigurationStatus>(),
+        };
+        this._clusterConfigurationStatuses!.set(id, clusterConfigurationStatus);
+      }
       if (message.type === ZHA_CHANNEL_MSG_BIND) {
         if (!this._stages) {
           this._stages = ["binding"];
         }
         const success = message.zha_channel_msg_data.success;
-        clusterConfigurationStatus!.bindSuccess = success;
+        clusterConfigurationStatus.bindSuccess = success;
         this._allSuccessful = this._allSuccessful && success;
       }
       if (message.type === ZHA_CHANNEL_MSG_CFG_RPT) {
@@ -414,16 +424,18 @@ class DialogZHAReconfigureDevice extends LitElement {
           this._stages.push("reporting");
         }
         const attributes = message.zha_channel_msg_data.attributes;
-        Object.keys(attributes).forEach((name) => {
-          const attribute = attributes[name];
-          clusterConfigurationStatus!.attributes.set(attribute.id, attribute);
+        for (const attribute of Object.values(attributes)) {
+          clusterConfigurationStatus.attributes.set(attribute.id, attribute);
+          // ZHA sets up reporting for every attribute that the device might
+          // have, so a working device can lack some of them.
           this._allSuccessful =
             this._allSuccessful &&
-            !(
-              attribute.status in
-              ["FAILURE", "UNSUPPORTED_ATTRIBUTE", "UNREPORTABLE_ATTRIBUTE"]
-            );
-        });
+            [
+              "SUCCESS",
+              "UNSUPPORTED_ATTRIBUTE",
+              "UNREPORTABLE_ATTRIBUTE",
+            ].includes(attribute.status);
+        }
       }
       this.requestUpdate();
     }
