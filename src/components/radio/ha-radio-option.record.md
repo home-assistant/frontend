@@ -71,7 +71,7 @@ Built on the Web Awesome radio, from the Home Assistant fork `@home-assistant/we
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the control background is set to `var(--ha-radio-option-background-color, var(--wa-form-control-background-color))` on the same property it reads, which is a cycle, so without the Home Assistant property the value is invalid instead of falling back.
+- `integration.1` Without its own background colour, the control uses the raised surface colour, like other form controls.
 
 ### Ruled out
 
@@ -94,5 +94,6 @@ Built on the Web Awesome radio, from the Home Assistant fork `@home-assistant/we
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision          | Reason                                                                      | By             |
+| ---------- | ----------------- | --------------------------------------------------------------------------- | -------------- |
+| 2026-12-08 | Invalid CSS fixed | The background falls back to the raised surface colour instead of to itself | matthiasdebaat |

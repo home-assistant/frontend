@@ -4,6 +4,8 @@ import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { array, assert, object, optional, string, type } from "superstruct";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import { deepEqual } from "../../common/util/deep-equal";
 import "../../components/ha-button";
 import "../../components/ha-yaml-editor";
@@ -20,7 +22,6 @@ import { DirtyStateProviderMixin } from "../../mixins/dirty-state-provider-mixin
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
 import { PreventUnsavedMixin } from "../../mixins/prevent-unsaved-mixin";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
 import type { Lovelace } from "./types";
 
 const lovelaceStruct = type({
@@ -40,13 +41,13 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
 ) {
   @property({ type: Boolean }) public narrow = false;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public lovelace?: Lovelace;
 
   @property({ attribute: false }) public closeEditor?: () => void;
 
   @state() private _saving?: boolean;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   private _config?: LovelaceRawConfig;
 
@@ -59,10 +60,10 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
           slot="navigationIcon"
           .path=${mdiClose}
           @click=${this._closeEditor}
-          .label=${this.hass!.localize("ui.common.close")}
+          .label=${this._localize("ui.common.close")}
         ></ha-icon-button>
         <div slot="title">
-          ${this.hass!.localize("ui.panel.lovelace.editor.raw_editor.header")}
+          ${this._localize("ui.panel.lovelace.editor.raw_editor.header")}
         </div>
         <div
           slot="actionItems"
@@ -73,17 +74,17 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
         >
           ${
             this.isDirtyState
-              ? this.hass!.localize(
+              ? this._localize(
                   "ui.panel.lovelace.editor.raw_editor.unsaved_changes"
                 )
-              : this.hass!.localize("ui.panel.lovelace.editor.raw_editor.saved")
+              : this._localize("ui.panel.lovelace.editor.raw_editor.saved")
           }
         </div>
         <ha-button
           slot="actionItems"
           @click=${this._handleSave}
           .disabled=${!this.isDirtyState}
-          >${this.hass!.localize(
+          >${this._localize(
             "ui.panel.lovelace.editor.raw_editor.save"
           )}</ha-button
         >
@@ -184,11 +185,11 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
       this.isDirtyState &&
       !(await showConfirmationDialog(this, {
         addHistory,
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.raw_editor.confirm_unsaved_changes"
         ),
-        dismissText: this.hass!.localize("ui.common.stay"),
-        confirmText: this.hass!.localize("ui.common.leave"),
+        dismissText: this._localize("ui.common.stay"),
+        confirmText: this._localize("ui.common.leave"),
       }))
     ) {
       return false;
@@ -216,7 +217,7 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
       await this.lovelace!.deleteConfig();
     } catch (err: any) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.raw_editor.error_save_yaml",
           { error: err }
         ),
@@ -234,14 +235,14 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
 
     if (!this.yamlEditor.yaml) {
       showConfirmationDialog(this, {
-        title: this.hass.localize(
+        title: this._localize(
           "ui.panel.lovelace.editor.raw_editor.confirm_reset_config_title"
         ),
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.raw_editor.confirm_reset_config_text"
         ),
-        confirmText: this.hass.localize("ui.common.reset"),
-        dismissText: this.hass.localize("ui.common.cancel"),
+        confirmText: this._localize("ui.common.reset"),
+        dismissText: this._localize("ui.common.cancel"),
         confirm: () => this._resetConfig(),
         destructive: true,
       });
@@ -259,7 +260,7 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
     if (this.yamlEditor.hasComments) {
       if (
         !confirm(
-          this.hass.localize(
+          this._localize(
             "ui.panel.lovelace.editor.raw_editor.confirm_unsaved_comments"
           )
         )
@@ -278,7 +279,7 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
       }
     } catch (err: any) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.raw_editor.error_invalid_config",
           { error: err }
         ),
@@ -288,7 +289,7 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
     // @ts-ignore
     if (config.resources) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.raw_editor.resources_moved"
         ),
       });
@@ -297,7 +298,7 @@ class LovelaceFullConfigEditor extends DirtyStateProviderMixin<string>()(
       await this.lovelace!.saveConfig(config);
     } catch (err: any) {
       showAlertDialog(this, {
-        text: this.hass.localize(
+        text: this._localize(
           "ui.panel.lovelace.editor.raw_editor.error_save_yaml",
           { error: err }
         ),

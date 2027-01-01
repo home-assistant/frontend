@@ -1,7 +1,9 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-button";
 import "../../../components/ha-dialog-footer";
 import "../../../components/ha-dialog";
@@ -12,7 +14,6 @@ import { NavigationPathInfoController } from "../../../data/navigation-path-cont
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../resources/styles";
-import type { HomeAssistant } from "../../../types";
 import type { EditShortcutDialogParams } from "./show-dialog-edit-shortcut";
 
 @customElement("dialog-edit-shortcut")
@@ -20,7 +21,7 @@ export class DialogEditShortcut
   extends DirtyStateProviderMixin<CustomShortcutItem>()(LitElement)
   implements HassDialog<EditShortcutDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: EditShortcutDialogParams;
 
@@ -89,13 +90,12 @@ export class DialogEditShortcut
     return html`
       <ha-dialog
         .open=${this._open}
-        .headerTitle=${this.hass.localize("ui.panel.home.editor.edit_shortcut")}
+        .headerTitle=${this._localize("ui.panel.home.editor.edit_shortcut")}
         width="small"
         .preventScrimClose=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
         <ha-form
-          .hass=${this.hass}
           .data=${this._data}
           .schema=${this._schema(labelPlaceholder, iconPlaceholder)}
           .computeLabel=${this._computeLabel}
@@ -108,14 +108,14 @@ export class DialogEditShortcut
             slot="secondaryAction"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
             @click=${this._save}
             .disabled=${!this.isDirtyState}
           >
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -123,8 +123,8 @@ export class DialogEditShortcut
   }
 
   private _computeLabel = (schema: HaFormSchema) =>
-    this.hass.localize(`ui.panel.home.editor.shortcut.${schema.name}` as any) ||
-    this.hass.localize(
+    this._localize(`ui.panel.home.editor.shortcut.${schema.name}` as any) ||
+    this._localize(
       `ui.panel.lovelace.editor.card.generic.${schema.name}` as any
     );
 

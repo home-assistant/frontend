@@ -28,7 +28,7 @@ editors: []
 
 `[review]`
 
-Built on `SubscribeMixin(LitElement)`. Renders `ha-entity-state-picker`, or `ha-entity-states-picker` for more than one state.
+Built on `LitElement`. Renders `ha-entity-state-picker`, or `ha-entity-states-picker` for more than one state.
 
 ### Out of scope
 
@@ -83,7 +83,7 @@ Built on `SubscribeMixin(LitElement)`. Renders `ha-entity-state-picker`, or `ha-
 
 `[review]`
 
-Built on `SubscribeMixin(LitElement)`. Resolves the entities and renders the single or multiple state picker. No custom properties of its own.
+Built on `LitElement`. Resolves the entities when the selector or its context changes, with the states and registries from the states and registries contexts at that moment, and renders the single or multiple state picker. No custom properties of its own.
 
 ## 4. Usage
 

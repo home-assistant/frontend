@@ -602,6 +602,7 @@
           "pick_media_player": "Select media player",
           "browse_not_supported": "Media player does not support browsing media.",
           "pick_media": "Pick media",
+          "reorder": "Reorder {name}",
           "browse_media": "Browse media",
           "manual": "Manually enter media ID",
           "media_content_id": "Media content ID",
@@ -850,8 +851,13 @@
           "spoke": "Spoke",
           "responded": "Responded",
           "ran": "Ran",
-          "command_sent": "Command sent"
+          "command_sent": "Command sent",
+          "command_received": "Command received"
         }
+      },
+      "entity_details": {
+        "device": "[%key:ui::components::device-picker::device%]",
+        "area": "[%key:ui::components::area-picker::area%]"
       },
       "entity": {
         "entity-picker": {
@@ -878,13 +884,7 @@
             "area_missing": "No area assigned",
             "floor_missing": "No floor assigned",
             "device_missing": "No related device"
-          },
-          "mode_composed": "Composed",
-          "mode_custom": "Custom",
-          "search": "Search name",
-          "custom_name": "Custom name",
-          "no_more_parts": "Nothing left to add",
-          "restore": "[%key:ui::dialogs::entity_registry::editor::restore_name%]"
+          }
         },
         "entity-attribute-picker": {
           "attribute": "Attribute",
@@ -893,6 +893,38 @@
         "entity-state-picker": {
           "state": "State",
           "add_custom_state": "Add custom state"
+        },
+        "entity-content-picker": {
+          "groups": {
+            "name": "Names",
+            "state": "State",
+            "attribute": "Attributes",
+            "other": "Other"
+          },
+          "parts": {
+            "name": {
+              "entity": "Entity name",
+              "device": "Device name",
+              "parent_device": "Parent device name",
+              "area": "Area name",
+              "floor": "Floor name"
+            },
+            "state": {
+              "state": "State",
+              "last_changed": "Last changed",
+              "last_updated": "Last updated",
+              "remaining_time": "Remaining time",
+              "install_status": "Install status"
+            },
+            "entity_id": "Entity ID"
+          },
+          "text": "Text",
+          "text_secondary": "Type your own",
+          "text_placeholder": "Your text",
+          "add_text": "Add text",
+          "search": "Search",
+          "nothing_left": "Nothing left to add",
+          "restore": "Restore default"
         },
         "entity-state-content-picker": {
           "add": "Add",
@@ -989,6 +1021,8 @@
         "no_device_class": "No device class",
         "no_voice_assistant": "No voice assistant",
         "no_blueprint": "No blueprint",
+        "match_pattern": "Match {pattern}",
+        "pattern_helper": "Pick from the list, or match any text. * matches anything.",
         "exit_selection_mode": "Exit selection mode",
         "enter_selection_mode": "Enter selection mode",
         "sort_by": "Sort by {sortColumn}",
@@ -1254,8 +1288,8 @@
         "custom_color": "Custom color",
         "no_colors_found": "No matching colors found",
         "colors": {
-          "primary": "Primary",
-          "accent": "Accent",
+          "primary": "Primary color",
+          "accent": "Accent color",
           "primary-text": "Main text",
           "secondary-text": "Secondary text",
           "disabled": "Disabled",
@@ -1387,6 +1421,14 @@
         "automation": "Automations",
         "blueprint": "Blueprint"
       },
+      "resize-handle": {
+        "resize": "Resize",
+        "move_left": "Move left",
+        "move_right": "Move right",
+        "move_up": "Move up",
+        "move_down": "Move down",
+        "reset_size": "Reset size"
+      },
       "data-table": {
         "search": "Search",
         "no-data": "No data",
@@ -1408,7 +1450,18 @@
         "retry": "[%key:ui::panel::app::retry%]",
         "select_all": "[%key:ui::components::subpage-data-table::select_all%]",
         "select_row": "Select {name}",
-        "select_row_generic": "Select row"
+        "select_row_generic": "Select row",
+        "resize": {
+          "column": "Resize {name} column",
+          "column_generic": "Resize column",
+          "wider": "Wider",
+          "narrower": "Narrower",
+          "fit": "Fit to content",
+          "reset": "Reset width",
+          "reset_all": "Reset all widths"
+        },
+        "scroll_left": "Scroll left",
+        "scroll_right": "Scroll right"
       },
       "camera-player": {
         "play": "Play",
@@ -1472,7 +1525,7 @@
         "not_shown": "{count} {count, plural,\n  one {item}\n  other {items}\n} incompatible with the currently selected player {count, plural,\n  one {is}\n  other {are}\n} hidden",
         "choose_player": "Choose player",
         "media-player-browser": "Media",
-        "web-browser": "Web browser",
+        "this_device": "This device",
         "media_player": "Media player",
         "audio_not_supported": "Your browser does not support the audio element.",
         "video_not_supported": "Your browser does not support the video element.",
@@ -1492,6 +1545,8 @@
           "highlight_button": "Click here to upload your first media",
           "upload_failed": "Upload failed: {reason}",
           "add_media": "Add media",
+          "drop_to_upload": "Drop files to add them to {folder}",
+          "unsupported_file_type": "Only audio, video, and image files can be added.",
           "uploading": "Uploading {count} {count, plural,\n  one {file}\n  other {files}\n}",
           "confirm_delete": "Do you want to delete {count} {count, plural,\n  one {file}\n  other {files}\n}?",
           "delete": "Delete {count}",
@@ -1555,6 +1610,7 @@
           "completed": "Completed",
           "completed_time": "Completed { datetime }",
           "not_all_required_fields": "Not all required fields are filled in",
+          "list_rejected": "{requested} doesn't exist or can't add items, so {selected} was selected instead.",
           "confirm_delete": {
             "delete": "Delete item",
             "prompt": "Do you want to delete this item?"
@@ -1578,6 +1634,7 @@
           "invalid_duration": "The duration of the event is not valid. Please check start and end date.",
           "not_all_required_fields": "Not all required fields are filled in",
           "end_auto_adjusted": "Event end was adjusted to prevent negative duration",
+          "calendar_rejected": "{requested} doesn't exist or can't create events, so {selected} was selected instead.",
           "recurrence_range": {
             "this_event": "Only this event",
             "this_and_future": "This and all future events"
@@ -1662,7 +1719,8 @@
           "summary": "Summary",
           "description": "Description",
           "location": "Location",
-          "tentative": "Tentative"
+          "tentative": "Tentative",
+          "untitled": "Untitled event"
         },
         "views": {
           "dayGridMonth": "[%key:ui::panel::lovelace::editor::card::calendar::views::dayGridMonth%]",
@@ -1724,6 +1782,7 @@
         "syntax_error": "YAML syntax error",
         "error": "Error in parsing YAML: {reason}",
         "error_location": "line: {line}, column: {column}",
+        "error_not_mapping": "The YAML must be a mapping of keys and values",
         "reasons": {
           "duplicated_mapping_key": "Duplicated mapping key",
           "bad_mapping_indentation": "Bad indentation of a mapping entry",
@@ -1805,6 +1864,8 @@
         "add": "Add interaction"
       },
       "combo-box": {
+        "active_option": "{option}, {index} of {count}",
+        "selected_option": "{option}, selected, {index} of {count}",
         "no_match": "No matching items found",
         "no_items": "No items available",
         "unknown_item": "Unknown item",
@@ -2033,6 +2094,7 @@
         "parent_device": "[%key:ui::components::device-picker::parent_device%]",
         "entity_id": "ID",
         "copy_value": "Copy {label}: {value}",
+        "copy_label": "Copy {label}",
         "labels": "Labels",
         "toggle_yaml_mode": "Toggle YAML mode",
         "back_to_info": "Back to info",
@@ -2092,6 +2154,7 @@
             "backups_link": "View backups"
           },
           "install_failed": "The update could not be started: {error}",
+          "open_marketplace": "Open in {marketplace}",
           "supervisor_logs": "[%key:ui::panel::config::logs::supervisor_logs%]",
           "create_backup": {
             "automatic": "Automatic backup before update",
@@ -2593,7 +2656,7 @@
           "confirm_title": "Restart Home Assistant in safe mode?",
           "confirm_description": "This will restart Home Assistant without loading any custom integrations and community frontend modules.",
           "confirm_action": "Restart",
-          "confirm_action_backup": "Wait and Restart",
+          "confirm_action_backup": "Wait and restart",
           "failed": "Failed to restart Home Assistant"
         }
       },
@@ -2670,12 +2733,37 @@
           "restore": "Restore state and time when Home Assistant starts"
         },
         "schedule": {
-          "delete": "Delete item?",
-          "confirm_delete": "Do you want to delete this item?",
-          "edit_schedule_block": "Edit schedule block",
+          "schedule": "[%key:ui::panel::config::helpers::types::schedule%]",
+          "new_block": "New time block",
+          "edit_block": "Edit time block",
           "start": "Start",
           "end": "End",
-          "data": "Additional data"
+          "days": "Days",
+          "data": "Additional data",
+          "data_description": "Shown as attributes of the schedule entity while this time block is active.",
+          "timeline_hint": "Drag on a day to create a time block. Select a time block to edit it.",
+          "readonly_yaml": "This schedule is set up in YAML, so its time blocks cannot be changed from the UI.",
+          "readonly_hint": "Select a time block to see its times.",
+          "keyboard_hint": "Press Enter to edit, the arrow keys to move, Shift and the arrow keys to change the end time, or Delete to delete.",
+          "block_label": "{day}, {from} to {to}",
+          "block_label_with_data": "{day}, {from} to {to}, with additional data",
+          "day_options": "Options for {day}",
+          "copy_day": "Copy to other days",
+          "clear_day": "Clear day",
+          "copy_day_title": "Copy {day}",
+          "copy_day_to": "Copy to",
+          "copy_day_replace": "Existing time blocks on the selected days will be replaced.",
+          "error_load": "Could not load this schedule.",
+          "discard_title": "Discard changes to this time block?",
+          "discard_copy_title": "Discard copying {day}?",
+          "discard_text": "Your changes haven't been applied to the schedule yet.",
+          "discard": "Discard",
+          "keep_editing": "Keep editing",
+          "error_invalid_time": "Enter a valid start and end time.",
+          "error_end_before_start": "The end time must be after the start time.",
+          "error_no_days": "Select at least one day.",
+          "error_overlap": "This time block overlaps with another one on {days}.",
+          "error_data": "Additional data must be valid YAML with text, numbers, or true and false as values."
         },
         "template": {
           "time": "[%key:ui::panel::config::tools::tabs::templates::time%]",
@@ -2902,6 +2990,15 @@
           "code_instructions": "Search for the sharing mode in the app of your controller, and activate it. You will get a setup code, enter that below.",
           "setup_code": "Setup code"
         },
+        "shared": {
+          "header": "[%key:ui::dialogs::matter-add-device::main::header%]",
+          "ready": "Your device is connected and ready to be added to Home Assistant.",
+          "ready_vendor": "Your device by {vendor} is connected and ready to be added to Home Assistant.",
+          "ready_name": "{name} is connected and ready to be added to Home Assistant.",
+          "ready_name_vendor": "{name} by {vendor} is connected and ready to be added to Home Assistant.",
+          "note": "This can take a moment.",
+          "expired": "The pairing code has expired. Close this dialog and share the device with Home Assistant again."
+        },
         "device_added": {
           "header": "Device added",
           "finish": "Finish",
@@ -2999,6 +3096,7 @@
         "configuration_error": "Configuration error",
         "configuration_warning": "Configuration warning",
         "configuration_error_reason": "The configuration is not valid. Check the logs for more information.",
+        "entity_required": "Specify an entity",
         "no_type_provided": "No type provided.",
         "editor_not_supported": "Visual editor is not supported for this configuration",
         "key_missing": "Required key ''{key}'' is missing.",
@@ -3010,11 +3108,12 @@
       },
       "supervisor": {
         "title": "Could not load the Supervisor panel!",
-        "wait": "If you just started, make sure you have given the Supervisor enough time to start.",
+        "wait": "If you just rebooted the host, make sure you have given the Supervisor enough time to start.",
         "ask": "Ask for help.",
         "reboot": "Try a reboot of the host.",
         "observer": "Check the observer.",
-        "system_health": "Check the system health."
+        "system_health": "Check the system health.",
+        "unknown_error": "Unknown error, see Supervisor logs"
       }
     },
     "login-form": {
@@ -3102,7 +3201,7 @@
           "personalize_description": "Customize the top of your Overview page.",
           "suggested_entities": "Suggested entities",
           "suggested_entities_description": "Show entities you use often alongside your favorites.",
-          "suggested_entities_disabled_description": "Your favorites already fill the section. Remove a favorite to make room for suggestions.",
+          "suggested_entities_disabled_description": "Your favorites already fill the section. Remove one or more of them to make room for suggestions.",
           "save_failed": "Failed to save Overview page configuration",
           "areas_hint": "You can rearrange your floors and areas in the order that best represents your house on the {areas_page}.",
           "areas_page": "areas page",
@@ -3140,20 +3239,43 @@
       "security": {
         "editor": {
           "title": "Edit security and safety page",
-          "description": "Configure your security and safety display preferences.",
           "favorite_entities": "[%key:ui::panel::lovelace::editor::strategy::home::favorite_entities%]",
           "favorite_entities_description": "Pin entities to the top of the page.",
           "add_favorite_entity": "[%key:ui::panel::lovelace::editor::strategy::home::add_favorite_entity%]",
           "active_alert_entities": "Active alert entities",
           "active_alert_entities_description": "Display any entities that require attention.",
           "add_alert_entity": "Add entity",
+          "active_alert_entities_home": "While an entity here is active, it shows on this page and on the Home dashboard.",
           "severity": {
             "label": "Severity",
             "alert": "Alert",
-            "warning": "Warning"
+            "warning": "Warning",
+            "alert_description": "Shows in red, and gets its own card in the Home dashboard summaries.",
+            "warning_description": "Shows in amber, and counts toward the warnings in the Home security summary."
           },
           "load_failed": "Failed to load security and safety page configuration",
           "save_failed": "Failed to save security and safety page configuration"
+        }
+      },
+      "climate": {
+        "editor": {
+          "title": "Edit visible entities",
+          "load_failed": "Failed to load climate page configuration",
+          "save_failed": "Failed to save climate page configuration"
+        }
+      },
+      "light": {
+        "editor": {
+          "title": "Edit visible entities",
+          "load_failed": "Failed to load lights page configuration",
+          "save_failed": "Failed to save lights page configuration"
+        }
+      },
+      "maintenance": {
+        "editor": {
+          "title": "Edit visible entities",
+          "load_failed": "Failed to load maintenance page configuration",
+          "save_failed": "Failed to save maintenance page configuration"
         }
       },
       "my": {
@@ -3184,6 +3306,11 @@
         },
         "header": "Configure Home Assistant",
         "dashboard": {
+          "restart_required": "Restart Home Assistant to apply changes",
+          "reboot_required": "Reboot your system to apply changes",
+          "restart_sources": "Requested by: {integrations}",
+          "restart": "Restart",
+          "reboot": "Reboot",
           "devices": {
             "main": "Devices & services",
             "secondary": "Integrations, devices, entities, and helpers"
@@ -3272,11 +3399,11 @@
           },
           "thread": {
             "main": "Thread",
-            "secondary": "Mesh network often used for Matter devices"
+            "secondary": "Mesh network for Matter, ESPHome, and other IoT devices"
           },
           "bluetooth": {
             "main": "Bluetooth",
-            "secondary": "Local device connectivity"
+            "secondary": "Local adapters or network proxies for BLE devices"
           },
           "radio_frequency": {
             "main": "Radio frequency",
@@ -3357,7 +3484,6 @@
           "leave_beta": "Leave beta channel",
           "skipped": "Skipped",
           "update_in_progress": "Update in progress",
-          "no_area": "No area",
           "backup_in_progress": {
             "title": {
               "create_backup": "[%key:ui::panel::config::backup::overview::progress::heading::create_backup%]",
@@ -3523,6 +3649,7 @@
             "log": "Log"
           },
           "dashboard": {
+            "error_loading_app": "[%key:ui::panel::app::error_loading_app%]",
             "cpu_usage": "CPU usage",
             "ram_usage": "RAM usage",
             "controls": "Controls",
@@ -3772,6 +3899,8 @@
           "caption": "Areas",
           "description": "Group devices and entities into areas",
           "edit_settings": "Area settings",
+          "edit_area": "Edit area",
+          "open_area": "Open area",
           "quick_links": {
             "devices": "[%key:ui::panel::config::common::quick_links::devices%]",
             "entities": "[%key:ui::panel::config::common::quick_links::entities%]",
@@ -3804,8 +3933,13 @@
             "integrations_page": "Integrations page",
             "no_areas": "Looks like you have no areas yet!",
             "other_areas": "Other areas",
-            "create_area": "Create area",
-            "create_floor": "Create floor",
+            "add_dialog": {
+              "title": "Add to your home",
+              "floor": "Floor",
+              "floor_description": "A group of areas, like the ground floor.",
+              "area": "Area",
+              "area_description": "A room or space, like the kitchen."
+            },
             "floor": {
               "edit_floor": "Edit floor",
               "delete_floor": "Delete floor",
@@ -4586,19 +4720,25 @@
               "description2": "If the entity belongs to a device, there will be no actual communication with that device.",
               "entity": "Entity",
               "state": "State",
-              "attributes": "Attributes",
+              "current_state": "Current state",
               "state_attributes": "State attributes (YAML, optional)",
               "set_state": "Set state",
-              "current_entities": "Current entity states",
-              "filter_entities": "Filter entities",
-              "filter_states": "Filter states",
-              "filter_attributes": "Filter attributes",
-              "no_entities": "No entities",
+              "set_failed": "The state could not be set",
+              "discard_title": "Discard changes?",
+              "discard_text": "The state you were setting hasn't been set yet.",
+              "search": "Search entities, states and attributes",
+              "no_matches": "No entities match",
+              "attribute": "Attribute",
+              "attribute_filter_hint": "An attribute name or value, or name:value. * matches anything.",
+              "raw_state": "Raw state",
+              "copy_entity_id": "Copy entity ID",
+              "visual": "Visual",
+              "yaml": "YAML",
+              "history": "History",
               "more_info": "[%key:ui::common::more_info%]",
-              "alert_entity_field": "Entity is a mandatory field",
               "last_updated": "[%key:ui::dialogs::more_info_control::last_updated%]",
               "last_changed": "[%key:ui::dialogs::more_info_control::last_changed%]",
-              "copy_id": "Copy ID to clipboard"
+              "attributes": "Attributes"
             },
             "templates": {
               "title": "Template",
@@ -4609,8 +4749,11 @@
               "editor": "Template editor",
               "result": "Result",
               "result_placeholder": "Your template result will appear here.",
+              "copy_result": "Copy result",
               "layout_stacked": "Drag to resize, click for stacked view",
               "layout_side_by_side": "Drag to resize, click for side-by-side view",
+              "stacked_view": "Stacked view",
+              "side_by_side_view": "Side-by-side view",
               "reset": "Reset to demo template",
               "confirm_reset": "Do you want to reset your current template back to the demo template?",
               "confirm_clear": "Do you want to clear your current template?",
@@ -4787,7 +4930,9 @@
                   "valid": "Configuration will not prevent Home Assistant from starting!",
                   "invalid": "Configuration invalid!",
                   "warnings": "Configuration warnings",
-                  "errors": "Configuration errors"
+                  "errors": "Configuration errors",
+                  "copy_warnings": "Copy warnings",
+                  "copy_errors": "Copy errors"
                 },
                 "reloading": {
                   "all": "All YAML configuration",
@@ -4846,7 +4991,8 @@
           "tabs": {
             "electricity": "Electricity",
             "gas": "Gas",
-            "water": "Water"
+            "water": "Water",
+            "heat": "Heat"
           },
           "customise": {
             "toolbar_action": "Customize cards",
@@ -4948,7 +5094,9 @@
               "helper_sensor_in_use": "[%key:ui::panel::config::energy::battery::dialog::helper_sensor_in_use%]",
               "energy_sensors_needed": "To track the energy you import and export, you need energy sensors.",
               "imported_energy_name": "{name} imported energy",
-              "exported_energy_name": "{name} exported energy"
+              "exported_energy_name": "{name} exported energy",
+              "imported_power_name": "{name} import power",
+              "exported_power_name": "{name} export power"
             },
             "flow_dialog": {
               "from": {
@@ -5045,6 +5193,8 @@
               "energy_sensors_needed": "To track your battery, you need sensors for the energy charged into and discharged from it.",
               "discharged_energy_name": "{name} discharged energy",
               "charged_energy_name": "{name} charged energy",
+              "discharged_power_name": "{name} discharge power",
+              "charged_power_name": "{name} charge power",
               "measurement_intro": "Some batteries only measure the electricity that goes in and comes out. Others also measure where it comes from (grid or solar) and where it goes (home or grid). Check your battery's sensors and pick what they measure.",
               "measurement": "What does your battery measure?",
               "measurement_total": "Only total in and out",
@@ -5211,6 +5361,23 @@
               "flow_rate_energy_sources": "[%key:ui::panel::config::energy::gas::dialog::flow_rate_energy_sources%]"
             }
           },
+          "device_consumption_heat": {
+            "title": "Individual heat devices",
+            "sub": "Tracking the heat usage of individual devices allows Home Assistant to break down your heat usage by device.",
+            "learn_more": "[%key:ui::panel::config::energy::device_consumption::learn_more%]",
+            "add_device": "[%key:ui::panel::config::energy::device_consumption::add_device%]",
+            "dialog": {
+              "header": "Add a heat device",
+              "display_name": "[%key:ui::panel::config::energy::device_consumption::dialog::display_name%]",
+              "device_consumption_energy": "Device heat consumption",
+              "device_consumption_power": "Device heat power",
+              "selected_stat_intro": "Select the sensor that measures the device's heat usage in either of {unit}.",
+              "included_in_device": "[%key:ui::panel::config::energy::device_consumption::dialog::included_in_device%]",
+              "included_in_device_helper": "If this device is already counted by another device (such as a radiator measured by a heat meter), selecting the upstream device prevents duplicate heat tracking.",
+              "no_upstream_devices": "[%key:ui::panel::config::energy::device_consumption::dialog::no_upstream_devices%]",
+              "energy_sensor_needed": "[%key:ui::panel::config::energy::device_consumption::dialog::energy_sensor_needed%]"
+            }
+          },
           "fixed_costs": {
             "title": "Fixed costs",
             "sub": "Track costs that don't depend on how much you use, like a standing charge. Each one is added at the start of its period.",
@@ -5245,6 +5412,7 @@
               "create_title": "{count, plural,\n one {Create energy sensor?}\n other {Create energy sensors?}\n}",
               "use_title": "{count, plural,\n one {Use existing energy sensor?}\n other {Use existing energy sensors?}\n}",
               "create_item": "Home Assistant can create {name}, which calculates the energy from {rate}.",
+              "create_items": "Home Assistant can create {first} and {second}, which calculate the energy from {rate}.",
               "use_item": "{total} already calculates the energy from {rate}.",
               "sensor_name": "{name} energy"
             },
@@ -5265,6 +5433,32 @@
             "counting_note": "New sensors start counting now, so earlier values are not included.",
             "use": "{count, plural,\n one {Use sensor}\n other {Use sensors}\n}",
             "create_failed": "Failed to create the sensor."
+          },
+          "heat": {
+            "title": "Heat consumption",
+            "sub": "Let Home Assistant monitor the heat supplied to your home, for example by a district heating network.",
+            "learn_more": "More information on how to get started",
+            "delete_heat_source": "Remove heat source",
+            "add_heat_source": "Add heat source",
+            "dialog": {
+              "header": "Configure heat consumption",
+              "paragraph": "Track the heat supplied to your home using a sensor that measures thermal energy.",
+              "entity_para": "Pick a sensor which measures heat consumption in either of {unit}.",
+              "display_name": "[%key:ui::panel::config::energy::device_consumption::dialog::display_name%]",
+              "cost_tracking": "[%key:ui::panel::config::energy::grid::dialog::import_cost%]",
+              "cost_para": "Select how Home Assistant should keep track of the costs of the consumed heat.",
+              "no_cost": "[%key:ui::panel::config::energy::grid::flow_dialog::from::no_cost%]",
+              "cost_stat": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_stat%]",
+              "cost_stat_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_stat_input%]",
+              "cost_entity": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_entity%]",
+              "cost_entity_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_entity_input%]",
+              "cost_entity_helper": "Any entity with a unit of {currency}/(valid energy unit) (like {currency}/kWh or {currency}/GJ) may be used and will be automatically converted.",
+              "cost_number": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_number%]",
+              "cost_number_input": "[%key:ui::panel::config::energy::grid::flow_dialog::from::cost_number%]",
+              "heat_usage": "Heat consumption",
+              "heat_power": "Heat power",
+              "power_para": "Pick a sensor which measures the thermal power supplied to your home. This is optional."
+            }
           }
         },
         "helpers": {
@@ -6041,6 +6235,18 @@
               "state": "State",
               "icon": "Icon"
             },
+            "group_actions": {
+              "enable_all": {
+                "button": "Enable all",
+                "confirm_title": "Enable automations?",
+                "confirm_text": "{count, plural,\n  one {The disabled automation in this group will be enabled.}\n  other {The {count} disabled automations in this group will be enabled.}\n}"
+              },
+              "disable_all": {
+                "button": "Disable all",
+                "confirm_title": "Disable automations?",
+                "confirm_text": "{count, plural,\n  one {The enabled automation in this group will be disabled.}\n  other {The {count} enabled automations in this group will be disabled.}\n}"
+              }
+            },
             "bulk_action": "Action",
             "bulk_actions": {
               "move_category": "Move to category",
@@ -6125,6 +6331,7 @@
             "rename": "[%key:ui::panel::config::automation::editor::triggers::rename%]",
             "show_trace": "Traces",
             "show_info": "More info",
+            "about_item": "About {name}",
             "default_name": "New automation",
             "missing_name": "Cannot save automation without a name",
             "traces_not_available": "Automations need an ID for history to be tracked. Add an ID to your automation to make it available in traces.",
@@ -6775,7 +6982,7 @@
                   "zone": "[%key:ui::panel::config::automation::editor::triggers::type::zone::label%]",
                   "description": {
                     "picker": "Tests if someone (or something) is in a zone.",
-                    "full": "If {entity} {numberOfEntities, plural,\n one {is}\n other {is}\n} in {zone} {numberOfZones, plural,\n one {zone} \n other {zones}\n}"
+                    "full": "If {entity} {numberOfEntities, plural,\n one {is}\n other {are}\n} in {zone} {numberOfZones, plural,\n one {zone} \n other {zones}\n}"
                   }
                 }
               }
@@ -6878,6 +7085,9 @@
                   "wait_template": "Wait template",
                   "timeout": "Timeout (optional)",
                   "continue_timeout": "Continue on timeout",
+                  "on_complete": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_complete%]",
+                  "on_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::on_timeout%]",
+                  "branches_need_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_for_trigger::branches_need_timeout%]",
                   "description": {
                     "picker": "Waits for a template to be evaluated to true to perform a sequence of actions.",
                     "full": "Wait for a template to evaluate to true"
@@ -6887,6 +7097,9 @@
                   "label": "Wait for a trigger",
                   "timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_template::timeout%]",
                   "continue_timeout": "[%key:ui::panel::config::automation::editor::actions::type::wait_template::continue_timeout%]",
+                  "on_complete": "On complete",
+                  "on_timeout": "On timeout",
+                  "branches_need_timeout": "These actions need a timeout with \"Continue on timeout\" enabled. Set a timeout and enable it, or remove these actions.",
                   "description": {
                     "picker": "Waits for a trigger to perform a sequence of actions.",
                     "wait_for_a_trigger": "Wait for a trigger",
@@ -6983,6 +7196,8 @@
                   "option_description_additional": " {numberOfAdditionalConditions, plural,\n one {and 1 more condition}\n other {and {numberOfAdditionalConditions} more conditions}}",
                   "conditions": "Conditions",
                   "no_conditions": "[%key:ui::panel::config::devices::automation::conditions::no_conditions%]",
+                  "no_actions": "[%key:ui::panel::config::devices::automation::actions::no_actions%]",
+                  "default_description_additional": " {numberOfAdditionalActions, plural,\n one {and 1 more action}\n other {and {numberOfAdditionalActions} more actions}}",
                   "sequence": "Actions",
                   "option_label": "Option",
                   "default_option_label": "Default actions",
@@ -8247,6 +8462,7 @@
           "none_found": "No integrations found",
           "none_found_detail": "Adjust your search criteria.",
           "integration_not_found": "Integration not found.",
+          "open_integration": "Open integration",
           "details": "Integration details",
           "rename_dialog": "Edit the name of this config entry",
           "rename_input_label": "Entry name",
@@ -8262,6 +8478,7 @@
             "category": "Category"
           },
           "all_brands": "All brands",
+          "featured": "Featured",
           "search_all": "Search all brands and integrations",
           "search_section": {
             "brand": "Brands",
@@ -8292,8 +8509,13 @@
           },
           "ignore": {
             "ignore": "Ignore",
+            "ignore_all": "Ignore all",
+            "ignore_all_title": "Ignore all discoveries?",
+            "ignore_all_text": "Are you sure you don't want to set up these {number} integrations? You can undo this by selecting 'Show ignored integrations' in the filter menu.",
+            "ignore_all_failed_title": "Failed to ignore integration(s)",
+            "ignore_all_failed_text": "Failed to ignore one or more integrations.",
             "confirm_ignore_title": "Ignore discovery of {name}?",
-            "confirm_ignore": "Are you sure you don't want to set up this integration? You can undo this by selecting 'Show ignored integrations' in the overflow menu on the top right.",
+            "confirm_ignore": "Are you sure you don't want to set up this integration? You can undo this by selecting 'Show ignored integrations' in the filter menu.",
             "show_ignored": "Show ignored integrations",
             "ignored": "Ignored",
             "confirm_delete_ignore_title": "Stop ignoring {name}?",
@@ -8383,12 +8605,13 @@
               "entities": "{available} of {total} entities available",
               "entities_link": "View entities",
               "and_more": "and {count} more",
-              "repairs": "{count, plural,\n  =0 {No open repairs for {integration}}\n  one {1 open repair for {integration}}\n  other {# open repairs for {integration}}\n}",
+              "repairs": "{count, plural,\n  =0 {No open repairs for {integration}}\n  one {# open repair for {integration}}\n  other {# open repairs for {integration}}\n}",
               "repairs_link": "View repairs",
-              "logs": "{errors, plural,\n  one {1 error}\n  other {# errors}\n} and {warnings, plural,\n  one {1 warning}\n  other {# warnings}\n} from {integration} in the recent log",
+              "logs": "{errors, plural,\n  one {# error}\n  other {# errors}\n} and {warnings, plural,\n  one {# warning}\n  other {# warnings}\n} from {integration} in the recent log",
               "logs_link": "View logs",
               "setup_time": "{integration} took {seconds} s to start",
-              "setup_time_fast": "{integration} took less than 0.1 s to start"
+              "setup_time_fast": "{integration} took less than 0.1 s to start",
+              "system_health": "Reported by {integration}"
             },
             "restart_confirm": "Restart Home Assistant to finish removing this integration",
             "marketplace_uninstall": {
@@ -8494,6 +8717,7 @@
             },
             "error": "Error",
             "could_not_load": "Config flow could not be loaded",
+            "manifest_error": "Couldn't load {integration}",
             "not_loaded": "The integration could not be loaded, try to restart Home Assistant.",
             "supported_brand_flow": "Support for {supported_brand} devices is provided by {flow_domain_name}. Do you want to continue?",
             "missing_zwave_zigbee_title": "{integration} is not set up",
@@ -9026,7 +9250,7 @@
             "title": "Network health",
             "loading_error": "Failed to load the device list",
             "network_title": "Your Zigbee network",
-            "snapshot": "Snapshot of your Zigbee network. Signal strength changes often, so a single weak value is not a problem.",
+            "snapshot": "This is a snapshot of your Zigbee network. Signal strength changes often, so a device that is weak now can be fine later. Only look into it if it stays weak.",
             "signal_strong": "{count} strong",
             "signal_fair": "{count} fair",
             "signal_weak": "{count} weak",
@@ -9051,6 +9275,17 @@
             "low_battery_count": "{count, plural,\n  one {# device with a low battery}\n  other {# devices with a low battery}\n}",
             "low_battery_advice": "Replace the battery before the device goes offline.",
             "low_battery_tip": "Battery levels can drop suddenly. A weak signal drains them faster.",
+            "stale_children": "Routers holding departed devices",
+            "stale_children_count": "{count, plural,\n  one {# router still holds devices that left}\n  other {# routers still hold devices that left}\n}",
+            "stale_children_advice": "Devices nearby may fail to join it. Unplugging it briefly often helps.",
+            "stale_children_tip": "Some routers never forget devices that left the network. The places they keep for them are missing for devices nearby, which then connect to a router further away or drop out. Unplugging the router for 10 seconds often clears the list; if it does not, re-pair it. Once it has forgotten them, the router drops off this list.",
+            "stale_children_value": "{count, plural,\n  one {# departed}\n  other {# departed}\n}",
+            "departed_list": "Holds: {devices}",
+            "departed_entry": "{address} ({listening})",
+            "departed_listening": "always listening",
+            "departed_sleepy": "sleepy",
+            "served_list": "Serves: {devices}",
+            "served_more": "{devices} and {count} more",
             "show_map": "Show map"
           },
           "add_device_page": {
@@ -9231,7 +9466,7 @@
             "options_title": "Options",
             "options_description": "Manage network routes and remove devices",
             "network_info_title": "Network information",
-            "network_info_description": "View driver, server, and home ID details",
+            "network_info_description": "View driver, server, home ID, and RF region details",
             "visualization_description": "Visualize the network topology and device connections",
             "statistics_description": "View adapter and network communication statistics",
             "logs_description": "View and download Z-Wave logs",
@@ -9242,6 +9477,7 @@
             "driver_version": "Driver version",
             "server_version": "Server version",
             "home_id": "Home ID",
+            "rf_region": "RF region",
             "server_url": "Server URL",
             "devices": "{count} {count, plural,\n  one {device}\n  other {devices}\n}",
             "device_count": "{count} {count, plural,\n  one {device}\n  other {devices}\n}",
@@ -9325,6 +9561,7 @@
             "node_ready": "Ready",
             "device_config": "Configure",
             "reinterview_device": "Re-interview",
+            "refresh_values": "Refresh values",
             "rebuild_routes": "Rebuild routes",
             "update_firmware": "Update",
             "highest_security": "Highest security",
@@ -9334,6 +9571,22 @@
             "zwave_plus_version": "Version {version}",
             "node_statistics": "Statistics",
             "custom_device_config": "This device is using a custom device config file not provided by Z-Wave JS. If you want to use the default device config provided by Z-Wave JS, you must remove the custom device config file from the folder that Z-Wave JS is reading from."
+          },
+          "rf_regions": {
+            "europe": "Europe",
+            "usa": "USA",
+            "australia_new_zealand": "Australia/New Zealand",
+            "hong_kong": "Hong Kong",
+            "india": "India",
+            "israel": "Israel",
+            "russia": "Russia",
+            "china": "China",
+            "usa_long_range": "USA (Long Range)",
+            "europe_long_range": "Europe (Long Range)",
+            "japan": "Japan",
+            "korea": "Korea",
+            "unknown": "Unknown",
+            "default_eu": "Default (Europe)"
           },
           "hard_reset_controller": {
             "NotStarted": {
@@ -9546,6 +9799,7 @@
               "title": "Device added insecurely",
               "text": "The device {name} has been added to your Z-Wave network.",
               "added_insecurely_text": "{deviceName} has been added without secure inclusion. You can still use your device.",
+              "interviewing_insecure_text": "The device was added without secure inclusion.",
               "try_again_text": "You can try again by removing the device and adding it again.",
               "view_device": "View device",
               "low_security_reason": {
@@ -9557,7 +9811,8 @@
                 "5": "Security bootstrapping was canceled by the included node.",
                 "6": "The PIN was incorrect, so the included node could not decode the key exchange commands.",
                 "7": "There was a mismatch in security keys between the controller and the node.",
-                "8": "Unknown error occurred."
+                "8": "The device was added with the older S0 security instead of S2, even though your network supports S2.",
+                "9": "Unknown error occurred."
               }
             },
             "grant_security_classes": {
@@ -9661,6 +9916,18 @@
             "rebuilding_routes_complete": "{device} routes have been rebuilt.",
             "in_progress": "{device} routes rebuild is in progress.",
             "routes_rebuild_in_progress": "A Z-Wave routes rebuild is already in progress. Please wait for it to finish before rebuilding routes for an individual device."
+          },
+          "refresh_node_values": {
+            "title": "Refresh device values",
+            "introduction": "Ask {device} to report its current values. Use this if values in Home Assistant are out of date. This is quicker than a re-interview, which also rediscovers what the device supports.",
+            "values_to_refresh": "Values to refresh",
+            "all_values": "All values",
+            "battery_device_warning": "Battery-powered devices only respond when they are awake. Refer to your device's manual for instructions on how to wake the device.",
+            "start_refresh": "Refresh values",
+            "capabilities_failed": "The command classes of this device could not be loaded, so you can only refresh all values: {error}",
+            "sending": "Asking {device} to refresh its values.",
+            "refresh_failed": "The values of {device} could not be refreshed.",
+            "refresh_requested": "{device} has been asked to report its current values. They will update in Home Assistant as the device reports them."
           },
           "update_firmware": {
             "title": "Update device firmware",
@@ -9852,7 +10119,7 @@
             "set_wifi_credentials_description": "Set the Wi-Fi credentials for Matter devices",
             "set_wifi_credentials_action": "Set",
             "set_thread_credentials": "Set Thread credentials",
-            "set_thread_credentials_description": "Set the Thread operation dataset for Matter devices",
+            "set_thread_credentials_description": "Set the Active Operational Dataset for Matter devices",
             "set_thread_credentials_action": "Set",
             "prompts": {
               "network_name": {
@@ -9876,8 +10143,8 @@
                 "confirm": "Accept device"
               },
               "set_thread": {
-                "title": "Set Thread operation",
-                "input_label": "Dataset",
+                "title": "Set Thread credentials",
+                "input_label": "Active Operational Dataset (TLV)",
                 "confirm": "Set Thread"
               }
             }
@@ -10382,7 +10649,19 @@
             "share": "Share",
             "backup": "Backups",
             "homeassistant": "Home Assistant",
-            "ssl": "SSL"
+            "ssl": "SSL",
+            "container_images": "Container images",
+            "containers": "Container data",
+            "build_cache": "Build cache",
+            "journal": "System logs",
+            "swap": "Swap file",
+            "reserved": "Reserved by filesystem",
+            "other": "Other",
+            "core_images": "Home Assistant images",
+            "app_images": "App images",
+            "other_images": "Other images",
+            "unused_images": "Unused images",
+            "shared_layers": "Shared between images"
           },
           "lifetime": "Lifetime",
           "lifetime_description": "{lifetime} used",
@@ -10677,7 +10956,11 @@
             "other_devices": "Other devices",
             "active_alerts": "Active alerts",
             "favorites": "[%key:ui::panel::lovelace::strategy::home::favorites%]",
-            "activity": "Activity"
+            "activity": "Activity",
+            "edit_favorites": "Edit favorites",
+            "edit_alerts": "Edit active alerts",
+            "add_favorites": "Add favorites",
+            "add_alert_entities": "Add entities"
           },
           "climate": {
             "devices": "Devices",
@@ -10802,18 +11085,17 @@
               "named_battery_charged": "{name} charged",
               "named_battery_discharged": "{name} discharged",
               "named_grid_imported": "{name} imported",
-              "named_grid_exported": "{name} exported"
+              "named_grid_exported": "{name} exported",
+              "heat_total": "Heat total"
             },
             "energy_solar_graph": {
               "production": "Production {name}",
               "forecast": "Forecast {name}",
               "total_produced": "Total produced {num} kWh"
             },
-            "energy_gas_graph": {
-              "total_consumed": "Total {num} {unit}"
-            },
-            "energy_water_graph": {
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+            "energy_resource_graph": {
+              "total_consumed": "Total {num} {unit}",
+              "total_cost": "Total cost {cost}"
             },
             "solar_consumed_gauge": {
               "card_indicates_solar_energy_used": "This card indicates how much of the solar energy you produced was used by your home instead of being exported to the grid.",
@@ -10849,11 +11131,14 @@
               "solar": "Solar",
               "low_carbon": "Low-carbon",
               "battery": "Battery",
-              "go_to_energy_dashboard": "Go to the energy dashboard"
+              "go_to_energy_dashboard": "Go to the energy dashboard",
+              "heat": "Heat"
             },
             "energy_devices_graph": {
               "energy_usage": "Energy",
               "previous_energy_usage": "Previous energy",
+              "consumption": "Consumption",
+              "previous_consumption": "Previous consumption",
               "total_energy_usage": "Total",
               "change_chart_type": "Change chart type",
               "untracked_consumption": "Untracked consumption",
@@ -10865,7 +11150,7 @@
               "untracked": "untracked",
               "other": "Other",
               "other_devices": "{count, plural, one {# other device} other {# other devices}}",
-              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_gas_graph::total_consumed%]"
+              "total_consumed": "[%key:ui::panel::lovelace::cards::energy::energy_resource_graph::total_consumed%]"
             },
             "carbon_consumed_gauge": {
               "card_indicates_energy_used": "This card indicates how much of the electricity consumed by your home was generated using non-fossil fuels like solar, wind, and nuclear. The higher, the better!",
@@ -10886,7 +11171,8 @@
             },
             "power_total_title": "Power usage",
             "water_total_title": "[%key:ui::panel::config::energy::water::dialog::water_flow_rate%]",
-            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]"
+            "gas_total_title": "[%key:ui::panel::config::energy::gas::dialog::gas_flow_rate%]",
+            "heat_total_title": "[%key:ui::panel::config::energy::heat::dialog::heat_power%]"
           },
           "distribution": {
             "no_entities": "No entities specified",
@@ -11167,6 +11453,9 @@
             "tab_config": "Config",
             "tab_visibility": "Visibility",
             "tab_layout": "Layout",
+            "tab_essentials": "Essentials",
+            "tab_appearance": "Appearance",
+            "tab_extras": "Extras",
             "paste_condition": "Paste condition",
             "layout": {
               "recommended_size": "Use recommended size",
@@ -11206,7 +11495,10 @@
             "replaced": "Badge replaced",
             "duplicate": "[%key:ui::panel::lovelace::editor::edit_card::duplicate%]",
             "tab_config": "[%key:ui::panel::lovelace::editor::edit_card::tab_config%]",
-            "tab_visibility": "[%key:ui::panel::lovelace::editor::edit_card::tab_visibility%]"
+            "tab_visibility": "[%key:ui::panel::lovelace::editor::edit_card::tab_visibility%]",
+            "tab_essentials": "[%key:ui::panel::lovelace::editor::edit_card::tab_essentials%]",
+            "tab_appearance": "[%key:ui::panel::lovelace::editor::edit_card::tab_appearance%]",
+            "tab_extras": "[%key:ui::panel::lovelace::editor::edit_card::tab_extras%]"
           },
           "suggest_badge": {
             "header": "[%key:ui::panel::lovelace::editor::suggest_card::header%]",
@@ -11362,10 +11654,22 @@
             "migrate": "Migrate configuration"
           },
           "action-editor": {
+            "about": "About {name}",
+            "descriptions": {
+              "hold_action": "When you press and hold it, or click and hold with a mouse.",
+              "double_tap_action": "When you tap or click it twice quickly. Single taps then react a little later, as it waits for a second tap."
+            },
             "navigation_path": "Navigation path",
             "url_path": "URL path",
             "start_listening": "Start listening",
             "pipeline_id": "Assistant",
+            "add_action": "[%key:ui::panel::config::automation::editor::actions::add%]",
+            "run_action": "[%key:ui::panel::config::automation::editor::actions::run%]",
+            "run_action_success": "[%key:ui::panel::config::automation::editor::actions::run_action_success%]",
+            "copied_to_clipboard": "[%key:ui::panel::config::automation::editor::actions::copied_to_clipboard%]",
+            "edit_yaml": "[%key:ui::panel::config::automation::editor::edit_yaml%]",
+            "edit_ui": "[%key:ui::panel::config::automation::editor::edit_ui%]",
+            "yaml_not_perform_action": "This YAML isn't applied, as it isn't a valid perform action. Check that \"action\" is \"perform-action\", that \"target\" and \"data\" are mappings, and that no option is empty or unknown.",
             "actions": {
               "default_action": "Default",
               "perform-action": "Perform action",
@@ -11650,13 +11954,22 @@
                 "picture": "Area picture",
                 "camera": "Camera feed"
               },
-              "image_tap_action": "Image tap behavior",
+              "image_tap_action": "On image tap",
               "sections": {
                 "content": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
                 },
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                },
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "Display"
+                },
+                "structure": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::structure::name%]"
                 }
               },
               "data": {
@@ -11668,12 +11981,15 @@
                 "camera_view": "[%key:ui::panel::lovelace::editor::card::generic::camera_view%]",
                 "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes%]",
                 "sensor_classes": "[%key:ui::panel::lovelace::editor::card::area::sensor_classes%]",
-                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action%]",
                 "image_tap_action": "[%key:ui::panel::lovelace::editor::card::area::image_tap_action%]",
+                "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]",
                 "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
               },
               "data_description": {
-                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]"
+                "alert_classes": "[%key:ui::panel::lovelace::editor::card::area::alert_classes_helper%]",
+                "tap_action": "When you tap or click the card anywhere except on a feature. This includes the image, unless the image has a tap behavior of its own.",
+                "image_tap_action": "When you tap or click the image above the name. By default, and when set to Nothing, this does what tapping the card does. With the camera feed display type, the default shows the details of the area's camera instead, if it has one."
               },
               "selector": {
                 "display_type": {
@@ -11879,7 +12195,7 @@
               "description": "This card allows you to define a list of entities that you want to track only when in a certain state."
             },
             "entity-row": {
-              "secondary_info": "Secondary information"
+              "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]"
             },
             "gauge": {
               "name": "Gauge",
@@ -11905,6 +12221,15 @@
               "sections": {
                 "interactions": {
                   "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                },
+                "display": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::area::sections::display::name%]"
+                },
+                "colors": {
+                  "name": "Colors"
+                },
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 }
               },
               "data": {
@@ -11925,6 +12250,11 @@
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
+              },
+              "data_description": {
+                "tap_action": "When you tap or click the card.",
+                "hold_action": "When you press and hold the card, or click and hold with a mouse.",
+                "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap."
               },
               "selector": {
                 "color_mode": {
@@ -12213,6 +12543,7 @@
                 "solar": "Solar",
                 "battery": "Battery",
                 "gas": "Gas",
+                "heat": "Heat",
                 "water": "Water",
                 "home": "Home"
               },
@@ -12261,6 +12592,7 @@
               "max_devices": "Maximum devices per parent",
               "max_devices_description": "Devices beyond this limit are grouped into an \"Other\" node, smallest first. The limit applies per upstream device, not per floor or area. Defaults to 20.",
               "show_values": "Show values",
+              "show_untracked": "Show untracked consumption",
               "layout": "Graph direction",
               "layout_directions": {
                 "auto": "Automatic",
@@ -12273,6 +12605,7 @@
                 "group_by_floor": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_floor%]",
                 "group_by_area": "[%key:ui::panel::lovelace::editor::card::energy-sankey::group_by_area%]",
                 "show_values": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_values%]",
+                "show_untracked": "[%key:ui::panel::lovelace::editor::card::energy-sankey::show_untracked%]",
                 "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
                 "max_devices": "[%key:ui::panel::lovelace::editor::card::energy-sankey::max_devices%]",
                 "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
@@ -12303,6 +12636,18 @@
               "name": "Water flow Sankey graph",
               "description": "This card shows the real-time flow of water in your home."
             },
+            "water-devices-detail-graph": {
+              "name": "Device water detail graph",
+              "description": "This card shows water usage per device over time."
+            },
+            "water-devices-graph": {
+              "name": "Device water graph",
+              "description": "This card shows the water usage per device, it is sorted by usage."
+            },
+            "gas-devices-graph": {
+              "name": "Device gas graph",
+              "description": "This card shows the gas usage per device, it is sorted by usage."
+            },
             "gas-devices-detail-graph": {
               "name": "Device gas detail graph",
               "description": "This card shows gas usage per device over time."
@@ -12314,6 +12659,18 @@
             "gas-flow-sankey": {
               "name": "Gas flow Sankey graph",
               "description": "This card shows the real-time flow of gas in your home."
+            },
+            "heat-devices-graph": {
+              "name": "Device heat graph",
+              "description": "This card shows the heat usage per device, it is sorted by usage."
+            },
+            "heat-devices-detail-graph": {
+              "name": "Device heat detail graph",
+              "description": "This card shows heat usage per device over time."
+            },
+            "heat-sankey": {
+              "name": "Heat Sankey graph",
+              "description": "This card shows the distribution of heat consumption in your home on a Sankey graph."
             },
             "energy-solar-consumed-gauge": {
               "name": "Solar consumed gauge",
@@ -12524,6 +12881,11 @@
               "name": "Humidifier",
               "description": "This card gives control of a humidifier entity for humidifying or dehumidifying, allowing you to set its mode and desired humidity.",
               "show_current_as_primary": "Show current humidity as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -12582,7 +12944,7 @@
               "collection_key": "Energy card collection key",
               "collection_key_description": "Optional key to connect a collection of energy cards to any matching date picker. Energy cards on this dashboard with no key will automatically be linked together.",
               "combine_sources": "Combine sources",
-              "double_tap_action": "Double tap behavior",
+              "double_tap_action": "On double tap",
               "entities": "Entities",
               "entity": "Entity",
               "expand_legend": "Expand legend",
@@ -12592,7 +12954,7 @@
                 "cover": "Cropped (Cover)",
                 "fill": "Stretched (Fill)"
               },
-              "hold_action": "Hold behavior",
+              "hold_action": "On hold",
               "hours_to_show": "Hours to show",
               "days_to_show": "Days to show",
               "icon": "Icon",
@@ -12612,7 +12974,7 @@
               "show_name": "Show name",
               "show_state": "Show state",
               "show_last_changed": "Show last changed",
-              "tap_action": "Tap behavior",
+              "tap_action": "On tap",
               "time_format": "Time format",
               "interactions": "Interactions",
               "title": "Title",
@@ -12650,19 +13012,11 @@
               "entity_config": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "color_helper": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
-                "name_helper": "Visible if selected in state content",
                 "visibility": "Visibility",
                 "visibility_explanation": "The entity will be shown when ALL conditions below are fulfilled. If no conditions are set, the entity will always be shown.",
-                "state_content": "State content",
-                "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                "displayed_elements_options": {
-                  "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]",
-                  "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]"
-                },
                 "sections": {
-                  "content": {
-                    "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                  "icon_color": {
+                    "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
                   },
                   "interactions": {
                     "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
@@ -12670,26 +13024,17 @@
                 },
                 "data": {
                   "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                  "content": "[%key:ui::panel::lovelace::editor::badge::entity::content%]",
                   "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                   "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
-                  "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                  "state_content": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::state_content%]",
+                  "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
                   "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                   "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                   "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
                 },
                 "data_description": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::heading::entity_config::name_helper%]",
-                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
-                },
-                "selector": {
-                  "displayed_elements": {
-                    "options": {
-                      "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
-                      "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
-                    }
-                  }
+                  "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                  "show_icon": "[%key:ui::panel::lovelace::editor::badge::entity::data_description::show_icon%]"
                 }
               },
               "button_config": {
@@ -13328,7 +13673,7 @@
               "display_order": "Display order",
               "due_date_period": "Due date",
               "due_date_period_helper": "Filter items to those which have a due date in the selected period.",
-              "item_tap_action": "Item tap behavior",
+              "item_tap_action": "On item tap",
               "actions": {
                 "edit": "Default (edit item)",
                 "toggle": "Toggle item"
@@ -13392,6 +13737,11 @@
               "name": "Thermostat",
               "description": "This card gives control of a climate or water heater entity for heating or cooling, allowing you to set its mode and desired temperature.",
               "show_current_as_primary": "Show current temperature as primary information",
+              "sections": {
+                "features": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
+                }
+              },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
                 "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
@@ -13404,12 +13754,23 @@
               "description": "This card gives you a quick overview of an entity. It allows you to toggle the entity, show the More info dialog or trigger custom actions.",
               "color": "Color",
               "color_helper": "Inactive state (for example, off or closed) will not be colored.",
-              "icon_tap_action": "Icon tap behavior",
-              "icon_hold_action": "Icon hold behavior",
-              "icon_double_tap_action": "Icon double tap behavior",
+              "tap_action": "On card tap",
+              "hold_action": "On card hold",
+              "double_tap_action": "On card double tap",
+              "icon_tap_action": "On icon tap",
+              "icon_hold_action": "On icon hold",
+              "icon_double_tap_action": "On icon double tap",
+              "tap_action_description": "When you tap or click the card anywhere except on a feature. This includes the icon, unless the icon has a tap behavior of its own.",
+              "hold_action_description": "When you press and hold the card anywhere except on a feature, or click and hold with a mouse. This includes the icon, as long as the icon does nothing on tap, hold, or double tap.",
+              "double_tap_action_description": "When you tap or click the card twice quickly anywhere except on a feature. This includes the icon, as long as the icon does nothing on tap, hold, or double tap. Single taps then react a little later, as the card waits for a second tap.",
+              "icon_tap_action_description": "When you tap or click the icon. By default, this toggles entities that can be turned on and off, like lights and switches, presses buttons, and activates scenes. For other entities, tapping the icon does what tapping the card does.",
+              "icon_hold_action_description": "When you press and hold the icon, or click and hold with a mouse.",
+              "icon_double_tap_action_description": "When you tap or click the icon twice quickly. Single taps on the icon then react a little later, as it waits for a second tap.",
               "show_entity_picture": "Show entity picture",
               "hide_state": "Hide state",
               "state_content": "State content",
+              "primary": "Primary information",
+              "secondary": "Secondary information",
               "features_position": "Features position",
               "features_position_options": {
                 "bottom": "Bottom",
@@ -13424,40 +13785,53 @@
                 "vertical": "Vertical"
               },
               "sections": {
-                "content": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                "icon_color": {
+                  "name": "Icon and color"
                 },
-                "interactions": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                "structure": {
+                  "name": "Structure"
+                },
+                "more": {
+                  "name": "More"
                 }
               },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::show_entity_picture%]",
-                "hide_state": "[%key:ui::panel::lovelace::editor::card::tile::hide_state%]",
-                "state_content": "[%key:ui::panel::lovelace::editor::card::tile::state_content%]",
+                "primary": "[%key:ui::panel::lovelace::editor::card::tile::primary%]",
+                "secondary": "[%key:ui::panel::lovelace::editor::card::tile::secondary%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
                 "content_layout": "[%key:ui::panel::lovelace::editor::card::tile::content_layout%]",
-                "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action%]",
                 "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action%]",
-                "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::tile::hold_action%]",
                 "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action%]",
-                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::double_tap_action%]",
                 "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action%]",
-                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]"
+                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position%]",
+                "features": "[%key:ui::panel::lovelace::editor::card::generic::features%]"
               },
               "data_description": {
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
-                "features_position": "[%key:ui::panel::lovelace::editor::card::tile::features_position_helper_vertical%]"
+                "show_entity_picture": "Replaces the icon when the entity has a picture",
+                "tap_action": "[%key:ui::panel::lovelace::editor::card::tile::tap_action_description%]",
+                "icon_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_tap_action_description%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::card::tile::hold_action_description%]",
+                "icon_hold_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_hold_action_description%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::double_tap_action_description%]",
+                "icon_double_tap_action": "[%key:ui::panel::lovelace::editor::card::tile::icon_double_tap_action_description%]"
               },
               "selector": {
                 "content_layout": {
                   "options": {
                     "horizontal": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::horizontal%]",
                     "vertical": "[%key:ui::panel::lovelace::editor::card::tile::content_layout_options::vertical%]"
+                  },
+                  "options_description": {
+                    "horizontal": "Displays the icon next to the name",
+                    "vertical": "Displays the icon above the name"
                   }
                 },
                 "features_position": {
@@ -13527,6 +13901,35 @@
                   }
                 }
               }
+            },
+            "energy-heat-graph": {
+              "name": "Heat consumption graph",
+              "description": "This card shows the amount of heat consumed per source.",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
+            },
+            "energy-resource-graph": {
+              "name": "Consumption graph",
+              "data": {
+                "title": "[%key:ui::panel::lovelace::editor::card::generic::title%]",
+                "combine_sources": "[%key:ui::panel::lovelace::editor::card::generic::combine_sources%]",
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key%]"
+              },
+              "data_description": {
+                "collection_key": "[%key:ui::panel::lovelace::editor::card::generic::collection_key_description%]"
+              }
+            },
+            "energy-resource-sankey": {
+              "name": "Consumption Sankey graph"
+            },
+            "energy-resource-flow-sankey": {
+              "name": "Flow Sankey graph"
             }
           },
           "elements": {
@@ -13693,45 +14096,46 @@
               "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
               "color_helper": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
               "show_entity_picture": "Show entity picture",
-              "state_content": "State content",
+              "label": "Label",
+              "content": "Content",
               "displayed_elements": "Displayed elements",
+              "tap_action_description": "When you tap or click the badge.",
+              "hold_action_description": "When you press and hold the badge, or click and hold with a mouse.",
+              "double_tap_action_description": "When you tap or click the badge twice quickly. Single taps then react a little later, as the badge waits for a second tap.",
               "displayed_elements_options": {
                 "icon": "Icon",
                 "name": "Name",
                 "state": "State"
               },
               "sections": {
-                "content": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::content%]"
+                "icon_color": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::icon_color::name%]"
                 },
-                "interactions": {
-                  "name": "[%key:ui::panel::lovelace::editor::card::generic::interactions%]"
+                "more": {
+                  "name": "[%key:ui::panel::lovelace::editor::card::tile::sections::more::name%]"
                 }
               },
               "data": {
                 "entity": "[%key:ui::panel::lovelace::editor::card::generic::entity%]",
-                "name": "[%key:ui::panel::lovelace::editor::card::generic::name%]",
+                "label": "[%key:ui::panel::lovelace::editor::badge::entity::label%]",
+                "content": "[%key:ui::panel::lovelace::editor::badge::entity::content%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "icon": "[%key:ui::panel::lovelace::editor::card::generic::icon%]",
+                "show_icon": "[%key:ui::panel::lovelace::editor::card::generic::show_icon%]",
                 "show_entity_picture": "[%key:ui::panel::lovelace::editor::badge::entity::show_entity_picture%]",
-                "displayed_elements": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements%]",
-                "state_content": "[%key:ui::panel::lovelace::editor::badge::entity::state_content%]",
                 "time_format": "[%key:ui::panel::lovelace::editor::card::generic::time_format%]",
                 "tap_action": "[%key:ui::panel::lovelace::editor::card::generic::tap_action%]",
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               },
               "data_description": {
-                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]"
-              },
-              "selector": {
-                "displayed_elements": {
-                  "options": {
-                    "name": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::name%]",
-                    "state": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::state%]",
-                    "icon": "[%key:ui::panel::lovelace::editor::badge::entity::displayed_elements_options::icon%]"
-                  }
-                }
+                "label": "Small text shown above the content. It is not shown when the content is empty.",
+                "color": "[%key:ui::panel::lovelace::editor::card::tile::color_helper%]",
+                "show_icon": "When turned off, the badge only shows its text",
+                "show_entity_picture": "[%key:ui::panel::lovelace::editor::card::tile::data_description::show_entity_picture%]",
+                "tap_action": "[%key:ui::panel::lovelace::editor::badge::entity::tap_action_description%]",
+                "hold_action": "[%key:ui::panel::lovelace::editor::badge::entity::hold_action_description%]",
+                "double_tap_action": "[%key:ui::panel::lovelace::editor::badge::entity::double_tap_action_description%]"
               }
             },
             "shortcut": {
@@ -13753,6 +14157,9 @@
                 "hold_action": "[%key:ui::panel::lovelace::editor::card::generic::hold_action%]",
                 "double_tap_action": "[%key:ui::panel::lovelace::editor::card::generic::double_tap_action%]"
               }
+            },
+            "energy-rate-total": {
+              "name": "Rate total"
             },
             "generic": {
               "manual": "Manual",
@@ -14056,6 +14463,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14079,6 +14490,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14102,6 +14517,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14125,6 +14544,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14134,7 +14557,9 @@
                 "style": "Style",
                 "style_list": {
                   "dropdown": "Dropdown",
-                  "icons": "Icons"
+                  "dropdown_description": "Pick a mode from a menu",
+                  "icons": "Icons",
+                  "icons_description": "Pick a mode from a row of icons"
                 },
                 "customize_modes": "Customize preset modes",
                 "preset_modes": "Preset modes",
@@ -14148,6 +14573,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14213,7 +14642,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]",
                 "style_list": {
                   "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
-                  "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                  "buttons_description": "Start the timer from a row of buttons",
+                  "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
+                  "dropdown_description": "Start the timer from a menu"
                 },
                 "data": {
                   "style": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style%]"
@@ -14223,6 +14654,10 @@
                     "options": {
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::numeric-input::style_list::buttons%]",
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]"
+                    },
+                    "options_description": {
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::timer-presets::style_list::buttons_description%]",
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::timer-presets::style_list::dropdown_description%]"
                     }
                   }
                 }
@@ -14249,6 +14684,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14275,6 +14714,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14284,7 +14727,9 @@
                 "style": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style%]",
                 "style_list": {
                   "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
-                  "buttons": "Buttons"
+                  "dropdown_description": "Pick an option from a menu",
+                  "buttons": "Buttons",
+                  "buttons_description": "Pick an option from a row of buttons"
                 },
                 "options": "Options",
                 "customize_options": "Customize options",
@@ -14298,6 +14743,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::dropdown_description%]",
+                      "buttons": "[%key:ui::panel::lovelace::editor::features::types::select-options::style_list::buttons_description%]"
                     }
                   }
                 }
@@ -14399,6 +14848,10 @@
                     "options": {
                       "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown%]",
                       "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons%]"
+                    },
+                    "options_description": {
+                      "dropdown": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::dropdown_description%]",
+                      "icons": "[%key:ui::panel::lovelace::editor::features::types::climate-preset-modes::style_list::icons_description%]"
                     }
                   }
                 }
@@ -14790,6 +15243,15 @@
         "reload_lovelace": "Reload UI"
       },
       "media-browser": {
+        "collection": {
+          "create": "Create collection",
+          "delete": "Delete collection",
+          "delete_confirm_title": "Delete collection?",
+          "delete_confirm_text": "{name} will be permanently deleted. Its media files will stay in their original locations.",
+          "delete_failed": "Failed to delete collection",
+          "edit": "Edit collection",
+          "open_failed": "Failed to open collection settings"
+        },
         "error": {
           "player_not_exist": "Media player {name} does not exist"
         }
@@ -14912,8 +15374,12 @@
             "system": "Use system locale",
             "DMY": "Day-Month-Year",
             "MDY": "Month-Day-Year",
-            "YMD": "Year-Month-Day"
-          }
+            "YMD": "Year-Month-Day",
+            "custom": "Custom"
+          },
+          "custom_label": "Custom date format",
+          "custom_preview": "Preview: {date}",
+          "custom_invalid": "Use YYYY or YY, MM or M, and DD or D once each. Separate them with -, /, ., or a space."
         },
         "first_weekday": {
           "header": "First day of the week",
@@ -15055,7 +15521,8 @@
         "information": "More info",
         "delete_confirm_title": "Remove {name}?",
         "delete_confirm_text": "Are you sure you want to remove this list and all of its items?",
-        "restart_confirm": "Restart Home Assistant to finish removing this to-do list"
+        "restart_confirm": "Restart Home Assistant to finish removing this to-do list",
+        "no_list_can_add_items": "None of your to-do lists can add items."
       },
       "page-authorize": {
         "initializing": "Initializing",
@@ -15460,7 +15927,8 @@
           "electricity": "Electricity",
           "gas": "Gas",
           "water": "Water",
-          "now": "Now"
+          "now": "Now",
+          "heat": "Heat"
         },
         "configure": "[%key:ui::dialogs::quick-bar::commands::navigation::energy%]",
         "setup": {
@@ -15492,12 +15960,15 @@
           "power_sankey_title": "Current power flow",
           "water_flow_sankey_title": "Current water flow",
           "gas_flow_sankey_title": "Current gas flow",
+          "heat_sankey_title": "Heat flow",
+          "heat_flow_sankey_title": "Current heat flow",
           "power_sources_graph_title": "Power profile",
           "energy_grid_balance_title": "Grid energy balance",
           "energy_grid_neutrality_gauge_title": "Grid neutrality gauge",
           "energy_solar_consumed_gauge_title": "Solar consumed gauge",
           "energy_self_sufficiency_gauge_title": "Self-sufficiency gauge",
-          "energy_carbon_consumed_gauge_title": "Carbon consumed gauge"
+          "energy_carbon_consumed_gauge_title": "Carbon consumed gauge",
+          "energy_heat_graph_title": "Heat consumption"
         }
       },
       "history": {

@@ -149,13 +149,8 @@ describe("splitConditionTree", () => {
     expect(split.serverSubtrees[0].coreCondition).toEqual({
       condition: "not",
       conditions: [
-        {
-          condition: "and",
-          conditions: [
-            { condition: "state", entity_id: "light.a", state: "on" },
-            { condition: "state", entity_id: "light.b", state: "on" },
-          ],
-        },
+        { condition: "state", entity_id: "light.a", state: "on" },
+        { condition: "state", entity_id: "light.b", state: "on" },
       ],
     });
 
@@ -164,7 +159,7 @@ describe("splitConditionTree", () => {
     expect(split.evaluate(noClient, { "0": false })).toBe(false);
   });
 
-  it("negates a mixed not client-side using ¬(AND) semantics", () => {
+  it("negates a mixed not client-side using ¬(OR) semantics", () => {
     const screen = cond({ condition: "screen", media_query: "x" });
     const split = splitConditionTree([
       cond({
@@ -184,18 +179,19 @@ describe("splitConditionTree", () => {
     });
 
     const withScreen = (v: boolean) => clientEvaluator(new Map([[screen, v]]));
-    // ¬(server ∧ screen)
+    // ¬(server ∨ screen)
     expect(split.evaluate(withScreen(true), { "0": true })).toBe(false);
-    expect(split.evaluate(withScreen(false), { "0": true })).toBe(true);
-    expect(split.evaluate(withScreen(true), { "0": false })).toBe(true);
-    // server unknown, screen passing → ¬(unknown) → unknown
-    expect(split.evaluate(withScreen(true), {})).toBe(undefined);
-    // server unknown but screen FALSE → ¬(unknown ∧ false) → ¬false → true
-    // (false dominates AND even before the unknown is resolved)
-    expect(split.evaluate(withScreen(false), {})).toBe(true);
+    expect(split.evaluate(withScreen(false), { "0": true })).toBe(false);
+    expect(split.evaluate(withScreen(true), { "0": false })).toBe(false);
+    expect(split.evaluate(withScreen(false), { "0": false })).toBe(true);
+    // server unknown, screen failing → ¬(unknown) → unknown
+    expect(split.evaluate(withScreen(false), {})).toBe(undefined);
+    // server unknown but screen TRUE → ¬(unknown ∨ true) → ¬true → false
+    // (true dominates OR even before the unknown is resolved)
+    expect(split.evaluate(withScreen(true), {})).toBe(false);
   });
 
-  it("groups multiple server children of a mixed not and negates ¬(AND)", () => {
+  it("groups multiple server children of a mixed not and negates ¬(OR)", () => {
     const screen = cond({ condition: "screen", media_query: "x" });
     const split = splitConditionTree([
       cond({
@@ -208,10 +204,10 @@ describe("splitConditionTree", () => {
       }),
     ]);
 
-    // the two server siblings are grouped under `and` (the not's inner operator)
+    // the two server siblings are grouped under `or` (the not's inner operator)
     expect(split.serverSubtrees).toHaveLength(1);
     expect(split.serverSubtrees[0].coreCondition).toEqual({
-      condition: "and",
+      condition: "or",
       conditions: [
         { condition: "state", entity_id: "light.a", state: "on" },
         { condition: "state", entity_id: "light.b", state: "on" },
@@ -219,21 +215,21 @@ describe("splitConditionTree", () => {
     });
 
     const withScreen = (v: boolean) => clientEvaluator(new Map([[screen, v]]));
-    // ¬(serverGroup ∧ screen)
+    // ¬(serverGroup ∨ screen)
     expect(split.evaluate(withScreen(true), { "0": true })).toBe(false);
-    expect(split.evaluate(withScreen(false), { "0": true })).toBe(true);
-    expect(split.evaluate(withScreen(true), { "0": false })).toBe(true);
+    expect(split.evaluate(withScreen(false), { "0": true })).toBe(false);
+    expect(split.evaluate(withScreen(true), { "0": false })).toBe(false);
+    expect(split.evaluate(withScreen(false), { "0": false })).toBe(true);
   });
 
-  it("translates a fully-server empty not to a false-equivalent subscription", () => {
+  it("sends a fully-server empty not to core as is", () => {
     const split = splitConditionTree([
       cond({ condition: "not", conditions: [] }),
     ]);
     expect(split.serverSubtrees).toHaveLength(1);
-    // ¬(AND of nothing) = ¬true = false, not core's bare not([]) = true
     expect(split.serverSubtrees[0].coreCondition).toEqual({
       condition: "not",
-      conditions: [{ condition: "and", conditions: [] }],
+      conditions: [],
     });
   });
 

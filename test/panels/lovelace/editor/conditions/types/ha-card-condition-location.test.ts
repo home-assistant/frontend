@@ -105,9 +105,7 @@ const formChange = (value: Partial<LocationCondition>) => ({
 });
 
 const validate = (condition: unknown) =>
-  (HaCardConditionLocation as any).validateUIConfig(condition, {
-    localize,
-  } as unknown as HomeAssistant);
+  (HaCardConditionLocation as any).validateUIConfig(condition, localize);
 
 describe("ha-card-condition-location", () => {
   describe("value changes", () => {

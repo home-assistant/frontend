@@ -1,6 +1,6 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import {
   array,
@@ -14,6 +14,7 @@ import {
   string,
   union,
 } from "superstruct";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { ensureArray } from "../../../../../common/array/ensure-array";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { hasTemplate } from "../../../../../common/string/has-template";
@@ -26,7 +27,6 @@ import type {
   SchemaUnion,
 } from "../../../../../components/ha-form/types";
 import type { StateTrigger } from "../../../../../data/automation";
-import type { HomeAssistant } from "../../../../../types";
 import { baseTriggerStruct, forDictStruct } from "../../structs";
 import type { TriggerElement } from "../ha-automation-trigger-row";
 
@@ -62,7 +62,7 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
     inlineFields: ["entity_id", "attribute", "from", "to", "for"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public trigger!: StateTrigger;
 
@@ -263,7 +263,7 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
     ) {
       delete this.trigger.for.milliseconds;
     }
-    const err = HaStateTrigger.checkUiSupport(this.hass.localize, this.trigger);
+    const err = HaStateTrigger.checkUiSupport(this._localize, this.trigger);
     if (err) {
       fireEvent(this, "ui-mode-not-available", err);
       return false;
@@ -308,7 +308,7 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
     const bothPositive =
       from?.active_choice !== "is_not" && to?.active_choice !== "is_not";
     const schema = this._schema(
-      this.hass.localize,
+      this._localize,
       this.trigger.attribute,
       bothPositive ? (to?.is ?? NO_STATES) : NO_STATES,
       bothPositive ? (from?.is ?? NO_STATES) : NO_STATES
@@ -318,10 +318,9 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
       <ha-form
         .error=${this._fieldErrors.fields}
         .computeError=${this._fieldErrors.formError(this._computeLabelCallback)}
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
-        .localizeValue=${this.hass.localize}
+        .localizeValue=${this._localize}
         @value-changed=${this._valueChanged}
         .computeLabel=${this._computeLabelCallback}
         .disabled=${this.disabled}
@@ -383,7 +382,7 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
       delete trigger[key];
       // Keep the selected states when switching from "is" to "is not".
       const states = (match.is_not ?? match.is ?? []).filter(
-        (state) => state !== ANY_STATE_VALUE
+        (value) => value !== ANY_STATE_VALUE
       );
       if (states.length) {
         trigger[notKey] = states;
@@ -396,7 +395,7 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
     const otherStates = other?.active_choice === "is" ? (other.is ?? []) : [];
     const states = this._applyAnyStateExclusive(
       match?.is ??
-        match?.is_not?.filter((state) => !otherStates.includes(state)),
+        match?.is_not?.filter((value) => !otherStates.includes(value)),
       trigger.attribute
     );
     if (match?.active_choice && (!Array.isArray(states) || states.length)) {
@@ -439,7 +438,7 @@ export class HaStateTrigger extends LitElement implements TriggerElement {
   private _computeLabelCallback = (
     schema: SchemaUnion<ReturnType<typeof this._schema>>
   ): string =>
-    this.hass.localize(
+    this._localize(
       schema.name === "entity_id"
         ? "ui.components.entity.entity-picker.entity"
         : `ui.panel.config.automation.editor.triggers.type.state.${schema.name}`

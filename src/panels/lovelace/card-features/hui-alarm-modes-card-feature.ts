@@ -64,7 +64,7 @@ class HuiAlarmModeCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: AlarmControlPanelEntity;
+  private _stateObj?: AlarmControlPanelEntity | null;
 
   @state()
   @consumeLocalize()

@@ -51,7 +51,7 @@ class HaRelativeTime extends ReactiveElement {
   private _updateRelative(): void {
     this._clearTimeout();
 
-    if (!this._i18n) {
+    if (!this.isConnected || !this._i18n) {
       return;
     }
 

@@ -66,6 +66,37 @@ describe("ha-control-slider value mapping", () => {
   });
 });
 
+describe("ha-control-slider pointer mapping", () => {
+  it.each([
+    { vertical: false, expected: 25 },
+    { vertical: true, expected: 75 },
+  ])(
+    "maps taps on a scaled track (vertical: $vertical)",
+    async ({ vertical, expected }) => {
+      const el = await mountSlider({ vertical });
+      const slider =
+        el.shadowRoot!.querySelector<HTMLElement>('[role="slider"]')!;
+      // A 200px track at 80% scale spans 160px in pointer coordinates.
+      Object.defineProperty(slider, vertical ? "clientHeight" : "clientWidth", {
+        value: 200,
+      });
+      slider.getBoundingClientRect = () =>
+        vertical ? new DOMRect(10, 20, 40, 160) : new DOMRect(10, 20, 160, 40);
+
+      const init = {
+        bubbles: true,
+        composed: true,
+        clientX: vertical ? 30 : 50,
+        clientY: vertical ? 60 : 40,
+      };
+      slider.dispatchEvent(new PointerEvent("pointerdown", init));
+      slider.dispatchEvent(new PointerEvent("pointerup", init));
+
+      expect(el.value).toBe(expected);
+    }
+  );
+});
+
 describe("ha-control-slider display rounding", () => {
   // A fan with 91 speeds reports percentage_step = 100 / 91 ≈ 1.0989, so a
   // stepped percentage such as 29 snaps to 26 * step = 28.5714…

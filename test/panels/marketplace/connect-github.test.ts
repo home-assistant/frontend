@@ -84,7 +84,7 @@ describe("showConnectGitHubFlow", () => {
     const hass = mockHass();
 
     expect(await showConnectGitHubFlow(element, hass, localize)).toBe(false);
-    expect(deleteConfigFlow).toHaveBeenCalledWith(hass, FLOW_ID);
+    expect(deleteConfigFlow).toHaveBeenCalledWith(hass.callApi, FLOW_ID);
   });
 
   it("asks the backend, because a finished flow can be an abort", async () => {

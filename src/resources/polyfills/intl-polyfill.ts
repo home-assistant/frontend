@@ -3,23 +3,18 @@ import { shouldPolyfill as shouldPolyfillDisplayNames } from "@formatjs/intl-dis
 import { shouldPolyfill as shouldPolyfillGetCanonicalLocales } from "@formatjs/intl-getcanonicallocales/should-polyfill";
 import { shouldPolyfill as shouldPolyfillListFormat } from "@formatjs/intl-listformat/should-polyfill";
 import { shouldPolyfill as shouldPolyfillLocale } from "@formatjs/intl-locale/should-polyfill";
+import { shouldPolyfill as shouldPolyfillNumberFormat } from "@formatjs/intl-numberformat/should-polyfill";
+import { shouldPolyfill as shouldPolyfillPluralRules } from "@formatjs/intl-pluralrules/should-polyfill";
 import { shouldPolyfill as shouldPolyfillRelativeTimeFormat } from "@formatjs/intl-relativetimeformat/should-polyfill";
 import { shouldPolyfill as shouldPolyfillDurationFormat } from "@formatjs/intl-durationformat/should-polyfill";
 
 import { getLocalLanguage } from "../../util/common-translation";
-import {
-  shouldPolyfillNumberFormat,
-  shouldPolyfillPluralRules,
-} from "./intl-should-polyfill";
 import {
   polyfillLocaleData,
   polyfillTimeZoneData,
 } from "./locale-data-polyfill";
 
 const _polyfillTimeZoneData = polyfillTimeZoneData;
-
-// The DateTimeFormat and DurationFormat polyfills call BigInt() when formatting
-const hasBigInt = typeof BigInt !== "undefined";
 
 // The FormatJS DateTimeFormat polyfill defaults to UTC instead of the
 // device's time zone. Both legacy bundles run this file, so the zone is read
@@ -55,14 +50,14 @@ const polyfillIntl = async () => {
   if (shouldPolyfillLocale()) {
     await import("@formatjs/intl-locale/polyfill-force");
   }
-  if (hasBigInt && shouldPolyfillDateTimeFormat(locale)) {
+  if (shouldPolyfillDateTimeFormat(locale)) {
     polyfills.push(
       import("@formatjs/intl-datetimeformat/polyfill-force")
         .then(() => _polyfillTimeZoneData())
         .then(setDefaultTimeZone)
     );
   }
-  if (hasBigInt && shouldPolyfillDurationFormat()) {
+  if (shouldPolyfillDurationFormat()) {
     polyfills.push(import("@formatjs/intl-durationformat/polyfill-force"));
   }
   if (shouldPolyfillDisplayNames(locale)) {

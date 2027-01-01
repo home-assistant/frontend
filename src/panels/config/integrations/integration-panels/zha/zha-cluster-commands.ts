@@ -1,21 +1,28 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/buttons/ha-call-service-button";
 import "../../../../../components/ha-form/ha-form";
 import "../../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../../components/ha-select";
 import "../../../../../components/input/ha-input";
+import { apiContext } from "../../../../../data/context";
 import type { Cluster, Command, ZHADevice } from "../../../../../data/zha";
 import { fetchCommandsForCluster } from "../../../../../data/zha";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import { formatAsPaddedHex } from "./functions";
 import type { IssueCommandServiceData } from "./types";
 
 @customElement("zha-cluster-commands")
 export class ZHAClusterCommands extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -56,7 +63,7 @@ export class ZHAClusterCommands extends LitElement {
       <div class="content">
         <div class="command-picker">
           <ha-select
-            .label=${this.hass!.localize(
+            .label=${this._localize(
               "ui.panel.config.zha.cluster_commands.commands_of_cluster"
             )}
             class="menu"
@@ -74,20 +81,19 @@ export class ZHAClusterCommands extends LitElement {
             ? html`
                 <div class="input-text">
                   <ha-input
-                    .label=${this.hass!.localize(
+                    .label=${this._localize(
                       "ui.panel.config.zha.common.manufacturer_code_override"
                     )}
                     type="number"
                     .value=${this._manufacturerCodeOverride}
                     @change=${this._onManufacturerCodeOverrideChanged}
-                    .placeholder=${this.hass!.localize(
+                    .placeholder=${this._localize(
                       "ui.panel.config.zha.common.value"
                     )}
                   ></ha-input>
                 </div>
                 <div class="command-form">
                   <ha-form
-                    .hass=${this.hass}
                     .schema=${
                       this._commands.find(
                         (command) => command.id === this._selectedCommandId
@@ -105,7 +111,7 @@ export class ZHAClusterCommands extends LitElement {
                     .disabled=${!this._canIssueCommand}
                     appearance="accent"
                   >
-                    ${this.hass!.localize(
+                    ${this._localize(
                       "ui.panel.config.zha.cluster_commands.issue_zigbee_command"
                     )}
                   </ha-call-service-button>
@@ -118,9 +124,9 @@ export class ZHAClusterCommands extends LitElement {
   }
 
   private async _fetchCommandsForCluster(): Promise<void> {
-    if (this.device && this.selectedCluster && this.hass) {
+    if (this.device && this.selectedCluster) {
       this._commands = await fetchCommandsForCluster(
-        this.hass,
+        this._api.callWS,
         this.device!.ieee,
         this.selectedCluster!.endpoint_id,
         this.selectedCluster!.id,

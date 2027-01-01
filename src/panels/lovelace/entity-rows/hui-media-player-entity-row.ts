@@ -21,7 +21,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { stateActive } from "../../../common/entity/state_active";
 import { supportsFeature } from "../../../common/entity/supports-feature";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -42,11 +41,7 @@ import {
   MediaPlayerEntityFeature,
   computeMediaDescription,
 } from "../../../data/media-player";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantFormatters,
-} from "../../../types";
+import type { HomeAssistantApi, HomeAssistantFormatters } from "../../../types";
 import "../components/hui-generic-entity-row";
 import { createEntityNotFoundWarning } from "../components/hui-warning";
 import type { EntityConfig, LovelaceRow } from "./types";
@@ -57,7 +52,7 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: MediaPlayerEntity;
+  private _stateObj?: MediaPlayerEntity | null;
 
   @state() @consumeLocalize() private _localize?: LocalizeFunc;
 
@@ -66,9 +61,10 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
   private _formatters?: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
 

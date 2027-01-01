@@ -26,7 +26,7 @@ export interface EntitiesDisplayValue {
 export class HaEntitiesDisplayEditor extends LitElement {
   @state()
   @consumeEntityStates({ entityIdPath: ["entitiesIds"] })
-  private _entityStates?: Record<string, HassEntityState>;
+  private _entityStates?: Record<string, HassEntityState> | null;
 
   @consume({ context: entitiesContext, subscribe: true })
   @state()
@@ -61,7 +61,7 @@ export class HaEntitiesDisplayEditor extends LitElement {
   protected render(): TemplateResult {
     const items = this._items(
       this.entitiesIds,
-      this._entityStates,
+      this._entityStates ?? undefined,
       this._entitiesReg,
       this._config,
       this._connection,

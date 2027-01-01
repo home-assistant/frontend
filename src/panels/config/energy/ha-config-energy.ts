@@ -4,45 +4,59 @@ import {
   mdiDownload,
   mdiEye,
   mdiEyeOff,
-  mdiFire,
-  mdiLightningBolt,
   mdiViewDashboardEdit,
-  mdiWater,
 } from "@mdi/js";
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { cache } from "lit/directives/cache";
+import { keyed } from "lit/directives/keyed";
+import { consume } from "../../../common/decorators/consume";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
 import { navigate } from "../../../common/navigate";
 import type {
-  EnergyPreferencesValidation,
   EnergyInfo,
   EnergyPreferences,
-  FixedCostType,
+  EnergyPreferencesValidation,
+  EnergyResourceType,
 } from "../../../data/energy";
 import {
-  getEnergyPreferenceValidation,
+  EMPTY_PREFERENCES,
   getEnergyInfo,
   getEnergyPreferences,
+  getEnergyPreferenceValidation,
   getReferencedStatisticIds,
+  isGridSource,
 } from "../../../data/energy";
+import {
+  apiContext,
+  configContext,
+  entitiesContext,
+  internationalizationContext,
+  statesContext,
+} from "../../../data/context";
+import {
+  ENERGY_RESOURCE_MAP,
+  ENERGY_RESOURCES,
+  getResourceSources,
+  isMeteredResource,
+} from "../../../data/energy-resources";
+import { hasEnergySuggestions } from "../../../data/energy_suggestions";
 import type { StatisticsMetaData } from "../../../data/recorder";
 import { getStatisticMetadata } from "../../../data/recorder";
 import "../../../layouts/hass-loading-screen";
 import "../../../layouts/hass-tabs-subpage";
 import { haStyle } from "../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../types";
+import type { Route } from "../../../types";
 import "../../../components/ha-alert";
+import "./components/ha-energy-battery-settings";
 import "./components/ha-energy-device-settings";
-import "./components/ha-energy-device-settings-water-gas";
 import "./components/ha-energy-fixed-cost-settings";
 import "./components/ha-energy-grid-settings";
-import "./components/ha-energy-solar-settings";
 import "./components/ha-energy-home-settings";
-import "./components/ha-energy-battery-settings";
-import "./components/ha-energy-gas-settings";
-import "./components/ha-energy-water-settings";
+import "./components/ha-energy-resource-settings";
+import "./components/ha-energy-solar-settings";
 import "./components/ha-energy-suggestions";
 import "../../../components/ha-dropdown";
 import "../../../components/ha-dropdown-item";
@@ -52,57 +66,50 @@ import { showToast } from "../../../util/toast";
 import type { PageNavigation } from "../../../layouts/hass-tabs-subpage";
 import { showEnergyCustomiseDialog } from "./dialogs/show-dialog-energy-customise";
 
-const INITIAL_CONFIG: EnergyPreferences = {
-  energy_sources: [],
-  device_consumption: [],
-  device_consumption_water: [],
-  device_consumption_gas: [],
-  fixed_costs: [],
-};
-
-const TABS: PageNavigation[] = [
-  {
-    path: "/config/energy/electricity",
-    translationKey: "ui.panel.config.energy.tabs.electricity",
-    iconPath: mdiLightningBolt,
-    iconColor: "#F1C447",
-  },
-  {
-    path: "/config/energy/gas",
-    translationKey: "ui.panel.config.energy.tabs.gas",
-    iconPath: mdiFire,
-    iconColor: "#F1C447",
-  },
-  {
-    path: "/config/energy/water",
-    translationKey: "ui.panel.config.energy.tabs.water",
-    iconPath: mdiWater,
-    iconColor: "#F1C447",
-  },
-];
+const TABS: PageNavigation[] = ENERGY_RESOURCES.map((resource) => ({
+  path: `/config/energy/${resource.key}`,
+  translationKey: `ui.panel.config.energy.tabs.${resource.key}`,
+  iconPath: resource.icon,
+  iconColor: "#F1C447",
+}));
 
 // Editor pages are at <tab>/<kind>/<key>, with `new` as the key of a new item
-const EDITOR_KINDS: Record<string, string[]> = {
-  electricity: ["grid", "solar", "home", "battery", "device", "fixed_cost"],
-  gas: ["gas", "device", "fixed_cost"],
-  water: ["water", "device", "fixed_cost"],
-};
-
-const FIXED_COST_TYPES: Record<string, FixedCostType> = {
-  electricity: "grid",
-  gas: "gas",
-  water: "water",
-};
+const EDITOR_KINDS: Record<string, string[]> = Object.fromEntries(
+  ENERGY_RESOURCES.map((resource) => [
+    resource.key,
+    [
+      ...(resource.key === "electricity"
+        ? ["grid", "solar", "battery", "home"]
+        : [resource.key]),
+      "device",
+      "fixed_cost",
+    ],
+  ])
+);
 
 @customElement("ha-config-energy")
 class HaConfigEnergy extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ attribute: false }) public route!: Route;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: ContextType<typeof configContext>;
+
+  @consume({ context: entitiesContext, subscribe: true })
+  private _entities!: ContextType<typeof entitiesContext>;
+
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
 
   @state() private _info?: EnergyInfo;
 
@@ -119,8 +126,11 @@ class HaConfigEnergy extends LitElement {
 
   @state() private _showDismissedSuggestions = false;
 
-  private get _currTab(): string {
-    return this.route.path.split("/")[1] || "electricity";
+  private get _currTab(): EnergyResourceType {
+    const tab = this.route.path.split("/")[1];
+    return tab in ENERGY_RESOURCE_MAP
+      ? (tab as EnergyResourceType)
+      : "electricity";
   }
 
   protected willUpdate(changedProperties: PropertyValues<this>) {
@@ -154,14 +164,12 @@ class HaConfigEnergy extends LitElement {
   protected render(): TemplateResult | typeof nothing {
     if (!this._preferences && !this._error) {
       return html`<hass-loading-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
       ></hass-loading-screen>`;
     }
 
     if (this._error) {
       return html`<hass-error-screen
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .error=${this._error}
       ></hass-error-screen>`;
@@ -173,14 +181,12 @@ class HaConfigEnergy extends LitElement {
       return this._statsMetadata
         ? this._renderEditorPage(kind, decodeURIComponent(key.join("/")))
         : html`<hass-loading-screen
-            .hass=${this.hass}
             .narrow=${this.narrow}
           ></hass-loading-screen>`;
     }
 
     return html`
       <hass-tabs-subpage
-        .hass=${this.hass}
         back-path="/config/lovelace/dashboards"
         .route=${this.route}
         .tabs=${TABS}
@@ -188,26 +194,26 @@ class HaConfigEnergy extends LitElement {
         <div slot="toolbar-icon" class="toolbar-icons">
           <ha-icon-button
             .path=${mdiViewDashboardEdit}
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.energy.customise.toolbar_action"
             )}
             @click=${this._customise}
           ></ha-icon-button>
           <ha-icon-button
             .path=${mdiDownload}
-            .label=${this.hass.localize(
+            .label=${this._i18n.localize(
               "ui.panel.config.devices.download_diagnostics"
             )}
             @click=${this._downloadDiagnostics}
           ></ha-icon-button>
           ${
-            this._dismissedSuggestions
+            this._dismissedSuggestions && hasEnergySuggestions(this._currTab)
               ? html`<ha-dropdown
                   @wa-select=${this._toggleDismissedSuggestions}
                 >
                   <ha-icon-button
                     slot="trigger"
-                    .label=${this.hass.localize("ui.common.menu")}
+                    .label=${this._i18n.localize("ui.common.menu")}
                     .path=${mdiDotsVertical}
                   ></ha-icon-button>
                   <ha-dropdown-item value="toggle_dismissed">
@@ -217,10 +223,10 @@ class HaConfigEnergy extends LitElement {
                     ></ha-svg-icon>
                     ${
                       this._showDismissedSuggestions
-                        ? this.hass.localize(
+                        ? this._i18n.localize(
                             "ui.panel.config.energy.suggestions.hide_dismissed"
                           )
-                        : this.hass.localize(
+                        : this._i18n.localize(
                             "ui.panel.config.energy.suggestions.show_dismissed",
                             { count: this._dismissedSuggestions }
                           )
@@ -231,16 +237,20 @@ class HaConfigEnergy extends LitElement {
           }
         </div>
         <ha-alert>
-          ${this.hass.localize("ui.panel.config.energy.new_device_info")}
+          ${this._i18n.localize("ui.panel.config.energy.new_device_info")}
         </ha-alert>
         <div class="content">
-          <ha-energy-suggestions
-            .preferences=${this._preferences!}
-            .listPath=${`${this.route.prefix}/${this._currTab}`}
-            .tab=${this._currTab}
-            .showDismissed=${this._showDismissedSuggestions}
-            @energy-suggestions-dismissed-count=${this._dismissedSuggestionsChanged}
-          ></ha-energy-suggestions>
+          ${
+            hasEnergySuggestions(this._currTab)
+              ? html`<ha-energy-suggestions
+                  .preferences=${this._preferences!}
+                  .listPath=${`${this.route.prefix}/${this._currTab}`}
+                  .tab=${this._currTab}
+                  .showDismissed=${this._showDismissedSuggestions}
+                  @energy-suggestions-dismissed-count=${this._dismissedSuggestionsChanged}
+                ></ha-energy-suggestions>`
+              : nothing
+          }
           ${cache(this._renderTabContent())}
         </div>
       </hass-tabs-subpage>
@@ -248,112 +258,93 @@ class HaConfigEnergy extends LitElement {
   }
 
   private _renderTabContent(): TemplateResult | typeof nothing {
-    const listPath = `${this.route.prefix}/${this._currTab}`;
-    switch (this._currTab) {
-      case "electricity":
-        return html`
-          <ha-energy-grid-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-grid-settings>
-          ${this._renderFixedCostSettings("grid", listPath)}
-          <ha-energy-solar-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            .info=${this._info}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-solar-settings>
-          <ha-energy-home-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-home-settings>
-          <ha-energy-battery-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-battery-settings>
-          <ha-energy-device-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings>
-        `;
-      case "gas":
-        return html`
-          <ha-energy-gas-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-gas-settings>
-          ${this._renderFixedCostSettings("gas", listPath)}
-          <ha-energy-device-settings-water-gas
-            .hass=${this.hass}
-            .resource=${"gas"}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings-water-gas>
-        `;
-      case "water":
-        return html`
-          <ha-energy-water-settings
-            .hass=${this.hass}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-water-settings>
-          ${this._renderFixedCostSettings("water", listPath)}
-          <ha-energy-device-settings-water-gas
-            .hass=${this.hass}
-            .resource=${"water"}
-            .preferences=${this._preferences!}
-            .listPath=${listPath}
-            .statsMetadata=${this._statsMetadata}
-            .validationResult=${this._validationResult}
-            @value-changed=${this._prefsChanged}
-          ></ha-energy-device-settings-water-gas>
-        `;
-      default:
-        return nothing;
+    const resource = this._currTab;
+    const listPath = `${this.route.prefix}/${resource}`;
+    if (resource === "electricity") {
+      return html`
+        <ha-energy-grid-settings
+          .preferences=${this._preferences!}
+          .listPath=${listPath}
+          .statsMetadata=${this._statsMetadata}
+          .validationResult=${this._validationResult}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-grid-settings>
+        ${this._renderFixedCostSettings(resource, listPath)}
+        <ha-energy-solar-settings
+          .preferences=${this._preferences!}
+          .listPath=${listPath}
+          .statsMetadata=${this._statsMetadata}
+          .validationResult=${this._validationResult}
+          .info=${this._info}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-solar-settings>
+        <ha-energy-home-settings
+          .preferences=${this._preferences!}
+          .listPath=${listPath}
+          .validationResult=${this._validationResult}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-home-settings>
+        <ha-energy-battery-settings
+          .preferences=${this._preferences!}
+          .listPath=${listPath}
+          .statsMetadata=${this._statsMetadata}
+          .validationResult=${this._validationResult}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-battery-settings>
+        ${this._renderDeviceSettings(resource, listPath)}
+      `;
     }
+    return html`${keyed(
+      resource,
+      html`
+        <ha-energy-resource-settings
+          .resource=${resource}
+          .preferences=${this._preferences!}
+          .listPath=${listPath}
+          .statsMetadata=${this._statsMetadata}
+          .validationResult=${this._validationResult}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-resource-settings>
+        ${this._renderFixedCostSettings(resource, listPath)}
+        ${this._renderDeviceSettings(resource, listPath)}
+      `
+    )}`;
   }
 
-  private _renderFixedCostSettings(type: FixedCostType, listPath: string) {
+  private _renderDeviceSettings(
+    resource: EnergyResourceType,
+    listPath: string
+  ) {
+    return html`<ha-energy-device-settings
+      .resource=${resource}
+      .preferences=${this._preferences!}
+      .listPath=${listPath}
+      .statsMetadata=${this._statsMetadata}
+      .validationResult=${this._validationResult}
+      @value-changed=${this._prefsChanged}
+    ></ha-energy-device-settings>`;
+  }
+
+  private _renderFixedCostSettings(
+    resource: EnergyResourceType,
+    listPath: string
+  ) {
     const prefs = this._preferences!;
     // The dashboard only shows fixed costs next to a source of their type,
-    // without one the card stays so existing costs can be deleted
+    // without one the card stays so existing costs can be deleted. Electricity
+    // costs show next to the grid.
+    const costSources =
+      resource === "electricity"
+        ? prefs.sources.filter(isGridSource)
+        : getResourceSources(prefs, resource);
     if (
-      !prefs.energy_sources.some((source) => source.type === type) &&
-      !prefs.fixed_costs.some((cost) => cost.type === type)
+      !costSources.length &&
+      !prefs.fixed_costs.some((cost) => cost.resource === resource)
     ) {
       return nothing;
     }
     return html`<ha-energy-fixed-cost-settings
-      .hass=${this.hass}
-      .type=${type}
+      .resource=${resource}
       .preferences=${prefs}
       .listPath=${listPath}
       .validationResult=${this._validationResult}
@@ -362,12 +353,56 @@ class HaConfigEnergy extends LitElement {
   }
 
   private _renderEditorPage(kind: string, key: string) {
-    const listPath = `${this.route.prefix}/${this._currTab}`;
-    switch (`${this._currTab}/${kind}`) {
+    const resource = this._currTab;
+    const listPath = `${this.route.prefix}/${resource}`;
+    if (kind === "device") {
+      return keyed(
+        resource,
+        html`<ha-energy-device-settings
+          class="editor-page"
+          .narrow=${this.narrow}
+          .resource=${resource}
+          .preferences=${this._preferences!}
+          .statsMetadata=${this._statsMetadata}
+          .listPath=${listPath}
+          .editKey=${key}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-device-settings>`
+      );
+    }
+    if (kind === "fixed_cost") {
+      return keyed(
+        resource,
+        html`<ha-energy-fixed-cost-settings
+          class="editor-page"
+          .narrow=${this.narrow}
+          .resource=${resource}
+          .preferences=${this._preferences!}
+          .listPath=${listPath}
+          .editKey=${key}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-fixed-cost-settings>`
+      );
+    }
+    if (isMeteredResource(kind) && kind === resource) {
+      return keyed(
+        resource,
+        html`<ha-energy-resource-settings
+          class="editor-page"
+          .narrow=${this.narrow}
+          .resource=${resource}
+          .preferences=${this._preferences!}
+          .statsMetadata=${this._statsMetadata}
+          .listPath=${listPath}
+          .editKey=${key}
+          @value-changed=${this._prefsChanged}
+        ></ha-energy-resource-settings>`
+      );
+    }
+    switch (`${resource}/${kind}`) {
       case "electricity/grid":
         return html`<ha-energy-grid-settings
           class="editor-page"
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .preferences=${this._preferences!}
           .statsMetadata=${this._statsMetadata}
@@ -378,7 +413,6 @@ class HaConfigEnergy extends LitElement {
       case "electricity/solar":
         return html`<ha-energy-solar-settings
           class="editor-page"
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .preferences=${this._preferences!}
           .statsMetadata=${this._statsMetadata}
@@ -390,7 +424,6 @@ class HaConfigEnergy extends LitElement {
       case "electricity/home":
         return html`<ha-energy-home-settings
           class="editor-page"
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .preferences=${this._preferences!}
           .listPath=${listPath}
@@ -400,7 +433,6 @@ class HaConfigEnergy extends LitElement {
       case "electricity/battery":
         return html`<ha-energy-battery-settings
           class="editor-page"
-          .hass=${this.hass}
           .narrow=${this.narrow}
           .preferences=${this._preferences!}
           .statsMetadata=${this._statsMetadata}
@@ -408,76 +440,6 @@ class HaConfigEnergy extends LitElement {
           .editKey=${key}
           @value-changed=${this._prefsChanged}
         ></ha-energy-battery-settings>`;
-      case "electricity/device":
-        return html`<ha-energy-device-settings
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings>`;
-      case "gas/gas":
-        return html`<ha-energy-gas-settings
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-gas-settings>`;
-      case "water/water":
-        return html`<ha-energy-water-settings
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-water-settings>`;
-      case "gas/device":
-        return html`<ha-energy-device-settings-water-gas
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .resource=${"gas"}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings-water-gas>`;
-      case "water/device":
-        return html`<ha-energy-device-settings-water-gas
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .resource=${"water"}
-          .preferences=${this._preferences!}
-          .statsMetadata=${this._statsMetadata}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-device-settings-water-gas>`;
-      case "electricity/fixed_cost":
-      case "gas/fixed_cost":
-      case "water/fixed_cost":
-        return html`<ha-energy-fixed-cost-settings
-          class="editor-page"
-          .hass=${this.hass}
-          .narrow=${this.narrow}
-          .type=${FIXED_COST_TYPES[this._currTab]}
-          .preferences=${this._preferences!}
-          .listPath=${listPath}
-          .editKey=${key}
-          @value-changed=${this._prefsChanged}
-        ></ha-energy-fixed-cost-settings>`;
       default:
         return nothing;
     }
@@ -486,13 +448,16 @@ class HaConfigEnergy extends LitElement {
   private async _fetchConfig() {
     this._error = undefined;
 
-    const validationPromise = getEnergyPreferenceValidation(this.hass);
-    const energyInfoPromise = await getEnergyInfo(this.hass.callWS);
+    const validationPromise = getEnergyPreferenceValidation(
+      this._api.callWS,
+      this._i18n.loadBackendTranslation
+    );
+    const energyInfoPromise = await getEnergyInfo(this._api.callWS);
     try {
-      this._preferences = await getEnergyPreferences(this.hass.callWS);
+      this._preferences = await getEnergyPreferences(this._api.callWS);
     } catch (err: any) {
       if (err.code === "not_found") {
-        this._preferences = INITIAL_CONFIG;
+        this._preferences = EMPTY_PREFERENCES;
       } else {
         this._error = err.message;
       }
@@ -514,11 +479,14 @@ class HaConfigEnergy extends LitElement {
     this._preferences = ev.detail.value;
     this._validationResult = undefined;
     try {
-      this._validationResult = await getEnergyPreferenceValidation(this.hass);
+      this._validationResult = await getEnergyPreferenceValidation(
+        this._api.callWS,
+        this._i18n.loadBackendTranslation
+      );
     } catch (err: any) {
       this._error = err.message;
     }
-    this._info = await getEnergyInfo(this.hass.callWS);
+    this._info = await getEnergyInfo(this._api.callWS);
     await this._fetchMetaData();
   }
 
@@ -528,7 +496,7 @@ class HaConfigEnergy extends LitElement {
     }
     const statIDs = getReferencedStatisticIds(this._preferences, this._info);
     const statsMetadataArray = await getStatisticMetadata(
-      this.hass.callWS,
+      this._api.callWS,
       statIDs
     );
     const statsMetadata: Record<string, StatisticsMetaData> = {};
@@ -559,7 +527,9 @@ class HaConfigEnergy extends LitElement {
       preferences: this._preferences,
       saveCallback: () => {
         showToast(this, {
-          message: this.hass.localize("ui.panel.config.energy.customise.saved"),
+          message: this._i18n.localize(
+            "ui.panel.config.energy.customise.saved"
+          ),
         });
       },
     });
@@ -567,20 +537,20 @@ class HaConfigEnergy extends LitElement {
 
   private async _downloadDiagnostics() {
     const data = {
-      version: this.hass.config.version,
+      version: this._hassConfig.config.version,
       info: this._info,
       preferences: this._preferences,
       metadata: this._statsMetadata,
       entities: Object.fromEntries(
         Object.keys(this._statsMetadata || {}).map((key) => [
           key,
-          this.hass.entities[key],
+          this._entities[key],
         ])
       ),
       states: Object.fromEntries(
         Object.keys(this._statsMetadata || {}).map((key) => [
           key,
-          this.hass.states[key],
+          this._states[key],
         ])
       ),
       issues: this._validationResult,
@@ -616,10 +586,8 @@ class HaConfigEnergy extends LitElement {
         ha-energy-solar-settings,
         ha-energy-home-settings,
         ha-energy-battery-settings,
-        ha-energy-gas-settings,
-        ha-energy-water-settings,
+        ha-energy-resource-settings,
         ha-energy-device-settings,
-        ha-energy-device-settings-water-gas,
         ha-energy-fixed-cost-settings {
           display: block;
           margin-bottom: 12px;

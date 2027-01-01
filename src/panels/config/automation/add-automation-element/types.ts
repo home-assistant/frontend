@@ -63,6 +63,7 @@ export interface ElementSources {
   triggerDescriptions: TriggerDescriptions;
   conditionDescriptions: ConditionDescriptions;
   manifests?: DomainManifestLookup;
+  servicesOnly?: boolean;
 }
 
 export interface AddElementHistoryData {

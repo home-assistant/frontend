@@ -43,6 +43,8 @@ import { HaRowItem } from "./item/ha-row-item";
  *
  * @attr {boolean} border-top - Draws a divider above the row.
  * @attr {boolean} multiline - Lets the headline and supporting text wrap instead of truncating.
+ *   Use it instead of `wrap-headline` and `wrap-supporting-text` from
+ *   `ha-row-item`, which aren't supported here.
  */
 @customElement("ha-combo-box-item")
 export class HaComboBoxItem extends HaRowItem {

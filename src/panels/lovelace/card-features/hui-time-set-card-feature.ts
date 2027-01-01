@@ -8,8 +8,8 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
+import { toZonedDate } from "../../../common/datetime/to-zoned-date";
 import { useAmPm } from "../../../common/datetime/use_am_pm";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import type { LocalizeFunc } from "../../../common/translations/localize";
@@ -26,21 +26,11 @@ import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import { setInputDateTimeValue } from "../../../data/input_datetime";
 import { setTimeValue } from "../../../data/time";
 import type { FrontendLocaleData, TimeFormat } from "../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import type { TimeParts, TimeWrite } from "./common/time-set";
-import {
-  confirmTimeWrites,
-  parseTime,
-  timeKey,
-  toZonedDate,
-} from "./common/time-set";
+import { confirmTimeWrites, parseTime, timeKey } from "./common/time-set";
 import type {
   LovelaceCardFeatureContext,
   TimeSetCardFeatureConfig,
@@ -94,23 +84,25 @@ class HuiTimeSetCardFeature extends LitElement implements LovelaceCardFeature {
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
   private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ config }) => config.time_zone,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config.time_zone,
   })
   private _serverTimeZone?: string;
 

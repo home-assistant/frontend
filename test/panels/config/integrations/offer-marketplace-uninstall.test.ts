@@ -1,3 +1,4 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConfigEntry } from "../../../../src/data/config_entries";
 import { getConfigEntries } from "../../../../src/data/config_entries";
@@ -11,7 +12,6 @@ import {
   showConfirmationDialog,
 } from "../../../../src/dialogs/generic/show-dialog-box";
 import { offerMarketplaceUninstall } from "../../../../src/panels/config/integrations/offer-marketplace-uninstall";
-import type { HomeAssistant } from "../../../../src/types";
 
 vi.mock("../../../../src/data/config_entries", () => ({
   getConfigEntries: vi.fn(async () => []),
@@ -39,12 +39,21 @@ const backendLocalize = (key: string) =>
     ? "Kon niet verwijderen"
     : "";
 
-const hass = (components = ["marketplace"]) =>
-  ({
-    config: { components },
-    localize: (key: string) => key,
-    loadBackendTranslation: vi.fn(async () => backendLocalize),
-  }) as unknown as HomeAssistant;
+const callWS = vi.fn();
+const localize = (key: string) => key;
+
+const offer = (
+  loadBackendTranslation = vi.fn(async () => backendLocalize),
+  components = ["marketplace"]
+) =>
+  offerMarketplaceUninstall(
+    element(),
+    callWS,
+    localize,
+    loadBackendTranslation,
+    { components } as HassConfig,
+    "example"
+  );
 
 const element = () => document.body.appendChild(document.createElement("div"));
 
@@ -62,16 +71,12 @@ describe("offerMarketplaceUninstall", () => {
 
   it("offers to uninstall once the last entry of it is gone", async () => {
     vi.mocked(fetchMarketplaceRepositories).mockResolvedValueOnce([INSTALLED]);
-    const home = hass();
-
-    expect(await offerMarketplaceUninstall(element(), home, "example")).toBe(
-      true
-    );
+    expect(await offer()).toBe(true);
 
     const params = vi.mocked(showConfirmationDialog).mock.lastCall![1];
     expect(params.destructive).toBe(true);
     expect(uninstallMarketplaceRepository).toHaveBeenCalledWith(
-      home,
+      { callWS },
       "1296269"
     );
   });
@@ -80,9 +85,7 @@ describe("offerMarketplaceUninstall", () => {
     vi.mocked(fetchMarketplaceRepositories).mockResolvedValueOnce([INSTALLED]);
     vi.mocked(showConfirmationDialog).mockResolvedValueOnce(false);
 
-    expect(await offerMarketplaceUninstall(element(), hass(), "example")).toBe(
-      false
-    );
+    expect(await offer()).toBe(false);
   });
 
   it.each([
@@ -114,9 +117,7 @@ describe("offerMarketplaceUninstall", () => {
     vi.mocked(getConfigEntries).mockResolvedValueOnce(entries);
     vi.mocked(fetchMarketplaceRepositories).mockResolvedValueOnce(repositories);
 
-    expect(
-      await offerMarketplaceUninstall(element(), hass(components), "example")
-    ).toBe(false);
+    expect(await offer(undefined, components)).toBe(false);
     expect(showConfirmationDialog).not.toHaveBeenCalled();
   });
 
@@ -125,7 +126,7 @@ describe("offerMarketplaceUninstall", () => {
       new Error("Not loaded")
     );
 
-    await offerMarketplaceUninstall(element(), hass(), "example");
+    await offer();
 
     expect(showConfirmationDialog).not.toHaveBeenCalled();
     expect(showAlertDialog).not.toHaveBeenCalled();
@@ -137,9 +138,7 @@ describe("offerMarketplaceUninstall", () => {
       new Error("Busy")
     );
 
-    expect(await offerMarketplaceUninstall(element(), hass(), "example")).toBe(
-      false
-    );
+    expect(await offer()).toBe(false);
 
     // The alert takes the place of the same dialog, the question must be done
     const params = vi.mocked(showConfirmationDialog).mock.lastCall![1];
@@ -156,11 +155,11 @@ describe("offerMarketplaceUninstall", () => {
       translation_key: "uninstall_failed",
       translation_placeholders: {},
     });
-    const home = hass();
+    const loadBackendTranslation = vi.fn(async () => backendLocalize);
 
-    await offerMarketplaceUninstall(element(), home, "example");
+    await offer(loadBackendTranslation);
 
-    expect(home.loadBackendTranslation).toHaveBeenCalledWith(
+    expect(loadBackendTranslation).toHaveBeenCalledWith(
       "exceptions",
       "marketplace"
     );

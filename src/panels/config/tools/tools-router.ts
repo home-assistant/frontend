@@ -1,12 +1,9 @@
 import { customElement, property } from "lit/decorators";
 import type { RouterOptions } from "../../../layouts/hass-router-page";
 import { HassRouterPage } from "../../../layouts/hass-router-page";
-import type { HomeAssistant } from "../../../types";
 
 @customElement("tools-router")
 class ToolsRouter extends HassRouterPage {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ type: Boolean }) public narrow = false;
 
   protected routerOptions: RouterOptions = {
@@ -78,7 +75,6 @@ class ToolsRouter extends HassRouterPage {
   }
 
   protected updatePageEl(el) {
-    el.hass = this.hass;
     el.narrow = this.narrow;
   }
 }

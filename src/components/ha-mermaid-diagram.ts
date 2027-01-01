@@ -6,13 +6,11 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { hex2rgb, rgb2hex } from "../common/color/convert-color";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { navigate } from "../common/navigate";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { uiContext } from "../data/context";
 import type { Themes } from "../data/ws-themes";
-import type { HomeAssistantUI } from "../types";
 import "./ha-alert";
 
 type Rgb = [number, number, number];
@@ -131,9 +129,10 @@ export class HaMermaidDiagram extends LitElement {
   // switch, a new primary colour or a theme reload. Draw the diagram again in
   // the new colours each time.
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, Themes>({
-    transformer: ({ themes }) => themes,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes,
   })
   private _theme?: Themes;
 
@@ -403,7 +402,7 @@ export class HaMermaidDiagram extends LitElement {
       font-size: var(--ha-font-size-s);
     }
     pre {
-      background-color: var(--markdown-code-background-color, none);
+      background-color: var(--markdown-code-background-color, transparent);
       border-radius: var(--ha-border-radius-sm);
       color: var(--markdown-code-text-color, inherit);
       padding: var(--ha-space-4);

@@ -1,5 +1,9 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
-import type { BatterySourceTypeEnergyPreference } from "./energy";
+import type {
+  BatterySourceTypeEnergyPreference,
+  EnergyPreferences,
+} from "./energy";
+import { isBatterySource } from "./energy";
 
 const capacityUnitFactors: Record<string, number> = {
   Wh: 0.001,
@@ -26,4 +30,17 @@ export const getBatteryCapacity = (
   return capacity != null && Number.isFinite(capacity) && capacity > 0
     ? capacity
     : undefined;
+};
+
+/** Return the state of charge sensors of the home batteries in the energy settings. */
+export const getHomeBatteryStateOfChargeEntities = (
+  prefs: EnergyPreferences | undefined
+): Set<string> => {
+  const entityIds = new Set<string>();
+  for (const source of prefs?.sources ?? []) {
+    if (isBatterySource(source) && source.stat_soc) {
+      entityIds.add(source.stat_soc);
+    }
+  }
+  return entityIds;
 };

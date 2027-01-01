@@ -5,7 +5,6 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
 import { deepEqual } from "../../../../common/util/deep-equal";
-import { transform } from "../../../../common/decorators/transform";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type {
@@ -28,11 +27,11 @@ import type { HaSelectSelectEvent } from "../../../../components/ha-select";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import type {
-  BatteryDirectionsPowerConfig,
+  BatteryDirectionsRateConfig,
   BatteryDirectionsSourceTypeEnergyPreference,
   BatterySourceTypeEnergyPreference,
   BatteryTotalsSourceTypeEnergyPreference,
-  PowerConfig,
+  RateConfig,
 } from "../../../../data/energy";
 import {
   computeEnergyLabel,
@@ -72,6 +71,8 @@ import {
   buildBatteryExcludeList,
   getBatteryMode,
   getInitialPowerConfig,
+  isEnergyChanged,
+  isPowerChanged,
   getPowerHelperEntityId,
   getPowerTypeFromConfig,
   isPowerConfigValid,
@@ -105,8 +106,8 @@ type CapacityType = "manual" | "sensor";
 
 interface BatteryPower {
   powerType: PowerType;
-  powerConfig: PowerConfig;
-  directionPower: BatteryDirectionsPowerConfig;
+  powerConfig: RateConfig;
+  directionPower: BatteryDirectionsRateConfig;
 }
 
 interface BatteryFormState {
@@ -199,18 +200,20 @@ const toSource = (
   let source: BatterySourceTypeEnergyPreference;
   if (mode === "total") {
     source = {
-      type: "battery",
+      resource: "electricity",
+      type: "storage",
       stat_energy_from: draft.stat_energy_from ?? "",
       stat_energy_to: draft.stat_energy_to ?? "",
     };
     if (power.powerType !== "none") {
-      source.power_config = { ...power.powerConfig };
+      source.rate_config = { ...power.powerConfig };
     }
   } else {
     const directions: BatteryDirectionsSourceTypeEnergyPreference = {
-      type: "battery",
+      resource: "electricity",
+      type: "storage",
     };
-    const powerConfig: BatteryDirectionsPowerConfig = {};
+    const powerConfig: BatteryDirectionsRateConfig = {};
     BATTERY_DIRECTIONS.forEach(({ energy, power: powerKey }) => {
       if (draft[energy]) {
         directions[energy] = draft[energy];
@@ -220,7 +223,7 @@ const toSource = (
       }
     });
     if (Object.keys(powerConfig).length) {
-      directions.power_config = powerConfig;
+      directions.rate_config = powerConfig;
     }
     source = directions;
   }
@@ -250,12 +253,10 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -272,21 +273,30 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
   // Keeps the previous array while the result is unchanged, so other state
   // changes don't render
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<
-    ContextType<typeof statesContext>,
-    PowerIntegral<BatteryEnergyKey>[]
-  >({
-    transformer: function (this: HaEnergyBatterySourceEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaEnergyBatterySourceEditor, states) {
       let pending: PowerIntegral<BatteryEnergyKey>[] = [];
       if (states && this._source && this._energy_units) {
         if (this._mode === "total") {
+          const saved = this.params.source;
+          const totals =
+            saved && !isBatteryDirections(saved) ? saved : undefined;
           pending = pendingPowerIntegrals(
             states,
             this._source,
             this._powerType,
             this._powerConfig,
-            this._energy_units
+            this._energy_units,
+            // A saved battery gets the offer only after its power settings or
+            // energy statistics change
+            isPowerChanged(
+              this._powerType,
+              this._powerConfig,
+              totals?.rate_config,
+              totals?.stat_rate
+            ) || isEnergyChanged(this._source, totals)
           );
         } else if (this._mode === "directions") {
           pending = pendingIntegrals(
@@ -321,9 +331,9 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
 
   @state() private _powerType: PowerType = "none";
 
-  @state() private _powerConfig: PowerConfig = {};
+  @state() private _powerConfig: RateConfig = {};
 
-  @state() private _directionPower: BatteryDirectionsPowerConfig = {};
+  @state() private _directionPower: BatteryDirectionsRateConfig = {};
 
   @state() private _energy_units?: string[];
 
@@ -355,19 +365,19 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
 
     const totals = saved && !isBatteryDirections(saved) ? saved : undefined;
     this._powerType = getPowerTypeFromConfig(
-      totals?.power_config,
+      totals?.rate_config,
       totals?.stat_rate
     );
     this._powerConfig = getInitialPowerConfig(
-      totals?.power_config,
+      totals?.rate_config,
       totals?.stat_rate
     );
     this._directionPower =
-      saved && isBatteryDirections(saved) ? { ...saved.power_config } : {};
+      saved && isBatteryDirections(saved) ? { ...saved.rate_config } : {};
 
     this._excludeList = buildBatteryExcludeList(params.battery_sources, saved);
-    this._generatedStatRate = saved?.power_config
-      ? getPowerHelperEntityId(saved, saved.power_config)
+    this._generatedStatRate = saved?.rate_config
+      ? getPowerHelperEntityId(saved, saved.rate_config)
       : undefined;
 
     this._initDirtyTracking({ type: "deep" }, this._formState());
@@ -1051,19 +1061,29 @@ export class HaEnergyBatterySourceEditor extends EnergyEditorMixin(
       deviceClass: "energy",
       states: this._states,
       entities: this._entities,
-      requests: pending.map(({ energy, rate, units }) => ({
-        rate,
-        units,
-        name: this._localize(ENERGY_NAME_KEYS[energy], {
-          name: computeEnergyLabel(
-            this._states,
-            this._formatEntityName,
-            rate,
-            this.params.statsMetadata?.[rate],
-            draft.name
-          ),
-        }),
-      })),
+      requests: pending.map(({ energy, rate, units, sign }) => {
+        const name = computeEnergyLabel(
+          this._states,
+          this._formatEntityName,
+          rate,
+          this.params.statsMetadata?.[rate],
+          draft.name
+        );
+        return {
+          rate,
+          units,
+          name: this._localize(ENERGY_NAME_KEYS[energy], { name }),
+          split: sign && {
+            sign,
+            name: this._localize(
+              energy === "stat_energy_from"
+                ? "ui.panel.config.energy.battery.dialog.discharged_power_name"
+                : "ui.panel.config.energy.battery.dialog.charged_power_name",
+              { name }
+            ),
+          },
+        };
+      }),
       intro: this._localize(
         mode === "total"
           ? "ui.panel.config.energy.battery.dialog.energy_sensors_needed"

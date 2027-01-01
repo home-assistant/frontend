@@ -1,5 +1,4 @@
 import { mdiDelete, mdiPlayBox, mdiPlus } from "@mdi/js";
-import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -7,14 +6,13 @@ import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
 import { consume } from "../common/decorators/consume";
 import { consumeLocalize } from "../common/decorators/consume-context-entry";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { supportsFeature } from "../common/entity/supports-feature";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { statesContext } from "../data/context";
 import type { MediaPickedEvent } from "../data/media-player";
 import {
-  MediaClassBrowserSettings,
+  getMediaItemIcon,
   MediaPlayerEntityFeature,
 } from "../data/media-player";
 import type { MediaSelector, MediaSelectorValue } from "../data/selector";
@@ -58,9 +56,10 @@ export class HaMediaItemPicker extends LitElement {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<HassEntityStates | null, boolean>({
-    transformer: function (this: HaMediaItemPicker, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaMediaItemPicker, states) {
       const entityId = this._getActiveEntityId();
       if (!entityId) {
         return true;
@@ -192,14 +191,13 @@ export class HaMediaItemPicker extends LitElement {
                                   !this.value?.media_content_id
                                     ? mdiPlus
                                     : this.value?.metadata?.media_class
-                                      ? MediaClassBrowserSettings[
-                                          this.value.metadata.media_class ===
-                                          "directory"
-                                            ? this.value.metadata
-                                                .children_media_class ||
-                                              this.value.metadata.media_class
-                                            : this.value.metadata.media_class
-                                        ].icon
+                                      ? getMediaItemIcon({
+                                          media_class:
+                                            this.value.metadata.media_class,
+                                          children_media_class:
+                                            this.value.metadata
+                                              .children_media_class,
+                                        })
                                       : mdiPlayBox
                                 }
                               ></ha-svg-icon>

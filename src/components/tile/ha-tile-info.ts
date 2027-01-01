@@ -138,6 +138,11 @@ export class HaTileInfo extends LitElement {
       white-space: nowrap;
       width: 100%;
     }
+    .secondary span,
+    ::slotted([slot="secondary"]) {
+      /* Only clip inline, so descenders are never cut off. */
+      overflow: clip visible;
+    }
     .primary {
       display: flex;
       align-items: center;

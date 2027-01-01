@@ -13,7 +13,7 @@ export interface TTSVoice {
 }
 
 export const convertTextToSpeech = (
-  hass: HomeAssistant,
+  callApi: HomeAssistant["callApi"],
   data: {
     platform: string;
     message: string;
@@ -21,7 +21,7 @@ export const convertTextToSpeech = (
     language?: string;
     options?: Record<string, unknown>;
   }
-) => hass.callApi<{ url: string; path: string }>("POST", "tts_get_url", data);
+) => callApi<{ url: string; path: string }>("POST", "tts_get_url", data);
 
 const TTS_MEDIA_SOURCE_PREFIX = "media-source://tts/";
 

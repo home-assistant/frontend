@@ -3,8 +3,12 @@ import type { CSSResultGroup, TemplateResult } from "lit";
 import { html, LitElement, nothing } from "lit";
 import memoizeOne from "memoize-one";
 import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import { stopPropagation } from "../../../../common/dom/stop_propagation";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/automation/ha-automation-row";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
@@ -21,7 +25,7 @@ import type {
   EnergyValidationIssue,
   GridSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { saveEnergyPreferences } from "../../../../data/energy";
+import { isGridSource, saveEnergyPreferences } from "../../../../data/energy";
 import type { StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import { showConfigFlowDialog } from "../../../../dialogs/config-flow/show-dialog-config-flow";
@@ -29,10 +33,19 @@ import {
   showAlertDialog,
   showConfirmationDialog,
 } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  apiContext,
+  brandsAccessTokenContext,
+  configContext,
+  connectionContext,
+  formattersContext,
+  statesContext,
+  uiContext,
+} from "../../../../data/context";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
+import type { HomeAssistantFormatters } from "../../../../types";
 import { brandsUrl } from "../../../../util/brands-url";
-import { documentationUrl } from "../../../../util/documentation-url";
+import { documentationUrlForVersion } from "../../../../util/documentation-url";
 import { showEnergySettingsDialog } from "../dialogs/show-dialogs-energy";
 import type { EnergyEditorConfig } from "../editors/energy-editor";
 import "../ha-energy-editor-page";
@@ -40,18 +53,12 @@ import type { EnergyEditorPageConfig } from "../ha-energy-editor-page";
 import "./ha-energy-validation-result";
 import { energyCardStyles } from "./styles";
 
-const isGridSource = (
-  source: EnergyPreferences["energy_sources"][number]
-): source is GridSourceTypeEnergyPreference => source.type === "grid";
-
 // At least one of import/export/power must exist (enforced by validation)
 const primaryStat = (source: GridSourceTypeEnergyPreference) =>
   (source.stat_energy_from || source.stat_energy_to || source.stat_rate)!;
 
 @customElement("ha-energy-grid-settings")
 export class EnergyGridSettings extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false })
   public preferences!: EnergyPreferences;
 
@@ -69,6 +76,43 @@ export class EnergyGridSettings extends LitElement {
 
   @property({ type: Boolean }) public narrow = false;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: statesContext, subscribe: true })
+  private _states!: ContextType<typeof statesContext>;
+
+  @state()
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
+  })
+  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
+  })
+  private _haVersion?: string;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: connectionContext, subscribe: true })
+  private _connection!: ContextType<typeof connectionContext>;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
+  @state()
+  @consume({ context: brandsAccessTokenContext, subscribe: true })
+  // @ts-ignore re-render trigger only, its value is never read
+  private _brandsAccessToken?: string;
+
   @state() private _co2ConfigEntry?: ConfigEntry;
 
   protected firstUpdated() {
@@ -78,7 +122,6 @@ export class EnergyGridSettings extends LitElement {
   protected render(): TemplateResult {
     if (this.listPath && this.editKey !== undefined) {
       return html`<ha-energy-editor-page
-        .hass=${this.hass}
         .narrow=${this.narrow}
         .backPath=${this.listPath}
         .config=${this._editorPage(this.editKey)}
@@ -88,14 +131,14 @@ export class EnergyGridSettings extends LitElement {
     const gridSources: GridSourceTypeEnergyPreference[] = [];
     const gridValidation: EnergyValidationIssue[][] = [];
 
-    this.preferences.energy_sources.forEach((source, idx) => {
+    this.preferences.sources.forEach((source, idx) => {
       if (!isGridSource(source)) {
         return;
       }
       gridSources.push(source);
 
       if (this.validationResult) {
-        gridValidation.push(this.validationResult.energy_sources[idx]);
+        gridValidation.push(this.validationResult.sources[idx]);
       }
     });
 
@@ -103,37 +146,32 @@ export class EnergyGridSettings extends LitElement {
       <ha-card>
         <h1 class="card-header">
           <ha-svg-icon .path=${mdiTransmissionTower}></ha-svg-icon>
-          ${this.hass.localize("ui.panel.config.energy.grid.title")}
+          ${this._localize("ui.panel.config.energy.grid.title")}
         </h1>
 
         <div class="card-content">
           <p>
-            ${this.hass.localize("ui.panel.config.energy.grid.sub")}
+            ${this._localize("ui.panel.config.energy.grid.sub")}
             <a
               target="_blank"
               rel="noopener noreferrer"
-              href=${documentationUrl(
-                this.hass,
+              href=${documentationUrlForVersion(
+                this._haVersion ?? "",
                 "/docs/energy/electricity-grid/"
               )}
-              >${this.hass.localize(
-                "ui.panel.config.energy.grid.learn_more"
-              )}</a
+              >${this._localize("ui.panel.config.energy.grid.learn_more")}</a
             >
           </p>
           ${gridValidation.map(
             (result) => html`
               <ha-energy-validation-result
-                .hass=${this.hass}
                 .issues=${result}
               ></ha-energy-validation-result>
             `
           )}
 
           <h3>
-            ${this.hass.localize(
-              "ui.panel.config.energy.grid.grid_connections"
-            )}
+            ${this._localize("ui.panel.config.energy.grid.grid_connections")}
           </h3>
           ${
             gridSources.length > 0
@@ -141,7 +179,7 @@ export class EnergyGridSettings extends LitElement {
                   <div class="items">
                     ${gridSources.map((source) => {
                       const stat = primaryStat(source);
-                      const entityState = this.hass.states[stat];
+                      const entityState = this._states[stat];
                       return html`
                         <ha-card outlined>
                           <ha-automation-row
@@ -170,8 +208,8 @@ export class EnergyGridSettings extends LitElement {
                                 !source.name
                                   ? html`<span class="label secondary"
                                       >${getStatisticLabel(
-                                        this.hass.states,
-                                        this.hass.formatEntityName,
+                                        this._states,
+                                        this._formatEntityName,
                                         source.stat_energy_to,
                                         this.statsMetadata?.[
                                           source.stat_energy_to
@@ -183,7 +221,7 @@ export class EnergyGridSettings extends LitElement {
                             </div>
                             <ha-icon-button
                               slot="icons"
-                              .label=${this.hass.localize(
+                              .label=${this._localize(
                                 "ui.panel.config.energy.grid.delete_connection"
                               )}
                               .path=${mdiDelete}
@@ -206,11 +244,11 @@ export class EnergyGridSettings extends LitElement {
             size="s"
           >
             <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-            ${this.hass.localize("ui.panel.config.energy.grid.add_connection")}
+            ${this._localize("ui.panel.config.energy.grid.add_connection")}
           </ha-button>
 
           <h3>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.energy.grid.grid_carbon_footprint"
             )}
           </h3>
@@ -231,9 +269,9 @@ export class EnergyGridSettings extends LitElement {
                             {
                               domain: "co2signal",
                               type: "icon",
-                              darkOptimized: this.hass.themes?.darkMode,
+                              darkOptimized: this._ui.themes?.darkMode,
                             },
-                            this.hass.auth.data.hassUrl
+                            this._connection.hassUrl()
                           )}
                         />
                         <div slot="header" class="row-header">
@@ -243,7 +281,7 @@ export class EnergyGridSettings extends LitElement {
                         </div>
                         <ha-icon-button
                           slot="icons"
-                          .label=${this.hass.localize(
+                          .label=${this._localize(
                             "ui.panel.config.energy.grid.remove_co2_signal"
                           )}
                           .path=${mdiDelete}
@@ -261,7 +299,7 @@ export class EnergyGridSettings extends LitElement {
                     size="s"
                   >
                     <ha-svg-icon .path=${mdiPlus} slot="start"></ha-svg-icon>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.energy.grid.add_co2_signal"
                     )}
                   </ha-button>
@@ -277,8 +315,8 @@ export class EnergyGridSettings extends LitElement {
     return (
       source.name ||
       getStatisticLabel(
-        this.hass.states,
-        this.hass.formatEntityName,
+        this._states,
+        this._formatEntityName,
         stat,
         this.statsMetadata?.[stat]
       )
@@ -286,7 +324,7 @@ export class EnergyGridSettings extends LitElement {
   }
 
   private async _fetchCO2SignalConfigEntries() {
-    const entries = await getConfigEntries(this.hass, { domain: "co2signal" });
+    const entries = await getConfigEntries(this._api, { domain: "co2signal" });
     this._co2ConfigEntry = entries.length ? entries[0] : undefined;
   }
 
@@ -303,13 +341,13 @@ export class EnergyGridSettings extends LitElement {
     ev.stopPropagation();
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.delete_integration"),
+        title: this._localize("ui.panel.config.energy.delete_integration"),
       }))
     ) {
       return;
     }
 
-    await deleteConfigEntry(this.hass, this._co2ConfigEntry!.entry_id);
+    await deleteConfigEntry(this._api, this._co2ConfigEntry!.entry_id);
     this._fetchCO2SignalConfigEntries();
   }
 
@@ -342,14 +380,14 @@ export class EnergyGridSettings extends LitElement {
       params: {
         statsMetadata: this.statsMetadata,
         source: source ? { ...source } : undefined,
-        grid_sources: preferences.energy_sources.filter(isGridSource),
+        grid_sources: preferences.sources.filter(isGridSource),
         saveCallback: (newSource) => this._saveSource(newSource, source),
       },
     };
   }
 
   private _sourceIndex(source: GridSourceTypeEnergyPreference) {
-    const sources = this.preferences.energy_sources;
+    const sources = this.preferences.sources;
     const index = sources.indexOf(source);
     if (index !== -1) {
       return index;
@@ -367,7 +405,7 @@ export class EnergyGridSettings extends LitElement {
       if (key === "new") {
         return this._pageConfig(this._editorConfig(this.preferences));
       }
-      const source = this.preferences.energy_sources.find(
+      const source = this.preferences.sources.find(
         (src): src is GridSourceTypeEnergyPreference =>
           isGridSource(src) && primaryStat(src) === key
       );
@@ -385,16 +423,14 @@ export class EnergyGridSettings extends LitElement {
     if (!source) {
       return {
         editor,
-        title: this.hass.localize("ui.panel.config.energy.grid.add_connection"),
+        title: this._localize("ui.panel.config.energy.grid.add_connection"),
       };
     }
     return {
       editor,
       title: this._sourceName(source),
       delete: {
-        label: this.hass.localize(
-          "ui.panel.config.energy.grid.delete_connection"
-        ),
+        label: this._localize("ui.panel.config.energy.grid.delete_connection"),
         action: () => this._deleteSource(source),
       },
     };
@@ -404,7 +440,7 @@ export class EnergyGridSettings extends LitElement {
     source: GridSourceTypeEnergyPreference,
     original?: GridSourceTypeEnergyPreference
   ) {
-    const sources = [...this.preferences.energy_sources];
+    const sources = [...this.preferences.sources];
     const index = original ? this._sourceIndex(original) : -1;
     if (index === -1) {
       sources.push(source);
@@ -413,7 +449,7 @@ export class EnergyGridSettings extends LitElement {
     }
     await this._savePreferences({
       ...this.preferences,
-      energy_sources: sources,
+      sources: sources,
     });
   }
 
@@ -427,7 +463,7 @@ export class EnergyGridSettings extends LitElement {
   ): Promise<boolean> {
     if (
       !(await showConfirmationDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.delete_source"),
+        title: this._localize("ui.panel.config.energy.delete_source"),
       }))
     ) {
       return false;
@@ -440,13 +476,11 @@ export class EnergyGridSettings extends LitElement {
     try {
       await this._savePreferences({
         ...this.preferences,
-        energy_sources: this.preferences.energy_sources.filter(
-          (_src, idx) => idx !== index
-        ),
+        sources: this.preferences.sources.filter((_src, idx) => idx !== index),
       });
     } catch (err: any) {
       showAlertDialog(this, {
-        title: this.hass.localize("ui.panel.config.energy.save_config_failed", {
+        title: this._localize("ui.panel.config.energy.save_config_failed", {
           error: err.message,
         }),
       });
@@ -456,7 +490,12 @@ export class EnergyGridSettings extends LitElement {
   }
 
   private async _savePreferences(preferences: EnergyPreferences) {
-    const result = await saveEnergyPreferences(this.hass, preferences);
+    const result = await saveEnergyPreferences(
+      this._api.callWS,
+      this._connection.connection,
+      this._ui.panelUrl,
+      preferences
+    );
     fireEvent(this, "value-changed", { value: result });
     return result;
   }

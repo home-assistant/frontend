@@ -7,7 +7,6 @@ import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import type { HASSDomCurrentTargetEvent } from "../../../common/dom/fire_event";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import { PROTOCOL_INTEGRATIONS } from "../../../common/integrations/protocolIntegrationPicked";
 import { navigate } from "../../../common/navigate";
 import { caseInsensitiveStringCompare } from "../../../common/string/compare";
@@ -32,13 +31,11 @@ import {
 } from "../../../data/integration";
 import type { Brand, Brands, Integration } from "../../../data/integrations";
 import { findIntegration } from "../../../data/integrations";
-import { showConfigFlowDialog } from "../../../dialogs/config-flow/show-dialog-config-flow";
 import { haStyle } from "../../../resources/styles";
 import type {
   HomeAssistantApi,
   HomeAssistantConfig,
   HomeAssistantInternationalization,
-  HomeAssistantUI,
 } from "../../../types";
 import { brandsUrl } from "../../../util/brands-url";
 import "./ha-integration-list-item";
@@ -52,23 +49,26 @@ export class HaDomainIntegrations extends LitElement {
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
 
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HomeAssistantConfig["config"]>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HomeAssistantConfig["config"];
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string>({
-    transformer: ({ auth }) => auth.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ auth }) => auth.data.hassUrl,
   })
   private _hassUrl!: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 
@@ -88,9 +88,6 @@ export class HaDomainIntegrations extends LitElement {
   public flowsInProgress?: DataEntryFlowProgress[];
 
   @property({ attribute: false })
-  public navigateToResult = false;
-
-  @property({ attribute: false })
   public showManageLink = false;
 
   @property({ type: Boolean, reflect: true }) public boxed = false;
@@ -100,9 +97,6 @@ export class HaDomainIntegrations extends LitElement {
 
   /** Names integrations that have no translated title, like most that aren't set up. */
   @property({ attribute: false }) public brands?: Brands;
-
-  /** Opens the config flow, which keeps it to open dialogs after the add dialog has closed. */
-  @property({ attribute: false }) public dialogParent?: HTMLElement;
 
   @queryAll("ha-list-item-button.flow-group")
   private _flowGroups!: NodeListOf<HaListItemButton & { domain: string }>;
@@ -461,22 +455,15 @@ export class HaDomainIntegrations extends LitElement {
       return;
     }
 
-    showConfigFlowDialog(this.dialogParent ?? this, {
-      startFlowHandler: domain,
-      navigateToResult: this.navigateToResult,
-      manifest: await fetchIntegrationManifest(this._api, domain),
-    });
-    fireEvent(this, "close-dialog");
+    fireEvent(this, "config-flow-picked", { domain });
   }
 
-  private async _flowInProgressPicked(ev: Event) {
+  private _flowInProgressPicked(ev: Event) {
     const flow: DataEntryFlowProgress = (ev.currentTarget as any).flow;
-    showConfigFlowDialog(this.dialogParent ?? this, {
-      continueFlowId: flow.flow_id,
-      navigateToResult: this.navigateToResult,
-      manifest: await fetchIntegrationManifest(this._api, flow.handler),
+    fireEvent(this, "config-flow-picked", {
+      domain: flow.handler,
+      flowId: flow.flow_id,
     });
-    fireEvent(this, "close-dialog");
   }
 
   private _manageDiscovered() {
@@ -609,6 +596,8 @@ declare global {
   }
 
   interface HASSDomEvents {
+    // The add dialog starts it, so it can close first
+    "config-flow-picked": { domain: string; flowId?: string };
     "discovered-group-picked": { domain: string };
     "protocol-picked": { domain: string; brand?: string };
   }

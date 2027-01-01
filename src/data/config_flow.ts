@@ -44,8 +44,11 @@ export const createConfigFlow = (
     HEADERS
   );
 
-export const fetchConfigFlow = (hass: HomeAssistant, flowId: string) =>
-  hass.callApi<DataEntryFlowStep>(
+export const fetchConfigFlow = (
+  callApi: HomeAssistant["callApi"],
+  flowId: string
+) =>
+  callApi<DataEntryFlowStep>(
     "GET",
     `config/config_entries/flow/${flowId}`,
     undefined,
@@ -64,17 +67,19 @@ export const handleConfigFlowStep = (
     HEADERS
   );
 
+export const canIgnoreConfigFlow = (flow: DataEntryFlowProgress) =>
+  DISCOVERY_SOURCES.includes(flow.context.source) && !!flow.context.unique_id;
+
 export const ignoreConfigFlow = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
   flowId: string,
   title: string
-) =>
-  hass.callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
+) => callWS({ type: "config_entries/ignore_flow", flow_id: flowId, title });
 
 export const deleteConfigFlow = (
-  hass: Pick<HomeAssistant, "callApi">,
+  callApi: HomeAssistant["callApi"],
   flowId: string
-) => hass.callApi("DELETE", `config/config_entries/flow/${flowId}`);
+) => callApi("DELETE", `config/config_entries/flow/${flowId}`);
 
 // The backend indexes a single key, and only these two exist.
 export const getConfigFlowHandlers = (
@@ -105,10 +110,10 @@ export type ConfigFlowInProgressMessage =
     };
 
 export const subscribeConfigFlowInProgress = (
-  hass: { connection: Connection },
+  connection: Connection,
   onChange: (update: ConfigFlowInProgressMessage[]) => void
 ) =>
-  hass.connection.subscribeMessage<ConfigFlowInProgressMessage[]>(
+  connection.subscribeMessage<ConfigFlowInProgressMessage[]>(
     (message) => onChange(message),
     { type: "config_entries/flow/subscribe" }
   );

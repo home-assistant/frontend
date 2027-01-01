@@ -5,14 +5,12 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
 import { AsyncValueTask } from "../common/controllers/async-value-task";
-import { computeStateDomain } from "../common/entity/compute_state_domain";
-import { getValueAttribute } from "../common/entity/get_states";
+import {
+  formatAttributeOptionList,
+  isStructuredAttributeValue,
+} from "../common/entity/attribute_value";
 import { valueFromParts } from "../common/entity/value_parts";
 import { formattersContext } from "../data/context";
-
-const isObjectValue = (value: unknown): boolean =>
-  (Array.isArray(value) && value.some((val) => val instanceof Object)) ||
-  (!Array.isArray(value) && value instanceof Object);
 
 @customElement("ha-attribute-value")
 class HaAttributeValue extends LitElement {
@@ -28,7 +26,7 @@ class HaAttributeValue extends LitElement {
 
   private _yamlTask = new AsyncValueTask(this, {
     task: async ([attributeValue]) => {
-      if (!isObjectValue(attributeValue)) {
+      if (!isStructuredAttributeValue(attributeValue)) {
         return initialState;
       }
       const { dump } = await import("js-yaml");
@@ -66,28 +64,19 @@ class HaAttributeValue extends LitElement {
       }
     }
 
-    if (isObjectValue(attributeValue)) {
+    if (isStructuredAttributeValue(attributeValue)) {
       return html`<pre>${this._yamlTask.value ?? ""}</pre>`;
     }
 
     // Options-list attributes (effect_list, preset_modes, …) translated through
     // their value attribute, or the main state for lists like hvac_modes.
-    if (Array.isArray(attributeValue)) {
-      const domain = computeStateDomain(this.stateObj);
-      const valueAttribute = getValueAttribute(domain, this.attribute);
-      if (valueAttribute) {
-        return attributeValue
-          .map((item) =>
-            valueAttribute === "_"
-              ? this._formatters!.formatEntityState(this.stateObj!, item)
-              : this._formatters!.formatEntityAttributeValue(
-                  this.stateObj!,
-                  valueAttribute,
-                  item
-                )
-          )
-          .join(", ");
-      }
+    const optionList = formatAttributeOptionList(
+      this.stateObj,
+      this.attribute,
+      this._formatters!
+    );
+    if (optionList !== undefined) {
+      return optionList;
     }
 
     if (this.hideUnit) {

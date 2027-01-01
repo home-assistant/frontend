@@ -36,7 +36,7 @@ class HuiTimerProgressCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consume({ context: reducedMotionContext, subscribe: true })
@@ -60,7 +60,7 @@ class HuiTimerProgressCardFeature
 
   protected update(changedProps: PropertyValues): void {
     if (changedProps.has("_stateObj")) {
-      this._timeRemaining.setStateObj(this._stateObj);
+      this._timeRemaining.setStateObj(this._stateObj ?? undefined);
     }
     if (this._stateObj) {
       const ratio = this._ratio(this._stateObj);

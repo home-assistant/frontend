@@ -1,8 +1,8 @@
 import type {
-  BatteryDirectionsPowerConfig,
+  BatteryDirectionsRateConfig,
   BatteryDirectionsSourceTypeEnergyPreference,
   BatterySourceTypeEnergyPreference,
-  PowerConfig,
+  RateConfig,
 } from "../../../../data/energy";
 import {
   getBatteryEnergyStatIds,
@@ -13,6 +13,8 @@ import { deepEqual } from "../../../../common/util/deep-equal";
 export type PowerType = "none" | "standard" | "inverted" | "two_sensors";
 
 export type BatteryMode = "total" | "directions";
+
+type EnergyKey = "stat_energy_from" | "stat_energy_to";
 
 export const BATTERY_DIRECTIONS = [
   {
@@ -42,7 +44,7 @@ export const BATTERY_DIRECTIONS = [
 ] as const satisfies readonly {
   key: string;
   energy: keyof BatteryDirectionsSourceTypeEnergyPreference;
-  power: keyof BatteryDirectionsPowerConfig;
+  power: keyof BatteryDirectionsRateConfig;
   charge: boolean;
 }[];
 
@@ -54,10 +56,10 @@ export const getBatteryMode = (
   source ? (isBatteryDirections(source) ? "directions" : "total") : undefined;
 
 /**
- * Extracts the power type from a PowerConfig object.
+ * Extracts the power type from a RateConfig object.
  */
 export function getPowerTypeFromConfig(
-  powerConfig?: PowerConfig,
+  powerConfig?: RateConfig,
   statRate?: string
 ): PowerType {
   if (powerConfig) {
@@ -78,12 +80,12 @@ export function getPowerTypeFromConfig(
 }
 
 /**
- * Creates an initial PowerConfig from existing config or legacy stat_rate.
+ * Creates an initial RateConfig from existing config or legacy stat_rate.
  */
 export function getInitialPowerConfig(
-  powerConfig?: PowerConfig,
+  powerConfig?: RateConfig,
   statRate?: string
-): PowerConfig {
+): RateConfig {
   if (powerConfig) {
     return { ...powerConfig };
   }
@@ -98,7 +100,7 @@ export function getInitialPowerConfig(
  */
 export function isPowerConfigValid(
   powerType: PowerType,
-  powerConfig: PowerConfig
+  powerConfig: RateConfig
 ): boolean {
   switch (powerType) {
     case "none":
@@ -115,20 +117,66 @@ export function isPowerConfigValid(
 }
 
 /**
+ * Checks whether the power type or power sensors differ from the saved ones.
+ */
+export function isPowerChanged(
+  powerType: PowerType,
+  powerConfig: RateConfig,
+  savedConfig?: RateConfig,
+  savedStatRate?: string
+): boolean {
+  return (
+    powerType !== getPowerTypeFromConfig(savedConfig, savedStatRate) ||
+    !deepEqual(powerConfig, getInitialPowerConfig(savedConfig, savedStatRate))
+  );
+}
+
+/**
+ * Checks whether the energy statistics differ from the saved ones.
+ */
+export function isEnergyChanged(
+  source: Partial<Record<EnergyKey, string | null>>,
+  saved?: Partial<Record<EnergyKey, string | null>>
+): boolean {
+  return (["stat_energy_from", "stat_energy_to"] as const).some(
+    (key) => (source[key] || undefined) !== (saved?.[key] || undefined)
+  );
+}
+
+/**
+ * Returns a power sensor of the power config, if the power type has one.
+ */
+export function getPowerSensor(
+  powerType: PowerType,
+  powerConfig: RateConfig
+): string | undefined {
+  switch (powerType) {
+    case "standard":
+      return powerConfig.stat_rate;
+    case "inverted":
+      return powerConfig.stat_rate_inverted;
+    case "two_sensors":
+      return powerConfig.stat_rate_from || powerConfig.stat_rate_to;
+    default:
+      return undefined;
+  }
+}
+
+/**
  * Builds an exclude list for power statistics from existing sources.
  */
 export function buildPowerExcludeList(
-  sources: { stat_rate?: string; power_config?: PowerConfig }[],
-  currentPowerConfig: PowerConfig,
+  sources: { stat_rate?: string; rate_config?: RateConfig }[],
+  currentPowerConfig: RateConfig,
   currentStatRate?: string
 ): string[] {
   const powerIds: string[] = [];
 
   sources.forEach((entry) => {
     if (entry.stat_rate) powerIds.push(entry.stat_rate);
-    if (entry.power_config) {
+    if (entry.rate_config) {
       powerIds.push(
-        ...Object.values(entry.power_config).filter((id): id is string => !!id)
+        ...Object.values(entry.rate_config).filter((id): id is string => !!id)
       );
     }
   });
@@ -164,16 +212,16 @@ export function buildBatteryExcludeList(
       ...charge,
       ...discharge,
       source.stat_rate,
-      ...Object.values(source.power_config ?? {}),
+      ...Object.values(source.rate_config ?? {}),
     ].filter((id): id is string => !!id);
   });
 }
 
 const isDirectionPowerConfig = (
-  config: PowerConfig | BatteryDirectionsPowerConfig
-): config is BatteryDirectionsPowerConfig =>
+  config: RateConfig | BatteryDirectionsRateConfig
+): config is BatteryDirectionsRateConfig =>
   BATTERY_DIRECTIONS.some(
-    ({ power }) => !!(config as BatteryDirectionsPowerConfig)[power]
+    ({ power }) => !!(config as BatteryDirectionsRateConfig)[power]
   );
 
 /**
@@ -187,21 +235,21 @@ export function getPowerHelperEntityId(
   source:
     | {
         stat_rate?: string;
-        power_config?: PowerConfig | BatteryDirectionsPowerConfig;
+        rate_config?: RateConfig | BatteryDirectionsRateConfig;
       }
     | undefined,
-  currentPowerConfig: PowerConfig | BatteryDirectionsPowerConfig
+  currentPowerConfig: RateConfig | BatteryDirectionsRateConfig
 ): string | undefined {
-  if (!source?.stat_rate || !source.power_config) {
+  if (!source?.stat_rate || !source.rate_config) {
     return undefined;
   }
-  if (!isDirectionPowerConfig(source.power_config)) {
-    const savedPowerType = getPowerTypeFromConfig(source.power_config);
+  if (!isDirectionPowerConfig(source.rate_config)) {
+    const savedPowerType = getPowerTypeFromConfig(source.rate_config);
     if (savedPowerType !== "inverted" && savedPowerType !== "two_sensors") {
       return undefined;
     }
   }
-  if (!deepEqual(source.power_config, currentPowerConfig)) {
+  if (!deepEqual(source.rate_config, currentPowerConfig)) {
     return undefined;
   }
   return source.stat_rate;

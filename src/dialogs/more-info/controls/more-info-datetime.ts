@@ -1,35 +1,58 @@
 import { format } from "date-fns";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { resolveTimeZone } from "../../../common/datetime/resolve-time-zone";
+import { toZonedDate } from "../../../common/datetime/to-zoned-date";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
 import "../../../components/ha-date-input";
+import type { HaDateInput } from "../../../components/ha-date-input";
 import "../../../components/ha-time-input";
-import { apiContext, internationalizationContext } from "../../../data/context";
-import { setDateTimeValue } from "../../../data/datetime";
+import type { HaTimeInput } from "../../../components/ha-time-input";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../data/context";
+import {
+  setDateTimeValue,
+  setInitialDateTimeValue,
+} from "../../../data/datetime";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistantApi,
-  HomeAssistantInternationalization,
-  ValueChangedEvent,
-} from "../../../types";
+import type { HomeAssistantApi, ValueChangedEvent } from "../../../types";
 
 @customElement("more-info-datetime")
 class MoreInfoDatetime extends LitElement {
   @property({ attribute: false }) public stateObj?: HassEntityState;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale!: FrontendLocaleData;
 
   @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config.time_zone,
+  })
+  private _serverTimeZone!: string;
+
+  @state()
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
+
+  @query("ha-date-input") private _dateInput?: HaDateInput;
+
+  @query("ha-time-input") private _timeInput?: HaTimeInput;
+
+  private get _timeZone(): string {
+    return resolveTimeZone(this._locale.time_zone, this._serverTimeZone);
+  }
 
   protected render() {
     if (!this.stateObj || this.stateObj.state === UNAVAILABLE) {
@@ -39,7 +62,7 @@ class MoreInfoDatetime extends LitElement {
     const dateObj =
       this.stateObj.state === UNKNOWN
         ? undefined
-        : new Date(this.stateObj.state);
+        : toZonedDate(this.stateObj.state, this._timeZone);
     const time = dateObj ? format(dateObj, "HH:mm:ss") : undefined;
     const date = dateObj ? format(dateObj, "yyyy-MM-dd") : undefined;
 
@@ -63,7 +86,11 @@ class MoreInfoDatetime extends LitElement {
 
   private _timeChanged(ev: ValueChangedEvent<string>): void {
     if (ev.detail.value) {
-      const dateObj = new Date(this.stateObj!.state);
+      if (this.stateObj!.state === UNKNOWN) {
+        this._setInitialValue();
+        return;
+      }
+      const dateObj = toZonedDate(this.stateObj!.state, this._timeZone);
       const newTime = ev.detail.value.split(":").map(Number);
       dateObj.setHours(newTime[0], newTime[1], newTime[2]);
 
@@ -77,7 +104,11 @@ class MoreInfoDatetime extends LitElement {
 
   private _dateChanged(ev: ValueChangedEvent<string>): void {
     if (ev.detail.value) {
-      const dateObj = new Date(this.stateObj!.state);
+      if (this.stateObj!.state === UNKNOWN) {
+        this._setInitialValue();
+        return;
+      }
+      const dateObj = toZonedDate(this.stateObj!.state, this._timeZone);
       const newDate = ev.detail.value.split("-").map(Number);
       dateObj.setFullYear(newDate[0], newDate[1] - 1, newDate[2]);
 
@@ -87,6 +118,16 @@ class MoreInfoDatetime extends LitElement {
         dateObj
       );
     }
+  }
+
+  private _setInitialValue(): void {
+    setInitialDateTimeValue(
+      this._api.callService,
+      this.stateObj!.entity_id,
+      this._dateInput?.value,
+      this._timeInput?.value,
+      this._timeZone
+    );
   }
 
   static styles = css`

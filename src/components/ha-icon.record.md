@@ -90,7 +90,7 @@ A `LitElement` that renders `ha-svg-icon` with the loaded path. It colours the i
 
 ## 5. Decision log
 
-| Date          | Decision                                             | Reason                                                                               | By           |
-| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------ |
-| before record | A failed browser database read is ignored            | Firefox in private mode doesn't support it, and iOS Safari sometimes doesn't open it | code comment |
-| before record | A chunk that fails to load is removed from the cache | So the next attempt retries                                                          | code comment |
+| Date          | Decision                                             | Reason                                                                                                 | By           |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------ |
+| before record | A failed browser database read is ignored            | The database can be missing or never open (Firefox before 115 in private browsing, or storage blocked) | code comment |
+| before record | A chunk that fails to load is removed from the cache | So the next attempt retries                                                                            | code comment |

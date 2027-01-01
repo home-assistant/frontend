@@ -662,7 +662,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
   private _handleClick(e: MouseEvent): void {
     handleMediaControlClick(
-      this._api,
+      this._api.callService,
       this.stateObj!,
       (e.currentTarget as HTMLElement).getAttribute("action")!
     );
@@ -736,7 +736,7 @@ class MoreInfoMediaPlayer extends LitElement {
       entityId: this.stateObj!.entity_id,
       mediaPickedCallback: (pickedMedia: MediaPickedEvent) =>
         mediaPlayerPlayMedia(
-          this._api,
+          this._api.callService,
           this.stateObj!.entity_id,
           pickedMedia.item.media_content_id,
           pickedMedia.item.media_content_type
@@ -855,6 +855,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
     .main-controls {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
     }
@@ -864,7 +865,8 @@ class MoreInfoMediaPlayer extends LitElement {
     }
 
     .spacer {
-      width: 48px;
+      flex: 1 0 0;
+      max-width: 48px;
     }
 
     .volume,
@@ -880,6 +882,7 @@ class MoreInfoMediaPlayer extends LitElement {
 
     .volume {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: var(--ha-space-3);
@@ -887,7 +890,7 @@ class MoreInfoMediaPlayer extends LitElement {
     }
 
     .volume-slider-container {
-      width: 100%;
+      flex: 1;
     }
 
     .volume ha-svg-icon {
@@ -952,6 +955,8 @@ class MoreInfoMediaPlayer extends LitElement {
 
     .controls-row {
       display: flex;
+      flex-wrap: wrap;
+      row-gap: var(--ha-space-2);
       align-items: center;
       justify-content: space-around;
     }
@@ -976,6 +981,18 @@ class MoreInfoMediaPlayer extends LitElement {
       gap: var(--ha-space-6);
       align-self: center;
       width: 320px;
+      max-width: 100%;
+      container-type: inline-size;
+    }
+
+    @container (max-width: 250px) {
+      .spacer {
+        display: none;
+      }
+
+      .main-controls {
+        justify-content: center;
+      }
     }
   `;
 }

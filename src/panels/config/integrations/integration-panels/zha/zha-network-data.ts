@@ -6,6 +6,7 @@ import type {
 } from "../../../../../components/chart/ha-network-graph";
 import type { ZHADevice } from "../../../../../data/zha";
 import { ZHADeviceType } from "../../../../../data/zha";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import type { HomeAssistant } from "../../../../../types";
 import { getZHADeviceAreaName } from "./functions";
 
@@ -51,13 +52,15 @@ const rootSymbol = (
   iconColor: string,
   iconPath: string
 ): string => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${color.trim()}"/><path transform="translate(6 6) scale(0.8333)" fill="${iconColor}" d="${iconPath}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${color.trim()}"/><path transform="translate(6 6) scale(0.8333)" fill="${iconColor}" d="${iconPath}"/></svg>`;
   return `image://data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
 
 export function createZHANetworkChartData(
   devices: ZHADevice[],
-  hass: HomeAssistant,
+  localize: LocalizeFunc,
+  areas: HomeAssistant["areas"],
+  haDevices: HomeAssistant["devices"],
   element: Element,
   isMobileSize: boolean
 ): NetworkData {
@@ -76,27 +79,27 @@ export function createZHANetworkChartData(
   const links: NetworkLink[] = [];
   const categories = [
     {
-      name: hass.localize("ui.panel.config.zha.visualization.coordinator"),
+      name: localize("ui.panel.config.zha.visualization.coordinator"),
       symbol: "roundRect",
       itemStyle: { color: primaryColor },
     },
     {
-      name: hass.localize("ui.panel.config.zha.visualization.router"),
+      name: localize("ui.panel.config.zha.visualization.router"),
       symbol: "circle",
       itemStyle: { color: routerColor },
     },
     {
-      name: hass.localize("ui.panel.config.zha.visualization.end_device"),
+      name: localize("ui.panel.config.zha.visualization.end_device"),
       symbol: "circle",
       itemStyle: { color: endDeviceColor },
     },
     {
-      name: hass.localize("ui.panel.config.zha.visualization.green_power"),
+      name: localize("ui.panel.config.zha.visualization.green_power"),
       symbol: "triangle",
       itemStyle: { color: greenPowerColor },
     },
     {
-      name: hass.localize("ui.panel.config.zha.visualization.offline"),
+      name: localize("ui.panel.config.zha.visualization.offline"),
       symbol: "circle",
       itemStyle: { color: offlineColor },
     },
@@ -123,7 +126,7 @@ export function createZHANetworkChartData(
     nodes.push({
       id: device.ieee,
       name: device.user_given_name || device.name || device.ieee,
-      context: getZHADeviceAreaName(device, hass.areas, hass.devices),
+      context: getZHADeviceAreaName(device, areas, haDevices),
       category,
       value: isCoordinator
         ? 3
@@ -347,7 +350,7 @@ export function createZHANetworkChartData(
       const id = `${VIRTUAL_PARENT_PREFIX}${key}`;
       nodes.push({
         id,
-        name: hass.localize(`ui.panel.config.zha.visualization.${key}`),
+        name: localize(`ui.panel.config.zha.visualization.${key}`),
         category,
         value: 2,
         symbolSize: rootSymbolSize,

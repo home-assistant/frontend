@@ -1,16 +1,17 @@
 import { mdiDelete, mdiPencil } from "@mdi/js";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { computeCssColor } from "../../../common/color/compute-color";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-icon";
 import "../../../components/ha-icon-button";
 import "../../../components/ha-settings-row";
 import "../../../components/ha-svg-icon";
 import type { CustomShortcutItem } from "../../../data/home_shortcuts";
 import { NavigationPathInfoController } from "../../../data/navigation-path-controller";
-import type { HomeAssistant } from "../../../types";
 
 declare global {
   interface HASSDomEvents {
@@ -24,7 +25,7 @@ declare global {
 
 @customElement("home-shortcut-list-item")
 export class HomeShortcutListItem extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) public item!: CustomShortcutItem;
 
@@ -69,12 +70,12 @@ export class HomeShortcutListItem extends LitElement {
         <span slot="heading">${label}</span>
         <ha-icon-button
           .path=${mdiPencil}
-          .label=${this.hass.localize("ui.common.edit")}
+          .label=${this._localize("ui.common.edit")}
           @click=${this._edit}
         ></ha-icon-button>
         <ha-icon-button
           .path=${mdiDelete}
-          .label=${this.hass.localize("ui.common.delete")}
+          .label=${this._localize("ui.common.delete")}
           @click=${this._delete}
         ></ha-icon-button>
       </ha-settings-row>

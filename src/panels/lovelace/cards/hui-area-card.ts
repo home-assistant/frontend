@@ -12,19 +12,21 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, queryAll, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { styleMap } from "lit/directives/style-map";
 import memoizeOne from "memoize-one";
 import { computeCssColor } from "../../../common/color/compute-color";
 import { BINARY_STATE_ON, STRINGS_SEPARATOR_DOT } from "../../../common/const";
 import { consume } from "../../../common/decorators/consume";
-import { transform } from "../../../common/decorators/transform";
+import {
+  consumeEntityStates,
+  consumeStates,
+} from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
 import { computeAreaName } from "../../../common/entity/compute_area_name";
 import { computeDomain } from "../../../common/entity/compute_domain";
-import { generateEntityFilter } from "../../../common/entity/entity_filter";
-import { getEntityIds } from "../../../common/entity/get_entity_ids";
+import { getEntityAreaId } from "../../../common/entity/context/get_entity_context";
 import {
   formatNumberWithUnit,
   isNumericState,
@@ -43,18 +45,17 @@ import {
   formattersContext,
   internationalizationContext,
   registriesContext,
-  statesContext,
 } from "../../../data/context";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { ActionHandlerEvent } from "../../../data/lovelace/action_handler";
 import type {
   HomeAssistant,
-  HomeAssistantConfig,
   HomeAssistantFormatters,
   HomeAssistantInternationalization,
   HomeAssistantRegistries,
 } from "../../../types";
 import "../card-features/hui-card-features";
+import type { HuiCardFeatures } from "../card-features/hui-card-features";
 import {
   computeCardFeatureLayout,
   computeCardFeatureRows,
@@ -64,9 +65,10 @@ import { actionHandler } from "../common/directives/action-handler-directive";
 import { hasAction } from "../common/has-action";
 import type {
   LovelaceCard,
-  LovelaceCardEditor,
+  LovelaceConfigEditor,
   LovelaceGridOptions,
 } from "../types";
+import { migrateAreaCardConfig } from "./area/area-card-helpers";
 import { tileCardStyle } from "./tile/tile-card-style";
 import type { AreaCardConfig } from "./types";
 
@@ -109,7 +111,19 @@ export interface AreaCardFeatureContext extends LovelaceCardFeatureContext {
 
 @customElement("hui-area-card")
 export class HuiAreaCard extends LitElement implements LovelaceCard {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass!: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant) {
+    this._hass = hass;
+    this._cardFeatures?.forEach((features) => {
+      features.hass = hass;
+    });
+  }
 
   @property({ attribute: false }) public layout?: string;
 
@@ -118,8 +132,20 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   @state() private _featureContext: AreaCardFeatureContext = {};
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  private _states?: HassEntityStates;
+  @consumeStates({
+    filter: (entityId, _stateObj, host: HuiAreaCard) =>
+      host._isAreaEntity(entityId),
+    when: (host: HuiAreaCard) =>
+      Boolean(
+        host._config && host._registries?.entities && host._registries.devices
+      ),
+    watch: ["_config", "_registries"],
+  })
+  private _areaStates: HassEntityStates = {};
+
+  @state()
+  @consumeEntityStates({ entityIdPath: ["_areaSensorEntityIds"] })
+  private _areaSensorStates?: Record<string, HassEntityState> | null;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -134,39 +160,36 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   private _formatters?: HomeAssistantFormatters;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig?: HassConfig;
+
+  @queryAll("hui-card-features")
+  private _cardFeatures?: NodeListOf<HuiCardFeatures>;
 
   private _ratio: {
     w: number;
     h: number;
   } | null = null;
 
-  public static async getConfigElement(): Promise<LovelaceCardEditor> {
-    await import("../editor/config-elements/hui-area-card-editor");
-    return document.createElement("hui-area-card-editor");
+  public static async getConfigEditor(): Promise<LovelaceConfigEditor> {
+    const editor =
+      await import("../editor/config-elements/hui-area-card-editor");
+    return new editor.AreaCardEditor();
   }
 
-  public setConfig(config: AreaCardConfig): void {
-    if (!config.area) {
+  public setConfig(rawConfig: AreaCardConfig): void {
+    if (!rawConfig.area) {
       throw new Error("Specify an area");
     }
 
-    const displayType =
-      config.display_type || (config.show_camera ? "camera" : "picture");
-    const vertical = displayType === "compact" ? config.vertical : false;
+    const config = migrateAreaCardConfig(rawConfig);
 
-    // Backwards compatibility: convert navigation_path to tap_action
-    let tapAction = config.tap_action;
-    if (config.navigation_path && !tapAction) {
-      tapAction = {
-        action: "navigate",
-        navigation_path: config.navigation_path,
-      };
-    }
+    const displayType = config.display_type || "picture";
+    const vertical = displayType === "compact" ? config.vertical : false;
 
     // Set smart default for image_tap_action only for camera display type
     let imageTapAction = config.image_tap_action;
@@ -178,7 +201,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
       ...config,
       vertical,
       display_type: displayType,
-      tap_action: tapAction || { action: "none" },
+      tap_action: config.tap_action || { action: "none" },
       image_tap_action: imageTapAction,
     };
 
@@ -192,7 +215,13 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     hass: HomeAssistant
   ): Promise<AreaCardConfig> {
     const areas = Object.values(hass.areas);
-    return { type: "area", area: areas[0]?.area_id || "" };
+    // A missing list means no classes, so a new card has to list the defaults.
+    return {
+      type: "area",
+      area: areas[0]?.area_id || "",
+      alert_classes: [...DEVICE_CLASSES.binary_sensor],
+      sensor_classes: [...DEVICE_CLASSES.sensor],
+    };
   }
 
   public getCardSize(): number {
@@ -267,13 +296,19 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
   }
 
   private _handleImageAction(ev: ActionHandlerEvent) {
-    if (hasAction(this._config?.image_tap_action)) {
-      const entity =
-        this._config?.display_type === "camera"
-          ? this._getCameraEntity(this._config.area!)
-          : undefined;
+    const imageTapAction = this._config?.image_tap_action;
+    const entity =
+      this._config?.display_type === "camera"
+        ? this._getCameraEntity()
+        : undefined;
+    if (
+      hasAction(imageTapAction) &&
+      (imageTapAction?.action !== "more-info" ||
+        imageTapAction.entity ||
+        entity)
+    ) {
       fireEvent(this, "hass-action", {
-        config: { entity, tap_action: this._config!.image_tap_action },
+        config: { entity, tap_action: imageTapAction },
         action: ev.detail.action!,
       });
     } else {
@@ -281,76 +316,70 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     }
   }
 
-  // States only decide which entity ids exist here, so compare their ids
-  private _areaEntityIdsMemo = memoizeOne(
-    (
-      states: HassEntityStates,
-      _entityIds: string[],
-      registries: HomeAssistantRegistries,
-      areaId: string
-    ): string[] => {
-      const { entities, devices, areas, floors } = registries;
-      const filter = generateEntityFilter(
-        states,
-        entities,
-        devices,
-        areas,
-        floors,
-        {
-          area: areaId,
-          entity_category: "none",
-        }
-      );
-      return Object.keys(entities).filter(filter);
-    },
-    (newArgs, lastArgs) =>
-      newArgs.every((arg, i) => i === 0 || arg === lastArgs[i])
-  );
-
-  private _areaEntityIds(areaId: string): string[] {
-    const states = this._states;
-    const registries = this._registries;
-    if (
-      !states ||
-      !registries?.entities ||
-      !registries.devices ||
-      !registries.areas ||
-      !registries.floors
-    ) {
-      return [];
-    }
-    return this._areaEntityIdsMemo(
-      states,
-      getEntityIds(states),
-      registries,
-      areaId
+  private _isAreaEntity(entityId: string): boolean {
+    const areaId = this._config?.area;
+    const entities = this._registries?.entities;
+    const entry = entities?.[entityId];
+    return (
+      !!entry &&
+      !entry.hidden &&
+      !entry.entity_category &&
+      getEntityAreaId(entityId, entities!, this._registries!.devices) === areaId
     );
   }
 
+  protected get _areaSensorEntityIds(): string[] {
+    const areaId = this._config?.area;
+    const area = areaId ? this._registries?.areas?.[areaId] : undefined;
+    return [area?.temperature_entity_id, area?.humidity_entity_id].filter(
+      (entityId): entityId is string => !!entityId
+    );
+  }
+
+  private _orderedAreaEntityIds = memoizeOne(
+    (
+      areaId: string | undefined,
+      entities: HomeAssistantRegistries["entities"] | undefined,
+      devices: HomeAssistantRegistries["devices"] | undefined
+    ): string[] => {
+      if (!areaId || !entities || !devices) {
+        return [];
+      }
+      return Object.keys(entities).filter((entityId) => {
+        const entry = entities[entityId];
+        return (
+          !entry.hidden &&
+          !entry.entity_category &&
+          getEntityAreaId(entityId, entities, devices) === areaId
+        );
+      });
+    }
+  );
+
   private _domainEntityIds(
-    areaId: string,
     domains: string[],
     excludeEntities?: string[]
   ): string[] {
-    return this._areaEntityIds(areaId).filter(
+    return this._orderedAreaEntityIds(
+      this._config?.area,
+      this._registries?.entities,
+      this._registries?.devices
+    ).filter(
       (id) =>
-        domains.includes(computeDomain(id)) && !excludeEntities?.includes(id)
+        id in this._areaStates &&
+        domains.includes(computeDomain(id)) &&
+        !excludeEntities?.includes(id)
     );
   }
 
   private _groupedEntityIds(
-    areaId: string,
     domain: string,
     deviceClasses: string[],
     excludeEntities?: string[]
   ): Map<string, string[]> {
     const grouped = new Map<string, string[]>();
-    for (const entityId of this._domainEntityIds(
-      areaId,
-      [domain],
-      excludeEntities
-    )) {
-      const deviceClass = this._states?.[entityId]?.attributes.device_class;
+    for (const entityId of this._domainEntityIds([domain], excludeEntities)) {
+      const deviceClass = this._areaStates[entityId]?.attributes.device_class;
       if (!deviceClass || !deviceClasses.includes(deviceClass)) {
         continue;
       }
@@ -362,8 +391,8 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     return grouped;
   }
 
-  private _getCameraEntity(areaId: string): string | undefined {
-    return this._domainEntityIds(areaId, ["camera"])[0];
+  private _getCameraEntity(): string | undefined {
+    return this._domainEntityIds(["camera"])[0];
   }
 
   private _computeActiveAlertStates(): HassEntityState[] {
@@ -375,7 +404,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
       return [];
     }
     const groupedEntities = this._groupedEntityIds(
-      area.area_id,
       "binary_sensor",
       alertClasses,
       excludeEntities
@@ -389,10 +417,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
             return [];
           }
           return entityIds
-            .map(
-              (entityId) =>
-                this._states?.[entityId] as HassEntityState | undefined
-            )
+            .map((entityId) => this._areaStates[entityId])
             .filter((stateObj) => stateObj?.state === BINARY_STATE_ON);
         })
         .filter((activeAlerts) => activeAlerts.length > 0)
@@ -442,33 +467,25 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     const area = areaId ? this._registries?.areas?.[areaId] : undefined;
     const sensorClasses = this._config?.sensor_classes;
     const excludeEntities = this._config?.exclude_entities;
-    const states = this._states;
+    const states = this._areaStates;
+    const sensorStates = this._areaSensorStates;
     const entities = this._registries?.entities;
     const formatters = this._formatters;
-    if (
-      !area ||
-      !sensorClasses ||
-      !states ||
-      !entities ||
-      !formatters ||
-      !this._i18n
-    ) {
+    if (!area || !sensorClasses || !entities || !formatters || !this._i18n) {
       return undefined;
     }
     const locale = this._i18n.locale;
 
     const groupedEntities = this._groupedEntityIds(
-      area.area_id,
       "sensor",
       sensorClasses,
       excludeEntities
     );
 
-    const sensorStates = sensorClasses
+    return sensorClasses
       .map((sensorClass) => {
         if (sensorClass === "temperature" && area.temperature_entity_id) {
-          const stateObj = states[area.temperature_entity_id] as
-            HassEntityState | undefined;
+          const stateObj = sensorStates?.[area.temperature_entity_id];
           return !stateObj ||
             stateObj.state === UNAVAILABLE ||
             stateObj.state === UNKNOWN
@@ -476,8 +493,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
             : formatters.formatEntityState(stateObj);
         }
         if (sensorClass === "humidity" && area.humidity_entity_id) {
-          const stateObj = states[area.humidity_entity_id] as
-            HassEntityState | undefined;
+          const stateObj = sensorStates?.[area.humidity_entity_id];
           return !stateObj ||
             stateObj.state === UNAVAILABLE ||
             stateObj.state === UNKNOWN
@@ -520,7 +536,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
         const attrSources = SENSOR_ATTRIBUTE_SOURCES[sensorClass];
         if (attrSources) {
           const attrEntityIds = this._domainEntityIds(
-            area.area_id,
             attrSources.map((s) => s.domain),
             excludeEntities
           );
@@ -567,8 +582,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
       })
       .filter(Boolean)
       .join(STRINGS_SEPARATOR_DOT);
-
-    return sensorStates;
   }
 
   private _getAttributeUnit(sensorClass: string, domain: string): string {
@@ -648,9 +661,7 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
     const displayType = this._config.display_type || "picture";
 
     const cameraEntityId =
-      displayType === "camera"
-        ? this._getCameraEntity(area.area_id)
-        : undefined;
+      displayType === "camera" ? this._getCameraEntity() : undefined;
 
     const ignoreAspectRatio = this.layout === "grid" || this.layout === "panel";
 
@@ -696,7 +707,6 @@ export class HuiAreaCard extends LitElement implements LovelaceCard {
                               .cameraImage=${cameraEntityId}
                               .cameraView=${this._config.camera_view}
                               .image=${area.picture ? area.picture : undefined}
-                              .hass=${this.hass}
                               fit-mode="cover"
                               .aspectRatio=${
                                 ignoreAspectRatio

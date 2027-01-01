@@ -49,12 +49,25 @@ export const mainStyles = css`
     --safe-width: calc(100vw - var(--safe-area-inset-left) - var(--safe-area-inset-right));
     --safe-height: calc(100vh - var(--safe-area-inset-top) - var(--safe-area-inset-bottom));
 
+    /* 100svh and 100dvh, with a 100vh fallback. A var() can't fall back to
+     * an earlier vh declaration, so use these instead of svh and dvh.
+     */
+    --ha-small-viewport-height: 100vh;
+    --ha-dynamic-viewport-height: 100vh;
+
     /* dialog backdrop filter */
     --ha-dialog-scrim-backdrop-filter: brightness(68%);
 
     /* scrollbar */
     scrollbar-color: var(--scrollbar-thumb-color) transparent;
     scrollbar-width: thin;
+  }
+
+  @supports (height: 1dvh) {
+    html {
+      --ha-small-viewport-height: 100svh;
+      --ha-dynamic-viewport-height: 100dvh;
+    }
   }
 
   html::-webkit-scrollbar {

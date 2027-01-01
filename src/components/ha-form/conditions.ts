@@ -88,7 +88,9 @@ export const combineVisible = (
   return conditions;
 };
 
-const getConditionFields = (visible: HaFormVisible | undefined): string[] =>
+export const getConditionFields = (
+  visible: HaFormVisible | undefined
+): string[] =>
   visible === undefined || typeof visible === "boolean"
     ? []
     : ensureArray(visible).flatMap((condition) =>

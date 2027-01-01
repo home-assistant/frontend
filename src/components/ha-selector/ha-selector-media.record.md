@@ -56,6 +56,7 @@ Built on `LitElement`. Renders one or more `ha-media-item-picker`.
 
 - `behaviour.1` In multiple mode, filling the last picker adds an item and clearing one removes it. An empty list becomes no value.
 - `behaviour.2` In single mode a list value shows its first item.
+- `behaviour.3` In editable multiple mode, drag handles let users reorder two or more selected items. The empty picker stays at the end.
 
 **Content**
 
@@ -64,6 +65,7 @@ Built on `LitElement`. Renders one or more `ha-media-item-picker`.
 **Accessibility** `[review]`
 
 - `accessibility.1` In multiple mode the label is a plain `<label>` and isn't linked to the pickers.
+- `accessibility.2` Each drag handle has an accessible name and shows its keyboard shortcuts on focus. Alt+Up and Alt+Down move the focused item.
 
 **Integration** `[review]`
 

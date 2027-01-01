@@ -1,15 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { executeDebugConsole } from "../../src/data/debug_console";
-import type { HomeAssistant } from "../../src/types";
 
-const createHass = (userId: string) => {
-  const callWS = vi.fn().mockResolvedValue({});
-  return {
-    hass: { callWS, user: { id: userId } } as unknown as HomeAssistant,
-    callWS,
-  };
-};
+const createCallWS = () => vi.fn().mockResolvedValue({});
 
 const sessionIdOf = (callWS: ReturnType<typeof vi.fn>) =>
   callWS.mock.calls[0][0].session_id;
@@ -21,22 +14,22 @@ afterEach(() => {
 
 describe("debug console session", () => {
   it("uses one session per user", async () => {
-    const first = createHass("alice");
-    const again = createHass("alice");
-    const other = createHass("bob");
+    const first = createCallWS();
+    const again = createCallWS();
+    const other = createCallWS();
 
-    await executeDebugConsole(first.hass, "1");
-    await executeDebugConsole(again.hass, "1");
-    await executeDebugConsole(other.hass, "1");
+    await executeDebugConsole(first, "alice", "1");
+    await executeDebugConsole(again, "alice", "1");
+    await executeDebugConsole(other, "bob", "1");
 
-    expect(sessionIdOf(again.callWS)).toBe(sessionIdOf(first.callWS));
-    expect(sessionIdOf(other.callWS)).not.toBe(sessionIdOf(first.callWS));
+    expect(sessionIdOf(again)).toBe(sessionIdOf(first));
+    expect(sessionIdOf(other)).not.toBe(sessionIdOf(first));
   });
 
   it("stores the session, so a reload continues it", async () => {
-    const { hass, callWS } = createHass("carol");
+    const callWS = createCallWS();
 
-    await executeDebugConsole(hass, "1");
+    await executeDebugConsole(callWS, "carol", "1");
 
     expect(
       window.sessionStorage.getItem("tools-debug-console-session-carol")
@@ -47,9 +40,9 @@ describe("debug console session", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("Storage is blocked");
     });
-    const { hass, callWS } = createHass("dave");
+    const callWS = createCallWS();
 
-    await executeDebugConsole(hass, "1");
+    await executeDebugConsole(callWS, "dave", "1");
 
     expect(sessionIdOf(callWS)).toEqual(expect.any(String));
   });
@@ -64,18 +57,18 @@ describe("debug console sessions across tabs", () => {
 
   it("starts its own session in a tab opened from another one", async () => {
     const original = await openTab();
-    const first = createHass("erin");
-    await original.executeDebugConsole(first.hass, "1");
+    const first = createCallWS();
+    await original.executeDebugConsole(first, "erin", "1");
 
     // A tab opened from the original one gets a copy of its session storage.
     const copy = await openTab();
-    const second = createHass("erin");
-    await copy.executeDebugConsole(second.hass, "1");
+    const second = createCallWS();
+    await copy.executeDebugConsole(second, "erin", "1");
 
-    expect(sessionIdOf(second.callWS)).not.toBe(sessionIdOf(first.callWS));
+    expect(sessionIdOf(second)).not.toBe(sessionIdOf(first));
     expect(
       window.sessionStorage.getItem("tools-debug-console-session-erin")
-    ).toBe(sessionIdOf(second.callWS));
+    ).toBe(sessionIdOf(second));
   });
 
   it("gives one of two tabs claiming a session at once a new one", async () => {
@@ -87,17 +80,14 @@ describe("debug console sessions across tabs", () => {
     // Both start before either of them knows the session is in use.
     const first = await openTab();
     const second = await openTab();
-    const firstHass = createHass("grace");
-    const secondHass = createHass("grace");
+    const firstCallWS = createCallWS();
+    const secondCallWS = createCallWS();
     await Promise.all([
-      first.executeDebugConsole(firstHass.hass, "1"),
-      second.executeDebugConsole(secondHass.hass, "1"),
+      first.executeDebugConsole(firstCallWS, "grace", "1"),
+      second.executeDebugConsole(secondCallWS, "grace", "1"),
     ]);
 
-    const sessions = [
-      sessionIdOf(firstHass.callWS),
-      sessionIdOf(secondHass.callWS),
-    ];
+    const sessions = [sessionIdOf(firstCallWS), sessionIdOf(secondCallWS)];
     expect(sessions[0]).not.toBe(sessions[1]);
     expect(sessions).toContain("copied");
   });
@@ -110,8 +100,8 @@ describe("debug console sessions across tabs", () => {
     );
 
     const reloaded = await openTab();
-    const { hass, callWS } = createHass("frank");
-    await reloaded.executeDebugConsole(hass, "1");
+    const callWS = createCallWS();
+    await reloaded.executeDebugConsole(callWS, "frank", "1");
 
     expect(sessionIdOf(callWS)).toBe("before-reload");
   });

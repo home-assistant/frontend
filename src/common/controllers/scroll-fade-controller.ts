@@ -46,6 +46,14 @@ export class ScrollFadeController {
     return ref(this._setElement);
   }
 
+  /**
+   * Measures again, for content that changes width without a scroll or the
+   * target and its first children resizing, such as recycled rows.
+   */
+  public update() {
+    this._update();
+  }
+
   private _setElement = (element?: Element) => {
     if (element === this._element) {
       return;
@@ -59,6 +67,12 @@ export class ScrollFadeController {
       for (const child of element.children) {
         this._resizeObserver.observe(child);
       }
+    } else if (this.start || this.end) {
+      // Nothing is out of view once the target is gone, such as a list
+      // that's no longer rendered
+      this.start = false;
+      this.end = false;
+      this._host.requestUpdate();
     }
   };
 

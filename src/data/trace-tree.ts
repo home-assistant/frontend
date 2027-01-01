@@ -10,6 +10,8 @@ import type {
   ParallelAction,
   RepeatAction,
   SequenceAction,
+  WaitAction,
+  WaitForTriggerAction,
 } from "./script";
 import type {
   ActionTraceStep,
@@ -20,6 +22,7 @@ import type {
   TraceExtended,
   WaitActionTraceStep,
 } from "./trace";
+import { waitTakenSlot } from "./trace";
 
 export type TraceNodeType = "trigger" | "condition" | "action" | "chooseOption";
 
@@ -325,6 +328,35 @@ export class TraceTree {
         });
         break;
       }
+      case "wait_template":
+      case "wait_for_trigger": {
+        const wait = config as WaitAction | WaitForTriggerAction;
+        if (
+          !ensureArray(wait.on_complete ?? []).length &&
+          !ensureArray(wait.on_timeout ?? []).length
+        ) {
+          break;
+        }
+        const records = this.trace.trace[path] as
+          WaitActionTraceStep[] | undefined;
+        node.branches = (["on_complete", "on_timeout"] as const).map(
+          (choice) => {
+            const prefix = `${path}/${choice}/`;
+            const hasTrace =
+              !!records?.some(
+                (record) => waitTakenSlot(wait, record.result) === choice
+              ) || this._hasTracedSteps(prefix);
+            return this._branch(
+              `${path}/${choice}`,
+              prefix,
+              ensureArray<Action>(wait[choice] ?? []),
+              disabled,
+              hasTrace
+            );
+          }
+        );
+        break;
+      }
       case "repeat": {
         const repeat = config as RepeatAction;
         const prefix = `${path}/repeat/sequence/`;
@@ -576,7 +608,22 @@ export class TraceTree {
       }
 
       const result = (lastRecord as WaitActionTraceStep).result;
-      if (result?.wait || result?.enabled === false) {
+      if (result?.enabled === false) {
+        return true;
+      }
+      // A wait whose taken branch has actions is only finished once that
+      // branch is, which the caller checks like other blocks.
+      if (
+        result?.wait &&
+        !ensureArray(
+          action[
+            waitTakenSlot(
+              action as WaitAction | WaitForTriggerAction,
+              result
+            ) ?? "on_timeout"
+          ] ?? []
+        ).length
+      ) {
         return true;
       }
     }
@@ -597,9 +644,15 @@ export class TraceTree {
     const parts = path.split("/");
     for (let index = parts.length - 1; index > 0; index--) {
       if (
-        !["action", "sequence", "then", "else", "default"].includes(
-          parts[index - 1]
-        )
+        ![
+          "action",
+          "sequence",
+          "then",
+          "else",
+          "default",
+          "on_complete",
+          "on_timeout",
+        ].includes(parts[index - 1])
       ) {
         continue;
       }

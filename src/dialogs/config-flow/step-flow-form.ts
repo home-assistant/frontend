@@ -1,3 +1,4 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
@@ -18,6 +19,7 @@ import type {
 import "../../components/ha-markdown";
 import "../../components/ha-spinner";
 import { autocompleteLoginFields } from "../../data/auth";
+import { apiContext, internationalizationContext } from "../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -25,7 +27,10 @@ import {
 import type { DataEntryFlowStepForm } from "../../data/data_entry_flow";
 import { previewModule } from "../../data/preview";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant, ValueChangedEvent } from "../../types";
+import type {
+  HomeAssistantInternationalization,
+  ValueChangedEvent,
+} from "../../types";
 import type { FlowConfig } from "./show-dialog-data-entry-flow";
 import { configFlowContentStyles } from "./styles";
 
@@ -39,11 +44,16 @@ class StepFlowForm extends LitElement {
 
   @property({ attribute: false }) public step!: DataEntryFlowStepForm;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   // The integration domain this flow belongs to. Unlike `step.handler`, this is
   // the domain even for options flows (where the handler is the config entry id).
   @property({ attribute: false }) public domain?: string;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _loading = false;
 
@@ -101,7 +111,10 @@ class StepFlowForm extends LitElement {
 
     return html`
       <div class="content" @click=${this._clickHandler}>
-        ${this.flowConfig.renderShowFormStepDescription(this.hass, this.step)}
+        ${this.flowConfig.renderShowFormStepDescription(
+          this._i18n.localize,
+          this.step
+        )}
         ${
           this._errorMsg
             ? html`<ha-alert alert-type="error">${this._errorMsg}</ha-alert>`
@@ -112,7 +125,6 @@ class StepFlowForm extends LitElement {
             ? html`<ha-form
                 ${ref(this._formRef)}
                 ?autofocus=${this.autoFocus}
-                .hass=${this.hass}
                 .narrow=${this.narrow}
                 .data=${stepData}
                 .disabled=${this._loading}
@@ -134,12 +146,11 @@ class StepFlowForm extends LitElement {
         step.preview
           ? html`<div class="preview" @set-flow-errors=${this._setError}>
               <h3>
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.integrations.config_flow.preview"
                 )}:
               </h3>
               ${dynamicElement(`flow-preview-${previewModule(step.preview)}`, {
-                hass: this.hass,
                 domain: step.preview,
                 flowType: this.flowConfig.flowType,
                 handler: step.handler,
@@ -247,7 +258,7 @@ class StepFlowForm extends LitElement {
           checkAllRequiredFields(this.step.data_schema, stepData);
 
     if (!allRequiredInfoFilledIn) {
-      this._errorMsg = this.hass.localize(
+      this._errorMsg = this._i18n.localize(
         "ui.panel.config.integrations.config_flow.not_all_required_fields"
       );
       return;
@@ -281,7 +292,8 @@ class StepFlowForm extends LitElement {
 
     try {
       const step = await this.flowConfig.handleFlowStep(
-        this.hass,
+        this._api.callApi,
+        this._i18n.loadBackendTranslation,
         this.step.flow_id,
         toSendData
       );
@@ -328,7 +340,7 @@ class StepFlowForm extends LitElement {
 
   private _labelCallback = (field: HaFormSchema, _data, options): string =>
     this.flowConfig.renderShowFormStepFieldLabel(
-      this.hass,
+      this._i18n.localize,
       this.step,
       field,
       options
@@ -339,21 +351,25 @@ class StepFlowForm extends LitElement {
     options
   ): string | TemplateResult =>
     this.flowConfig.renderShowFormStepFieldHelper(
-      this.hass,
+      this._i18n.localize,
       this.step,
       field,
       options
     );
 
   private _errorCallback = (error: string) =>
-    this.flowConfig.renderShowFormStepFieldError(this.hass, this.step, error);
+    this.flowConfig.renderShowFormStepFieldError(
+      this._i18n.localize,
+      this.step,
+      error
+    );
 
   private _localizeValueCallback = (
     key: string,
     values?: Record<string, string>
   ) =>
     this.flowConfig.renderShowFormStepFieldLocalizeValue(
-      this.hass,
+      this._i18n.localize,
       this.step,
       key,
       values

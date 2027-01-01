@@ -57,6 +57,7 @@ Built on `LitElement`. Shows a skeleton read from its own content while that con
 - `state.2` Before the first reading or under a custom skeleton, the whole content is hidden. Otherwise only the parts that have a piece are hidden.
 - `state.3` With nothing to read yet, one plain skeleton fills it.
 - `state.4` Off screen, the pieces don't animate.
+- `state.5` The skeleton fades in once loading has lasted 500ms, so a quick load shows the content without it. Where `--ha-skeleton-overlay-appear` is `none`, it shows at once.
 
 **Behaviour** `[review]`
 
@@ -66,6 +67,9 @@ Built on `LitElement`. Shows a skeleton read from its own content while that con
 - `behaviour.4` When loading ends, each part fades in to its own opacity or colour, at once with reduced motion.
 - `behaviour.5` Nested overlays can hide the same element. Only the last one to let go puts it back.
 - `behaviour.6` Elements can change how they are read or be left out with `data-skeleton`.
+- `behaviour.7` With a `skeleton-key`, the overlay remembers the height its content settles at, per width, and holds it while loading next time. The height is looked up again when the width changes.
+- `behaviour.8` While `estimating`, content with no height of its own holds the latest height remembered under `skeleton-type-key`, else `estimatedHeight`.
+- `behaviour.9` Content that settles into a new size, or finishes loading, fires a `skeleton-settling` event that goes on to any overlay around it, which remembers its size again.
 
 **Content** `[review]`
 
@@ -94,7 +98,7 @@ Built on `LitElement`. Shows a skeleton read from its own content while that con
 
 `[review]`
 
-A `LitElement` that reads the content with `extractSkeleton` in `common/dom/extract-skeleton.ts`, hides parts with inline styles and renders `ha-skeleton` pieces. No custom properties of its own.
+A `LitElement` that reads the content with `extractSkeleton` in `common/dom/extract-skeleton.ts`, hides parts with inline styles and renders `ha-skeleton` pieces. Remembered heights are stored by `skeleton-sizes.ts` in local storage. The only custom property to set is `--ha-skeleton-overlay-appear`, set to `none` to show the skeleton at once.
 
 ## 4. Usage
 

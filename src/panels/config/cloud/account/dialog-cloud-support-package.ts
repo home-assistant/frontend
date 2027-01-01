@@ -1,6 +1,10 @@
+import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-alert";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
@@ -8,20 +12,30 @@ import "../../../../components/ha-markdown-element";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-spinner";
 import { fetchSupportPackage } from "../../../../data/cloud";
-import type { HomeAssistant } from "../../../../types";
+import { apiContext } from "../../../../data/context";
+import type { HomeAssistantApi } from "../../../../types";
 import { fileDownload } from "../../../../util/file_download";
 
 @customElement("dialog-cloud-support-package")
 export class DialogSupportPackage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private _open = false;
 
   @state() private _supportPackage?: string;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
   public showDialog() {
     this._open = true;
-    this._loadSupportPackage();
+  }
+
+  protected updated(changedProps: PropertyValues) {
+    super.updated(changedProps);
+    if (changedProps.has("_open") && this._open) {
+      this._loadSupportPackage();
+    }
   }
 
   private _dialogClosed(): void {
@@ -40,7 +54,7 @@ export class DialogSupportPackage extends LitElement {
       <ha-dialog
         .open=${this._open}
         width="full"
-        .headerTitle=${this.hass.localize(
+        .headerTitle=${this._localize(
           "ui.panel.config.cloud.account.download_support_package"
         )}
         @closed=${this._dialogClosed}
@@ -54,7 +68,7 @@ export class DialogSupportPackage extends LitElement {
             : html`
                 <div class="progress-container">
                   <ha-spinner></ha-spinner>
-                  ${this.hass.localize(
+                  ${this._localize(
                     "ui.panel.config.cloud.account.support_package_generating_preview"
                   )}...
                 </div>
@@ -62,7 +76,7 @@ export class DialogSupportPackage extends LitElement {
         }
         <div slot="footer" class="footer">
           <ha-alert>
-            ${this.hass.localize(
+            ${this._localize(
               "ui.panel.config.cloud.account.support_package_privacy_warning"
             )}
           </ha-alert>
@@ -73,10 +87,10 @@ export class DialogSupportPackage extends LitElement {
               appearance="plain"
               @click=${this.closeDialog}
             >
-              ${this.hass.localize("ui.common.close")}
+              ${this._localize("ui.common.close")}
             </ha-button>
             <ha-button slot="primaryAction" @click=${this._download}>
-              ${this.hass.localize("ui.common.download")}
+              ${this._localize("ui.common.download")}
             </ha-button>
           </ha-dialog-footer>
         </div>
@@ -85,7 +99,10 @@ export class DialogSupportPackage extends LitElement {
   }
 
   private async _loadSupportPackage() {
-    this._supportPackage = await fetchSupportPackage(this.hass);
+    const supportPackage = await fetchSupportPackage(this._api.callApi);
+    if (this._open) {
+      this._supportPackage = supportPackage;
+    }
   }
 
   private async _download() {

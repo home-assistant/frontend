@@ -27,6 +27,11 @@ const isEmpty = (obj: Record<string, unknown>): boolean => {
   return true;
 };
 
+const isMapping = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.getPrototypeOf(value) === Object.prototype;
+
 @customElement("ha-yaml-editor")
 export class HaYamlEditor extends LitElement {
   @property() public value?: any;
@@ -51,6 +56,13 @@ export class HaYamlEditor extends LitElement {
   public inDialog = false;
 
   @property({ type: Boolean }) public required = false;
+
+  /**
+   * Report YAML which is not a mapping, like a string or a list, as invalid.
+   * Empty YAML is still valid.
+   */
+  @property({ attribute: "require-mapping", type: Boolean })
+  public requireMapping = false;
 
   @property({ attribute: "copy-clipboard", type: Boolean })
   public copyClipboard = false;
@@ -199,6 +211,19 @@ export class HaYamlEditor extends LitElement {
       }
     } else {
       parsed = {};
+    }
+    if (
+      isValid &&
+      this.requireMapping &&
+      parsed !== null &&
+      parsed !== undefined &&
+      !isMapping(parsed)
+    ) {
+      isValid = false;
+      errorMsg = this._i18n!.localize(
+        "ui.components.yaml-editor.error_not_mapping"
+      );
+      yamlError = { reason: errorMsg };
     }
     this._codeEditor?.setYamlError(yamlError);
 

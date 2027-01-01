@@ -4,10 +4,8 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { styleMap } from "lit/directives/style-map";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { connectionContext, uiContext } from "../data/context";
 import { subscribeLabFeature } from "../data/labs";
-import type { HomeAssistantConnection, HomeAssistantUI } from "../types";
 
 interface Snowflake {
   id: number;
@@ -22,16 +20,18 @@ interface Snowflake {
 export class HaSnowflakes extends LitElement {
   @property({ type: Boolean }) public narrow = false;
 
-  @consume({ context: connectionContext, subscribe: true })
-  @transform<HomeAssistantConnection, Connection>({
-    transformer: ({ connection }) => connection,
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: ({ themes }) => themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: ({ themes }) => themes?.darkMode,
   })
   private _darkMode?: boolean;
 

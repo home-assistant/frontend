@@ -45,6 +45,7 @@ export class HuiEmptyStateCard extends LitElement implements LovelaceCard {
       <ha-card
         class=${classMap({
           "content-only": this._config.content_only ?? false,
+          placeholder: this._config.placeholder ?? false,
         })}
       >
         <div class="container">
@@ -157,6 +158,14 @@ export class HuiEmptyStateCard extends LitElement implements LovelaceCard {
       background: none;
       box-shadow: none;
       border: none;
+    }
+    .placeholder {
+      background: none;
+      box-shadow: none;
+      border: 2px dashed var(--divider-color);
+    }
+    .placeholder .container {
+      padding: var(--ha-space-6) var(--ha-space-4);
     }
   `;
 }

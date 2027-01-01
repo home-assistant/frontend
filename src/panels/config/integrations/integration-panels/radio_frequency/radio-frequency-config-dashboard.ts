@@ -1,24 +1,26 @@
 import { mdiCheck, mdiCloseCircleOutline } from "@mdi/js";
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-card";
 import "../../../../../components/ha-icon-next";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-nav";
+import { statesContext } from "../../../../../data/context";
 import { UNAVAILABLE } from "../../../../../data/entity/entity";
 import { FALLBACK_DOMAIN_ICONS } from "../../../../../data/icons";
-import type { RadioFrequencyTransmitter } from "../../../../../data/radio_frequency";
+import type { RadioFrequencyDevice } from "../../../../../data/radio_frequency";
 import { DOMAIN } from "../../../../../data/radio_frequency";
 import "../../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant, Route } from "../../../../../types";
+import type { Route } from "../../../../../types";
 
 @customElement("radio-frequency-config-dashboard")
 export class RadioFrequencyConfigDashboard extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public route!: Route;
 
   @property({ type: Boolean }) public narrow = false;
@@ -26,23 +28,35 @@ export class RadioFrequencyConfigDashboard extends LitElement {
   @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
   @property({ attribute: false })
-  public transmitters: RadioFrequencyTransmitter[] = [];
+  public devices: RadioFrequencyDevice[] = [];
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: RadioFrequencyConfigDashboard, states) {
+      return this.devices.filter((device) => {
+        const stateObj = states?.[device.entity_id];
+        return stateObj && stateObj.state !== UNAVAILABLE;
+      }).length;
+    },
+    watch: ["devices"],
+  })
+  private _online?: number;
 
   protected render(): TemplateResult {
-    const total = this.transmitters.length;
-    const online = this.transmitters.filter((transmitter) => {
-      const stateObj = this.hass.states[transmitter.entity_id];
-      return stateObj && stateObj.state !== UNAVAILABLE;
-    }).length;
+    const total = this.devices.length;
+    const online = this._online ?? 0;
     const isOffline = online === 0;
     const status = isOffline ? "offline" : "online";
     const statusIcon = isOffline ? mdiCloseCircleOutline : mdiCheck;
 
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
-        .header=${this.hass.localize("ui.panel.config.radio_frequency.title")}
+        .header=${this._localize("ui.panel.config.radio_frequency.title")}
         back-path="/config/connectivity"
       >
         <div class="container">
@@ -53,11 +67,11 @@ export class RadioFrequencyConfigDashboard extends LitElement {
                   <ha-svg-icon .path=${statusIcon}></ha-svg-icon>
                 </div>
                 <div class="details">
-                  ${this.hass.localize(
+                  ${this._localize(
                     `ui.panel.config.radio_frequency.status_${status}`
                   )}<br />
                   <small>
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.radio_frequency.devices_online_summary",
                       { online, total }
                     )}
@@ -74,7 +88,7 @@ export class RadioFrequencyConfigDashboard extends LitElement {
           <ha-card class="network-card">
             <div class="card-content">
               <ha-list-nav
-                .ariaLabel=${this.hass.localize(
+                .ariaLabel=${this._localize(
                   "ui.panel.config.radio_frequency.title"
                 )}
               >
@@ -84,7 +98,7 @@ export class RadioFrequencyConfigDashboard extends LitElement {
                     .path=${FALLBACK_DOMAIN_ICONS[DOMAIN]}
                   ></ha-svg-icon>
                   <div slot="headline">
-                    ${this.hass.localize(
+                    ${this._localize(
                       "ui.panel.config.radio_frequency.devices_count",
                       { count: total }
                     )}

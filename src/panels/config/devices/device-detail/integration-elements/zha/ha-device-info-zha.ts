@@ -1,12 +1,16 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../../../common/translations/localize";
 import "../../../../../../components/ha-expansion-panel";
+import { apiContext } from "../../../../../../data/context";
 import type { DeviceRegistryEntry } from "../../../../../../data/device/device_registry";
 import type { ZHADevice } from "../../../../../../data/zha";
 import { fetchZHADevice, ZHADeviceType } from "../../../../../../data/zha";
 import { haStyle } from "../../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../../types";
 import {
   computeZHADeviceType,
   formatAsPaddedHex,
@@ -15,9 +19,12 @@ import {
 
 @customElement("ha-device-info-zha")
 export class HaDeviceInfoZha extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public device!: DeviceRegistryEntry;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _zhaDevice?: ZHADevice;
 
@@ -30,7 +37,7 @@ export class HaDeviceInfoZha extends LitElement {
       if (!zigbeeConnection) {
         return;
       }
-      fetchZHADevice(this.hass, zigbeeConnection[1]).then((device) => {
+      fetchZHADevice(this._api.callWS, zigbeeConnection[1]).then((device) => {
         this._zhaDevice = device;
       });
     }
@@ -48,50 +55,47 @@ export class HaDeviceInfoZha extends LitElement {
             ? html`<div>Nwk: ${formatAsPaddedHex(this._zhaDevice.nwk)}</div>`
             : srcId
               ? html`<div>
-                  ${this.hass.localize(
-                    "ui.panel.config.zha.device_page.src_id"
-                  )}:
+                  ${this._localize("ui.panel.config.zha.device_page.src_id")}:
                   ${srcId}
                 </div>`
               : html`<div>IEEE: ${this._zhaDevice.ieee}</div>`
         }
         <div>
-          Device Type:
-          ${computeZHADeviceType(this._zhaDevice, this.hass.localize)}
+          Device Type: ${computeZHADeviceType(this._zhaDevice, this._localize)}
         </div>
         <div>
           LQI:
           ${
             this._zhaDevice.lqi ||
-            this.hass!.localize("ui.dialogs.zha_device_info.unknown")
+            this._localize("ui.dialogs.zha_device_info.unknown")
           }
         </div>
         <div>
           RSSI:
           ${
             this._zhaDevice.rssi ||
-            this.hass!.localize("ui.dialogs.zha_device_info.unknown")
+            this._localize("ui.dialogs.zha_device_info.unknown")
           }
         </div>
         <div>
-          ${this.hass!.localize("ui.dialogs.zha_device_info.last_seen")}:
+          ${this._localize("ui.dialogs.zha_device_info.last_seen")}:
           ${
             this._zhaDevice.last_seen ||
-            this.hass!.localize("ui.dialogs.zha_device_info.unknown")
+            this._localize("ui.dialogs.zha_device_info.unknown")
           }
         </div>
         <div>
-          ${this.hass!.localize("ui.dialogs.zha_device_info.power_source")}:
+          ${this._localize("ui.dialogs.zha_device_info.power_source")}:
           ${
             this._zhaDevice.power_source ||
-            this.hass!.localize("ui.dialogs.zha_device_info.unknown")
+            this._localize("ui.dialogs.zha_device_info.unknown")
           }
         </div>
         ${
           this._zhaDevice.quirk_applied
             ? html`
                 <div>
-                  ${this.hass!.localize("ui.dialogs.zha_device_info.quirk")}:
+                  ${this._localize("ui.dialogs.zha_device_info.quirk")}:
                   ${this._zhaDevice.quirk_class}
                 </div>
               `

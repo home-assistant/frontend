@@ -1,12 +1,16 @@
+import type { ContextType } from "@lit/context";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-spinner";
 import "../../../../components/ha-vacuum-segment-area-mapper";
 import type { HaVacuumSegmentAreaMapper } from "../../../../components/ha-vacuum-segment-area-mapper";
+import { apiContext } from "../../../../data/context";
 import {
   dirtyStateContext,
   type DirtyStateContext,
@@ -19,12 +23,10 @@ import {
   getExtendedEntityRegistryEntry,
   updateEntityRegistryEntry,
 } from "../../../../data/entity/entity_registry";
-import type { HomeAssistant, ValueChangedEvent } from "../../../../types";
+import type { ValueChangedEvent } from "../../../../types";
 
 @customElement("ha-more-info-view-vacuum-segment-mapping")
 export class HaMoreInfoViewVacuumSegmentMapping extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public params!: { entityId: string };
 
   @consume({ context: dirtyStateContext, subscribe: true })
@@ -33,6 +35,11 @@ export class HaMoreInfoViewVacuumSegmentMapping extends LitElement {
     Record<string, string[]>,
     "vacuum-segment-mapping"
   >;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _areaMapping?: Record<string, string[]>;
 
@@ -50,7 +57,7 @@ export class HaMoreInfoViewVacuumSegmentMapping extends LitElement {
     if (!this.params.entityId) return;
 
     this._entry = await getExtendedEntityRegistryEntry(
-      this.hass.callWS,
+      this._api.callWS,
       this.params.entityId
     );
 
@@ -82,7 +89,7 @@ export class HaMoreInfoViewVacuumSegmentMapping extends LitElement {
     };
 
     try {
-      await updateEntityRegistryEntry(this.hass.callWS, this.params.entityId, {
+      await updateEntityRegistryEntry(this._api.callWS, this.params.entityId, {
         options_domain: "vacuum",
         options: options,
       });
@@ -116,7 +123,7 @@ export class HaMoreInfoViewVacuumSegmentMapping extends LitElement {
 
         <div class="footer">
           <ha-button @click=${this._save} .disabled=${this._submitting}>
-            ${this.hass.localize("ui.common.save")}
+            ${this._localize("ui.common.save")}
           </ha-button>
         </div>
       </div>

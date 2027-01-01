@@ -4,13 +4,8 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { apiContext, configContext, uiContext } from "../../data/context";
-import type {
-  HomeAssistantApi,
-  HomeAssistantConfig,
-  HomeAssistantUI,
-} from "../../types";
+import type { HomeAssistantApi } from "../../types";
 import {
   brandsUrl,
   extractDomainFromBrandUrl,
@@ -115,16 +110,18 @@ export class HaMediaBrowserThumbnail extends LitElement {
   @property() public url?: string;
 
   @state()
-  @consume({ context: uiContext, subscribe: true })
-  @transform<HomeAssistantUI, boolean | undefined>({
-    transformer: (ui) => ui?.themes?.darkMode,
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes?.darkMode,
   })
   private _darkMode?: boolean;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (config) => config?.auth?.data.hassUrl,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (config) => config?.auth?.data.hassUrl,
   })
   private _hassUrl?: string;
 

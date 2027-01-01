@@ -25,14 +25,16 @@ export const computeEntityUnitDisplay = (
   if (
     !stateObj ||
     stateObj.state === UNAVAILABLE ||
-    stateObj.state === UNKNOWN ||
-    (!config.attribute && stateObj.attributes.device_class === "duration")
+    stateObj.state === UNKNOWN
   ) {
     return "";
   }
 
+  const isDuration =
+    !config.attribute && stateObj.attributes.device_class === "duration";
+
   // check for an explicitly defined unit in config
-  if (config.unit) {
+  if (config.unit && !isDuration) {
     return config.unit;
   }
 
@@ -40,6 +42,8 @@ export const computeEntityUnitDisplay = (
   const parts = config.attribute
     ? formatters.formatEntityAttributeValueToParts(stateObj, config.attribute)
     : formatters.formatEntityStateToParts(stateObj);
+  const unit = unitFromParts(parts);
 
-  return unitFromParts(parts);
+  // A duration formatted like "1h 30m" has no unit part to replace
+  return config.unit && unit ? config.unit : unit;
 };

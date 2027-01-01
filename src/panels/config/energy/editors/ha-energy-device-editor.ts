@@ -4,14 +4,24 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../../../../common/decorators/consume";
-import { transform } from "../../../../common/decorators/transform";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/entity/ha-statistic-picker";
 import "../../../../components/ha-alert";
 import "../../../../components/input/ha-input";
 import type { HaInput } from "../../../../components/input/ha-input";
 import type { DeviceConsumptionEnergyPreference } from "../../../../data/energy";
+import type {
+  EnergyResourceDefinition,
+  EnergyUsageUnitClass,
+} from "../../../../data/energy-resources";
+import {
+  ENERGY_RESOURCE_MAP,
+  getUnitClassDeviceClass,
+} from "../../../../data/energy-resources";
 import {
   computeAmbiguousEnergyDevices,
   computeEnergyLabel,
@@ -34,7 +44,10 @@ import type {
   HomeAssistantFormatters,
   ValueChangedEvent,
 } from "../../../../types";
-import type { IntegralUnits } from "../dialogs/energy-integral";
+import type {
+  IntegralDeviceClass,
+  IntegralUnits,
+} from "../dialogs/energy-integral";
 import { confirmIntegrals, integralUnits } from "../dialogs/energy-integral";
 import "../dialogs/ha-energy-upstream-device-picker";
 import type {
@@ -42,15 +55,13 @@ import type {
   EnergyEditorStatus,
 } from "./energy-editor";
 import {
+  deviceTranslationPrefix,
   EnergyEditorMixin,
   energyEditorStyles,
   preselectedStatistics,
 } from "./energy-editor";
 
-const energyUnitClasses = ["energy"];
-const powerUnitClasses = ["power"];
-
-// Without an energy sensor, saving offers to create one from the power sensor
+// Without a consumption sensor, saving offers to create one from the rate sensor
 type DeviceConsumptionDraft = Partial<DeviceConsumptionEnergyPreference>;
 
 @customElement("ha-energy-device-editor")
@@ -62,12 +73,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
 
@@ -82,9 +91,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   private _entities!: ContextType<typeof entitiesContext>;
 
   @state()
-  @consume({ context: statesContext, subscribe: true })
-  @transform<ContextType<typeof statesContext>, string>({
-    transformer: function (this: HaEnergyDeviceEditor, states) {
+  @consume({
+    context: statesContext,
+    subscribe: true,
+    transform: function (this: HaEnergyDeviceEditor, states) {
       const statRate = this._device?.stat_rate;
       return statRate
         ? states?.[statRate]?.attributes.unit_of_measurement
@@ -96,9 +106,9 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
 
   @state() private _device?: DeviceConsumptionDraft;
 
-  @state() private _energy_units?: string[];
+  @state() private _units?: Partial<Record<EnergyUsageUnitClass, string[]>>;
 
-  @state() private _power_units?: string[];
+  @state() private _rateUnits?: string[];
 
   @state() private _error?: string;
 
@@ -106,7 +116,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
 
   private _excludeList?: string[];
 
-  private _excludeListPower?: string[];
+  private _excludeListRate?: string[];
 
   private _possibleParents: DeviceConsumptionEnergyPreference[] = [];
 
@@ -126,7 +136,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     this._excludeList = params.device_consumptions
       .map((entry) => entry.stat_consumption)
       .filter((id) => id !== this._device?.stat_consumption);
-    this._excludeListPower = params.device_consumptions
+    this._excludeListRate = params.device_consumptions
       .map((entry) => entry.stat_rate)
       .filter((id) => id && id !== this._device?.stat_rate) as string[];
     this._initDirtyTracking({ type: "deep" }, this._device ?? null);
@@ -134,20 +144,86 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
       ? {}
       : preselectedStatistics(["stat_consumption"]);
     if (stat_consumption) {
-      this._device = { stat_consumption };
+      this._device = { resource: params.resource, stat_consumption };
       this._computePossibleParents();
       this._updateDirtyState(this._device);
     }
     this._loadUnits();
   }
 
+  private get _definition(): EnergyResourceDefinition {
+    return ENERGY_RESOURCE_MAP[this.params.resource];
+  }
+
+  private get _unitClasses(): EnergyUsageUnitClass[] {
+    return this.params.allowedUnitClass
+      ? [this.params.allowedUnitClass]
+      : this._definition.usageUnitClasses;
+  }
+
+  // Device classes tell apart resources whose unit classes overlap
+  private get _deviceClasses(): string[] | undefined {
+    const definition = this._definition;
+    return definition.usageUnitClasses.length > 1
+      ? this._unitClasses.flatMap(
+          (unitClass) => definition.deviceClasses[unitClass] ?? []
+        )
+      : undefined;
+  }
+
+  // The unit class a consumption sensor created from the rate sensor has
+  private get _integralUnitClass(): EnergyUsageUnitClass | undefined {
+    switch (this._definition.rateUnitClass) {
+      case "power":
+        return "energy";
+      case "volume_flow_rate":
+        return "volume";
+      default:
+        return undefined;
+    }
+  }
+
+  private get _integralDeviceClass(): IntegralDeviceClass {
+    return getUnitClassDeviceClass(
+      this.params.resource,
+      this._integralUnitClass!
+    ) as IntegralDeviceClass;
+  }
+
+  private _t(key: string, params?: Record<string, string>): string {
+    return this._localize(
+      `ui.panel.config.energy.${deviceTranslationPrefix(this.params.resource)}.dialog.${key}` as LocalizeKeys,
+      params
+    );
+  }
+
   private async _loadUnits() {
-    const [energy, power] = await Promise.all([
-      getSensorDeviceClassConvertibleUnits(this._api.callWS, "energy"),
-      getSensorDeviceClassConvertibleUnits(this._api.callWS, "power"),
+    const resource = this.params.resource;
+    const definition = this._definition;
+    const [rateUnits, ...usageUnits] = await Promise.all([
+      definition.rateUnitClass
+        ? getSensorDeviceClassConvertibleUnits(
+            this._api.callWS,
+            definition.rateUnitClass
+          )
+        : { units: [] },
+      ...definition.usageUnitClasses.map((unitClass) =>
+        getSensorDeviceClassConvertibleUnits(
+          this._api.callWS,
+          getUnitClassDeviceClass(resource, unitClass)
+        )
+      ),
     ]);
-    this._energy_units = energy.units;
-    this._power_units = power.units;
+    if (this.params.resource !== resource) {
+      return;
+    }
+    this._rateUnits = rateUnits.units;
+    this._units = Object.fromEntries(
+      definition.usageUnitClasses.map((unitClass, index) => [
+        unitClass,
+        usageUnits[index].units,
+      ])
+    );
   }
 
   // Label the device would get without a display name, so the placeholder
@@ -234,6 +310,22 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   }
 
   protected render() {
+    const resource = this.params.resource;
+    const definition = this._definition;
+    const pickableUnit = this._unitClasses
+      .flatMap((unitClass) => this._units?.[unitClass] ?? [])
+      .join(", ");
+    // Electricity and heat name their meters after energy and power
+    const usageKey =
+      definition.usageUnitClasses.length === 1 &&
+      definition.usageUnitClasses[0] === "energy"
+        ? "device_consumption_energy"
+        : `device_consumption_${resource}`;
+    const rateKey =
+      definition.rateUnitClass === "power"
+        ? "device_consumption_power"
+        : `device_consumption_${resource}_flow_rate`;
+
     return html`
       ${
         this._error
@@ -243,23 +335,17 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
       <div class="group">
         <ha-statistic-picker
           .helpMissingEntityUrl=${energyStatisticHelpUrl}
-          .includeUnitClass=${energyUnitClasses}
+          .includeUnitClass=${this._unitClasses}
+          .includeDeviceClass=${this._deviceClasses}
           .value=${this._device?.stat_consumption}
-          .label=${this._localize(
-            "ui.panel.config.energy.device_consumption.dialog.device_consumption_energy"
-          )}
+          .label=${this._t(usageKey)}
           .excludeStatistics=${this._excludeList}
           @value-changed=${this._statisticChanged}
           .disabled=${this._saving}
-          .helper=${this._localize(
-            "ui.panel.config.energy.device_consumption.dialog.selected_stat_intro",
-            { unit: this._energy_units?.join(", ") || "" }
-          )}
+          .helper=${this._t("selected_stat_intro", { unit: pickableUnit })}
         ></ha-statistic-picker>
         <ha-input
-          .label=${this._localize(
-            "ui.panel.config.energy.device_consumption.dialog.display_name"
-          )}
+          .label=${this._t("display_name")}
           .disabled=${!this._device || this._saving}
           .value=${this._device?.name || ""}
           .placeholder=${this._namePlaceholder()}
@@ -270,37 +356,34 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
 
       <wa-divider></wa-divider>
 
-      <ha-statistic-picker
-        .includeUnitClass=${powerUnitClasses}
-        .value=${this._device?.stat_rate}
-        .label=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.device_consumption_power"
-        )}
-        .excludeStatistics=${this._excludeListPower}
-        @value-changed=${this._powerStatisticChanged}
-        .disabled=${this._saving}
-        .helper=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.selected_stat_intro",
-          { unit: this._power_units?.join(", ") || "" }
-        )}
-      ></ha-statistic-picker>
+      ${
+        definition.rateUnitClass
+          ? html`<ha-statistic-picker
+                .includeUnitClass=${[definition.rateUnitClass]}
+                .value=${this._device?.stat_rate}
+                .label=${this._t(rateKey)}
+                .excludeStatistics=${this._excludeListRate}
+                @value-changed=${this._rateStatisticChanged}
+                .disabled=${this._saving}
+                .invalid=${!!this._rateError()}
+                .errorMessage=${this._rateError()}
+                .helper=${this._t("selected_stat_intro", {
+                  unit: this._rateUnits?.join(", ") || "",
+                })}
+              ></ha-statistic-picker>
 
-      <wa-divider></wa-divider>
+              <wa-divider></wa-divider>`
+          : nothing
+      }
 
       <ha-energy-upstream-device-picker
-        .label=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.included_in_device"
-        )}
-        .helper=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.included_in_device_helper"
-        )}
+        .label=${this._t("included_in_device")}
+        .helper=${this._t("included_in_device_helper")}
         .value=${this._device?.included_in_stat}
         .possibleParents=${this._possibleParents}
         .devices=${this.params.device_consumptions}
         .statsMetadata=${this.params.statsMetadata}
-        .emptyLabel=${this._localize(
-          "ui.panel.config.energy.device_consumption.dialog.no_upstream_devices"
-        )}
+        .emptyLabel=${this._t("no_upstream_devices")}
         .disabled=${!this._device || this._saving}
         @value-changed=${this._parentChanged}
       ></ha-energy-upstream-device-picker>
@@ -308,7 +391,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   }
 
   private async _statisticChanged(ev: ValueChangedEvent<string>) {
-    const device: DeviceConsumptionDraft = { ...this._device };
+    const device: DeviceConsumptionDraft = {
+      ...this._device,
+      resource: this.params.resource,
+    };
     if (ev.detail.value) {
       device.stat_consumption = ev.detail.value;
     } else {
@@ -344,9 +430,10 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     }
   }
 
-  private _powerStatisticChanged(ev: ValueChangedEvent<string>) {
+  private _rateStatisticChanged(ev: ValueChangedEvent<string>) {
     const newDevice: DeviceConsumptionDraft = {
       ...this._device,
+      resource: this.params.resource,
       stat_rate: ev.detail.value,
     };
     if (!newDevice.stat_rate) {
@@ -383,11 +470,33 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
   }
 
   private _integralUnits(): IntegralUnits | undefined {
-    const statRate = this._device?.stat_rate;
-    if (!statRate || !this._energy_units) {
+    const unitClass = this._integralUnitClass;
+    const units = unitClass && this._units?.[unitClass];
+    if (
+      !this._device?.stat_rate ||
+      !units ||
+      !this._unitClasses.includes(unitClass)
+    ) {
       return undefined;
     }
-    return integralUnits(this._rateUnit, this._energy_units);
+    return integralUnits(this._rateUnit, units);
+  }
+
+  private _rateError(): string | undefined {
+    if (
+      this._definition.rateUnitClass !== "volume_flow_rate" ||
+      this._device?.stat_consumption ||
+      !this._device?.stat_rate ||
+      !this._units ||
+      this._integralUnits()
+    ) {
+      return undefined;
+    }
+    return this._t(
+      this._unitClasses.includes("volume")
+        ? "flow_rate_no_volume"
+        : "flow_rate_energy_sources"
+    );
   }
 
   public async save(): Promise<boolean> {
@@ -400,11 +509,15 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     this._saving = true;
     try {
       const statConsumption =
-        draft.stat_consumption ?? (await this._energyFromPower(draft));
+        draft.stat_consumption ?? (await this._usageFromRate(draft));
       if (!statConsumption) {
         return false;
       }
-      const device = { ...draft, stat_consumption: statConsumption };
+      const device = {
+        ...draft,
+        resource: params.resource,
+        stat_consumption: statConsumption,
+      };
       if (isCurrent()) {
         this._device = device;
         this._updateDirtyState(device);
@@ -426,7 +539,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     }
   }
 
-  private async _energyFromPower(
+  private async _usageFromRate(
     draft: DeviceConsumptionDraft
   ): Promise<string | undefined> {
     const statRate = draft.stat_rate!;
@@ -434,11 +547,12 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
     if (!units) {
       return undefined;
     }
+    const deviceClass = this._integralDeviceClass;
     const sensors = await confirmIntegrals(this, {
       api: this._api,
       localize: this._localize,
       formatEntityName: this._formatEntityName,
-      deviceClass: "energy",
+      deviceClass,
       states: this._states,
       entities: this._entities,
       requests: [
@@ -446,7 +560,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
           rate: statRate,
           units,
           name: this._localize(
-            "ui.panel.config.energy.integral.energy.sensor_name",
+            `ui.panel.config.energy.integral.${deviceClass}.sensor_name`,
             {
               name: computeEnergyLabel(
                 this._states,
@@ -459,9 +573,7 @@ export class HaEnergyDeviceEditor extends EnergyEditorMixin(
           ),
         },
       ],
-      intro: this._localize(
-        "ui.panel.config.energy.device_consumption.dialog.energy_sensor_needed"
-      ),
+      intro: this._t(`${deviceClass}_sensor_needed`),
       exclude: this._excludeList,
       statsMetadata: this.params.statsMetadata,
     });

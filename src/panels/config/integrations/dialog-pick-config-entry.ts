@@ -1,16 +1,17 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dialog";
 import "../../../components/item/ha-list-item-button";
 import "../../../components/list/ha-list-base";
 import { ERROR_STATES, RECOVERABLE_STATES } from "../../../data/config_entries";
-import type { HomeAssistant } from "../../../types";
 import type { PickConfigEntryDialogParams } from "./show-pick-config-entry-dialog";
 
 @customElement("dialog-pick-config-entry")
 export class DialogPickConfigEntry extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: PickConfigEntryDialogParams;
 
@@ -34,7 +35,8 @@ export class DialogPickConfigEntry extends LitElement {
     if (!this._params) {
       return nothing;
     }
-    const title = this.hass.localize(
+
+    const title = this._localize(
       `component.${this._params.domain}.config_subentries.${this._params.subFlowType}.initiate_flow.user`
     );
     return html`

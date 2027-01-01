@@ -3,12 +3,18 @@ import { ReactiveElement } from "lit";
 import { customElement, property } from "lit/decorators";
 import { fireEvent } from "../../../common/dom/fire_event";
 import "../../../components/ha-svg-icon";
+import "../../../components/skeleton/ha-skeleton-overlay";
 import type { LovelaceBadgeConfig } from "../../../data/lovelace/config/badge";
+import { isCustomType } from "../../../data/lovelace_custom_cards";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import { getConfigEntityId } from "../common/get-config-entity-id";
 import { createBadgeElement } from "../create-element/create-badge-element";
-import { createErrorBadgeConfig } from "../create-element/create-element-base";
+import {
+  createErrorBadgeConfig,
+  lovelaceElementPending,
+} from "../create-element/create-element-base";
 import type { LovelaceBadge } from "../types";
 
 declare global {
@@ -26,9 +32,46 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
 
   @property({ attribute: false }) public config?: LovelaceBadgeConfig;
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (!this._element || !hass) {
+      return;
+    }
+    try {
+      this._element.hass = this._legacyHassStates.apply(hass);
+    } catch (e: any) {
+      this._loadElement(createErrorBadgeConfig(e.message, null));
+    }
+    this.setupConditionalListeners();
+    this._updateVisibility();
+  }
 
   private _elementConfig?: LovelaceBadgeConfig;
+
+  private _loadingElement = false;
+
+  private _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._loadingElement || !this._element) {
+        return;
+      }
+      try {
+        this._element.hass = hass;
+      } catch (e: any) {
+        this._loadElement(createErrorBadgeConfig(e.message, null));
+        return;
+      }
+      this._updateVisibility();
+    },
+  });
 
   public load() {
     if (!this.config) {
@@ -38,6 +81,15 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
   }
 
   private _element?: LovelaceBadge;
+
+  /* Holds the badge, and draws its skeleton while its code loads */
+  private _overlay = document.createElement("ha-skeleton-overlay");
+
+  constructor() {
+    super();
+    this._overlay.style.borderRadius =
+      "var(--ha-badge-border-radius, var(--ha-border-radius-pill))";
+  }
 
   protected createRenderRoot() {
     return this;
@@ -62,40 +114,73 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
   }
 
   private _loadElement(config: LovelaceBadgeConfig) {
-    this._element = createBadgeElement(config);
-    this._elementConfig = config;
-    if (this.hass) {
-      this._element.hass = this.hass;
-    }
-    this._element.preview = this.preview;
-    // Update element when the visibility of the badge changes, e.g. custom badge
-    this._element.addEventListener("badge-visibility-changed", (ev: Event) => {
-      ev.stopPropagation();
-      this._updateVisibility();
-    });
-    this._element.addEventListener(
-      "ll-upgrade",
-      (ev: Event) => {
-        ev.stopPropagation();
-        if (this.hass) {
-          this._element!.hass = this.hass;
+    this._loadingElement = true;
+    try {
+      this._element = createBadgeElement(config);
+      this._elementConfig = config;
+      this._legacyHassStates.setActive(isCustomType(config.type ?? ""));
+      if (this._hass) {
+        this._element.hass = this._legacyHassStates.apply(this._hass);
+      }
+      this._element.preview = this.preview;
+      // Update element when the visibility of the badge changes, e.g. custom badge
+      this._element.addEventListener(
+        "badge-visibility-changed",
+        (ev: Event) => {
+          ev.stopPropagation();
+          this._updateVisibility();
         }
-        fireEvent(this, "badge-updated");
-      },
-      { once: true }
-    );
-    this._element.addEventListener(
-      "ll-rebuild",
-      (ev: Event) => {
-        ev.stopPropagation();
-        this._loadElement(config);
-        fireEvent(this, "badge-updated");
-      },
-      { once: true }
-    );
-    while (this.lastChild) {
-      this.removeChild(this.lastChild);
+      );
+      this._element.addEventListener(
+        "ll-upgrade",
+        (ev: Event) => {
+          ev.stopPropagation();
+          if (this._hass) {
+            this._element!.hass = this._legacyHassStates.apply(this._hass);
+          }
+          fireEvent(this, "badge-updated");
+        },
+        { once: true }
+      );
+      this._element.addEventListener(
+        "ll-rebuild",
+        (ev: Event) => {
+          ev.stopPropagation();
+          this._loadElement(config);
+          fireEvent(this, "badge-updated");
+        },
+        { once: true }
+      );
+      while (this.lastChild) {
+        this.removeChild(this.lastChild);
+      }
+
+      this._overlay.replaceChildren();
+      this.appendChild(this._overlay);
+
+      // A badge whose code is still loading has nothing to show yet, so it
+      // holds a badge's size for the wave until it does
+      const element = this._element;
+      const pending = lovelaceElementPending(element);
+      this._overlay.loading = pending !== undefined;
+      this._overlay.style.minHeight = pending
+        ? "var(--ha-badge-size, 36px)"
+        : "";
+      this._overlay.style.minWidth = pending
+        ? "calc(var(--ha-badge-size, 36px) * 3)"
+        : "";
+
+      pending?.then(() => {
+        if (this._element === element) {
+          this._overlay.loading = false;
+          this._overlay.style.minHeight = "";
+          this._overlay.style.minWidth = "";
+        }
+      });
+    } finally {
+      this._loadingElement = false;
     }
+
     this._updateVisibility();
   }
 
@@ -129,11 +214,8 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
           }
         }
       }
-      if (changedProps.has("hass") || changedProps.has("preview")) {
+      if (changedProps.has("preview")) {
         try {
-          if (this.hass) {
-            this._element.hass = this.hass;
-          }
           this._element.preview = this.preview;
         } catch (e: any) {
           this._loadElement(createErrorBadgeConfig(e.message, null));
@@ -141,13 +223,13 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
       }
     }
 
-    if (changedProps.has("hass") || changedProps.has("preview")) {
+    if (changedProps.has("preview")) {
       this._updateVisibility();
     }
   }
 
   protected _updateVisibility(conditionsMet?: boolean) {
-    if (!this._element || !this.hass) {
+    if (!this._element || !this._hass) {
       return;
     }
 
@@ -181,12 +263,12 @@ export class HuiBadge extends ConditionalListenerMixin<LovelaceBadgeConfig>(
 
     if (this._element.connectedWhileHidden === true) {
       if (!this._element.parentElement) {
-        this.appendChild(this._element);
+        this._overlay.appendChild(this._element);
       }
     } else if (!visible && this._element.parentElement) {
-      this.removeChild(this._element);
+      this._overlay.removeChild(this._element);
     } else if (visible && !this._element.parentElement) {
-      this.appendChild(this._element);
+      this._overlay.appendChild(this._element);
     }
   }
 }

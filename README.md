@@ -13,13 +13,7 @@ This is the repository for the official [Home Assistant](https://home-assistant.
 - Initial setup: `script/setup`
 - Development: [Instructions](https://contributors.home-assistant.io/frontend/development/)
 - Production build: `pnpm build`
-- Gallery: `cd gallery && script/develop_gallery`
-
-## Frontend development
-
-### Classic environment
-
-A complete guide can be found at the following [link](https://www.home-assistant.io/developers/frontend/). It describes a short guide for the build of project.
+- Gallery: `pnpm dev:gallery`
 
 ## License
 

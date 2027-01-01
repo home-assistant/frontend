@@ -6,6 +6,7 @@ import "./compress.js";
 import "./entry-html.js";
 import "./gather-static.js";
 import "./gen-icons-json.js";
+import "./gen-integration-collections.js";
 import "./licenses.js";
 import "./locale-data.js";
 import "./service-worker.js";
@@ -23,6 +24,7 @@ gulp.task(
     gulp.parallel(
       "gen-service-worker-app-dev",
       "gen-icons-json",
+      "gen-integration-collections",
       "gen-pages-app-dev",
       "build-translations",
       "build-locale-data"
@@ -42,6 +44,7 @@ gulp.task(
     "clean",
     gulp.parallel(
       "gen-icons-json",
+      "gen-integration-collections",
       "build-translations",
       "build-locale-data",
       "gen-licenses"
@@ -66,6 +69,7 @@ gulp.task(
     "clean",
     gulp.parallel(
       "gen-icons-json",
+      "gen-integration-collections",
       "build-translations",
       "build-locale-data",
       "gen-licenses"

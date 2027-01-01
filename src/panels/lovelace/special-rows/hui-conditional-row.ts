@@ -1,4 +1,5 @@
 import { customElement } from "lit/decorators";
+import { hasCustomType } from "../../../data/lovelace_custom_cards";
 import type { EntitiesCardEntityConfig } from "../cards/types";
 import { applyDefaultColor } from "../common/entity-color-config";
 import { HuiConditionalBase } from "../components/hui-conditional-base";
@@ -21,6 +22,8 @@ class HuiConditionalRow extends HuiConditionalBase implements LovelaceRow {
     }
 
     const { color } = config as EntitiesCardEntityConfig;
+
+    this._legacyHassStates.setActive(hasCustomType([config.row]));
 
     this._element = createRowElement(
       applyDefaultColor(config.row as EntitiesCardEntityConfig, color)

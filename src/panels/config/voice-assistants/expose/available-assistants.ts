@@ -1,13 +1,13 @@
 import memoizeOne from "memoize-one";
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { CloudStatus } from "../../../../data/cloud";
 import { isComponentLoaded } from "../../../../common/config/is_component_loaded";
-import type { HomeAssistant } from "../../../../types";
 
 export const getAvailableAssistants = memoizeOne(
-  (cloudStatus: CloudStatus | undefined, hass: HomeAssistant) => {
+  (cloudStatus: CloudStatus | undefined, config: HassConfig) => {
     const showAssistants: string[] = [];
 
-    if (isComponentLoaded(hass.config, "conversation")) {
+    if (isComponentLoaded(config, "conversation")) {
       showAssistants.push("conversation");
     }
 

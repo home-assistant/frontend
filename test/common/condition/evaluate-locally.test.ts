@@ -244,15 +244,15 @@ describe("evaluateConditionsLocally", () => {
         }),
       ])
     ).toBe(false);
-    // ¬(AND) with a false child is decided regardless of the unknown one
+    // ¬(OR) with a true child is decided regardless of the unknown one
     expect(
       evaluate([
         cond({
           condition: "not",
-          conditions: [{ entity: "light.on", state: "off" }, template],
+          conditions: [{ entity: "light.on", state: "on" }, template],
         }),
       ])
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("stays unknown when the outcome depends on an unknown sibling", () => {

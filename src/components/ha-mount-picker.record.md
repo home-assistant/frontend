@@ -52,7 +52,7 @@ Built on `LitElement`. Wraps `ha-select` with the Supervisor's network storage m
 
 - `state.1` Error: shows an `ha-alert` when the Supervisor isn't loaded or the mounts can't be fetched.
 - `state.2` Renders nothing while the mounts load.
-- `state.3` Mismatch: for backup with no value, it sets its own value to the default backup mount but fires no `value-changed`, so the parent doesn't get that value.
+- `state.3` For backup with no value, it shows the default backup mount as its own value, but doesn't pass it on with `value-changed`, on purpose. An empty value means the default mount to the Supervisor.
 
 **Behaviour** `[review]`
 
@@ -62,7 +62,7 @@ Built on `LitElement`. Wraps `ha-select` with the Supervisor's network storage m
 **Content** `[review]`
 
 - `content.1` Each option shows an icon for its usage and a description of the mount.
-- `content.2` Mismatch: the data disk option label falls back to hard-coded English when localisation isn't available.
+- `content.2` The data disk option label falls back to hard-coded English when localisation isn't available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -92,5 +92,14 @@ A `LitElement` that fetches the mounts on first render and renders `ha-select`.
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                                                        | Reason                                                                                                                                                                                                                                                                          | By          |
+| ---------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 2026-12-16 | English fallback when a translation is missing, on purpose      | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack.                                                 | bramkragten |
+| 2026-12-16 | The default backup mount is shown but not passed on, on purpose | An empty value means the default mount to the Supervisor. Passing it on would mark actions as changed when they open, and keep them on the current mount if the default changes later. Agreed on Slack. [More](#the-default-backup-mount-is-shown-but-not-passed-on-on-purpose) | bramkragten |
+
+### The default backup mount is shown but not passed on, on purpose
+
+- **Why:** an empty value means the default mount to the Supervisor. Passing the default on would mark actions as changed when they open, and keep them on the current mount if the default changes later.
+- **Considered:** passing the default on with `value-changed`.
+- **Gave up:** while the value is empty, the picker's own value differs from its parent's.
+- **Reopen when:** the picker can show the default without overwriting `value`.

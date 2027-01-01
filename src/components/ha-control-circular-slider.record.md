@@ -7,10 +7,10 @@ figma: "[open]"
 related: []
 lifecycle: built
 status:
-  requirements: stub
+  requirements: draft
   design: stub
   implementation: stub
-  usage: stub
+  usage: draft
 editors: []
 ---
 
@@ -20,7 +20,9 @@ editors: []
 
 ### Purpose
 
-`[open]`
+`[review]`
+
+A control circular slider is a round dial, open at the bottom, for a target value like a temperature or humidity. It can also show the current value as a small dot on the track, so people see where they are and where they are going.
 
 ### Scope
 
@@ -30,7 +32,9 @@ Built on `LitElement`. Draws an SVG arc slider.
 
 ### Out of scope
 
-`[open]`
+`[review]`
+
+- A setting in a form or on a settings page. That is a slider.
 
 ### Anatomy
 
@@ -60,6 +64,7 @@ Built on `LitElement`. Draws an SVG arc slider.
 - `state.3` Inactive: the coloured arcs are hidden.
 - `state.4` Pressed: while dragging, position transitions are turned off.
 - `state.5` Focus visible: the active arc gets thicker.
+- `state.6` Disabled: the track and the current value marker stay visible.
 
 **Behaviour** `[review]`
 
@@ -70,9 +75,9 @@ Built on `LitElement`. Draws an SVG arc slider.
 - `behaviour.5` Values snap to the step and stay within min and max.
 - `behaviour.6` Mismatch: after a tap or drag the code tries to focus the slider with the id `#slider`, which never matches, so focus does not move.
 
-**Content**
+**Content** `[review]`
 
-`[open]`
+- `content.1` The dial itself shows no text.
 
 **Accessibility** `[review]`
 
@@ -81,10 +86,12 @@ Built on `LitElement`. Draws an SVG arc slider.
 - `accessibility.3` Low and high handles can have their own accessible names, falling back to the label.
 - `accessibility.4` Mismatch: the key handler only checks disabled, so a read-only slider can still be changed with the keyboard.
 - `accessibility.5` Mismatch: `aria-disabled` is set on the arc, but the arc is not drawn while disabled, so it is never true.
+- `accessibility.6` The arrow keys don't swap in a right-to-left language.
+- `accessibility.7` The area that reacts to a pointer reaches beyond the track.
 
-**Integration**
+**Integration** `[review]`
 
-`[open]`
+- `integration.1` In the more-info dialogs, the target and current value are printed in the middle of the dial by the surrounding component.
 
 ### Ruled out
 
@@ -103,12 +110,29 @@ Built on `LitElement`. Draws an SVG arc slider.
 
 ## 4. Usage
 
-`[open]`
+`[review]`
+
+**When to use**
+
+- A target value of a device, like a temperature or humidity, on a screen whose main job is to change the state of that device.
+
+**Use something else**
+
+- Forms and settings: a slider (`src/components/ha-slider.record.md`). A control circular slider in a settings form looks out of place, and takes far more room than it needs.
+
+**Guidelines**
+
+- Give every control circular slider a label that names the target value, like **Target temperature**. In the dual version, name the two handles, like **Heat to** and **Cool to**. The dial shows no text, so the label is what screen readers announce.
+- Pick the mode by direction, like the thermostat does: fill from the start when heating, from the end when cooling, and the whole track when the direction doesn't matter.
+- Use the dual version for a range, like heating and cooling at once.
+- Use the inactive state for a device that is off.
 
 ## 5. Decision log
 
-| Date          | Decision                                                           | Reason                                                                              | By           |
-| ------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------ |
-| before record | After snapping to the step, the value is clamped again             | Rounding to the step can go past min or max when they are not multiples of the step | code comment |
-| before record | The handle uses a circle element for interaction, not the arc path | Safari handles pointer events on dashed strokes poorly                              | code comment |
-| before record | A pushed handle remembers where it was                             | So it can return there if the drag comes back                                       | code comment |
+| Date          | Decision                                                                                         | Reason                                                                                                             | By                        |
+| ------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| before record | After snapping to the step, the value is clamped again                                           | Rounding to the step can go past min or max when they are not multiples of the step                                | code comment              |
+| before record | The handle uses a circle element for interaction, not the arc path                               | Safari handles pointer events on dashed strokes poorly                                                             | code comment              |
+| before record | A pushed handle remembers where it was                                                           | So it can return there if the drag comes back                                                                      | code comment              |
+| before record | Migrated from the contributors site                                                              | [Controls](https://contributors.home-assistant.io/design/components/controls/), contributors site commit `270b5a8` | contributors site         |
+| 2026-12-05    | The high handle is named by the high label, falling back to the label, as `accessibility.3` says | Design review of #56520: the code is the source of truth                                                           | Matthias (matthiasdebaat) |

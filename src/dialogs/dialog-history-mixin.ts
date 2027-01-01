@@ -40,6 +40,10 @@ export const DialogHistoryMixin = <
 
     private _hasManagerHistoryEntry = false;
 
+    // Depth of the current level, also while a dialog opened over this one
+    // has replaced its history entry
+    private _historyDepth = 0;
+
     private _historyPending = false;
 
     private _closedWhileHistoryPending = false;
@@ -62,12 +66,14 @@ export const DialogHistoryMixin = <
       }
 
       // Navigating back in history goes up a level instead of closing
-      if (
-        !this._historyClosing &&
-        historyState &&
-        this.restoreHistoryLevel(this._ownHistoryData(historyState))
-      ) {
-        return false;
+      if (!this._historyClosing && historyState) {
+        const level = this._ownHistoryData(historyState);
+        if (this.restoreHistoryLevel(level)) {
+          if (level) {
+            this._historyDepth = level.depth;
+          }
+          return false;
+        }
       }
 
       if (!this._historyClosing) {
@@ -93,17 +99,21 @@ export const DialogHistoryMixin = <
     }
 
     protected pushHistoryLevel(level: L) {
-      const current = this._ownHistoryData(mainWindow.history.state);
-      if (!current) {
+      // Code that runs on after closing may still pick a level
+      if (this._historyClosing || !this.isConnected) {
+        return;
+      }
+      if (!this._historyDepth) {
         this._hasManagerHistoryEntry =
           mainWindow.history.state?.dialog === this.localName;
       }
+      this._historyDepth++;
       mainWindow.history.pushState(
         {
           dialogData: {
             ...level,
             dialogId: this._historyId,
-            depth: (current?.depth ?? 0) + 1,
+            depth: this._historyDepth,
           },
         },
         ""
@@ -124,7 +134,13 @@ export const DialogHistoryMixin = <
     // Goes back to the opener entry, where the dialog manager closes this
     // dialog as the top one, so a dialog below it stays open.
     private _unwindHistory(): boolean {
-      const depth = this._ownHistoryData(mainWindow.history.state)?.depth;
+      const { state } = mainWindow.history;
+      const depth =
+        this._ownHistoryData(state)?.depth ??
+        // A dialog opened over this one replaced the current level's entry
+        (state?.dialog && state.dialog !== this.localName
+          ? this._historyDepth
+          : undefined);
       if (!depth) {
         return false;
       }

@@ -12,23 +12,23 @@ export interface EntityConfigFlow {
 }
 
 export const fetchEntityConfigFlow = async (
-  api: HomeAssistantApi,
+  callWS: HomeAssistant["callWS"],
   entities: HomeAssistant["entities"] | undefined,
   entityId: string
 ): Promise<EntityConfigFlow | undefined> => {
   if (!entities || !(entityId in entities)) {
     return undefined;
   }
-  const regEntry = await getExtendedEntityRegistryEntry(api.callWS, entityId);
+  const regEntry = await getExtendedEntityRegistryEntry(callWS, entityId);
   if (!regEntry.config_entry_id) {
     return undefined;
   }
   const { config_entry: entry } = await getConfigEntry(
-    api.callWS,
+    callWS,
     regEntry.config_entry_id
   );
   if (regEntry.config_subentry_id) {
-    const subEntry = (await getSubEntries(api.callWS, entry.entry_id)).find(
+    const subEntry = (await getSubEntries(callWS, entry.entry_id)).find(
       (sub) => sub.subentry_id === regEntry.config_subentry_id
     );
     if (

@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import hash from "object-hash";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import { fireEvent } from "../common/dom/fire_event";
 import { rewriteHtmlUrls } from "../common/dom/rewrite-html-urls";
 import { internationalizationContext } from "../data/context";
@@ -14,7 +13,6 @@ import {
   userContentId,
 } from "../resources/markdown-user-content";
 import { renderMarkdown } from "../resources/render-markdown";
-import type { HomeAssistantInternationalization } from "../types";
 import { CacheManager } from "../util/cache-manager";
 
 const h = (template: ReturnType<typeof unsafeHTML>) => html`${template}`;
@@ -58,9 +56,10 @@ class HaMarkdownElement extends ReactiveElement {
       value?.heading !== oldValue?.heading ||
       value?.backReference !== oldValue?.backReference,
   })
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FootnoteLabels>({
-    transformer: ({ localize }) => {
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ localize }) => {
       const heading = localize("ui.components.markdown.footnotes");
 
       const backReference = localize(

@@ -10,7 +10,7 @@ import "./ha-state-icon";
 export class HaEntityIdIcon extends LitElement {
   @state()
   @consumeEntityState({ entityIdPath: ["entityId"] })
-  private stateObj?: HassEntityState;
+  private stateObj?: HassEntityState | null;
 
   @property({ attribute: false }) public entityId!: string;
 

@@ -1,14 +1,15 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../layouts/hass-subpage";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import "./cloud-forgot-password-card";
 
 @customElement("cloud-forgot-password")
 export class CloudForgotPassword extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -19,16 +20,12 @@ export class CloudForgotPassword extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         .narrow=${this.narrow}
         back-path="/config/cloud/login"
-        .header=${this.hass.localize(
-          "ui.panel.config.cloud.forgot_password.title"
-        )}
+        .header=${this._localize("ui.panel.config.cloud.forgot_password.title")}
       >
         <div class="content">
           <cloud-forgot-password-card
-            .hass=${this.hass}
             .email=${this.email}
           ></cloud-forgot-password-card>
         </div>

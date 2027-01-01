@@ -35,6 +35,16 @@ describe("matchesListFilter", () => {
     expect(matchesListFilter(["a"], ["a"])).toBe(true);
     expect(matchesListFilter(["a"], ["b"])).toBe(false);
   });
+
+  it("matches the texts of an item against the patterns", () => {
+    const value = { patterns: ["light.*kitchen"] };
+    expect(matchesListFilter(value, [], ["Light.Big_Kitchen"])).toBe(true);
+    expect(matchesListFilter(value, [], ["light.hall"])).toBe(false);
+    expect(matchesListFilter(value, [], undefined)).toBe(false);
+    expect(
+      matchesListFilter({ ids: ["a"], patterns: ["x*"] }, ["a"], ["y"])
+    ).toBe(true);
+  });
 });
 
 // Filters send a plain list when "No …" isn't picked, which stored filters and

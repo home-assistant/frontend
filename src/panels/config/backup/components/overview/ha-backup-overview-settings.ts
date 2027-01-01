@@ -1,8 +1,11 @@
 import { mdiCalendar, mdiDatabase, mdiPuzzle, mdiUpload } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
+import type { ContextType } from "@lit/context";
+import type { Connection } from "home-assistant-js-websocket";
 import { customElement, property, state } from "lit/decorators";
 import { isComponentLoaded } from "../../../../../common/config/is_component_loaded";
+import { consume } from "../../../../../common/decorators/consume";
 import { navigate } from "../../../../../common/navigate";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-card";
@@ -17,13 +20,35 @@ import {
   getFormattedBackupTime,
   isLocalAgent,
 } from "../../../../../data/backup";
+import {
+  configContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../../../../data/context";
 import { getRecorderInfo } from "../../../../../data/recorder";
 import { haStyle } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
+import type { HomeAssistantConfig } from "../../../../../types";
 
 @customElement("ha-backup-overview-settings")
 class HaBackupBackupsSummary extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _hassConfig!: HomeAssistantConfig["config"];
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection!: Connection;
 
   @property({ attribute: false }) public config!: BackupConfig;
 
@@ -41,8 +66,8 @@ class HaBackupBackupsSummary extends LitElement {
   }
 
   private async _checkDbOption() {
-    if (isComponentLoaded(this.hass.config, "recorder")) {
-      const info = await getRecorderInfo(this.hass.connection);
+    if (isComponentLoaded(this._hassConfig, "recorder")) {
+      const info = await getRecorderInfo(this._connection);
       this._showDbOption = info.db_in_default_location;
     } else {
       this._showDbOption = false;
@@ -54,7 +79,7 @@ class HaBackupBackupsSummary extends LitElement {
     const { recurrence } = config.schedule;
 
     if (recurrence === BackupScheduleRecurrence.NEVER) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.backup.overview.settings.schedule_never"
       );
     }
@@ -62,12 +87,12 @@ class HaBackupBackupsSummary extends LitElement {
     const time: string | undefined | null =
       this.config.schedule.time &&
       getFormattedBackupTime(
-        this.hass.locale,
-        this.hass.config,
+        this._i18n.locale,
+        this._hassConfig,
         this.config.schedule.time
       );
 
-    let scheduleText = this.hass.localize(
+    let scheduleText = this._i18n.localize(
       "ui.panel.config.backup.overview.settings.schedule_never"
     );
 
@@ -79,7 +104,7 @@ class HaBackupBackupsSummary extends LitElement {
         BackupScheduleRecurrence.CUSTOM_DAYS &&
         configDays.length === 7)
     ) {
-      scheduleText = this.hass.localize(
+      scheduleText = this._i18n.localize(
         `ui.panel.config.backup.overview.settings.schedule_${!this.config.schedule.time ? "optimized_" : ""}daily`,
         {
           time,
@@ -95,7 +120,7 @@ class HaBackupBackupsSummary extends LitElement {
         configDays.includes("sat") &&
         configDays.includes("sun")
       ) {
-        scheduleText = this.hass.localize(
+        scheduleText = this._i18n.localize(
           `ui.panel.config.backup.overview.settings.schedule_${!this.config.schedule.time ? "optimized_" : ""}weekend`,
           {
             time,
@@ -106,20 +131,20 @@ class HaBackupBackupsSummary extends LitElement {
         !configDays.includes("sat") &&
         !configDays.includes("sun")
       ) {
-        scheduleText = this.hass.localize(
+        scheduleText = this._i18n.localize(
           `ui.panel.config.backup.overview.settings.schedule_${!this.config.schedule.time ? "optimized_" : ""}weekdays`,
           {
             time,
           }
         );
       } else {
-        scheduleText = this.hass.localize(
+        scheduleText = this._i18n.localize(
           `ui.panel.config.backup.overview.settings.schedule_${!this.config.schedule.time ? "optimized_" : ""}days`,
           {
             count: configDays.length,
             days: configDays
               .map((dayCode) =>
-                this.hass.localize(
+                this._i18n.localize(
                   `ui.panel.config.backup.overview.settings.${configDays.length > 2 ? "short_weekdays" : "weekdays"}.${dayCode}`
                 )
               )
@@ -130,16 +155,16 @@ class HaBackupBackupsSummary extends LitElement {
       }
     }
 
-    let copiesText = this.hass.localize(
+    let copiesText = this._i18n.localize(
       `ui.panel.config.backup.overview.settings.schedule_copies_all`
     );
     if (copies) {
-      copiesText = this.hass.localize(
+      copiesText = this._i18n.localize(
         `ui.panel.config.backup.overview.settings.schedule_copies_backups`,
         { count: copies }
       );
     } else if (days) {
-      copiesText = this.hass.localize(
+      copiesText = this._i18n.localize(
         `ui.panel.config.backup.overview.settings.schedule_copies_days`,
         { count: days }
       );
@@ -150,18 +175,19 @@ class HaBackupBackupsSummary extends LitElement {
 
   private _addonsDescription(config: BackupConfig): string {
     if (config.create_backup.include_all_addons) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.backup.overview.settings.apps_all"
       );
     }
     const count = config.create_backup.include_addons?.length;
     if (count) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.backup.overview.settings.apps_many",
         { count }
       );
     }
-    return this.hass.localize(
+
+    return this._i18n.localize(
       "ui.panel.config.backup.overview.settings.apps_none"
     );
   }
@@ -178,37 +204,40 @@ class HaBackupBackupsSummary extends LitElement {
     if (offsiteLocations.length) {
       if (offsiteLocations.length === 1) {
         const name = computeBackupAgentName(
-          this.hass.localize,
+          this._i18n.localize,
           offsiteLocations[0],
           this.agents
         );
-        return this.hass.localize(
+
+        return this._i18n.localize(
           "ui.panel.config.backup.overview.settings.locations_one",
           { name }
         );
       }
-      return this.hass.localize(
+
+      return this._i18n.localize(
         "ui.panel.config.backup.overview.settings.locations_many",
         { count: offsiteLocations.length }
       );
     }
     if (hasLocal) {
-      return this.hass.localize(
+      return this._i18n.localize(
         "ui.panel.config.backup.overview.settings.locations_local_only"
       );
     }
-    return this.hass.localize(
+
+    return this._i18n.localize(
       "ui.panel.config.backup.overview.settings.locations_none"
     );
   }
 
   render() {
-    const isHassio = this.hass.config.components.includes("hassio");
+    const isHassio = isComponentLoaded(this._hassConfig, "hassio");
 
     return html`
       <ha-card class="my-backups">
         <div class="card-header">
-          ${this.hass.localize(
+          ${this._i18n.localize(
             "ui.panel.config.backup.overview.settings.title"
           )}
         </div>
@@ -220,7 +249,7 @@ class HaBackupBackupsSummary extends LitElement {
                 ${this._scheduleDescription(this.config)}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.overview.settings.schedule"
                 )}
               </div>
@@ -232,16 +261,16 @@ class HaBackupBackupsSummary extends LitElement {
                 ${
                   this._showDbOption &&
                   this.config.create_backup.include_database
-                    ? this.hass.localize(
+                    ? this._i18n.localize(
                         "ui.panel.config.backup.overview.settings.data_settings_history"
                       )
-                    : this.hass.localize(
+                    : this._i18n.localize(
                         "ui.panel.config.backup.overview.settings.data_settings_only"
                       )
                 }
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.overview.settings.data"
                 )}
               </div>
@@ -259,7 +288,7 @@ class HaBackupBackupsSummary extends LitElement {
                         ${this._addonsDescription(this.config)}
                       </div>
                       <div slot="supporting-text">
-                        ${this.hass.localize(
+                        ${this._i18n.localize(
                           "ui.panel.config.backup.overview.settings.apps"
                         )}
                       </div>
@@ -274,7 +303,7 @@ class HaBackupBackupsSummary extends LitElement {
                 ${this._locationsDescription(this.config)}
               </div>
               <div slot="supporting-text">
-                ${this.hass.localize(
+                ${this._i18n.localize(
                   "ui.panel.config.backup.overview.settings.locations"
                 )}
               </div>
@@ -284,7 +313,7 @@ class HaBackupBackupsSummary extends LitElement {
         </div>
         <div class="card-actions">
           <ha-button @click=${this._configure} appearance="filled">
-            ${this.hass.localize(
+            ${this._i18n.localize(
               "ui.panel.config.backup.overview.settings.configure"
             )}
           </ha-button>

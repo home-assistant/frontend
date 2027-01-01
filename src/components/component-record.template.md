@@ -93,3 +93,11 @@ Remove this comment in the record.
 
 | Date | Decision | Reason | By  |
 | ---- | -------- | ------ | --- |
+
+<!--
+### <Decision, as in the row>
+
+- **Considered:** …
+- **Gave up:** …
+- **Reopen when:** …
+-->

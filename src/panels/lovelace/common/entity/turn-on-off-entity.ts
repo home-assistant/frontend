@@ -3,7 +3,7 @@ import { getToggleAction } from "../../../../common/entity/get_toggle_action";
 import type { HomeAssistant, ServiceCallResponse } from "../../../../types";
 
 export const turnOnOffEntity = (
-  hass: HomeAssistant,
+  callService: HomeAssistant["callService"],
   entityId: string,
   turnOn = true
 ): Promise<ServiceCallResponse> => {
@@ -12,5 +12,5 @@ export const turnOnOffEntity = (
 
   const service = getToggleAction(stateDomain, turnOn);
 
-  return hass.callService(serviceDomain, service, { entity_id: entityId });
+  return callService(serviceDomain, service, { entity_id: entityId });
 };

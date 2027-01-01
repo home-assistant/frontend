@@ -197,7 +197,7 @@ export class HaCardConditionLocation extends LitElement {
 
   protected static validateUIConfig(
     condition: LocationCondition,
-    hass: HomeAssistant
+    localize: LocalizeFunc
   ) {
     assert(condition, locationConditionStruct);
     // Converting would drop the target, so leave this invalid mix to YAML.
@@ -205,9 +205,7 @@ export class HaCardConditionLocation extends LitElement {
       condition.locations !== undefined &&
       (condition.target !== undefined || condition.match_mode !== undefined)
     ) {
-      throw new Error(
-        hass.localize("ui.errors.config.location_locations_combined")
-      );
+      throw new Error(localize("ui.errors.config.location_locations_combined"));
     }
   }
 

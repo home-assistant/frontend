@@ -62,7 +62,7 @@ Built on `LitElement`. Picks several devices with a stack of `ha-device-picker` 
 
 **Content** `[review]`
 
-- `content.1` Mismatch: the JSDoc for the domain filters talks about entities, and one gives the type as a string. The filters are arrays and are passed to the device picker.
+- `content.1` The domain filters are lists. They show only devices with entities from those domains, or no devices with entities of them, and are passed on to the device picker.
 
 **Accessibility**
 
@@ -92,5 +92,6 @@ A `LitElement` that renders `ha-device-picker` fields. No custom properties of i
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision                          | Reason                                             | By             |
+| ---------- | --------------------------------- | -------------------------------------------------- | -------------- |
+| 2026-12-05 | JSDoc corrected to match the code | Mismatch fixed in the JSDoc: `content.1` rewritten | matthiasdebaat |

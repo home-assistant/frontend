@@ -51,7 +51,7 @@ Built on `LitElement`. Lists what happened in a trace as `ha-timeline` entries: 
 
 - `state.1` Selected: the entry's icon uses the primary colour.
 - `state.2` Error: the last entry is red when the run stopped with an error.
-- `state.3` Mismatch: a style rule depends on a `lastItem` attribute that `ha-timeline` never sets, so it never applies.
+- `state.3` Mismatch: a style rule colours the last entry red when it has a `condition` class, but no entry gets that class, so it never applies. Errors are coloured through the `error` class (`state.2`).
 
 **Behaviour** `[review]`
 
@@ -73,7 +73,7 @@ Built on `LitElement`. Lists what happened in a trace as `ha-timeline` entries: 
 
 **Integration** `[review]`
 
-- `integration.1` Takes the `hass` object for localisation and formatting.
+- `integration.1` Reads translations, config, states, entity registries, services and formatters from context, so it only works inside the app's context providers.
 - `integration.2` Rendered by `ha-trace-timeline`.
 
 ### Ruled out

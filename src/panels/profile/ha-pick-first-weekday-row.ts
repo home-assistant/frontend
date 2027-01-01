@@ -1,17 +1,21 @@
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { firstWeekday } from "../../common/datetime/first_weekday";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { HaSelectSelectEvent } from "../../components/ha-select";
 import "../../components/ha-select";
 import "../../components/ha-settings-row";
+import { internationalizationContext } from "../../data/context";
 import { FirstWeekday } from "../../data/translation";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 
 @customElement("ha-pick-first-weekday-row")
 class FirstWeekdayRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -19,17 +23,17 @@ class FirstWeekdayRow extends LitElement {
     return html`
       <ha-settings-row .narrow=${this.narrow}>
         <span slot="heading">
-          ${this.hass.localize("ui.panel.profile.first_weekday.header")}
+          ${this._i18n.localize("ui.panel.profile.first_weekday.header")}
         </span>
         <span slot="description">
-          ${this.hass.localize("ui.panel.profile.first_weekday.description")}
+          ${this._i18n.localize("ui.panel.profile.first_weekday.description")}
         </span>
         <ha-select
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.profile.first_weekday.dropdown_label"
           )}
-          .disabled=${this.hass.locale === undefined}
-          .value=${this.hass.locale.first_weekday}
+          .disabled=${this._i18n.locale === undefined}
+          .value=${this._i18n.locale.first_weekday}
           @selected=${this._handleFormatSelection}
           .options=${[
             FirstWeekday.language,
@@ -38,14 +42,14 @@ class FirstWeekdayRow extends LitElement {
             FirstWeekday.sunday,
           ].map((day) => ({
             value: day.toString(),
-            label: this.hass.localize(
+            label: this._i18n.localize(
               `ui.panel.profile.first_weekday.values.${day}`
             ),
             secondary:
               day === FirstWeekday.language
-                ? this.hass.localize(
+                ? this._i18n.localize(
                     `ui.panel.profile.first_weekday.values.${firstWeekday(
-                      this.hass.locale
+                      this._i18n.locale
                     )}`
                   )
                 : undefined,

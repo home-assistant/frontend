@@ -2,11 +2,15 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators";
 import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
-import type { LocalizeFunc } from "../../../../common/translations/localize";
+import type {
+  LocalizeFunc,
+  LocalizeKeys,
+} from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-dialog-footer";
 import { DialogMixin } from "../../../../dialogs/dialog-mixin";
+import { deviceTranslationPrefix } from "../editors/energy-editor";
 import type {
   EnergyEditorConfig,
   EnergyEditorElement,
@@ -20,13 +24,6 @@ const HEADERS = {
   solar: "ui.panel.config.energy.solar.dialog.header",
   home: "ui.panel.config.energy.home.dialog.header",
   battery: "ui.panel.config.energy.battery.dialog.header",
-  device: "ui.panel.config.energy.device_consumption.dialog.header",
-  gas: "ui.panel.config.energy.gas.dialog.header",
-  water: "ui.panel.config.energy.water.dialog.header",
-  water_gas_device: {
-    water: "ui.panel.config.energy.device_consumption_water.dialog.header",
-    gas: "ui.panel.config.energy.device_consumption_gas.dialog.header",
-  },
   fixed_cost: "ui.panel.config.energy.fixed_costs.dialog.header",
 } as const;
 
@@ -77,10 +74,15 @@ export class DialogEnergySettings extends DialogMixin<EnergySettingsDialogParams
     `;
   }
 
-  private _header(editor: EnergyEditorConfig) {
-    return editor.kind === "water_gas_device"
-      ? HEADERS.water_gas_device[editor.params.resource]
-      : HEADERS[editor.kind];
+  private _header(editor: EnergyEditorConfig): LocalizeKeys {
+    switch (editor.kind) {
+      case "device":
+        return `ui.panel.config.energy.${deviceTranslationPrefix(editor.params.resource)}.dialog.header`;
+      case "resource":
+        return `ui.panel.config.energy.${editor.params.resource}.dialog.header`;
+      default:
+        return HEADERS[editor.kind];
+    }
   }
 
   private _statusChanged(

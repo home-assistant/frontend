@@ -1,3 +1,4 @@
+import type { Connection } from "home-assistant-js-websocket";
 import type { ReactiveControllerHost } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -5,7 +6,6 @@ import type {
   CalendarEventSubscription,
 } from "../../src/data/calendar";
 import { CalendarEventsController } from "../../src/data/calendar-events-controller";
-import type { HomeAssistant } from "../../src/types";
 
 // The calendar card, panel and more-info dialog rely on these rules to show
 // the events of the range they are on, and to stop loading once every
@@ -39,35 +39,33 @@ const createHost = (): ReactiveControllerHost => ({
 
 describe("CalendarEventsController", () => {
   let subscriptions: MockSubscription[];
-  let hass: HomeAssistant;
+  let connection: Connection;
   let controller: CalendarEventsController;
 
   beforeEach(() => {
     subscriptions = [];
-    hass = {
-      connection: {
-        subscribeMessage: (
-          callback: (update: CalendarEventSubscription) => void,
-          msg: { entity_id: string }
-        ) =>
-          new Promise((resolve, reject) => {
-            const unsub = vi.fn();
-            subscriptions.push({
-              entityId: msg.entity_id,
-              send: callback,
-              unsub,
-              reject,
-            });
-            resolve(unsub);
-          }),
-      },
-    } as unknown as HomeAssistant;
+    connection = {
+      subscribeMessage: (
+        callback: (update: CalendarEventSubscription) => void,
+        msg: { entity_id: string }
+      ) =>
+        new Promise((resolve, reject) => {
+          const unsub = vi.fn();
+          subscriptions.push({
+            entityId: msg.entity_id,
+            send: callback,
+            unsub,
+            reject,
+          });
+          resolve(unsub);
+        }),
+    } as unknown as Connection;
     controller = new CalendarEventsController(createHost());
     controller.hostConnected();
   });
 
   it("collects events and is loaded once every calendar has answered", () => {
-    controller.subscribe(hass, [FAMILY, WORK], START, END);
+    controller.subscribe(connection, [FAMILY, WORK], START, END);
     subscriptions[0].send({ events: [EVENT] });
     expect(controller.events.map((event) => event.title)).toEqual(["Dentist"]);
     expect(controller.loaded).toBe(false);
@@ -77,16 +75,16 @@ describe("CalendarEventsController", () => {
   });
 
   it("reports a calendar that fails to fetch events as loaded with an error", () => {
-    controller.subscribe(hass, [FAMILY], START, END);
+    controller.subscribe(connection, [FAMILY], START, END);
     subscriptions[0].send({ events: null });
     expect(controller.errorCalendars).toEqual(["calendar.family"]);
     expect(controller.loaded).toBe(true);
   });
 
   it("reports a rejected subscription as loaded with an error", async () => {
-    hass.connection.subscribeMessage = () =>
+    connection.subscribeMessage = () =>
       Promise.reject(new Error("Entity not found")) as never;
-    controller.subscribe(hass, [FAMILY], START, END);
+    controller.subscribe(connection, [FAMILY], START, END);
     await vi.waitFor(() =>
       expect(controller.errorCalendars).toEqual(["calendar.family"])
     );
@@ -94,9 +92,9 @@ describe("CalendarEventsController", () => {
   });
 
   it("ignores updates from a replaced subscription", () => {
-    controller.subscribe(hass, [FAMILY], START, END);
+    controller.subscribe(connection, [FAMILY], START, END);
     const old = subscriptions[0];
-    controller.subscribe(hass, [FAMILY], START, END);
+    controller.subscribe(connection, [FAMILY], START, END);
 
     old.send({ events: [EVENT] });
     expect(controller.events).toEqual([]);
@@ -104,7 +102,7 @@ describe("CalendarEventsController", () => {
   });
 
   it("drops the events and closes the subscription of an unsubscribed calendar", async () => {
-    controller.subscribe(hass, [FAMILY, WORK], START, END);
+    controller.subscribe(connection, [FAMILY, WORK], START, END);
     subscriptions[0].send({ events: [EVENT] });
     subscriptions[1].send({ events: null });
 
@@ -115,12 +113,12 @@ describe("CalendarEventsController", () => {
   });
 
   it("does not subscribe while the host is disconnected", async () => {
-    controller.subscribe(hass, [FAMILY], START, END);
+    controller.subscribe(connection, [FAMILY], START, END);
     controller.hostDisconnected();
     await vi.waitFor(() => expect(subscriptions[0].unsub).toHaveBeenCalled());
 
     // A host awaiting unsubscribeAll() before resubscribing when it was closed
-    controller.subscribe(hass, [FAMILY], START, END);
+    controller.subscribe(connection, [FAMILY], START, END);
     expect(subscriptions).toHaveLength(1);
   });
 });

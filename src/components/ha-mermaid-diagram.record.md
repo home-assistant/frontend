@@ -82,7 +82,7 @@ Built on `LitElement`. Draws a Mermaid diagram from the text it holds. The markd
 **Integration** `[review]`
 
 - `integration.1` Reads the theme from the UI context and the card's computed colours, so card and view themes apply.
-- `integration.2` Mismatch: the code block uses `none` as the fallback for `--markdown-code-background-color` on `background-color`, which is not a valid colour, so the declaration is invalid when the variable is not set.
+- `integration.2` The code block is transparent when the theme sets no code background colour.
 
 ### Ruled out
 
@@ -105,22 +105,23 @@ Built on `LitElement`. Draws a Mermaid diagram from the text it holds. The markd
 
 ## 5. Decision log
 
-| Date          | Decision                                                           | Reason                                                                                                                                       | By           |
-| ------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| before record | Boxes are only lightly tinted with the primary colour              | So the text in them stays readable                                                                                                           | code comment |
-| before record | Drawn SVGs are cached per theme and source                         | A card that renders its markdown again, like on every template update, would otherwise redraw and flicker                                    | code comment |
-| before record | Diagrams are drawn one at a time                                   | Mermaid's options are global, so two diagrams with different theme colours would pick up each other's                                        | code comment |
-| before record | A queued diagram that is no longer wanted is skipped               | The template may have changed again, or the card left the page, while Mermaid loaded or drew earlier diagrams                                | code comment |
-| before record | Mermaid runs with strict security                                  | Templates can put entity names and states in the source                                                                                      | code comment |
-| before record | Mermaid's own error picture is turned off                          | The component shows its own error instead                                                                                                    | code comment |
-| before record | The dagre layout is used                                           | Mermaid 12 uses ELK by default, but ELK is copyleft and left out of the build                                                                | code comment |
-| before record | Mermaid draws in a hidden, fixed container                         | Drawn at the end of the body without a container, it could show below the app or make the page taller for a moment                           | code comment |
-| before record | The cache is filled before the next queued diagram starts          | So a waiting diagram with the same key can use it                                                                                            | code comment |
-| before record | A failed diagram doesn't stop the queue                            | The diagrams after it must still draw                                                                                                        | code comment |
-| before record | The source is read once per element                                | The markdown is rendered again as a whole when it changes                                                                                    | code comment |
-| before record | The diagram draws again whenever the themes are replaced           | That happens on a theme or dark mode switch, a new primary colour or a theme reload                                                          | code comment |
-| before record | The diagram draws again when the element is added back to the page | A card hidden by a visibility condition is taken off the page and the theme may have changed meanwhile. The cache makes this free otherwise. | code comment |
-| before record | Link rules are applied to the drawn SVG, not the cached one        | Mermaid's SVG links are not seen by `ha-markdown-element` or the app's link handling, and the cache keeps Mermaid's addresses                | code comment |
-| before record | App links in the diagram are handled by the component              | The app only handles HTML links, and these are SVG                                                                                           | code comment |
-| before record | Theme colours are read as computed values from this element        | Mermaid can't read `var()`, a theme can set colours in several formats, and reading from the element lets card and view themes apply         | code comment |
-| before record | The background mixes the card colour with the page colour          | Cards can be see-through, like in glass themes                                                                                               | code comment |
+| Date          | Decision                                                           | Reason                                                                                                                                       | By             |
+| ------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| before record | Boxes are only lightly tinted with the primary colour              | So the text in them stays readable                                                                                                           | code comment   |
+| before record | Drawn SVGs are cached per theme and source                         | A card that renders its markdown again, like on every template update, would otherwise redraw and flicker                                    | code comment   |
+| before record | Diagrams are drawn one at a time                                   | Mermaid's options are global, so two diagrams with different theme colours would pick up each other's                                        | code comment   |
+| before record | A queued diagram that is no longer wanted is skipped               | The template may have changed again, or the card left the page, while Mermaid loaded or drew earlier diagrams                                | code comment   |
+| before record | Mermaid runs with strict security                                  | Templates can put entity names and states in the source                                                                                      | code comment   |
+| before record | Mermaid's own error picture is turned off                          | The component shows its own error instead                                                                                                    | code comment   |
+| before record | The dagre layout is used                                           | Mermaid 12 uses ELK by default, but ELK is copyleft and left out of the build                                                                | code comment   |
+| before record | Mermaid draws in a hidden, fixed container                         | Drawn at the end of the body without a container, it could show below the app or make the page taller for a moment                           | code comment   |
+| before record | The cache is filled before the next queued diagram starts          | So a waiting diagram with the same key can use it                                                                                            | code comment   |
+| before record | A failed diagram doesn't stop the queue                            | The diagrams after it must still draw                                                                                                        | code comment   |
+| before record | The source is read once per element                                | The markdown is rendered again as a whole when it changes                                                                                    | code comment   |
+| before record | The diagram draws again whenever the themes are replaced           | That happens on a theme or dark mode switch, a new primary colour or a theme reload                                                          | code comment   |
+| before record | The diagram draws again when the element is added back to the page | A card hidden by a visibility condition is taken off the page and the theme may have changed meanwhile. The cache makes this free otherwise. | code comment   |
+| before record | Link rules are applied to the drawn SVG, not the cached one        | Mermaid's SVG links are not seen by `ha-markdown-element` or the app's link handling, and the cache keeps Mermaid's addresses                | code comment   |
+| before record | App links in the diagram are handled by the component              | The app only handles HTML links, and these are SVG                                                                                           | code comment   |
+| before record | Theme colours are read as computed values from this element        | Mermaid can't read `var()`, a theme can set colours in several formats, and reading from the element lets card and view themes apply         | code comment   |
+| before record | The background mixes the card colour with the page colour          | Cards can be see-through, like in glass themes                                                                                               | code comment   |
+| 2026-12-08    | Invalid CSS fixed                                                  | Fallback `none` changed to `transparent`, which keeps today's look                                                                           | matthiasdebaat |

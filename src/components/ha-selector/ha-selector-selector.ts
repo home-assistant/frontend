@@ -1,6 +1,5 @@
-import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -8,7 +7,6 @@ import type {
   LocalizeFunc,
   LocalizeKeys,
 } from "../../common/translations/localize";
-import type { HomeAssistant } from "../../types";
 import "../ha-form/ha-form";
 import { unitOfMeasurementOptions } from "../../data/number";
 
@@ -176,8 +174,6 @@ const SELECTOR_SCHEMAS = {
 
 @customElement("ha-selector-selector")
 export class HaSelectorSelector extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @property({ attribute: false }) public value?: any;
 
   @property() public label?: string;
@@ -190,17 +186,11 @@ export class HaSelectorSelector extends LitElement {
 
   @property({ type: Boolean, reflect: true }) public required = true;
 
+  @state()
   @consumeLocalize()
   protected _localize?: LocalizeFunc;
 
   private _yamlMode = false;
-
-  protected shouldUpdate(changedProps: PropertyValues<this>) {
-    if (changedProps.size === 1 && changedProps.has("hass")) {
-      return false;
-    }
-    return true;
-  }
 
   private _schema = memoizeOne((choice: string, localize: LocalizeFunc) => {
     const schemas = SELECTOR_SCHEMAS[choice];
@@ -269,7 +259,6 @@ export class HaSelectorSelector extends LitElement {
     return html`<div>
       <p>${this.label ? this.label : ""}</p>
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${schema}
         .computeLabel=${this._computeLabelCallback}

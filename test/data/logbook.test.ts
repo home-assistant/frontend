@@ -85,6 +85,29 @@ describe("localizeStateMessage", () => {
       )
     ).toBe("<ui.components.logbook.messages.updated>");
   });
+
+  it.each([
+    ["infrared", "emitter", "command_sent"],
+    ["infrared", "receiver", "command_received"],
+    ["radio_frequency", "transmitter", "command_sent"],
+    ["radio_frequency", "receiver", "command_received"],
+  ])("labels a %s %s timestamp as %s", (domain, deviceClass, message) => {
+    const state = "2026-09-15T11:05:05+00:00";
+    expect(
+      localizeStateMessage(
+        fakeLocalize,
+        fakeFormatters,
+        state,
+        {
+          entity_id: `${domain}.proxy`,
+          state,
+          attributes: { device_class: deviceClass },
+        } as HassEntityState,
+        domain,
+        { name: "Proxy", when: Date.parse(state) / 1000 }
+      )
+    ).toBe(`<ui.components.logbook.messages.${message}>`);
+  });
 });
 
 describe("localizeTriggerSource", () => {

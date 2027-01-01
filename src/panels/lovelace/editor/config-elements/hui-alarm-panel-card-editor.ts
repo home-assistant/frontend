@@ -51,7 +51,7 @@ export class HuiAlarmPanelCardEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -117,7 +117,7 @@ export class HuiAlarmPanelCardEditor
     }
 
     const defaultFilteredStates = filterSupportedAlarmStates(
-      this._stateObj,
+      this._stateObj ?? undefined,
       DEFAULT_STATES
     );
     const config = { states: defaultFilteredStates, ...this._config };
@@ -127,7 +127,7 @@ export class HuiAlarmPanelCardEditor
     return html`
       <ha-form
         .data=${config}
-        .schema=${this._schema(this._stateObj, config.states)}
+        .schema=${this._schema(this._stateObj ?? undefined, config.states)}
         .computeLabel=${translations.computeLabel}
         .computeHelper=${translations.computeHelper}
         .localizeValue=${translations.localizeValue}

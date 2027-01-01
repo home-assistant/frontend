@@ -123,21 +123,21 @@ export const prepareDebugConsoleSession = (userId: string) => {
 };
 
 const callDebugConsole = async <T>(
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  userId: string,
   message: { type: string; [key: string]: unknown }
 ) =>
-  hass.callWS<T>({
+  callWS<T>({
     ...message,
-    session_id: await getSessionId(hass.user!.id),
+    session_id: await getSessionId(userId),
   });
 
 /** Return if the user has to accept the warning before using the console. */
-export const getDebugConsoleInfo = (hass: Pick<HomeAssistant, "callWS">) =>
-  hass.callWS<{ warning_required: boolean }>({ type: "debug_console/info" });
+export const getDebugConsoleInfo = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ warning_required: boolean }>({ type: "debug_console/info" });
 
-export const acceptDebugConsoleWarning = (
-  hass: Pick<HomeAssistant, "callWS">
-) => hass.callWS({ type: "debug_console/warning/accept" });
+export const acceptDebugConsoleWarning = (callWS: HomeAssistant["callWS"]) =>
+  callWS({ type: "debug_console/warning/accept" });
 
 export type DebugConsoleValue =
   | { type: "none" }
@@ -165,10 +165,7 @@ export interface DebugConsoleExecuteResult {
 export type DebugConsoleChild =
   { key: string; value: DebugConsoleValue } | { key: string; getter: true };
 
-/**
- * Looks into objects of the console, for components that do not hold the
- * hass object.
- */
+/** Looks into objects of the console, for components that do not call it. */
 export interface DebugConsoleObjects {
   inspect(objectId: string): Promise<DebugConsoleInspectResult>;
   getAttribute(
@@ -185,38 +182,49 @@ export interface DebugConsoleInspectResult {
 export type DebugConsoleGetAttributeResult =
   { value: DebugConsoleValue } | { error: string };
 
-export const executeDebugConsole = (hass: HomeAssistant, code: string) =>
-  callDebugConsole<DebugConsoleExecuteResult>(hass, {
+export const executeDebugConsole = (
+  callWS: HomeAssistant["callWS"],
+  userId: string,
+  code: string
+) =>
+  callDebugConsole<DebugConsoleExecuteResult>(callWS, userId, {
     type: "debug_console/execute",
     code,
   });
 
 /** Return if code needs more input before it runs, like in the Python REPL. */
 export const checkDebugConsoleInput = (
-  hass: Pick<HomeAssistant, "callWS">,
+  callWS: HomeAssistant["callWS"],
   code: string
 ) =>
-  hass.callWS<{ incomplete: boolean }>({
+  callWS<{ incomplete: boolean }>({
     type: "debug_console/check_input",
     code,
   });
 
 /** Stop the code this tab is running, which then answers it stopped. */
-export const stopDebugConsole = (hass: HomeAssistant) =>
-  callDebugConsole(hass, { type: "debug_console/stop" });
+export const stopDebugConsole = (
+  callWS: HomeAssistant["callWS"],
+  userId: string
+) => callDebugConsole(callWS, userId, { type: "debug_console/stop" });
 
-export const inspectDebugConsole = (hass: HomeAssistant, objectId: string) =>
-  callDebugConsole<DebugConsoleInspectResult>(hass, {
+export const inspectDebugConsole = (
+  callWS: HomeAssistant["callWS"],
+  userId: string,
+  objectId: string
+) =>
+  callDebugConsole<DebugConsoleInspectResult>(callWS, userId, {
     type: "debug_console/inspect",
     object_id: objectId,
   });
 
 export const getDebugConsoleAttribute = (
-  hass: HomeAssistant,
+  callWS: HomeAssistant["callWS"],
+  userId: string,
   objectId: string,
   attribute: string
 ) =>
-  callDebugConsole<DebugConsoleGetAttributeResult>(hass, {
+  callDebugConsole<DebugConsoleGetAttributeResult>(callWS, userId, {
     type: "debug_console/get_attribute",
     object_id: objectId,
     attribute,
@@ -229,8 +237,12 @@ export interface DebugConsoleCompleteResult {
 }
 
 /** Complete the code being typed, which is the text up to the cursor. */
-export const completeDebugConsole = (hass: HomeAssistant, code: string) =>
-  callDebugConsole<DebugConsoleCompleteResult>(hass, {
+export const completeDebugConsole = (
+  callWS: HomeAssistant["callWS"],
+  userId: string,
+  code: string
+) =>
+  callDebugConsole<DebugConsoleCompleteResult>(callWS, userId, {
     type: "debug_console/complete",
     code,
   });
@@ -245,11 +257,21 @@ export interface DebugConsoleSignature {
 }
 
 /** Return the signature of the call the code up to the cursor is in. */
-export const getDebugConsoleSignature = (hass: HomeAssistant, code: string) =>
-  callDebugConsole<{ signature: DebugConsoleSignature | null }>(hass, {
-    type: "debug_console/signature",
-    code,
-  });
+export const getDebugConsoleSignature = (
+  callWS: HomeAssistant["callWS"],
+  userId: string,
+  code: string
+) =>
+  callDebugConsole<{ signature: DebugConsoleSignature | null }>(
+    callWS,
+    userId,
+    {
+      type: "debug_console/signature",
+      code,
+    }
+  );
 
-export const clearDebugConsole = (hass: HomeAssistant) =>
-  callDebugConsole(hass, { type: "debug_console/clear" });
+export const clearDebugConsole = (
+  callWS: HomeAssistant["callWS"],
+  userId: string
+) => callDebugConsole(callWS, userId, { type: "debug_console/clear" });

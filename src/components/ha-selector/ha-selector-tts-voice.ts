@@ -35,7 +35,7 @@ export class HaTTSVoiceSelector extends LitElement {
   }
 
   static styles = css`
-    ha-tts-picker {
+    ha-tts-voice-picker {
       width: 100%;
     }
   `;

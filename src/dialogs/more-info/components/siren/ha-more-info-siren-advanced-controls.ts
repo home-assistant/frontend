@@ -1,9 +1,13 @@
+import type { ContextType } from "@lit/context";
 import { mdiPlay, mdiStop } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import type { CSSResultGroup } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { supportsFeature } from "../../../../common/entity/supports-feature";
 import "../../../../components/ha-button";
 import "../../../../components/ha-control-button";
@@ -13,13 +17,16 @@ import "../../../../components/ha-icon-button";
 import "../../../../components/ha-select";
 import type { HaSelectSelectEvent } from "../../../../components/ha-select";
 import "../../../../components/input/ha-input";
+import { apiContext } from "../../../../data/context";
 import { SirenEntityFeature } from "../../../../data/siren";
 import { haStyle } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 
 @customElement("ha-more-info-siren-advanced-controls")
 class MoreInfoSirenAdvancedControls extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() _stateObj?: HassEntityState;
 
@@ -64,7 +71,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize("ui.components.siren.more_controls")}
+        header-title=${this._localize("ui.components.siren.more_controls")}
         @closed=${this._dialogClosed}
       >
         <div>
@@ -73,7 +80,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
               supportsTones
                 ? html`
                     <ha-select
-                      .label=${this.hass.localize("ui.components.siren.tone")}
+                      .label=${this._localize("ui.components.siren.tone")}
                       @selected=${this._handleToneChange}
                       .value=${this._tone}
                       .options=${Object.entries(
@@ -96,7 +103,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
                 ? html`
                     <ha-input
                       type="number"
-                      .label=${this.hass.localize("ui.components.siren.volume")}
+                      .label=${this._localize("ui.components.siren.volume")}
                       .value=${
                         this._volume
                           ? `${Math.round(this._volume * 100)}`
@@ -117,7 +124,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
                 ? html`
                     <ha-input
                       type="number"
-                      .label=${this.hass.localize("ui.components.siren.duration")}
+                      .label=${this._localize("ui.components.siren.duration")}
                       .value=${
                         this._duration !== undefined
                           ? this._duration.toString()
@@ -133,13 +140,13 @@ class MoreInfoSirenAdvancedControls extends LitElement {
           </div>
           <div class="controls">
             <ha-control-button
-              .label=${this.hass.localize("ui.card.common.turn_on")}
+              .label=${this._localize("ui.card.common.turn_on")}
               @click=${this._turnOn}
             >
               <ha-svg-icon .path=${mdiPlay}></ha-svg-icon>
             </ha-control-button>
             <ha-control-button
-              .label=${this.hass.localize("ui.card.common.turn_off")}
+              .label=${this._localize("ui.card.common.turn_off")}
               @click=${this._turnOff}
             >
               <ha-svg-icon .path=${mdiStop}></ha-svg-icon>
@@ -152,7 +159,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
             appearance="plain"
             @click=${this.closeDialog}
           >
-            ${this.hass.localize("ui.common.close")}
+            ${this._localize("ui.common.close")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -178,7 +185,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
   }
 
   private async _turnOn() {
-    await this.hass.callService("siren", "turn_on", {
+    await this._api.callService("siren", "turn_on", {
       entity_id: this._stateObj!.entity_id,
       tone: this._tone,
       volume_level: this._volume,
@@ -187,7 +194,7 @@ class MoreInfoSirenAdvancedControls extends LitElement {
   }
 
   private async _turnOff() {
-    await this.hass.callService("siren", "turn_off", {
+    await this._api.callService("siren", "turn_off", {
       entity_id: this._stateObj!.entity_id,
     });
   }

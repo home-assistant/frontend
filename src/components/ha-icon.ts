@@ -147,8 +147,8 @@ export class HaIcon extends LitElement {
     try {
       databaseIcon = await getIcon(iconName);
     } catch (_err) {
-      // Firefox in private mode doesn't support IDB
-      // iOS Safari sometimes doesn't open the DB
+      // IndexedDB can be missing or never open (Firefox before 115 in private
+      // browsing, or storage blocked)
       databaseIcon = undefined;
     }
 

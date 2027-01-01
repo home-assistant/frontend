@@ -1,0 +1,109 @@
+# Checks the npm packages in packages/ and how they will be released, so
+# problems show up before a frontend release instead of during one:
+# - a pull request that changes a package's source adds an entry under
+#   "## Unreleased" in its changelog (.github/scripts/check-package-changelogs.mts)
+# - the release runs as a dry run: the versions are bumped like the next
+#   release (a beta cut on dev, a patch release on rc), then planned, built,
+#   packed and checked with `npm publish --dry-run` for a beta and a stable
+#   frontend release. The job summary shows what each would publish.
+name: Packages
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+    branches:
+      - dev
+    paths:
+      - "packages/**"
+      - ".github/scripts/check-package-changelogs.mts"
+      - ".github/scripts/package-release.mts"
+      - ".github/scripts/publish-packages.mts"
+      - ".github/workflows/packages.yaml"
+      - "script/version_bump.js"
+  push:
+    branches:
+      - dev
+      - rc
+    paths:
+      - "packages/**"
+      - ".github/scripts/package-release.mts"
+      - ".github/scripts/publish-packages.mts"
+      - ".github/workflows/packages.yaml"
+      - "script/version_bump.js"
+
+permissions: {}
+
+# A label change only checks the changelog again, in a group of its own so it
+# doesn't cancel the dry run of the last push
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && '-labels' || '' }}
+  cancel-in-progress: true
+
+env:
+  NODE_OPTIONS: --max_old_space_size=6144
+
+jobs:
+  changelog:
+    name: Check package changelogs
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # To read the changelogs at the base and head commits
+      pull-requests: read # To list the changed files
+    steps:
+      - name: Check out workflow scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check package changelogs
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { default: checkPackageChangelogs } = await import(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/check-package-changelogs.mts`
+            );
+            await checkPackageChangelogs({ github, context, core });
+
+  release-dry-run:
+    name: Dry-run the release
+    # A label changes nothing in the build
+    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # To look up the GitHub releases of the packages
+    steps:
+      - name: Check out files from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node and install
+        uses: $/.github/actions/setup
+
+      # Only changes the files of this checkout, nothing is committed
+      - name: Bump the versions like the next release
+        env:
+          METHOD: ${{ github.ref == 'refs/heads/rc' && 'patch' || 'today' }}
+        run: node script/version_bump.js "$METHOD"
+
+      - name: Dry-run a frontend pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRONTEND_TAG: dry-run
+          PRERELEASE: "true"
+        run: node .github/scripts/publish-packages.mts --dry-run
+
+      - name: Dry-run a stable frontend release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRONTEND_TAG: dry-run
+          PRERELEASE: "false"
+        run: node .github/scripts/publish-packages.mts --dry-run

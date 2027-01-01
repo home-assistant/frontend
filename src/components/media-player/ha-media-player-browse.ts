@@ -20,7 +20,6 @@ import {
 } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import { consume } from "../../common/decorators/consume";
-import { transform } from "../../common/decorators/transform";
 import { fireEvent } from "../../common/dom/fire_event";
 import { getShadowRootHost } from "../../common/dom/get-shadow-root-host";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
@@ -43,7 +42,8 @@ import type {
 import {
   browseMediaPlayer,
   BROWSER_PLAYER,
-  MediaClassBrowserSettings,
+  getMediaClassBrowserSetting,
+  getMediaItemIcon,
   searchMediaPlayer,
 } from "../../data/media-player";
 import {
@@ -58,10 +58,7 @@ import { showAlertDialog } from "../../dialogs/generic/show-dialog-box";
 import { panelIsReady } from "../../layouts/panel-ready";
 import { haStyle, haStyleScrollbar } from "../../resources/styles";
 import { loadVirtualizer } from "../../resources/virtualizer";
-import type {
-  HomeAssistantConfig,
-  HomeAssistantInternationalization,
-} from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 import { documentationUrlForVersion } from "../../util/documentation-url";
 import { getWsErrorMessage } from "../../util/ws-error";
 import "../entity/ha-entity-picker";
@@ -149,6 +146,14 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   @property({ type: Boolean }) public dialog = false;
 
+  /**
+   * Whether the surface holding the browser is done animating in. Defaults to
+   * true so direct embedders render immediately; dialogs set it once their
+   * show animation finishes so the virtualizer never measures through the
+   * opening animation's scale.
+   */
+  @property({ type: Boolean }) public shown = true;
+
   @property({ attribute: false }) public navigateIds: MediaPlayerItemId[] = [];
 
   @property({ attribute: false }) public accept?: string[];
@@ -188,9 +193,10 @@ export class HaMediaPlayerBrowse extends LitElement {
   private _i18n!: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, string | undefined>({
-    transformer: (value) => value?.config?.version,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
 
@@ -208,6 +214,12 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   @query("lit-virtualizer") private _virtualizer?: LitVirtualizer;
 
+  @query("lit-virtualizer .child > ha-card") private _gridCard?: HTMLElement;
+
+  @state() private _gridCardHeight?: number;
+
+  private _gridCardObserver?: ResizeObserver;
+
   @query("ha-list-virtualized") private _list?: HaListVirtualized;
 
   private _listScroller?: HTMLElement;
@@ -224,6 +236,7 @@ export class HaMediaPlayerBrowse extends LitElement {
     super.connectedCallback();
     if (this.hasUpdated) {
       this._observeListScroll();
+      this._observeGridCard();
     }
     this.updateComplete.then(() => this._attachResizeObserver());
   }
@@ -233,25 +246,37 @@ export class HaMediaPlayerBrowse extends LitElement {
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
     }
+    this._gridCardObserver?.disconnect();
     this._listScroller?.removeEventListener("scroll", this._listScrolled);
     this._listScroller = undefined;
   }
 
   public async refresh() {
-    const currentId = this.navigateIds[this.navigateIds.length - 1];
+    const { entityId, navigateIds } = this;
+    const currentId = navigateIds[navigateIds.length - 1];
+    const isCurrent = () =>
+      this.isConnected &&
+      this.navigateIds === navigateIds &&
+      this.entityId === entityId;
     try {
-      this._currentItem = await this._fetchData(
-        this.entityId,
+      const item = await this._fetchData(
+        entityId,
         currentId.media_content_id,
         currentId.media_content_type
       );
+      if (!isCurrent()) {
+        return;
+      }
+      this._currentItem = item;
       // Update the parent with latest item.
       fireEvent(this, "media-browsed", {
-        ids: this.navigateIds,
-        current: this._currentItem,
+        ids: navigateIds,
+        current: item,
       });
     } catch (err) {
-      this._setError(err);
+      if (isCurrent()) {
+        this._setError(err);
+      }
     }
   }
 
@@ -421,15 +446,22 @@ export class HaMediaPlayerBrowse extends LitElement {
     super.updated(changedProps);
 
     this._observeListScroll();
+    if (!this._virtualizer) {
+      this._gridCardObserver?.disconnect();
+    }
 
-    if (changedProps.has("_scrolled") || changedProps.has("_currentItem")) {
+    if (
+      changedProps.has("_scrolled") ||
+      changedProps.has("_currentItem") ||
+      changedProps.has("shown")
+    ) {
       // Re-measure across frames rather than once: the search input sizes
       // asynchronously, so a single measurement can be too small and the
       // content would clip under the header.
       this._animateHeaderHeight();
     }
 
-    if (changedProps.has("_currentItem")) {
+    if (changedProps.has("_currentItem") || changedProps.has("shown")) {
       // This fixes a race condition for resizing of the cards using the grid layout
       if (this._observed) {
         return;
@@ -501,10 +533,9 @@ export class HaMediaPlayerBrowse extends LitElement {
       });
     }
 
-    // Search and filter are available on non-root pages, aside from the
+    // Search and filter are available on all pages, aside from the
     // manual-entry and TTS pseudo-sources.
     const allowsSearchOrFilter =
-      this.navigateIds.length > 1 &&
       !isManualMediaSourceContentId(currentItem.media_content_id) &&
       !isTTSMediaSource(currentItem.media_content_id);
     const showSearch = allowsSearchOrFilter && currentItem.can_search;
@@ -532,9 +563,13 @@ export class HaMediaPlayerBrowse extends LitElement {
           )
         : [];
 
-    const childrenMediaClass = currentItem.children_media_class
-      ? MediaClassBrowserSettings[currentItem.children_media_class]
-      : MediaClassBrowserSettings.directory;
+    const childrenMediaClass = getMediaClassBrowserSetting(
+      currentItem.children_media_class
+    );
+
+    const gridCardHeight =
+      this._gridCardHeight ??
+      (childrenMediaClass.thumbnail_ratio === "portrait" ? 312 : 225);
 
     const canPickCurrent =
       currentItem?.can_play ||
@@ -671,7 +706,7 @@ export class HaMediaPlayerBrowse extends LitElement {
             @touchmove=${this._scroll}
           >
             ${
-              this._searching
+              this._searching || !this.shown
                 ? html`
                     <div class="container">
                       <ha-spinner></ha-spinner>
@@ -738,19 +773,16 @@ export class HaMediaPlayerBrowse extends LitElement {
                               .layout=${grid({
                                 itemSize: {
                                   width: "175px",
-                                  height:
-                                    childrenMediaClass.thumbnail_ratio ===
-                                    "portrait"
-                                      ? "312px"
-                                      : "225px",
+                                  height: `${gridCardHeight}px`,
                                 },
                                 gap: "16px",
-                                flex: { preserve: "aspect-ratio" },
+                                flex: { preserve: "height" },
                                 justify: "space-evenly",
                                 direction: "vertical",
                               })}
                               .items=${children}
                               .renderItem=${this._renderGridItem}
+                              @rangeChanged=${this._observeGridCard}
                               class="children ha-scrollbar ${classMap({
                                 portrait:
                                   childrenMediaClass.thumbnail_ratio ===
@@ -1015,6 +1047,28 @@ export class HaMediaPlayerBrowse extends LitElement {
     }
   }
 
+  // Only the thumbnail scales with the column width. Measure one card,
+  // including its single-line title, and follow it as the grid recycles rows.
+  private _observeGridCard(): void {
+    // The virtualizer renders the new range during the event.
+    queueMicrotask(() => {
+      const card = this._gridCard;
+      if (!this.isConnected || !card) {
+        return;
+      }
+      this._gridCardObserver ??= new ResizeObserver(([entry]) => {
+        const height =
+          entry.borderBoxSize?.[0]?.blockSize ??
+          (entry.target as HTMLElement).offsetHeight;
+        if (height > 0) {
+          this._gridCardHeight = Math.ceil(height);
+        }
+      });
+      this._gridCardObserver.disconnect();
+      this._gridCardObserver.observe(card, { box: "border-box" });
+    });
+  }
+
   private _renderGridItem = (child: MediaPlayerItem): TemplateResult => {
     return html`
       <div class="child" .item=${child} @click=${this._childClicked}>
@@ -1039,14 +1093,7 @@ export class HaMediaPlayerBrowse extends LitElement {
                     <div class="icon-holder image">
                       <ha-svg-icon
                         class=${child.iconPath ? "icon" : "folder"}
-                        .path=${
-                          child.iconPath ||
-                          MediaClassBrowserSettings[
-                            child.media_class === "directory"
-                              ? child.children_media_class || child.media_class
-                              : child.media_class
-                          ].icon
-                        }
+                        .path=${child.iconPath || getMediaItemIcon(child)}
                       ></ha-svg-icon>
                     </div>
                   `
@@ -1082,8 +1129,9 @@ export class HaMediaPlayerBrowse extends LitElement {
 
   private _renderListItem = (row: HaListVirtualizedItem): TemplateResult => {
     const listRow = row as MediaBrowseListRow;
-    const mediaClass =
-      MediaClassBrowserSettings[this._currentItem!.media_class];
+    const mediaClass = getMediaClassBrowserSetting(
+      this._currentItem!.media_class
+    );
     const showImages = mediaClass.show_list_images === true;
 
     if (listRow.type === "not-shown") {
@@ -1127,13 +1175,7 @@ export class HaMediaPlayerBrowse extends LitElement {
               ? nothing
               : html`<ha-svg-icon
                   slot="start"
-                  .path=${
-                    MediaClassBrowserSettings[
-                      child.media_class === "directory"
-                        ? child.children_media_class || child.media_class
-                        : child.media_class
-                    ].icon
-                  }
+                  .path=${getMediaItemIcon(child)}
                 ></ha-svg-icon>`
         }
         <span slot="headline" class="title">${child.title}</span>

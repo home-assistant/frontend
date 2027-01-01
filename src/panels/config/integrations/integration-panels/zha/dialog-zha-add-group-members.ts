@@ -1,10 +1,14 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import { mdiClose } from "@mdi/js";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { ContextType } from "@lit/context";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { consume } from "../../../../../common/decorators/consume";
+import { consumeLocalize } from "../../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-button";
 import "../../../../../components/ha-dialog";
 import "../../../../../components/ha-dialog-footer";
@@ -13,6 +17,7 @@ import "../../../../../components/ha-spinner";
 import "../../../../../components/input/ha-input-search";
 import "../../../../../components/item/ha-list-item-option";
 import "../../../../../components/list/ha-list-selectable-virtualized";
+import { apiContext, areasContext } from "../../../../../data/context";
 import type { ZHADeviceEndpoint, ZHAGroup } from "../../../../../data/zha";
 import {
   addMembersToGroup,
@@ -23,7 +28,6 @@ import {
 import type { HassDialog } from "../../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyleScrollbar } from "../../../../../resources/styles";
-import type { HomeAssistant } from "../../../../../types";
 import type { ZHAAddGroupMembersDialogParams } from "./show-dialog-zha-add-group-members";
 
 interface AddMembersFormState {
@@ -35,7 +39,14 @@ class DialogZHAAddGroupMembers
   extends DirtyStateProviderMixin<AddMembersFormState>()(LitElement)
   implements HassDialog<ZHAAddGroupMembersDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: areasContext, subscribe: true })
+  private _areas!: ContextType<typeof areasContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @state() private _deviceEndpoints: ZHADeviceEndpoint[] = [];
 
@@ -63,7 +74,13 @@ class DialogZHAAddGroupMembers
     this._selectedDevicesToAdd = [];
     this._open = true;
     this._initDirtyTracking({ type: "deep" }, { selected: [] });
-    this._fetchData();
+  }
+
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (changedProps.has("_params") && this._params) {
+      this._fetchData();
+    }
   }
 
   public closeDialog(): boolean {
@@ -100,15 +117,13 @@ class DialogZHAAddGroupMembers
     return html`
       <ha-dialog
         .open=${this._open}
-        header-title=${this.hass.localize(
-          "ui.panel.config.zha.groups.add_members"
-        )}
+        header-title=${this._localize("ui.panel.config.zha.groups.add_members")}
         ?prevent-scrim-close=${this.isDirtyState}
         @closed=${this._dialogClosed}
       >
         <ha-icon-button
           slot="headerNavigationIcon"
-          .label=${this.hass.localize("ui.common.close")}
+          .label=${this._localize("ui.common.close")}
           .path=${mdiClose}
           .disabled=${this._processingAdd}
           @click=${this.closeDialog}
@@ -146,10 +161,10 @@ class DialogZHAAddGroupMembers
                             <div class="empty-list">
                               ${
                                 this._filter
-                                  ? this.hass.localize(
+                                  ? this._localize(
                                       "ui.panel.config.zha.groups.no_devices_found"
                                     )
-                                  : this.hass.localize(
+                                  : this._localize(
                                       "ui.panel.config.zha.groups.no_devices_to_add"
                                     )
                               }
@@ -168,7 +183,7 @@ class DialogZHAAddGroupMembers
             @click=${this.closeDialog}
             .disabled=${this._processingAdd}
           >
-            ${this.hass.localize("ui.common.cancel")}
+            ${this._localize("ui.common.cancel")}
           </ha-button>
           <ha-button
             slot="primaryAction"
@@ -178,7 +193,7 @@ class DialogZHAAddGroupMembers
             .loading=${this._processingAdd}
             @click=${this._addMembersToGroup}
           >
-            ${this.hass.localize("ui.panel.config.zha.groups.add_members")}
+            ${this._localize("ui.panel.config.zha.groups.add_members")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -271,13 +286,13 @@ class DialogZHAAddGroupMembers
       ? entityNames.length > 2
         ? `${entityNames.slice(0, 2).join(", ")} +${entityNames.length - 2}`
         : entityNames.join(", ")
-      : this.hass.localize("ui.panel.config.zha.groups.no_entities");
+      : this._localize("ui.panel.config.zha.groups.no_entities");
 
     return [
       deviceEndpoint.device.area_id
-        ? this.hass.areas[deviceEndpoint.device.area_id]?.name
+        ? this._areas?.[deviceEndpoint.device.area_id]?.name
         : undefined,
-      `${this.hass.localize("ui.panel.config.zha.groups.endpoint")} ${
+      `${this._localize("ui.panel.config.zha.groups.endpoint")} ${
         deviceEndpoint.endpoint_id
       }`,
       entitySummary,
@@ -290,8 +305,8 @@ class DialogZHAAddGroupMembers
     const token = ++this._fetchDataToken;
     this._loading = true;
     const [group, deviceEndpoints] = await Promise.all([
-      fetchGroup(this.hass, this._params!.groupId),
-      fetchGroupableDevices(this.hass),
+      fetchGroup(this._api.callWS, this._params!.groupId),
+      fetchGroupableDevices(this._api.callWS),
     ]);
 
     if (token !== this._fetchDataToken || !this._params) {
@@ -344,7 +359,7 @@ class DialogZHAAddGroupMembers
         return { ieee: memberParts[0], endpoint_id: memberParts[1] };
       });
       const group = await addMembersToGroup(
-        this.hass,
+        this._api.callWS,
         this._params!.groupId,
         members
       );

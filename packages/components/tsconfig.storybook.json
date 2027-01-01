@@ -1,0 +1,10 @@
+// Stories and the Storybook config. Checked on their own, because in the app's
+// program the Storybook types crash tsgo's declaration emit.
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../../node_modules/.cache/typescript/storybook.tsbuildinfo"
+  },
+  "include": ["stories/**/*.ts", ".storybook/*.ts"],
+  "exclude": []
+}

@@ -1,8 +1,15 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { ContextType } from "@lit/context";
+import type {
+  Connection,
+  HassEntityStates,
+  UnsubscribeFunc,
+} from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { consume } from "../../common/decorators/consume";
+import { consumeStates } from "../../common/decorators/consume-context-entry";
 import { estimateDirection } from "../../common/util/estimate-direction";
 import { KeyboardShortcutMixin } from "../../mixins/keyboard-shortcut-mixin";
 import { fireEvent } from "../../common/dom/fire_event";
@@ -10,18 +17,43 @@ import { computeDomain } from "../../common/entity/compute_domain";
 import "../../components/ha-icon-button-prev";
 import type { PersistentNotification } from "../../data/persistent_notification";
 import { subscribeNotifications } from "../../data/persistent_notification";
-import type { HomeAssistant } from "../../types";
+import {
+  apiContext,
+  connectionContext,
+  internationalizationContext,
+} from "../../data/context";
 import "./notification-item";
 import "../../components/ha-header-bar";
 import "../../components/ha-button";
 import "../../components/ha-drawer";
 import { loadVirtualizer } from "../../resources/virtualizer";
 import type { HaDrawer } from "../../components/ha-drawer";
-import { computeRTLDirection } from "../../common/util/compute_rtl";
+import { computeRTL, emitRTLDirection } from "../../common/util/compute_rtl";
 
 @customElement("notification-drawer")
 export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consumeStates({
+    filter: (entityId) => computeDomain(entityId) === "configurator",
+    when: (host: HuiNotificationDrawer) => host._open,
+    watch: ["_open"],
+  })
+  private _configurators: HassEntityStates = {};
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ connection }) => connection,
+  })
+  private _connection?: Connection;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   // Reflected so the styles can apply the right safe-area inset whenever the
   // drawer spans the full viewport width, not only below a fixed breakpoint.
@@ -37,16 +69,20 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
 
   private _unsubNotifications?: UnsubscribeFunc;
 
+  private _subscribedConnection?: Connection;
+
   private _openAnimationFrame?: number;
 
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener("location-changed", this.closeDialog);
+    this._subscribeNotifications();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener("location-changed", this.closeDialog);
+    this._unsubscribeNotifications();
     if (this._openAnimationFrame !== undefined) {
       cancelAnimationFrame(this._openAnimationFrame);
       this._openAnimationFrame = undefined;
@@ -55,16 +91,6 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
 
   showDialog({ narrow }) {
     this.narrow = narrow;
-    this._unsubNotifications = subscribeNotifications(
-      this.hass.connection,
-      (notifications) => {
-        if (this._notifications.length && !notifications.length) {
-          this.closeDialog();
-          return;
-        }
-        this._notifications = notifications;
-      }
-    );
     this.style.setProperty(
       "--ha-sidebar-width",
       `min(100vw, calc(${narrow ? window.innerWidth + "px" : "500px"} + var(--safe-area-inset-left, 0px)))`
@@ -83,6 +109,34 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
     this._finalizeClose();
   };
 
+  private _subscribeNotifications() {
+    if (
+      !this._open ||
+      !this._connection ||
+      this._subscribedConnection === this._connection
+    ) {
+      return;
+    }
+    this._unsubscribeNotifications();
+    this._subscribedConnection = this._connection;
+    this._unsubNotifications = subscribeNotifications(
+      this._connection,
+      (notifications) => {
+        if (this._notifications.length && !notifications.length) {
+          this.closeDialog();
+          return;
+        }
+        this._notifications = notifications;
+      }
+    );
+  }
+
+  private _unsubscribeNotifications() {
+    this._unsubNotifications?.();
+    this._unsubNotifications = undefined;
+    this._subscribedConnection = undefined;
+  }
+
   public willUpdate(changedProps: PropertyValues<this>): void {
     super.willUpdate(changedProps);
 
@@ -91,8 +145,12 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
     }
   }
 
-  protected updated(changedProps: PropertyValues<this>) {
+  protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
+
+    if (changedProps.has("_open") || changedProps.has("_connection")) {
+      this._subscribeNotifications();
+    }
 
     if (changedProps.has("_open") && this._open && !this._drawerOpen) {
       this._openAnimationFrame = requestAnimationFrame(() => {
@@ -106,9 +164,7 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
     if (!this._open) {
       return nothing;
     }
-    const configuratorEntities = Object.keys(this.hass.states)
-      .filter((entityId) => computeDomain(entityId) === "configurator")
-      .map((entityId) => this.hass.states[entityId]);
+    const configuratorEntities = Object.values(this._configurators);
 
     // @ts-ignore
     const notifications = this._notifications.concat(configuratorEntities);
@@ -131,17 +187,22 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
         type="modal"
         .open=${this._drawerOpen}
         @hass-drawer-closed=${this._dialogClosed}
-        .direction=${computeRTLDirection(this.hass)}
-        .accessibleLabel=${this.hass.localize("ui.notification_drawer.title")}
+        .direction=${emitRTLDirection(
+          computeRTL(
+            this._i18n.language,
+            this._i18n.translationMetadata.translations
+          )
+        )}
+        .accessibleLabel=${this._i18n.localize("ui.notification_drawer.title")}
       >
         <ha-header-bar>
           <div slot="title">
-            ${this.hass.localize("ui.notification_drawer.title")}
+            ${this._i18n.localize("ui.notification_drawer.title")}
           </div>
           <ha-icon-button-prev
             slot="actionItems"
             @click=${this.closeDialog}
-            .label=${this.hass.localize("ui.notification_drawer.close")}
+            .label=${this._i18n.localize("ui.notification_drawer.close")}
           >
           </ha-icon-button-prev>
         </ha-header-bar>
@@ -161,7 +222,7 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
                             appearance="filled"
                             @click=${this._dismissAll}
                           >
-                            ${this.hass.localize(
+                            ${this._i18n.localize(
                               "ui.notification_drawer.dismiss_all"
                             )}
                           </ha-button>
@@ -169,7 +230,7 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
                       : ""
                   }`
               : html` <div class="empty">
-                  ${this.hass.localize("ui.notification_drawer.empty")}
+                  ${this._i18n.localize("ui.notification_drawer.empty")}
                   <div></div>
                 </div>`
           }
@@ -181,7 +242,6 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
   private _renderItem = (notification: PersistentNotification) => html`
     <div class="notification">
       <notification-item
-        .hass=${this.hass}
         .notification=${notification}
         class=${classMap({
           ltr:
@@ -200,7 +260,7 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
   }
 
   private _dismissAll() {
-    this.hass.callService("persistent_notification", "dismiss_all");
+    this._api.callService("persistent_notification", "dismiss_all");
     this.closeDialog();
   }
 
@@ -209,10 +269,7 @@ export class HuiNotificationDrawer extends KeyboardShortcutMixin(LitElement) {
       cancelAnimationFrame(this._openAnimationFrame);
       this._openAnimationFrame = undefined;
     }
-    if (this._unsubNotifications) {
-      this._unsubNotifications();
-      this._unsubNotifications = undefined;
-    }
+    this._unsubscribeNotifications();
     this._notifications = [];
     fireEvent(this, "dialog-closed", { dialog: this.localName });
   }

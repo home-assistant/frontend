@@ -73,7 +73,7 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 **Content** `[review]`
 
 - `content.1` Toolbar labels and search phrases are translated.
-- `content.2` Mismatch: toolbar labels, the copied message and the YAML error text fall back to English when localisation isn't available.
+- `content.2` Toolbar labels, the copied message and the YAML error text fall back to English when localisation isn't available. This is on purpose, see the decision log.
 
 **Accessibility**
 
@@ -105,11 +105,12 @@ A `ReactiveElement` that hosts a CodeMirror editor, loaded on demand.
 
 ## 5. Decision log
 
-| Date          | Decision                                                   | Reason                                                          | By           |
-| ------------- | ---------------------------------------------------------- | --------------------------------------------------------------- | ------------ |
-| before record | The bracket closing keymap comes before the default keymap | So its Backspace runs before the default delete                 | code comment |
-| before record | Read only also sets the state to read only                 | So commands like Tab can't change the content once it has focus | code comment |
-| before record | Read-only content is focusable                             | So it can be scrolled with the keyboard                         | code comment |
-| before record | The toolbar is placed inside the CodeMirror element        | So it doesn't affect the position and size of the editor        | code comment |
-| before record | YAML errors are passed in, not parsed again                | The caller already has the error from its own parse             | code comment |
-| before record | The editor is recreated when reconnected                   | It is destroyed on disconnect                                   | code comment |
+| Date          | Decision                                                   | Reason                                                                                                                                                                                                                          | By           |
+| ------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| before record | The bracket closing keymap comes before the default keymap | So its Backspace runs before the default delete                                                                                                                                                                                 | code comment |
+| before record | Read only also sets the state to read only                 | So commands like Tab can't change the content once it has focus                                                                                                                                                                 | code comment |
+| before record | Read-only content is focusable                             | So it can be scrolled with the keyboard                                                                                                                                                                                         | code comment |
+| before record | The toolbar is placed inside the CodeMirror element        | So it doesn't affect the position and size of the editor                                                                                                                                                                        | code comment |
+| before record | YAML errors are passed in, not parsed again                | The caller already has the error from its own parse                                                                                                                                                                             | code comment |
+| before record | The editor is recreated when reconnected                   | It is destroyed on disconnect                                                                                                                                                                                                   | code comment |
+| 2026-12-16    | English fallback when a translation is missing, on purpose | The build fills every language with English. A fallback only shows while translations load, in the gallery, and in custom cards or panels. Loading the English translations as well (option C) isn't worth it. Agreed on Slack. | bramkragten  |

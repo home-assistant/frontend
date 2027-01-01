@@ -5,8 +5,9 @@ import "../components/entity/state-info";
 import type { UpdateEntity } from "../data/update";
 import { computeUpdateStateDisplay } from "../data/update";
 import { haStyle } from "../resources/styles";
+import { consumeEntityRegistryEntry } from "../common/decorators/consume-context-entry";
+import type { EntityRegistryDisplayEntry } from "../data/entity/entity_registry";
 import { consume } from "../common/decorators/consume";
-import { transform } from "../common/decorators/transform";
 import {
   formattersContext,
   internationalizationContext,
@@ -23,12 +24,10 @@ export class StateCardUpdate extends LitElement {
   private _i18n?: HomeAssistantInternationalization;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityState"] | undefined
-  >({
-    transformer: (formatters) => formatters?.formatEntityState,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: (formatters) => formatters?.formatEntityState,
   })
   private _formatEntityState?: HomeAssistantFormatters["formatEntityState"];
 
@@ -36,10 +35,18 @@ export class StateCardUpdate extends LitElement {
 
   @property({ attribute: "in-dialog", type: Boolean }) public inDialog = false;
 
+  @state()
+  @consumeEntityRegistryEntry({ entityIdPath: ["stateObj", "entity_id"] })
+  private _entry?: EntityRegistryDisplayEntry;
+
   protected render(): TemplateResult {
     return html`
       <div class="horizontal justified layout">
-        <state-info .stateObj=${this.stateObj} .inDialog=${this.inDialog}>
+        <state-info
+          .stateObj=${this.stateObj}
+          .inDialog=${this.inDialog}
+          .overrideIcon=${this.inDialog ? this._entry?.icon : undefined}
+        >
         </state-info>
         <div class="state">
           ${

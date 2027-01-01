@@ -1,7 +1,9 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
 import memoizeOne from "memoize-one";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { dynamicElement } from "../../../../common/dom/dynamic-element-directive";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-yaml-editor";
@@ -14,7 +16,6 @@ import {
 } from "../../../../data/automation";
 import type { ConditionDescription } from "../../../../data/condition";
 import { COLLAPSIBLE_CONDITION_ELEMENTS } from "../../../../data/condition";
-import type { HomeAssistant } from "../../../../types";
 import "../ha-automation-editor-warning";
 import { editorStyles, indentStyle } from "../styles";
 import type { ConditionElement } from "./ha-automation-condition-row";
@@ -22,7 +23,7 @@ import "./types/ha-automation-condition-platform";
 
 @customElement("ha-automation-condition-editor")
 export default class HaAutomationConditionEditor extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @property({ attribute: false }) condition!: Condition;
 
@@ -73,11 +74,11 @@ export default class HaAutomationConditionEditor extends LitElement {
                   !this.uiSupported
                     ? html`
                         <ha-automation-editor-warning
-                          .alertTitle=${this.hass.localize(
+                          .alertTitle=${this._localize(
                             "ui.panel.config.automation.editor.conditions.unsupported_condition",
                             { condition: condition.condition }
                           )}
-                          .localize=${this.hass.localize}
+                          .localize=${this._localize}
                         ></ha-automation-editor-warning>
                       `
                     : nothing
@@ -93,7 +94,6 @@ export default class HaAutomationConditionEditor extends LitElement {
                   ${
                     this.description
                       ? html`<ha-automation-condition-platform
-                          .hass=${this.hass}
                           .condition=${this.condition}
                           .description=${this.description}
                           .disabled=${this.disabled}
@@ -101,7 +101,6 @@ export default class HaAutomationConditionEditor extends LitElement {
                       : dynamicElement(
                           `ha-automation-condition-${condition.condition}`,
                           {
-                            hass: this.hass,
                             condition: condition,
                             disabled: this.disabled,
                             optionsInSidebar: this.indent,

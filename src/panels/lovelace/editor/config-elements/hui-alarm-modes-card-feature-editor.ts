@@ -31,7 +31,7 @@ export class HuiAlarmModesCardFeatureEditor
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
@@ -84,7 +84,7 @@ export class HuiAlarmModesCardFeatureEditor
       customize_modes: this._config.modes !== undefined,
     };
 
-    const schema = this._schema(this._stateObj);
+    const schema = this._schema(this._stateObj ?? undefined);
 
     const translations = this._translations(this._localize);
 

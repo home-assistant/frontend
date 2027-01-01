@@ -52,7 +52,7 @@ class MoreInfoAutomation extends LitElement {
   }
 
   private _runActions() {
-    triggerAutomationActions(this._api, this.stateObj!.entity_id);
+    triggerAutomationActions(this._api.callService, this.stateObj!.entity_id);
   }
 
   static styles = css`

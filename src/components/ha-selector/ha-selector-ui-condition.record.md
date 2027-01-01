@@ -70,6 +70,7 @@ Built on `LitElement`. Renders the dashboard visibility condition editor `ha-car
 - `integration.1` Loaded by `ha-selector` for the `ui_condition` selector type.
 - `integration.2` Depends on dashboard code in `src/panels/lovelace/editor/conditions/`.
 - `integration.3` Loads the dashboard translations on first render.
+- `integration.4` Takes no `hass` object. The conditions editor reads what it needs from context, so it only works inside the app's context providers.
 
 ### Ruled out
 

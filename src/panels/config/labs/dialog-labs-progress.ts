@@ -1,10 +1,11 @@
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-dialog";
 import "../../../components/ha-spinner";
 import type { HassDialog } from "../../../dialogs/make-dialog-manager";
-import type { HomeAssistant } from "../../../types";
 import type { LabsProgressDialogParams } from "./show-dialog-labs-progress";
 
 @customElement("dialog-labs-progress")
@@ -12,7 +13,7 @@ export class DialogLabsProgress
   extends LitElement
   implements HassDialog<LabsProgressDialogParams>
 {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state() private _params?: LabsProgressDialogParams;
 
@@ -41,7 +42,7 @@ export class DialogLabsProgress
     return html`
       <ha-dialog
         .open=${this._open}
-        .accessibleLabel=${this.hass.localize(
+        .accessibleLabel=${this._localize(
           "ui.panel.config.labs.progress.creating_backup"
         )}
         prevent-scrim-close
@@ -52,12 +53,10 @@ export class DialogLabsProgress
           <ha-spinner></ha-spinner>
           <div class="content">
             <p class="heading">
-              ${this.hass.localize(
-                "ui.panel.config.labs.progress.creating_backup"
-              )}
+              ${this._localize("ui.panel.config.labs.progress.creating_backup")}
             </p>
             <p class="description">
-              ${this.hass.localize(
+              ${this._localize(
                 this._params.enabled
                   ? "ui.panel.config.labs.progress.backing_up_before_enabling"
                   : "ui.panel.config.labs.progress.backing_up_before_disabling"

@@ -2,7 +2,8 @@ import { format } from "date-fns";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
 import "../../../components/entity/ha-entity-toggle";
 import "../../../components/entity/state-badge";
 import "../../../components/ha-button";
@@ -15,13 +16,22 @@ import "../../../components/ha-select";
 import "../../../components/ha-slider";
 import "../../../components/ha-time-input";
 import "../../../components/input/ha-input";
+import {
+  connectionContext,
+  formattersContext,
+  internationalizationContext,
+} from "../../../data/context";
 import { isTiltOnly } from "../../../data/cover";
 import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import { showNumberSlider } from "../../../data/number";
 import "../../../panels/lovelace/components/hui-timestamp-display";
-import type { HomeAssistant } from "../../../types";
+import type {
+  HomeAssistantConnection,
+  HomeAssistantFormatters,
+  HomeAssistantInternationalization,
+} from "../../../types";
 import {
   SENSOR_DEVICE_CLASS_UPTIME,
   SENSOR_TIMESTAMP_DEVICE_CLASSES,
@@ -29,9 +39,23 @@ import {
 
 @customElement("entity-preview-row")
 class EntityPreviewRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
-
   @state() private stateObj?: HassEntityState;
+
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({ context: formattersContext, subscribe: true })
+  private _formatters!: HomeAssistantFormatters;
+
+  @state()
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: ({ hassUrl }) => hassUrl,
+  })
+  private _hassUrl!: HomeAssistantConnection["hassUrl"];
 
   protected render() {
     if (!this.stateObj) {
@@ -39,8 +63,8 @@ class EntityPreviewRow extends LitElement {
     }
     const stateObj = this.stateObj;
     return html`<state-badge .stateObj=${stateObj} color="state"></state-badge>
-      <div class="name" .title=${this.hass.formatEntityName(stateObj)}>
-        ${this.hass.formatEntityName(stateObj)}
+      <div class="name" .title=${this._formatters.formatEntityName(stateObj)}>
+        ${this._formatters.formatEntityName(stateObj)}
       </div>
       <div class="value">${this._renderEntityState(stateObj)}</div>`;
   }
@@ -112,7 +136,7 @@ class EntityPreviewRow extends LitElement {
     if (domain === "button") {
       return html`
         <ha-button appearance="plain" size="s" .disabled=${disabled}>
-          ${this.hass.localize("ui.card.button.press")}
+          ${this._i18n.localize("ui.card.button.press")}
         </ha-button>
       `;
     }
@@ -143,7 +167,7 @@ class EntityPreviewRow extends LitElement {
     if (domain === "date") {
       return html`
         <ha-date-input
-          .locale=${this.hass.locale}
+          .locale=${this._i18n.locale}
           .disabled=${disabled}
           .value=${noValue ? undefined : stateObj.state}
         >
@@ -158,8 +182,8 @@ class EntityPreviewRow extends LitElement {
       return html`
         <div class="datetimeflex">
           <ha-date-input
-            .label=${this.hass.formatEntityName(stateObj)}
-            .locale=${this.hass.locale}
+            .label=${this._formatters.formatEntityName(stateObj)}
+            .locale=${this._i18n.locale}
             .value=${date}
             .disabled=${disabled}
           >
@@ -167,7 +191,7 @@ class EntityPreviewRow extends LitElement {
           <ha-time-input
             .value=${time}
             .disabled=${disabled}
-            .locale=${this.hass.locale}
+            .locale=${this._i18n.locale}
           ></ha-time-input>
         </div>
       `;
@@ -178,7 +202,7 @@ class EntityPreviewRow extends LitElement {
         <div class="when">
           ${
             noValue
-              ? this.hass.formatEntityState(stateObj)
+              ? this._formatters.formatEntityState(stateObj)
               : html`<hui-timestamp-display
                   .ts=${new Date(stateObj.state)}
                   capitalize
@@ -189,7 +213,10 @@ class EntityPreviewRow extends LitElement {
           ${
             noValue
               ? nothing
-              : this.hass.formatEntityAttributeValue(stateObj, "event_type")
+              : this._formatters.formatEntityAttributeValue(
+                  stateObj,
+                  "event_type"
+                )
           }
         </div>
       `;
@@ -205,7 +232,7 @@ class EntityPreviewRow extends LitElement {
             ? html`
                 <ha-entity-toggle .stateObj=${stateObj}></ha-entity-toggle>
               `
-            : this.hass.formatEntityState(stateObj)
+            : this._formatters.formatEntityState(stateObj)
         }
       `;
     }
@@ -223,8 +250,8 @@ class EntityPreviewRow extends LitElement {
       }
       return html`
         <img
-          alt=${this.hass.formatEntityName(stateObj)}
-          src=${this.hass.hassUrl(image)}
+          alt=${this._formatters.formatEntityName(stateObj)}
+          src=${this._hassUrl(image)}
         />
       `;
     }
@@ -239,8 +266,8 @@ class EntityPreviewRow extends LitElement {
         >
           ${
             stateObj.state === "locked"
-              ? this.hass!.localize("ui.card.lock.unlock")
-              : this.hass!.localize("ui.card.lock.lock")
+              ? this._i18n.localize("ui.card.lock.unlock")
+              : this._i18n.localize("ui.card.lock.lock")
           }
         </ha-button>
       `;
@@ -261,7 +288,7 @@ class EntityPreviewRow extends LitElement {
                     .value=${Number(stateObj.state)}
                   ></ha-slider>
                   <span class="state">
-                    ${this.hass.formatEntityState(stateObj)}
+                    ${this._formatters.formatEntityState(stateObj)}
                   </span>
                 </div>
               `
@@ -292,13 +319,13 @@ class EntityPreviewRow extends LitElement {
     if (domain === "select") {
       return html`
         <ha-select
-          .label=${this.hass.formatEntityName(stateObj)}
+          .label=${this._formatters.formatEntityName(stateObj)}
           .value=${stateObj.state}
           .disabled=${disabled}
           .options=${
             stateObj.attributes.options?.map((option) => ({
               value: option,
-              label: this.hass!.formatEntityState(stateObj, option),
+              label: this._formatters.formatEntityState(stateObj, option),
             })) || []
           }
         >
@@ -326,7 +353,7 @@ class EntityPreviewRow extends LitElement {
                   capitalize
                 ></hui-timestamp-display>
               `
-            : this.hass.formatEntityState(stateObj)
+            : this._formatters.formatEntityState(stateObj)
         }
       `;
     }
@@ -334,7 +361,7 @@ class EntityPreviewRow extends LitElement {
     if (domain === "text") {
       return html`
         <ha-input
-          .label=${this.hass.formatEntityName(stateObj)}
+          .label=${this._formatters.formatEntityName(stateObj)}
           .disabled=${disabled}
           .value=${stateObj.state}
           .minlength=${stateObj.attributes.min}
@@ -342,7 +369,7 @@ class EntityPreviewRow extends LitElement {
           .autoValidate=${stateObj.attributes.pattern}
           .pattern=${stateObj.attributes.pattern}
           .type=${stateObj.attributes.mode}
-          .placeholder=${this.hass!.localize("ui.card.text.empty_value")}
+          .placeholder=${this._i18n.localize("ui.card.text.empty_value")}
         ></ha-input>
       `;
     }
@@ -351,7 +378,7 @@ class EntityPreviewRow extends LitElement {
       return html`
         <ha-time-input
           .value=${noValue ? undefined : stateObj.state}
-          .locale=${this.hass.locale}
+          .locale=${this._i18n.locale}
           .disabled=${disabled}
         ></ha-time-input>
       `;
@@ -364,14 +391,17 @@ class EntityPreviewRow extends LitElement {
             noValue ||
             stateObj.attributes.temperature === undefined ||
             stateObj.attributes.temperature === null
-              ? this.hass.formatEntityState(stateObj)
-              : this.hass.formatEntityAttributeValue(stateObj, "temperature")
+              ? this._formatters.formatEntityState(stateObj)
+              : this._formatters.formatEntityAttributeValue(
+                  stateObj,
+                  "temperature"
+                )
           }
         </div>
       `;
     }
 
-    return this.hass.formatEntityState(stateObj);
+    return this._formatters.formatEntityState(stateObj);
   }
 }
 

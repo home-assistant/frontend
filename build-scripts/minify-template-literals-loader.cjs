@@ -1,5 +1,5 @@
 // rspack/webpack loader that minifies the HTML, SVG, and CSS inside lit
-// tagged template literals using `minify-literals` (html-minifier-next +
+// tagged template literals using `minify-literals` (html-minifier +
 // lightningcss). Replaces the unmaintained babel-plugin-template-html-minifier.
 //
 // It runs between swc and babel: swc has already stripped TS types and
@@ -51,7 +51,7 @@ const initLoader = (browserslistEnv) => {
 };
 
 // HTML options mirror the previous babel-plugin-template-html-minifier config
-// (html-minifier-next is option-compatible with html-minifier-terser). CSS in
+// (html-minifier is option-compatible with html-minifier-terser). CSS in
 // css`` templates and inline <style> is handled by minify-literals'
 // lightningcss. We pass in the targets from browserslist so lightningcss
 // can minify CSS appropriately for the build environment.
@@ -64,6 +64,9 @@ const htmlOptions = {
   collapseWhitespace: true,
   conservativeCollapse: true,
   decodeEntities: true,
+  ignoreCustomFragments: [
+    /(?<!&nbsp;|\xA0)@TEMPLATE_EXPRESSION_*(?!_|&nbsp;|\xA0)/,
+  ],
   keepClosingSlash: true,
   removeComments: true,
   removeRedundantAttributes: true,

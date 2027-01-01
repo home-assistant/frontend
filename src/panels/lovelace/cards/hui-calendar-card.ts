@@ -1,25 +1,31 @@
-import type { UnsubscribeFunc } from "home-assistant-js-websocket";
+import type { Connection } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { classMap } from "lit/directives/class-map";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
+import { consume } from "../../../common/decorators/consume";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { applyThemesOnElement } from "../../../common/dom/apply_themes_on_element";
 import type { HASSDomEvent } from "../../../common/dom/fire_event";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 import { debounce } from "../../../common/util/debounce";
 import "../../../components/ha-card";
-import "../../../components/ha-spinner";
+import { SkeletonLoadingController } from "../../../components/skeleton/skeleton-loading-controller";
 import type { Calendar } from "../../../data/calendar";
 import { getCalendarColors } from "../../../data/calendar";
 import { CalendarEventsController } from "../../../data/calendar-events-controller";
-import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
-import { subscribeEntityRegistry } from "../../../data/entity/entity_registry";
-import { SubscribeMixin } from "../../../mixins/subscribe-mixin";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import { connectionContext, uiContext } from "../../../data/context";
+import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
+import { subscribeEntityRegistryEntries } from "../../../data/entity/entity_registry";
+import type { Themes } from "../../../data/ws-themes";
 import type {
   CalendarViewChanged,
   FullCalendarView,
   HomeAssistant,
 } from "../../../types";
 import "../../calendar/ha-full-calendar";
+import type { HAFullCalendar } from "../../calendar/ha-full-calendar";
 import { findEntities } from "../common/find-entities";
 import "../components/hui-warning";
 import type {
@@ -30,10 +36,7 @@ import type {
 import type { CalendarCardConfig } from "./types";
 
 @customElement("hui-calendar-card")
-export class HuiCalendarCard
-  extends SubscribeMixin(LitElement)
-  implements LovelaceCard
-{
+export class HuiCalendarCard extends LitElement implements LovelaceCard {
   public static async getConfigElement(): Promise<LovelaceCardEditor> {
     await import("../editor/config-elements/hui-calendar-card-editor");
     return document.createElement("hui-calendar-card-editor");
@@ -59,8 +62,6 @@ export class HuiCalendarCard
     };
   }
 
-  @property({ attribute: false }) public hass?: HomeAssistant;
-
   @property({ attribute: false }) public layout?: string;
 
   @state() private _config?: CalendarCardConfig;
@@ -69,9 +70,31 @@ export class HuiCalendarCard
 
   @state() private _narrow = false;
 
-  @state() private _entityRegistry?: EntityRegistryEntry[];
+  @state() private _registryEntries?: Record<
+    string,
+    ExtEntityRegistryEntry | null
+  >;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: uiContext,
+    subscribe: true,
+    transform: (ui) => ui?.themes,
+  })
+  private _themes?: Themes;
+
+  @consume({
+    context: connectionContext,
+    subscribe: true,
+    transform: (value) => value?.connection,
+  })
+  private _connection?: Connection;
 
   @state() private _eventsLoaded = false;
+
+  @query("ha-full-calendar") private _fullCalendar?: HAFullCalendar;
 
   private _startDate?: Date;
 
@@ -80,6 +103,27 @@ export class HuiCalendarCard
   private _resizeObserver?: ResizeObserver;
 
   private _events = new CalendarEventsController(this);
+
+  protected readonly _skeletonLoading = new SkeletonLoadingController(
+    this,
+    () => !this._registryEntries || !this._eventsLoaded
+  );
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () => Boolean(this._config),
+      key: () => this._config?.entities.join(),
+      subscribe: (connection) =>
+        subscribeEntityRegistryEntries(
+          connection,
+          { entity_ids: this._config!.entities },
+          (entries) => {
+            this._registryEntries = entries;
+          }
+        ),
+    });
+  }
 
   public setConfig(config: CalendarCardConfig): void {
     if (!config.entities?.length) {
@@ -101,33 +145,27 @@ export class HuiCalendarCard
   public willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
-    // Don't build calendars until entity registry is loaded
-    if (!this._entityRegistry) {
+    // Don't build calendars until the registry entries are loaded
+    if (!this._registryEntries) {
       return;
     }
 
-    // Reset loading state when config changes or entity registry updates
-    if (changedProps.has("_config") || changedProps.has("_entityRegistry")) {
+    // Reset loading state when config changes or registry entries update
+    if (changedProps.has("_config") || changedProps.has("_registryEntries")) {
       this._eventsLoaded = false;
     }
 
     if (
       !this.hasUpdated ||
       (changedProps.has("_config") && this._config?.entities) ||
-      changedProps.has("_entityRegistry")
+      changedProps.has("_registryEntries")
     ) {
       const computedStyles = getComputedStyle(this);
-      const entityOptionsMap = new Map(
-        this._entityRegistry?.map((entry) => [
-          entry.entity_id,
-          entry.options,
-        ]) ?? []
-      );
       if (this._config?.entities) {
         this._calendars = this._config.entities.map((entity, idx) => ({
           entity_id: entity,
           ...getCalendarColors(
-            entityOptionsMap.get(entity)?.calendar?.color,
+            this._registryEntries?.[entity]?.options?.calendar?.color,
             idx,
             computedStyles
           ),
@@ -149,14 +187,6 @@ export class HuiCalendarCard
     };
   }
 
-  public hassSubscribe(): UnsubscribeFunc[] {
-    return [
-      subscribeEntityRegistry(this.hass!.connection!, (entities) => {
-        this._entityRegistry = entities;
-      }),
-    ];
-  }
-
   public connectedCallback(): void {
     super.connectedCallback();
     this.updateComplete.then(() => this._attachObserver());
@@ -170,11 +200,10 @@ export class HuiCalendarCard
   }
 
   protected render() {
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return nothing;
     }
 
-    const loading = !this._entityRegistry || !this._eventsLoaded;
     const rows = this._config.grid_options
       ? this._config.grid_options.rows
       : this._config.layout_options?.grid_rows;
@@ -198,7 +227,6 @@ export class HuiCalendarCard
             "is-grid": this.layout === "grid" && !autoHeight,
             "is-panel": this.layout === "panel",
             "has-title": !!this._config.title,
-            loading: loading,
           })}
           ?auto-height=${autoHeight}
           ?add-fab=${this._config.show_add_event}
@@ -207,25 +235,15 @@ export class HuiCalendarCard
           .narrow=${this._narrow}
           .events=${this._events.events}
           .calendars=${this._calendars}
-          .hass=${this.hass}
           .views=${views}
           .initialView=${this._config.initial_view!}
           .error=${
             this._events.errorCalendars.length
-              ? this.hass.localize(
-                  "ui.components.calendar.event_retrieval_error"
-                )
+              ? this._localize("ui.components.calendar.event_retrieval_error")
               : undefined
           }
           @view-changed=${this._handleViewChanged}
         ></ha-full-calendar>
-        ${
-          loading
-            ? html`<div class="loading">
-                <ha-spinner></ha-spinner>
-              </div>`
-            : nothing
-        }
       </ha-card>
     `;
   }
@@ -233,12 +251,18 @@ export class HuiCalendarCard
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
 
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
-    // Resubscribe when entity registry changes (to update colors)
-    if (changedProps.has("_entityRegistry") && this._entityRegistry) {
+    // The calendar draws its month and title by itself after this update,
+    // so the skeleton is read again once it has
+    this._fullCalendar?.updateComplete.then(() =>
+      this._skeletonLoading.refresh()
+    );
+
+    // Resubscribe when registry entries change (to update colors)
+    if (changedProps.has("_registryEntries") && this._registryEntries) {
       this._events.unsubscribeAll().then(() => {
         this._subscribeCalendarEvents();
       });
@@ -246,7 +270,7 @@ export class HuiCalendarCard
 
     // If no calendars configured, mark events as loaded to hide spinner
     if (
-      this._entityRegistry &&
+      this._registryEntries &&
       !this._calendars.length &&
       !this._eventsLoaded
     ) {
@@ -260,17 +284,18 @@ export class HuiCalendarCard
       });
     }
 
-    const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (!this._themes) {
+      return;
+    }
+
     const oldConfig = changedProps.get("_config") as
       CalendarCardConfig | undefined;
 
     if (
-      !oldHass ||
-      !oldConfig ||
-      (changedProps.has("hass") && oldHass.themes !== this.hass.themes) ||
-      (changedProps.has("_config") && oldConfig.theme !== this._config.theme)
+      changedProps.has("_themes") ||
+      (changedProps.has("_config") && oldConfig?.theme !== this._config.theme)
     ) {
-      applyThemesOnElement(this, this.hass.themes, this._config!.theme);
+      applyThemesOnElement(this, this._themes, this._config.theme);
     }
   }
 
@@ -280,17 +305,21 @@ export class HuiCalendarCard
     this._startDate = ev.detail.start;
     this._endDate = ev.detail.end;
     this._eventsLoaded = false;
+    // The calendar has drawn a new view, and draws its title next
+    this._fullCalendar?.updateComplete.then(() =>
+      this._skeletonLoading.refresh()
+    );
     await this._events.unsubscribeAll();
     this._subscribeCalendarEvents();
   }
 
   private _subscribeCalendarEvents(): void {
-    if (!this.hass || !this._startDate || !this._endDate) {
+    if (!this._connection || !this._startDate || !this._endDate) {
       return;
     }
 
     this._events.subscribe(
-      this.hass,
+      this._connection,
       this._calendars,
       this._startDate,
       this._endDate
@@ -344,10 +373,6 @@ export class HuiCalendarCard
       height: auto;
     }
 
-    ha-full-calendar.loading {
-      visibility: hidden;
-    }
-
     ha-full-calendar.is-grid,
     ha-full-calendar.is-panel {
       --calendar-height: calc(100% - 16px);
@@ -363,16 +388,6 @@ export class HuiCalendarCard
         100% - var(--ha-card-header-font-size, var(--ha-font-size-2xl)) - 22px
       );
       height: calc(100% - var(--header-height));
-    }
-
-    .loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--card-background-color, var(--ha-card-background));
-      z-index: 1;
     }
   `;
 }

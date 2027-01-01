@@ -80,5 +80,5 @@ interface WyomingSatelliteInfo extends WyomingBaseInfo {
   supports_trigger: boolean | null;
 }
 
-export const fetchWyomingInfo = (hass: HomeAssistant) =>
-  hass.callWS<{ info: Record<string, WyomingInfo> }>({ type: "wyoming/info" });
+export const fetchWyomingInfo = (callWS: HomeAssistant["callWS"]) =>
+  callWS<{ info: Record<string, WyomingInfo> }>({ type: "wyoming/info" });

@@ -32,7 +32,7 @@ The gallery is a developer and designer reference for Home Assistant frontend UI
 ## Structure
 
 - `gallery/sidebar.js`: Defines gallery sections, headers, and explicit page ordering.
-- `gallery/script/develop_gallery`: Wrapper for the `develop-gallery` gulp task.
+- `gallery/script/develop_gallery`: Runs `build-scripts/dev-server.mjs --suite gallery`, the same as `pnpm dev:gallery`.
 - `gallery/script/build_gallery`: Wrapper for the `build-gallery` gulp task.
 - `gallery/src/entrypoint.js`: Creates the `<ha-gallery>` shell.
 - `gallery/src/ha-gallery.ts`: Renders the drawer, page routing, markdown descriptions, demos, edit links, and RTL toggle.

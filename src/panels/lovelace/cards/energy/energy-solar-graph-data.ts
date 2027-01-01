@@ -1,5 +1,5 @@
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type { EntityStatesLookup } from "../../../../common/entity/entity_state_lookup";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import { computeYAxisFractionDigits } from "../../../../components/chart/y-axis-fraction-digits";
 import type {
@@ -7,7 +7,7 @@ import type {
   EnergySolarForecasts,
   SolarSourceTypeEnergyPreference,
 } from "../../../../data/energy";
-import { getSuggestedPeriod } from "../../../../data/energy";
+import { getSuggestedPeriod, isSolarSource } from "../../../../data/energy";
 import type { Statistics, StatisticsMetaData } from "../../../../data/recorder";
 import { getStatisticLabel } from "../../../../data/recorder";
 import type { HomeAssistant } from "../../../../types";
@@ -23,7 +23,7 @@ import {
 
 export interface EnergySolarGraphDataParams {
   localize: LocalizeFunc;
-  states: HassEntityStates;
+  states: EntityStatesLookup;
   formatEntityName: HomeAssistant["formatEntityName"];
   darkMode: boolean;
   energyData: EnergyData;
@@ -67,8 +67,8 @@ export function generateEnergySolarGraphData(
   const compareEnd = energyData.endCompare;
 
   const configuredSources: SolarSourceTypeEnergyPreference[] =
-    energyData.prefs.energy_sources.filter(
-      (source) => source.type === "solar"
+    energyData.prefs.sources.filter(
+      isSolarSource
     ) as SolarSourceTypeEnergyPreference[];
 
   const { solarSources, stats, statsCompare } =
@@ -175,7 +175,8 @@ function combineSolarSources(
 ) {
   const statIds = sources.map((source) => source.stat_energy_from);
   const combined: SolarSourceTypeEnergyPreference = {
-    type: "solar",
+    resource: "electricity",
+    type: "production",
     stat_energy_from: COMBINED_SOLAR_ID,
     name: localize("ui.panel.lovelace.cards.energy.energy_distribution.solar"),
     config_entry_solar_forecast: [
@@ -332,7 +333,11 @@ function processForecast(
   end: Date | undefined,
   trackY: (v: number) => void
 ) {
-  const data: LineSeriesOption[] = [];
+  const sourceForecasts: {
+    source: SolarSourceTypeEnergyPreference;
+    forecastsData: Record<number, number>;
+  }[] = [];
+  const times = new Set<number>();
 
   // Recompute the period here intentionally — do NOT reuse the hoisted period
   // from the entry function. processForecast receives the raw `energyData.end`
@@ -344,7 +349,7 @@ function processForecast(
   // Process solar forecast data.
   solarSources.forEach((source) => {
     if (source.config_entry_solar_forecast) {
-      const forecastsData: Record<string, number> | undefined = {};
+      const forecastsData: Record<number, number> = {};
       source.config_entry_solar_forecast.forEach((configEntryId) => {
         const forecast = forecasts![configEntryId];
         if (!forecast) {
@@ -364,65 +369,55 @@ function processForecast(
             dateObj.setMinutes(0, 0, 0);
           }
           const time = dateObj.getTime();
-          if (time in forecastsData) {
-            forecastsData[time] += value;
-          } else {
-            forecastsData[time] = value;
-          }
+          times.add(time);
+          forecastsData[time] = (forecastsData[time] ?? 0) + value;
         });
       });
 
-      if (forecastsData) {
-        const solarForecastData: LineSeriesOption["data"] = [];
-        // Center forecast points for sub-daily periods from the gap between
-        // the first two entries, clamped to the nominal period so sparse or
-        // lone forecast buckets still align with the bars.
-        const forecastTimes = Object.keys(forecastsData)
-          .map(Number)
-          .sort((a, b) => a - b);
-        const forecastOffset = getPeriodMidpointOffset(
-          period,
-          forecastTimes.length >= 2
-            ? forecastTimes[1] - forecastTimes[0]
-            : undefined
-        );
-        for (const time of forecastTimes) {
-          const kWh = forecastsData[time] / 1000;
-          solarForecastData.push([time + forecastOffset, kWh]);
-          trackY(kWh);
-        }
-
-        if (solarForecastData.length) {
-          data.push({
-            id: "forecast-" + source.stat_energy_from,
-            type: "line",
-            stack: "forecast",
-            name: localize(
-              "ui.panel.lovelace.cards.energy.energy_solar_graph.forecast",
-              {
-                name:
-                  source.name ||
-                  getStatisticLabel(
-                    states,
-                    formatEntityName,
-                    source.stat_energy_from,
-                    statisticsMetaData[source.stat_energy_from]
-                  ),
-              }
-            ),
-            step: false,
-            color: borderColor,
-            lineStyle: {
-              type: [7, 5],
-              width: 1.5,
-            },
-            symbol: "none",
-            data: solarForecastData,
-          });
-        }
+      if (Object.keys(forecastsData).length) {
+        sourceForecasts.push({ source, forecastsData });
       }
     }
   });
 
-  return data;
+  const forecastTimes = [...times].sort((a, b) => a - b);
+  const forecastOffset = getPeriodMidpointOffset(
+    period,
+    forecastTimes.length >= 2 ? forecastTimes[1] - forecastTimes[0] : undefined
+  );
+  return sourceForecasts.map(({ source, forecastsData }): LineSeriesOption => {
+    const solarForecastData: LineSeriesOption["data"] = [];
+    for (const time of forecastTimes) {
+      const kWh = (forecastsData[time] ?? 0) / 1000;
+      solarForecastData.push([time + forecastOffset, kWh]);
+      trackY(kWh);
+    }
+
+    return {
+      id: "forecast-" + source.stat_energy_from,
+      type: "line",
+      stack: "forecast",
+      name: localize(
+        "ui.panel.lovelace.cards.energy.energy_solar_graph.forecast",
+        {
+          name:
+            source.name ||
+            getStatisticLabel(
+              states,
+              formatEntityName,
+              source.stat_energy_from,
+              statisticsMetaData[source.stat_energy_from]
+            ),
+        }
+      ),
+      step: false,
+      color: borderColor,
+      lineStyle: {
+        type: [7, 5],
+        width: 1.5,
+      },
+      symbol: "none",
+      data: solarForecastData,
+    };
+  });
 }

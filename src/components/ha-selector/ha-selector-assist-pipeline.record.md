@@ -66,7 +66,7 @@ Wraps `ha-assist-pipeline-picker`.
 **Integration** `[review]`
 
 - `integration.1` Loaded by `ha-selector` for the `assist_pipeline` selector type.
-- `integration.2` Mismatch: the style sets the width of `ha-conversation-agent-picker`, which this component doesn't render. `ha-assist-pipeline-picker` gets no width rule.
+- `integration.2` The pipeline picker is inline, so the width rule doesn't apply to it. It fills the width through the select inside it.
 
 ### Ruled out
 
@@ -88,5 +88,6 @@ A `LitElement` that renders `ha-assist-pipeline-picker` and passes the selector 
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision          | Reason                                                 | By             |
+| ---------- | ----------------- | ------------------------------------------------------ | -------------- |
+| 2026-12-08 | Invalid CSS fixed | The width rule now targets `ha-assist-pipeline-picker` | matthiasdebaat |

@@ -7,7 +7,6 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { fireEvent } from "../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import "../../../components/ha-icon";
@@ -43,19 +42,17 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
 
   @state()
   @consumeEntityState({ entityIdPath: ["_config", "entity"] })
-  private _stateObj?: HassEntityState;
+  private _stateObj?: HassEntityState | null;
 
   @state()
   @consumeLocalize()
   private _localize?: LocalizeFunc;
 
   @state()
-  @consume({ context: formattersContext, subscribe: true })
-  @transform<
-    HomeAssistantFormatters,
-    HomeAssistantFormatters["formatEntityName"]
-  >({
-    transformer: ({ formatEntityName }) => formatEntityName,
+  @consume({
+    context: formattersContext,
+    subscribe: true,
+    transform: ({ formatEntityName }) => formatEntityName,
   })
   private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
@@ -107,7 +104,7 @@ export class HuiIconElement extends LitElement implements LovelaceElement {
           this._localize,
           this._formatEntityName,
           this._config,
-          this._stateObj
+          this._stateObj ?? undefined
         )}
         .actionHandler=${actionHandler({
           hasHold: hasAction(this._config!.hold_action),

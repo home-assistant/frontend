@@ -1,9 +1,20 @@
+import type { ContextType } from "@lit/context";
 import { provide } from "@lit/context";
 import { mdiHelpCircleOutline } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import {
+  apiContext,
+  configContext,
+  internationalizationContext,
+} from "../../../../../data/context";
+import {
+  applyFieldVisibility,
+  getHiddenFieldKeys,
+} from "../../../../../data/field_visibility";
+import { consume } from "../../../../../common/decorators/consume";
 import { fireEvent } from "../../../../../common/dom/fire_event";
 import { afterNextRender } from "../../../../../common/util/render-status";
 import "../../../../../components/ha-checkbox";
@@ -11,7 +22,10 @@ import { getSelectorFallbackValue } from "../../../../../components/ha-form/get-
 import "../../../../../components/ha-selector/ha-selector";
 import "../../../../../components/ha-settings-row";
 import type { PlatformTrigger } from "../../../../../data/automation";
-import { TRIGGER_ROW_CONFIG_KEYS } from "../../../../../data/automation";
+import {
+  fillPlatformItemDefaults,
+  TRIGGER_ROW_CONFIG_KEYS,
+} from "../../../../../data/automation";
 import type { IntegrationManifest } from "../../../../../data/integration";
 import { fetchIntegrationManifest } from "../../../../../data/integration";
 import type { TargetSelector } from "../../../../../data/selector";
@@ -21,7 +35,6 @@ import {
   getTriggerObjectId,
   type TriggerDescription,
 } from "../../../../../data/trigger";
-import type { HomeAssistant } from "../../../../../types";
 import { documentationUrl } from "../../../../../util/documentation-url";
 import "../../../../../components/ha-input-helper-text";
 import { targetErrorText } from "../../automation-errors";
@@ -50,7 +63,16 @@ export class HaPlatformTrigger extends LitElement {
     inlineFields: ["target"],
   });
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _config!: ContextType<typeof configContext>;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: ContextType<typeof apiContext>;
 
   @property({ attribute: false }) public trigger!: PlatformTrigger;
 
@@ -71,8 +93,8 @@ export class HaPlatformTrigger extends LitElement {
   protected willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (!this.hasUpdated) {
-      this.hass.loadBackendTranslation("triggers");
-      this.hass.loadBackendTranslation("selector");
+      this._i18n.loadBackendTranslation("triggers");
+      this._i18n.loadBackendTranslation("selector");
     }
     if (!changedProperties.has("trigger")) {
       return;
@@ -125,44 +147,18 @@ export class HaPlatformTrigger extends LitElement {
       this.description?.fields
     ) {
       const hadOptions = "options" in this.trigger;
-      const updatedOptions = this.trigger.options
-        ? { ...this.trigger.options }
-        : {};
-      const loadDefaults = !hadOptions;
-      let updatedDefaultValue = false;
-      // Set mandatory bools without a default value to false
-      Object.entries(this.description.fields).forEach(([key, field]) => {
-        if (
-          field.selector &&
-          field.required &&
-          field.default === undefined &&
-          "boolean" in field.selector &&
-          updatedOptions[key] === undefined
-        ) {
-          updatedDefaultValue = true;
-          updatedOptions[key] = false;
-        } else if (
-          loadDefaults &&
-          field.selector &&
-          field.default !== undefined &&
-          updatedOptions[key] === undefined &&
-          !(
-            field.selector &&
-            "automation_behavior" in field.selector &&
-            this.description?.target &&
-            !this.trigger?.target
-          )
-        ) {
-          updatedDefaultValue = true;
-          updatedOptions[key] = field.default;
-        }
-      });
+      const filled = fillPlatformItemDefaults(
+        this.description,
+        this.trigger.target,
+        this.trigger.options ?? {},
+        !hadOptions
+      );
 
-      if (!hadOptions || updatedDefaultValue) {
+      if (!hadOptions || filled.changed) {
         fireEvent(this, "value-changed", {
           value: {
             ...this.trigger,
-            options: updatedOptions,
+            options: filled.values,
           },
         });
       }
@@ -178,13 +174,18 @@ export class HaPlatformTrigger extends LitElement {
     const domain = getTriggerDomain(this.trigger.trigger);
     const triggerName = getTriggerObjectId(this.trigger.trigger);
 
-    const description = this.hass.localize(
+    const description = this._i18n.localize(
       `component.${domain}.triggers.${triggerName}.description`
     );
 
     const triggerDesc = this.description;
 
     const shouldRenderDataYaml = !triggerDesc?.fields;
+
+    const hiddenFields = this._hiddenFields(
+      triggerDesc?.fields,
+      this.trigger.options
+    );
 
     const hasOptional = Boolean(
       triggerDesc?.fields &&
@@ -194,7 +195,7 @@ export class HaPlatformTrigger extends LitElement {
     );
 
     const documentationLink = this._manifest?.is_built_in
-      ? documentationUrl(this.hass, `/triggers/${this.trigger.trigger}`)
+      ? documentationUrl(this._config, `/triggers/${this.trigger.trigger}`)
       : this._manifest?.documentation;
 
     return html`
@@ -204,7 +205,7 @@ export class HaPlatformTrigger extends LitElement {
           documentationLink
             ? html`<a
                 href=${documentationLink}
-                title=${this.hass.localize(
+                title=${this._i18n.localize(
                   "ui.components.service-control.integration_doc"
                 )}
                 target="_blank"
@@ -213,7 +214,7 @@ export class HaPlatformTrigger extends LitElement {
                 <ha-icon-button
                   .path=${mdiHelpCircleOutline}
                   class="help-icon"
-                  .label=${this.hass.localize(
+                  .label=${this._i18n.localize(
                     "ui.components.service-control.integration_doc"
                   )}
                 ></ha-icon-button>
@@ -225,7 +226,6 @@ export class HaPlatformTrigger extends LitElement {
         triggerDesc && "target" in triggerDesc
           ? html`<ha-selector
               class="target-selector"
-              .hass=${this.hass}
               .selector=${this._targetSelector(triggerDesc.target)}
               .disabled=${this.disabled}
               @value-changed=${this._targetChanged}
@@ -237,7 +237,7 @@ export class HaPlatformTrigger extends LitElement {
       ${
         shouldRenderDataYaml
           ? html`<ha-yaml-editor
-              .label=${this.hass.localize(
+              .label=${this._i18n.localize(
                 "ui.components.service-control.action_data"
               )}
               .name=${"data"}
@@ -246,13 +246,15 @@ export class HaPlatformTrigger extends LitElement {
               @value-changed=${this._dataChanged}
             ></ha-yaml-editor>`
           : Object.entries(triggerDesc.fields).map(([fieldName, dataField]) =>
-              this._renderField(
-                fieldName,
-                dataField,
-                hasOptional,
-                domain,
-                triggerName
-              )
+              hiddenFields.has(fieldName)
+                ? nothing
+                : this._renderField(
+                    fieldName,
+                    dataField,
+                    hasOptional,
+                    domain,
+                    triggerName
+                  )
             )
       }
     `;
@@ -262,9 +264,34 @@ export class HaPlatformTrigger extends LitElement {
     const error = this._fieldErrors.fieldError("target");
     return error
       ? html`<ha-input-helper-text class="target-error">
-          ${targetErrorText(this.hass.localize, error)}
+          ${targetErrorText(this._i18n.localize, error)}
         </ha-input-helper-text>`
       : nothing;
+  }
+
+  private _hiddenFields = memoizeOne(
+    (
+      fields: TriggerDescription["fields"] | undefined,
+      options: Record<string, unknown> | undefined
+    ): Set<string> => {
+      if (!fields) {
+        return new Set();
+      }
+      return getHiddenFieldKeys(Object.entries(fields), options);
+    }
+  );
+
+  private _applyFieldVisibility(options: Record<string, unknown>) {
+    if (!this.description?.fields) {
+      return options;
+    }
+    const result = applyFieldVisibility(
+      Object.entries(this.description.fields),
+      this.trigger.options,
+      options
+    );
+    result.hidden.forEach((key) => this._checkedKeys.delete(key));
+    return result.data;
   }
 
   private _targetSelector = memoizeOne(
@@ -297,11 +324,11 @@ export class HaPlatformTrigger extends LitElement {
       return nothing;
     }
 
-    const description = this.hass.localize(
+    const description = this._i18n.localize(
       `component.${domain}.triggers.${triggerName}.fields.${fieldName}.description`
     );
     const label =
-      this.hass.localize(
+      this._i18n.localize(
         `component.${domain}.triggers.${triggerName}.fields.${fieldName}.name`
       ) || fieldName;
 
@@ -348,7 +375,6 @@ export class HaPlatformTrigger extends LitElement {
             (!this.trigger?.options ||
               this.trigger.options[fieldName] === undefined))
         }
-        .hass=${this.hass}
         .selector=${selector}
         .context=${this._generateContext(dataField)}
         .key=${fieldName}
@@ -412,7 +438,7 @@ export class HaPlatformTrigger extends LitElement {
     fireEvent(this, "value-changed", {
       value: {
         ...this.trigger,
-        options,
+        options: this._applyFieldVisibility(options),
       },
     });
   }
@@ -465,7 +491,7 @@ export class HaPlatformTrigger extends LitElement {
       fireEvent(this, "value-changed", {
         value: {
           ...this.trigger,
-          options,
+          options: this._applyFieldVisibility(options),
         },
       });
     }
@@ -479,7 +505,7 @@ export class HaPlatformTrigger extends LitElement {
     if (!this.trigger?.trigger) {
       return "";
     }
-    return this.hass.localize(
+    return this._i18n.localize(
       `component.${getTriggerDomain(this.trigger.trigger)}.selector.${key}`,
       values
     );
@@ -488,7 +514,7 @@ export class HaPlatformTrigger extends LitElement {
   private async _fetchManifest(integration: string) {
     this._manifest = undefined;
     try {
-      this._manifest = await fetchIntegrationManifest(this.hass, integration);
+      this._manifest = await fetchIntegrationManifest(this._api, integration);
     } catch (_err: any) {
       // eslint-disable-next-line no-console
       console.log(`Unable to fetch integration manifest for ${integration}`);
@@ -522,10 +548,15 @@ export class HaPlatformTrigger extends LitElement {
       }
 
       const [behaviorFieldName, behaviorField] = behaviorFieldEntry;
+      const hiddenFields = this._hiddenFields(
+        this.description?.fields,
+        this.trigger?.options
+      );
       if (
         this.trigger?.target &&
         this._resolvedTargetEntityCount > 1 &&
-        this.trigger.options?.[behaviorFieldName] === undefined
+        this.trigger.options?.[behaviorFieldName] === undefined &&
+        !hiddenFields.has(behaviorFieldName)
       ) {
         const behaviorDefault = behaviorField.default;
         if (behaviorDefault !== undefined) {

@@ -33,3 +33,20 @@ export const deepActiveElement = (
   }
   return active;
 };
+
+/**
+ * The focused element, seen from the tree `node` lives in, else from the
+ * trees around it. Content slotted in from further out is focused in an
+ * outer tree, which its own shadow root reports as no focus at all.
+ */
+export const activeElementFrom = (node: Node): Element | null => {
+  let root = node.getRootNode();
+  while (root instanceof ShadowRoot) {
+    const active = deepActiveElement(root);
+    if (active) {
+      return active;
+    }
+    root = root.host.getRootNode();
+  }
+  return deepActiveElement(document);
+};

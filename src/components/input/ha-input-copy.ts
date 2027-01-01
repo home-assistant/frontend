@@ -20,7 +20,8 @@ import type { HaInput, InputType } from "./ha-input";
  * @extends {LitElement}
  *
  * @summary
- * A read-only input component with a copy-to-clipboard button.
+ * An input with a copy-to-clipboard button. It's editable unless `readonly`
+ * is set.
  * Supports optional value masking with a toggle to reveal the hidden value.
  *
  * @attr {string} value - The value to display and copy.

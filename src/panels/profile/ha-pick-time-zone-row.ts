@@ -1,19 +1,32 @@
+import type { HassConfig } from "home-assistant-js-websocket";
 import type { TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
-import { customElement, property } from "lit/decorators";
+import { customElement, property, state } from "lit/decorators";
 import { formatDateTimeNumeric } from "../../common/datetime/format_date_time";
 import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
+import { consume } from "../../common/decorators/consume";
 import { fireEvent } from "../../common/dom/fire_event";
 import "../../components/ha-card";
 import type { HaSelectSelectEvent } from "../../components/ha-select";
 import "../../components/ha-select";
 import "../../components/ha-settings-row";
+import { configContext, internationalizationContext } from "../../data/context";
 import { TimeZone } from "../../data/translation";
-import type { HomeAssistant } from "../../types";
+import type { HomeAssistantInternationalization } from "../../types";
 
 @customElement("ha-pick-time-zone-row")
 class TimeZoneRow extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state()
+  @consume({ context: internationalizationContext, subscribe: true })
+  private _i18n!: HomeAssistantInternationalization;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
+  })
+  private _config!: HassConfig;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -22,36 +35,36 @@ class TimeZoneRow extends LitElement {
     return html`
       <ha-settings-row .narrow=${this.narrow}>
         <span slot="heading">
-          ${this.hass.localize("ui.panel.profile.time_zone.header")}
+          ${this._i18n.localize("ui.panel.profile.time_zone.header")}
         </span>
         <span slot="description">
-          ${this.hass.localize("ui.panel.profile.time_zone.description")}
+          ${this._i18n.localize("ui.panel.profile.time_zone.description")}
         </span>
         <ha-select
-          .label=${this.hass.localize(
+          .label=${this._i18n.localize(
             "ui.panel.profile.time_zone.dropdown_label"
           )}
-          .disabled=${this.hass.locale === undefined}
-          .value=${this.hass.locale.time_zone}
+          .disabled=${this._i18n.locale === undefined}
+          .value=${this._i18n.locale.time_zone}
           @selected=${this._handleFormatSelection}
           .options=${Object.values(TimeZone).map((format) => ({
             value: format.toString(),
-            label: this.hass.localize(
+            label: this._i18n.localize(
               `ui.panel.profile.time_zone.options.${format}`,
               {
                 timezone: resolveTimeZone(
                   format,
-                  this.hass.config.time_zone
+                  this._config.time_zone
                 ).replace("_", " "),
               }
             ),
             secondary: formatDateTimeNumeric(
               date,
               {
-                ...this.hass.locale,
+                ...this._i18n.locale,
                 time_zone: format,
               },
-              this.hass.config
+              this._config
             ),
           }))}
         >

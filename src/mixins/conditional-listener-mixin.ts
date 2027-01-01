@@ -3,6 +3,7 @@ import { state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
 import type { ConditionEvaluation } from "../common/controllers/condition-evaluator-controller";
 import { ConditionEvaluatorController } from "../common/controllers/condition-evaluator-controller";
+import { entityStatesHubContext } from "../data/context";
 import { maxColumnsContext } from "../panels/lovelace/common/context";
 import { evaluateConditionsLocally } from "../common/condition/evaluate-locally";
 import { dropInvalidConditions } from "../common/condition/sanitize";
@@ -11,6 +12,7 @@ import type {
   VisibilityCondition,
 } from "../panels/lovelace/common/validate-condition";
 import { addEntityToCondition } from "../panels/lovelace/common/validate-condition";
+import type { EntityStatesHub } from "../state/entity-states-hub";
 import type { HomeAssistant } from "../types";
 
 type Constructor<T> = abstract new (...args: any[]) => T;
@@ -48,6 +50,9 @@ export const ConditionalListenerMixin = <
     @state()
     @consume({ context: maxColumnsContext, subscribe: true })
     protected _maxColumns?: number;
+
+    @consume({ context: entityStatesHubContext, subscribe: true })
+    private __entityStatesHub?: EntityStatesHub;
 
     protected _conditionContext: ConditionContext = {};
 
@@ -132,10 +137,22 @@ export const ConditionalListenerMixin = <
       if (!this.hass) {
         return true;
       }
+      const hass = this.hass;
+      const hub = this.__entityStatesHub;
       return (
         evaluateConditionsLocally(
           conditions,
-          this.hass,
+          hub?.ready
+            ? {
+                user: hass.user,
+                locale: hass.locale,
+                config: hass.config,
+                entities: hass.entities,
+                devices: hass.devices,
+                areas: hass.areas,
+                states: hub.states,
+              }
+            : hass,
           this._conditionContext
         ) === true
       );

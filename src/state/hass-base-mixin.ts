@@ -49,6 +49,11 @@ export class HassBaseEl extends LitElement {
     // no-op by default
   }
 
+  // Overridden by contextMixin to let its lazy providers subscribe. Mock hosts
+  // without a full `hassConnected()` call this themselves.
+  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  protected _connectContextProviders(_connection: Connection) {}
+
   protected hassChanged(hass, _oldHass) {
     this.__provideHass.forEach((el) => {
       (el as any).hass = hass;
@@ -60,6 +65,13 @@ export class HassBaseEl extends LitElement {
       this._pendingHass = { ...this._pendingHass, ...obj };
       return;
     }
-    this.hass = { ...this.hass, ...obj };
+    // Copies descriptors, so the lazy `states` getter is kept without being read.
+    this.hass = Object.defineProperties(
+      {},
+      {
+        ...Object.getOwnPropertyDescriptors(this.hass),
+        ...Object.getOwnPropertyDescriptors(obj),
+      }
+    ) as HomeAssistant;
   }
 }

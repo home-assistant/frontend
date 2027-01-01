@@ -13,6 +13,7 @@ import {
   string,
 } from "superstruct";
 import type { HASSDomEvent } from "../../../../common/dom/fire_event";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-expansion-panel";
@@ -98,6 +99,8 @@ export class HuiHeadingCardEditor
 
   @state() private _config?: HeadingCardConfig;
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   public setConfig(config: HeadingCardConfig): void {
     this._config = migrateHeadingCardConfig(config);
     assert(this._config, cardConfigStruct);
@@ -125,11 +128,10 @@ export class HuiHeadingCardEditor
       data.heading_style = "title";
     }
 
-    const translations = this._translations(this.hass.localize);
+    const translations = this._translations(this._localize);
 
     return html`
       <ha-form
-        .hass=${this.hass}
         .data=${data}
         .schema=${SCHEMA}
         .computeLabel=${translations.computeLabel}
@@ -140,7 +142,7 @@ export class HuiHeadingCardEditor
       <ha-expansion-panel outlined>
         <ha-svg-icon slot="leading-icon" .path=${mdiListBox}></ha-svg-icon>
         <h3 slot="header">
-          ${this.hass!.localize("ui.panel.lovelace.editor.card.heading.badges")}
+          ${this._localize("ui.panel.lovelace.editor.card.heading.badges")}
         </h3>
         <div class="content">
           <hui-heading-badges-editor
@@ -157,7 +159,7 @@ export class HuiHeadingCardEditor
 
   private _badgesChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 
@@ -171,7 +173,7 @@ export class HuiHeadingCardEditor
 
   private _valueChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    if (!this._config || !this.hass) {
+    if (!this._config) {
       return;
     }
 

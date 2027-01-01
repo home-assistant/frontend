@@ -1,6 +1,7 @@
 import type { PropertyValues } from "lit";
 import { ReactiveElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { LegacyHassStatesController } from "../../../state/legacy-hass-states";
 import type { HomeAssistant } from "../../../types";
 import { ConditionalListenerMixin } from "../../../mixins/conditional-listener-mixin";
 import type { HuiCard } from "../cards/hui-card";
@@ -18,7 +19,18 @@ declare global {
 export class HuiConditionalBase extends ConditionalListenerMixin<
   ConditionalCardConfig | ConditionalRowConfig
 >(ReactiveElement) {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    this.setupConditionalListeners();
+    this._updateVisibility();
+  }
 
   @property({ type: Boolean }) public preview = false;
 
@@ -29,6 +41,16 @@ export class HuiConditionalBase extends ConditionalListenerMixin<
   @state() protected _config?: ConditionalCardConfig | ConditionalRowConfig;
 
   protected _element?: HuiCard | LovelaceRow;
+
+  // Activated by subclasses whose element is a custom one.
+  protected _legacyHassStates = new LegacyHassStatesController(this, {
+    getHass: () => this._hass,
+    onHass: (hass) => {
+      if (this._element?.parentElement) {
+        this._element.hass = hass;
+      }
+    },
+  });
 
   protected createRenderRoot() {
     return this;
@@ -79,7 +101,6 @@ export class HuiConditionalBase extends ConditionalListenerMixin<
     if (
       changed.has("_element") ||
       changed.has("_config") ||
-      changed.has("hass") ||
       changed.has("preview")
     ) {
       this.setupConditionalListeners();
@@ -88,7 +109,7 @@ export class HuiConditionalBase extends ConditionalListenerMixin<
   }
 
   protected _updateVisibility(conditionsMet?: boolean) {
-    if (!this._element || !this.hass || !this._config) {
+    if (!this._element || !this._hass || !this._config) {
       return;
     }
 
@@ -100,7 +121,7 @@ export class HuiConditionalBase extends ConditionalListenerMixin<
   }
 
   protected setVisibility(conditionMet: boolean) {
-    if (!this._element || !this.hass) {
+    if (!this._element || !this._hass) {
       return;
     }
     const visible = this.preview || conditionMet;
@@ -109,7 +130,7 @@ export class HuiConditionalBase extends ConditionalListenerMixin<
       this.style.setProperty("display", visible ? "" : "none");
     }
     if (visible) {
-      this._element.hass = this.hass;
+      this._element.hass = this._legacyHassStates.apply(this._hass);
       if (!this._element!.parentElement) {
         this.appendChild(this._element!);
       }

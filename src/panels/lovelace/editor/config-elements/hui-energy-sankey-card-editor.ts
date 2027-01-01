@@ -4,6 +4,7 @@ import {
   assert,
   assign,
   boolean,
+  enums,
   literal,
   number,
   object,
@@ -18,6 +19,7 @@ import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
 import type { SankeyCardConfig } from "../../cards/types";
+import { METERED_RESOURCES } from "../../../../data/energy-resources";
 import type { LovelaceCardEditor } from "../../types";
 import { editorTranslations } from "../editor-translations";
 import { baseLovelaceCardConfig } from "../structs/base-card-struct";
@@ -37,7 +39,11 @@ const cardConfigStruct = assign(
       literal("energy-sankey"),
       literal("water-flow-sankey"),
       literal("gas-flow-sankey"),
+      literal("heat-sankey"),
+      literal("energy-resource-sankey"),
+      literal("energy-resource-flow-sankey"),
     ]),
+    resource: optional(enums(METERED_RESOURCES.map(({ key }) => key))),
     title: optional(string()),
     collection_key: optional(string()),
     layout: optional(
@@ -47,6 +53,7 @@ const cardConfigStruct = assign(
     group_by_area: optional(boolean()),
     max_devices: optional(number()),
     show_values: optional(boolean()),
+    show_untracked: optional(boolean()),
     combine_sources: optional(boolean()),
   })
 );
@@ -100,6 +107,12 @@ export class HuiEnergySankeyCardEditor
               {
                 name: "show_values",
                 required: false,
+                selector: { boolean: {} },
+              },
+              {
+                name: "show_untracked",
+                required: false,
+                default: true,
                 selector: { boolean: {} },
               },
               {

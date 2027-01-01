@@ -9,10 +9,10 @@ import {
   consumeEntityState,
   consumeLocalize,
 } from "../../../common/decorators/consume-context-entry";
-import { transform } from "../../../common/decorators/transform";
 import { computeDomain } from "../../../common/entity/compute_domain";
 import { stateActive } from "../../../common/entity/state_active";
 import type { LocalizeFunc } from "../../../common/translations/localize";
+import { PendingValueSync } from "../../../common/util/pending-value-sync";
 import "../../../components/ha-control-button";
 import "../../../components/ha-control-scrubber";
 import "../../../components/ha-control-slider";
@@ -24,11 +24,7 @@ import {
   type LightEntity,
 } from "../../../data/light";
 import type { FrontendLocaleData } from "../../../data/translation";
-import type {
-  HomeAssistant,
-  HomeAssistantApi,
-  HomeAssistantInternationalization,
-} from "../../../types";
+import type { HomeAssistant, HomeAssistantApi } from "../../../types";
 import type { LovelaceCardFeature, LovelaceCardFeatureEditor } from "../types";
 import { cardFeatureStyles } from "./common/card-feature-styles";
 import {
@@ -44,7 +40,9 @@ const HUE_GRADIENT = Array.from(
   (_, i) => `hsl(${i * 60} 100% 50%)`
 ).join(", ");
 
-const supportsLightColorCardFeatureFromState = (stateObj: HassEntityState) => {
+export const supportsLightColorCardFeatureFromState = (
+  stateObj: HassEntityState
+) => {
   const domain = computeDomain(stateObj.entity_id);
   return domain === "light" && lightSupportsColor(stateObj);
 };
@@ -69,7 +67,7 @@ class HuiLightColorCardFeature
 
   @state()
   @consumeEntityState({ entityIdPath: ["context", "entity_id"] })
-  private _stateObj?: LightEntity;
+  private _stateObj?: LightEntity | null;
 
   @state()
   @consumeLocalize()
@@ -80,9 +78,10 @@ class HuiLightColorCardFeature
   private _api!: HomeAssistantApi;
 
   @state()
-  @consume({ context: internationalizationContext, subscribe: true })
-  @transform<HomeAssistantInternationalization, FrontendLocaleData>({
-    transformer: ({ locale }) => locale,
+  @consume({
+    context: internationalizationContext,
+    subscribe: true,
+    transform: ({ locale }) => locale,
   })
   private _locale?: FrontendLocaleData;
 
@@ -91,6 +90,11 @@ class HuiLightColorCardFeature
   @state() private _expanded: ColorAxis = "hue";
 
   @state() private _liveHue?: number;
+
+  /** The last color sent, until the light reports its state again. */
+  @state() private _pendingColor?: [number, number];
+
+  private _pendingSync = new PendingValueSync();
 
   @query(".axis.expanded > *") private _expandedControl?: HTMLElement;
 
@@ -124,7 +128,7 @@ class HuiLightColorCardFeature
       return nothing;
     }
 
-    const hsColor = this._stateObj.attributes.hs_color;
+    const hsColor = this._pendingColor ?? this._stateObj.attributes.hs_color;
     const hue = hsColor?.[0];
     const saturation = hsColor?.[1];
 
@@ -246,6 +250,25 @@ class HuiLightColorCardFeature
     `;
   }
 
+  protected willUpdate(changedProps: PropertyValues) {
+    super.willUpdate(changedProps);
+    const oldContext = changedProps.get("context") as
+      LovelaceCardFeatureContext | undefined;
+    // The state of a new entity is only set after willUpdate
+    if (
+      changedProps.has("context") &&
+      oldContext?.entity_id !== this.context?.entity_id
+    ) {
+      this._pendingSync.reset();
+      this._pendingColor = undefined;
+    } else if (
+      changedProps.has("_stateObj") &&
+      this._pendingSync.shouldSync()
+    ) {
+      this._pendingColor = undefined;
+    }
+  }
+
   protected updated(changedProps: PropertyValues) {
     super.updated(changedProps);
     if (this._focusExpanded && changedProps.has("_expanded")) {
@@ -268,22 +291,32 @@ class HuiLightColorCardFeature
 
   private _hueChanged = (ev: CustomEvent) => {
     ev.stopPropagation();
-    const saturation = this._stateObj!.attributes.hs_color?.[1];
-    const keepSaturation = saturation && lightIsInColorMode(this._stateObj!);
+    const saturation = (this._pendingColor ??
+      this._stateObj!.attributes.hs_color)?.[1];
+    const keepSaturation =
+      saturation && (this._pendingColor || lightIsInColorMode(this._stateObj!));
     this._setColor([ev.detail.value, keepSaturation ? saturation : 100]);
   };
 
   private _saturationChanged = (ev: CustomEvent) => {
     ev.stopPropagation();
-    const hue = this._stateObj!.attributes.hs_color?.[0] ?? 0;
+    const hue =
+      (this._pendingColor ?? this._stateObj!.attributes.hs_color)?.[0] ?? 0;
     this._setColor([hue, ev.detail.value]);
   };
 
   private _setColor(hsColor: [number, number]) {
-    this._api.callService("light", "turn_on", {
-      entity_id: this._stateObj!.entity_id,
-      hs_color: hsColor,
-    });
+    this._pendingColor = hsColor;
+    this._pendingSync.run(
+      () =>
+        this._api.callService("light", "turn_on", {
+          entity_id: this._stateObj!.entity_id,
+          hs_color: hsColor,
+        }),
+      () => {
+        this._pendingColor = undefined;
+      }
+    );
   }
 
   static get styles() {
@@ -325,6 +358,12 @@ class HuiLightColorCardFeature
           --control-slider-background-opacity: var(--gradient-opacity, 1);
           --control-slider-inset-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
         }
+        ha-control-slider:dir(rtl) {
+          --control-slider-background: linear-gradient(
+            to left,
+            var(--gradient)
+          );
+        }
         ha-control-button {
           width: 100%;
           height: 100%;
@@ -354,6 +393,9 @@ class HuiLightColorCardFeature
         }
         .saturation .preview {
           box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        .saturation .preview:dir(rtl) {
+          background: linear-gradient(to left, var(--gradient));
         }
         .inactive .axis {
           filter: saturate(0.5);

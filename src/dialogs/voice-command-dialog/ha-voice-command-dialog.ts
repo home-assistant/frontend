@@ -7,10 +7,13 @@ import {
 } from "@mdi/js";
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
+import { customElement, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { storage } from "../../common/decorators/storage";
 import { fireEvent } from "../../common/dom/fire_event";
 import { stopPropagation } from "../../common/dom/stop_propagation";
+import type { LocalizeFunc } from "../../common/translations/localize";
 import "../../components/ha-alert";
 import "../../components/ha-assist-chat";
 import "../../components/ha-button";
@@ -27,14 +30,24 @@ import {
   getAssistPipeline,
   listAssistPipelines,
 } from "../../data/assist_pipeline";
+import { apiContext, configContext } from "../../data/context";
 import { haStyleDialog } from "../../resources/styles";
-import type { HomeAssistant } from "../../types";
-import { documentationUrl } from "../../util/documentation-url";
+import type { HomeAssistantApi, HomeAssistantConfig } from "../../types";
+import { documentationUrlForVersion } from "../../util/documentation-url";
 import type { VoiceCommandDialogParams } from "./show-ha-voice-command-dialog";
 
 @customElement("ha-voice-command-dialog")
 export class HaVoiceCommandDialog extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private _hassConfig!: HomeAssistantConfig;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
+
+  @state() private _params?: VoiceCommandDialogParams;
 
   @state() private _open = false;
 
@@ -62,8 +75,15 @@ export class HaVoiceCommandDialog extends LitElement {
 
   private _submitPrompt = false;
 
-  public async showDialog(params: VoiceCommandDialogParams): Promise<void> {
+  public showDialog(params: VoiceCommandDialogParams): void {
+    this._params = params;
+  }
+
+  private async _openDialog(params: VoiceCommandDialogParams): Promise<void> {
     await this._loadPipelines();
+    if (params !== this._params) {
+      return;
+    }
     const pipelinesIds = this._pipelines?.map((pipeline) => pipeline.id) || [];
     if (
       params.pipeline_id === "preferred" ||
@@ -91,6 +111,7 @@ export class HaVoiceCommandDialog extends LitElement {
   }
 
   private _dialogClosed(): void {
+    this._params = undefined;
     this._dialogOpen = false;
     this._pipelines = undefined;
     fireEvent(this, "dialog-closed", { dialog: this.localName });
@@ -104,7 +125,7 @@ export class HaVoiceCommandDialog extends LitElement {
     return html`
       <ha-dialog
         .open=${this._open}
-        .accessibleLabel=${this.hass.localize("ui.dialogs.voice_command.title")}
+        .accessibleLabel=${this._localize("ui.dialogs.voice_command.title")}
         @closed=${this._dialogClosed}
         flexcontent
       >
@@ -112,11 +133,11 @@ export class HaVoiceCommandDialog extends LitElement {
           <ha-icon-button
             slot="navigationIcon"
             data-dialog="close"
-            .label=${this.hass.localize("ui.common.close")}
+            .label=${this._localize("ui.common.close")}
             .path=${mdiClose}
           ></ha-icon-button>
           <div slot="title">
-            ${this.hass.localize("ui.dialogs.voice_command.title")}
+            ${this._localize("ui.dialogs.voice_command.title")}
             <ha-dropdown
               @opened=${this._loadPipelines}
               @closed=${stopPropagation}
@@ -159,11 +180,11 @@ export class HaVoiceCommandDialog extends LitElement {
                     )
               }
               ${
-                this.hass.user?.is_admin
+                this._hassConfig.user?.is_admin
                   ? html`<wa-divider></wa-divider>
                       <a href="/config/voice-assistants/assistants"
                         ><ha-dropdown-item
-                          >${this.hass.localize(
+                          >${this._localize(
                             "ui.dialogs.voice_command.manage_assistants"
                           )}
 
@@ -176,9 +197,12 @@ export class HaVoiceCommandDialog extends LitElement {
             </ha-dropdown>
           </div>
           <ha-icon-button
-            .label=${this.hass.localize("ui.common.help")}
+            .label=${this._localize("ui.common.help")}
             .path=${mdiHelpCircleOutline}
-            href=${documentationUrl(this.hass, "/docs/assist/")}
+            href=${documentationUrlForVersion(
+              this._hassConfig.config.version,
+              "/docs/assist/"
+            )}
             slot="actionItems"
             target="_blank"
             rel="noopener noreferrer"
@@ -188,7 +212,7 @@ export class HaVoiceCommandDialog extends LitElement {
         ${
           this._errorLoadAssist
             ? html`<ha-alert alert-type="error">
-                ${this.hass.localize(
+                ${this._localize(
                   `ui.dialogs.voice_command.${this._errorLoadAssist}_error_load_assist`
                 )}
               </ha-alert>`
@@ -211,6 +235,9 @@ export class HaVoiceCommandDialog extends LitElement {
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
+    if (changedProperties.has("_params") && this._params) {
+      this._openDialog(this._params);
+    }
     if (
       changedProperties.has("_pipelineId") ||
       (changedProperties.has("_open") &&
@@ -226,7 +253,7 @@ export class HaVoiceCommandDialog extends LitElement {
       return;
     }
     const { pipelines, preferred_pipeline } = await listAssistPipelines(
-      this.hass.callWS
+      this._api.callWS
     );
     this._pipelines = pipelines;
     this._preferredPipeline = preferred_pipeline || undefined;
@@ -245,7 +272,7 @@ export class HaVoiceCommandDialog extends LitElement {
     this._errorLoadAssist = undefined;
     const pipelineId = this._pipelineId!;
     try {
-      const pipeline = await getAssistPipeline(this.hass, pipelineId);
+      const pipeline = await getAssistPipeline(this._api.callWS, pipelineId);
       // Verify the pipeline is still the same.
       if (pipelineId === this._pipelineId) {
         this._pipeline = pipeline;

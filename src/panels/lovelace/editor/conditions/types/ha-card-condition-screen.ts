@@ -7,7 +7,6 @@ import { fireEvent } from "../../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../../common/translations/localize";
 import "../../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../../components/ha-form/types";
-import type { HomeAssistant } from "../../../../../types";
 import type { ScreenCondition } from "../../../common/validate-condition";
 import { editorTranslations } from "../../editor-translations";
 
@@ -106,14 +105,12 @@ export class HaCardConditionScreen extends LitElement {
 
   protected static validateUIConfig(
     condition: ScreenCondition,
-    hass: HomeAssistant
+    localize: LocalizeFunc
   ) {
     const valid =
       !condition.media_query || mediaQueryReverseMap.has(condition.media_query);
     if (!valid) {
-      throw new Error(
-        hass.localize("ui.errors.config.media_query_not_supported")
-      );
+      throw new Error(localize("ui.errors.config.media_query_not_supported"));
     }
   }
 

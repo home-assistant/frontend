@@ -77,8 +77,6 @@ Built on `LitElement`. Renders checkboxes or a dropdown. The field `ha-form` ren
 
 **Integration** `[review]`
 
-- `integration.1` Mismatch: the styles target an `ha-icon-button` and an `opened` host attribute, but neither is rendered or set.
-
 ### Ruled out
 
 `[open]`
@@ -99,5 +97,6 @@ A `LitElement` that renders `ha-checkbox` items, or `ha-dropdown` with `ha-picke
 
 ## 5. Decision log
 
-| Date | Decision | Reason | By  |
-| ---- | -------- | ------ | --- |
+| Date       | Decision           | Reason                                                                       | By             |
+| ---------- | ------------------ | ---------------------------------------------------------------------------- | -------------- |
+| 2026-12-15 | Dead style removed | The styles for an `ha-icon-button` and an `opened` attribute matched nothing | matthiasdebaat |

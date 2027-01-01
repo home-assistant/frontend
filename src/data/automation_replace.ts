@@ -3,10 +3,9 @@ import type {
   HassService,
   HassServiceTarget,
 } from "home-assistant-js-websocket";
-import { computeDomain } from "../common/entity/compute_domain";
-import { computeObjectId } from "../common/entity/compute_object_id";
 import { hasTemplate } from "../common/string/has-template";
 import { deepEqual } from "../common/util/deep-equal";
+import type { HaFormVisible } from "../components/ha-form/types";
 import type { HomeAssistant } from "../types";
 import { getAutomationActionType } from "./action";
 import type {
@@ -19,15 +18,21 @@ import {
   ACTION_ROW_CONFIG_KEYS,
   CONDITION_ROW_CONFIG_KEYS,
   TRIGGER_ROW_CONFIG_KEYS,
+  fillPlatformItemDefaults,
   pickRowConfig,
 } from "./automation";
 import type { ConditionDescriptions } from "./condition";
+import { applyFieldVisibility } from "./field_visibility";
 import type { Action, ServiceAction } from "./script";
 import {
-  fillFieldDefaults,
+  applyServiceFieldVisibility,
+  fillServiceFieldDefaults,
+  getService,
+  getServiceFlatFields,
+} from "./service";
+import {
   filterTargetForSelector,
   type Selector,
-  type TargetRegistries,
   type TargetSelector,
 } from "./selector";
 import type { HassServiceTargetWithExclude } from "./target";
@@ -38,6 +43,7 @@ interface Field {
   selector?: Selector;
   required?: boolean;
   default?: unknown;
+  visible?: HaFormVisible;
 }
 
 type Fields = Record<string, Field>;
@@ -84,7 +90,10 @@ const portTarget = (
   target: HassServiceTargetWithExclude | string | undefined,
   filter: TargetFilter,
   oldFilter: TargetFilter,
-  registries: TargetRegistries
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
 ): HassServiceTargetWithExclude | undefined => {
   if (!target || filter === undefined) {
     return undefined;
@@ -98,7 +107,10 @@ const portTarget = (
   const result = filterTargetForSelector(
     target,
     { target: filter },
-    registries
+    states,
+    entities,
+    devices,
+    areas
   );
   return Object.keys(result).length ? result : undefined;
 };
@@ -120,9 +132,6 @@ const getTargetFilter = (
   description && "target" in description && description.target !== undefined
     ? (description.target ?? {})
     : undefined;
-
-const isAutomationBehavior = (field: Field) =>
-  !!field.selector && "automation_behavior" in field.selector;
 
 // Ids with a dot are platforms even before descriptions load.
 export const isPlatformTrigger = (
@@ -167,7 +176,10 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
         description?: { target?: TargetSelector["target"]; fields: Fields };
       }
     | undefined,
-  registries: TargetRegistries
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"]
 ): T => {
   const target =
     item.target ??
@@ -175,24 +187,36 @@ const portPlatformItem = <T extends PlatformTrigger | PlatformCondition>(
       old?.target,
       getTargetFilter(description),
       getTargetFilter(old?.description),
-      registries
+      states,
+      entities,
+      devices,
+      areas
     );
   const fields = description.fields ?? {};
+  const ported = portFields(old?.options, fields, old?.description?.fields);
   // Fill the defaults the editors would fill for a new item, so they don't
   // change the replaced item again, which would add a second undo step.
-  const options = fillFieldDefaults(
-    portFields(old?.options, fields, old?.description?.fields),
-    Object.entries(fields),
-    true,
-    (field) => isAutomationBehavior(field) && !!description.target && !target
+  const filled = fillPlatformItemDefaults(
+    description,
+    target,
+    ported,
+    true
   ).values;
+  const { data: options } = applyFieldVisibility(
+    Object.entries(fields),
+    undefined,
+    filled
+  );
   return setTarget({ ...item, options }, target);
 };
 
 export const portTrigger = (
   oldTrigger: Trigger,
   newTrigger: Trigger,
-  registries: TargetRegistries,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
   descriptions: TriggerDescriptions
 ): Trigger => {
   const trigger = {
@@ -216,14 +240,20 @@ export const portTrigger = (
           description: descriptions[oldTrigger.trigger],
         }
       : undefined,
-    registries
+    states,
+    entities,
+    devices,
+    areas
   );
 };
 
 export const portCondition = (
   oldCondition: Condition,
   newCondition: Condition,
-  registries: TargetRegistries,
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
   descriptions: ConditionDescriptions
 ): Condition => {
   const condition = {
@@ -248,38 +278,15 @@ export const portCondition = (
           description: descriptions[oldCondition.condition],
         }
       : undefined,
-    registries
+    states,
+    entities,
+    devices,
+    areas
   );
 };
 
-interface ServiceFieldWithSection extends Field {
-  fields?: Fields;
-}
-
-const getService = (
-  services: HomeAssistant["services"],
-  action: string | undefined
-): HassService | undefined => {
-  if (!action?.includes(".")) {
-    return undefined;
-  }
-  return services[computeDomain(action)]?.[computeObjectId(action)];
-};
-
-// Sections only group fields in the UI, their values are not nested.
-const getServiceFields = (service: HassService | undefined) => {
-  const fields: Fields = {};
-  Object.entries(
-    (service?.fields ?? {}) as Record<string, ServiceFieldWithSection>
-  ).forEach(([key, field]) => {
-    if (field.fields) {
-      Object.assign(fields, field.fields);
-    } else {
-      fields[key] = field;
-    }
-  });
-  return fields;
-};
+const getServiceFields = (service: HassService): Fields =>
+  Object.fromEntries(getServiceFlatFields(service.fields));
 
 // The target of older service actions can also be stored in `data` or at the
 // top level.
@@ -308,7 +315,11 @@ const isServiceAction = (action: Action): action is ServiceAction =>
 export const portAction = (
   oldAction: Action,
   newAction: Action,
-  registries: TargetRegistries & Pick<HomeAssistant, "services">
+  states: HomeAssistant["states"],
+  entities: HomeAssistant["entities"],
+  devices: HomeAssistant["devices"],
+  areas: HomeAssistant["areas"],
+  services: HomeAssistant["services"]
 ): Action => {
   // `continue_on_error` isn't valid on conditions.
   const keys = keptKeys(ACTION_ROW_CONFIG_KEYS).filter(
@@ -322,24 +333,26 @@ export const portAction = (
   } as Action;
 
   const service = isServiceAction(action)
-    ? getService(registries.services, action.action)
+    ? getService(services, action.action)
     : undefined;
   if (!service || !isServiceAction(action)) {
     return action;
   }
 
   const oldService = isServiceAction(oldAction) ? oldAction : undefined;
-  const oldDescription = getService(registries.services, oldService?.action);
+  const oldDescription = getService(services, oldService?.action);
   const fields = getServiceFields(service);
-  const data = fillFieldDefaults(
-    portFields(
-      oldService?.data,
-      fields,
-      oldDescription ? getServiceFields(oldDescription) : undefined
-    ),
-    Object.entries(fields),
-    true
-  ).values;
+  const ported = portFields(
+    oldService?.data,
+    fields,
+    oldDescription ? getServiceFields(oldDescription) : undefined
+  );
+  const filled = fillServiceFieldDefaults(service.fields, ported, true).values;
+  const { data } = applyServiceFieldVisibility(
+    service.fields,
+    undefined,
+    filled
+  );
 
   const result: ServiceAction = {
     ...action,
@@ -355,7 +368,10 @@ export const portAction = (
         oldService && getServiceTarget(oldService),
         getTargetFilter(service),
         getTargetFilter(oldDescription),
-        registries
+        states,
+        entities,
+        devices,
+        areas
       )
   );
 };

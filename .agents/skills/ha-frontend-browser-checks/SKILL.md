@@ -31,6 +31,7 @@ When a change adds or changes text, check it in a language with long words or lo
 - Keep the size of every capture fixed, screenshots as well as videos. Set the page size before you capture and don't change it in between, and capture the same area each time, so the subject sits in the same place in before and after. For a card or other part of the page, work out a fixed area around it for each size you test, and use that same area on both branches.
 - Say which device, size or mode each capture shows.
 - Make the change easy to see: capture the part of the screen it affects rather than a whole page where it's a few pixels.
+- Add the captures before you ask for review. Don't leave placeholders such as "To be added" or "Screenshots to follow" in the description.
 - Save captures outside the repository, so they can't be committed by accident.
 - Keep personal details out: use demo data, such as the demo or the Demo integration, and mask anything else before you capture, such as names, addresses, IP and MAC addresses, hostnames, serial numbers and tokens. Check each capture before you attach it.
 

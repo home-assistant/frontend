@@ -55,6 +55,7 @@ A filter for the filter pane, built on `LitElement`. It lists labels as checkbox
 
 - `state.1` Collapsed: only the header shows. Expanded: the filter fills the rest of the pane and the list scrolls in its own container.
 - `state.2` The badge and the clear button only show when something is selected.
+- `state.3` `[open]` The search only shows with more labels than `FILTER_SEARCH_MIN_OPTIONS`, or while it has text.
 
 **Behaviour** `[review]`
 
@@ -86,7 +87,7 @@ A filter for the filter pane, built on `LitElement`. It lists labels as checkbox
 
 `[review]`
 
-A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads labels and translations from context.
+A `LitElement` that uses `FilterPanelController` and `filterPanelStyles` for the expand and collapse animation. It reads labels and translations from context. It renders its list with `ha-filter-list`.
 
 ## 4. Usage
 

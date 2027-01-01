@@ -28,18 +28,16 @@ not UCAndroid > 0
 #   and 2016 models, Fire OS 6.3.0.1) is dropped. Also covers the Chromecast
 #   1st gen (frozen at Chrome 70, the next hard ceiling) and old kiosk
 #   webviews above it.
-# - Edge >= 79: all Chromium-based Edge. Costs nothing (above the Chrome
-#   floor); mainly catches Edge 109 on Windows 7/8.1 and update-frozen
-#   enterprise installs, whose engines can run the legacy build fine.
 # - Firefox >= 98: where native <dialog> landed; otherwise a zero-cost floor,
 #   not a chased population — pinning it adds no babel transforms, core-js
 #   modules, or Lightning CSS prefixes to the output. Mozilla-supported Firefox (incl. current ESR) always matches
 #   [modern]; Firefox on old OSes is not supported (use Chrome 109 instead).
 #   If Firefox ever becomes the pin forcing extra output, raise it first.
 # - Samsung >= 9: Samsung Internet on old Galaxy tablets (9.2 is Chromium 67)
+# Edge isn't listed: its versions follow Chromium's, so the Chrome floor
+# covers it, and old Edge still gets this build.
 Chrome >= 67
 ChromeAndroid >= 67
-Edge >= 79
 Firefox >= 98
 FirefoxAndroid >= 98
 iOS >= 15.4
@@ -51,7 +49,6 @@ Samsung >= 9
 # (currently resolves to the same set; guards the service worker build if the legacy floor ever drops below them)
 Chrome >= 67 and supports serviceworkers
 ChromeAndroid >= 67 and supports serviceworkers
-Edge >= 79 and supports serviceworkers
 Firefox >= 98 and supports serviceworkers
 FirefoxAndroid >= 98 and supports serviceworkers
 iOS >= 15.4 and supports serviceworkers

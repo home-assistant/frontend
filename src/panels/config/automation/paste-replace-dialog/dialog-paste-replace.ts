@@ -1,58 +1,46 @@
 import { css, type CSSResultGroup, html, LitElement, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators";
-import { fireEvent } from "../../../../common/dom/fire_event";
+import { customElement, state } from "lit/decorators";
+import { consumeLocalize } from "../../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-button";
 import "../../../../components/ha-dialog-footer";
 import "../../../../components/ha-dialog";
 import "../../../../components/ha-yaml-editor";
-
+import { DialogMixin } from "../../../../dialogs/dialog-mixin";
 import { haStyle, haStyleDialog } from "../../../../resources/styles";
-import type { HomeAssistant } from "../../../../types";
 import type { PasteReplaceDialogParams } from "./show-dialog-paste-replace";
 
 @customElement("ha-dialog-paste-replace")
-class DialogPasteReplace extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+class DialogPasteReplace extends DialogMixin<PasteReplaceDialogParams>(
+  LitElement
+) {
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
-  @state() private _open = false;
-
-  @state() private _params!: PasteReplaceDialogParams;
-
-  public showDialog(params: PasteReplaceDialogParams): void {
-    this._open = true;
-    this._params = params;
-  }
-
-  public closeDialog(): void {
-    this._open = false;
-  }
-
-  private _dialogClosed() {
-    this._params = undefined!;
-    fireEvent(this, "dialog-closed", { dialog: this.localName });
+  public disconnectedCallback(): void {
+    this.params?.onClose();
+    super.disconnectedCallback();
   }
 
   public render() {
-    if (!this._params) {
+    if (!this.params) {
       return nothing;
     }
 
     return html`
       <ha-dialog
-        .open=${this._open}
-        @closed=${this._dialogClosed}
-        header-title=${this.hass.localize(
-          `ui.panel.config.${this._params.domain}.editor.paste_confirm.title`
+        open
+        header-title=${this._localize(
+          `ui.panel.config.${this.params.domain}.editor.paste_confirm.title`
         )}
       >
         <p>
-          ${this.hass.localize(
-            `ui.panel.config.${this._params.domain}.editor.paste_confirm.text`
+          ${this._localize(
+            `ui.panel.config.${this.params.domain}.editor.paste_confirm.text`
           )}
         </p>
 
         <ha-yaml-editor
-          .defaultValue=${this._params?.pastedConfig}
+          .defaultValue=${this.params?.pastedConfig}
           read-only
         ></ha-yaml-editor>
 
@@ -62,10 +50,10 @@ class DialogPasteReplace extends LitElement {
             appearance="plain"
             @click=${this._handleAppend}
           >
-            ${this.hass.localize("ui.common.append")}
+            ${this._localize("ui.common.append")}
           </ha-button>
           <ha-button slot="primaryAction" @click=${this._handleReplace}>
-            ${this.hass.localize("ui.common.replace")}
+            ${this._localize("ui.common.replace")}
           </ha-button>
         </ha-dialog-footer>
       </ha-dialog>
@@ -73,12 +61,12 @@ class DialogPasteReplace extends LitElement {
   }
 
   private _handleReplace() {
-    this._params?.onReplace();
+    this.params?.onReplace();
     this.closeDialog();
   }
 
   private _handleAppend() {
-    this._params?.onAppend();
+    this.params?.onAppend();
     this.closeDialog();
   }
 

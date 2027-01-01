@@ -234,7 +234,7 @@ describe("resolveEntityIDs", () => {
 
   const resolve = (target) =>
     resolveEntityIDs(
-      areaHass,
+      areaHass.states,
       target,
       areaHass.entities,
       areaHass.devices,

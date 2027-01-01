@@ -33,7 +33,19 @@ const DIVIDER = {
 export class HaFormOptionalActions extends LitElement implements HaFormElement {
   @property({ attribute: false }) public localize?: LocalizeFunc;
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false, noAccessor: true })
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
+  public set hass(hass: HomeAssistant | undefined) {
+    this._hass = hass;
+    if (this._form) {
+      this._form.hass = hass;
+    }
+  }
 
   @property({ attribute: false }) public data!: HaFormDataContainer;
 
@@ -125,7 +137,7 @@ export class HaFormOptionalActions extends LitElement implements HaFormElement {
         schema.length > 0
           ? html`
               <ha-form
-                .hass=${this.hass}
+                .hass=${this._hass}
                 .data=${this.data}
                 .schema=${schema}
                 .disabled=${this.disabled}

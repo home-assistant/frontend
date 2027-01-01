@@ -14,8 +14,8 @@ export type LiveTestState = "pass" | "fail" | "invalid" | "unknown";
  * @element ha-automation-row-live-test
  *
  * @summary
- * Small status indicator dot used in automation/condition rows to surface the
- * live evaluation result.
+ * Small status icon used in automation/condition rows to surface the live
+ * evaluation result. Shows a different icon for each state.
  *
  * @attr {"pass"|"fail"|"invalid"|"unknown"} state - The current live-test state. Defaults to `unknown`.
  * @attr {string} label - Accessible label announced by assistive technology.

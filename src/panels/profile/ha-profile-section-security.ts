@@ -1,10 +1,14 @@
 import type { CSSResultGroup, TemplateResult } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { consume } from "../../common/decorators/consume";
+import { consumeLocalize } from "../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../common/translations/localize";
+import { apiContext, configContext } from "../../data/context";
 import "../../layouts/hass-subpage";
 import type { RefreshToken } from "../../data/refresh_token";
 import { haStyle } from "../../resources/styles";
-import type { HomeAssistant, Route } from "../../types";
+import type { CurrentUser, HomeAssistantApi, Route } from "../../types";
 import "./ha-change-password-card";
 import "./ha-long-lived-access-tokens-card";
 import "./ha-mfa-modules-card";
@@ -12,11 +16,22 @@ import "./ha-refresh-tokens-card";
 
 @customElement("ha-profile-section-security")
 class HaProfileSectionSecurity extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @property({ attribute: false }) public route!: Route;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user,
+  })
+  private _user?: CurrentUser;
+
+  @consume({ context: apiContext, subscribe: true })
+  private _api!: HomeAssistantApi;
 
   @state() private _refreshTokens?: RefreshToken[];
-
-  @property({ attribute: false }) public route!: Route;
 
   public connectedCallback() {
     super.connectedCallback();
@@ -32,37 +47,32 @@ class HaProfileSectionSecurity extends LitElement {
   protected render(): TemplateResult {
     return html`
       <hass-subpage
-        .hass=${this.hass}
         back-path="/profile"
-        .header=${this.hass.localize("ui.panel.profile.tabs.security")}
+        .header=${this._localize("ui.panel.profile.tabs.security")}
       >
         <div class="container">
           ${
-            this.hass.user!.credentials.some(
+            this._user!.credentials.some(
               (cred) => cred.auth_provider_type === "homeassistant"
             )
               ? html`
                   <ha-change-password-card
                     .refreshTokens=${this._refreshTokens}
                     @hass-refresh-tokens=${this._refreshRefreshTokens}
-                    .hass=${this.hass}
                   ></ha-change-password-card>
                 `
               : ""
           }
           <ha-mfa-modules-card
-            .hass=${this.hass}
-            .mfaModules=${this.hass.user!.mfa_modules}
+            .mfaModules=${this._user!.mfa_modules}
           ></ha-mfa-modules-card>
 
           <ha-refresh-tokens-card
-            .hass=${this.hass}
             .refreshTokens=${this._refreshTokens}
             @hass-refresh-tokens=${this._refreshRefreshTokens}
           ></ha-refresh-tokens-card>
 
           <ha-long-lived-access-tokens-card
-            .hass=${this.hass}
             .refreshTokens=${this._refreshTokens}
             @hass-refresh-tokens=${this._refreshRefreshTokens}
           ></ha-long-lived-access-tokens-card>
@@ -72,10 +82,10 @@ class HaProfileSectionSecurity extends LitElement {
   }
 
   private async _refreshRefreshTokens() {
-    if (!this.hass) {
+    if (!this._api) {
       return;
     }
-    this._refreshTokens = await this.hass.callWS({
+    this._refreshTokens = await this._api.callWS({
       type: "auth/refresh_tokens",
     });
   }

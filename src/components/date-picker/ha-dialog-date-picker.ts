@@ -14,14 +14,12 @@ import {
   formatISODateOnly,
 } from "../../common/datetime/format_date";
 import { valueToDate } from "../../common/datetime/value_to_date";
-import { transform } from "../../common/decorators/transform";
 import type {
   HASSDomEvent,
   HASSDomTargetEvent,
 } from "../../common/dom/fire_event";
 import { configContext, internationalizationContext } from "../../data/context";
 import { DialogMixin } from "../../dialogs/dialog-mixin";
-import type { HomeAssistantConfig } from "../../types";
 import "../ha-button";
 import type { DatePickerDialogParams } from "../ha-date-input";
 import "../ha-adaptive-popover";
@@ -50,9 +48,10 @@ export class HaDialogDatePicker extends DialogMixin<DatePickerDialogParams>(
   private _i18n!: ContextType<typeof internationalizationContext>;
 
   @state()
-  @consume({ context: configContext, subscribe: true })
-  @transform<HomeAssistantConfig, HassConfig>({
-    transformer: ({ config }) => config,
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ config }) => config,
   })
   private _hassConfig!: HassConfig;
 
