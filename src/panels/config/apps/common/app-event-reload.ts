@@ -107,8 +107,10 @@ export const shouldApplyDeferredAppReload = (
  * A deferred refresh whose fetch failed transiently keeps its deferred
  * flag instead of being dropped, otherwise the Configuration tab would
  * keep the stale options and schema on the next visit. Entering
- * Configuration again retries the fetch and applies it: the editors have
- * just mounted, so there are no unsaved drafts to protect yet.
+ * Configuration again retries the fetch and applies it, but only while
+ * the editors stay blocked (see isDeferredRetryBlockingRoute): applying
+ * the response after the user started editing would discard the edits
+ * made while the retry was still pending.
  */
 export const shouldRetryDeferredAppReload = (
   oldPath: string | undefined,
@@ -123,6 +125,19 @@ export const shouldRetryDeferredAppReload = (
     oldRoute.slug === newRoute.slug
   );
 };
+
+/**
+ * While a deferred-refresh retry is pending, the Configuration editors
+ * must not mount: the retry applies its response as soon as it arrives,
+ * so edits started in the meantime would be silently discarded when the
+ * editors receive the new app object. The loading screen shows instead
+ * until the retry settles. Other tabs are not blocked, they hold no
+ * unsaved drafts.
+ */
+export const isDeferredRetryBlockingRoute = (
+  retryPending: boolean,
+  path: string | undefined
+): boolean => retryPending && appRouteParts(path).tab === "config";
 
 /**
  * The app on screen must be the app in the URL. While navigating from

@@ -39,6 +39,7 @@ import "./app-view/supervisor-app-router";
 import {
   backgroundAppLoadFailureAction,
   isAppShownForRoute,
+  isDeferredRetryBlockingRoute,
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferBackgroundAppReload,
@@ -74,6 +75,16 @@ class HaConfigAppDashboard extends LitElement {
   // fetched again on leaving the tab instead of applying a snapshot
   // that settings saved in the meantime would make stale.
   private _deferredReload = false;
+
+  // A deferred-refresh retry is fetching after entering Configuration.
+  // Its response applies on arrival, so the editors stay blocked behind
+  // the loading screen until it settles; otherwise edits started while
+  // the retry is pending would be discarded by the new app object.
+  @state() private _deferredRetryPending = false;
+
+  // Generation of the pending deferred retry, so only that load (not a
+  // newer foreground or background load) clears the blocking state.
+  private _deferredRetryGeneration?: number;
 
   // One generation for foreground and background loads alike, so a slow
   // background refresh cannot overwrite a newer foreground reload.
@@ -158,6 +169,11 @@ class HaConfigAppDashboard extends LitElement {
         )
       ) {
         this._deferredReload = false;
+        // A pending retry belongs to the previous app; it must not keep
+        // the new app's Configuration tab blocked. Its response is
+        // superseded by the foreground load below.
+        this._deferredRetryPending = false;
+        this._deferredRetryGeneration = undefined;
         this._loadAddon();
       } else if (
         this._deferredReload &&
@@ -173,10 +189,12 @@ class HaConfigAppDashboard extends LitElement {
         shouldRetryDeferredAppReload(oldRoute?.path, this.route.path)
       ) {
         // The deferred fetch failed transiently and kept its flag.
-        // Entering Configuration again retries and applies it before
-        // the editors collect unsaved drafts, instead of showing the
-        // stale options and schema for this visit.
+        // Entering Configuration again retries and applies it, with the
+        // editors blocked until it settles so edits started while the
+        // retry is pending are not discarded by its response, instead
+        // of showing the stale options and schema for this visit.
         this._deferredReload = false;
+        this._deferredRetryPending = true;
         this._loadAddon(undefined, true, true, true);
       } else if (oldRoute && oldTab !== "info" && newTab === "info") {
         // The app can change while another tab shows
@@ -197,7 +215,8 @@ class HaConfigAppDashboard extends LitElement {
     // on screen is the app in the route.
     if (
       !this._addon ||
-      !isAppShownForRoute(this._addon.slug, this.route?.path)
+      !isAppShownForRoute(this._addon.slug, this.route?.path) ||
+      isDeferredRetryBlockingRoute(this._deferredRetryPending, this.route?.path)
     ) {
       return html`<hass-loading-screen
         .narrow=${this.narrow}
@@ -284,10 +303,15 @@ class HaConfigAppDashboard extends LitElement {
   ): Promise<void> {
     const slug = this.route.path.split("/")[1];
     if (!slug) {
+      this._deferredRetryPending = false;
+      this._deferredRetryGeneration = undefined;
       this._error = "No addon specified";
       return;
     }
     const generation = ++this._loadGeneration;
+    if (deferredRetry && forceApply) {
+      this._deferredRetryGeneration = generation;
+    }
     if (!background) {
       this._pendingForegroundSlug = slug;
       if (this._addon?.slug !== slug) {
@@ -311,6 +335,7 @@ class HaConfigAppDashboard extends LitElement {
         )
       ) {
         this._clearPendingForeground(slug);
+        this._clearDeferredRetryPending(generation);
         return;
       }
       if (
@@ -325,9 +350,11 @@ class HaConfigAppDashboard extends LitElement {
       ) {
         this._deferredReload = true;
         this._error = undefined;
+        this._clearDeferredRetryPending(generation);
         return;
       }
       this._addon = addon;
+      this._clearDeferredRetryPending(generation);
       this._deferredReload = false;
       if (this._pendingForegroundSlug === slug) {
         this._pendingForegroundSlug = undefined;
@@ -345,6 +372,7 @@ class HaConfigAppDashboard extends LitElement {
         )
       ) {
         this._clearPendingForeground(slug);
+        this._clearDeferredRetryPending(generation);
         return;
       }
       if (background) {
@@ -360,6 +388,7 @@ class HaConfigAppDashboard extends LitElement {
           // previous app is not left under the new URL.
           this._pendingForegroundSlug = undefined;
           await this._loadAddon();
+          this._clearDeferredRetryPending(generation);
           return;
         }
         if (failureAction === "suppress") {
@@ -370,9 +399,11 @@ class HaConfigAppDashboard extends LitElement {
           if (deferredRetry) {
             this._deferredReload = true;
           }
+          this._clearDeferredRetryPending(generation);
           return;
         }
       }
+      this._clearDeferredRetryPending(generation);
       if (this._pendingForegroundSlug === slug) {
         this._pendingForegroundSlug = undefined;
       }
@@ -393,6 +424,17 @@ class HaConfigAppDashboard extends LitElement {
         "ui.panel.config.apps.dashboard.error_loading_app",
         { error: extractApiErrorMessage(err, this._localize) }
       );
+    }
+  }
+
+  private _clearDeferredRetryPending(generation: number) {
+    // Only the retry load itself unblocks the editors. A newer load
+    // superseding it leaves the block in place until the retry settles
+    // (its response is then discarded), so no edit can start in between
+    // and be overwritten.
+    if (this._deferredRetryGeneration === generation) {
+      this._deferredRetryGeneration = undefined;
+      this._deferredRetryPending = false;
     }
   }
 

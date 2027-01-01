@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   backgroundAppLoadFailureAction,
   isAppShownForRoute,
+  isDeferredRetryBlockingRoute,
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
@@ -177,6 +178,18 @@ describe("deferred reload retry and route rendering", () => {
     expect(
       shouldRetryDeferredAppReload("/core_ssh/info", "/core_mosquitto/config")
     ).toBe(false);
+  });
+
+  it("blocks the editors while a deferred retry is pending", () => {
+    // The retry applies its response on arrival, so Configuration must
+    // stay behind the loading screen until it settles; edits started
+    // while it is pending would otherwise be discarded.
+    expect(isDeferredRetryBlockingRoute(true, "/core_ssh/config")).toBe(true);
+    expect(isDeferredRetryBlockingRoute(false, "/core_ssh/config")).toBe(false);
+    // Other tabs hold no unsaved drafts and are not blocked.
+    expect(isDeferredRetryBlockingRoute(true, "/core_ssh/info")).toBe(false);
+    expect(isDeferredRetryBlockingRoute(true, "/core_ssh/logs")).toBe(false);
+    expect(isDeferredRetryBlockingRoute(true, undefined)).toBe(false);
   });
 
   it("never shows the previous app under the new app's URL", () => {
