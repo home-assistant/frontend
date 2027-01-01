@@ -36,6 +36,7 @@ import type { LovelaceCard, LovelaceGridOptions } from "../../types";
 import type {
   EnergyCardSankeyConfig,
   GasFlowSankeyCardConfig,
+  HeatFlowSankeyCardConfig,
   ResourceFlowSankeyCardConfig,
   WaterFlowSankeyCardConfig,
 } from "../types";
@@ -515,10 +516,20 @@ class HuiGasFlowSankeyCard extends HuiEnergyResourceFlowSankeyCard {
   }
 }
 
+@customElement("hui-heat-flow-sankey-card")
+class HuiHeatFlowSankeyCard extends HuiEnergyResourceFlowSankeyCard {
+  protected readonly defaultResource = "heat";
+
+  public static getStubConfig(): HeatFlowSankeyCardConfig {
+    return { type: "heat-flow-sankey", layout: "auto", ...DEFAULT_CONFIG };
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     "hui-energy-resource-flow-sankey-card": HuiEnergyResourceFlowSankeyCard;
     "hui-water-flow-sankey-card": HuiWaterFlowSankeyCard;
     "hui-gas-flow-sankey-card": HuiGasFlowSankeyCard;
+    "hui-heat-flow-sankey-card": HuiHeatFlowSankeyCard;
   }
 }
