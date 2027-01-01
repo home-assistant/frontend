@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import type { HassConfig } from "home-assistant-js-websocket";
 import memoizeOne from "memoize-one";
+import { bidiIsolate } from "../../../common/bidi";
 import { getGraphColorByIndex } from "../../../common/color/colors";
 import { formatDateTime } from "../../../common/datetime/format_date_time";
 import { consume } from "../../../common/decorators/consume";
@@ -237,7 +238,9 @@ export class StorageDatabaseCard extends LitElement {
   private _renderUsage(usage: RecorderDatabaseUsage) {
     return html`
       <div class="summary">
-        <span class="total">${bytesToString(usage.total_bytes)}</span>
+        <span class="total"
+          >${bidiIsolate(bytesToString(usage.total_bytes))}</span
+        >
         <span class="generated">
           ${this._localize("ui.panel.config.storage.database.as_of", {
             time: formatDateTime(
@@ -252,7 +255,7 @@ export class StorageDatabaseCard extends LitElement {
             ? html`<span class="generated">
                 ${this._localize(
                   "ui.panel.config.storage.database.unused_space_of",
-                  { size: bytesToString(usage.free_bytes) }
+                  { size: bidiIsolate(bytesToString(usage.free_bytes)) }
                 )}
               </span>`
             : nothing
@@ -261,7 +264,7 @@ export class StorageDatabaseCard extends LitElement {
           usage.wal_bytes
             ? html`<span class="generated">
                 ${this._localize("ui.panel.config.storage.database.wal", {
-                  size: bytesToString(usage.wal_bytes),
+                  size: bidiIsolate(bytesToString(usage.wal_bytes)),
                 })}
               </span>`
             : nothing
@@ -345,7 +348,7 @@ export class StorageDatabaseCard extends LitElement {
         color: getGraphColorByIndex(index, computedStyles),
         label: html`${segment.name}
           <span style="color: var(--secondary-text-color)"
-            >${bytesToString(segment.bytes)}</span
+            >${bidiIsolate(bytesToString(segment.bytes))}</span
           >`,
       }));
       if (freeBytes) {
@@ -355,7 +358,7 @@ export class StorageDatabaseCard extends LitElement {
             "var(--ha-bar-background-color, var(--secondary-background-color))",
           label: html`${localize("ui.panel.config.storage.database.unused_space")}
             <span style="color: var(--secondary-text-color)"
-              >${bytesToString(freeBytes)}</span
+              >${bidiIsolate(bytesToString(freeBytes))}</span
             >`,
         });
       }

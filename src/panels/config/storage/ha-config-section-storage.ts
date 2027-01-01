@@ -13,6 +13,7 @@ import type { PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { classMap } from "lit/directives/class-map";
+import { bidiIsolate } from "../../../common/bidi";
 import { isComponentLoaded } from "../../../common/config/is_component_loaded";
 import { consume } from "../../../common/decorators/consume";
 import { navigate } from "../../../common/navigate";
@@ -421,8 +422,8 @@ class HaConfigSectionStorage extends LitElement {
       ></ha-bar>
       <span>
         ${this._i18n.localize("ui.panel.config.storage.detailed_description", {
-          used: bytesToString(usage.used_bytes),
-          total: bytesToString(usage.total_bytes),
+          used: bidiIsolate(bytesToString(usage.used_bytes)),
+          total: bidiIsolate(bytesToString(usage.total_bytes)),
         })}
       </span>
     </div>`;

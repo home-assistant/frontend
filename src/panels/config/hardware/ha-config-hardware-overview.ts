@@ -640,6 +640,7 @@ class HaConfigHardwareOverview extends LitElement {
 
       .header .value {
         font-size: var(--ha-font-size-l);
+        direction: ltr;
       }
       .row {
         display: flex;
