@@ -426,10 +426,12 @@ class DialogZHAReconfigureDevice extends LitElement {
         const attributes = message.zha_channel_msg_data.attributes;
         for (const attribute of Object.values(attributes)) {
           clusterConfigurationStatus.attributes.set(attribute.id, attribute);
+          // ZHA sets up reporting for every attribute that the device might
+          // have, so a working device can lack some of them.
           this._allSuccessful =
             this._allSuccessful &&
-            ![
-              "FAILURE",
+            [
+              "SUCCESS",
               "UNSUPPORTED_ATTRIBUTE",
               "UNREPORTABLE_ATTRIBUTE",
             ].includes(attribute.status);
