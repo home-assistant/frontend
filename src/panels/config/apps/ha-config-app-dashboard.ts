@@ -37,6 +37,7 @@ import type { HomeAssistantApi, Route } from "../../../types";
 // Import app-view components
 import "./app-view/supervisor-app-router";
 import {
+  isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
   shouldReloadAppOnEvent,
@@ -63,11 +64,17 @@ class HaConfigAppDashboard extends LitElement {
 
   @state() private _loading = true;
 
-  // Refreshed app held back while the Configuration tab is open, so a
-  // background refresh cannot discard unsaved editor drafts.
-  private _deferredAddon?: HassioAddonDetails;
+  // A background refresh arrived while the Configuration tab was open.
+  // Applying it would discard unsaved editor drafts, so the app is
+  // fetched again on leaving the tab instead of applying a snapshot
+  // that settings saved in the meantime would make stale.
+  private _deferredReload = false;
 
-  private _backgroundLoadId = 0;
+  // One generation for foreground and background loads alike, so a slow
+  // background refresh cannot overwrite a newer foreground reload.
+  private _loadGeneration = 0;
+
+  private _subscribed = false;
 
   constructor() {
     super();
@@ -75,12 +82,21 @@ class HaConfigAppDashboard extends LitElement {
     // hass-api-called event fires. Reload the app when its job is done,
     // so the Configuration tab shows the new options and schema.
     new ConnectionSubscriptionController(this, {
-      subscribe: async (connection) =>
-        subscribeSupervisorAppEvents(
+      subscribe: async (connection) => {
+        const unsub = await subscribeSupervisorAppEvents(
           connection,
           (appEvent) => this._handleAppEvent(appEvent),
           () => this._reloadAfterMissedEvents()
-        ),
+        );
+        // The first load happens in firstUpdated. A later subscription
+        // follows a detach from the page (hidden panels are detached
+        // after five minutes), which loses events without a reconnect.
+        if (this._subscribed) {
+          this._reloadAfterMissedEvents();
+        }
+        this._subscribed = true;
+        return unsub;
+      },
     });
   }
 
@@ -116,17 +132,17 @@ class HaConfigAppDashboard extends LitElement {
       const [, newSlug, newTab = "info"] = this.route.path.split("/");
 
       if (oldSlug !== newSlug && newSlug && !this._loading) {
-        this._deferredAddon = undefined;
+        this._deferredReload = false;
         this._loadAddon();
       } else if (
-        this._deferredAddon?.slug === newSlug &&
+        this._deferredReload &&
         shouldApplyDeferredAppReload(oldRoute?.path, this.route.path)
       ) {
-        // Leaving Configuration: apply the held-back refresh so the next
-        // visit shows the new options and schema.
-        this._addon = this._deferredAddon;
-        this._deferredAddon = undefined;
-        this._error = undefined;
+        // Leaving Configuration: fetch the current app so the next visit
+        // shows the new options and schema, including settings saved
+        // while the refresh was deferred.
+        this._deferredReload = false;
+        this._loadAddon(undefined, true);
       } else if (oldRoute && oldTab !== "info" && newTab === "info") {
         // The app can change while another tab shows
         this._loadAddon();
@@ -210,34 +226,48 @@ class HaConfigAppDashboard extends LitElement {
       this._error = "No addon specified";
       return;
     }
-    const backgroundLoadId = background ? ++this._backgroundLoadId : 0;
+    const generation = ++this._loadGeneration;
 
     try {
       const addon = await fetchHassioAddonInfo(this._api.callWS, slug);
-      if (background) {
-        // Only the latest background refresh for the app still on screen
-        // may replace or defer the current app.
-        if (
-          backgroundLoadId !== this._backgroundLoadId ||
-          this.route.path.split("/")[1] !== slug
-        ) {
-          return;
-        }
-        if (
-          this._addon?.slug === slug &&
-          shouldDeferAppReload(this.route.path)
-        ) {
-          this._deferredAddon = addon;
-          this._error = undefined;
-          return;
-        }
+      // Only the latest load for the app still on screen may replace or
+      // defer the current app, whether it ran in the foreground or the
+      // background.
+      if (
+        !isCurrentAppLoad(
+          generation,
+          this._loadGeneration,
+          slug,
+          this.route.path.split("/")[1]
+        )
+      ) {
+        return;
+      }
+      if (
+        background &&
+        this._addon?.slug === slug &&
+        shouldDeferAppReload(this.route.path)
+      ) {
+        this._deferredReload = true;
+        this._error = undefined;
+        return;
       }
       this._addon = addon;
-      this._deferredAddon = undefined;
+      this._deferredReload = false;
       // A successful fetch must clear a previous error, otherwise a
       // transient background failure leaves the error screen stuck.
       this._error = undefined;
     } catch (err: any) {
+      if (
+        !isCurrentAppLoad(
+          generation,
+          this._loadGeneration,
+          slug,
+          this.route.path.split("/")[1]
+        )
+      ) {
+        return;
+      }
       if (background && this._addon) {
         // Keep showing the current app (and any unsaved drafts) when a
         // background refresh fails transiently.

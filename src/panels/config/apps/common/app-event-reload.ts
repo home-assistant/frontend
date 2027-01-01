@@ -23,7 +23,10 @@ const appRouteParts = (
  * A background refresh must not replace the app while the Configuration
  * tab is open: the config, network and audio editors reset their drafts
  * whenever they receive a new app object, which would silently discard
- * unsaved edits. The refreshed app is applied on leaving the tab instead.
+ * unsaved edits. The refresh is deferred instead and the app is fetched
+ * again on leaving the tab, so settings saved in the meantime (audio
+ * settings emit no hass-api-called) are not overwritten by a stale
+ * snapshot taken before the save.
  */
 export const shouldDeferAppReload = (path: string | undefined): boolean =>
   appRouteParts(path).tab === "config";
@@ -41,3 +44,17 @@ export const shouldApplyDeferredAppReload = (
     oldRoute.slug === newRoute.slug
   );
 };
+
+/**
+ * Only the latest load for the app still on screen may apply its result.
+ * Foreground and background loads share one generation counter, so a slow
+ * background refresh started before a foreground reload (for example the
+ * reload after saving options) cannot overwrite or defer stale data once
+ * the newer load has succeeded.
+ */
+export const isCurrentAppLoad = (
+  generation: number,
+  currentGeneration: number,
+  requestedSlug: string,
+  currentSlug: string | undefined
+): boolean => generation === currentGeneration && requestedSlug === currentSlug;

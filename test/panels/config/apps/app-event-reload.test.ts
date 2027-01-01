@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
   shouldReloadAppOnEvent,
@@ -60,7 +61,7 @@ describe("deferred app reload", () => {
     expect(shouldDeferAppReload(undefined)).toBe(false);
   });
 
-  it("applies the deferred refresh when leaving Configuration", () => {
+  it("fetches again after a deferred refresh when leaving Configuration", () => {
     expect(
       shouldApplyDeferredAppReload("/core_ssh/config", "/core_ssh/info")
     ).toBe(true);
@@ -69,7 +70,7 @@ describe("deferred app reload", () => {
     ).toBe(true);
   });
 
-  it("does not apply it while staying in Configuration or switching app", () => {
+  it("does not fetch again while staying in Configuration or switching app", () => {
     expect(
       shouldApplyDeferredAppReload("/core_ssh/config", "/core_ssh/config")
     ).toBe(false);
@@ -79,5 +80,22 @@ describe("deferred app reload", () => {
     expect(
       shouldApplyDeferredAppReload("/core_ssh/info", "/core_ssh/config")
     ).toBe(false);
+  });
+});
+
+describe("isCurrentAppLoad", () => {
+  it("accepts the latest load for the app on screen", () => {
+    expect(isCurrentAppLoad(3, 3, "core_ssh", "core_ssh")).toBe(true);
+  });
+
+  it("rejects a background load superseded by a foreground reload", () => {
+    // Background refresh started first (generation 2), the save-triggered
+    // foreground reload advanced the shared counter to 3.
+    expect(isCurrentAppLoad(2, 3, "core_ssh", "core_ssh")).toBe(false);
+  });
+
+  it("rejects a load for an app that is no longer on screen", () => {
+    expect(isCurrentAppLoad(3, 3, "core_ssh", "core_mosquitto")).toBe(false);
+    expect(isCurrentAppLoad(3, 3, "core_ssh", undefined)).toBe(false);
   });
 });
