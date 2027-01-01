@@ -55,6 +55,40 @@ export const shouldSuppressBackgroundAppError = (
   requestedSlug: string
 ): boolean => shownSlug === requestedSlug;
 
+/**
+ * What a failed background load must do. If it superseded a pending
+ * foreground reload for the same app (for example after Reset, or the
+ * foreground load from navigating A -> B), it retries in the foreground
+ * so the form does not keep stale options and app A is not left under
+ * B's URL. Otherwise the failure is suppressed only while the requested
+ * app is the one on screen; anything else surfaces as an error.
+ */
+export const backgroundAppLoadFailureAction = (
+  pendingForegroundSlug: string | undefined,
+  shownSlug: string | undefined,
+  requestedSlug: string
+): "retry-foreground" | "suppress" | "error" => {
+  if (pendingForegroundSlug === requestedSlug) {
+    return "retry-foreground";
+  }
+  return shouldSuppressBackgroundAppError(shownSlug, requestedSlug)
+    ? "suppress"
+    : "error";
+};
+
+/**
+ * A slug change after the initial load always loads, including to a
+ * route without a slug: skipping the empty slug would keep showing the
+ * previous app (or the loading screen) under /config/app instead of the
+ * missing-app error.
+ */
+export const shouldLoadAppOnSlugChange = (
+  oldPath: string | undefined,
+  newPath: string | undefined,
+  loading: boolean
+): boolean =>
+  !loading && appRouteParts(oldPath).slug !== appRouteParts(newPath).slug;
+
 export const shouldApplyDeferredAppReload = (
   oldPath: string | undefined,
   newPath: string | undefined

@@ -37,11 +37,12 @@ import type { HomeAssistantApi, Route } from "../../../types";
 // Import app-view components
 import "./app-view/supervisor-app-router";
 import {
+  backgroundAppLoadFailureAction,
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferBackgroundAppReload,
+  shouldLoadAppOnSlugChange,
   shouldReloadAppOnEvent,
-  shouldSuppressBackgroundAppError,
 } from "./common/app-event-reload";
 
 @customElement("ha-config-app-dashboard")
@@ -134,10 +135,16 @@ class HaConfigAppDashboard extends LitElement {
   protected updated(changedProperties: PropertyValues<this>) {
     if (changedProperties.has("route") && this.route) {
       const oldRoute = changedProperties.get("route") as Route | undefined;
-      const [, oldSlug, oldTab = "info"] = oldRoute?.path.split("/") ?? [];
-      const [, newSlug, newTab = "info"] = this.route.path.split("/");
+      const [, , oldTab = "info"] = oldRoute?.path.split("/") ?? [];
+      const [, , newTab = "info"] = this.route.path.split("/");
 
-      if (oldSlug !== newSlug && newSlug && !this._loading) {
+      if (
+        shouldLoadAppOnSlugChange(
+          oldRoute?.path,
+          this.route.path,
+          this._loading
+        )
+      ) {
         this._deferredReload = false;
         this._loadAddon();
       } else if (
@@ -232,9 +239,9 @@ class HaConfigAppDashboard extends LitElement {
     // app on screen is the one that was loaded, instead of clearing
     // _loading with no app and leaving the loading screen stuck.
     const slug = this.route.path.split("/")[1];
-    if (!slug) {
-      return;
-    }
+    // No early return for a missing slug: _loadAddon sets the
+    // missing-app error, otherwise /config/app without a slug would
+    // keep the loading screen forever once _loading clears.
     await this._loadAddon(repositoryUrl);
     if (this.route.path.split("/")[1] !== slug) {
       await this._loadInitialAddon();
@@ -304,21 +311,26 @@ class HaConfigAppDashboard extends LitElement {
         this._clearPendingForeground(slug);
         return;
       }
-      if (background && this._pendingForegroundSlug === slug) {
-        // This background load superseded a foreground reload that had
-        // to update the form, and then failed itself. Retry in the
-        // foreground so the form does not keep stale options.
-        this._pendingForegroundSlug = undefined;
-        await this._loadAddon();
-        return;
-      }
-      if (
-        background &&
-        shouldSuppressBackgroundAppError(this._addon?.slug, slug)
-      ) {
-        // Keep showing the current app (and any unsaved drafts) when a
-        // background refresh fails transiently.
-        return;
+      if (background) {
+        const failureAction = backgroundAppLoadFailureAction(
+          this._pendingForegroundSlug,
+          this._addon?.slug,
+          slug
+        );
+        if (failureAction === "retry-foreground") {
+          // This background load superseded a foreground reload that had
+          // to update the form, and then failed itself. Retry in the
+          // foreground so the form does not keep stale options and the
+          // previous app is not left under the new URL.
+          this._pendingForegroundSlug = undefined;
+          await this._loadAddon();
+          return;
+        }
+        if (failureAction === "suppress") {
+          // Keep showing the current app (and any unsaved drafts) when a
+          // background refresh fails transiently.
+          return;
+        }
       }
       if (this._pendingForegroundSlug === slug) {
         this._pendingForegroundSlug = undefined;

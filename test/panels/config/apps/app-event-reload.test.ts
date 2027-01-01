@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  backgroundAppLoadFailureAction,
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
   shouldDeferBackgroundAppReload,
+  shouldLoadAppOnSlugChange,
   shouldReloadAppOnEvent,
   shouldSuppressBackgroundAppError,
 } from "../../../../src/panels/config/apps/common/app-event-reload";
@@ -119,6 +121,63 @@ describe("background reload races", () => {
       false
     );
     expect(shouldSuppressBackgroundAppError(undefined, "core_ssh")).toBe(false);
+  });
+
+  it("retries in the foreground when it superseded the Reset reload", () => {
+    // Reset's foreground reload for core_ssh is pending and this
+    // background load superseded it, then failed: retry instead of
+    // deferring or suppressing, or the form keeps pre-reset options.
+    expect(
+      backgroundAppLoadFailureAction("core_ssh", "core_ssh", "core_ssh")
+    ).toBe("retry-foreground");
+  });
+
+  it("retries in the foreground when navigating A -> B", () => {
+    // The foreground load from navigating to core_mosquitto is pending,
+    // core_ssh is still shown, and the superseding background load for
+    // core_mosquitto failed: retry, never suppress behind app A.
+    expect(
+      backgroundAppLoadFailureAction(
+        "core_mosquitto",
+        "core_ssh",
+        "core_mosquitto"
+      )
+    ).toBe("retry-foreground");
+    // Without a pending foreground load the same failure is an error,
+    // not a suppressed refresh of the app on screen.
+    expect(
+      backgroundAppLoadFailureAction(undefined, "core_ssh", "core_mosquitto")
+    ).toBe("error");
+  });
+
+  it("suppresses only a transient failure of the app on screen", () => {
+    expect(
+      backgroundAppLoadFailureAction(undefined, "core_ssh", "core_ssh")
+    ).toBe("suppress");
+    expect(
+      backgroundAppLoadFailureAction(undefined, undefined, "core_ssh")
+    ).toBe("error");
+  });
+});
+
+describe("shouldLoadAppOnSlugChange", () => {
+  it("loads when the slug changes, including to no slug", () => {
+    expect(
+      shouldLoadAppOnSlugChange("/core_ssh/info", "/core_mosquitto/info", false)
+    ).toBe(true);
+    // /config/app without a slug must reach the missing-app error
+    // instead of keeping the previous app or the loading screen.
+    expect(shouldLoadAppOnSlugChange("/core_ssh/info", "/", false)).toBe(true);
+    expect(shouldLoadAppOnSlugChange("/", "/core_ssh/info", false)).toBe(true);
+  });
+
+  it("does not load for the same slug or during the initial load", () => {
+    expect(
+      shouldLoadAppOnSlugChange("/core_ssh/config", "/core_ssh/info", false)
+    ).toBe(false);
+    expect(
+      shouldLoadAppOnSlugChange("/core_ssh/info", "/core_mosquitto/info", true)
+    ).toBe(false);
   });
 });
 
