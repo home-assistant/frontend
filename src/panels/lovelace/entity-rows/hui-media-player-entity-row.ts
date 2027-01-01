@@ -400,7 +400,13 @@ class HuiMediaPlayerEntityRow extends LitElement implements LovelaceRow {
     return ASSUMED_STATE_BUTTONS.filter(
       (feature) =>
         supportsFeature(stateObj, feature) &&
-        !(this._narrow && feature === MediaPlayerEntityFeature.PREVIOUS_TRACK)
+        !(
+          this._narrow && feature === MediaPlayerEntityFeature.PREVIOUS_TRACK
+        ) &&
+        !(
+          stateObj.state === UNAVAILABLE &&
+          feature === MediaPlayerEntityFeature.TURN_ON
+        )
     ).length;
   }
 
