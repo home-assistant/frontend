@@ -7,7 +7,7 @@ import {
   closeLastDialog,
   isEntryOfDialogBelow,
   restoreClosedDialogSearch,
-  restoreForwardDialogEntry,
+  handleDialogHistoryPop,
 } from "../dialogs/make-dialog-manager";
 import type { ProvideHassElement } from "../mixins/provide-hass-lit-mixin";
 import type { Constructor } from "../types";
@@ -41,8 +41,9 @@ export const urlSyncMixin = <
 
         protected firstUpdated(changedProperties: PropertyValues<this>): void {
           super.firstUpdated(changedProperties);
-          if (mainWindow.history.state?.dialog) {
-            const refreshUrl = mainWindow.history.state.refreshUrl;
+          const { state } = mainWindow.history;
+          if (state?.dialog || state?.dialogHistory?.index > 0) {
+            const refreshUrl = state.refreshUrl;
             if (typeof refreshUrl === "string") {
               // Page was refreshed while a dialog had stashed an intended
               // destination URL. Clean up the stale dialog state and route
@@ -59,12 +60,12 @@ export const urlSyncMixin = <
             }
             // this is a page refresh with a dialog open
             // the dialog stack must be empty in this case so this state should be cleaned up
-            mainWindow.history.back();
+            mainWindow.history.go(-(state.dialogHistory?.index || 1));
           }
         }
 
         private _popstateChangeListener = (ev: PopStateEvent) => {
-          if (restoreForwardDialogEntry(ev.state)) {
+          if (handleDialogHistoryPop(ev.state)) {
             return;
           }
           if (ev.state) {

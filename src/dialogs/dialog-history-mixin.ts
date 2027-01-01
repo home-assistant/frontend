@@ -3,6 +3,7 @@ import { mainWindow } from "../common/dom/get_main_window";
 import { uid } from "../common/util/uid";
 import type { Constructor } from "../types";
 import { DialogMixin } from "./dialog-mixin";
+import { pushDialogHistoryLevel } from "./make-dialog-manager";
 
 /** The `dialogData` of a history entry pushed by `DialogHistoryMixin`. */
 type DialogHistoryData<L extends object> = L & {
@@ -108,16 +109,11 @@ export const DialogHistoryMixin = <
           mainWindow.history.state?.dialog === this.localName;
       }
       this._historyDepth++;
-      mainWindow.history.pushState(
-        {
-          dialogData: {
-            ...level,
-            dialogId: this._historyId,
-            depth: this._historyDepth,
-          },
-        },
-        ""
-      );
+      pushDialogHistoryLevel({
+        ...level,
+        dialogId: this._historyId,
+        depth: this._historyDepth,
+      });
     }
 
     protected historyBack() {
