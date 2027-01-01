@@ -11,6 +11,9 @@ interface IngressMessage {
   session?: string;
 }
 
+const record = (userId: string, session: string) =>
+  JSON.stringify({ userId, session });
+
 const cookie = (session: string) =>
   `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict`;
 
@@ -52,16 +55,29 @@ describe("Hassio session", () => {
   it("records a new session for its user and puts it in the cookie", async () => {
     await createHassioSession(supervisor(), "my_app", "ann");
 
-    assert.deepEqual([...stored], [["ingressSession-ann", "new-session"]]);
+    assert.deepEqual(
+      [...stored],
+      [["ingressSession", record("ann", "new-session")]]
+    );
     assert.strictEqual(page.cookie, cookie("new-session"));
   });
 
+  it("keeps no session but the last one, whoever it belongs to", async () => {
+    stored.set("ingressSession", record("admin", "admins-session"));
+
+    await createHassioSession(supervisor(), "my_app", "guest");
+
+    assert.deepEqual(
+      [...stored],
+      [["ingressSession", record("guest", "new-session")]]
+    );
+  });
+
   it("keeps the user's newest session alive without writing the cookie", async () => {
-    stored.set("ingressSession-ann", "newest-session");
-    stored.set("ingressSession-bob", "bobs-session");
+    stored.set("ingressSession", record("ann", "newest-session"));
 
     const session = await refreshHassioSession(
-      supervisor("own-session", "newest-session", "bobs-session"),
+      supervisor("own-session", "newest-session"),
       "my_app",
       "own-session",
       "ann"
@@ -77,8 +93,21 @@ describe("Hassio session", () => {
     assert.strictEqual(page.cookie, "untouched");
   });
 
+  it("keeps the tab's own session when another user's is recorded", async () => {
+    stored.set("ingressSession", record("bob", "bobs-session"));
+
+    const session = await refreshHassioSession(
+      supervisor("own-session", "bobs-session"),
+      "my_app",
+      "own-session",
+      "ann"
+    );
+
+    assert.strictEqual(session, "own-session");
+  });
+
   it("creates a new session when the newest one has expired", async () => {
-    stored.set("ingressSession-ann", "expired-session");
+    stored.set("ingressSession", record("ann", "expired-session"));
 
     const session = await refreshHassioSession(
       supervisor("own-session"),
@@ -92,12 +121,15 @@ describe("Hassio session", () => {
       type: "supervisor/ingress/session",
       slug: "my_app",
     });
-    assert.strictEqual(stored.get("ingressSession-ann"), "new-session");
+    assert.strictEqual(
+      stored.get("ingressSession"),
+      record("ann", "new-session")
+    );
     assert.strictEqual(page.cookie, cookie("new-session"));
   });
 
   it("shares no session while the user is unknown", async () => {
-    stored.set("ingressSession-undefined", "someones-session");
+    stored.set("ingressSession", record("ann", "someones-session"));
 
     await createHassioSession(supervisor(), "my_app", undefined);
     const session = await refreshHassioSession(
@@ -108,10 +140,7 @@ describe("Hassio session", () => {
     );
 
     assert.strictEqual(session, "own-session");
-    assert.strictEqual(
-      stored.get("ingressSession-undefined"),
-      "someones-session"
-    );
+    assert.deepEqual([...stored], []);
   });
 
   it("keeps the tab's own session when storage is blocked", async () => {
@@ -140,7 +169,7 @@ describe("Hassio session", () => {
   });
 
   it("leaves no older record behind when storage is full", async () => {
-    stored.set("ingressSession-ann", "older-session");
+    stored.set("ingressSession", record("ann", "older-session"));
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: () => {
