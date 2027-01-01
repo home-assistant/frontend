@@ -13,6 +13,8 @@ const NESTED_ACTIONS_KEYS = [
   "else",
   "default",
   "parallel",
+  "on_complete",
+  "on_timeout",
 ] as const;
 
 const missingFieldError = (path: ConfigPath): ConfigValidationError => ({
@@ -76,15 +78,19 @@ const actionFieldErrors = (
 ): ConfigValidationError[] => {
   const [domain, name] = (action.action as string).split(".", 2);
   const service = services[domain]?.[name];
-  // The fields of an unknown action or of templated data aren't known
+  // The fields of an unknown action or with templated data aren't known
   if (
     !service ||
-    (typeof action.data === "string" && isTemplate(action.data)) ||
+    [action.data, action.target].some(
+      (value) => typeof value === "string" && isTemplate(value)
+    ) ||
     action.data_template
   ) {
     return [];
   }
+  // Core merges the target into the data, so it can fill a required field
   const data = {
+    ...(isConfigObject(action.target) ? action.target : {}),
     ...(action.entity_id ? { entity_id: action.entity_id } : {}),
     ...(isConfigObject(action.data) ? action.data : {}),
   };

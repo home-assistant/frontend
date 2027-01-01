@@ -11,6 +11,11 @@ const services = {
       },
     },
   },
+  cast: {
+    show_lovelace_view: {
+      fields: { entity_id: { required: true, selector: { entity: {} } } },
+    },
+  },
 } as unknown as HomeAssistant["services"];
 
 const notify = (data?: unknown) => ({ action: "notify.send_message", data });
@@ -36,6 +41,7 @@ describe("missing required action fields", () => {
         { choose: [{ conditions: [], sequence: [notify()] }], default: [] },
         { repeat: { count: 2, sequence: [notify()] } },
         { parallel: [{ sequence: [notify()] }, notify()] },
+        { wait_for_trigger: [], on_complete: [notify()], on_timeout: notify() },
       ])
     ).toEqual([
       ["actions", 0, "then", 0, "data", "message"],
@@ -44,13 +50,24 @@ describe("missing required action fields", () => {
       ["actions", 2, "repeat", "sequence", 0, "data", "message"],
       ["actions", 3, "parallel", 0, "sequence", 0, "data", "message"],
       ["actions", 3, "parallel", 1, "data", "message"],
+      ["actions", 4, "on_complete", 0, "data", "message"],
+      ["actions", 4, "on_timeout", 0, "data", "message"],
     ]);
+  });
+
+  it("takes a required field from the target", () => {
+    const show = { action: "cast.show_lovelace_view" };
+    const entity_id = "media_player.tv";
+    expect(missingPaths(show)).toEqual([["actions", 0, "data", "entity_id"]]);
+    expect(missingPaths({ ...show, target: { entity_id } })).toEqual([]);
+    expect(missingPaths({ ...show, entity_id })).toEqual([]);
   });
 
   it("ignores what can't be known or doesn't run", () => {
     expect(
       missingPaths([
         notify("{{ my_data }}"),
+        { action: "cast.show_lovelace_view", target: "{{ my_target }}" },
         { action: "unknown.action" },
         { action: "{{ my_action }}" },
         { ...notify(), enabled: false },
