@@ -656,8 +656,8 @@ importers:
         specifier: 2.1.0
         version: 2.1.0
       html-minifier:
-        specifier: 5.6.5
-        version: 5.6.5
+        specifier: 5.7.0
+        version: 5.7.0
       husky:
         specifier: 9.1.7
         version: 9.1.7
@@ -6263,6 +6263,16 @@ packages:
 
   html-minifier@5.6.5:
     resolution: {integrity: sha512-lcGAnmwCag6v6eXTkTx49vjAwrx+2LV3eSVVuN22coTm8+KClFdBBy1+KNGxN2AnRQosXJjLOEjYgl5jIKjCtw==}
+    engines: {node: '>=22.13'}
+    hasBin: true
+    peerDependencies:
+      '@swc/core': ^1.15.7
+    peerDependenciesMeta:
+      '@swc/core':
+        optional: true
+
+  html-minifier@5.7.0:
+    resolution: {integrity: sha512-P13dXJIfvaFSPgLeGUXgftR6HMGkMObnLrgE8tNA1LcZ9wwylP+2QlN6yypnNJoud7iVvb112wGjaBLyuSReBw==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -14704,6 +14714,15 @@ snapshots:
       - '@noble/hashes'
 
   html-minifier@5.6.5:
+    dependencies:
+      acorn: 8.19.2
+      commander: 15.1.0
+      entities: 9.0.0
+      lightningcss: 1.33.0
+      svgo: 4.1.0
+      terser: 5.51.4
+
+  html-minifier@5.7.0:
     dependencies:
       acorn: 8.19.2
       commander: 15.1.0
