@@ -18,7 +18,7 @@ describe("Create hassio session", () => {
   it("Test create session without HTTPS", async () => {
     vi.stubGlobal("document", {});
     vi.stubGlobal("location", { protocol: "http:" });
-    await createHassioSession(callWS, "core_test");
+    await createHassioSession(callWS, "core_test", undefined);
     assert.strictEqual(
       global.document.cookie,
       "ingress_session=fhdsu73rh3io4h8f3irhjel8ousafehf8f3yh;path=/api/hassio_ingress/;SameSite=Strict"
@@ -27,16 +27,20 @@ describe("Create hassio session", () => {
   it("Test create session with HTTPS", async () => {
     vi.stubGlobal("document", {});
     vi.stubGlobal("location", { protocol: "https:" });
-    await createHassioSession(callWS, "core_test");
+    await createHassioSession(callWS, "core_test", undefined);
     assert.strictEqual(
       global.document.cookie,
       "ingress_session=fhdsu73rh3io4h8f3irhjel8ousafehf8f3yh;path=/api/hassio_ingress/;SameSite=Strict;Secure"
     );
   });
   it("Test fail to create", async () => {
-    const createSessionPromise = createHassioSession(async () => {
-      throw new Error("Failed to create session");
-    }, "core_test").then(
+    const createSessionPromise = createHassioSession(
+      async () => {
+        throw new Error("Failed to create session");
+      },
+      "core_test",
+      undefined
+    ).then(
       () => true,
       () => false
     );

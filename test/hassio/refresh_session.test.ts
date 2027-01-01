@@ -87,6 +87,10 @@ describe("Hassio session", () => {
     );
 
     assert.strictEqual(session, "new-session");
+    assert.deepEqual(calls[1], {
+      type: "supervisor/ingress/session",
+      slug: "my_app",
+    });
     assert.strictEqual(stored.get("ingressSession-ann"), "new-session");
     assert.strictEqual(page.cookie, cookie("new-session"));
   });
