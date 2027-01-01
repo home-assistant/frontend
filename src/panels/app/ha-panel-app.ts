@@ -17,9 +17,9 @@ import { nextRender } from "../../common/util/render-status";
 import "../../components/ha-icon-button";
 import {
   apiContext,
+  configContext,
   connectionContext,
   uiContext,
-  userContext,
 } from "../../data/context";
 import { startHassioAddon } from "../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../data/hassio/common";
@@ -74,8 +74,12 @@ class HaPanelApp extends LitElement {
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
 
-  @consume({ context: userContext, subscribe: true })
-  private _user?: ContextType<typeof userContext>;
+  @consume({
+    context: configContext,
+    subscribe: true,
+    transform: ({ user }) => user?.id,
+  })
+  private _userId?: string;
 
   @consume({
     context: connectionContext,
@@ -282,7 +286,7 @@ class HaPanelApp extends LitElement {
     const createSessionPromise = createHassioSession(
       this._api.callWS,
       addonSlug,
-      this._user?.id
+      this._userId
     );
     // The app info checks below may return before the session is awaited,
     // and both fail when a non-admin opens an admin-only app
@@ -427,7 +431,7 @@ class HaPanelApp extends LitElement {
       this._api.callWS,
       current.slug,
       current.session,
-      this._user?.id
+      this._userId
     )
       .then((session) => {
         // the panel may have switched to another app meanwhile

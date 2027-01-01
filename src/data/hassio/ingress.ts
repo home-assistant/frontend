@@ -46,7 +46,7 @@ export const fetchIngressAppInfo = (
 export const createHassioSession = async (
   callWS: HomeAssistant["callWS"],
   slug: string,
-  userId?: string
+  userId: string | undefined
 ): Promise<string> => {
   const wsResponse: { session: string } = await callWS({
     type: "supervisor/ingress/session",
@@ -92,7 +92,7 @@ export const refreshHassioSession = async (
   callWS: HomeAssistant["callWS"],
   slug: string,
   session: string,
-  userId?: string
+  userId: string | undefined
 ): Promise<string> => {
   const newest = (userId && loadSession(userId)) || session;
   try {
