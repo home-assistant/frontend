@@ -67,6 +67,7 @@ describe("missing required action fields", () => {
     expect(
       missingPaths([
         notify("{{ my_data }}"),
+        notify({ "{{ my_field }}": "Hi" }),
         { action: "cast.show_lovelace_view", target: "{{ my_target }}" },
         { action: "unknown.action" },
         { action: "{{ my_action }}" },

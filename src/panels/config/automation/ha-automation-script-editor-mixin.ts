@@ -318,13 +318,14 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
     }
 
     protected async checkValidation() {
-      if (!this.currentEntityId || !this.config) {
+      const config = this.config;
+      if (!config) {
         return;
       }
       if (this.currentStateObj?.state !== UNAVAILABLE) {
+        this.showMissingFields(config, false);
         return;
       }
-      const config = this.config;
       const sections = this.domainHooks.validationSections(config);
       if (!Object.keys(sections).length) {
         return;
@@ -610,10 +611,6 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
             entityRegistryUpdate: this.entityRegistryUpdate,
           }
         );
-        // An unavailable config gets the errors core reports instead
-        if (this.currentStateObj?.state !== UNAVAILABLE) {
-          this.showMissingFields(this.config, false);
-        }
         this.checkValidation();
       } catch (err: any) {
         if (!this.isConnected) {

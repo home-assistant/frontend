@@ -71,6 +71,12 @@ export const missingActionFieldErrors = (
     return nested;
   });
 
+// A template as a whole or in a key can turn into any key
+const hasUnknownKeys = (value: unknown): boolean =>
+  typeof value === "string"
+    ? isTemplate(value)
+    : isConfigObject(value) && Object.keys(value).some(isTemplate);
+
 const actionFieldErrors = (
   services: HomeAssistant["services"],
   action: Record<string, unknown>,
@@ -81,9 +87,8 @@ const actionFieldErrors = (
   // The fields of an unknown action or with templated data aren't known
   if (
     !service ||
-    [action.data, action.target].some(
-      (value) => typeof value === "string" && isTemplate(value)
-    ) ||
+    hasUnknownKeys(action.data) ||
+    hasUnknownKeys(action.target) ||
     action.data_template
   ) {
     return [];
