@@ -160,7 +160,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   );
 
   protected render() {
-    if (!this._config) {
+    if (!this._config || !this._localize) {
       return nothing;
     }
 
