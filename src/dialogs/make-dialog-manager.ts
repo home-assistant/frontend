@@ -241,6 +241,7 @@ export const showDialog = async (
     const waitStart = Date.now();
     while (
       history.state?.dialog &&
+      history.state.dialogHandoff === undefined &&
       !isEntryOfTopDialog(history.state) &&
       Date.now() - waitStart < DIALOG_WAIT_TIMEOUT
     ) {
@@ -258,7 +259,7 @@ export const showDialog = async (
     const shownState = _removeFromStack(dialogTag);
     const replacedLevel = isLevelOfOpenDialog(history.state)
       ? history.state
-      : shownState?.replacedLevel;
+      : (history.state?.dialogHandoff ?? shownState?.replacedLevel);
     OPEN_DIALOG_STACK.push({
       element,
       dialogTag,
@@ -428,6 +429,65 @@ export const closeAllDialogs = async () => {
   return true;
 };
 
+const _leaveClosedDialogEntry = (closedState?: DialogState) => {
+  if (
+    OPEN_DIALOG_STACK.length &&
+    (closedState?.replacedLevel ||
+      OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
+  ) {
+    // Give back the level or shared entry replaced by this dialog.
+    mainWindow.history.replaceState(
+      closedState?.replacedLevel ?? {
+        dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
+      },
+      ""
+    );
+  } else if (closedState) {
+    // Go back past this dialog's entry.
+    const { pathname, search } = mainWindow.location;
+    closedDialogUrl = { pathname, search };
+    mainWindow.history.back();
+  }
+};
+
+/** Close a chooser, preserving its entry for the dialog its action opens. */
+export const closeDialogWithHandoff = async (
+  dialogTag: string,
+  action: () => unknown
+): Promise<void> => {
+  const { history } = mainWindow;
+  const current = OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1];
+  const previous = history.state;
+  const handoff =
+    current?.dialogTag === dialogTag && previous?.dialog === dialogTag
+      ? current
+      : undefined;
+  if (handoff) {
+    history.replaceState(
+      { ...previous, dialogHandoff: handoff.replacedLevel ?? null },
+      ""
+    );
+  }
+  try {
+    if (await closeDialog(dialogTag)) {
+      await action();
+    }
+  } finally {
+    // If the action navigated or opened another dialog, the entry was taken
+    // over already. Otherwise finish closing it normally.
+    if (
+      handoff &&
+      history.state?.dialog === dialogTag &&
+      history.state.dialogHandoff !== undefined
+    ) {
+      history.replaceState(previous, "");
+      if (!isEntryOfTopDialog(history.state)) {
+        _leaveClosedDialogEntry(handoff);
+      }
+    }
+  }
+};
+
 const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
   // Not every dialog passes its tag in the event detail. Without it, only
   // untrack this dialog when it fired the event itself, not a dialog nested in it
@@ -442,25 +502,11 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
   }
   // If not closed by navigating back, remove the open state from history
   const closedState = _removeFromStack(ev.detail.dialog);
-  if (mainWindow.history.state?.dialog === ev.detail.dialog) {
-    if (
-      OPEN_DIALOG_STACK.length &&
-      (closedState?.replacedLevel ||
-        OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
-    ) {
-      // Give back the level or shared entry replaced by this dialog.
-      mainWindow.history.replaceState(
-        closedState?.replacedLevel ?? {
-          dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
-        },
-        ""
-      );
-    } else if (closedState) {
-      // Go back past this dialog's entry.
-      const { pathname, search } = mainWindow.location;
-      closedDialogUrl = { pathname, search };
-      mainWindow.history.back();
-    }
+  if (
+    mainWindow.history.state?.dialog === ev.detail.dialog &&
+    mainWindow.history.state?.dialogHandoff === undefined
+  ) {
+    _leaveClosedDialogEntry(closedState);
   }
 
   const loaded = ev.detail.dialog ? LOADED[ev.detail.dialog] : undefined;
