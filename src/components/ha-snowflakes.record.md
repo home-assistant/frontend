@@ -80,7 +80,7 @@ A `LitElement` overlay that draws falling snowflakes over the whole page.
 
 `[review]`
 
-A `LitElement` with its own inline SVG and keyframe animation. The snowflake colours are hard-coded, not theme tokens. No custom properties of its own.
+A `LitElement` with its own inline SVG and keyframe animation. All snowflakes step on one shared clock, below the refresh rate of the display, to limit how often the page is redrawn. The snowflake colours are hard-coded, not theme tokens. No custom properties of its own.
 
 ## 4. Usage
 
