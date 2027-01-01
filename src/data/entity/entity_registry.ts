@@ -15,6 +15,7 @@ import type {
   HomeAssistantApi,
   HomeAssistantFormatters,
 } from "../../types";
+import type { CoverOpeningDirection } from "../cover";
 import type { LightColor } from "../light";
 import type { NextNamePart, RegistryEntry } from "../registry";
 import type { Segment } from "../vacuum";
@@ -143,12 +144,10 @@ export const hasCustomFavoriteOptionValues = (
   values?: FavoriteOptionValue | null
 ): boolean => values != null;
 
-export type GateOpeningDirection = "left" | "right";
-
 export interface CoverEntityOptions {
   favorite_positions?: number[];
   favorite_tilt_positions?: number[];
-  opening_direction?: GateOpeningDirection;
+  opening_direction?: CoverOpeningDirection;
 }
 
 export interface NumberEntityOptions {

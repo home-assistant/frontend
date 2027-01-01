@@ -4,10 +4,6 @@ import type {
 } from "home-assistant-js-websocket";
 import { supportsFeature } from "../common/entity/supports-feature";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
-import type {
-  ExtEntityRegistryEntry,
-  GateOpeningDirection,
-} from "./entity/entity_registry";
 import { CoverEntityFeature } from "./feature/cover_entity_feature";
 
 export { CoverEntityFeature };
@@ -15,6 +11,9 @@ export { CoverEntityFeature };
 export const DEFAULT_COVER_FAVORITE_POSITIONS = [0, 25, 75, 100];
 
 export type CoverControlMode = "position" | "tilt";
+
+/** Direction a cover moves when it opens, as seen from inside. */
+export type CoverOpeningDirection = "up" | "down" | "left" | "right";
 
 export type CoverAction = "open" | "close" | "stop";
 
@@ -45,11 +44,6 @@ export const coverSupportsTiltPosition = (stateObj: CoverEntity) =>
 
 export const coverSupportsAnyPosition = (stateObj: CoverEntity) =>
   coverSupportsPosition(stateObj) || coverSupportsTiltPosition(stateObj);
-
-/** Side a sliding gate opens to: the one picked in its settings, or right. */
-export const gateOpeningDirection = (
-  entry: ExtEntityRegistryEntry | null | undefined
-): GateOpeningDirection => entry?.options?.cover?.opening_direction ?? "right";
 
 export const coverSupportsSetValue = (
   stateObj: CoverEntity,
@@ -248,6 +242,7 @@ interface CoverEntityAttributes extends HassEntityStateAttributeBase {
   closed_tilt_positions?: number[];
   tilt_start_angle?: number;
   tilt_end_angle?: number;
+  opening_direction?: CoverOpeningDirection;
   supported_speeds?: string[];
 }
 

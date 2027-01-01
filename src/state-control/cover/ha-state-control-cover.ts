@@ -33,7 +33,6 @@ import {
   isOpening,
 } from "../../data/cover";
 import { UNAVAILABLE } from "../../data/entity/entity";
-import type { GateOpeningDirection } from "../../data/entity/entity_registry";
 import type { HomeAssistantFormatters } from "../../types";
 import { coverDrawingStyles } from "./cover-drawing-styles";
 import { coverShape } from "./shapes";
@@ -112,10 +111,6 @@ export class HaStateControlCover extends LitElement {
   @property({ attribute: false }) public mode: CoverControlMode = "position";
 
   @property({ attribute: false }) public request?: CoverRequest;
-
-  /** Side that horizontal covers open to. Defaults to left, or right in right-to-left languages. */
-  @property({ attribute: false })
-  public openingDirection?: GateOpeningDirection;
 
   @state()
   @consume({ context: formattersContext, subscribe: true })
@@ -216,9 +211,15 @@ export class HaStateControlCover extends LitElement {
     return mainWindow.document.dir === "rtl";
   }
 
+  /** Horizontal covers are drawn opening left. Without a known side, they follow the reading direction. */
   private _mirrored(shape: CoverShape): boolean {
-    const direction = this.openingDirection ?? (this._isRtl ? "right" : "left");
-    return isHorizontal(shape) && direction === "right";
+    if (!isHorizontal(shape)) {
+      return false;
+    }
+    const direction = this.stateObj.attributes.opening_direction;
+    return direction === "left" || direction === "right"
+      ? direction === "right"
+      : this._isRtl;
   }
 
   private get _canSetValue(): boolean {

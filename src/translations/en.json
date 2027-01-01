@@ -2426,6 +2426,8 @@
           "switch_as_x": "Show switch as",
           "opening_direction": {
             "label": "Opening direction",
+            "helper": "As seen from inside",
+            "default": "Default",
             "left": "Left",
             "right": "Right"
           },

@@ -24,7 +24,6 @@ import {
   coverModeAttribute,
   coverSupportsSetValue,
   defaultCoverMode,
-  gateOpeningDirection,
 } from "../../../data/cover";
 import type { ExtEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import { CoverRequestController } from "../../../state-control/cover/cover-request-controller";
@@ -208,11 +207,6 @@ class MoreInfoCover extends LitElement {
             .stateObj=${stateObj}
             .mode=${this._mode}
             .request=${this._requests.request}
-            .openingDirection=${
-              stateObj.attributes.device_class === "gate"
-                ? gateOpeningDirection(this.entry)
-                : undefined
-            }
           ></ha-state-control-cover>
           ${
             bothModes
