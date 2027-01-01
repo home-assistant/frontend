@@ -34,6 +34,19 @@ describe("Refresh hassio session", () => {
     );
   });
 
+  it("leaves the cookie to the other tabs while hidden", async () => {
+    vi.stubGlobal("document", {
+      cookie: "ingress_session=other-tab",
+      hidden: true,
+    });
+    const callWS = (async () => ({})) as unknown as HomeAssistant["callWS"];
+
+    const session = await refreshHassioSession(callWS, "my_app", "old-session");
+
+    assert.strictEqual(session, "old-session");
+    assert.strictEqual(global.document.cookie, "ingress_session=other-tab");
+  });
+
   it("creates a new session for the app when validation fails", async () => {
     vi.stubGlobal("document", {});
     vi.stubGlobal("location", { protocol: "http:" });
