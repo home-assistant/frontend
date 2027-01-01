@@ -7,6 +7,7 @@ import {
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
   shouldDeferBackgroundAppReload,
+  shouldInheritDeferredRetry,
   shouldLoadAppOnSlugChange,
   shouldQueueAppReloadWhileLoading,
   shouldReloadAppOnEvent,
@@ -190,6 +191,26 @@ describe("deferred reload retry and route rendering", () => {
     expect(isDeferredRetryBlockingRoute(true, "/core_ssh/info")).toBe(false);
     expect(isDeferredRetryBlockingRoute(true, "/core_ssh/logs")).toBe(false);
     expect(isDeferredRetryBlockingRoute(true, undefined)).toBe(false);
+  });
+
+  it("transfers a pending deferred retry to the newest load", () => {
+    // A background event or foreground reload superseding the retry for
+    // the same app inherits its blocking and forced-apply intent, so
+    // the superseded retry cannot unblock the editors early and the
+    // newest load cannot defer behind edits started meanwhile.
+    expect(shouldInheritDeferredRetry(true, "core_ssh", "core_ssh")).toBe(true);
+    // No pending retry: a plain load keeps its own defer behaviour.
+    expect(shouldInheritDeferredRetry(false, "core_ssh", "core_ssh")).toBe(
+      false
+    );
+    expect(shouldInheritDeferredRetry(false, undefined, "core_ssh")).toBe(
+      false
+    );
+    // Another app's load never inherits the previous app's block.
+    expect(shouldInheritDeferredRetry(true, "core_ssh", "core_mosquitto")).toBe(
+      false
+    );
+    expect(shouldInheritDeferredRetry(true, undefined, "core_ssh")).toBe(false);
   });
 
   it("never shows the previous app under the new app's URL", () => {

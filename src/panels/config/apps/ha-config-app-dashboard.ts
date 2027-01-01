@@ -43,6 +43,7 @@ import {
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferBackgroundAppReload,
+  shouldInheritDeferredRetry,
   shouldLoadAppOnSlugChange,
   shouldQueueAppReloadWhileLoading,
   shouldReloadAppOnEvent,
@@ -82,9 +83,16 @@ class HaConfigAppDashboard extends LitElement {
   // the retry is pending would be discarded by the new app object.
   @state() private _deferredRetryPending = false;
 
-  // Generation of the pending deferred retry, so only that load (not a
-  // newer foreground or background load) clears the blocking state.
+  // Generation of the pending deferred retry, so only that load clears
+  // the blocking state. A newer load for the same app superseding the
+  // retry takes over this generation together with the forced-apply
+  // intent, so the superseded retry cannot unblock the editors early
+  // and the newest load cannot defer behind edits started meanwhile.
   private _deferredRetryGeneration?: number;
+
+  // App the pending deferred retry belongs to; a load for another app
+  // must not inherit its blocking state.
+  private _deferredRetrySlug?: string;
 
   // One generation for foreground and background loads alike, so a slow
   // background refresh cannot overwrite a newer foreground reload.
@@ -174,6 +182,7 @@ class HaConfigAppDashboard extends LitElement {
         // superseded by the foreground load below.
         this._deferredRetryPending = false;
         this._deferredRetryGeneration = undefined;
+        this._deferredRetrySlug = undefined;
         this._loadAddon();
       } else if (
         this._deferredReload &&
@@ -305,12 +314,33 @@ class HaConfigAppDashboard extends LitElement {
     if (!slug) {
       this._deferredRetryPending = false;
       this._deferredRetryGeneration = undefined;
+      this._deferredRetrySlug = undefined;
       this._error = "No addon specified";
       return;
     }
     const generation = ++this._loadGeneration;
-    if (deferredRetry && forceApply) {
+    // A load superseding a pending deferred retry for this app inherits
+    // its blocking and forced-apply intent: the editors stay blocked
+    // until this newest load settles, and its response applies instead
+    // of deferring behind edits that could start once the superseded
+    // retry settles and would otherwise unblock them.
+    const inheritsRetry = shouldInheritDeferredRetry(
+      this._deferredRetryPending,
+      this._deferredRetrySlug,
+      slug
+    );
+    if (this._deferredRetryPending && !inheritsRetry && !deferredRetry) {
+      // The route already shows another app before updated() cleared
+      // the previous app's retry; it must not block the new app.
+      this._deferredRetryPending = false;
+      this._deferredRetryGeneration = undefined;
+      this._deferredRetrySlug = undefined;
+    }
+    const effectiveDeferredRetry = deferredRetry || inheritsRetry;
+    const effectiveForceApply = forceApply || inheritsRetry;
+    if (effectiveDeferredRetry && effectiveForceApply) {
       this._deferredRetryGeneration = generation;
+      this._deferredRetrySlug = slug;
     }
     if (!background) {
       this._pendingForegroundSlug = slug;
@@ -340,7 +370,7 @@ class HaConfigAppDashboard extends LitElement {
       }
       if (
         background &&
-        !forceApply &&
+        !effectiveForceApply &&
         this._addon?.slug === slug &&
         shouldDeferBackgroundAppReload(
           this.route.path,
@@ -396,7 +426,7 @@ class HaConfigAppDashboard extends LitElement {
           // background refresh fails transiently. A deferred refresh
           // keeps its flag, so entering Configuration retries it instead
           // of keeping the stale options and schema.
-          if (deferredRetry) {
+          if (effectiveDeferredRetry) {
             this._deferredReload = true;
           }
           this._clearDeferredRetryPending(generation);
@@ -428,12 +458,14 @@ class HaConfigAppDashboard extends LitElement {
   }
 
   private _clearDeferredRetryPending(generation: number) {
-    // Only the retry load itself unblocks the editors. A newer load
-    // superseding it leaves the block in place until the retry settles
-    // (its response is then discarded), so no edit can start in between
-    // and be overwritten.
+    // Only the load owning the deferred retry unblocks the editors. A
+    // newer load for the same app takes over the ownership when it
+    // supersedes the retry, so the superseded retry settling (its
+    // response discarded) cannot unblock the editors before the newest
+    // load applies.
     if (this._deferredRetryGeneration === generation) {
       this._deferredRetryGeneration = undefined;
+      this._deferredRetrySlug = undefined;
       this._deferredRetryPending = false;
     }
   }

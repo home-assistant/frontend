@@ -140,6 +140,21 @@ export const isDeferredRetryBlockingRoute = (
 ): boolean => retryPending && appRouteParts(path).tab === "config";
 
 /**
+ * A newer load superseding a pending deferred retry inherits its
+ * blocking and forced-apply intent for the same app. Without the
+ * transfer the superseded retry would unblock the editors when it
+ * settles, edits could start against the stale schema, and the newest
+ * load would then either defer behind those edits or discard them when
+ * it applies. A load for another app never inherits: the pending retry
+ * belongs to the previous app and must not block the new one.
+ */
+export const shouldInheritDeferredRetry = (
+  retryPending: boolean,
+  retrySlug: string | undefined,
+  slug: string
+): boolean => retryPending && retrySlug === slug;
+
+/**
  * The app on screen must be the app in the URL. While navigating from
  * app A to B the previous app object is still held until B loads (or
  * fails); rendering it would show A's dashboard, tabs and editors under
