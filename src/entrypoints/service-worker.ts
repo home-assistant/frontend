@@ -5,13 +5,18 @@ import type { RouteHandler } from "workbox-core";
 import { cacheNames } from "workbox-core";
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 import { ExpirationPlugin } from "workbox-expiration";
-import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
+import {
+  addPlugins,
+  cleanupOutdatedCaches,
+  precacheAndRoute,
+} from "workbox-precaching";
 import { registerRoute, setCatchHandler } from "workbox-routing";
 import {
   CacheFirst,
   NetworkFirst,
   StaleWhileRevalidate,
 } from "workbox-strategies";
+import { rejectEmptyResponsePlugin } from "../util/service-worker-empty-response";
 import {
   createNavigationFallbackPlugin,
   getInvalidProxyCredentialReason,
@@ -38,6 +43,7 @@ const ignoreTokenPlugin = {
 };
 
 const initRouting = () => {
+  addPlugins([rejectEmptyResponsePlugin]);
   precacheAndRoute(__WB_MANIFEST__, {
     // Ignore all URL parameters.
     ignoreURLParametersMatching: [/.*/],
@@ -50,7 +56,10 @@ const initRouting = () => {
     ({ url }) =>
       url.origin === location.origin &&
       /^\/(static|frontend_latest|frontend_es5)\/.+/.test(url.pathname),
-    new CacheFirst({ matchOptions: { ignoreSearch: true } })
+    new CacheFirst({
+      matchOptions: { ignoreSearch: true },
+      plugins: [rejectEmptyResponsePlugin],
+    })
   );
 
   // Cache any brand images used for 1 day

@@ -64,7 +64,9 @@ const htmlOptions = {
   collapseWhitespace: true,
   conservativeCollapse: true,
   decodeEntities: true,
-  ignoreCustomFragments: [/@TEMPLATE_EXPRESSION_*/],
+  ignoreCustomFragments: [
+    /(?<!&nbsp;|\xA0)@TEMPLATE_EXPRESSION_*(?!_|&nbsp;|\xA0)/,
+  ],
   keepClosingSlash: true,
   removeComments: true,
   removeRedundantAttributes: true,

@@ -59,6 +59,7 @@ Built on `LitElement`. Renders `ha-chart-base` as a line chart of numeric entity
 - `behaviour.3` Zooming fires an event with the chart's index, so `state-history-charts` can sync the zoom of its charts.
 - `behaviour.4` Reports its y axis width, so charts in a group can line up.
 - `behaviour.5` The y axis room is measured again when the number precision changes on zoom.
+- `behaviour.6` Legend values follow the current states and attributes of the chart's entities, also while new history data waits to be applied.
 
 **Content** `[review]`
 
@@ -93,9 +94,10 @@ A `LitElement` around `ha-chart-base`. The series are built in `state-history-ch
 
 ## 5. Decision log
 
-| Date          | Decision                                                     | Reason                                                                          | By           |
-| ------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------ |
-| before record | Hovered points are indexed by series                         | So looking up each dataset on every mouse move stays quick                      | code comment |
-| before record | The y axis room is measured again on a precision change      | Otherwise it only grows and can't shrink when zooming back out                  | code comment |
-| before record | The data is regenerated when it gets old                     | So the x axis grows even when there is no new data                              | code comment |
-| before record | Legend ids are mapped back to entity ids with known suffixes | Climate, water heater and humidifier charts add suffixes for their extra series | code comment |
+| Date          | Decision                                                     | Reason                                                                                                                                                                   | By           |
+| ------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| before record | Hovered points are indexed by series                         | So looking up each dataset on every mouse move stays quick                                                                                                               | code comment |
+| before record | The y axis room is measured again on a precision change      | Otherwise it only grows and can't shrink when zooming back out                                                                                                           | code comment |
+| before record | The data is regenerated when it gets old                     | So the x axis grows even when there is no new data                                                                                                                       | code comment |
+| before record | Legend ids are mapped back to entity ids with known suffixes | Climate, water heater and humidifier charts add suffixes for their extra series                                                                                          | code comment |
+| 2026-12-29    | The chart reads its entities' states itself                  | Large histories wait before new data is applied, and legend values, also those from attributes such as a climate entity's current temperature, should not wait with them | PR #57301    |

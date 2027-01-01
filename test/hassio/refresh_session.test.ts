@@ -13,7 +13,9 @@ describe("Refresh hassio session", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps the session when it is still valid", async () => {
+  it("keeps a valid session and puts it back in the cookie", async () => {
+    vi.stubGlobal("document", { cookie: "ingress_session=other-tab" });
+    vi.stubGlobal("location", { protocol: "http:" });
     const calls: IngressMessage[] = [];
     const callWS = (async (msg: IngressMessage) => {
       calls.push(msg);
@@ -26,6 +28,10 @@ describe("Refresh hassio session", () => {
     assert.deepEqual(calls, [
       { type: "supervisor/ingress/validate_session", session: "old-session" },
     ]);
+    assert.strictEqual(
+      global.document.cookie,
+      "ingress_session=old-session;path=/api/hassio_ingress/;SameSite=Strict"
+    );
   });
 
   it("creates a new session for the app when validation fails", async () => {

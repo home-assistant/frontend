@@ -819,7 +819,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     ? svg`<path
                     id="return"
                     class="return"
-                    d="M${hasBattery ? 45 : 47},0 v15 c0,${
+                    d="M${hasBattery ? 45 : 47},-5 v20 c0,${
                       hasBattery ? "30 -10,30 -30,30" : "35 -10,35 -30,35"
                     } h-20"
                     vector-effect="non-scaling-stroke"
@@ -831,7 +831,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     ? svg`<path
                     id="solar"
                     class="solar"
-                    d="M${hasBattery ? 55 : 53},0 v15 c0,${
+                    d="M${hasBattery ? 55 : 53},-5 v20 c0,${
                       hasBattery ? "30 10,30 30,30" : "35 10,35 30,35"
                     } h20"
                     vector-effect="non-scaling-stroke"
@@ -843,7 +843,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     ? svg`<path
                     id="battery-house"
                     class="battery-house"
-                    d="M55,100 v-15 c0,-30 10,-30 30,-30 h20"
+                    d="M55,105 v-20 c0,-30 10,-30 30,-30 h20"
                     vector-effect="non-scaling-stroke"
                   ></path>
                   ${
@@ -854,7 +854,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                             "battery-from-grid": hasFlow(batteryFromGrid),
                             "battery-to-grid": hasFlow(batteryToGrid),
                           })}
-                          d="M45,100 v-15 c0,-30 -10,-30 -30,-30 h-20"
+                          d="M45,105 v-20 c0,-30 -10,-30 -30,-30 h-20"
                           vector-effect="non-scaling-stroke"
                         ></path>`
                       : nothing
@@ -877,7 +877,7 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
                     ? svg`<path
                     class="grid"
                     id="grid"
-                    d="M0,${hasBattery ? 50 : hasSolarProduction ? 56 : 53} H100"
+                    d="M-5,${hasBattery ? 50 : hasSolarProduction ? 56 : 53} H105"
                     vector-effect="non-scaling-stroke"
               ></path>`
                     : nothing
@@ -995,6 +995,26 @@ class HuiEnergyDistrubutionCard extends LitElement implements LovelaceCard {
       width: calc(100% - 160px);
       height: 100%;
       max-width: 340px;
+    }
+    @supports (mask-composite: intersect) {
+      .lines .flow {
+        margin: -40px;
+        padding: 40px;
+        pointer-events: none;
+        mask:
+          radial-gradient(circle at 50% 0, transparent 39.5px, #000 0),
+          radial-gradient(circle at 50% 100%, transparent 39.5px, #000 0),
+          radial-gradient(circle at 0 110px, transparent 39.5px, #000 0),
+          radial-gradient(circle at 100% 110px, transparent 39.5px, #000 0);
+        mask-composite: intersect;
+      }
+      .lines .flow > svg,
+      .lines .flow-dots {
+        overflow: visible;
+      }
+      .lines .flow-dots {
+        inset: 40px;
+      }
     }
     .row {
       display: flex;

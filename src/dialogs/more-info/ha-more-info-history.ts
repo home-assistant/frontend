@@ -1,5 +1,9 @@
 import type { ContextType } from "@lit/context";
 import { startOfYesterday, subHours } from "date-fns";
+import {
+  ERR_CONNECTION_LOST,
+  isConnectionLost,
+} from "home-assistant-js-websocket";
 import type { HassConfig } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
@@ -38,6 +42,11 @@ declare global {
   interface HASSDomEvents {
     closed: undefined;
   }
+}
+
+interface HistoryError {
+  code: string | number;
+  message: string;
 }
 
 const statTypes: StatisticsTypes = ["state", "min", "mean", "max"];
@@ -83,9 +92,12 @@ export class MoreInfoHistory extends LitElement {
 
   private _interval?: number;
 
+  // An old request can finish after a disconnect or a switch back to the same entity.
+  private _historyGeneration = 0;
+
   private _subscribed?: Promise<(() => Promise<void>) | undefined>;
 
-  @state() private _error?: { code: string; message: string };
+  @state() private _error?: HistoryError;
 
   private _metadata?: Record<string, StatisticsMetaData>;
 
@@ -157,6 +169,7 @@ export class MoreInfoHistory extends LitElement {
       this._statistics = undefined;
 
       if (!this.entityId) {
+        this._unsubscribeHistory();
         return;
       }
 
@@ -173,7 +186,7 @@ export class MoreInfoHistory extends LitElement {
       changedProps.has("_hassConfig") &&
       this.entityId &&
       !this._subscribed &&
-      !this._error
+      (!this._error || this._error.code === ERR_CONNECTION_LOST)
     ) {
       // Retry when components become available after backend restart
       const oldConfig = changedProps.get("_hassConfig") as
@@ -197,6 +210,7 @@ export class MoreInfoHistory extends LitElement {
   }
 
   private _unsubscribeHistory() {
+    this._historyGeneration++;
     clearInterval(this._interval);
     if (this._subscribed) {
       this._subscribed.then((unsub) => unsub?.()).catch(() => undefined);
@@ -215,7 +229,8 @@ export class MoreInfoHistory extends LitElement {
     this._interval = window.setInterval(() => {
       // If using statistics, refresh the data
       if (this._statistics) {
-        this._fetchStatistics();
+        // Keep the last chart on a failed refresh and retry on the next tick.
+        this._fetchStatistics().catch(() => undefined);
       }
       // If using history, redraw the graph to update the time axis
       if (this._stateHistory) {
@@ -237,6 +252,7 @@ export class MoreInfoHistory extends LitElement {
   }
 
   private async _fetchStatistics(): Promise<boolean> {
+    const generation = this._historyGeneration;
     // Fire off the metadata and fetch at the same time
     // to avoid waiting in sequence so the UI responds
     // faster.
@@ -251,6 +267,9 @@ export class MoreInfoHistory extends LitElement {
       statTypes
     );
     const [metadata, statistics] = await Promise.all([_metadata, _statistics]);
+    if (generation !== this._historyGeneration) {
+      return false;
+    }
     if (metadata && Object.keys(metadata).length) {
       this._metadata = metadata;
       this._statistics = statistics;
@@ -260,10 +279,32 @@ export class MoreInfoHistory extends LitElement {
     return false;
   }
 
+  private _setHistoryError(
+    err: HistoryError | { error: HistoryError } | typeof ERR_CONNECTION_LOST
+  ) {
+    const error =
+      err === ERR_CONNECTION_LOST
+        ? undefined
+        : typeof err === "object" && err && "error" in err
+          ? err.error
+          : err;
+    this._error = isConnectionLost(err)
+      ? {
+          code: ERR_CONNECTION_LOST,
+          message:
+            error?.message ??
+            this._i18n.localize("ui.notification_toast.connection_lost"),
+        }
+      : error;
+  }
+
   private async _getStateHistory(): Promise<void> {
-    if (!this._hassConfig) {
+    this._unsubscribeHistory();
+    if (!this.isConnected || !this._hassConfig) {
       return;
     }
+    this._error = undefined;
+    const generation = this._historyGeneration;
     if (
       isComponentLoaded(this._hassConfig, "recorder") &&
       computeDomain(this.entityId) === "sensor"
@@ -273,7 +314,15 @@ export class MoreInfoHistory extends LitElement {
       // has not opted into statistics so there is no need to check as it
       // requires another round-trip to the server.
       if (stateObj && stateObj.attributes.state_class) {
-        const hasStatistics = await this._fetchStatistics();
+        const hasStatistics = await this._fetchStatistics().catch((err) => {
+          if (generation === this._historyGeneration && !this._statistics) {
+            this._setHistoryError(err);
+          }
+          return !!this._statistics;
+        });
+        if (generation !== this._historyGeneration || this._error) {
+          return;
+        }
         if (hasStatistics) {
           // Using statistics, set up refresh timer
           this._setUpdateTimer();
@@ -285,15 +334,13 @@ export class MoreInfoHistory extends LitElement {
     if (!isComponentLoaded(this._hassConfig, "history")) {
       return;
     }
-    if (this._subscribed) {
-      this._unsubscribeHistory();
-    }
+    this._statistics = undefined;
 
     this._subscribed = subscribeHistoryStatesTimeWindow(
       this._connection!.connection,
       () => this._states ?? {},
       (combinedHistory) => {
-        if (!this._subscribed) {
+        if (generation !== this._historyGeneration || !this._subscribed) {
           // Message came in before we had a chance to unload
           return;
         }
@@ -313,8 +360,11 @@ export class MoreInfoHistory extends LitElement {
       24,
       [this.entityId]
     ).catch((err) => {
-      this._subscribed = undefined;
-      this._error = err;
+      if (generation === this._historyGeneration) {
+        this._subscribed = undefined;
+        clearInterval(this._interval);
+        this._setHistoryError(err);
+      }
       return undefined;
     });
     this._setUpdateTimer();

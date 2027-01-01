@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HistoryStates } from "../../src/data/history";
 import {
   computeHistoryUpdateDelay,
   countHistoryStates,
+  createHistoryUpdateCoalescer,
 } from "../../src/data/history";
 
 const MAX_DELAY = 5 * 60 * 1000;
@@ -56,5 +58,80 @@ describe("computeHistoryUpdateDelay", () => {
     expect(
       computeHistoryUpdateDelay(1_340_152, 30 * DAY, CHART_PIXELS, MAX_DELAY)
     ).toBe(MAX_DELAY);
+  });
+});
+
+describe("createHistoryUpdateCoalescer", () => {
+  const history = (value: string): HistoryStates => ({
+    "sensor.a": [{ s: value, lu: 1 }],
+  });
+
+  let applied: string[];
+  const coalescer = (delay: number) =>
+    createHistoryUpdateCoalescer(
+      (h) => applied.push(h["sensor.a"][0].s),
+      () => delay
+    );
+
+  beforeEach(() => {
+    applied = [];
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("applies every update right away when there is no delay", () => {
+    const updates = coalescer(0);
+    updates.update(history("1"));
+    updates.update(history("2"));
+    expect(applied).toEqual(["1", "2"]);
+  });
+
+  it("applies the first update right away and only the latest waiting one", () => {
+    const updates = coalescer(1000);
+    updates.update(history("1"));
+    vi.advanceTimersByTime(300);
+    updates.update(history("2"));
+    vi.advanceTimersByTime(300);
+    updates.update(history("3"));
+    expect(applied).toEqual(["1"]);
+
+    vi.advanceTimersByTime(399);
+    expect(applied).toEqual(["1"]);
+    vi.advanceTimersByTime(1);
+    expect(applied).toEqual(["1", "3"]);
+
+    vi.advanceTimersByTime(5000);
+    expect(applied).toEqual(["1", "3"]);
+  });
+
+  it("keeps applying a steady stream once per delay", () => {
+    const updates = coalescer(1000);
+    for (let i = 0; i <= 10; i++) {
+      updates.update(history(String(i)));
+      vi.advanceTimersByTime(250);
+    }
+    // Each second applies the latest update sent before it
+    expect(applied).toEqual(["0", "3", "7"]);
+  });
+
+  it("applies an update right away once the delay has passed", () => {
+    const updates = coalescer(1000);
+    updates.update(history("1"));
+    vi.advanceTimersByTime(1500);
+    updates.update(history("2"));
+    expect(applied).toEqual(["1", "2"]);
+  });
+
+  it("drops a waiting update and ignores later ones once cancelled", () => {
+    const updates = coalescer(1000);
+    updates.update(history("1"));
+    updates.update(history("2"));
+    updates.cancel();
+    updates.update(history("3"));
+    vi.advanceTimersByTime(5000);
+    expect(applied).toEqual(["1"]);
   });
 });
