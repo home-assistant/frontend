@@ -39,8 +39,9 @@ import "./app-view/supervisor-app-router";
 import {
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
-  shouldDeferAppReload,
+  shouldDeferBackgroundAppReload,
   shouldReloadAppOnEvent,
+  shouldSuppressBackgroundAppError,
 } from "./common/app-event-reload";
 
 @customElement("ha-config-app-dashboard")
@@ -73,6 +74,11 @@ class HaConfigAppDashboard extends LitElement {
   // One generation for foreground and background loads alike, so a slow
   // background refresh cannot overwrite a newer foreground reload.
   private _loadGeneration = 0;
+
+  // Slug of a foreground reload that has not applied yet. A newer
+  // background load supersedes its response, so the background load must
+  // apply in its place instead of deferring on the Configuration tab.
+  private _pendingForegroundSlug?: string;
 
   private _subscribed = false;
 
@@ -120,7 +126,7 @@ class HaConfigAppDashboard extends LitElement {
         replace: true,
       });
     }
-    await this._loadAddon(repositoryUrl);
+    await this._loadInitialAddon(repositoryUrl);
     this.addEventListener("hass-api-called", (ev) => this._apiCalled(ev));
     this._loading = false;
   }
@@ -217,6 +223,24 @@ class HaConfigAppDashboard extends LitElement {
     `;
   }
 
+  private async _loadInitialAddon(
+    repositoryUrl?: string | null
+  ): Promise<void> {
+    // Back/Forward can change the app while the initial fetch is
+    // pending; updated() skips the new load while _loading, and the
+    // slug guard discards the original response. Fetch again until the
+    // app on screen is the one that was loaded, instead of clearing
+    // _loading with no app and leaving the loading screen stuck.
+    const slug = this.route.path.split("/")[1];
+    if (!slug) {
+      return;
+    }
+    await this._loadAddon(repositoryUrl);
+    if (this.route.path.split("/")[1] !== slug) {
+      await this._loadInitialAddon();
+    }
+  }
+
   private async _loadAddon(
     repositoryUrl?: string | null,
     background = false
@@ -227,6 +251,9 @@ class HaConfigAppDashboard extends LitElement {
       return;
     }
     const generation = ++this._loadGeneration;
+    if (!background) {
+      this._pendingForegroundSlug = slug;
+    }
 
     try {
       const addon = await fetchHassioAddonInfo(this._api.callWS, slug);
@@ -241,12 +268,17 @@ class HaConfigAppDashboard extends LitElement {
           this.route.path.split("/")[1]
         )
       ) {
+        this._clearPendingForeground(slug);
         return;
       }
       if (
         background &&
         this._addon?.slug === slug &&
-        shouldDeferAppReload(this.route.path)
+        shouldDeferBackgroundAppReload(
+          this.route.path,
+          slug,
+          this._pendingForegroundSlug
+        )
       ) {
         this._deferredReload = true;
         this._error = undefined;
@@ -254,6 +286,9 @@ class HaConfigAppDashboard extends LitElement {
       }
       this._addon = addon;
       this._deferredReload = false;
+      if (this._pendingForegroundSlug === slug) {
+        this._pendingForegroundSlug = undefined;
+      }
       // A successful fetch must clear a previous error, otherwise a
       // transient background failure leaves the error screen stuck.
       this._error = undefined;
@@ -266,12 +301,27 @@ class HaConfigAppDashboard extends LitElement {
           this.route.path.split("/")[1]
         )
       ) {
+        this._clearPendingForeground(slug);
         return;
       }
-      if (background && this._addon) {
+      if (background && this._pendingForegroundSlug === slug) {
+        // This background load superseded a foreground reload that had
+        // to update the form, and then failed itself. Retry in the
+        // foreground so the form does not keep stale options.
+        this._pendingForegroundSlug = undefined;
+        await this._loadAddon();
+        return;
+      }
+      if (
+        background &&
+        shouldSuppressBackgroundAppError(this._addon?.slug, slug)
+      ) {
         // Keep showing the current app (and any unsaved drafts) when a
         // background refresh fails transiently.
         return;
+      }
+      if (this._pendingForegroundSlug === slug) {
+        this._pendingForegroundSlug = undefined;
       }
       if (repositoryUrl) {
         try {
@@ -290,6 +340,19 @@ class HaConfigAppDashboard extends LitElement {
         "ui.panel.config.apps.dashboard.error_loading_app",
         { error: extractApiErrorMessage(err, this._localize) }
       );
+    }
+  }
+
+  private _clearPendingForeground(slug: string) {
+    // A superseded foreground reload for the app still on screen keeps
+    // its apply intent for the newer background load. Once another app
+    // is on screen, the intent is stale and must not let a later
+    // background load discard drafts.
+    if (
+      this._pendingForegroundSlug === slug &&
+      this.route.path.split("/")[1] !== slug
+    ) {
+      this._pendingForegroundSlug = undefined;
     }
   }
 

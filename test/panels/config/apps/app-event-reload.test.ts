@@ -3,7 +3,9 @@ import {
   isCurrentAppLoad,
   shouldApplyDeferredAppReload,
   shouldDeferAppReload,
+  shouldDeferBackgroundAppReload,
   shouldReloadAppOnEvent,
+  shouldSuppressBackgroundAppError,
 } from "../../../../src/panels/config/apps/common/app-event-reload";
 
 describe("shouldReloadAppOnEvent", () => {
@@ -80,6 +82,43 @@ describe("deferred app reload", () => {
     expect(
       shouldApplyDeferredAppReload("/core_ssh/info", "/core_ssh/config")
     ).toBe(false);
+  });
+});
+
+describe("background reload races", () => {
+  it("does not defer when it supersedes a pending foreground reload", () => {
+    // Reset's foreground reload is pending for this app, so the newer
+    // background response must apply instead of deferring, otherwise the
+    // form keeps its pre-reset options.
+    expect(
+      shouldDeferBackgroundAppReload("/core_ssh/config", "core_ssh", "core_ssh")
+    ).toBe(false);
+  });
+
+  it("defers on Configuration without a pending foreground reload", () => {
+    expect(
+      shouldDeferBackgroundAppReload("/core_ssh/config", "core_ssh", undefined)
+    ).toBe(true);
+    expect(
+      shouldDeferBackgroundAppReload(
+        "/core_ssh/config",
+        "core_ssh",
+        "core_mosquitto"
+      )
+    ).toBe(true);
+    expect(
+      shouldDeferBackgroundAppReload("/core_ssh/info", "core_ssh", undefined)
+    ).toBe(false);
+  });
+
+  it("suppresses a background failure only for the app on screen", () => {
+    expect(shouldSuppressBackgroundAppError("core_ssh", "core_ssh")).toBe(true);
+    // Navigating A -> B: B's failed background load must not be hidden
+    // just because A is still shown under B's URL.
+    expect(shouldSuppressBackgroundAppError("core_ssh", "core_mosquitto")).toBe(
+      false
+    );
+    expect(shouldSuppressBackgroundAppError(undefined, "core_ssh")).toBe(false);
   });
 });
 

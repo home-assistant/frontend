@@ -31,6 +31,30 @@ const appRouteParts = (
 export const shouldDeferAppReload = (path: string | undefined): boolean =>
   appRouteParts(path).tab === "config";
 
+/**
+ * A background load that supersedes a pending foreground reload must not
+ * defer instead of applying: the foreground reload (for example after
+ * Reset) was meant to update the form, and its response is discarded as
+ * superseded, so deferring the background response too would leave the
+ * form showing the pre-reset options.
+ */
+export const shouldDeferBackgroundAppReload = (
+  path: string | undefined,
+  slug: string,
+  pendingForegroundSlug: string | undefined
+): boolean => shouldDeferAppReload(path) && pendingForegroundSlug !== slug;
+
+/**
+ * A failed background refresh may only be suppressed while the app it
+ * requested is the one on screen. When navigating from app A to B, a
+ * background load for B can supersede the foreground request; suppressing
+ * its failure because A exists would keep showing A under B's URL.
+ */
+export const shouldSuppressBackgroundAppError = (
+  shownSlug: string | undefined,
+  requestedSlug: string
+): boolean => shownSlug === requestedSlug;
+
 export const shouldApplyDeferredAppReload = (
   oldPath: string | undefined,
   newPath: string | undefined
