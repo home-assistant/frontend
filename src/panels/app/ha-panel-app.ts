@@ -10,7 +10,13 @@ import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { fireEvent } from "../../common/dom/fire_event";
-import { navigate } from "../../common/navigate";
+import { mainWindow } from "../../common/dom/get_main_window";
+import { navigate, replaceCurrentUrl } from "../../common/navigate";
+import { appPanelQueryParamConfig } from "../../common/url/app-panel-query-params";
+import {
+  decodeQueryParams,
+  updateQueryString,
+} from "../../common/url/query-params";
 import { computeRouteTail } from "../../common/url/route";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
@@ -89,6 +95,9 @@ class HaPanelApp extends LitElement {
 
   private _enabledKioskMode = false;
 
+  // The URL asked for kiosk mode, so the app can't switch it off
+  private _kioskModeFromUrl = false;
+
   private _sessionKeepAlive?: number;
 
   private _session?: { slug: string; session: string };
@@ -122,6 +131,7 @@ class HaPanelApp extends LitElement {
     super.connectedCallback();
     window.addEventListener("message", this._handleIframeMessage);
     window.addEventListener("resize", this._handleResize);
+    mainWindow.addEventListener("location-changed", this._keepKioskParam);
     document.addEventListener("visibilitychange", this._handleVisibility);
     document.addEventListener("resume", this._handleVisibility);
     // The renewal on visibilitychange fails when the OS dropped the socket
@@ -133,6 +143,7 @@ class HaPanelApp extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("message", this._handleIframeMessage);
     window.removeEventListener("resize", this._handleResize);
+    mainWindow.removeEventListener("location-changed", this._keepKioskParam);
     document.removeEventListener("visibilitychange", this._handleVisibility);
     document.removeEventListener("resume", this._handleVisibility);
     this._connection?.removeEventListener("ready", this._refreshSession);
@@ -154,6 +165,7 @@ class HaPanelApp extends LitElement {
   protected render(): TemplateResult {
     if (!this._addon) {
       return html`<hass-loading-screen
+        .noToolbar=${this._kioskMode}
         .message=${this._loadingMessage}
       ></hass-loading-screen>`;
     }
@@ -191,6 +203,7 @@ class HaPanelApp extends LitElement {
         !this._iframeLoaded
           ? html`<hass-loading-screen
               class="loading-overlay"
+              .noToolbar=${this._kioskMode}
               .message=${this._loadingMessage}
             ></hass-loading-screen>`
           : nothing
@@ -227,6 +240,16 @@ class HaPanelApp extends LitElement {
       if (this._enabledKioskMode) {
         fireEvent(window, "hass-kiosk-mode", { enable: false });
         this._enabledKioskMode = false;
+        // _ui changes during this update, too late for the copy above
+        this._kioskMode = false;
+      }
+      this._kioskModeFromUrl = !!decodeQueryParams(
+        mainWindow.location.search,
+        appPanelQueryParamConfig
+      ).kiosk;
+      if (this._kioskModeFromUrl) {
+        this._enableKioskMode();
+        this._kioskMode = true;
       }
       this._iframeSubscribeUpdates = false;
       this._handleSafeArea = false;
@@ -530,21 +553,47 @@ class HaPanelApp extends LitElement {
         // safe area itself; we then forward the inset values below.
         this._handleSafeArea = !!data.handleSafeArea;
         this._sendPropertiesToIframe();
-        if (data.kioskMode && !this._ui?.kioskMode) {
-          this._enabledKioskMode = true;
-          fireEvent(window, "hass-kiosk-mode", { enable: true });
+        if (data.kioskMode) {
+          this._enableKioskMode();
         }
         break;
 
       case "home-assistant/unsubscribe-properties":
         this._iframeSubscribeUpdates = false;
         this._handleSafeArea = false;
-        if (this._enabledKioskMode) {
+        if (this._enabledKioskMode && !this._kioskModeFromUrl) {
           fireEvent(window, "hass-kiosk-mode", { enable: false });
           this._enabledKioskMode = false;
         }
         break;
     }
+  };
+
+  private _enableKioskMode() {
+    if (!this._ui?.kioskMode) {
+      this._enabledKioskMode = true;
+      fireEvent(window, "hass-kiosk-mode", { enable: true });
+    }
+  }
+
+  // An app that puts its own pages in the address drops the param, and a
+  // reload would bring the sidebar back
+  private _keepKioskParam = () => {
+    if (!this._kioskModeFromUrl) {
+      return;
+    }
+    const { pathname, search, hash } = mainWindow.location;
+    const { prefix } = this._computeAppRoute(
+      this.route,
+      this.panel.config?.addon
+    );
+    // Leaving for another page or app
+    if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) {
+      return;
+    }
+    replaceCurrentUrl(
+      `${pathname}?${updateQueryString(search, { kiosk: true }, appPanelQueryParamConfig)}${hash}`
+    );
   };
 
   // Safe-area insets can change on orientation change; keep a subscribing
