@@ -1136,6 +1136,7 @@ export class HaAutomationEditor extends AutomationScriptEditorMixin<AutomationCo
       this._markDirtyStateClean();
       this.deprecatedConfigMigrated = false;
       this.clearConfigErrors();
+      this.showMissingFields(config);
     } catch (errors: unknown) {
       this.showSaveErrors(errors, config);
       throw errors;

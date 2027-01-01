@@ -27,6 +27,7 @@ import {
   fireRelatedContext,
   fullEntitiesContext,
   internationalizationContext,
+  servicesContext,
 } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
@@ -46,6 +47,7 @@ import {
   NO_ERRORS,
   rowPathsShifted,
 } from "./automation-errors";
+import { missingActionFieldErrors } from "./automation-missing-fields";
 import { renderErrorsAlert } from "./automation-error-templates";
 import type { EntityRegistryUpdate } from "./automation-save-dialog/show-dialog-automation-save";
 import { showEditorToast } from "./editor-toast";
@@ -144,6 +146,9 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
 
     @consume({ context: apiContext, subscribe: true })
     protected api!: ContextType<typeof apiContext>;
+
+    @consume({ context: servicesContext, subscribe: true })
+    private _actionServices?: ContextType<typeof servicesContext>;
 
     @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -285,6 +290,43 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
         await this._validateConfig();
       }
       await this._revealErrors();
+    }
+
+    /**
+     * Core saves actions without their required fields, and only logs an error
+     * when they run. Marks those fields after saving, the config stays saved.
+     */
+    protected async showMissingFields(config: TConfig) {
+      const errors = this._missingFieldErrors(config);
+      if (!errors.length || config !== this.config) {
+        return;
+      }
+      this._validationRun++;
+      this._setConfigErrors(errors);
+      showEditorToast(this, {
+        id: CONFIG_ERRORS_TOAST_ID,
+        message:
+          errors.length === 1
+            ? errorMessage(
+                this.i18n.localize,
+                errors[0],
+                String(errors[0].path[errors[0].path.length - 1])
+              )
+            : this.i18n.localize(
+                "ui.panel.config.automation.editor.errors.problems_found",
+                { count: errors.length }
+              ),
+      });
+      await this._revealErrors();
+    }
+
+    private _missingFieldErrors(config: TConfig): ConfigValidationError[] {
+      const { actions } = this.domainHooks.validationSections(config);
+      return this._actionServices && actions
+        ? missingActionFieldErrors(this._actionServices, actions, [
+            this.domainHooks.validationSectionKeys?.actions ?? "actions",
+          ])
+        : NO_ERRORS;
     }
 
     protected async checkValidation() {
@@ -433,6 +475,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       const errors = [
         ...this._unvalidatedErrors(config, this.configErrors),
         ...mapErrorsToConfig(config, sectionErrors),
+        ...this._missingFieldErrors(config),
       ];
       if (!errors.length) {
         this.clearConfigErrors();

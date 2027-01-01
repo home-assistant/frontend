@@ -9,6 +9,7 @@ import type { Context, HomeAssistant, ServiceCallRequest } from "../types";
 import {
   applyFieldVisibility,
   fillVisibleFieldDefaults,
+  getHiddenFieldKeys,
 } from "./field_visibility";
 import type { Action } from "./script";
 import type { Selector } from "./selector";
@@ -110,3 +111,18 @@ export const applyServiceFieldVisibility = (
   data: ServiceData
 ): { data: ServiceData; hidden: Set<string> } =>
   applyFieldVisibility(getServiceFlatFields(fields), oldData, data);
+
+/** The visible required fields of an action that have no value in `data`. */
+export const getMissingRequiredFields = (
+  fields: HassService["fields"],
+  data: ServiceData | undefined
+): string[] => {
+  const flatFields = getServiceFlatFields(fields);
+  const hidden = getHiddenFieldKeys(flatFields, data);
+  return flatFields
+    .filter(
+      ([key, field]) =>
+        field.required && !hidden.has(key) && data?.[key] === undefined
+    )
+    .map(([key]) => key);
+};
