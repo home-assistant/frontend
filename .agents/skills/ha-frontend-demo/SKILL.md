@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-demo
-description: Use the standalone demo to test a frontend change in the real UI without a Home Assistant server. Use its mocked backend to reproduce a specific state, take screenshots, or compare browser performance. Also use when changing demo configurations, navigation, shared stubs, or the embed.
+description: Use the standalone demo to test a frontend change in the real UI without a Home Assistant server. Use its mocked backend to reproduce a specific state or take screenshots. Also use when changing demo configurations, navigation, shared stubs, gallery pages that use those stubs, or the embed.
 ---
 
 # HA Frontend Demo

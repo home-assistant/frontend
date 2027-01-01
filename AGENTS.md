@@ -41,7 +41,7 @@ Never run `tsc` or `pnpm lint:types` with file arguments. When `tsc` receives fi
 Detailed guidance lives in `.agents/skills/<name>/SKILL.md`. Load every matching skill before detailed implementation or review. For reviews, load `ha-frontend-review` alongside all companions that apply to the changed code or behavior:
 
 - `ha-frontend-browser-checks`: checking UI behavior and layout at real device sizes, in light and dark modes, right to left (RTL), and with long translations. Capture before and after screenshots or video in the demo or a running instance.
-- `ha-frontend-demo`: testing frontend changes without a Home Assistant server, reproducing UI states with mock data, screenshots, performance comparisons, and work on the demo, shared stubs, or embed.
+- `ha-frontend-demo`: testing frontend changes without a Home Assistant server, reproducing UI states with mock data, screenshots, and work on the demo, shared stubs, or embed.
 - `ha-frontend-testing`: app, demo, and gallery dev servers, lint, type checks, Vitest, Playwright e2e tests, chart data benchmarks, and production builds for browser performance and bundle size comparisons.
 - `ha-frontend-pull-requests`: which kind of change it is, whether it goes to a pull request, a UX discussion, a feature request or an architecture discussion, and the title, body, checklist and follow-up of a pull request.
 - `ha-frontend-review`: PR template use, documentation needed in other repositories, existing review feedback, review checklist, recurring issues, screenshots for visible changes, and UI/UX evidence including gallery specifications.
