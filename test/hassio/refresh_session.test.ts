@@ -1,5 +1,8 @@
-import { afterEach, assert, describe, it, vi } from "vitest";
-import { refreshHassioSession } from "../../src/data/hassio/ingress";
+import { afterEach, assert, beforeEach, describe, it, vi } from "vitest";
+import {
+  createHassioSession,
+  refreshHassioSession,
+} from "../../src/data/hassio/ingress";
 import type { HomeAssistant } from "../../src/types";
 
 interface IngressMessage {
@@ -8,70 +11,107 @@ interface IngressMessage {
   session?: string;
 }
 
-describe("Refresh hassio session", () => {
+const cookie = (session: string) =>
+  `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict`;
+
+describe("Hassio session", () => {
+  let page: { cookie: string };
+  let stored: Map<string, string>;
+  let calls: IngressMessage[];
+
+  // Supervisor accepts every session in `valid` and creates "new-session"
+  const supervisor = (...valid: string[]) =>
+    (async (msg: IngressMessage) => {
+      calls.push(msg);
+      if (msg.type === "supervisor/ingress/session") {
+        return { session: "new-session" };
+      }
+      if (!valid.includes(msg.session!)) {
+        throw new Error("Unauthorized");
+      }
+      return {};
+    }) as unknown as HomeAssistant["callWS"];
+
+  beforeEach(() => {
+    page = { cookie: "untouched" };
+    stored = new Map();
+    calls = [];
+    vi.stubGlobal("document", page);
+    vi.stubGlobal("location", { protocol: "http:" });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+    });
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps a valid session and puts it back in the cookie", async () => {
-    const page = { cookie: "ingress_session=other-tab", hidden: true };
-    vi.stubGlobal("document", page);
-    vi.stubGlobal("location", { protocol: "http:" });
-    const calls: IngressMessage[] = [];
-    const callWS = (async (msg: IngressMessage) => {
-      calls.push(msg);
-      // the user switches to the tab while the session is being validated
-      page.hidden = false;
-      return {};
-    }) as unknown as HomeAssistant["callWS"];
+  it("records a new session for its user and puts it in the cookie", async () => {
+    await createHassioSession(supervisor(), "my_app", "ann");
 
-    const session = await refreshHassioSession(callWS, "my_app", "old-session");
+    assert.deepEqual([...stored], [["ingressSession-ann", "new-session"]]);
+    assert.strictEqual(page.cookie, cookie("new-session"));
+  });
 
-    assert.strictEqual(session, "old-session");
-    assert.deepEqual(calls, [
-      { type: "supervisor/ingress/validate_session", session: "old-session" },
-    ]);
-    assert.strictEqual(
-      global.document.cookie,
-      "ingress_session=old-session;path=/api/hassio_ingress/;SameSite=Strict"
+  it("keeps the user's newest session alive without writing the cookie", async () => {
+    stored.set("ingressSession-ann", "newest-session");
+    stored.set("ingressSession-bob", "bobs-session");
+
+    const session = await refreshHassioSession(
+      supervisor("own-session", "newest-session", "bobs-session"),
+      "my_app",
+      "own-session",
+      "ann"
     );
+
+    assert.strictEqual(session, "newest-session");
+    assert.deepEqual(calls, [
+      {
+        type: "supervisor/ingress/validate_session",
+        session: "newest-session",
+      },
+    ]);
+    assert.strictEqual(page.cookie, "untouched");
   });
 
-  it("leaves the cookie to the other tabs while hidden", async () => {
-    vi.stubGlobal("document", {
-      cookie: "ingress_session=other-tab",
-      hidden: true,
-    });
-    const callWS = (async () => ({})) as unknown as HomeAssistant["callWS"];
+  it("creates a new session when the newest one has expired", async () => {
+    stored.set("ingressSession-ann", "expired-session");
 
-    const session = await refreshHassioSession(callWS, "my_app", "old-session");
-
-    assert.strictEqual(session, "old-session");
-    assert.strictEqual(global.document.cookie, "ingress_session=other-tab");
-  });
-
-  it("creates a new session for the app when validation fails", async () => {
-    vi.stubGlobal("document", {});
-    vi.stubGlobal("location", { protocol: "http:" });
-    const calls: IngressMessage[] = [];
-    const callWS = (async (msg: IngressMessage) => {
-      calls.push(msg);
-      if (msg.type === "supervisor/ingress/validate_session") {
-        throw new Error("Unauthorized");
-      }
-      return { session: "new-session" };
-    }) as unknown as HomeAssistant["callWS"];
-
-    const session = await refreshHassioSession(callWS, "my_app", "old-session");
+    const session = await refreshHassioSession(
+      supervisor("own-session"),
+      "my_app",
+      "own-session",
+      "ann"
+    );
 
     assert.strictEqual(session, "new-session");
-    assert.deepEqual(calls, [
-      { type: "supervisor/ingress/validate_session", session: "old-session" },
-      { type: "supervisor/ingress/session", slug: "my_app" },
-    ]);
+    assert.strictEqual(stored.get("ingressSession-ann"), "new-session");
+    assert.strictEqual(page.cookie, cookie("new-session"));
+  });
+
+  it("keeps the tab's own session when storage is blocked", async () => {
+    const blocked = () => {
+      throw new Error("SecurityError");
+    };
+    vi.stubGlobal("localStorage", {
+      getItem: blocked,
+      setItem: blocked,
+    });
+
     assert.strictEqual(
-      global.document.cookie,
-      "ingress_session=new-session;path=/api/hassio_ingress/;SameSite=Strict"
+      await createHassioSession(supervisor(), "my_app", "ann"),
+      "new-session"
+    );
+    assert.strictEqual(
+      await refreshHassioSession(
+        supervisor("own-session"),
+        "my_app",
+        "own-session",
+        "ann"
+      ),
+      "own-session"
     );
   });
 
@@ -83,7 +123,8 @@ describe("Refresh hassio session", () => {
     const result = await refreshHassioSession(
       callWS,
       "my_app",
-      "old-session"
+      "own-session",
+      "ann"
     ).then(
       () => "resolved",
       () => "rejected"
