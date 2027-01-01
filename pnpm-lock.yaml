@@ -244,14 +244,14 @@ importers:
         specifier: 2.0.17
         version: 2.0.17
       '@formatjs/intl-datetimeformat':
-        specifier: 9.0.1
-        version: 9.0.1
+        specifier: 9.0.2
+        version: 9.0.2
       '@formatjs/intl-displaynames':
-        specifier: 8.0.7
-        version: 8.0.7
+        specifier: 8.0.8
+        version: 8.0.8
       '@formatjs/intl-durationformat':
-        specifier: 0.13.3
-        version: 0.13.3
+        specifier: 0.13.4
+        version: 0.13.4
       '@formatjs/intl-getcanonicallocales':
         specifier: 4.0.2
         version: 4.0.2
@@ -259,14 +259,14 @@ importers:
         specifier: 9.1.4
         version: 9.1.4
       '@formatjs/intl-locale':
-        specifier: 5.6.1
-        version: 5.6.1
+        specifier: 5.6.2
+        version: 5.6.2
       '@formatjs/intl-numberformat':
-        specifier: 11.0.0
-        version: 11.0.0
+        specifier: 11.0.1
+        version: 11.0.1
       '@formatjs/intl-pluralrules':
-        specifier: 8.0.0
-        version: 8.0.0
+        specifier: 8.0.1
+        version: 8.0.1
       '@formatjs/intl-relativetimeformat':
         specifier: 13.0.7
         version: 13.0.7
@@ -382,8 +382,8 @@ importers:
         specifier: 6.3.0
         version: 6.3.0
       intl-messageformat:
-        specifier: 13.0.0
-        version: 13.0.0
+        specifier: 13.1.0
+        version: 13.1.0
       js-yaml:
         specifier: 5.6.2
         version: 5.6.2
@@ -2154,8 +2154,8 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@formatjs/bigdecimal@0.2.12':
-    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
+  '@formatjs/bigdecimal@0.2.13':
+    resolution: {integrity: sha512-V3JQShyThHgKJzRHj5Mf4OO3LSV78YJriMnQkl3m60hCkg6lad8ACLgCTW7iSIZttey14FsDQIUiLSbPFOiLXQ==}
 
   '@formatjs/ecma402-abstract@2.3.4':
     resolution: {integrity: sha512-qrycXDeaORzIqNhBOx0btnhpD1c+/qFIHAN9znofuMJX6QBwtbrmlpWfD4oiUUD2vJUOIYFA/gYtg2KAMGG7sA==}
@@ -2169,23 +2169,23 @@ packages:
   '@formatjs/icu-messageformat-parser@2.11.2':
     resolution: {integrity: sha512-AfiMi5NOSo2TQImsYAg8UYddsNJ/vUEv/HaNqiFjnI3ZFfWihUtD5QtuX6kHl8+H+d3qvnE/3HZrfzgdWpsLNA==}
 
-  '@formatjs/icu-messageformat-parser@3.5.23':
-    resolution: {integrity: sha512-iB1fYfhtSGd8uH9A8b1m01Ujcv6QtQnJasefP3jPApmz72L/zNipzf3BdoinTMd1xuviVChjUJWL60iTwjUQ+w==}
+  '@formatjs/icu-messageformat-parser@3.5.24':
+    resolution: {integrity: sha512-1gjHwcQ+lAWoWcUbMYT8CMq+IRLJUsrHduWgeHrLpySeY5EugD5yIEIcwgysPM3rvnC1OL2Vbxg5Al03igGidg==}
 
   '@formatjs/icu-skeleton-parser@1.8.14':
     resolution: {integrity: sha512-i4q4V4qslThK4Ig8SxyD76cp3+QJ3sAqr7f6q9VVfeGtxG9OhiAk3y9XF6Q41OymsKzsGQ6OQQoJNY4/lI8TcQ==}
 
-  '@formatjs/icu-skeleton-parser@2.1.13':
-    resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
+  '@formatjs/icu-skeleton-parser@2.2.0':
+    resolution: {integrity: sha512-aFO/ICKVRpulG8b4dIh5cIGwmV1WoYcWyQPWaf4NNg5THV6dt1audtbXiN7P18sviOBy5hOj9J024gwWZ+O0gQ==}
 
-  '@formatjs/intl-datetimeformat@9.0.1':
-    resolution: {integrity: sha512-2Ozc4AIxsixzcsmgtKB6IghKjO7O8Cy2WyQ9vjJMT61YkGi/WlwBetshtOQVbNFRvOk0c5SBbkNC+B4JI2ZPeA==}
+  '@formatjs/intl-datetimeformat@9.0.2':
+    resolution: {integrity: sha512-0DqRo+hqu3zMxXj2bTompuKs8qo/G7XG8UbJA8hXE1b86zYtw+9ZyMxEYjxpucsVolcz00IbnrReaYm/13o/gw==}
 
-  '@formatjs/intl-displaynames@8.0.7':
-    resolution: {integrity: sha512-KiGsXTA/chwj7/yxi9vPdqcz0+Qwl8NcNe8zCY1sjTMbWnjf40BkeM6/u5Izv6vXcx544zeUxOHpRE5JcsbncA==}
+  '@formatjs/intl-displaynames@8.0.8':
+    resolution: {integrity: sha512-VQyZXKF2Lt6q9rrG7idrwpEvXw571HYG642Zboy+ClMQ3TcMhaposSvDIHdfgDEFkK2sAmpnGAC82QGu6IoQgQ==}
 
-  '@formatjs/intl-durationformat@0.13.3':
-    resolution: {integrity: sha512-eer9mCYlwayKWQYWBhaTibexwiIiie8RqOC4l3YVpewpct6IbYxG3CSNVedjmNfYlP2dbJMyd495skBZWwz/vQ==}
+  '@formatjs/intl-durationformat@0.13.4':
+    resolution: {integrity: sha512-yM0qxYiI+jUmAAhQrEoK0kmmGyb5eBoJwaaXjsOxPrSNPBJ2bhgiU1E+28pVwbaZyTQX8jItbbO5Ld/5BzUkdA==}
 
   '@formatjs/intl-getcanonicallocales@4.0.2':
     resolution: {integrity: sha512-LtxSgwU52/3DyHke3OUQXFKuHrdtdnOzX6FDZagrLX7WQkUAKO+sSx9/Ovz/jxTX30a0XoVnl5yeSzinSOrQvw==}
@@ -2193,8 +2193,8 @@ packages:
   '@formatjs/intl-listformat@9.1.4':
     resolution: {integrity: sha512-BjmCY93YQnTGeDQ6TVAmQg2uAH8Y454swogxgKdJnAS97rda9shm1TnKDJgqRJa2TeyG8eXu/JbejKTROtQpKA==}
 
-  '@formatjs/intl-locale@5.6.1':
-    resolution: {integrity: sha512-9s48B/zCJ67t/kKJeoHbnfSyYgxorg92qGpIlCVx/aQUQuprN/tCP0439sLBFglZJqbg7NczWl//ID7msjy8nw==}
+  '@formatjs/intl-locale@5.6.2':
+    resolution: {integrity: sha512-6DUjjBiY8Hv3MSDGY8rDe3/KNow02HPuPHjQMKYU+stAqoS3dpucMgGfH3DoOM+bhr56eyZt3aKv5E76hPWZJw==}
 
   '@formatjs/intl-localematcher@0.10.4':
     resolution: {integrity: sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A==}
@@ -2202,11 +2202,11 @@ packages:
   '@formatjs/intl-localematcher@0.6.1':
     resolution: {integrity: sha512-ePEgLgVCqi2BBFnTMWPfIghu6FkbZnnBVhO2sSxvLfrdFw7wCHAHiDoM2h4NRgjbaY7+B7HgOLZGkK187pZTZg==}
 
-  '@formatjs/intl-numberformat@11.0.0':
-    resolution: {integrity: sha512-UP6X1Vjfb5XFLxzFr3pFxb6P2X3y2gVM8U0FRuqMZduRQpPKGGFmxPOWJGxH3PChzYbn6wTwkvVKma8KCkNshQ==}
+  '@formatjs/intl-numberformat@11.0.1':
+    resolution: {integrity: sha512-X/IiiRhtgS2pf/t+cFbTfdtpAP+ZVslmSeMX7xXeaEf2firrZRGeDtrOY1Yb/MTCmwdf1PLFdpv7FOXuQT7EBg==}
 
-  '@formatjs/intl-pluralrules@8.0.0':
-    resolution: {integrity: sha512-RlFkoGCjgD3QNb9KaTAH2hkmUYBTUUBnqG3bgFrJwqocS4Pcu9RQoeQ+Yho2ZLIJZ+VI2YHz+GCalO9VYUZuYw==}
+  '@formatjs/intl-pluralrules@8.0.1':
+    resolution: {integrity: sha512-7SSP1qVrw5dnSIkVFDUatGzO5A4LEeq7c4QyDT0/nEynUz3Wis3MplPQih/DDDXfrRohX2c1OV+ymxvKXGIH2g==}
 
   '@formatjs/intl-relativetimeformat@13.0.7':
     resolution: {integrity: sha512-swWfUhZ+uTyqJ7I1B6bk/hQek98Ty3uxMabMDOW7wfL/SpCePj4a6XNsPJmVobzXXzX7vUy0GjmOojThVhy3/g==}
@@ -6376,8 +6376,8 @@ packages:
   intl-messageformat@10.7.16:
     resolution: {integrity: sha512-UmdmHUmp5CIKKjSoE10la5yfU+AYJAaiYLsodbjL4lji83JNvgOQUjGaGhGrpFCb0Uh7sl7qfP1IyILa8Z40ug==}
 
-  intl-messageformat@13.0.0:
-    resolution: {integrity: sha512-vsGvnD+9LZNd069hpMX8kOQKFQLcoRoFhnO9bTtDUIG1oaBN1/zhk2XxmDZaEZKO0VTazCfB3MK3P6YL7B3Qrg==}
+  intl-messageformat@13.1.0:
+    resolution: {integrity: sha512-vAhf1xI1ySo58j4X7V/rAMK/cjG5+wGWOp1UApHPEW9hFx2lZSFRmg0BGBca4QBNZrSphYR3sUM1PN0L3ekyJg==}
 
   ip-address@10.7.8:
     resolution: {integrity: sha512-+8FnKCMojco38ZaIPeXH3tuGvPugGeu9qn3047/yst8m7wfd4B9H4rXTi9rD3hRTIQqYEj8EAea0MpBHR0m6Lg==}
@@ -10619,7 +10619,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@formatjs/bigdecimal@0.2.12': {}
+  '@formatjs/bigdecimal@0.2.13': {}
 
   '@formatjs/ecma402-abstract@2.3.4':
     dependencies:
@@ -10640,28 +10640,28 @@ snapshots:
       '@formatjs/icu-skeleton-parser': 1.8.14
       tslib: 2.9.1
 
-  '@formatjs/icu-messageformat-parser@3.5.23':
+  '@formatjs/icu-messageformat-parser@3.5.24':
     dependencies:
-      '@formatjs/icu-skeleton-parser': 2.1.13
+      '@formatjs/icu-skeleton-parser': 2.2.0
 
   '@formatjs/icu-skeleton-parser@1.8.14':
     dependencies:
       '@formatjs/ecma402-abstract': 2.3.4
       tslib: 2.9.1
 
-  '@formatjs/icu-skeleton-parser@2.1.13': {}
+  '@formatjs/icu-skeleton-parser@2.2.0': {}
 
-  '@formatjs/intl-datetimeformat@9.0.1':
+  '@formatjs/intl-datetimeformat@9.0.2':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-displaynames@8.0.7':
+  '@formatjs/intl-displaynames@8.0.8':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-durationformat@0.13.3':
+  '@formatjs/intl-durationformat@0.13.4':
     dependencies:
-      '@formatjs/bigdecimal': 0.2.12
+      '@formatjs/bigdecimal': 0.2.13
       '@formatjs/intl-localematcher': 0.10.4
 
   '@formatjs/intl-getcanonicallocales@4.0.2': {}
@@ -10670,7 +10670,7 @@ snapshots:
     dependencies:
       '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-locale@5.6.1':
+  '@formatjs/intl-locale@5.6.2':
     dependencies:
       '@formatjs/intl-getcanonicallocales': 4.0.2
       '@formatjs/intl-supportedvaluesof': 3.2.1
@@ -10683,14 +10683,14 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@formatjs/intl-numberformat@11.0.0':
+  '@formatjs/intl-numberformat@11.0.1':
     dependencies:
-      '@formatjs/bigdecimal': 0.2.12
+      '@formatjs/bigdecimal': 0.2.13
       '@formatjs/intl-localematcher': 0.10.4
 
-  '@formatjs/intl-pluralrules@8.0.0':
+  '@formatjs/intl-pluralrules@8.0.1':
     dependencies:
-      '@formatjs/bigdecimal': 0.2.12
+      '@formatjs/bigdecimal': 0.2.13
       '@formatjs/intl-localematcher': 0.10.4
 
   '@formatjs/intl-relativetimeformat@13.0.7':
@@ -14822,10 +14822,10 @@ snapshots:
       '@formatjs/icu-messageformat-parser': 2.11.2
       tslib: 2.9.1
 
-  intl-messageformat@13.0.0:
+  intl-messageformat@13.1.0:
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
-      '@formatjs/icu-messageformat-parser': 3.5.23
+      '@formatjs/icu-messageformat-parser': 3.5.24
 
   ip-address@10.7.8: {}
 
