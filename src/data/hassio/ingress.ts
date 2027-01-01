@@ -63,8 +63,7 @@ export const validateHassioSession = async (
 // Extends the session, or replaces it with a new one for the app if it has
 // expired. Returns the session to keep using.
 // Tabs share the cookie, and the one that wrote it last may have closed, so its
-// session expires. A visible tab writes its own back. Hidden tabs don't, so the
-// cookie follows the tab in use.
+// session expires. Only a visible tab writes its own back on refresh.
 export const refreshHassioSession = async (
   callWS: HomeAssistant["callWS"],
   slug: string,
