@@ -41,6 +41,7 @@ describe("Hassio session", () => {
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
+      removeItem: (key: string) => stored.delete(key),
     });
   });
 
@@ -120,6 +121,7 @@ describe("Hassio session", () => {
     vi.stubGlobal("localStorage", {
       getItem: blocked,
       setItem: blocked,
+      removeItem: blocked,
     });
 
     assert.strictEqual(
@@ -134,6 +136,29 @@ describe("Hassio session", () => {
         "ann"
       ),
       "own-session"
+    );
+  });
+
+  it("leaves no older record behind when storage is full", async () => {
+    stored.set("ingressSession-ann", "older-session");
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+      removeItem: (key: string) => stored.delete(key),
+    });
+
+    await createHassioSession(supervisor(), "my_app", "ann");
+
+    assert.strictEqual(
+      await refreshHassioSession(
+        supervisor("older-session", "new-session"),
+        "my_app",
+        "new-session",
+        "ann"
+      ),
+      "new-session"
     );
   });
 
