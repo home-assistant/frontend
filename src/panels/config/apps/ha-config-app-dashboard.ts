@@ -15,6 +15,7 @@ import { fireEvent } from "../../../common/dom/fire_event";
 import { goBack, navigate } from "../../../common/navigate";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import { extractSearchParam } from "../../../common/url/search-params";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
 import { apiContext } from "../../../data/context";
 import type { HassioAddonDetails } from "../../../data/hassio/addon";
 import { fetchHassioAddonInfo } from "../../../data/hassio/addon";
@@ -23,6 +24,8 @@ import {
   addStoreRepository,
   fetchSupervisorStore,
 } from "../../../data/supervisor/store";
+import type { SupervisorAppEvent } from "../../../data/supervisor/supervisor";
+import { subscribeSupervisorAppEvents } from "../../../data/supervisor/supervisor";
 import { showConfirmationDialog } from "../../../dialogs/generic/show-dialog-box";
 import "../../../layouts/hass-error-screen";
 import "../../../layouts/hass-loading-screen";
@@ -33,6 +36,7 @@ import type { HomeAssistantApi, Route } from "../../../types";
 
 // Import app-view components
 import "./app-view/supervisor-app-router";
+import { shouldReloadAppOnEvent } from "./common/app-event-reload";
 
 @customElement("ha-config-app-dashboard")
 class HaConfigAppDashboard extends LitElement {
@@ -54,6 +58,21 @@ class HaConfigAppDashboard extends LitElement {
   @state() private _fromStore = false;
 
   @state() private _loading = true;
+
+  constructor() {
+    super();
+    // An update from the Info tab runs through update.install, so no
+    // hass-api-called event fires. Reload the app when its job is done,
+    // so the Configuration tab shows the new options and schema.
+    new ConnectionSubscriptionController(this, {
+      subscribe: async (connection) =>
+        subscribeSupervisorAppEvents(
+          connection,
+          (appEvent) => this._handleAppEvent(appEvent),
+          () => this._reloadAfterMissedEvents()
+        ),
+    });
+  }
 
   private _computeTail = memoizeOne((route: Route) => {
     const pathParts = route.path.split("/").filter(Boolean);
@@ -250,6 +269,22 @@ class HaConfigAppDashboard extends LitElement {
     } else {
       // Reload app info
       await this._loadAddon();
+    }
+  }
+
+  private _handleAppEvent(appEvent: SupervisorAppEvent) {
+    if (this._loading) {
+      return;
+    }
+    const slug = this.route?.path.split("/")[1];
+    if (shouldReloadAppOnEvent(appEvent, slug)) {
+      this._loadAddon();
+    }
+  }
+
+  private _reloadAfterMissedEvents() {
+    if (!this._loading) {
+      this._loadAddon();
     }
   }
 
