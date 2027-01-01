@@ -15,8 +15,11 @@ function setIngressCookie(session: string): string {
 const sessionKey = (userId: string) => `ingressSession-${userId}`;
 
 function storeSession(userId: string, session: string) {
+  const key = sessionKey(userId);
   try {
-    localStorage.setItem(sessionKey(userId), session);
+    // An older record must not outlive a failed write, or refreshes follow it
+    localStorage.removeItem(key);
+    localStorage.setItem(key, session);
   } catch (_err: any) {
     // Nothing to record it in
   }
