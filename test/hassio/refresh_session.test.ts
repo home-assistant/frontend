@@ -95,6 +95,24 @@ describe("Hassio session", () => {
     assert.strictEqual(page.cookie, cookie("new-session"));
   });
 
+  it("shares no session while the user is unknown", async () => {
+    stored.set("ingressSession-undefined", "someones-session");
+
+    await createHassioSession(supervisor(), "my_app", undefined);
+    const session = await refreshHassioSession(
+      supervisor("own-session", "someones-session"),
+      "my_app",
+      "own-session",
+      undefined
+    );
+
+    assert.strictEqual(session, "own-session");
+    assert.strictEqual(
+      stored.get("ingressSession-undefined"),
+      "someones-session"
+    );
+  });
+
   it("keeps the tab's own session when storage is blocked", async () => {
     const blocked = () => {
       throw new Error("SecurityError");
