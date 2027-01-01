@@ -14,11 +14,14 @@ describe("Refresh hassio session", () => {
   });
 
   it("keeps a valid session and puts it back in the cookie", async () => {
-    vi.stubGlobal("document", { cookie: "ingress_session=other-tab" });
+    const page = { cookie: "ingress_session=other-tab", hidden: true };
+    vi.stubGlobal("document", page);
     vi.stubGlobal("location", { protocol: "http:" });
     const calls: IngressMessage[] = [];
     const callWS = (async (msg: IngressMessage) => {
       calls.push(msg);
+      // the user switches to the tab while the session is being validated
+      page.hidden = false;
       return {};
     }) as unknown as HomeAssistant["callWS"];
 
