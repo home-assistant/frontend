@@ -10,6 +10,26 @@ function setIngressCookie(session: string): string {
   return session;
 }
 
+// Every tab shares that one cookie, so also record which session each user put
+// there last. Storage can be blocked or full: tabs then keep their own session.
+const sessionKey = (userId: string) => `ingressSession-${userId}`;
+
+function storeSession(userId: string, session: string) {
+  try {
+    localStorage.setItem(sessionKey(userId), session);
+  } catch (_err: any) {
+    // Nothing to record it in
+  }
+}
+
+function loadSession(userId: string): string | null {
+  try {
+    return localStorage.getItem(sessionKey(userId));
+  } catch (_err: any) {
+    return null;
+  }
+}
+
 export interface IngressAppInfo {
   name: string;
   slug: string;
@@ -25,12 +45,16 @@ export const fetchIngressAppInfo = (
 
 export const createHassioSession = async (
   callWS: HomeAssistant["callWS"],
-  slug: string
+  slug: string,
+  userId?: string
 ): Promise<string> => {
   const wsResponse: { session: string } = await callWS({
     type: "supervisor/ingress/session",
     slug,
   });
+  if (userId) {
+    storeSession(userId, wsResponse.session);
+  }
   return setIngressCookie(wsResponse.session);
 };
 
@@ -60,22 +84,21 @@ export const validateHassioSession = async (
   await callWS({ type: "supervisor/ingress/validate_session", session });
 };
 
-// Extends the session, or replaces it with a new one for the app if it has
-// expired. Returns the session to keep using.
-// Tabs share the cookie, and the one that wrote it last may have closed, so its
-// session expires. Only a visible tab writes its own back on refresh.
+// Extends the user's newest session, or replaces it with a new one for the app if
+// it has expired. Returns the session to keep using. The newest one is in the
+// cookie, and the tab that created it may have closed, so every tab keeps it
+// alive instead of its own.
 export const refreshHassioSession = async (
   callWS: HomeAssistant["callWS"],
   slug: string,
-  session: string
+  session: string,
+  userId?: string
 ): Promise<string> => {
+  const newest = (userId && loadSession(userId)) || session;
   try {
-    await validateHassioSession(callWS, session);
-    if (!document.hidden) {
-      setIngressCookie(session);
-    }
-    return session;
+    await validateHassioSession(callWS, newest);
+    return newest;
   } catch (_err: any) {
-    return createHassioSession(callWS, slug);
+    return createHassioSession(callWS, slug, userId);
   }
 };

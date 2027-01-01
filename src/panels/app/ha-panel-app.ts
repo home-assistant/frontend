@@ -21,7 +21,12 @@ import { computeRouteTail } from "../../common/url/route";
 import type { LocalizeFunc } from "../../common/translations/localize";
 import { nextRender } from "../../common/util/render-status";
 import "../../components/ha-icon-button";
-import { apiContext, connectionContext, uiContext } from "../../data/context";
+import {
+  apiContext,
+  connectionContext,
+  uiContext,
+  userContext,
+} from "../../data/context";
 import { startHassioAddon } from "../../data/hassio/addon";
 import { extractApiErrorMessage } from "../../data/hassio/common";
 import type { IngressAppInfo } from "../../data/hassio/ingress";
@@ -74,6 +79,9 @@ class HaPanelApp extends LitElement {
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
+
+  @consume({ context: userContext, subscribe: true })
+  private _user?: ContextType<typeof userContext>;
 
   @consume({
     context: connectionContext,
@@ -296,7 +304,8 @@ class HaPanelApp extends LitElement {
   private async _fetchData(addonSlug: string) {
     const createSessionPromise = createHassioSession(
       this._api.callWS,
-      addonSlug
+      addonSlug,
+      this._user?.id
     );
     // The app info checks below may return before the session is awaited,
     // and both fail when a non-admin opens an admin-only app
@@ -440,7 +449,8 @@ class HaPanelApp extends LitElement {
     this._sessionRefresh = refreshHassioSession(
       this._api.callWS,
       current.slug,
-      current.session
+      current.session,
+      this._user?.id
     )
       .then((session) => {
         // the panel may have switched to another app meanwhile
