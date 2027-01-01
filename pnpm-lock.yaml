@@ -316,8 +316,8 @@ importers:
         specifier: 4.5.4
         version: 4.5.4
       '@versatiles/style':
-        specifier: 9.2.0
-        version: 9.2.0(maplibre-gl@6.23.1(react@19.3.1))
+        specifier: 9.3.1
+        version: 9.3.1(maplibre-gl@6.23.1(react@19.3.1))
       '@vibrant/color':
         specifier: 4.0.4
         version: 4.0.4
@@ -4585,9 +4585,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@versatiles/style@9.2.0':
-    resolution: {integrity: sha512-KWk3htNpEfHUwOlXrB86vxn4gHclof6QuyvpuXu0nMjkVnAWqe6ujDpj+GYcMyF0WT3f8iclFlP9Cj700AA0+Q==}
+  '@versatiles/style@9.3.1':
+    resolution: {integrity: sha512-2k7xLQVB093S8rTjMUOn/YvNUWYeSFBlgcrvNg+A7ZpnD2CmgXgdTX16dwS5ZspQa8XmoyKJaHDkQlZnlWMwhg==}
     engines: {node: '>=20'}
+    hasBin: true
     peerDependencies:
       maplibre-gl: '>=5.5.0'
     peerDependenciesMeta:
@@ -12883,7 +12884,7 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
 
-  '@versatiles/style@9.2.0(maplibre-gl@6.23.1(react@19.3.1))':
+  '@versatiles/style@9.3.1(maplibre-gl@6.23.1(react@19.3.1))':
     dependencies:
       '@maplibre/maplibre-gl-style-spec': 26.9.0
     optionalDependencies:
