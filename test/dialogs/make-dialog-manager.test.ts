@@ -9,6 +9,7 @@ import {
   getTopOpenDialogTag,
   isDialogHistoryEntry,
   isEntryOfDialogBelow,
+  isEntryOfTopDialog,
   showDialog,
 } from "../../src/dialogs/make-dialog-manager";
 import type { ProvideHassElement } from "../../src/mixins/provide-hass-lit-mixin";
@@ -248,6 +249,68 @@ describe("dialog manager history wait", () => {
       // block all later frames
       await vi.runOnlyPendingTimersAsync();
       vi.useRealTimers();
+      window.history.replaceState(null, "");
+    }
+  });
+});
+
+// Creating a history entry during Back without a new user gesture makes
+// Chromium skip the document's history on the next browser Back press.
+describe("dialog manager stacked dialog history", () => {
+  it("adds history when dialogs open, not when Back closes them", async () => {
+    window.history.replaceState({ opener: true }, "");
+    const element = host();
+    const showWithHistory = async (dialogTag: string) => {
+      await showDialog(element, dialogTag, {}, () => Promise.resolve());
+      return element.shadowRoot!.querySelector(dialogTag) as TestNextDialog;
+    };
+    const popstate = () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("popstate", () => resolve(), { once: true });
+      });
+
+    const push = vi.spyOn(window.history, "pushState");
+    try {
+      const lower = await showWithHistory("test-manager-next-dialog");
+      let upper = await showWithHistory("test-manager-flow-dialog");
+      expect(push).toHaveBeenCalledTimes(2);
+
+      window.history.back();
+      await popstate();
+      expect(isEntryOfDialogBelow(window.history.state)).toBe(true);
+      await closeLastDialog(window.history.state);
+      upper.close();
+      expect(isEntryOfTopDialog(window.history.state)).toBe(true);
+      expect(push).toHaveBeenCalledTimes(2);
+
+      // Closing the upper dialog with its own button also returns to the
+      // lower entry without adding another entry or closing the lower dialog.
+      upper = await showWithHistory("test-manager-flow-dialog");
+      upper.close();
+      await popstate();
+      expect(isEntryOfTopDialog(window.history.state)).toBe(true);
+      expect(push).toHaveBeenCalledTimes(3);
+
+      // A dialog that refuses Back should keep its own entry.
+      const refusing = await showWithHistory("test-manager-refusing-dialog");
+      window.history.back();
+      await popstate();
+      expect(await closeLastDialog(window.history.state)).toBe(false);
+      await popstate();
+      expect(isEntryOfTopDialog(window.history.state)).toBe(true);
+      expect(push).toHaveBeenCalledTimes(4);
+      refusing.close();
+      await popstate();
+
+      lower.close();
+      await popstate();
+      expect(window.history.state).toEqual({
+        opener: true,
+        opensDialog: true,
+      });
+      expect(getTopOpenDialogTag()).toBeUndefined();
+    } finally {
+      push.mockRestore();
       window.history.replaceState(null, "");
     }
   });

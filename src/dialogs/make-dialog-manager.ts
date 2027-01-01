@@ -107,6 +107,14 @@ export const isEntryOfDialogBelow = (historyState: any): boolean =>
     (dialog) => dialog.dialogTag === historyState?.dialog
   );
 
+/** Whether history landed on the dialog that is already on top. */
+export const isEntryOfTopDialog = (historyState: any): boolean =>
+  Boolean(
+    OPEN_DIALOG_STACK.length &&
+    OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag ===
+      historyState?.dialog
+  );
+
 const _removeFromStack = (dialogTag?: string): DialogState | undefined => {
   const index = OPEN_DIALOG_STACK.findIndex(
     (state) => state.dialogTag === dialogTag
@@ -233,17 +241,20 @@ export const showDialog = async (
     const waitStart = Date.now();
     while (
       history.state?.dialog &&
-      !OPEN_DIALOG_STACK.length &&
+      !isEntryOfTopDialog(history.state) &&
       Date.now() - waitStart < DIALOG_WAIT_TIMEOUT
     ) {
-      // theres is a dialog state in history, but no dialogs open
-      // wait for history.back() to update the state, or show the dialog in
-      // that entry when it never comes
+      // A closed dialog's history entry is still active. Wait for
+      // history.back(), or reuse that entry if it never arrives.
       // eslint-disable-next-line no-await-in-loop
       await new Promise((resolve) => {
         setTimeout(resolve);
       });
     }
+    const replaceCurrent =
+      history.state?.dialog &&
+      (!isEntryOfTopDialog(history.state) ||
+        history.state.dialog === dialogTag);
     const shownState = _removeFromStack(dialogTag);
     const replacedLevel = isLevelOfOpenDialog(history.state)
       ? history.state
@@ -257,9 +268,17 @@ export const showDialog = async (
       replacedLevel,
     });
     const newState = { dialog: dialogTag };
-    if (history.state?.dialog || replacedLevel) {
-      // if a dialog is already open, replace the name
+    if (
+      replacedLevel ||
+      replaceCurrent ||
+      (history.state?.dialog &&
+        OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
+    ) {
       history.replaceState(newState, "");
+    } else if (history.state?.dialog) {
+      // Give stacked dialogs an entry when opened, not when going Back.
+      // Chromium skips entries added during Back without a new gesture.
+      history.pushState(newState, "");
     } else {
       // if a dialog is not open, push a new state so back() will close the dialog
       history.replaceState({ ...history.state, opensDialog: true }, "");
@@ -338,6 +357,8 @@ export const closeLastDialog = async (historyState?: any) => {
       OPEN_DIALOG_STACK.push(lastDialog);
       if (wentToDialogBelow(historyState)) {
         mainWindow.history.pushState({ dialog: lastDialog.dialogTag }, "");
+      } else if (isEntryOfDialogBelow(historyState)) {
+        mainWindow.history.forward();
       }
     } else if (lastDialog.replacedLevel && historyState) {
       // Back went past the level the dialog below is still on
@@ -422,8 +443,12 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
   // If not closed by navigating back, remove the open state from history
   const closedState = _removeFromStack(ev.detail.dialog);
   if (mainWindow.history.state?.dialog === ev.detail.dialog) {
-    if (OPEN_DIALOG_STACK.length) {
-      // if there are more dialogs open, set the top one in history
+    if (
+      OPEN_DIALOG_STACK.length &&
+      (closedState?.replacedLevel ||
+        OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
+    ) {
+      // Give back the level or shared entry replaced by this dialog.
       mainWindow.history.replaceState(
         closedState?.replacedLevel ?? {
           dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
@@ -431,7 +456,7 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
         ""
       );
     } else if (closedState) {
-      // if the dialog is the last one and it was indeed open, go back
+      // Go back past this dialog's entry.
       const { pathname, search } = mainWindow.location;
       closedDialogUrl = { pathname, search };
       mainWindow.history.back();
