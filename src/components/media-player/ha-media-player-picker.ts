@@ -1,6 +1,6 @@
 import type { RenderItemFunction } from "@lit-labs/virtualizer/virtualize";
 import type { ContextType } from "@lit/context";
-import { mdiMonitor } from "@mdi/js";
+import { mdiSpeaker } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
@@ -31,6 +31,7 @@ import {
 import { domainToName } from "../../data/integration";
 import {
   BROWSER_PLAYER,
+  type NATIVE_PLAYER,
   type MediaPlayerEntity,
   MediaPlayerEntityFeature,
 } from "../../data/media-player";
@@ -45,7 +46,7 @@ import type {
 import "../ha-svg-icon";
 
 interface BrowserPlayerComboBoxItem extends EntityComboBoxItem {
-  id: typeof BROWSER_PLAYER;
+  id: typeof BROWSER_PLAYER | typeof NATIVE_PLAYER;
   icon_path: string;
   stateObj?: never;
 }
@@ -60,6 +61,12 @@ type PlayerComboBoxItem = BrowserPlayerComboBoxItem | MediaPlayerComboBoxItem;
 @customElement("ha-media-player-picker")
 export class HaMediaPlayerPicker extends LitElement {
   @property() public value?: string;
+
+  @property({ attribute: false })
+  public localPlayer: typeof BROWSER_PLAYER | typeof NATIVE_PLAYER =
+    BROWSER_PLAYER;
+
+  @property({ attribute: false }) public nativeAudioSessionId?: string;
 
   @consume({ context: statesContext, subscribe: true })
   private _states!: ContextType<typeof statesContext>;
@@ -113,67 +120,62 @@ export class HaMediaPlayerPicker extends LitElement {
 
     return [
       {
-        id: BROWSER_PLAYER,
+        id: this.localPlayer,
         primary: thisDeviceLabel,
-        icon_path: mdiMonitor,
+        icon_path: mdiSpeaker,
         search_labels: {
           entityName: thisDeviceLabel,
           friendlyName: thisDeviceLabel,
           deviceName: null,
           areaName: null,
           domainName: null,
-          entityId: BROWSER_PLAYER,
+          entityId: this.localPlayer,
         },
       },
-      ...Object.values(this._states)
-        .filter(this._filterPlayerEntities)
-        .map<MediaPlayerComboBoxItem>((stateObj) => {
-          const entityId = stateObj.entity_id;
-          const domainName = domainToName(
-            this._i18n.localize,
-            computeDomain(entityId)
-          );
-          const { primary, secondary } = computeEntityPickerDisplay(
-            {
+      ...getRemoteMediaPlayers(
+        Object.values(this._states),
+        this._entities,
+        this.nativeAudioSessionId
+      ).map<MediaPlayerComboBoxItem>((stateObj) => {
+        const entityId = stateObj.entity_id;
+        const domainName = domainToName(
+          this._i18n.localize,
+          computeDomain(entityId)
+        );
+        const { primary, secondary } = computeEntityPickerDisplay(
+          {
+            entities: this._entities,
+            devices: this._devices,
+            areas: this._areas,
+            floors: this._floors,
+            language: this._i18n.language,
+            translationMetadata: this._i18n.translationMetadata,
+          },
+          stateObj
+        );
+
+        return {
+          id: entityId,
+          primary,
+          secondary,
+          disabled: stateObj.state === UNAVAILABLE,
+          domain_name: domainName,
+          sorting_label: [primary, secondary].filter(Boolean).join("_"),
+          search_labels: {
+            ...computeEntitySearchLabels(stateObj, {
               entities: this._entities,
               devices: this._devices,
               areas: this._areas,
               floors: this._floors,
-              language: this._i18n.language,
-              translationMetadata: this._i18n.translationMetadata,
-            },
-            stateObj
-          );
-
-          return {
-            id: entityId,
-            primary,
-            secondary,
-            disabled: stateObj.state === UNAVAILABLE,
-            domain_name: domainName,
-            sorting_label: [primary, secondary].filter(Boolean).join("_"),
-            search_labels: {
-              ...computeEntitySearchLabels(stateObj, {
-                entities: this._entities,
-                devices: this._devices,
-                areas: this._areas,
-                floors: this._floors,
-              }),
-              domainName: domainName || null,
-              entityId,
-            },
-            stateObj,
-          };
-        }),
+            }),
+            domainName: domainName || null,
+            entityId,
+          },
+          stateObj,
+        };
+      }),
     ];
   };
-
-  private _filterPlayerEntities = (
-    entity: HassEntityState
-  ): entity is MediaPlayerEntity =>
-    computeStateDomain(entity) === "media_player" &&
-    supportsFeature(entity, MediaPlayerEntityFeature.BROWSE_MEDIA) &&
-    !this._entities[entity.entity_id]?.hidden;
 
   private _playerRowRenderer: RenderItemFunction<PickerComboBoxItem> = (
     item: PickerComboBoxItem,
@@ -268,3 +270,21 @@ declare global {
     "ha-media-player-picker": HaMediaPlayerPicker;
   }
 }
+
+export const getRemoteMediaPlayers = (
+  states: HassEntityState[],
+  entities: ContextType<typeof entitiesContext>,
+  nativeAudioSessionId?: string
+): MediaPlayerEntity[] => {
+  return states.filter(
+    (entity): entity is MediaPlayerEntity =>
+      computeStateDomain(entity) === "media_player" &&
+      supportsFeature(entity, MediaPlayerEntityFeature.BROWSE_MEDIA) &&
+      !entities[entity.entity_id]?.hidden &&
+      !(
+        nativeAudioSessionId &&
+        entity.attributes.native_audio_state !== undefined &&
+        entity.attributes.session_id === nativeAudioSessionId
+      )
+  );
+};

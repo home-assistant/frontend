@@ -74,4 +74,39 @@ describe("ExternalMessaging", () => {
       });
     }
   });
+
+  it("persists native audio preference changes in external config", async () => {
+    const attaching = bus.attach();
+    window.dispatchEvent(
+      new CustomEvent("companion-native-audio-preference-change", {
+        detail: {
+          preferNativePlayer: true,
+          allowRemoteControl: true,
+        },
+      })
+    );
+    bus.receiveMessage({
+      id: 1,
+      type: "result",
+      success: true,
+      result: {
+        nativeAudio: {
+          version: 1,
+          queue: true,
+          remote_control: true,
+          prefer_native_player: false,
+          allow_remote_control: false,
+        },
+      },
+    });
+    await attaching;
+
+    assert.deepEqual(bus.config.nativeAudio, {
+      version: 1,
+      queue: true,
+      remote_control: true,
+      prefer_native_player: true,
+      allow_remote_control: true,
+    });
+  });
 });

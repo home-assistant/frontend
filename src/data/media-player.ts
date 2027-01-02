@@ -73,6 +73,8 @@ interface MediaPlayerEntityAttributes extends HassEntityStateAttributeBase {
   sound_mode?: string;
   sound_mode_list?: string[];
   group_members?: string[];
+  session_id?: string;
+  native_audio_state?: string;
 }
 
 export interface MediaPlayerEntity extends HassEntityStateBase {
@@ -92,6 +94,10 @@ export interface MediaPlayerEntity extends HassEntityStateBase {
 export type MediaPlayerBrowseAction = "pick" | "play";
 
 export const BROWSER_PLAYER = "browser";
+export const NATIVE_PLAYER = "native";
+
+export const isLocalMediaPlayer = (entityId: string | undefined) =>
+  entityId === BROWSER_PLAYER || entityId === NATIVE_PLAYER;
 
 export type MediaPlayerLayoutType = "grid" | "list" | "auto";
 
