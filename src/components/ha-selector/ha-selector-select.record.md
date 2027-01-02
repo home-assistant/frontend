@@ -60,6 +60,7 @@ Built on `LitElement`. Renders one of several controls, depending on mode and op
 **States** `[review]`
 
 - `state.1` Changes are ignored while disabled.
+- `state.2` While disabled and without a value, the default from `placeholder` is shown. An editable field never shows a default that isn't saved.
 
 **Behaviour** `[review]`
 
