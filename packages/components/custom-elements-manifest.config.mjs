@@ -97,6 +97,7 @@ export default {
     "src/components/**/hac-*.ts",
     "src/utils/field/field-base.ts",
     "src/utils/field/form-field-base.ts",
+    "src/utils/field/segmented-field-base.ts",
     "src/utils/field/text-field-base.ts",
     "src/utils/popup/*.ts",
   ],

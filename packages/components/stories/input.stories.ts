@@ -2,64 +2,13 @@ import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
 import "../src/components/input/global";
 import type { HacInput } from "../src/components/input/hac-input";
+import { copyButton, icon } from "./copy-button";
 import { getHelpers } from "./helpers";
 
 const { args, argTypes, template } = getHelpers<HacInput>("hac-input");
 
-const icon = (path: string) =>
-  html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-    <path fill="currentColor" d=${path} />
-  </svg>`;
-
 const magnifyPath =
   "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z";
-const copyPath =
-  "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z";
-
-// Copying is up to the app, like with a toast that it worked
-const copyValue = (ev: Event) => {
-  const field = (ev.currentTarget as HTMLElement).closest("hac-input");
-  navigator.clipboard?.writeText(field?.value ?? "");
-};
-
-// Looks like the field's own buttons, until the library has an icon button
-const iconButtonStyle = document.createElement("style");
-iconButtonStyle.textContent = `
-  .icon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: calc(var(--hac-field-min-height, 44px) - 8px);
-    height: calc(var(--hac-field-min-height, 44px) - 8px);
-    padding: 0;
-    border: 0;
-    border-radius: var(--ha-border-radius-lg);
-    background: none;
-    color: var(--ha-color-text-secondary);
-    cursor: pointer;
-  }
-  .icon-button:hover {
-    background-color: color-mix(in srgb, currentColor 10%, transparent);
-    color: var(--ha-color-text-primary);
-  }
-  .icon-button:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: -2px;
-  }
-`;
-document.head.append(iconButtonStyle);
-
-const copyButton = (name: string) =>
-  html`<button
-    slot="end"
-    class="icon-button"
-    type="button"
-    aria-label=${name}
-    @click=${copyValue}
-  >
-    ${icon(copyPath)}
-  </button>`;
-
 const preventSubmit = (ev: SubmitEvent) => ev.preventDefault();
 
 // Shows the form data the form would send
