@@ -865,7 +865,8 @@ class MoreInfoMediaPlayer extends LitElement {
     }
 
     .spacer {
-      width: 48px;
+      flex: 1 0 0;
+      max-width: 48px;
     }
 
     .volume,

@@ -118,7 +118,7 @@ export interface AttributeConfigurationStatus {
 }
 
 export interface ClusterConfigurationStatus {
-  cluster: Cluster;
+  cluster: Pick<Cluster, "id" | "name">;
   bindSuccess: boolean | undefined;
   attributes: Map<number, AttributeConfigurationStatus>;
 }

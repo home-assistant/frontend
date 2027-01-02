@@ -38,7 +38,7 @@ export class HuiShortcutBadge extends LitElement implements LovelaceBadge {
 
   @state()
   @consumeLocalize()
-  private _localize!: LocalizeFunc;
+  private _localize?: LocalizeFunc;
 
   private _navInfo = new NavigationPathInfoController(this);
 
@@ -83,7 +83,7 @@ export class HuiShortcutBadge extends LitElement implements LovelaceBadge {
   }
 
   protected render() {
-    if (!this._config) {
+    if (!this._config || !this._localize) {
       return nothing;
     }
 

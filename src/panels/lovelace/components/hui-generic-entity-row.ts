@@ -287,6 +287,7 @@ export class HuiGenericEntityRow extends LitElement {
     }
     .state {
       text-align: var(--float-end);
+      unicode-bidi: plaintext;
     }
     .value {
       direction: ltr;
