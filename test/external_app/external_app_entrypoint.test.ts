@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, vi } from "vitest";
+import { describe, expect, it, beforeEach, onTestFinished, vi } from "vitest";
 
 import { fireEvent } from "../../src/common/dom/fire_event";
 import { mainWindow } from "../../src/common/dom/get_main_window";
@@ -14,6 +14,10 @@ import {
   loadAddDeviceDialog,
   showMatterAddDeviceDialog,
 } from "../../src/panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
+import {
+  isReloadingForUpdate,
+  recoverFromStaleBuild,
+} from "../../src/util/recover-stale-build";
 import type {
   EMIncomingMessageRestart,
   EMIncomingMessageNavigate,
@@ -49,6 +53,10 @@ vi.mock(
     showMatterAddDeviceDialog: vi.fn(),
   })
 );
+vi.mock("../../src/util/recover-stale-build", () => ({
+  isReloadingForUpdate: vi.fn(() => false),
+  recoverFromStaleBuild: vi.fn(() => false),
+}));
 
 describe("handleExternalMessage", () => {
   let hassMainEl: any;
@@ -325,8 +333,19 @@ describe("handleExternalMessage", () => {
   ])(
     "handles matter/add_device command with $dialog open that takes it: $takes",
     async ({ dialog, takes, shows, success }) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      vi.mocked(loadAddDeviceDialog).mockImplementationOnce(async () => {
+        vi.setSystemTime(Date.now() + 20_000);
+        return {} as Awaited<ReturnType<typeof loadAddDeviceDialog>>;
+      });
       vi.mocked(getTopOpenDialogTag).mockReturnValue(dialog);
-      const unsub = addExternalMatterSharedDeviceListener(() => takes);
+      const listener = vi.fn(() => takes);
+      const unsub = addExternalMatterSharedDeviceListener(listener);
+      // The 20 seconds the dialog took to load are gone.
+      const sharedDevice = { code: "34970112332", remaining_seconds: 150 };
       const msg: EMIncomingMessageMatterAddDevice = {
         type: "command",
         command: "matter/add_device",
@@ -335,14 +354,55 @@ describe("handleExternalMessage", () => {
       };
       expect(handleExternalMessage(hassMainEl, msg)).toBe(true);
       expect(fireMessage).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(fireMessage).toHaveBeenCalled());
+      // Not vi.waitFor, which moves the fake clock.
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
       unsub();
       expect(vi.mocked(showMatterAddDeviceDialog).mock.calls).toEqual(
-        shows ? [[hassMainEl, { sharedDevice: msg.payload }]] : []
+        shows ? [[hassMainEl, { sharedDevice }]] : []
       );
+      if (takes && dialog === "dialog-matter-add-device") {
+        expect(listener).toHaveBeenCalledExactlyOnceWith(sharedDevice);
+      }
       expect(fireMessage).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id: 14, type: "result", success })
       );
+    }
+  );
+
+  // The app sends the device again to the reloaded page
+  it.each([true, false])(
+    "leaves matter/add_device unanswered when the page is about to reload, dialog loaded: %s",
+    async (loaded) => {
+      vi.mocked(isReloadingForUpdate).mockReturnValue(true);
+      onTestFinished(() => {
+        vi.mocked(isReloadingForUpdate).mockReturnValue(false);
+      });
+      vi.mocked(getTopOpenDialogTag).mockReturnValue(undefined);
+      const message = "Failed to fetch dynamically imported module";
+      if (!loaded) {
+        vi.mocked(loadAddDeviceDialog).mockRejectedValueOnce(
+          new Error(message)
+        );
+      }
+
+      handleExternalMessage(hassMainEl, {
+        type: "command",
+        command: "matter/add_device",
+        id: 16,
+        payload: { code: "34970112332" },
+      });
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+
+      expect(isReloadingForUpdate).toHaveBeenCalled();
+      expect(vi.mocked(recoverFromStaleBuild).mock.calls).toEqual(
+        loaded ? [] : [[message]]
+      );
+      expect(showMatterAddDeviceDialog).not.toHaveBeenCalled();
+      expect(fireMessage).not.toHaveBeenCalled();
     }
   );
 
@@ -350,7 +410,7 @@ describe("handleExternalMessage", () => {
     const error = new Error("Failed to fetch dynamically imported module");
     vi.mocked(loadAddDeviceDialog).mockRejectedValueOnce(error);
     vi.mocked(getTopOpenDialogTag).mockReturnValue(undefined);
-    // The stale build recovery relies on the rejection staying unhandled.
+    // Unhandled rejections are logged.
     const unhandled = new Promise((resolve) => {
       const listeners = process.listeners("unhandledRejection");
       process.removeAllListeners("unhandledRejection");
