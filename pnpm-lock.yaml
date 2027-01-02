@@ -184,7 +184,7 @@ settings:
 overrides:
   lit: 3.3.3
   lit-html: 3.3.3
-  html-minifier-next: npm:html-minifier@5.7.0
+  html-minifier-next: npm:html-minifier@5.8.1
   '@lit/reactive-element': 2.1.2
   tslib: 2.9.1
   mermaid>elkjs: '-'
@@ -6358,8 +6358,8 @@ packages:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
 
-  html-minifier@5.7.0:
-    resolution: {integrity: sha512-P13dXJIfvaFSPgLeGUXgftR6HMGkMObnLrgE8tNA1LcZ9wwylP+2QlN6yypnNJoud7iVvb112wGjaBLyuSReBw==}
+  html-minifier@5.8.0:
+    resolution: {integrity: sha512-t+KeVIDO6bdtW14iHWQVyX11P+NStxgWoBdRU8hW1ybAteP8Oy5KSbJ+Kvall8UjxdOQlJK8bI57z4lW1FYpEw==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -6368,8 +6368,8 @@ packages:
       '@swc/core':
         optional: true
 
-  html-minifier@5.8.0:
-    resolution: {integrity: sha512-t+KeVIDO6bdtW14iHWQVyX11P+NStxgWoBdRU8hW1ybAteP8Oy5KSbJ+Kvall8UjxdOQlJK8bI57z4lW1FYpEw==}
+  html-minifier@5.8.1:
+    resolution: {integrity: sha512-8gxSoHI8+cl2KjVbS2URCduCdFSAVClk5bu0+g7AUnwdvVXExdmohCnRZsa0NOqaDJSp2kOkFMkhsH6dSNgVCQ==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -14882,7 +14882,7 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  html-minifier@5.7.0:
+  html-minifier@5.8.0:
     dependencies:
       acorn: 8.19.2
       commander: 15.1.0
@@ -14891,7 +14891,7 @@ snapshots:
       svgo: 4.1.0
       terser: 5.51.4
 
-  html-minifier@5.8.0:
+  html-minifier@5.8.1:
     dependencies:
       acorn: 8.19.2
       commander: 15.1.0
@@ -15675,7 +15675,7 @@ snapshots:
     dependencies:
       '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.2)
       acorn: 8.19.2
-      html-minifier-next: html-minifier@5.7.0
+      html-minifier-next: html-minifier@5.8.1
       lightningcss: 1.33.0
       magic-string: 1.5.3
     transitivePeerDependencies:
