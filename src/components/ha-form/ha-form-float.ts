@@ -28,6 +28,9 @@ export class HaFormFloat extends LitElement implements HaFormElement {
 
   @query("ha-input", true) private _input?: HaInput;
 
+  // The text as typed, so zeros after the decimal point are not removed
+  private _valueStr = "";
+
   static shadowRootOptions = {
     ...LitElement.shadowRootOptions,
     delegatesFocus: true,
@@ -35,6 +38,15 @@ export class HaFormFloat extends LitElement implements HaFormElement {
 
   public reportValidity(): boolean {
     return this._input?.reportValidity() ?? true;
+  }
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    if (
+      changedProps.has("data") &&
+      (this._valueStr === "" || this.data !== Number(this._valueStr))
+    ) {
+      this._valueStr = this.data?.toString() ?? "";
+    }
   }
 
   protected render(): TemplateResult {
@@ -45,7 +57,7 @@ export class HaFormFloat extends LitElement implements HaFormElement {
         step="any"
         .label=${this.label}
         .hint=${this.helper}
-        .value=${this.data !== undefined ? this.data : ""}
+        .value=${this._valueStr}
         .disabled=${this.disabled}
         .required=${this.schema.required}
         .autoValidate=${this.schema.required}
@@ -75,14 +87,7 @@ export class HaFormFloat extends LitElement implements HaFormElement {
     const source = ev.target as HaInput;
     const rawValue = (source.value ?? "").replace(",", ".");
 
-    let value: number | undefined;
-
     if (rawValue.endsWith(".")) {
-      return;
-    }
-
-    // Allow user to keep typing decimal places (e.g., 5.0, 5.00, 5.10)
-    if (rawValue.includes(".") && rawValue.endsWith("0")) {
       return;
     }
 
@@ -96,12 +101,16 @@ export class HaFormFloat extends LitElement implements HaFormElement {
       return;
     }
 
+    let value: number | undefined;
+
     if (rawValue !== "") {
       value = parseFloat(rawValue);
       if (isNaN(value)) {
         value = undefined;
       }
     }
+
+    this._valueStr = value === undefined ? "" : rawValue;
 
     // Detect anything changed
     if (this.data === value) {
