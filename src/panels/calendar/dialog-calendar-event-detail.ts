@@ -1,4 +1,4 @@
-import { mdiCalendarClock } from "@mdi/js";
+import { mdiCalendarClock, mdiCalendarSync } from "@mdi/js";
 import { TZDate } from "@date-fns/tz";
 import type { ContextType } from "@lit/context";
 import { addDays, isSameDay } from "date-fns";
@@ -132,6 +132,21 @@ class DialogCalendarEventDetail extends LitElement {
               }
             </div>
           </div>
+          ${
+            this._params.alternateDates?.length
+              ? html`<div class="field">
+                  <ha-svg-icon .path=${mdiCalendarSync}></ha-svg-icon>
+                  <div class="value">
+                    ${this._params.alternateDates.map(
+                      (date) =>
+                        html`<div dir="auto" title=${date.name}>
+                          ${date.text}
+                        </div>`
+                    )}
+                  </div>
+                </div>`
+              : nothing
+          }
 
           <div class="attribute">
             <state-info

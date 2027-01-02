@@ -300,3 +300,25 @@ export const calendarEventFromQueryParams = ({
     location,
   };
 };
+
+const dateKeyFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Return the `YYYY-MM-DD` day of an instant in a time zone. */
+export const calendarDateKey = (date: Date, timeZone: string): string => {
+  let formatter = dateKeyFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      numberingSystem: "latn",
+    });
+    dateKeyFormatters.set(timeZone, formatter);
+  }
+  // Built from parts: the Intl polyfill may lack en-CA and use another order
+  const parts = Object.fromEntries(
+    formatter.formatToParts(date).map(({ type, value }) => [type, value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
