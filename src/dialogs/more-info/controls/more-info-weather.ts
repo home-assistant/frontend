@@ -657,7 +657,6 @@ class MoreInfoWeather extends LitElement {
 
         .forecast {
           display: flex;
-          justify-content: space-around;
           padding: var(--ha-space-4);
           padding-bottom: 0px;
           overflow-x: auto;
@@ -672,6 +671,12 @@ class MoreInfoWeather extends LitElement {
           );
           user-select: none;
           cursor: grab;
+        }
+
+        .forecast > div {
+          /* Spreads the items like space-around, which older browsers center
+             when they overflow, so the first ones can't be scrolled to */
+          margin: 0 auto;
         }
 
         .forecast.dragging {

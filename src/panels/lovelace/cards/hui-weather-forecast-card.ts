@@ -973,7 +973,6 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
 
         .forecast {
           display: flex;
-          justify-content: space-around;
           padding: 0 16px;
           max-width: 100%;
           overflow-x: auto;
@@ -1011,6 +1010,9 @@ class HuiWeatherForecastCard extends LitElement implements LovelaceCard {
           text-align: center;
           min-width: 48px;
           flex: 0 0 auto;
+          /* Spreads the items like space-around, which older browsers center
+             when they overflow, so the first ones can't be scrolled to */
+          margin: 0 auto;
         }
 
         .forecast-day {
