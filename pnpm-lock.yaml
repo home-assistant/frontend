@@ -656,8 +656,8 @@ importers:
         specifier: 2.1.0
         version: 2.1.0
       html-minifier:
-        specifier: 5.8.0
-        version: 5.8.0
+        specifier: 5.8.1
+        version: 5.8.1
       husky:
         specifier: 9.1.7
         version: 9.1.7
@@ -6368,8 +6368,8 @@ packages:
       '@swc/core':
         optional: true
 
-  html-minifier@5.8.0:
-    resolution: {integrity: sha512-t+KeVIDO6bdtW14iHWQVyX11P+NStxgWoBdRU8hW1ybAteP8Oy5KSbJ+Kvall8UjxdOQlJK8bI57z4lW1FYpEw==}
+  html-minifier@5.8.1:
+    resolution: {integrity: sha512-8gxSoHI8+cl2KjVbS2URCduCdFSAVClk5bu0+g7AUnwdvVXExdmohCnRZsa0NOqaDJSp2kOkFMkhsH6dSNgVCQ==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -14891,7 +14891,7 @@ snapshots:
       svgo: 4.1.0
       terser: 5.51.4
 
-  html-minifier@5.8.0:
+  html-minifier@5.8.1:
     dependencies:
       acorn: 8.19.2
       commander: 15.1.0
