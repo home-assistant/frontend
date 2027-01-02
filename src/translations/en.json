@@ -2947,6 +2947,7 @@
           "question": "Which controller is it connected to?",
           "answer_google_home": "Google Home",
           "answer_apple_home": "Apple Home",
+          "answer_alexa": "Amazon Alexa",
           "answer_generic": "Other controllers"
         },
         "google_home": {
@@ -2979,6 +2980,14 @@
           "turn_on_pairing_mode": "Turn On Pairing Mode",
           "setup_code": "Setup code",
           "code_instructions": "Paste the code you just received from the other controller."
+        },
+        "alexa": {
+          "header": "[%key:ui::dialogs::matter-add-device::apple_home::header%]",
+          "step_1": "Find your device in Amazon Alexa and tap Other assistants and apps",
+          "step_2": "Tap Add app",
+          "step_3": "Copy the code and paste it below",
+          "setup_code": "[%key:ui::dialogs::matter-add-device::apple_home::setup_code%]",
+          "code_instructions": "[%key:ui::dialogs::matter-add-device::apple_home::code_instructions%]"
         },
         "generic": {
           "header": "Enter setup code",

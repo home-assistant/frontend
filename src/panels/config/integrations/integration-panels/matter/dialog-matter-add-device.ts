@@ -45,6 +45,7 @@ import {
 } from "../../../../../data/entity/entity_registry";
 import { showAlertDialog } from "../../../../../dialogs/generic/show-dialog-box";
 import { OVERRIDE_DEVICE_CLASSES } from "../../../entities/entity-registry-settings-editor";
+import "./matter-add-device/matter-add-device-alexa";
 import "./matter-add-device/matter-add-device-apple-home";
 import "./matter-add-device/matter-add-device-existing";
 import "./matter-add-device/matter-add-device-generic";
@@ -65,6 +66,7 @@ export type MatterAddDeviceStep =
   | "google_home"
   | "google_home_fallback"
   | "apple_home"
+  | "alexa"
   | "generic"
   | "shared"
   | "commissioning"
@@ -85,6 +87,7 @@ const BACK_STEP: Record<MatterAddDeviceStep, MatterAddDeviceStep | undefined> =
     google_home: "existing",
     google_home_fallback: "google_home",
     apple_home: "existing",
+    alexa: "existing",
     generic: "existing",
     shared: undefined,
     commissioning: undefined,
@@ -585,6 +588,7 @@ class DialogMatterAddDevice extends LitElement {
   private _renderActions() {
     if (
       this._step === "apple_home" ||
+      this._step === "alexa" ||
       this._step === "google_home_fallback" ||
       this._step === "generic" ||
       this._step === "shared"
