@@ -12208,9 +12208,9 @@
                 "label": "Label"
               },
               "severity": {
-                "green": "Green",
-                "red": "Red",
-                "yellow": "Yellow"
+                "green": "Green from",
+                "red": "Red from",
+                "yellow": "Yellow from"
               },
               "description": "This card is a basic card that allows visually seeing sensor data.",
               "sections": {
@@ -12239,6 +12239,7 @@
                 "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
                 "color": "[%key:ui::panel::lovelace::editor::card::tile::color%]",
                 "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
+                "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
                 "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
                 "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
                 "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]",
@@ -12249,7 +12250,8 @@
               "data_description": {
                 "tap_action": "When you tap or click the card.",
                 "hold_action": "When you press and hold the card, or click and hold with a mouse.",
-                "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap."
+                "double_tap_action": "When you tap or click the card twice quickly. Single taps then react a little later, as the card waits for a second tap.",
+                "severity": "Below the lowest value, the gauge uses your theme's default color."
               },
               "selector": {
                 "color_mode": {
@@ -14941,9 +14943,13 @@
                   "max": "[%key:ui::panel::lovelace::editor::features::types::bar-gauge::max%]",
                   "color_mode": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode%]",
                   "segments": "[%key:ui::panel::lovelace::editor::card::gauge::segments%]",
+                  "severity": "[%key:ui::panel::lovelace::editor::card::gauge::color_mode_options::severity%]",
                   "green": "[%key:ui::panel::lovelace::editor::card::gauge::severity::green%]",
                   "yellow": "[%key:ui::panel::lovelace::editor::card::gauge::severity::yellow%]",
                   "red": "[%key:ui::panel::lovelace::editor::card::gauge::severity::red%]"
+                },
+                "data_description": {
+                  "severity": "Below the lowest value, the bar keeps the card's color."
                 },
                 "selector": {
                   "color_mode": {

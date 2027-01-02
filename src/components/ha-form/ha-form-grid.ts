@@ -1,7 +1,9 @@
 import type { PropertyValues, TemplateResult } from "lit";
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, queryAll } from "lit/decorators";
+import { ifDefined } from "lit/directives/if-defined";
 import type { HomeAssistant } from "../../types";
+import "../ha-input-helper-text";
 import { getHiddenSchemaFields } from "./conditions";
 import "./ha-form";
 import type { HaForm } from "./ha-form";
@@ -33,6 +35,10 @@ export class HaFormGrid extends LitElement implements HaFormElement {
   @property({ attribute: false }) public schema!: HaFormGridSchema;
 
   @property({ type: Boolean }) public disabled = false;
+
+  @property() public label?: string;
+
+  @property() public helper?: string;
 
   @property({ attribute: false }) public computeLabel?: (
     schema: HaFormSchema,
@@ -84,29 +90,48 @@ export class HaFormGrid extends LitElement implements HaFormElement {
   protected render(): TemplateResult {
     const hiddenFields = getHiddenSchemaFields(this.schema.schema, this.data);
 
+    // With a helper, the cells form a group that the helper describes, so a
+    // screen reader reads it when focus enters the fields.
     return html`
-      ${this.schema.schema
-        .filter((item) => !hiddenFields.has(item.name))
-        .map(
-          (item) => html`
-            <ha-form
-              .hass=${this._hass}
-              .data=${this.data}
-              .schema=${[item]}
-              .disabled=${this.disabled}
-              .computeLabel=${this.computeLabel}
-              .computeHelper=${this.computeHelper}
-              .localizeValue=${this.localizeValue}
-              .context=${this.context}
-            ></ha-form>
-          `
-        )}
+      <div
+        class="grid"
+        role=${ifDefined(this.helper ? "group" : undefined)}
+        aria-label=${ifDefined((this.helper && this.label) || undefined)}
+        aria-describedby=${ifDefined(this.helper ? "helper" : undefined)}
+      >
+        ${this.schema.schema
+          .filter((item) => !hiddenFields.has(item.name))
+          .map(
+            (item) => html`
+              <ha-form
+                .hass=${this._hass}
+                .data=${this.data}
+                .schema=${[item]}
+                .disabled=${this.disabled}
+                .computeLabel=${this.computeLabel}
+                .computeHelper=${this.computeHelper}
+                .localizeValue=${this.localizeValue}
+                .context=${this.context}
+              ></ha-form>
+            `
+          )}
+      </div>
+      ${
+        this.helper
+          ? html`<ha-input-helper-text id="helper"
+              >${this.helper}</ha-input-helper-text
+            >`
+          : nothing
+      }
     `;
   }
 
   static styles = css`
     :host {
-      display: grid !important;
+      display: block;
+    }
+    .grid {
+      display: grid;
       grid-template-columns: repeat(
         var(--form-grid-column-count, auto-fit),
         minmax(var(--form-grid-min-width, 200px), 1fr)
@@ -114,8 +139,11 @@ export class HaFormGrid extends LitElement implements HaFormElement {
       grid-column-gap: var(--ha-space-2);
       grid-row-gap: var(--ha-space-6);
     }
-    :host > ha-form {
+    .grid > ha-form {
       display: block;
+    }
+    ha-input-helper-text {
+      margin-top: var(--ha-space-2);
     }
   `;
 }
