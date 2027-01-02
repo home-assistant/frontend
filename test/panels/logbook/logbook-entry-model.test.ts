@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { HassConfig } from "home-assistant-js-websocket";
 import {
   computeLogbookItem,
   computeRunTraceLink,
@@ -8,8 +9,12 @@ import {
   computeLogbookCause,
   computeLogbookGlyph,
   isSameLogbookEntry,
+  sameDay,
+  daysAgo,
 } from "../../../src/panels/logbook/logbook-entry-model";
 import type { LogbookEntry } from "../../../src/data/logbook";
+import { TimeZone } from "../../../src/data/translation";
+import type { FrontendLocaleData } from "../../../src/data/translation";
 import type {
   BuildLogbookItemOptions,
   LogbookNameDetail,
@@ -884,5 +889,39 @@ describe("computeLogbookItem run rows", () => {
     );
     expect(automation.value).toEqual({ text: "started", type: "message" });
     expect(script.value).toEqual({ text: "triggered", type: "message" });
+  });
+});
+
+// The day headers have to agree with the dates next to them, which use the
+// time zone of the profile. Tests run in UTC.
+describe("days in the profile time zone", () => {
+  const zone = "America/New_York";
+  const config = { time_zone: zone } as HassConfig;
+  const locale = (time_zone: TimeZone) =>
+    ({ language: "en", time_zone }) as FrontendLocaleData;
+  const entryAt = (iso: string) => ({ when: Date.parse(iso) / 1000 });
+
+  it("splits entries at midnight of the server time zone", () => {
+    const before = entryAt("2026-06-10T03:30Z"); // June 9, 23:30 in New York
+    const after = entryAt("2026-06-10T04:30Z"); // June 10, 00:30 in New York
+
+    expect(sameDay(after, before, locale(TimeZone.server), config)).toBe(false);
+    expect(sameDay(after, before, locale(TimeZone.local), config)).toBe(true);
+  });
+
+  it("keeps a day of the server time zone together", () => {
+    const evening = entryAt("2026-06-09T23:30Z"); // June 9, 19:30 in New York
+    const later = entryAt("2026-06-10T00:30Z"); // June 9, 20:30 in New York
+
+    expect(sameDay(later, evening, locale(TimeZone.server), config)).toBe(true);
+    expect(sameDay(later, evening, locale(TimeZone.local), config)).toBe(false);
+  });
+
+  it("counts the days since a date in that time zone", () => {
+    // June 10, 22:00 in New York, already June 11 in UTC
+    const now = new Date("2026-06-11T02:00Z");
+
+    expect(daysAgo(new Date("2026-06-10T16:00Z"), zone, now)).toBe(0);
+    expect(daysAgo(new Date("2026-06-09T16:00Z"), zone, now)).toBe(1);
   });
 });
