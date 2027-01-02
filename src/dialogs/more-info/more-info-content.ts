@@ -163,9 +163,15 @@ export class MoreInfoContent extends LitElement {
         return undefined;
       }
 
-      return computeGroupMemberIds(stateObj, entry)?.filter(
-        (entityId) => !entities[entityId]?.hidden
-      );
+      // Entities without a unique ID have no registry entry
+      const sourceIds =
+        entry?.capabilities?.source_entities ??
+        stateObj.attributes.source_entities;
+      const memberIds =
+        computeGroupMemberIds(stateObj, entry) ??
+        (Array.isArray(sourceIds) ? sourceIds : undefined);
+
+      return memberIds?.filter((entityId) => !entities[entityId]?.hidden);
     }
   );
 
