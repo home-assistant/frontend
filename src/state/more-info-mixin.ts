@@ -2,12 +2,10 @@ import type { PropertyValues } from "lit";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
 import { replaceCurrentUrl } from "../common/navigate";
-import {
-  createMoreInfoUrl,
-  removeMoreInfoUrl,
-} from "../common/url/more-info-query-params";
+import { removeMoreInfoUrl } from "../common/url/more-info-query-params";
 import { showDialog } from "../dialogs/make-dialog-manager";
 import type { MoreInfoDialogParams } from "../dialogs/more-info/ha-more-info-dialog";
+import { syncMoreInfoUrl } from "../dialogs/more-info/sync-more-info-url";
 import type { Constructor } from "../types";
 import type { HassBaseEl } from "./hass-base-mixin";
 
@@ -52,12 +50,10 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
         ev.detail.parentElement
       );
       if (shown && ev.detail.entityId) {
-        replaceCurrentUrl(
-          createMoreInfoUrl(returnUrl, {
-            entityId: ev.detail.entityId,
-            view,
-          })
-        );
+        syncMoreInfoUrl(returnUrl, {
+          entityId: ev.detail.entityId,
+          view,
+        });
       }
     }
   };

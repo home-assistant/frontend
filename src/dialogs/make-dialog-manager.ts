@@ -56,6 +56,8 @@ export interface DialogState {
   // The history entry of a level of the dialog below (see
   // DialogHistoryMixin), which the entry of this dialog replaced
   replacedLevel?: unknown;
+  // A nested dialog temporarily replaces the parent's history entry.
+  refreshUrl?: string;
 }
 
 interface LoadedDialogInfo {
@@ -106,6 +108,14 @@ export const isEntryOfDialogBelow = (historyState: any): boolean =>
   OPEN_DIALOG_STACK.slice(0, -1).some(
     (dialog) => dialog.dialogTag === historyState?.dialog
   );
+
+const topDialogHistoryState = () => {
+  const { dialogTag, refreshUrl } =
+    OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1];
+  return refreshUrl === undefined
+    ? { dialog: dialogTag }
+    : { dialog: dialogTag, refreshUrl };
+};
 
 const _removeFromStack = (dialogTag?: string): DialogState | undefined => {
   const index = OPEN_DIALOG_STACK.findIndex(
@@ -245,6 +255,14 @@ export const showDialog = async (
       });
     }
     const shownState = _removeFromStack(dialogTag);
+    const parent = OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1];
+    if (parent && history.state?.dialog === parent.dialogTag) {
+      // setRefreshUrl writes to the entry after the dialog opens.
+      parent.refreshUrl =
+        typeof history.state.refreshUrl === "string"
+          ? history.state.refreshUrl
+          : undefined;
+    }
     const replacedLevel = isLevelOfOpenDialog(history.state)
       ? history.state
       : shownState?.replacedLevel;
@@ -349,10 +367,7 @@ export const closeLastDialog = async (historyState?: any) => {
         OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
     ) {
       // if there are more dialogs open, push a new state so back() will close the next top dialog
-      mainWindow.history.pushState(
-        { dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag },
-        ""
-      );
+      mainWindow.history.pushState(topDialogHistoryState(), "");
     }
     return closed;
   }
@@ -425,9 +440,7 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
     if (OPEN_DIALOG_STACK.length) {
       // if there are more dialogs open, set the top one in history
       mainWindow.history.replaceState(
-        closedState?.replacedLevel ?? {
-          dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
-        },
+        closedState?.replacedLevel ?? topDialogHistoryState(),
         ""
       );
     } else if (closedState) {

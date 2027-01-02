@@ -253,6 +253,50 @@ describe("dialog manager history wait", () => {
   });
 });
 
+// Reloading a dialog without its refresh URL takes the user back to the page
+// underneath. Each dialog must get its own destination back when uncovered.
+describe("dialog refresh URL", () => {
+  it("restores the parent refresh URL after closing a child or going back", async () => {
+    const element = host();
+    const { history } = window;
+    const showWithHistory = async (dialogTag: string) => {
+      await showDialog(element, dialogTag, {}, () => Promise.resolve());
+      return element.shadowRoot!.querySelector(dialogTag) as TestNextDialog;
+    };
+    const popstate = () =>
+      new Promise((resolve) => {
+        window.addEventListener("popstate", resolve, { once: true });
+      });
+
+    try {
+      history.replaceState(null, "");
+      const parent = await showWithHistory("test-manager-next-dialog");
+      const parentState = { ...history.state, refreshUrl: "/parent" };
+      history.replaceState(parentState, "");
+
+      const child = await showWithHistory("test-manager-flow-dialog");
+      expect(history.state).toEqual({ dialog: "test-manager-flow-dialog" });
+      const childState = { ...history.state, refreshUrl: "/child" };
+      history.replaceState(childState, "");
+      const top = await showWithHistory("test-manager-top-dialog");
+      top.close();
+      expect(history.state).toEqual(childState);
+
+      history.back();
+      await popstate();
+      await closeLastDialog();
+      child.close();
+      expect(history.state).toEqual(parentState);
+
+      parent.close();
+      await popstate();
+      expect(history.state).toEqual({ opensDialog: true });
+    } finally {
+      history.replaceState(null, "");
+    }
+  });
+});
+
 // A dialog opened over a level of another dialog (see DialogHistoryMixin)
 // must keep the number of history entries and give the level back, or Back
 // and closing the lower dialog land on the wrong entry.
