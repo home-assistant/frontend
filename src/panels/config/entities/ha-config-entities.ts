@@ -116,12 +116,19 @@ import type {
 import { updateEntityRegistryEntry } from "../../../data/entity/entity_registry";
 import type { EntitySources } from "../../../data/entity/entity_sources";
 import { fetchEntitySourcesWithCache } from "../../../data/entity/entity_sources";
-import type { ExposeEntitySettings } from "../../../data/expose";
+import { isComponentLoaded } from "../../../common/config/is_component_loaded";
+import { ConnectionSubscriptionController } from "../../../data/connection-subscription-controller";
+import type {
+  ExposeEntitySettings,
+  SharingPlatformId,
+} from "../../../data/expose";
 import {
   exposeEntities,
   listExposedEntities,
+  sharingPlatforms,
   voiceAssistants,
 } from "../../../data/expose";
+import { subscribeHomeKit } from "../../../data/homekit";
 import { HELPERS_CRUD } from "../../../data/helpers_crud";
 import type { IntegrationManifest } from "../../../data/integration";
 import {
@@ -162,7 +169,13 @@ import {
   getAssistantsSortableKey,
   getAssistantsTableColumn,
 } from "../voice-assistants/expose/assistants-table-column";
-import { getAvailableAssistants } from "../voice-assistants/expose/available-assistants";
+import {
+  getAvailableAssistants,
+  getSharingPlatforms,
+} from "../voice-assistants/expose/available-assistants";
+
+/** Who an entity is shared with: what it is exposed to, and Apple Home */
+type SharedEntitySettings = ExposeEntitySettings & { homekit?: boolean };
 
 const EXPOSE_TOAST_ID = "entities-expose";
 
@@ -199,10 +212,10 @@ export interface EntityRow extends StateEntity {
 // Local variant of data/expose/getExposedEntityVoiceAssistantIds, which works
 // for entities both with and without a unique ID
 const getVoiceAssistantIds = (
-  exposedEntities: Record<string, ExposeEntitySettings> | undefined,
+  exposedEntities: Record<string, SharedEntitySettings> | undefined,
   entityId: string
 ) =>
-  Object.keys(voiceAssistants).filter(
+  Object.keys(sharingPlatforms).filter(
     (vaId) => exposedEntities?.[entityId]?.[vaId]
   );
 
@@ -335,7 +348,30 @@ export class HaConfigEntities extends LitElement {
   private _activeHiddenColumns?: string[];
 
   private get _availableAssistants() {
-    return getAvailableAssistants(this.cloudStatus, this._hassConfig);
+    return getSharingPlatforms(this.cloudStatus, this._hassConfig);
+  }
+
+  /** The entities Apple Home shares, which it does outside the expose system */
+  @state() private _homekitShared?: Set<string>;
+
+  constructor() {
+    super();
+    new ConnectionSubscriptionController(this, {
+      enabled: () =>
+        this._hassConfig !== undefined &&
+        isComponentLoaded(this._hassConfig, "homekit"),
+      subscribe: (connection) =>
+        subscribeHomeKit(connection, (data) => {
+          this._homekitShared = new Set(
+            Object.entries(data.entities)
+              .filter(
+                ([, info]) =>
+                  info.kind !== "waiting" && info.kind !== "not_added"
+              )
+              .map(([entityId]) => entityId)
+          );
+        }),
+    });
   }
 
   @query("hass-tabs-subpage-data-table", true)
@@ -432,7 +468,8 @@ export class HaConfigEntities extends LitElement {
   private _columns = memoize(
     (
       localize: LocalizeFunc,
-      entitiesToCheck?: any[]
+      entitiesToCheck?: any[],
+      showAssistants = false
     ): DataTableColumnContainer<EntityRow> => ({
       icon: {
         title: "",
@@ -605,7 +642,11 @@ export class HaConfigEntities extends LitElement {
       assistants: getAssistantsTableColumn(
         localize,
         this._availableAssistants,
-        entitiesToCheck
+        entitiesToCheck,
+        undefined,
+        showAssistants,
+        // It lists Apple Home too, which the other tables do not
+        localize("ui.panel.config.entities.picker.headers.shared_with")
       ),
     })
   );
@@ -619,7 +660,7 @@ export class HaConfigEntities extends LitElement {
       entitiesWithoutUniqueId: StateEntity[],
       filters: DataTableFiltersValues,
       filteredItems: DataTableFiltersItems,
-      exposedEntities?: Record<string, ExposeEntitySettings>,
+      exposedEntities?: Record<string, SharedEntitySettings>,
       entries?: ConfigEntry[],
       labelReg?: LabelRegistryEntry[]
     ) => {
@@ -942,7 +983,7 @@ export class HaConfigEntities extends LitElement {
         this._entitiesWithoutUniqueId,
         this._filters,
         this._filteredItems,
-        this._exposedEntities,
+        this._sharedEntities(this._exposedEntities, this._homekitShared),
         this._entries,
         this._labels
       );
@@ -964,7 +1005,11 @@ export class HaConfigEntities extends LitElement {
         back-path="/config"
         .route=${this.route}
         .tabs=${configSections.devices}
-        .columns=${this._columns(this._i18n.localize, filteredEntities)}
+        .columns=${this._columns(
+          this._i18n.localize,
+          filteredEntities,
+          this._filtersByAssistant
+        )}
         .data=${filteredEntities}
         .searchLabel=${this._i18n.localize(
           "ui.panel.config.entities.picker.search",
@@ -990,7 +1035,10 @@ export class HaConfigEntities extends LitElement {
         .initialCollapsedGroups=${this._activeCollapsed}
         .initialSorting=${this._tableSettings.sorting}
         .columnOrder=${this._activeColumnOrder}
-        .hiddenColumns=${this._activeHiddenColumns}
+        .hiddenColumns=${this._hiddenColumns(
+          this._activeHiddenColumns,
+          this._filtersByAssistant
+        )}
         @columns-changed=${this._handleColumnsChanged}
         @sorting-changed=${this._tableSettings.sortingChanged}
         @grouping-changed=${this._tableSettings.groupingChanged}
@@ -1242,6 +1290,16 @@ export class HaConfigEntities extends LitElement {
         ></ha-filter-labels>
         <ha-filter-voice-assistants
           .value=${this._filters["ha-filter-voice-assistants"]}
+          .assistants=${this._filterAssistants(
+            isComponentLoaded(this._hassConfig, "homekit")
+          )}
+          .label=${
+            isComponentLoaded(this._hassConfig, "homekit")
+              ? this._i18n.localize(
+                  "ui.panel.config.entities.picker.headers.shared_with"
+                )
+              : undefined
+          }
           @data-table-filter-changed=${this._filterChanged}
           slot="filter-pane"
           .expanded=${this._expandedFilter === "ha-filter-voice-assistants"}
@@ -1352,6 +1410,45 @@ export class HaConfigEntities extends LitElement {
     this._writeFilters();
   }
 
+  /** Filtered by who an entity is shared with, like from Apple Home */
+  private get _filtersByAssistant(): boolean {
+    return hasFilterSelection(this._filters["ha-filter-voice-assistants"]);
+  }
+
+  private _hiddenColumns = memoize(
+    (hiddenColumns: string[] | undefined, showAssistants: boolean) =>
+      showAssistants
+        ? hiddenColumns?.filter((column) => column !== "assistants")
+        : hiddenColumns
+  );
+
+  // Only this page can tell what Apple Home shares
+  private _filterAssistants = memoize(
+    (homekitLoaded: boolean): SharingPlatformId[] => [
+      ...(Object.keys(voiceAssistants) as SharingPlatformId[]),
+      ...(homekitLoaded ? (["homekit"] as const) : []),
+    ]
+  );
+
+  /** What each entity is exposed to, with Apple Home added */
+  private _sharedEntities = memoize(
+    (
+      exposedEntities: Record<string, ExposeEntitySettings> | undefined,
+      homekitShared: Set<string> | undefined
+    ): Record<string, SharedEntitySettings> | undefined => {
+      if (!exposedEntities || !homekitShared?.size) {
+        return exposedEntities;
+      }
+      const shared: Record<string, SharedEntitySettings> = {
+        ...exposedEntities,
+      };
+      homekitShared.forEach((entityId) => {
+        shared[entityId] = { ...shared[entityId], homekit: true };
+      });
+      return shared;
+    }
+  );
+
   private _fetchExposedEntities = async () => {
     try {
       this._exposedEntities = (
@@ -1402,7 +1499,8 @@ export class HaConfigEntities extends LitElement {
       stateEntityAdded ||
       changedProps.has("_entities") ||
       changedProps.has("_entitySources") ||
-      changedProps.has("_exposedEntities")
+      changedProps.has("_exposedEntities") ||
+      changedProps.has("_homekitShared")
     ) {
       // represent all entities without unique id
       // (entities present in the states but not in fullEntitiesContext)
@@ -1758,7 +1856,7 @@ ${rejected
         this._entitiesWithoutUniqueId,
         this._filters,
         this._filteredItems,
-        this._exposedEntities,
+        this._sharedEntities(this._exposedEntities, this._homekitShared),
         this._entries,
         this._labels
       );
@@ -1802,7 +1900,16 @@ ${rejected
 
   private _handleColumnsChanged(ev: CustomEvent) {
     this._activeColumnOrder = ev.detail.columnOrder;
-    this._activeHiddenColumns = ev.detail.hiddenColumns;
+    const hiddenColumns: string[] | undefined = ev.detail.hiddenColumns;
+    // While filtering by assistant the table gets the hidden columns without
+    // the assistants column, so it would forget that the user hides it
+    this._activeHiddenColumns =
+      this._filtersByAssistant &&
+      this._activeHiddenColumns?.includes("assistants") &&
+      hiddenColumns &&
+      !hiddenColumns.includes("assistants")
+        ? [...hiddenColumns, "assistants"]
+        : hiddenColumns;
   }
 
   private _handleBulkAction(ev: HaDropdownSelectEvent) {

@@ -6,7 +6,8 @@ import { styleMap } from "lit/directives/style-map";
 import { consume } from "../../../../common/decorators/consume";
 import { slugify } from "../../../../common/string/slugify";
 import { internationalizationContext } from "../../../../data/context";
-import { voiceAssistants } from "../../../../data/expose";
+import type { SharingPlatformId } from "../../../../data/expose";
+import { sharingPlatforms } from "../../../../data/expose";
 import "../../../../components/ha-svg-icon";
 import "../../../../components/ha-tooltip";
 import "../../../../components/voice-assistant-brand-icon";
@@ -21,11 +22,10 @@ export class VoiceAssistantExposeAssistantIcon extends LitElement {
 
   @property({ type: Boolean }) public manual = false;
 
-  @property() public assistant?:
-    "conversation" | "cloud.alexa" | "cloud.google_assistant";
+  @property() public assistant?: SharingPlatformId;
 
   render() {
-    if (!this.assistant || !voiceAssistants[this.assistant]) return nothing;
+    if (!this.assistant || !sharingPlatforms[this.assistant]) return nothing;
     const id = slugify(this.id) + "-" + this.assistant;
     return html`
       <div class="container" id=${id}>
