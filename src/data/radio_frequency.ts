@@ -1,6 +1,6 @@
 import { formatNumberWithUnit } from "../common/number/format_number";
 import type { FrontendLocaleData } from "./translation";
-import type { HomeAssistant } from "../types";
+import type { CallWS, HomeAssistant } from "../types";
 
 export const DOMAIN = "radio_frequency";
 
@@ -40,6 +40,17 @@ export const fetchRadioFrequencyDevices = async (
     })),
   ];
 };
+
+/** A config entry that uses radio frequency entities, like a fan it controls. */
+export interface RadioFrequencyConsumer {
+  config_entry_id: string;
+  entity_ids: string[];
+}
+
+export const fetchRadioFrequencyConsumers = (hass: { callWS: CallWS }) =>
+  hass.callWS<{ consumers: RadioFrequencyConsumer[] }>({
+    type: "radio_frequency/list_consumers",
+  });
 
 const FREQUENCY_UNITS: [number, string][] = [
   [1e9, "GHz"],

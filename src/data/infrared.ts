@@ -1,7 +1,7 @@
 import { computeDeviceName } from "../common/entity/compute_device_name";
 import { computeDomain } from "../common/entity/compute_domain";
 import { computeEntityEntryName } from "../common/entity/compute_entity_name_display";
-import type { HomeAssistant } from "../types";
+import type { CallWS, HomeAssistant } from "../types";
 import { UNAVAILABLE, UNKNOWN } from "./entity/entity";
 
 // The infrared integration is an entity-type integration: its emitter and
@@ -33,6 +33,17 @@ interface InfraredProxyEntity {
   online: boolean;
   last_used?: string;
 }
+
+/** A config entry that uses infrared entities, like a TV it controls. */
+export interface InfraredConsumer {
+  config_entry_id: string;
+  entity_ids: string[];
+}
+
+export const fetchInfraredConsumers = (hass: { callWS: CallWS }) =>
+  hass.callWS<{ consumers: InfraredConsumer[] }>({
+    type: "infrared/list_consumers",
+  });
 
 // Collect the infrared proxy entities from the entity registry. A proxy is an
 // entity in the `infrared` domain, classified as emitter or receiver by its

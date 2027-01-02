@@ -3,6 +3,7 @@ import type {
   ESPHomeDeviceCapabilities,
   ESPHomeDeviceWizard,
 } from "../../data/esphome";
+import type { ESPHomeRemoteConsumers } from "../../data/esphome_setup";
 
 export const loadESPHomeDeviceSetupDialog = () =>
   import("./dialog-esphome-device-setup");
@@ -12,6 +13,7 @@ export interface ESPHomeDeviceSetupDialogParams {
   deviceName?: string;
   capabilities?: ESPHomeDeviceCapabilities;
   wizard?: ESPHomeDeviceWizard;
+  remoteConsumers?: ESPHomeRemoteConsumers;
   mediaPlayerSupported?: boolean;
   dialogClosedCallback?: () => void;
 }
