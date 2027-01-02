@@ -26,6 +26,7 @@ import { UNAVAILABLE, UNKNOWN } from "../../../data/entity/entity";
 import type { ImageEntity } from "../../../data/image";
 import { computeImageUrl } from "../../../data/image";
 import { showNumberSlider } from "../../../data/number";
+import { getSelectedOption } from "../../../data/select";
 import "../../../panels/lovelace/components/hui-timestamp-display";
 import type {
   HomeAssistantConnection,
@@ -320,7 +321,7 @@ class EntityPreviewRow extends LitElement {
       return html`
         <ha-select
           .label=${this._formatters.formatEntityName(stateObj)}
-          .value=${stateObj.state}
+          .value=${getSelectedOption(stateObj)}
           .disabled=${disabled}
           .options=${
             stateObj.attributes.options?.map((option) => ({
