@@ -18,6 +18,7 @@ export const baseTriggerStruct = object({
 export const optionStruct = object({
   alias: optional(string()),
   note: optional(string()),
+  enabled: optional(boolean()),
   conditions: union([string(), object(), array(union([string(), object()]))]),
   sequence: union([object(), array(object())]),
 });

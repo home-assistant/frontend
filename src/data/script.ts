@@ -216,6 +216,7 @@ export interface ForEachRepeat extends BaseRepeat {
 export interface Option {
   alias?: string;
   note?: string;
+  enabled?: boolean;
   conditions: string | Condition[];
   sequence: Action | Action[];
 }
