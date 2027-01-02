@@ -24,6 +24,20 @@ const SCHEMA = [
     name: "detail",
     selector: { boolean: {} },
   },
+  {
+    type: "grid",
+    name: "limits",
+    schema: [
+      {
+        name: "min",
+        selector: { number: { mode: "box", step: "any" } },
+      },
+      {
+        name: "max",
+        selector: { number: { mode: "box", step: "any" } },
+      },
+    ],
+  },
 ] as const satisfies HaFormSchema[];
 
 @customElement("hui-trend-graph-card-feature-editor")

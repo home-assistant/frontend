@@ -182,6 +182,10 @@ class HuiHistoryChartCardFeature
     }
     const width = this.clientWidth;
     const height = this.clientHeight;
+    const yLimits = {
+      minY: this._config?.limits?.min,
+      maxY: this._config?.limits?.max,
+    };
 
     // History not loaded yet: show the loading state based on the current state.
     if (!this._stateHistory) {
@@ -193,7 +197,8 @@ class HuiHistoryChartCardFeature
         limitedHistoryFromStateObj(stateObj),
         width,
         height,
-        10
+        10,
+        yLimits
       );
       this._coordinates = points;
       this._yAxisOrigin = yAxisOrigin;
@@ -218,6 +223,7 @@ class HuiHistoryChartCardFeature
       {
         minX: now - hourToShow * HOUR,
         maxX: now,
+        ...yLimits,
       },
       useMean
     );
