@@ -7,11 +7,20 @@ import { consume } from "../common/decorators/consume";
 import { connectionContext, uiContext } from "../data/context";
 import { subscribeLabFeature } from "../data/labs";
 
+// Each frame in which a snowflake moves redraws the whole page. All snowflakes
+// step on one shared clock, so the page is only redrawn at this rate instead of
+// at the refresh rate of the display.
+const FRAMES_PER_SECOND = 30;
+
+// Number of equal segments in the `fall` keyframes. The timing function applies
+// to each segment.
+const KEYFRAME_SEGMENTS = 4;
+
 interface Snowflake {
   id: number;
   left: number;
   size: number;
-  duration: number;
+  steps: number;
   delay: number;
   rotation: number;
 }
@@ -102,8 +111,13 @@ export class HaSnowflakes extends LitElement {
         id: i,
         left: Math.random() * 100, // Random position from 0-100%
         size: Math.random() * 12 + 8, // Random size between 8-20px
-        duration: Math.random() * 8 + 8, // Random duration between 8-16s
-        delay: Math.random() * 8, // Random delay between 0-8s
+        // Random duration between 8-16s, in whole frames per keyframe segment
+        steps: Math.round(
+          ((Math.random() * 8 + 8) * FRAMES_PER_SECOND) / KEYFRAME_SEGMENTS
+        ),
+        // Random delay between 0-8s, in whole frames
+        delay:
+          Math.round(Math.random() * 8 * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
         rotation: Math.random() * 720 - 360, // Random starting rotation -360 to 360deg
       });
     }
@@ -137,7 +151,8 @@ export class HaSnowflakes extends LitElement {
                 left: `${flake.left}%`,
                 width: `${flake.size}px`,
                 height: `${flake.size}px`,
-                "animation-duration": `${flake.duration}s`,
+                "animation-duration": `${(flake.steps * KEYFRAME_SEGMENTS) / FRAMES_PER_SECOND}s`,
+                "animation-timing-function": `steps(${flake.steps})`,
                 "animation-delay": `${flake.delay}s`,
                 "--rotation": `${flake.rotation}deg`,
               })}
@@ -184,7 +199,7 @@ export class HaSnowflakes extends LitElement {
       opacity: 0.7;
       user-select: none;
       pointer-events: none;
-      animation: fall linear infinite;
+      animation: fall infinite;
     }
 
     .light .snowflake {
@@ -195,8 +210,9 @@ export class HaSnowflakes extends LitElement {
       color: #fff;
     }
 
+    /* Keeps the animation running, so the snowflake stays on the shared clock */
     .snowflake.hide-narrow {
-      display: none;
+      visibility: hidden;
     }
 
     @keyframes fall {
