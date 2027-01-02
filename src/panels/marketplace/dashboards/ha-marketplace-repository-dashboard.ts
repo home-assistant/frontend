@@ -111,7 +111,15 @@ import {
   CONNECTIVITY_FILTER,
   INTEGRATION_CATEGORY_FILTER,
 } from "./dashboard-repositories";
-import { isCommunityOrganization, repositoryAuthors } from "../tools/authors";
+import {
+  authorUrl,
+  isCommunityOrganization,
+  repositoryAuthors,
+} from "../tools/authors";
+import {
+  isForgeRepository,
+  repositoryWebUrl,
+} from "../../../data/marketplace/repository-source";
 import {
   markdownWithRepositoryContext,
   repositoryUrl,
@@ -247,7 +255,9 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
     );
 
     if (!existing && category) {
+      // Only a repository on GitHub needs GitHub connected
       if (
+        !isForgeRepository(requestedRepository) &&
         !ensureGitHubConnected(
           this,
           this._api,
@@ -287,7 +297,10 @@ export class HaMarketplaceRepositoryDashboard extends LitElement {
       try {
         await addMarketplaceRepository(
           this._api,
-          requestedRepository,
+          // A forge repository is added by its address, its name leaves out https
+          isForgeRepository(requestedRepository)
+            ? repositoryWebUrl(requestedRepository)
+            : requestedRepository,
           category
         );
         existing = findRepository(
@@ -968,7 +981,7 @@ type: module</pre>`,
   private _renderCommunity(repository: RepositoryInfo) {
     const localize = this._i18n.localize;
     const authors = this._getAuthors(repository);
-    const github = `https://github.com/${repository.full_name}`;
+    const source = repositoryWebUrl(repository.full_name);
 
     return html`<ha-card outlined class="community">
       <div class="card-content">
@@ -984,7 +997,7 @@ type: module</pre>`,
           ${
             authors.length
               ? localize("ui.panel.marketplace.repository.community.made_by", {
-                  authors: this._authorLinks(authors),
+                  authors: this._authorLinks(repository, authors),
                   count: authors.length,
                 })
               : localize(
@@ -996,7 +1009,7 @@ type: module</pre>`,
       <div class="card-actions">
         <ha-button
           appearance="plain"
-          href=${github}
+          href=${source}
           target="_blank"
           rel="noreferrer"
         >
@@ -1004,7 +1017,7 @@ type: module</pre>`,
         </ha-button>
         <ha-button
           appearance="plain"
-          href=${`${github}/issues`}
+          href=${`${source}/issues`}
           target="_blank"
           rel="noreferrer"
         >
@@ -1014,8 +1027,8 @@ type: module</pre>`,
     </ha-card>`;
   }
 
-  // Authors are GitHub accounts, listed the way the language lists names
-  private _authorLinks(authors: string[]) {
+  // Listed the way the language lists names
+  private _authorLinks(repository: RepositoryInfo, authors: string[]) {
     return html`${new Intl.ListFormat(this._i18n.locale.language, {
       style: "long",
       type: "conjunction",
@@ -1024,7 +1037,7 @@ type: module</pre>`,
       .map((part) =>
         part.type === "element"
           ? html`<a
-              href="https://github.com/${part.value}"
+              href=${authorUrl(repository, part.value)}
               target="_blank"
               rel="noreferrer"
               >${part.value}</a

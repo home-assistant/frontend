@@ -70,6 +70,34 @@ const repository = (extra: Partial<RepositoryBase>) =>
   }) as RepositoryBase;
 
 describe("repositoryMenuItems", () => {
+  it.each([
+    ["owner/repository", "https://github.com/owner/repository"],
+    ["codeberg.org/owner/repository", "https://codeberg.org/owner/repository"],
+  ])("opens %s where it is", (fullName, url) => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const entries = repositoryMenuItems(
+      PAGE,
+      API,
+      repository({ full_name: fullName }),
+      localize
+    );
+
+    for (const entry of entries) {
+      if (
+        "value" in entry &&
+        ["repository", "issue_tracker"].includes(entry.value)
+      ) {
+        entry.action();
+      }
+    }
+
+    expect(open.mock.calls.map(([opened]) => opened)).toEqual([
+      url,
+      `${url}/issues`,
+    ]);
+    open.mockRestore();
+  });
+
   it("links the issue tracker, and not the resource file of a card", () => {
     const entries = repositoryMenuItems(
       PAGE,

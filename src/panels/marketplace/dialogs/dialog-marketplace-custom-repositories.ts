@@ -212,20 +212,9 @@ export class DialogMarketplaceCustomRepositories extends DialogMixin<Marketplace
       return;
     }
 
-    // Connect first and then add what was typed, so one press is enough.
-    if (!this._githubConnected) {
-      this._githubConnected = await showConnectGitHubFlow(
-        this,
-        this._api,
-        this._i18n.localize
-      );
-      if (!this._githubConnected || !this.isConnected) {
-        return;
-      }
-    }
-
     // What was asked for, the form can change while it is found out
     const { repository } = this._data;
+    let needsGitHub = false;
     this._waiting = true;
     try {
       let category = this._data.category;
@@ -254,18 +243,31 @@ export class DialogMarketplaceCustomRepositories extends DialogMixin<Marketplace
         return;
       }
 
-      // GitHub got disconnected after the dialog opened, the hint comes back
-      // and the next press connects again.
-      if (isWebSocketError(err, ERROR_GITHUB_NOT_CONNECTED)) {
-        this._githubConnected = false;
-        return;
+      // The backend knows which links are on GitHub, only those need it
+      needsGitHub = isWebSocketError(err, ERROR_GITHUB_NOT_CONNECTED);
+      if (!needsGitHub) {
+        this._errors = {
+          base: marketplaceErrorMessage(err, this._i18n.localize),
+        };
       }
-
-      this._errors = {
-        base: marketplaceErrorMessage(err, this._i18n.localize),
-      };
     } finally {
       this._waiting = false;
+    }
+
+    if (needsGitHub) {
+      await this._connectAndAdd();
+    }
+  }
+
+  // Connects GitHub and then adds what was typed, so one press is enough
+  private async _connectAndAdd() {
+    this._githubConnected = await showConnectGitHubFlow(
+      this,
+      this._api,
+      this._i18n.localize
+    );
+    if (this._githubConnected && this.isConnected) {
+      await this._addRepository();
     }
   }
 

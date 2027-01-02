@@ -8,11 +8,16 @@ import {
   mdiInformationOutline,
   mdiMoonNew,
   mdiReload,
+  mdiSourceRepository,
   mdiTestTube,
   mdiTestTubeOff,
 } from "@mdi/js";
 import { html } from "lit";
 import { navigate } from "../../../common/navigate";
+import {
+  isForgeRepository,
+  repositoryWebUrl,
+} from "../../../data/marketplace/repository-source";
 import type { LocalizeFunc } from "../../../common/translations/localize";
 import type { ConfigEntry } from "../../../data/config_entries";
 import {
@@ -186,11 +191,13 @@ export const repositoryMenuItems = (
   entries.push(
     {
       value: "repository",
-      path: mdiGithub,
+      path: isForgeRepository(repository.full_name)
+        ? mdiSourceRepository
+        : mdiGithub,
       label: localize("ui.panel.marketplace.common.repository"),
       action: () =>
         window.open(
-          `https://github.com/${repository.full_name}`,
+          repositoryWebUrl(repository.full_name),
           "_blank",
           "noreferrer=true"
         ),
@@ -308,7 +315,7 @@ export const repositoryMenuItems = (
       label: localize("ui.panel.marketplace.repository_menu.issue_tracker"),
       action: () =>
         window.open(
-          `https://github.com/${repository.full_name}/issues`,
+          `${repositoryWebUrl(repository.full_name)}/issues`,
           "_blank",
           "noreferrer=true"
         ),

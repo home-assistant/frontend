@@ -549,6 +549,36 @@ describe("ha-marketplace-repository-dashboard", () => {
     );
   });
 
+  it.each([
+    { owner: "owner", added: false },
+    { owner: "codeberg.org/owner", added: true },
+  ])(
+    "adds from a My link to $owner without GitHub: $added",
+    async ({ owner, added }) => {
+      window.history.replaceState(
+        null,
+        "",
+        `/?owner=${owner}&repository=new&category=integration`
+      );
+      if (added) {
+        vi.mocked(showConfirmationDialog).mockResolvedValueOnce(true);
+      }
+
+      const { page, sendMessagePromise } = await openRepositoryPage(
+        async (repositoryId) => repositoryInfo(repositoryId),
+        repositoryRoute("1")
+      );
+      await settle(page);
+
+      const asked = sendMessagePromise.mock.calls
+        .map(([message]) => message)
+        .filter((message) => message.type === "marketplace/repositories/add")
+        .map((message) => message.repository);
+      // the backend knows a forge repository by its address
+      expect(asked).toEqual(added ? [`https://${owner}/new`] : []);
+    }
+  );
+
   it("shows an error when adding from a My link fails without a message", async () => {
     window.history.replaceState(
       null,
@@ -813,7 +843,13 @@ describe("ha-marketplace-repository-dashboard", () => {
     await settle(page);
     const container = document.createElement("div");
 
-    render(getInternals(page)._authorLinks(["piitaya", "frenck"]), container);
+    render(
+      getInternals(page)._authorLinks(
+        repositoryInfo("1", { authors: ["@piitaya", "@frenck"] }),
+        ["piitaya", "frenck"]
+      ),
+      container
+    );
 
     expect(
       [...container.querySelectorAll("a")].map((link) => [

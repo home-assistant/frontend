@@ -27,6 +27,41 @@ const repository = {
   default_branch: "main",
 } as RepositoryInfo;
 
+describe("a repository on another forge", () => {
+  const onForge = {
+    ...repository,
+    full_name: "codeberg.org/owner/repo",
+  } as RepositoryInfo;
+
+  it.each([
+    [
+      "docs/setup.md",
+      "https://codeberg.org/owner/repo/src/v1.0.0/docs/setup.md",
+    ],
+    [
+      "/images/card.png",
+      "https://codeberg.org/api/v1/repos/owner/repo/raw/images/card.png?ref=v1.0.0",
+    ],
+    ["https://example.com/card.png", "https://example.com/card.png"],
+  ])("shows %s from that forge", (input, output) => {
+    expect(repositoryUrl(onForge)(input)).toBe(output);
+  });
+
+  it("shows a document of a version that is a commit", () => {
+    expect(
+      repositoryUrl({ ...onForge, available_version: "5426875" })("SETUP.md")
+    ).toBe("https://codeberg.org/owner/repo/src/commit/5426875/SETUP.md");
+  });
+
+  it("links issues to that forge, of another repository there too", () => {
+    expect(
+      markdownWithRepositoryContext("Fixed #12, see other/project#3.", onForge)
+    ).toBe(
+      "Fixed [#12](https://codeberg.org/owner/repo/issues/12), see [other/project#3](https://codeberg.org/other/project/issues/3)."
+    );
+  });
+});
+
 describe("repositoryUrl", () => {
   const url = repositoryUrl(repository);
 
