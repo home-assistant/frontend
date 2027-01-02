@@ -6,7 +6,7 @@ import { computeAreaName } from "../../../../common/entity/compute_area_name";
 import { computeDeviceName } from "../../../../common/entity/compute_device_name";
 import { computeDomain } from "../../../../common/entity/compute_domain";
 import { getEntityAreaId } from "../../../../common/entity/context/get_entity_context";
-import { stripDiacritics } from "../../../../common/string/strip-diacritics";
+import { normalizeSearchText } from "../../../../common/string/normalize-search-text";
 import {
   hasFilterSelection,
   listFilterValue,
@@ -325,7 +325,7 @@ export const hasStatesFilter = (filters: DataTableFiltersValues): boolean =>
           )
   );
 
-const normalize = (text: string) => stripDiacritics(text.toLowerCase());
+const normalize = (text: string) => normalizeSearchText(text.toLowerCase());
 
 const attributeValueText = (value: StateAttributeValue): string =>
   value instanceof Object ? JSON.stringify(value) : String(value);
