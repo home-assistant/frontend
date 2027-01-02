@@ -94,7 +94,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
 
   @state()
   @consumeLocalize()
-  private _localize!: LocalizeFunc;
+  private _localize?: LocalizeFunc;
 
   @state()
   @consume({
@@ -102,7 +102,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
     subscribe: true,
     transform: ({ formatEntityName }) => formatEntityName,
   })
-  private _formatEntityName!: HomeAssistantFormatters["formatEntityName"];
+  private _formatEntityName?: HomeAssistantFormatters["formatEntityName"];
 
   @state()
   @consume({
@@ -110,7 +110,7 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
     subscribe: true,
     transform: ({ hassUrl }) => hassUrl,
   })
-  private _hassUrl!: HomeAssistantConnection["hassUrl"];
+  private _hassUrl?: HomeAssistantConnection["hassUrl"];
 
   @state()
   @consume({ context: brandsAccessTokenContext, subscribe: true })
@@ -160,7 +160,12 @@ export class HuiEntityBadge extends LitElement implements LovelaceBadge {
   );
 
   protected render() {
-    if (!this._config) {
+    if (
+      !this._config ||
+      !this._localize ||
+      !this._formatEntityName ||
+      !this._hassUrl
+    ) {
       return nothing;
     }
 
