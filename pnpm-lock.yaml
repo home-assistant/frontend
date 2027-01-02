@@ -193,7 +193,7 @@ overrides:
 patchedDependencies:
   '@lit-labs/virtualizer@2.1.1': 4d386fe4b53ca7a06a1e1e619a00b83fed0855daf40cca999331e59edc465eeb
   echarts@6.1.0: bcc106803100261dd35cc3bf61cbe9496e3e1e9c3c181e911f28382bc76dd6be
-  sortablejs@1.15.7: f25f02dcc8720341c3cfac312e0502081328108270852ad039187c2c5e2ea432
+  sortablejs@1.15.7: d229cddc595a7defe647f859930ff087bed3de96d13a87693a52cd3a8a71d7fc
   tinykeys@4.0.1: cdc7ece96d53357d38ff3c124a2553f86e3a5dc333d641d223eb6f07e28275f0
   workbox-build@7.4.1: 75e6346ad8d8af554c167f77ac7d9b9652f010398efdc6b399925a4795133099
 
@@ -443,7 +443,7 @@ importers:
         version: 2.8.1
       sortablejs:
         specifier: 1.15.7
-        version: 1.15.7(patch_hash=f25f02dcc8720341c3cfac312e0502081328108270852ad039187c2c5e2ea432)
+        version: 1.15.7(patch_hash=d229cddc595a7defe647f859930ff087bed3de96d13a87693a52cd3a8a71d7fc)
       stacktrace-js:
         specifier: 2.0.2
         version: 2.0.2
@@ -16624,7 +16624,7 @@ snapshots:
       ip-address: 10.7.8
       smart-buffer: 4.2.0
 
-  sortablejs@1.15.7(patch_hash=f25f02dcc8720341c3cfac312e0502081328108270852ad039187c2c5e2ea432): {}
+  sortablejs@1.15.7(patch_hash=d229cddc595a7defe647f859930ff087bed3de96d13a87693a52cd3a8a71d7fc): {}
 
   source-map-js@1.3.0: {}
 

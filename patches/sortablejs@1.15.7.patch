@@ -1,8 +1,43 @@
 diff --git a/modular/sortable.core.esm.js b/modular/sortable.core.esm.js
-index cb433ff25353f4836d2ffc813356f945f42acc6b..0a86ad22d05390a5b9ef002905fcd5926852b956 100644
+index cb433ff25353f4836d2ffc813356f945f42acc6b..700456d6e2a1b5397844d5d6f875fc3a473fcdea 100644
 --- a/modular/sortable.core.esm.js
 +++ b/modular/sortable.core.esm.js
-@@ -1777,11 +1777,16 @@ Sortable.prototype = /** @lends Sortable.prototype */{
+@@ -228,6 +228,15 @@ function find(ctx, tagName, iterator) {
+   }
+   return [];
+ }
++function deepElementFromPoint(x, y) {
++  var elem = document.elementFromPoint(x, y);
++  while (elem && elem.shadowRoot) {
++    var inner = elem.shadowRoot.elementFromPoint(x, y);
++    if (!inner || inner === elem) break;
++    elem = inner;
++  }
++  return elem;
++}
+ function getWindowScrollingElement() {
+   var scrollingElement = document.scrollingElement;
+   if (scrollingElement) {
+@@ -435,7 +444,8 @@ function indexOfObject(arr, obj) {
+   }
+   return -1;
+ }
+-function getParentAutoScrollElement(el, includeSelf) {
++// With `composed`, also look for scrollable elements in the shadow trees around el
++function getParentAutoScrollElement(el, includeSelf, composed) {
+   // skip to window
+   if (!el || !el.getBoundingClientRect) return getWindowScrollingElement();
+   var elem = el;
+@@ -451,7 +461,7 @@ function getParentAutoScrollElement(el, includeSelf) {
+       }
+     }
+     /* jshint boss:true */
+-  } while (elem = elem.parentNode);
++  } while (elem = composed ? elem.assignedSlot || getParentOrHost(elem) : elem.parentNode);
+   return getWindowScrollingElement();
+ }
+ function extend(dst, src) {
+@@ -1777,11 +1787,16 @@ Sortable.prototype = /** @lends Sortable.prototype */{
          }
          if (_onMove(rootEl, el, dragEl, dragRect, target, targetRect, evt, !!target) !== false) {
            capture();
@@ -24,7 +59,7 @@ index cb433ff25353f4836d2ffc813356f945f42acc6b..0a86ad22d05390a5b9ef002905fcd592
            }
            parentEl = el; // actualization
  
-@@ -1798,7 +1803,12 @@ Sortable.prototype = /** @lends Sortable.prototype */{
+@@ -1798,7 +1813,12 @@ Sortable.prototype = /** @lends Sortable.prototype */{
          targetRect = getRect(target);
          if (_onMove(rootEl, el, dragEl, dragRect, target, targetRect, evt, false) !== false) {
            capture();
@@ -38,7 +73,7 @@ index cb433ff25353f4836d2ffc813356f945f42acc6b..0a86ad22d05390a5b9ef002905fcd592
            parentEl = el; // actualization
  
            changed();
-@@ -1818,7 +1828,7 @@ Sortable.prototype = /** @lends Sortable.prototype */{
+@@ -1818,7 +1838,7 @@ Sortable.prototype = /** @lends Sortable.prototype */{
            pastFirstInvertThresh = false;
            isCircumstantialInvert = !differentRowCol && options.invertSwap || differentLevel;
          }
@@ -47,7 +82,7 @@ index cb433ff25353f4836d2ffc813356f945f42acc6b..0a86ad22d05390a5b9ef002905fcd592
          var sibling;
          if (direction !== 0) {
            // Check if target is beside dragEl in respective direction (ignoring hidden elements)
-@@ -1845,10 +1855,15 @@ Sortable.prototype = /** @lends Sortable.prototype */{
+@@ -1845,10 +1865,15 @@ Sortable.prototype = /** @lends Sortable.prototype */{
            _silent = true;
            setTimeout(_unsilent, 30);
            capture();
@@ -67,7 +102,7 @@ index cb433ff25353f4836d2ffc813356f945f42acc6b..0a86ad22d05390a5b9ef002905fcd592
            }
  
            // Undo chrome's scroll adjustment (has no effect on other browsers)
-@@ -2242,19 +2257,48 @@ function _disableDraggable(el) {
+@@ -2242,19 +2267,48 @@ function _disableDraggable(el) {
  function _unsilent() {
    _silent = false;
  }
@@ -117,3 +152,72 @@ index cb433ff25353f4836d2ffc813356f945f42acc6b..0a86ad22d05390a5b9ef002905fcd592
    var mouseOnAxis = vertical ? evt.clientY : evt.clientX,
      targetLength = vertical ? targetRect.height : targetRect.width,
      targetS1 = vertical ? targetRect.top : targetRect.left,
+@@ -2438,7 +2492,7 @@ function AutoScrollPlugin() {
+   AutoScroll.prototype = {
+     dragStarted: function dragStarted(_ref) {
+       var originalEvent = _ref.originalEvent;
+-      if (this.sortable.nativeDraggable) {
++      if (this.sortable.nativeDraggable && !originalEvent.touches && originalEvent.pointerType !== 'touch') {
+         on(document, 'dragover', this._handleAutoScroll);
+       } else {
+         if (this.options.supportPointer) {
+@@ -2458,13 +2512,10 @@ function AutoScrollPlugin() {
+       }
+     },
+     drop: function drop() {
+-      if (this.sortable.nativeDraggable) {
+-        off(document, 'dragover', this._handleAutoScroll);
+-      } else {
+-        off(document, 'pointermove', this._handleFallbackAutoScroll);
+-        off(document, 'touchmove', this._handleFallbackAutoScroll);
+-        off(document, 'mousemove', this._handleFallbackAutoScroll);
+-      }
++      off(document, 'dragover', this._handleAutoScroll);
++      off(document, 'pointermove', this._handleFallbackAutoScroll);
++      off(document, 'touchmove', this._handleFallbackAutoScroll);
++      off(document, 'mousemove', this._handleFallbackAutoScroll);
+       clearPointerElemChangedInterval();
+       clearAutoScrolls();
+       cancelThrottle();
+@@ -2480,7 +2531,7 @@ function AutoScrollPlugin() {
+       var _this = this;
+       var x = (evt.touches ? evt.touches[0] : evt).clientX,
+         y = (evt.touches ? evt.touches[0] : evt).clientY,
+-        elem = document.elementFromPoint(x, y);
++        elem = fallback ? deepElementFromPoint(x, y) : document.elementFromPoint(x, y);
+       touchEvt$1 = evt;
+ 
+       // IE does not seem to have native autoscroll,
+@@ -2491,12 +2542,12 @@ function AutoScrollPlugin() {
+         autoScroll(evt, this.options, elem, fallback);
+ 
+         // Listener for pointer element change
+-        var ogElemScroller = getParentAutoScrollElement(elem, true);
++        var ogElemScroller = getParentAutoScrollElement(elem, true, fallback);
+         if (scrolling && (!pointerElemChangedInterval || x !== lastAutoScrollX || y !== lastAutoScrollY)) {
+           pointerElemChangedInterval && clearPointerElemChangedInterval();
+           // Detect for pointer elem change, emulating native DnD behaviour
+           pointerElemChangedInterval = setInterval(function () {
+-            var newElem = getParentAutoScrollElement(document.elementFromPoint(x, y), true);
++            var newElem = getParentAutoScrollElement(fallback ? deepElementFromPoint(x, y) : document.elementFromPoint(x, y), true, fallback);
+             if (newElem !== ogElemScroller) {
+               ogElemScroller = newElem;
+               clearAutoScrolls();
+@@ -2548,7 +2599,7 @@ var autoScroll = throttle(function (evt, options, rootEl, isFallback) {
+     scrollEl = options.scroll;
+     scrollCustomFn = options.scrollFn;
+     if (scrollEl === true) {
+-      scrollEl = getParentAutoScrollElement(rootEl, true);
++      scrollEl = getParentAutoScrollElement(rootEl, true, isFallback);
+     }
+   }
+   var layersOut = 0;
+@@ -2612,7 +2663,7 @@ var autoScroll = throttle(function (evt, options, rootEl, isFallback) {
+       }
+     }
+     layersOut++;
+-  } while (options.bubbleScroll && currentParent !== winScroller && (currentParent = getParentAutoScrollElement(currentParent, false)));
++  } while (options.bubbleScroll && currentParent !== winScroller && (currentParent = getParentAutoScrollElement(currentParent, false, isFallback)));
+   scrolling = scrollThisInstance; // in case another function catches scrolling as false in between when it is not
+ }, 30);
+ 
