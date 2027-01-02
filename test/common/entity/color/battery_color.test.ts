@@ -19,12 +19,19 @@ describe("battery_color", () => {
   });
 
   it("should return red for low battery level", () => {
-    let color = batteryStateColorProperty("20");
-    expect(color).toBe("--state-sensor-battery-low-color");
-    color = batteryStateColorProperty("19.999");
+    let color = batteryStateColorProperty("19.999");
     expect(color).toBe("--state-sensor-battery-low-color");
     color = batteryStateColorProperty("-20");
     expect(color).toBe("--state-sensor-battery-low-color");
+  });
+
+  it("should only return red below the battery threshold", () => {
+    let color = batteryStateColorProperty("20");
+    expect(color).toBe("--state-sensor-battery-medium-color");
+    color = batteryStateColorProperty("40", 50);
+    expect(color).toBe("--state-sensor-battery-low-color");
+    color = batteryStateColorProperty("0", 0);
+    expect(color).toBe("--state-sensor-battery-medium-color");
   });
 
   // add nan test

@@ -13,6 +13,7 @@ import {
   mdiBatteryUnknown,
 } from "@mdi/js";
 import type { HassEntityState } from "home-assistant-js-websocket";
+import { isBatteryLow } from "./battery_low";
 
 const BATTERY_ICONS = {
   10: "mdi:battery-10",
@@ -54,6 +55,27 @@ const BATTERY_CHARGING_ICONS = {
 export const batteryIcon = (stateObj: HassEntityState, state?: string) => {
   const level = state ?? stateObj.state;
   return batteryLevelIcon(level);
+};
+
+/** Icon of a battery percentage sensor, with the alert only when low. */
+export const batterySensorIcon = (
+  state: string,
+  batteryThreshold?: number | null
+): string | undefined => {
+  const level = Number(state);
+  if (isNaN(level)) {
+    return undefined;
+  }
+  if (isBatteryLow(level, batteryThreshold)) {
+    return "mdi:battery-alert";
+  }
+  if (level < 10) {
+    return "mdi:battery-outline";
+  }
+  if (level >= 100) {
+    return "mdi:battery";
+  }
+  return `mdi:battery-${Math.floor(level / 10) * 10}`;
 };
 
 export const batteryLevelIcon = (

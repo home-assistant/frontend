@@ -1,4 +1,5 @@
 import type { HassEntityState } from "home-assistant-js-websocket";
+import { batterySensorIcon } from "./battery_icon";
 import { computeStateDomain } from "./compute_state_domain";
 import { updateIcon } from "./update_icon";
 import { deviceTrackerIcon } from "./device_tracker_icon";
@@ -10,6 +11,24 @@ export const stateIcon = (
   const domain = computeStateDomain(stateObj);
   const compareState = state ?? stateObj.state;
   switch (domain) {
+    case "binary_sensor":
+      if (
+        stateObj.attributes.device_class === "battery" &&
+        compareState === "on"
+      ) {
+        return "mdi:battery-alert";
+      }
+      break;
+
+    case "sensor":
+      if (stateObj.attributes.device_class === "battery") {
+        return batterySensorIcon(
+          compareState,
+          stateObj.attributes.battery_threshold
+        );
+      }
+      break;
+
     case "update":
       return updateIcon(stateObj, compareState);
 
