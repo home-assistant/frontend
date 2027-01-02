@@ -6,6 +6,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import "../../../../components/ha-button";
 import "../../../../components/ha-card";
 import { internationalizationContext } from "../../../../data/context";
+import type { ESPHomeSetupPageStatus } from "../../../../data/esphome_setup";
 
 @customElement("ha-esphome-setup-reminder")
 export class HaESPHomeSetupReminder extends LitElement {
@@ -15,33 +16,33 @@ export class HaESPHomeSetupReminder extends LitElement {
 
   @property({ type: Number }) public remaining = 0;
 
-  @property({ type: Number }) public count = 0;
+  /** The wizard page that is all there is to set up, if so. */
+  @property({ attribute: false }) public page?: ESPHomeSetupPageStatus;
 
   protected render() {
     if (!this._i18n) {
       return nothing;
     }
     const localize = this._i18n.localize;
+    // A lone page speaks for itself, until the user has picked its inputs
+    const page = this.page?.status === "completed" ? undefined : this.page;
     const title =
-      this.remaining > 0
+      page?.title ||
+      (this.remaining > 0
         ? localize("ui.panel.config.devices.esphome.setup_reminder_remaining", {
             count: this.remaining,
           })
-        : localize("ui.panel.config.devices.esphome.setup_reminder_done");
-    const lead =
-      this.remaining > 0
-        ? localize("ui.panel.config.devices.esphome.setup_reminder_intro", {
-            count: this.count,
-          })
-        : localize(
-            "ui.panel.config.devices.esphome.setup_reminder_done_intro",
-            { count: this.count }
-          );
+        : localize("ui.panel.config.devices.esphome.setup_reminder_done"));
+    const lead = this.page
+      ? page?.description
+      : localize(
+          this.remaining > 0
+            ? "ui.panel.config.devices.esphome.setup_checklist_intro"
+            : "ui.panel.config.devices.esphome.setup_checklist_done"
+        );
     return html`
       <ha-card outlined .header=${title}>
-        <div class="card-content">
-          <p>${lead}</p>
-        </div>
+        ${lead ? html`<div class="card-content"><p>${lead}</p></div>` : nothing}
         <div class="card-actions">
           <ha-button appearance="plain" @click=${this._setup}>
             ${localize("ui.panel.config.devices.esphome.setup_action")}
@@ -58,6 +59,8 @@ export class HaESPHomeSetupReminder extends LitElement {
   static styles = css`
     :host {
       display: block;
+      /* A lone page's title and description come from the device */
+      overflow-wrap: anywhere;
     }
     p {
       margin: 0;

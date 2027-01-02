@@ -15,9 +15,13 @@ import {
   ESPHOME_CAPABILITY_ACCENTS,
   ESPHOME_CAPABILITY_ICONS,
   ESPHOME_CAPABILITY_TITLE_KEYS,
+  ESPHOME_PAGE_ACCENT,
   getESPHomeSetupBannerState,
+  getESPHomePageIcon,
   getESPHomeSetupCapabilityIds,
+  getESPHomeSetupSinglePage,
   type ESPHomeCapabilityId,
+  type ESPHomeSetupPageStatus,
   type ESPHomeSetupStatus,
 } from "../../../../data/esphome_setup";
 
@@ -36,23 +40,25 @@ export class HaESPHomeSetupBanner extends LitElement {
       return nothing;
     }
     const localize = this._i18n.localize;
-    const ids = getESPHomeSetupCapabilityIds(this.status);
+    // A lone wizard page names the card itself, since one chip would just float
+    const page = getESPHomeSetupSinglePage(this.status);
     const bannerState = getESPHomeSetupBannerState(this.status);
     const title =
-      bannerState === "continue"
+      page?.title ||
+      (bannerState === "continue"
         ? localize("ui.panel.config.devices.esphome.setup_continue_title", {
             name: this.deviceName,
           })
-        : localize("ui.panel.config.devices.esphome.setup_title");
-    const intro = localize("ui.panel.config.devices.esphome.setup_intro", {
-      count: ids.length,
-    });
+        : localize("ui.panel.config.devices.esphome.setup_title"));
+    const lead = page
+      ? page.description
+      : localize("ui.panel.config.devices.esphome.setup_checklist_intro");
     return html`
       <ha-card outlined>
         <div class="content">
           <div class="text">
             <h2>${title}</h2>
-            <p>${intro}</p>
+            ${lead ? html`<p>${lead}</p>` : nothing}
             <div class="actions">
               <ha-button @click=${this._setup}>
                 ${localize("ui.panel.config.devices.esphome.setup_action")}
@@ -63,13 +69,18 @@ export class HaESPHomeSetupBanner extends LitElement {
             </div>
           </div>
           ${
-            ids.length
-              ? html`
+            page
+              ? nothing
+              : html`
                   <div class="pips">
-                    ${ids.map((id) => this._renderPip(id))}
+                    ${getESPHomeSetupCapabilityIds(this.status).map((id) =>
+                      this._renderPip(id)
+                    )}
+                    ${this.status.pages?.map((pageStatus) =>
+                      this._renderPagePip(pageStatus)
+                    )}
                   </div>
                 `
-              : nothing
           }
         </div>
       </ha-card>
@@ -78,14 +89,37 @@ export class HaESPHomeSetupBanner extends LitElement {
 
   private _renderPip(id: ESPHomeCapabilityId) {
     const localize = this._i18n!.localize;
-    const completed = this.status[id] === "completed";
+    return this._renderPipChip(
+      ESPHOME_CAPABILITY_ACCENTS[id],
+      ESPHOME_CAPABILITY_ICONS[id],
+      localize(ESPHOME_CAPABILITY_TITLE_KEYS[id]),
+      this.status[id] === "completed"
+    );
+  }
+
+  private _renderPagePip(page: ESPHomeSetupPageStatus) {
+    return this._renderPipChip(
+      ESPHOME_PAGE_ACCENT,
+      getESPHomePageIcon(page.status !== undefined),
+      page.title ||
+        this._i18n!.localize(
+          "ui.panel.config.devices.esphome.setup_page_fallback_title"
+        ),
+      page.status === "completed"
+    );
+  }
+
+  private _renderPipChip(
+    accent: string,
+    icon: string,
+    label: string,
+    completed: boolean
+  ) {
+    const localize = this._i18n!.localize;
     return html`
       <div class="pip">
-        <span
-          class="pip-chip"
-          style="--capability-accent: ${ESPHOME_CAPABILITY_ACCENTS[id]}"
-        >
-          <ha-svg-icon .path=${ESPHOME_CAPABILITY_ICONS[id]}></ha-svg-icon>
+        <span class="pip-chip" style="--capability-accent: ${accent}">
+          <ha-svg-icon .path=${icon}></ha-svg-icon>
           ${
             completed
               ? html`
@@ -102,9 +136,7 @@ export class HaESPHomeSetupBanner extends LitElement {
               : nothing
           }
         </span>
-        <span class="pip-label">
-          ${localize(ESPHOME_CAPABILITY_TITLE_KEYS[id])}
-        </span>
+        <span class="pip-label">${label}</span>
       </div>
     `;
   }
@@ -133,6 +165,7 @@ export class HaESPHomeSetupBanner extends LitElement {
       align-items: flex-start;
       gap: var(--ha-space-2);
       min-width: 0;
+      overflow-wrap: anywhere;
     }
     h2 {
       margin: 0;
@@ -210,6 +243,7 @@ export class HaESPHomeSetupBanner extends LitElement {
     }
     .pip-label {
       min-width: 0;
+      overflow-wrap: anywhere;
       font-size: var(--ha-font-size-m);
       font-weight: var(--ha-font-weight-medium);
       line-height: var(--ha-line-height-condensed);
