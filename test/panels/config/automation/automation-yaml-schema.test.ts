@@ -3,26 +3,34 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { jinja } from "@codemirror/lang-jinja";
 import { yaml } from "@codemirror/lang-yaml";
 import { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import type { HassServices } from "home-assistant-js-websocket";
 import { describe, expect, test } from "vitest";
 import type { LocalizeFunc } from "../../../../src/common/translations/localize";
 import type { ConditionDescriptions } from "../../../../src/data/condition";
 import type { TriggerDescriptions } from "../../../../src/data/trigger";
 import {
+  actionYamlSchema,
   automationYamlSchema,
+  conditionYamlSchema,
   performActionYamlSchema,
   scriptYamlSchema,
+  triggerYamlSchema,
 } from "../../../../src/panels/config/automation/automation-yaml-schema";
 import type {
   YamlFieldSchema,
   YamlFieldSchemaMap,
   YamlMappingView,
 } from "../../../../src/resources/yaml_field_schema";
-import { haYamlCompletionSource } from "../../../../src/resources/yaml_ha_completions";
+import {
+  haYamlCompletionSource,
+  haYamlLintSource,
+} from "../../../../src/resources/yaml_ha_completions";
 import en from "../../../../src/translations/en.json";
 
-// These tests protect which keys and values the schemas offer, and that every
-// built-in field is described.
+// These tests protect the schemas against false warnings on valid
+// automations and scripts, which would teach people to ignore the linter,
+// and check that common mistakes are flagged.
 
 const localize = (() => "") as unknown as LocalizeFunc;
 
@@ -34,11 +42,22 @@ const SERVICES = {
       target: { entity: [{ domain: ["light"] }] },
       fields: {
         brightness: { selector: { number: { min: 0, max: 255 } } },
+        flash: { selector: { select: { options: ["short", "long"] } } },
+        color_name: { selector: { select: { options: ["lightblue"] } } },
+        // Only required in the UI.
+        with_default: { required: true, default: 1, selector: { number: {} } },
+        flag: { required: true, selector: { boolean: {} } },
         advanced_fields: {
           collapsed: true,
           fields: { transition: { selector: { number: {} } } },
         },
       },
+    },
+  },
+  media_player: {
+    play_media: {
+      target: { entity: [{ domain: ["media_player"] }] },
+      fields: { media: { required: true, selector: { media: {} } } },
     },
   },
   conversation: {
@@ -126,6 +145,14 @@ const AUTOMATION = automationYamlSchema(
 const stateFor = (doc: string) =>
   EditorState.create({ doc, extensions: [jinja({ base: yaml() })] });
 
+const lint = (doc: string, schema: YamlFieldSchema = AUTOMATION) =>
+  haYamlLintSource({ state: stateFor(doc) } as EditorView, schema).map(
+    (diagnostic) => ({
+      severity: diagnostic.severity,
+      text: doc.slice(diagnostic.from, diagnostic.to),
+    })
+  );
+
 /** Requests completions at the `|` in the document. */
 const complete = (
   doc: string,
@@ -141,7 +168,229 @@ const complete = (
 const labels = (result: CompletionResult | null) =>
   result?.options.map((option) => option.label);
 
+const VALID_AUTOMATION = `
+alias: Everything
+description: Uses every kind of trigger, condition and action
+triggers:
+  - trigger: state
+    entity_id: light.kitchen
+    not_from: unavailable
+    for: "00:01:00"
+    id: kitchen
+    note: Kitchen light
+  - platform: sun
+    event: sunset
+    offset: "-00:30:00"
+  - trigger: light.turned_on
+    target:
+      entity_id: light.kitchen
+    options:
+      behavior: first
+  - trigger: sensor.crossed_threshold
+    target:
+      entity_id: sensor.temperature
+    options:
+      threshold:
+        type: above
+        value:
+          active_choice: number
+          number: 20
+  - trigger: sun
+    event: SUNRISE
+  - trigger: sun.sunrise
+  - trigger: sun.sunrise
+    options:
+      offset: 5
+      offset_type: before
+  - trigger: mqtt
+    topic: foo
+    payload: "on"
+    qos: 1
+  - trigger: mqtt
+    options:
+      topic: foo
+      encoding: utf-8
+  - trigger: event
+    event_type: test
+    context:
+      id: abc
+  - trigger: device
+    device_id: abc
+    domain: zha
+    type: remote_button_short_press
+    subtype: turn_on
+  - trigger: zwave_js.value_updated
+    node_id: 5
+  - triggers:
+      - trigger: tag
+        tag_id: abc
+        device_id: def
+conditions:
+  - condition: state
+    entity_id: light.kitchen
+    state: "on"
+  - or:
+      - condition: trigger
+        id: kitchen
+      - "{{ true }}"
+  - condition:
+      - condition: template
+        value_template: "{{ true }}"
+  - condition: state
+    options:
+      entity_id: light.kitchen
+      state: "on"
+  - condition: light.is_on
+    target:
+      area_id: kitchen
+    options:
+      behavior: all
+actions:
+  - action: light.turn_on
+    metadata: {}
+    target:
+      entity_id: light.kitchen
+    data:
+      brightness: 100
+      transition: 2
+      color_name: Light Blue
+      flash: >-
+        {{ "short" }}
+      entity_id: light.hallway
+  - service: light.turn_on
+    entity_id: light.kitchen
+  - action: media_player.play_media
+    data:
+      media_content_id: abc
+      media_content_type: music
+      extra: {}
+  - action: conversation.process
+    data:
+      text: Hello
+    response_variable: result
+  - action: homeassistant.update_entity
+    target:
+      entity_id: light.kitchen
+  - action: homeassistant.update_entity
+    target:
+      entity_id: light.kitchen
+    data:
+      area_id: kitchen
+  - action: homeassistant.update_entity
+    data_template:
+      entity_id: light.kitchen
+  - wait_template: "{{ true }}"
+    timeout: 5
+    on_complete:
+      - delay: 1
+    on_timeout:
+      - delay: 1
+  - action: script.my_script
+    data:
+      anything: 1
+  - action: custom.not_loaded
+    data:
+      anything: 1
+  - condition: state
+    entity_id: light.kitchen
+    state: "on"
+    continue_on_error: true
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ true }}"
+        sequence:
+          - delay: 5
+    default:
+      - stop: Done
+  - if:
+      - condition: sun
+        after: sunset
+    then:
+      - wait_for_trigger:
+          - trigger: homeassistant
+            event: start
+        timeout: 10
+        on_timeout:
+          - event: timed_out
+            event_data:
+              key: value
+    else:
+      - repeat:
+          count: 2
+          sequence:
+            - parallel:
+                - variables:
+                    x: 1
+                - sequence:
+                    - set_conversation_response: Hi
+  - enabled: false
+    alias: Device action
+    device_id: abc
+    domain: light
+    type: toggle
+    entity_id: light.kitchen
+mode: queued
+max: 5
+max_exceeded: WARNING
+trace:
+  stored_traces: 10
+`;
+
 describe("automationYamlSchema", () => {
+  test("accepts a valid automation", () => {
+    expect(lint(VALID_AUTOMATION)).toEqual([]);
+  });
+
+  test("accepts the keys used before triggers and actions were plural", () => {
+    expect(
+      lint(
+        "trigger:\n  - platform: state\n    entity_id: a\naction:\n  - service: light.turn_on"
+      )
+    ).toEqual([]);
+  });
+
+  test("accepts any keys next to a blueprint", () => {
+    expect(
+      lint(
+        "alias: From blueprint\nuse_blueprint:\n  path: motion_light.yaml\n  input:\n    motion_entity: binary_sensor.motion"
+      )
+    ).toEqual([]);
+  });
+
+  test("flags common mistakes", () => {
+    expect(
+      lint(`triggers:
+  - trigger: state
+    entitiy_id: light.kitchen
+  - trigger: light.turned_on
+    options:
+      behavior: any
+actions:
+  - action: light.turn_on
+    data:
+      brightnes: 100
+  - action: homeassistant.restart
+    response_variable: result
+mode: sometimes
+`)
+    ).toEqual([
+      { severity: "warning", text: "entitiy_id" },
+      { severity: "warning", text: "-" },
+      { severity: "warning", text: "any" },
+      { severity: "warning", text: "brightnes" },
+      { severity: "warning", text: "response_variable" },
+      { severity: "warning", text: "sometimes" },
+    ]);
+  });
+
+  test("requires triggers and actions", () => {
+    expect(lint("alias: Empty")).toEqual([
+      { severity: "warning", text: "alias" },
+      { severity: "warning", text: "alias" },
+    ]);
+  });
+
   test("offers every type of action for a new action", () => {
     expect(labels(complete("triggers: []\nactions:\n  - |"))).toEqual(
       expect.arrayContaining([
@@ -204,6 +453,10 @@ describe("automationYamlSchema", () => {
 
     expect(complete(`${doc("false")}|`)).toBeNull();
     expect(labels(complete(`${doc("true")}|`))).toContain("level");
+    expect(lint(`triggers: []\n${doc("false")}`)).toEqual([]);
+    expect(lint(`triggers: []\n${doc("true")}`)).toEqual([
+      { severity: "warning", text: "data" },
+    ]);
   });
 
   test("offers the declared fields of a script", () => {
@@ -256,6 +509,33 @@ describe("automationYamlSchema", () => {
 });
 
 describe("row schemas", () => {
+  test("lint a single trigger, condition and action", () => {
+    expect(
+      lint(
+        "trigger: state\nentity_id: a\ntypo: 1",
+        triggerYamlSchema(localize, TRIGGER_DESCRIPTIONS)
+      )
+    ).toEqual([{ severity: "warning", text: "typo" }]);
+    expect(
+      lint(
+        "not:\n  - condition: sun\n    after: sunrise",
+        conditionYamlSchema(localize)
+      )
+    ).toEqual([]);
+    expect(
+      lint("delay: 5\ntypo: 1", actionYamlSchema(localize, SERVICES))
+    ).toEqual([{ severity: "warning", text: "typo" }]);
+  });
+
+  test("lint a script", () => {
+    expect(
+      lint(
+        "alias: Script\nicon: mdi:script\nfields:\n  who:\n    selector:\n      text:\nsequence:\n  - delay: 1\nmode: parallel",
+        scriptYamlSchema(localize, SERVICES)
+      )
+    ).toEqual([]);
+  });
+
   test("leave the response to the developer tools", () => {
     const keys = labels(
       complete(
