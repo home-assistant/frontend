@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-testing
-description: Home Assistant frontend testing and validation workflow. Use when adding or updating tests, running lint, TypeScript checks, Vitest, Playwright e2e suites, dev servers, or chart-data benchmarks.
+description: Use when adding or running frontend tests, starting a dev server for the app, demo, or gallery, or preparing production builds to compare browser performance or bundle size. Covers lint, TypeScript checks, Vitest, Playwright e2e suites, and chart data benchmarks.
 ---
 
 # HA Frontend Testing

@@ -1,6 +1,6 @@
 ---
 name: ha-frontend-browser-checks
-description: Check a Home Assistant frontend change in a browser and show it in a pull request. Use when checking how a change looks or behaves at different screen sizes, in light and dark mode, right to left (RTL) or with long translations, or when taking before and after screenshots or recording a demo of a feature for a pull request.
+description: Verify how a frontend change looks and behaves in a browser. Use for before and after screenshots or video, including in the standalone demo, and to check device sizes, light and dark modes, right-to-left layouts, and long translations.
 ---
 
 # HA Frontend Browser Checks
