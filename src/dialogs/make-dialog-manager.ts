@@ -5,6 +5,7 @@ import { deepActiveElement } from "../common/dom/deep-active-element";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { mainWindow } from "../common/dom/get_main_window";
 import { nextRender } from "../common/util/render-status";
+import { uid } from "../common/util/uid";
 import type { ProvideHassElement } from "../mixins/provide-hass-lit-mixin";
 
 declare global {
@@ -55,7 +56,8 @@ export interface DialogState {
   addHistory?: boolean;
   // The history entry of a level of the dialog below (see
   // DialogHistoryMixin), which the entry of this dialog replaced
-  replacedLevel?: unknown;
+  replacedLevel?: object;
+  position?: DialogHistoryPosition;
 }
 
 interface LoadedDialogInfo {
@@ -64,6 +66,52 @@ interface LoadedDialogInfo {
 }
 
 type LoadedDialogsDict = Record<string, LoadedDialogInfo>;
+
+interface DialogHistoryPosition {
+  id: string;
+  index: number;
+}
+
+interface DialogHistoryState {
+  dialogHistory: DialogHistoryPosition;
+  dialogData?: { dialogId: string };
+}
+
+let currentDialogHistory: DialogHistoryState | undefined = mainWindow.history
+  .state?.dialogHistory
+  ? mainWindow.history.state
+  : undefined;
+
+const rememberDialogHistory = (state: DialogHistoryState | null) => {
+  currentDialogHistory = state?.dialogHistory ? state : undefined;
+};
+
+const pushDialogHistoryEntry = (state: object) => {
+  const { history } = mainWindow;
+  const position = history.state?.dialogHistory as
+    DialogHistoryPosition | undefined;
+  history.pushState(
+    position
+      ? { ...state, dialogHistory: { ...position, index: position.index + 1 } }
+      : state,
+    ""
+  );
+  rememberDialogHistory(history.state);
+};
+
+const replaceDialogHistoryEntry = (state: object, url?: string) => {
+  const { history } = mainWindow;
+  const position = history.state?.dialogHistory;
+  history.replaceState(
+    position ? { ...state, dialogHistory: position } : state,
+    "",
+    url
+  );
+  rememberDialogHistory(history.state);
+};
+
+export const pushDialogHistoryLevel = (dialogData: object) =>
+  pushDialogHistoryEntry({ dialogData });
 
 const LOADED: LoadedDialogsDict = {};
 const OPEN_DIALOG_STACK: DialogState[] = [];
@@ -76,6 +124,24 @@ const NON_MODAL_DIALOG_TAGS = new Set(["notification-manager"]);
 export const FOCUS_TARGET = Symbol.for("HA focus target");
 // Max time to wait for the history to leave a closed dialog's entry
 export const DIALOG_WAIT_TIMEOUT = 500;
+
+let historyClosures = 0;
+
+const historyBusy = () => Boolean(historyClosures || pendingDialogTraversal);
+
+const waitForDialogHistory = async () => {
+  const waitStart = Date.now();
+  while (
+    (historyBusy() ||
+      (mainWindow.history.state?.dialog && !OPEN_DIALOG_STACK.length)) &&
+    Date.now() - waitStart < DIALOG_WAIT_TIMEOUT
+  ) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+  }
+};
 
 interface FocusRestore {
   targets: Set<Element>;
@@ -143,7 +209,7 @@ const wentToDialogBelow = (historyState: any) =>
  */
 export const isDialogHistoryEntry = (): boolean => {
   const { state } = mainWindow.history;
-  return Boolean(state?.dialog) || isLevelOfOpenDialog(state);
+  return historyBusy() || Boolean(state?.dialog) || isLevelOfOpenDialog(state);
 };
 
 /**
@@ -230,24 +296,28 @@ export const showDialog = async (
 
   if (addHistory) {
     const { history } = mainWindow;
-    const waitStart = Date.now();
-    while (
-      history.state?.dialog &&
-      !OPEN_DIALOG_STACK.length &&
-      Date.now() - waitStart < DIALOG_WAIT_TIMEOUT
-    ) {
-      // theres is a dialog state in history, but no dialogs open
-      // wait for history.back() to update the state, or show the dialog in
-      // that entry when it never comes
-      // eslint-disable-next-line no-await-in-loop
-      await new Promise((resolve) => {
-        setTimeout(resolve);
-      });
-    }
+    await waitForDialogHistory();
     const shownState = _removeFromStack(dialogTag);
     const replacedLevel = isLevelOfOpenDialog(history.state)
       ? history.state
       : shownState?.replacedLevel;
+    const newState = { dialog: dialogTag };
+    if (history.state?.dialog || replacedLevel) {
+      // if a dialog is already open, replace the name
+      replaceDialogHistoryEntry(newState);
+    } else {
+      // One history sequence per dialog stack. Levels and shared entries
+      // carry their position so a traversal can jump more than one entry.
+      history.replaceState(
+        {
+          ...history.state,
+          opensDialog: true,
+          dialogHistory: { id: uid(), index: 0 },
+        },
+        ""
+      );
+      pushDialogHistoryEntry(newState);
+    }
     OPEN_DIALOG_STACK.push({
       element,
       dialogTag,
@@ -255,16 +325,8 @@ export const showDialog = async (
       dialogImport,
       addHistory,
       replacedLevel,
+      position: history.state?.dialogHistory,
     });
-    const newState = { dialog: dialogTag };
-    if (history.state?.dialog || replacedLevel) {
-      // if a dialog is already open, replace the name
-      history.replaceState(newState, "");
-    } else {
-      // if a dialog is not open, push a new state so back() will close the dialog
-      history.replaceState({ ...history.state, opensDialog: true }, "");
-      history.pushState(newState, "");
-    }
   }
 
   loaded.closedFocusTargets = closedFocusTargets;
@@ -328,33 +390,142 @@ export const closeDialog = async (
   return true;
 };
 
+let pendingDialogTraversal:
+  | {
+      position: DialogHistoryPosition;
+      state?: object;
+      url?: string;
+      timeout: number;
+    }
+  | undefined;
+
+const clearPendingDialogTraversal = () => {
+  if (pendingDialogTraversal) {
+    mainWindow.clearTimeout(pendingDialogTraversal.timeout);
+    pendingDialogTraversal = undefined;
+  }
+};
+
+// Reuse the actual shared entry, including when a browser history-menu jump
+// crossed several levels. Pushing during Back can create a skippable entry.
+const restoreDialogEntry = (
+  position: DialogHistoryPosition | undefined,
+  state?: object,
+  url?: string
+) => {
+  const current = mainWindow.history.state?.dialogHistory as
+    DialogHistoryPosition | undefined;
+  if (!position || current?.id !== position.id) {
+    return;
+  }
+  const offset = position.index - current.index;
+  if (!offset) {
+    if (state) {
+      replaceDialogHistoryEntry(state, url);
+    }
+    return;
+  }
+  clearPendingDialogTraversal();
+  pendingDialogTraversal = {
+    position,
+    state,
+    url,
+    timeout: mainWindow.setTimeout(
+      clearPendingDialogTraversal,
+      DIALOG_WAIT_TIMEOUT
+    ),
+  };
+  mainWindow.history.go(offset);
+};
+
+export const handleDialogHistoryPop = (
+  state: DialogHistoryState | null
+): boolean => {
+  const previous = currentDialogHistory;
+  rememberDialogHistory(state);
+  const pending = pendingDialogTraversal;
+  clearPendingDialogTraversal();
+  if (
+    !OPEN_DIALOG_STACK.length &&
+    state?.dialogHistory &&
+    state.dialogHistory.index > 0
+  ) {
+    restoreDialogEntry({ ...state.dialogHistory, index: 0 });
+    return true;
+  }
+
+  if (
+    pending &&
+    state?.dialogHistory?.id === pending.position.id &&
+    state.dialogHistory.index === pending.position.index
+  ) {
+    if (pending.state) {
+      replaceDialogHistoryEntry(pending.state, pending.url);
+    }
+    return true;
+  }
+
+  // Closing a dialog no longer truncates the forward history. Those entries
+  // remain navigable only if they are levels of the same, still-open dialog.
+  if (
+    state?.dialogHistory &&
+    previous?.dialogHistory.id === state.dialogHistory.id &&
+    state.dialogHistory.index > previous.dialogHistory.index &&
+    (!previous.dialogData ||
+      state.dialogData?.dialogId !== previous.dialogData.dialogId)
+  ) {
+    restoreDialogEntry(previous.dialogHistory);
+    return true;
+  }
+  return false;
+};
+
 // called on back()
 export const closeLastDialog = async (historyState?: any) => {
   if (OPEN_DIALOG_STACK.length) {
-    const lastDialog = OPEN_DIALOG_STACK.pop() as DialogState;
-    const closed = await closeDialog(lastDialog.dialogTag, historyState);
-    if (!closed) {
-      // if the dialog was not closed, put it back on the stack
-      OPEN_DIALOG_STACK.push(lastDialog);
-      if (wentToDialogBelow(historyState)) {
-        mainWindow.history.pushState({ dialog: lastDialog.dialogTag }, "");
+    historyClosures++;
+    try {
+      const lastDialog = OPEN_DIALOG_STACK.pop() as DialogState;
+      const { pathname, search, hash } = mainWindow.location;
+      const url = `${pathname}${search}${hash}`;
+      const closed = await closeDialog(lastDialog.dialogTag, historyState);
+      if (!closed) {
+        // if the dialog was not closed, put it back on the stack
+        OPEN_DIALOG_STACK.push(lastDialog);
+        if (
+          wentToDialogBelow(historyState) ||
+          mainWindow.history.state?.opensDialog
+        ) {
+          restoreDialogEntry(
+            lastDialog.position,
+            {
+              dialog: lastDialog.dialogTag,
+            },
+            url
+          );
+        }
+      } else if (lastDialog.replacedLevel) {
+        // Back went past the level the dialog below is still on
+        restoreDialogEntry(lastDialog.position, lastDialog.replacedLevel, url);
+      } else if (
+        OPEN_DIALOG_STACK.length &&
+        (mainWindow.history.state?.opensDialog ||
+          // Back went past the level a dialog below covers
+          OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
+      ) {
+        // Reuse the shared entry so Back closes the next top dialog.
+        restoreDialogEntry(
+          lastDialog.position,
+          {
+            dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
+          },
+          url
+        );
       }
-    } else if (lastDialog.replacedLevel && historyState) {
-      // Back went past the level the dialog below is still on
-      mainWindow.history.pushState(lastDialog.replacedLevel, "");
-    } else if (
-      OPEN_DIALOG_STACK.length &&
-      (mainWindow.history.state?.opensDialog ||
-        // Back went past the level a dialog below covers
-        OPEN_DIALOG_STACK.some((dialog) => dialog.replacedLevel))
-    ) {
-      // if there are more dialogs open, push a new state so back() will close the next top dialog
-      mainWindow.history.pushState(
-        { dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag },
-        ""
-      );
+      return closed;
+    } finally {
+      historyClosures--;
     }
-    return closed;
   }
   return true;
 };
@@ -395,6 +566,7 @@ export const updateClosedDialogSearch = () => {
 };
 
 export const closeAllDialogs = async () => {
+  await waitForDialogHistory();
   for (let i = OPEN_DIALOG_STACK.length - 1; i >= 0; i--) {
     const closed =
       !OPEN_DIALOG_STACK[i] ||
@@ -403,6 +575,9 @@ export const closeAllDialogs = async () => {
     if (!closed) {
       return false;
     }
+    // The close event may finish before its history traversal does.
+    // eslint-disable-next-line no-await-in-loop
+    await waitForDialogHistory();
   }
   return true;
 };
@@ -424,11 +599,10 @@ const _handleClosed = (ev: HASSDomEvent<DialogClosedParams>) => {
   if (mainWindow.history.state?.dialog === ev.detail.dialog) {
     if (OPEN_DIALOG_STACK.length) {
       // if there are more dialogs open, set the top one in history
-      mainWindow.history.replaceState(
+      replaceDialogHistoryEntry(
         closedState?.replacedLevel ?? {
           dialog: OPEN_DIALOG_STACK[OPEN_DIALOG_STACK.length - 1].dialogTag,
-        },
-        ""
+        }
       );
     } else if (closedState) {
       // if the dialog is the last one and it was indeed open, go back
