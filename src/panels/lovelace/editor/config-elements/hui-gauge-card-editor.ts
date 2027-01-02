@@ -38,9 +38,12 @@ const TAP_ACTIONS: UiAction[] = [
   "none",
 ];
 
+type GaugeDisplayType = "bar" | "needle";
 type GaugeColorMode = "color" | "severity" | "segments";
 
+// The form shows needle as display_type.
 export interface GaugeCardFormData extends GaugeCardConfig {
+  display_type: GaugeDisplayType;
   color_mode: GaugeColorMode;
 }
 
@@ -99,6 +102,7 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   public configToData(config: GaugeCardConfig): GaugeCardFormData {
     const data: GaugeCardFormData = {
       ...config,
+      display_type: config.needle ? "needle" : "bar",
       color_mode: colorMode(config),
     };
 
@@ -110,11 +114,13 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
   }
 
   public dataToConfig(data: GaugeCardFormData): GaugeCardConfig {
-    const { color_mode, ...config } = data;
+    const { display_type, color_mode, ...config } = data;
 
     // The card shows no needle without the key, so the editor only writes
     // needle: true, like vertical on the tile card.
-    if (!config.needle) {
+    if (display_type === "needle") {
+      config.needle = true;
+    } else {
       delete config.needle;
     }
 
@@ -200,7 +206,19 @@ export class GaugeCardEditor implements LovelaceConfigEditor<
               type: "expandable",
               expanded: true,
               flatten: true,
-              schema: [{ name: "needle", selector: { boolean: {} } }],
+              schema: [
+                {
+                  name: "display_type",
+                  required: true,
+                  selector: {
+                    select: {
+                      mode: "box",
+                      translation_key: "display_type",
+                      options: ["bar", "needle"],
+                    },
+                  },
+                },
+              ],
             },
             {
               name: "colors",

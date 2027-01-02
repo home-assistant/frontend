@@ -14,6 +14,7 @@ const editor = new GaugeCardEditor();
 const formData = (data: Partial<GaugeCardFormData>): GaugeCardFormData => ({
   type: "gauge",
   entity: "sensor.power",
+  display_type: "bar",
   color_mode: "color",
   ...data,
 });
@@ -29,6 +30,17 @@ const SORTED_SEGMENTS = [
 ];
 
 describe("GaugeCardEditor.configToData", () => {
+  it("reads needle as the display type", () => {
+    const base: GaugeCardConfig = { type: "gauge", entity: "sensor.power" };
+    expect(editor.configToData({ ...base, needle: true }).display_type).toBe(
+      "needle"
+    );
+    expect(editor.configToData({ ...base, needle: false }).display_type).toBe(
+      "bar"
+    );
+    expect(editor.configToData(base).display_type).toBe("bar");
+  });
+
   // The card uses segments over severity when both are set.
   it("picks the color mode the card uses", () => {
     const base: GaugeCardConfig = { type: "gauge", entity: "sensor.power" };
@@ -57,8 +69,10 @@ describe("GaugeCardEditor.configToData", () => {
 });
 
 describe("GaugeCardEditor.dataToConfig", () => {
-  it("does not write the color mode", () => {
-    expect(editor.dataToConfig(formData({}))).not.toHaveProperty("color_mode");
+  it("does not write the form fields", () => {
+    const config = editor.dataToConfig(formData({}));
+    expect(config).not.toHaveProperty("display_type");
+    expect(config).not.toHaveProperty("color_mode");
   });
 
   it("keeps only the single color in color mode", () => {
@@ -118,15 +132,60 @@ describe("GaugeCardEditor.dataToConfig", () => {
       editor.dataToConfig(formData({ color_mode: "segments" })).segments
     ).toEqual([]);
   });
+});
 
-  // The card shows no needle without the key. Writing needle: false would
-  // only add a line to the YAML.
-  it("writes needle only when the switch is on", () => {
-    expect(editor.dataToConfig(formData({ needle: true })).needle).toBe(true);
-    expect(editor.dataToConfig(formData({ needle: false }))).not.toHaveProperty(
-      "needle"
+// The card shows no needle without the key, so the display type only writes
+// needle: true. Writing needle: false would only add a line to the YAML.
+describe("GaugeCardEditor display type", () => {
+  // The config editor recomputes the form data from the config after each
+  // change.
+  const change = (
+    config: GaugeCardConfig,
+    values: Partial<GaugeCardFormData>
+  ): GaugeCardConfig =>
+    editor.dataToConfig({ ...editor.configToData(config), ...values });
+
+  it("adds no needle for a bar without needle", () => {
+    expect(
+      change(
+        { type: "gauge", entity: "sensor.power", name: "Power" },
+        { name: "Grid" }
+      )
+    ).toEqual({ type: "gauge", entity: "sensor.power", name: "Grid" });
+  });
+
+  it("keeps needle: true for the needle", () => {
+    expect(
+      change(
+        { type: "gauge", entity: "sensor.power", needle: true },
+        { name: "Grid" }
+      ).needle
+    ).toBe(true);
+  });
+
+  it("writes needle: true in place of needle: false", () => {
+    expect(
+      change(
+        { type: "gauge", entity: "sensor.power", needle: false },
+        { display_type: "needle" }
+      ).needle
+    ).toBe(true);
+  });
+
+  it("writes needle: true, then removes needle for the bar", () => {
+    const toNeedle = change(
+      { type: "gauge", entity: "sensor.power" },
+      { display_type: "needle" }
     );
-    expect(editor.dataToConfig(formData({}))).not.toHaveProperty("needle");
+    expect(toNeedle).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+      needle: true,
+    });
+    expect(change(toNeedle, { display_type: "bar" })).toEqual({
+      type: "gauge",
+      entity: "sensor.power",
+    });
   });
 });
 
