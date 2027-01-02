@@ -106,8 +106,6 @@ const brandImage = (
   return brandsUrl({ domain, type: "icon", darkOptimized: darkMode }, hassUrl);
 };
 
-export const transitionArrow = (isRTL: boolean) => (isRTL ? "←" : "→");
-
 export const renderLogbookGlyph = (
   config: HassConfig,
   hassUrl: string,

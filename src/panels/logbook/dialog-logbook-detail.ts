@@ -5,6 +5,7 @@ import type { CSSResultGroup, PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import { bidiIsolate } from "../../common/bidi";
 import { isComponentLoaded } from "../../common/config/is_component_loaded";
 import { formatDateTimeWithSeconds } from "../../common/datetime/format_date_time";
 import { consume } from "../../common/decorators/consume";
@@ -40,8 +41,8 @@ import "./ha-logbook-chain";
 import type { LogbookChain, LogbookFetcher } from "./logbook-chain-resolver";
 import { resolveLogbookChain } from "./logbook-chain-resolver";
 import type { LogbookItem } from "./logbook-entry-model";
-import { computeLogbookItem } from "./logbook-entry-model";
-import { renderLogbookGlyph, transitionArrow } from "./logbook-entry-templates";
+import { computeLogbookItem, transitionArrow } from "./logbook-entry-model";
+import { renderLogbookGlyph } from "./logbook-entry-templates";
 import type { LogbookDetailDialogParams } from "./show-dialog-logbook-detail";
 
 @customElement("dialog-logbook-detail")
@@ -252,18 +253,13 @@ class DialogLogbookDetail
                     "ui.dialogs.logbook_detail.state"
                   )}
                 >
-                  ${
-                    transition.oldState
-                      ? html`<span class="old-state"
-                            >${transition.oldState}</span
-                          ><span class="arrow"
-                            >${transitionArrow(this._isRTL())}</span
-                          >`
-                      : nothing
-                  }<span class="new-state">${transition.newState}</span>
+                  ${this._renderTransition(
+                    transition.oldState,
+                    transition.newState
+                  )}
                 </ha-list-item-value>
               `
-            : item.value
+            : item.value && !item.attributeChanges.length
               ? html`
                   <ha-list-item-value
                     .label=${this._i18n.localize(
@@ -275,6 +271,13 @@ class DialogLogbookDetail
                 `
               : nothing
         }
+        ${item.attributeChanges.map(
+          (change) => html`
+            <ha-list-item-value .label=${change.name}>
+              ${this._renderTransition(change.oldValue, change.newValue)}
+            </ha-list-item-value>
+          `
+        )}
         <ha-list-item-value
           class="time-value"
           .label=${this._i18n.localize("ui.dialogs.logbook_detail.time")}
@@ -286,6 +289,15 @@ class DialogLogbookDetail
         </ha-list-item-value>
       </ha-grouped-list>
     `;
+  }
+
+  private _renderTransition(oldValue: string | undefined, newValue: string) {
+    return html`${
+        oldValue
+          ? html`<span class="old-state">${bidiIsolate(oldValue)}</span
+              ><span class="arrow">${transitionArrow(this._isRTL())}</span>`
+          : nothing
+      }<span class="new-state">${bidiIsolate(newValue)}</span>`;
   }
 
   // Mirrors the target picker: icon, name, area ▸ device.
