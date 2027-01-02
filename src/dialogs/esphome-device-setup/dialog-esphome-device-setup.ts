@@ -21,6 +21,8 @@ import "../../components/ha-spinner";
 import "../../components/ha-svg-icon";
 import "../../components/ha-switch";
 import type { HaSwitch } from "../../components/ha-switch";
+import "../../components/item/ha-list-item-button";
+import "../../components/list/ha-list-nav";
 import { fetchConfigFlowInProgress } from "../../data/config_flow";
 import {
   apiContext,
@@ -77,7 +79,7 @@ import { DialogMixin } from "../dialog-mixin";
 import type { ESPHomeDeviceSetupDialogParams } from "./show-dialog-esphome-device-setup";
 
 type SetupView =
-  "checklist" | "audio-offer" | "audio-working" | "audio-protect";
+  "checklist" | "adapters" | "audio-offer" | "audio-working" | "audio-protect";
 
 const SERIAL_PORT_TYPE_LABELS: Record<ESPHomeSerialPortType, LocalizeKeys> = {
   TTL: "ui.panel.config.devices.esphome.setup_serial_port_ttl",
@@ -286,6 +288,9 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     if (this._view === "audio-protect") {
       return this._renderAudioProtect();
+    }
+    if (this._view === "adapters") {
+      return this._renderAdapters();
     }
     return this._renderChecklist();
   }
@@ -636,16 +641,10 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     if (status === "not-started") {
       return html`
         <div class="actions">
-          <ha-button
-            appearance="outlined"
-            href=${documentationUrl(this._hassConfig!, "/connect/zwa-2/")}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
+          <ha-button appearance="outlined" @click=${this._showAdapters}>
             ${localize(
               "ui.panel.config.devices.esphome.setup_what_are_adapters"
             )}
-            <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
           </ha-button>
         </div>
       `;
@@ -674,6 +673,49 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
           ${localize("ui.panel.config.devices.esphome.setup_zwave")}
         </ha-button>
       </div>
+    `;
+  }
+
+  private _renderAdapters() {
+    const localize = this._i18n!.localize;
+    return html`
+      <p>${localize("ui.panel.config.devices.esphome.setup_adapters_intro")}</p>
+      <ha-list-nav
+        aria-label=${localize(
+          "ui.panel.config.devices.esphome.setup_adapters_title"
+        )}
+      >
+        <ha-list-item-button
+          href=${documentationUrl(this._hassConfig!, "/connect/zbt-2/")}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          <span slot="headline">
+            ${localize("ui.panel.config.devices.esphome.setup_adapter_zbt2")}
+          </span>
+          <span slot="supporting-text">
+            ${localize(
+              "ui.panel.config.devices.esphome.setup_adapter_zbt2_description"
+            )}
+          </span>
+          <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
+        </ha-list-item-button>
+        <ha-list-item-button
+          href=${documentationUrl(this._hassConfig!, "/connect/zwa-2/")}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          <span slot="headline">
+            ${localize("ui.panel.config.devices.esphome.setup_adapter_zwa2")}
+          </span>
+          <span slot="supporting-text">
+            ${localize(
+              "ui.panel.config.devices.esphome.setup_adapter_zwa2_description"
+            )}
+          </span>
+          <ha-svg-icon slot="end" .path=${mdiOpenInNew}></ha-svg-icon>
+        </ha-list-item-button>
+      </ha-list-nav>
     `;
   }
 
@@ -797,6 +839,9 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
     }
     if (this._view === "audio-protect") {
       return localize("ui.panel.config.devices.esphome.setup_protect_title");
+    }
+    if (this._view === "adapters") {
+      return localize("ui.panel.config.devices.esphome.setup_adapters_title");
     }
     return localize("ui.panel.config.devices.esphome.setup_title");
   }
@@ -949,6 +994,11 @@ class DialogESPHomeDeviceSetup extends DialogMixin<ESPHomeDeviceSetupDialogParam
       .capability as ESPHomeCapabilityId;
     this._expanded = this._expanded === capability ? undefined : capability;
   }
+
+  private _showAdapters = (ev: Event) => {
+    ev.stopPropagation();
+    this._view = "adapters";
+  };
 
   private _showChecklist = () => {
     this._audioFlowId += 1;
