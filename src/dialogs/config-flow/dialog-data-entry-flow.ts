@@ -3,7 +3,7 @@ import { mdiClose, mdiHelpCircleOutline } from "@mdi/js";
 import type { UnsubscribeFunc } from "home-assistant-js-websocket";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators";
+import { customElement, query, state } from "lit/decorators";
 import { createRef, ref } from "lit/directives/ref";
 import memoizeOne from "memoize-one";
 import { consume } from "../../common/decorators/consume";
@@ -12,6 +12,7 @@ import { fireEvent } from "../../common/dom/fire_event";
 import { sanitizeHttpUrl } from "../../common/url/sanitize-http-url";
 import "../../components/ha-button";
 import "../../components/ha-dialog";
+import type { HaDialog } from "../../components/ha-dialog";
 import "../../components/ha-dialog-footer";
 import "../../components/ha-icon-button";
 import type { ConfigEntry } from "../../data/config_entries";
@@ -142,6 +143,8 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
   @state() private _createEntryHasPendingUpdates = false;
 
   @state() private _flowHasProgressed = false;
+
+  @query("ha-dialog") private _dialog?: HaDialog;
 
   private _formStepRef = createRef<FormStepElement>();
 
@@ -699,12 +702,23 @@ class DataEntryFlowDialog extends DirtyStateProviderMixin<
       clearTimeout(delayedLoading);
       this._loading = undefined;
     }
+    const previousStep = this._step;
     this._step = undefined;
     this._formStepLoading = false;
     this._createEntryHasPendingUpdates = false;
     await this.updateComplete;
     this._initDirtyTracking({ type: "deep" });
     this._step = _step;
+    if (
+      _step.type === "form" &&
+      previousStep &&
+      (previousStep.type !== "form" || previousStep.step_id !== _step.step_id)
+    ) {
+      const body = this._dialog?.bodyContainer;
+      if (body) {
+        body.scrollTop = 0;
+      }
+    }
     if (
       (_step.type === "create_entry" || _step.type === "abort") &&
       _step.next_flow
