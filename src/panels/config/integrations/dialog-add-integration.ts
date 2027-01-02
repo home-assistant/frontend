@@ -1825,6 +1825,14 @@ class AddIntegrationDialog extends DialogHistoryMixin<
         continue;
       }
       descriptions.custom.integration[integration].is_built_in = false;
+      const brand = descriptions.core.integration[integration];
+      if (brand && !("integration_type" in brand)) {
+        brand.integrations = {
+          ...brand.integrations,
+          [integration]: descriptions.custom.integration[integration],
+        };
+        delete descriptions.custom.integration[integration];
+      }
     }
     this._integrations = {
       ...descriptions.core.integration,
