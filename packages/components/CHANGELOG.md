@@ -6,6 +6,8 @@
   minutes, optional seconds and AM or PM, in 12 or 24 hours. Looks and
   validates like `hac-input`. On phones and tablets it opens the
   time picker of the device.
+- `hac-input-duration`: field for a length of time with a segment for each
+  unit, with optional days, seconds, milliseconds and sign.
 
 ## 0.1.0
 
