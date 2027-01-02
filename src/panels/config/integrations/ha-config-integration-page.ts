@@ -11,6 +11,7 @@ import {
   mdiPlus,
   mdiTextBoxOutline,
   mdiWeb,
+  mdiStore,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type { CSSResultGroup, PropertyValues } from "lit";
@@ -337,6 +338,13 @@ class HaConfigIntegrationPage extends LitElement {
     this._domainEntities = entitiesByDomain;
   }
 
+  private get _isMarketplace(): boolean {
+    return (
+      this._manifest?.installation_type === "marketplace" &&
+      !this._manifest.overwrites_built_in
+    );
+  }
+
   protected updated(changed: PropertyValues) {
     super.updated(changed);
     if (
@@ -644,10 +652,16 @@ class HaConfigIntegrationPage extends LitElement {
                           class=${`integration-info ${
                             this._manifest.overwrites_built_in
                               ? "error"
-                              : "warn"
+                              : this._isMarketplace
+                                ? "marketplace"
+                                : "warn"
                           }`}
                         >
-                          <ha-svg-icon path=${mdiPackageVariant}></ha-svg-icon>
+                          <ha-svg-icon
+                            .path=${
+                              this._isMarketplace ? mdiStore : mdiPackageVariant
+                            }
+                          ></ha-svg-icon>
                           <a
                             href=${documentationUrl(
                               this._hassConfig,
@@ -659,7 +673,9 @@ class HaConfigIntegrationPage extends LitElement {
                             ${this._i18n.localize(
                               this._manifest.overwrites_built_in
                                 ? "ui.panel.config.integrations.config_entry.custom_overwrites_core"
-                                : "ui.panel.config.integrations.config_entry.custom_integration"
+                                : this._isMarketplace
+                                  ? "ui.panel.config.integrations.config_entry.marketplace_integration"
+                                  : "ui.panel.config.integrations.config_entry.custom_integration"
                             )}
                           </a>
                         </div>`
@@ -1853,6 +1869,9 @@ class HaConfigIntegrationPage extends LitElement {
         .integration-info ha-svg-icon {
           min-width: 24px;
           color: var(--mdc-theme-text-icon-on-background);
+        }
+        .integration-info.marketplace ha-svg-icon {
+          color: var(--marketplace-color, #7c4dff);
         }
         .integration-info.warn ha-svg-icon {
           color: var(--warning-color);
