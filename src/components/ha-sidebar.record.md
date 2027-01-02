@@ -50,6 +50,7 @@ Built on `LitElement` with `ScrollableFadeMixin`. The app's main navigation.
 - `function.2` Holding the header opens the dialog to edit the sidebar.
 - `function.3` The toggle button fires `hass-toggle-menu`. Notifications fires `hass-show-notifications`.
 - `function.4` Admins get settings with a badge for updates, repairs and a pending restart or reboot, which counts as one. Others get the companion app settings when the app has them.
+- `function.5` `[open]` When expanded, the selected app has a button that opens it in a new tab without the sidebar. Not in the companion apps, which have no tabs.
 
 **Variants** `[review]`
 

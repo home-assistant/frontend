@@ -4,6 +4,7 @@ import {
   mdiCog,
   mdiMenu,
   mdiMenuOpen,
+  mdiOpenInNew,
 } from "@mdi/js";
 import type { ContextType } from "@lit/context";
 import type {
@@ -19,6 +20,8 @@ import { consume } from "../common/decorators/consume";
 import { consumeStates } from "../common/decorators/consume-context-entry";
 import { fireEvent } from "../common/dom/fire_event";
 import { stringCompare } from "../common/string/compare";
+import { appPanelQueryParamConfig } from "../common/url/app-panel-query-params";
+import { createQueryString } from "../common/url/query-params";
 import { computeRTL } from "../common/util/compute_rtl";
 import {
   configContext,
@@ -34,6 +37,7 @@ import {
 } from "../data/frontend";
 import type { ActionHandlerEvent } from "../data/lovelace/action_handler";
 import {
+  APP_PANEL,
   FIXED_PANELS,
   getDefaultPanelUrlPath,
   getPanelIcon,
@@ -560,6 +564,26 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
             : html`<ha-icon slot="start" .icon=${icon}></ha-icon>`
         }
         <span class="item-text" slot="headline">${title}</span>
+        ${
+          // The companion apps have no tabs
+          isSelected &&
+          this.alwaysExpand &&
+          panel.component_name === APP_PANEL &&
+          !this._config.auth.external
+            ? html`
+                <ha-icon-button
+                  slot="end"
+                  .label=${this._i18n.localize("ui.common.open_in_new_tab")}
+                  .path=${mdiOpenInNew}
+                  .href=${`/${urlPath}?${createQueryString(
+                    { kiosk: true },
+                    appPanelQueryParamConfig
+                  )}`}
+                  target="_blank"
+                ></ha-icon-button>
+              `
+            : nothing
+        }
       </ha-list-item-button>
       ${
         !this.alwaysExpand && title
@@ -917,6 +941,14 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
           will-change: opacity;
           background-color: var(--sidebar-selected-icon-color);
           opacity: var(--dark-divider-opacity);
+        }
+
+        ha-icon-button[slot="end"] {
+          --ha-icon-button-size: var(--ha-space-10);
+          --mdc-icon-size: 18px;
+          margin-inline-end: calc(-1 * var(--ha-space-3));
+          color: var(--sidebar-selected-icon-color);
+          transform: scaleX(var(--scale-direction));
         }
 
         ha-icon[slot="start"],

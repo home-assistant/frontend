@@ -23,6 +23,7 @@ import {
   mdiNumeric6,
   mdiNumeric7,
   mdiNumeric8,
+  mdiOpenInNew,
   mdiPlay,
   mdiPound,
   mdiRestart,
@@ -43,6 +44,8 @@ import { computeDomain } from "../../../../../common/entity/compute_domain";
 import { navigate } from "../../../../../common/navigate";
 import { capitalizeFirstLetter } from "../../../../../common/string/capitalize-first-letter";
 import type { LocalizeKeys } from "../../../../../common/translations/localize";
+import { appPanelQueryParamConfig } from "../../../../../common/url/app-panel-query-params";
+import { createQueryString } from "../../../../../common/url/query-params";
 import { sanitizeHttpUrl } from "../../../../../common/url/sanitize-http-url";
 import "../../../../../components/buttons/ha-progress-button";
 import "../../../../../components/chips/ha-assist-chip";
@@ -62,6 +65,7 @@ import "../../../../../components/item/ha-row-item";
 import { ConnectionSubscriptionController } from "../../../../../data/connection-subscription-controller";
 import {
   apiContext,
+  configContext,
   internationalizationContext,
   registriesContext,
 } from "../../../../../data/context";
@@ -145,6 +149,10 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private i18n!: ContextType<typeof internationalizationContext>;
+
+  @state()
+  @consume({ context: configContext, subscribe: true })
+  private hassConfig!: ContextType<typeof configContext>;
 
   @state()
   @consume({ context: registriesContext, subscribe: true })
@@ -632,6 +640,24 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
                             .path=${mdiArrowUpBoldCircleOutline}
                           ></ha-svg-icon>
                           ${this.i18n.localize("ui.common.update")}
+                        </ha-button>
+                      `
+                    : nothing
+                }
+                ${
+                  // The companion apps have no tabs
+                  this._computeShowIngressUI && !this.hassConfig.auth.external
+                    ? html`
+                        <ha-button
+                          appearance="plain"
+                          href=${`/app/${this.addon.slug}?${createQueryString({ kiosk: true }, appPanelQueryParamConfig)}`}
+                          target="_blank"
+                        >
+                          ${this.i18n.localize("ui.common.open_in_new_tab")}
+                          <ha-svg-icon
+                            slot="end"
+                            .path=${mdiOpenInNew}
+                          ></ha-svg-icon>
                         </ha-button>
                       `
                     : nothing
@@ -1764,6 +1790,7 @@ class SupervisorAppInfo extends MobileAwareMixin(LitElement) {
         .card-actions {
           justify-content: flex-end;
           display: flex;
+          flex-wrap: wrap;
           gap: var(--ha-space-2);
         }
         .changelog {
