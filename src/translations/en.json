@@ -5935,6 +5935,9 @@
                 "add_streaming_wake_word": "Add streaming wake word",
                 "form": {
                   "name": "[%key:ui::common::name%]",
+                  "greeting": "Greeting",
+                  "greeting_description": "Optional greeting shown in Assist chat and spoken when answering a VoIP call. Up to 255 characters. Leave blank for the default behavior.",
+                  "greeting_too_long": "Enter a greeting of 255 characters or fewer.",
                   "conversation_engine": "Conversation agent",
                   "conversation_language": "[%key:ui::panel::config::voice_assistants::assistants::pipeline::detail::form::language%]",
                   "prefer_local_intents": "Prefer handling commands locally",

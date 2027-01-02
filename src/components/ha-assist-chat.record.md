@@ -73,6 +73,7 @@ A `LitElement` with a message list and a text input that runs an Assist pipeline
 - `behaviour.8` A spoken message that never gets a transcript is removed when the pipeline run ends.
 - `behaviour.9` A new spoken or typed message, a new pipeline and closing the chat end the voice turn in progress: the microphone closes, the audio stops and its pipeline run is dropped. A message of that turn that is still empty is removed.
 - `behaviour.10` It shows an error when the spoken response can't play. A run without a spoken response shows none.
+- `behaviour.11` [open] A configured assistant greeting overrides the default localized greeting.
 
 **Content**
 

@@ -18,6 +18,7 @@ export interface AssistPipeline {
   conversation_engine: string;
   conversation_language: string | null;
   prefer_local_intents: boolean;
+  greeting?: string | null;
   stt_engine: string | null;
   stt_language: string | null;
   tts_engine: string | null;
@@ -26,6 +27,9 @@ export interface AssistPipeline {
   wake_word_entity: string | null;
   wake_word_id: string | null;
 }
+
+export const isAssistGreetingValid = (greeting?: string | null): boolean =>
+  [...(greeting?.trim() ?? "")].length <= 255;
 
 // Core lists a conversation entity that hears and speaks itself as a pipeline.
 // The pipeline is not stored, and its ID is the entity ID.
@@ -43,6 +47,7 @@ export interface AssistPipelineMutableParams {
   conversation_engine: string;
   conversation_language: string | null;
   prefer_local_intents?: boolean;
+  greeting?: string | null;
   stt_engine: string | null;
   stt_language: string | null;
   tts_engine: string | null;

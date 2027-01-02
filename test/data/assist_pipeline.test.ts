@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PipelineRunEvent } from "../../src/data/assist_pipeline";
-import { toolContentFromEvents } from "../../src/data/assist_pipeline";
+import {
+  isAssistGreetingValid,
+  toolContentFromEvents,
+} from "../../src/data/assist_pipeline";
 
 const progress = (
   chat_log_delta: Record<string, unknown>,
@@ -70,5 +73,25 @@ describe("toolContentFromEvents", () => {
         { type: "run-end", timestamp: "2026-12-24T22:54:20.000Z", data: null },
       ])
     ).toEqual([]);
+  });
+});
+
+describe("isAssistGreetingValid", () => {
+  it.each([undefined, null, "", "   "])(
+    "allows an optional greeting (%s)",
+    (value) => {
+      expect(isAssistGreetingValid(value)).toBe(true);
+    }
+  );
+
+  it.each([
+    ["a".repeat(255), true],
+    ["a".repeat(256), false],
+    ["  " + "a".repeat(255) + "  ", true],
+    ["  " + "a".repeat(256) + "  ", false],
+    ["😀".repeat(255), true],
+    ["😀".repeat(256), false],
+  ])("counts Unicode code points after trimming", (value, valid) => {
+    expect(isAssistGreetingValid(value)).toBe(valid);
   });
 });

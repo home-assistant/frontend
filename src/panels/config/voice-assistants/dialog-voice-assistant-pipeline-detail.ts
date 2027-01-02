@@ -16,7 +16,10 @@ import type {
   AssistPipeline,
   AssistPipelineMutableParams,
 } from "../../../data/assist_pipeline";
-import { fetchAssistPipelineLanguages } from "../../../data/assist_pipeline";
+import {
+  fetchAssistPipelineLanguages,
+  isAssistGreetingValid,
+} from "../../../data/assist_pipeline";
 import {
   apiContext,
   configContext,
@@ -220,7 +223,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
           <assist-pipeline-detail-config
             .data=${this._data}
             .supportedLanguages=${this._supportedLanguages}
-            keys="name,language"
+            keys="name,language,greeting"
             @value-changed=${this._valueChanged}
             ?autofocus=${!isExistingPipeline}
           ></assist-pipeline-detail-config>
@@ -279,7 +282,7 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
             slot="primaryAction"
             @click=${this._updatePipeline}
             .loading=${this._submitting}
-            .disabled=${!this.isDirtyState}
+            .disabled=${!this.isDirtyState || !isAssistGreetingValid(this._data?.greeting)}
           >
             ${
               isExistingPipeline
@@ -318,12 +321,16 @@ export class DialogVoiceAssistantPipelineDetail extends DirtyStateProviderMixin<
   }
 
   private async _updatePipeline() {
+    if (!isAssistGreetingValid(this._data?.greeting)) {
+      return;
+    }
     this._submitting = true;
     try {
       const data = this._data!;
       const values: AssistPipelineMutableParams = {
         name: data.name!,
         language: data.language!,
+        greeting: data.greeting?.trim() || null,
         conversation_engine: data.conversation_engine!,
         conversation_language: data.conversation_language ?? null,
         prefer_local_intents: data.prefer_local_intents ?? true,

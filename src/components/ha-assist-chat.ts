@@ -163,8 +163,8 @@ export class HaAssistChat extends LitElement {
       this.pipeline?.language,
       this._language
     );
-    let greeting: string | undefined;
-    if (language) {
+    let greeting = this.pipeline?.greeting?.trim();
+    if (!greeting && language) {
       try {
         const result = await getTranslation(null, language, false);
         if (result.language === language) {

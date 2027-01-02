@@ -7,7 +7,10 @@ import type {
   LocalizeKeys,
 } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
-import type { AssistPipeline } from "../../../../data/assist_pipeline";
+import {
+  isAssistGreetingValid,
+  type AssistPipeline,
+} from "../../../../data/assist_pipeline";
 
 @customElement("assist-pipeline-detail-config")
 export class AssistPipelineDetailConfig extends LitElement {
@@ -52,6 +55,10 @@ export class AssistPipelineDetailConfig extends LitElement {
               : { name: "", type: "constant" },
           ] as const,
         },
+        {
+          name: "greeting",
+          selector: { text: {} },
+        },
       ] as const
   );
 
@@ -59,6 +66,13 @@ export class AssistPipelineDetailConfig extends LitElement {
     schema.name
       ? this._localize(
           `ui.panel.config.voice_assistants.assistants.pipeline.detail.form.${schema.name}` as LocalizeKeys
+        )
+      : "";
+
+  private _computeHelper = (schema): string =>
+    schema.name === "greeting"
+      ? this._localize(
+          "ui.panel.config.voice_assistants.assistants.pipeline.detail.form.greeting_description"
         )
       : "";
 
@@ -81,6 +95,16 @@ export class AssistPipelineDetailConfig extends LitElement {
           .schema=${this._schema(this.supportedLanguages)}
           .data=${this.data}
           .computeLabel=${this._computeLabel}
+          .computeHelper=${this._computeHelper}
+          .error=${
+            isAssistGreetingValid(this.data?.greeting)
+              ? undefined
+              : {
+                  greeting: this._localize(
+                    "ui.panel.config.voice_assistants.assistants.pipeline.detail.form.greeting_too_long"
+                  ),
+                }
+          }
         ></ha-form>
       </div>
     `;
