@@ -18,6 +18,7 @@ import {
 } from "../data/context";
 import { getDefaultPanel } from "../data/panel";
 import type { CustomPanelInfo } from "../data/panel_custom";
+import { scheduleMoreInfoPreload } from "../dialogs/more-info/show-ha-more-info-dialog";
 import type {
   HomeAssistant,
   HomeAssistantConfig,
@@ -340,6 +341,7 @@ class PartialPanelResolver extends HassRouterPage {
       const external = this._hassConfig.auth?.external;
       if (removeLaunchScreen(!!external?.config.hasSplashscreen)) {
         external?.fireMessage({ type: "frontend/loaded" });
+        scheduleMoreInfoPreload();
       }
     }
   }

@@ -7,6 +7,7 @@ import {
   removeMoreInfoUrl,
 } from "../common/url/more-info-query-params";
 import { showDialog } from "../dialogs/make-dialog-manager";
+import { loadMoreInfoDialog } from "../dialogs/more-info/show-ha-more-info-dialog";
 import type { MoreInfoDialogParams } from "../dialogs/more-info/ha-more-info-dialog";
 import type { Constructor } from "../types";
 import type { HassBaseEl } from "./hass-base-mixin";
@@ -23,9 +24,6 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
     protected firstUpdated(changedProps: PropertyValues<this>) {
       super.firstUpdated(changedProps);
       this.addEventListener("hass-more-info", (ev) => this._handleMoreInfo(ev));
-
-      // Load it once we are having the initial rendering done.
-      import("../dialogs/more-info/ha-more-info-dialog");
     }
 
     private async _handleMoreInfo(
@@ -48,7 +46,7 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) =>
           data: ev.detail.data,
           returnUrl,
         },
-        () => import("../dialogs/more-info/ha-more-info-dialog"),
+        loadMoreInfoDialog,
         ev.detail.parentElement
       );
       if (shown && ev.detail.entityId) {
