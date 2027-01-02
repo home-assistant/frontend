@@ -72,6 +72,19 @@ describe("filter", () => {
     expect(search([names], "doorbell")).toEqual([]);
   });
 
+  it.each([
+    ["Let's Encrypt", "Let’s Encrypt", "Lets Encrypt"],
+    ["'Hall'", "‘Hall’", "Hall"],
+    ['"Kitchen"', "“Kitchen”", "Kitchen"],
+  ])(
+    "matches straight and curly quotes in %s without ignoring them",
+    (straight, curly, unquoted) => {
+      const names = [straight, curly, unquoted];
+      expect(search([names], straight)).toEqual([0, 1]);
+      expect(search([names], curly)).toEqual([0, 1]);
+    }
+  );
+
   it("finds each term in any column", () => {
     const columns = [
       ["Lamp", "Lamp", "Fan"],
