@@ -27,6 +27,7 @@ import {
   fireRelatedContext,
   fullEntitiesContext,
   internationalizationContext,
+  servicesContext,
 } from "../../../data/context";
 import { UNAVAILABLE } from "../../../data/entity/entity";
 import type { EntityRegistryEntry } from "../../../data/entity/entity_registry";
@@ -46,6 +47,7 @@ import {
   NO_ERRORS,
   rowPathsShifted,
 } from "./automation-errors";
+import { missingActionFieldErrors } from "./automation-missing-fields";
 import { renderErrorsAlert } from "./automation-error-templates";
 import type { EntityRegistryUpdate } from "./automation-save-dialog/show-dialog-automation-save";
 import { showEditorToast } from "./editor-toast";
@@ -144,6 +146,9 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
 
     @consume({ context: apiContext, subscribe: true })
     protected api!: ContextType<typeof apiContext>;
+
+    @consume({ context: servicesContext, subscribe: true })
+    private _actionServices?: ContextType<typeof servicesContext>;
 
     @property({ attribute: "is-wide", type: Boolean }) public isWide = false;
 
@@ -287,14 +292,40 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       await this._revealErrors();
     }
 
+    /**
+     * Core saves actions without their required fields, and only logs an error
+     * when they run. Marks those fields, the config stays saved.
+     */
+    protected async showMissingFields(config: TConfig, reveal = true) {
+      const errors = this._missingFieldErrors(config);
+      if (!errors.length || config !== this.config) {
+        return;
+      }
+      this._validationRun++;
+      this._setConfigErrors(errors);
+      if (reveal) {
+        await this._revealErrors();
+      }
+    }
+
+    private _missingFieldErrors(config: TConfig): ConfigValidationError[] {
+      const { actions } = this.domainHooks.validationSections(config);
+      return this._actionServices && actions
+        ? missingActionFieldErrors(this._actionServices, actions, [
+            this.domainHooks.validationSectionKeys?.actions ?? "actions",
+          ])
+        : NO_ERRORS;
+    }
+
     protected async checkValidation() {
-      if (!this.currentEntityId || !this.config) {
+      const config = this.config;
+      if (!config) {
         return;
       }
       if (this.currentStateObj?.state !== UNAVAILABLE) {
+        this.showMissingFields(config, false);
         return;
       }
-      const config = this.config;
       const sections = this.domainHooks.validationSections(config);
       if (!Object.keys(sections).length) {
         return;
@@ -433,6 +464,7 @@ export const AutomationScriptEditorMixin = <TConfig extends BaseEditorConfig>(
       const errors = [
         ...this._unvalidatedErrors(config, this.configErrors),
         ...mapErrorsToConfig(config, sectionErrors),
+        ...this._missingFieldErrors(config),
       ];
       if (!errors.length) {
         this.clearConfigErrors();
