@@ -195,6 +195,29 @@ describe("dialog-data-entry-flow dismissal", () => {
     vi.clearAllMocks();
   });
 
+  it("resets scrolling only when advancing to a different form", async () => {
+    const dialog = await openDialog();
+    const body = document.createElement("div");
+    innerDialog(dialog).bodyContainer = body;
+    body.scrollTop = 100;
+
+    dialog.dispatchEvent(
+      new CustomEvent("flow-update", {
+        detail: { step: { ...formStep, errors: { name: "invalid" } } },
+      })
+    );
+    await nextTask();
+    expect(body.scrollTop).toBe(100);
+
+    dialog.dispatchEvent(
+      new CustomEvent("flow-update", {
+        detail: { step: { ...formStep, step_id: "second" } },
+      })
+    );
+    await nextTask();
+    expect(body.scrollTop).toBe(0);
+  });
+
   it("allows clean forms to be dismissed", async () => {
     const dialog = await openDialog();
 
