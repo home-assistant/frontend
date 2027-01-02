@@ -55,7 +55,7 @@
     }
   },
   "devDependencies": {
-    "@rslib/core": "1.1.4",
+    "@rslib/core": "1.1.5",
     "lit": "3.3.3",
     "typescript": "6.0.3"
   }
