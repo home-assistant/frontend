@@ -1,3 +1,4 @@
+import { render } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../../../../../src/panels/config/integrations/integration-panels/matter/matter-add-device/matter-add-device-shared";
 
@@ -52,6 +53,21 @@ describe("matter-add-device-shared", () => {
 
     expect(internals()["_vendorName"]).toBeUndefined();
   });
+
+  it.each([true, false])(
+    "says the device is ready unless the code expired: %s",
+    (expired) => {
+      Object.defineProperty(element, "_localize", {
+        value: (key: string) => key,
+      });
+      element.expired = expired;
+      const container = document.createElement("div");
+      render(element.render(), container);
+
+      expect(container.querySelector(".ready") === null).toBe(expired);
+      expect(container.querySelector("ha-alert") !== null).toBe(expired);
+    }
+  );
 
   it("ignores the name of a vendor that was replaced meanwhile", async () => {
     let resolveFirst!: (result: { vendor_name: string }) => void;

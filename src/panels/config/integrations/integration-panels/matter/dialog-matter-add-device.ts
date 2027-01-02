@@ -33,6 +33,7 @@ import {
   commissionMatterDevice,
   watchForNewMatterDevice,
 } from "../../../../../data/matter";
+import { DirtyStateProviderMixin } from "../../../../../mixins/dirty-state-provider-mixin";
 import { haStyleDialog } from "../../../../../resources/styles";
 import type { HomeAssistant } from "../../../../../types";
 import type { DeviceRegistryEntry } from "../../../../../data/device/device_registry";
@@ -99,7 +100,7 @@ const BUSY_STEPS: MatterAddDeviceStep[] = [
 ];
 
 @customElement("dialog-matter-add-device")
-class DialogMatterAddDevice extends LitElement {
+class DialogMatterAddDevice extends DirtyStateProviderMixin()(LitElement) {
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
 
   @state()
@@ -195,7 +196,7 @@ class DialogMatterAddDevice extends LitElement {
     this._pairingCode = device.code;
     this._proposedDeviceName = device.device_name ?? undefined;
     this._vendorId = device.vendor_id ?? undefined;
-    if (device.remaining_seconds !== undefined) {
+    if (device.remaining_seconds != null) {
       this._codeExpiryTimeout = window.setTimeout(() => {
         this._codeExpired = true;
       }, device.remaining_seconds * 1000);
@@ -275,6 +276,12 @@ class DialogMatterAddDevice extends LitElement {
       "matter-commission-finish",
       this._handleCommissionFinish
     );
+  }
+
+  // Adding a device cannot be resumed after a page reload, so block reloads for
+  // as long as the dialog is open.
+  protected override get _blocksReload(): boolean {
+    return this._dialogOpen;
   }
 
   public closeDialog(): void {

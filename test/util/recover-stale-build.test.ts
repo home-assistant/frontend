@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShowToastParams } from "../../src/managers/notification-manager";
 import type {
+  isReloadingForUpdate,
   isStaleBuildError,
   recoverFromStaleBuild,
 } from "../../src/util/recover-stale-build";
 
 interface RecoverModule {
+  isReloadingForUpdate: typeof isReloadingForUpdate;
   isStaleBuildError: typeof isStaleBuildError;
   recoverFromStaleBuild: typeof recoverFromStaleBuild;
 }
@@ -155,6 +157,7 @@ describe("recover-stale-build", () => {
       );
       // …then reloadFresh() ran (marker written before navigating), no toast.
       expect(reloadMarker()).not.toBeNull();
+      expect(mod.isReloadingForUpdate()).toBe(true);
       expect(notifications).toHaveLength(0);
     });
 
@@ -219,6 +222,7 @@ describe("recover-stale-build", () => {
       // Took the toast branch, not the reload branch, and the toast has no
       // immediate-reload action that could discard unsaved work.
       expect(reloadMarker()).toBeNull();
+      expect(mod.isReloadingForUpdate()).toBe(false);
       expect(latestNotification()).toMatchObject({
         id: "frontend-update-available",
         message: {

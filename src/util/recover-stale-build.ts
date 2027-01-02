@@ -32,6 +32,9 @@ const UPDATE_TOAST_ID = "frontend-update-available";
 let reloading = false;
 let toastShown = false;
 
+/** Whether this page is about to be replaced by the current build. */
+export const isReloadingForUpdate = (): boolean => reloading;
+
 /**
  * True when the given string looks like a failed load of a content-hashed
  * frontend chunk — i.e. a stale build referencing files that no longer exist

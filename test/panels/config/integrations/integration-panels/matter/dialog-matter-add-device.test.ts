@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DeviceRegistryEntry } from "../../../../../../src/data/device/device_registry";
 import type * as MatterData from "../../../../../../src/data/matter";
 import type { MatterCommissionResult } from "../../../../../../src/data/matter";
@@ -204,6 +204,41 @@ describe("dialog-matter-add-device", () => {
     expect(internals()["_step"]).toBe("shared");
     expect(watchForNewMatterDevice).toHaveBeenCalledOnce();
   });
+
+  it("blocks automatic reloads while it is open", () => {
+    expect(internals()["_blocksReload"]).toBe(false);
+
+    (dialog as unknown as { showDialog: (params: object) => void }).showDialog(
+      {}
+    );
+    expect(internals()["_blocksReload"]).toBe(true);
+
+    close();
+    expect(internals()["_blocksReload"]).toBe(false);
+  });
+
+  it.each([
+    { remaining: null, expired: false },
+    { remaining: undefined, expired: false },
+    { remaining: 0, expired: true },
+  ])(
+    "expires the code when $remaining seconds remain: $expired",
+    ({ remaining, expired }) => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      (
+        internals()["_confirmSharedDevice"] as (device: {
+          code: string;
+          remaining_seconds?: number | null;
+        }) => void
+      )({ code: "34970112332", remaining_seconds: remaining });
+      vi.advanceTimersByTime(1000);
+
+      expect(internals()["_codeExpired"]).toBe(expired);
+    }
+  );
 
   it("does not watch the registry when opened with a shared device", () => {
     close();

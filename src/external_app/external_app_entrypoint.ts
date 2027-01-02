@@ -16,6 +16,10 @@ import {
   loadAddDeviceDialog,
   showMatterAddDeviceDialog,
 } from "../panels/config/integrations/integration-panels/matter/show-dialog-add-matter-device";
+import {
+  isReloadingForUpdate,
+  recoverFromStaleBuild,
+} from "../util/recover-stale-build";
 import type {
   EMIncomingMessageBarCodeScanAborted,
   EMIncomingMessageBarCodeScanResult,
@@ -74,31 +78,46 @@ export const addExternalMatterSharedDeviceListener = (
 };
 
 // The app adds the device itself on an error, so only report success once the
-// dialog is loaded.
+// dialog is loaded. Without an answer it sends the device again once the
+// frontend is loaded, so leave it to the new page when this one reloads.
 const addMatterSharedDevice = async (
   hassMainEl: HomeAssistantMain,
   msg: EMIncomingMessageMatterAddDevice
 ): Promise<void> => {
   const bus = hassMainEl.hass.auth.external!;
+  const receivedAt = Date.now();
   try {
     await loadAddDeviceDialog();
-  } catch (err) {
+  } catch (err: any) {
+    await recoverFromStaleBuild(err?.message);
+    if (isReloadingForUpdate()) {
+      return;
+    }
     bus.fireMessage({
       id: msg.id,
       type: "result",
       success: false,
       error: { code: "not_loaded", message: "dialog failed to load" },
     });
-    // For the recovery from a stale build in logging-mixin
     throw err;
+  }
+
+  if (isReloadingForUpdate()) {
+    return;
+  }
+
+  const sharedDevice = { ...msg.payload };
+  if (sharedDevice.remaining_seconds != null) {
+    // The code kept aging while the dialog loaded.
+    sharedDevice.remaining_seconds -= (Date.now() - receivedAt) / 1000;
   }
 
   const openDialog = getTopOpenDialogTag();
   if (!openDialog) {
-    showMatterAddDeviceDialog(hassMainEl, { sharedDevice: msg.payload });
+    showMatterAddDeviceDialog(hassMainEl, { sharedDevice });
   } else if (
     openDialog !== "dialog-matter-add-device" ||
-    ![...matterSharedDeviceListeners].some((listener) => listener(msg.payload))
+    ![...matterSharedDeviceListeners].some((listener) => listener(sharedDevice))
   ) {
     bus.fireMessage({
       id: msg.id,

@@ -112,15 +112,15 @@ class MatterAddDeviceShared extends LitElement {
           crossorigin="anonymous"
           referrerpolicy="no-referrer"
         />
-        <p class="ready">${this._renderReady()}</p>
         ${
           this.expired
             ? html`<ha-alert alert-type="error">
                 ${this._localize("ui.dialogs.matter-add-device.shared.expired")}
               </ha-alert>`
-            : html`<p class="secondary">
-                ${this._localize("ui.dialogs.matter-add-device.shared.note")}
-              </p>`
+            : html`<p class="ready">${this._renderReady()}</p>
+                <p class="secondary">
+                  ${this._localize("ui.dialogs.matter-add-device.shared.note")}
+                </p>`
         }
       </div>
     `;
