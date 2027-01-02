@@ -1,4 +1,4 @@
-import type { HassEntityState } from "home-assistant-js-websocket";
+import type { HassEntityState, Connection } from "home-assistant-js-websocket";
 import type { HomeAssistant } from "../types";
 import type { LovelaceCardFeatureContext } from "../panels/lovelace/card-features/types";
 import type { LovelaceBadgeConfig } from "./lovelace/config/badge";
@@ -103,3 +103,37 @@ export const hasCustomType = (
 
 export const stripCustomPrefix = (type: string) =>
   type.slice(CUSTOM_TYPE_PREFIX.length);
+
+export const fetchExtraJsIntegrations = (conn: Connection) =>
+  conn.sendMessagePromise<Record<string, string>>({
+    type: "frontend/get_extra_js_integrations",
+  });
+
+export const getCustomCardIntegration = (
+  type: string,
+  integrations: Record<string, string>
+): string | undefined => {
+  const entry = getCustomCardEntry(type);
+  if (!entry) {
+    return undefined;
+  }
+  const byPath = new Map(
+    Object.entries(integrations).map(([url, domain]) => [
+      new URL(url, location.origin).pathname,
+      domain,
+    ])
+  );
+  const customCardSources: WeakMap<CustomCardEntry, string[]> =
+    (
+      window as unknown as {
+        __haCustomCardSources?: WeakMap<CustomCardEntry, string[]>;
+      }
+    ).__haCustomCardSources ?? new WeakMap();
+  for (const url of customCardSources.get(entry) ?? []) {
+    const domain = byPath.get(new URL(url).pathname);
+    if (domain) {
+      return domain;
+    }
+  }
+  return undefined;
+};
