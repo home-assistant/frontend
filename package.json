@@ -193,7 +193,7 @@
     "gulp": "5.0.1",
     "gulp-json-transform": "0.5.0",
     "gulp-rename": "2.1.0",
-    "html-minifier": "5.8.0",
+    "html-minifier": "5.8.1",
     "husky": "9.1.7",
     "jsdom": "31.3.0",
     "jszip": "3.10.2",
