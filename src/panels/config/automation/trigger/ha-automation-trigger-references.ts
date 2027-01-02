@@ -21,6 +21,7 @@ import {
 import type { EntityRegistryEntry } from "../../../../data/entity/entity_registry";
 import {
   automationTriggerContext,
+  hasCustomTriggerId,
   triggerOptionsResolved,
   type AutomationTriggerContext,
 } from "./automation-trigger-id";
@@ -120,6 +121,13 @@ export class HaAutomationTriggerReferences extends LitElement {
                 )
               )}
             </span>
+            ${
+              hasCustomTriggerId(option)
+                ? html`<span class="trigger-id" title=${option.id}
+                    >${option.id}</span
+                  >`
+                : nothing
+            }
           </span>
         `
       ),
@@ -176,6 +184,15 @@ export class HaAutomationTriggerReferences extends LitElement {
 
     .trigger-reference-label {
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .trigger-id {
+      min-width: 0;
+      font-family: var(--ha-font-family-code);
+      font-size: var(--ha-font-size-s);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
