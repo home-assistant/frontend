@@ -24,7 +24,7 @@ import { fireEvent } from "../../common/dom/fire_event";
 import { getShadowRootHost } from "../../common/dom/get-shadow-root-host";
 import { caseInsensitiveStringCompare } from "../../common/string/compare";
 import { slugify } from "../../common/string/slugify";
-import { stripDiacritics } from "../../common/string/strip-diacritics";
+import { normalizeSearchText } from "../../common/string/normalize-search-text";
 import { debounce } from "../../common/util/debounce";
 import {
   apiContext,
@@ -122,7 +122,7 @@ const FILTER_MIN_CHILDREN = 10;
 
 /** Case and accent insensitive, so "stefan" finds "Ștefan" and "DIGI" finds "Digi". */
 const normalizeForFilter = (value: string): string =>
-  stripDiacritics(value).toLowerCase().trim();
+  normalizeSearchText(value).toLowerCase().trim();
 
 const MANUAL_ITEM_BASE: Omit<MediaPlayerItem, "title"> = {
   can_expand: true,

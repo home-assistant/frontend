@@ -84,6 +84,8 @@ describe("filter", () => {
 
   it.each([
     { name: "diacritics", value: "Büro", filter: "buro" },
+    { name: "curly quotes", value: "Let’s Encrypt", filter: "let's" },
+    { name: "straight quotes", value: "Let's Encrypt", filter: "let’s" },
     {
       name: "arrays",
       value: ["Energy", null, "Night"],

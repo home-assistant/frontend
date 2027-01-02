@@ -1,4 +1,4 @@
-import { stripDiacritics } from "../strip-diacritics";
+import { normalizeSearchText } from "../normalize-search-text";
 import { fuzzyScore } from "./filter";
 
 /**
@@ -20,10 +20,10 @@ export const fuzzySequentialMatch = (
   for (const word of item.strings) {
     const scores = fuzzyScore(
       filter,
-      stripDiacritics(filter.toLowerCase()),
+      normalizeSearchText(filter.toLowerCase()),
       0,
       word,
-      stripDiacritics(word.toLowerCase()),
+      normalizeSearchText(word.toLowerCase()),
       0,
       true
     );

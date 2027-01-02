@@ -2,7 +2,7 @@ import { expose, transfer } from "comlink";
 import type { FuseOptionKey, IFuseOptions } from "fuse.js";
 import Fuse from "fuse.js";
 import { ipCompare, stringCompare } from "../../common/string/compare";
-import { stripDiacritics } from "../../common/string/strip-diacritics";
+import { normalizeSearchText } from "../../common/string/normalize-search-text";
 import type {
   ClonedDataTableColumnData,
   SortingDirection,
@@ -36,10 +36,10 @@ const getSearchableValue = (value: any, filterKey?: string): string => {
     const stringValues = value
       .filter((item) => item != null && typeof item !== "object")
       .map(String);
-    return stripDiacritics(stringValues.join(" ").toLowerCase());
+    return normalizeSearchText(stringValues.join(" ").toLowerCase());
   }
 
-  return stripDiacritics(String(value).toLowerCase());
+  return normalizeSearchText(String(value).toLowerCase());
 };
 
 /** Filters rows using exact substring matching (all terms must match). */
@@ -143,7 +143,7 @@ const filterRows = (
 ) => {
   let rows = values[0].map((_, index) => index);
 
-  const normalizedFilter = stripDiacritics(filter.toLowerCase().trim());
+  const normalizedFilter = normalizeSearchText(filter.toLowerCase().trim());
 
   if (normalizedFilter) {
     const terms = normalizedFilter.split(/\s+/);
