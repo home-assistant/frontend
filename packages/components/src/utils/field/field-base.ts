@@ -7,6 +7,7 @@ import {
 } from "lit";
 import { property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 // lit-analyzer's no-missing-import needs a value import. It doesn't register
 // the element: the global.ts and scoped.ts of each field do.
 import "../../components/info-button/hac-info-button";
@@ -21,6 +22,14 @@ export interface FieldTranslations {
 }
 
 const INTERACTIVE = "a[href], button, input, select, textarea, [tabindex]";
+
+/** Whether the event came from something in the element that takes focus. */
+const fromInteractive = (ev: Event): boolean => {
+  const path = ev.composedPath();
+  return path
+    .slice(0, path.indexOf(ev.currentTarget as EventTarget))
+    .some((node) => node instanceof Element && node.matches(INTERACTIVE));
+};
 
 /**
  * Base of the form fields: the label row with "Optional" and the (i), the box
@@ -77,6 +86,13 @@ export class FieldBase<
    * none, and takes its texts from the properties only.
    */
   protected static slotted = true;
+
+  /**
+   * Whether the box holds several controls, like hours and minutes. The label
+   * and the hint or error then belong to the box, a `group`, and each control
+   * needs a name of its own.
+   */
+  protected static group = false;
 
   private _childObserver?: MutationObserver;
 
@@ -175,6 +191,14 @@ export class FieldBase<
     return (this.constructor as typeof FieldBase).slotted;
   }
 
+  private get _group(): boolean {
+    return (this.constructor as typeof FieldBase).group;
+  }
+
+  private get _hasLabel(): boolean {
+    return Boolean(this.label) || this.hasSlotted("label");
+  }
+
   protected get hasDescription(): boolean {
     return Boolean(this.description) || this.hasSlotted("description");
   }
@@ -205,6 +229,7 @@ export class FieldBase<
   }
 
   protected render(): TemplateResult {
+    const group = this._group;
     return html`
       <div
         part="form-control"
@@ -219,6 +244,16 @@ export class FieldBase<
         <div
           part="input-wrapper"
           class=${classMap({ box: true, "with-end": this.hasEndButtons() })}
+          role=${ifDefined(group ? "group" : undefined)}
+          aria-label=${ifDefined((group && this.accessibleLabel) || undefined)}
+          aria-labelledby=${ifDefined(
+            group && this._hasLabel && !this.accessibleLabel
+              ? this.idFor("label")
+              : undefined
+          )}
+          aria-describedby=${ifDefined(
+            (group && this.describedByIds().join(" ")) || undefined
+          )}
           @pointerdown=${this._handleBoxPointerDown}
         >
           ${this.renderStart()}${this.renderControl()}${this.renderEnd()}
@@ -229,7 +264,7 @@ export class FieldBase<
   }
 
   protected renderLabelRow(): TemplateResult {
-    const hasLabel = Boolean(this.label) || this.hasSlotted("label");
+    const hasLabel = this._hasLabel;
     const visible = hasLabel && !this.hideLabel;
     return html`
       <div
@@ -241,7 +276,8 @@ export class FieldBase<
           id=${this.idFor("label")}
           part="form-control-label"
           class="label"
-          for=${this.controlId()}
+          for=${ifDefined(this._group ? undefined : this.controlId())}
+          @click=${this._group ? this._handleGroupLabelClick : undefined}
           >${this.renderSlot("label", this.label)}</label
         >
         ${
@@ -321,13 +357,16 @@ export class FieldBase<
     if (this.isDisabled()) {
       return;
     }
-    const path = ev.composedPath();
-    const onInteractive = path
-      .slice(0, path.indexOf(ev.currentTarget as EventTarget))
-      .some((node) => node instanceof Element && node.matches(INTERACTIVE));
-    if (!onInteractive) {
+    if (!fromInteractive(ev)) {
       // Keeps the focus from moving to the body first
       ev.preventDefault();
+      this.focusControl();
+    }
+  }
+
+  // A label can only point to a single control, not to a group
+  private _handleGroupLabelClick(ev: Event): void {
+    if (!this.isDisabled() && !fromInteractive(ev)) {
       this.focusControl();
     }
   }

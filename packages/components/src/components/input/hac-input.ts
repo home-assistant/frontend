@@ -6,7 +6,7 @@ import { closePath } from "../../icons/close";
 import { eyePath } from "../../icons/eye";
 import { eyeOffPath } from "../../icons/eye-off";
 import { renderIcon } from "../../icons/render-icon";
-import { submitImplicitly } from "../../utils/element/form";
+import { isPlainEnter, submitOnEnter } from "../../utils/element/form";
 import { TextFieldBase } from "../../utils/field/text-field-base";
 import type { HacInputTranslations, HacInputType } from "./types";
 
@@ -280,27 +280,10 @@ export class HacInput extends TextFieldBase<HacInputTranslations> {
   }
 
   private _handleKeyDown(ev: KeyboardEvent): void {
-    if (
-      ev.key !== "Enter" ||
-      ev.isComposing ||
-      // Safari sends the Enter that confirms an IME entry after composing ends
-      ev.keyCode === 229 ||
-      ev.shiftKey ||
-      ev.ctrlKey ||
-      ev.metaKey ||
-      ev.altKey
-    ) {
-      return;
+    if (isPlainEnter(ev)) {
+      this.syncFromNativeControl();
+      submitOnEnter(ev, () => this.form);
     }
-    this.syncFromNativeControl();
-    // Submits like a native input, unless a listener further out handled it
-    setTimeout(() => {
-      const form = this.form;
-      if (ev.defaultPrevented || !form) {
-        return;
-      }
-      submitImplicitly(form);
-    });
   }
 
   private _handleClear(): void {
