@@ -9,6 +9,7 @@ import { formatDate, formatTime } from "../../common/datetime/calc_date";
 import { consume } from "../../common/decorators/consume";
 import { consumeLocalize } from "../../common/decorators/consume-context-entry";
 import { firstWeekdayIndex } from "../../common/datetime/first_weekday";
+import { resolveTimeZone } from "../../common/datetime/resolve-time-zone";
 import type {
   HASSDomCurrentTargetEvent,
   HASSDomTargetEvent,
@@ -108,11 +109,14 @@ export class RecurrenceRuleEditor extends LitElement {
 
     if (
       changedProps.has("dtstart") ||
+      changedProps.has("allDay") ||
+      changedProps.has("timezone") ||
       changedProps.has("_interval") ||
       changedProps.has("_localize") ||
       changedProps.has("locale") ||
       changedProps.has("_config")
     ) {
+      const previousItems = this._monthlyRepeatItems;
       this._monthlyRepeatItems =
         this.dtstart && this._config
           ? getMonthlyRepeatItems(
@@ -120,9 +124,12 @@ export class RecurrenceRuleEditor extends LitElement {
               this.locale,
               this._config,
               this._interval,
-              this.dtstart
+              this._startDay(this.dtstart)
             )
           : [];
+      if (changedProps.has("dtstart") || changedProps.has("allDay")) {
+        this._moveMonthlyRepeat(previousItems);
+      }
     }
 
     if (
@@ -441,6 +448,41 @@ export class RecurrenceRuleEditor extends LitElement {
       this._weekday.clear();
       this._weekday.add(new Weekday(weekdayNum).toString() as WeekdayStr);
     }
+  }
+
+  // The day an event is saved on: a time is saved in the time zone of Home
+  // Assistant, an all-day event on the day that is shown
+  private _startDay(dtstart: Date): Date {
+    const timeZone = this.allDay
+      ? resolveTimeZone(this.locale.time_zone, this.timezone!)
+      : this.timezone!;
+    return new Date(`${formatDate(dtstart, timeZone)}T00:00:00`);
+  }
+
+  // Keep the kind of monthly repeat that was picked when the start date moves
+  // to a day it does not match, e.g. from the 2nd Tuesday to the 3rd Thursday
+  private _moveMonthlyRepeat(previousItems: MonthlyRepeatItem[]) {
+    const items = this._monthlyRepeatItems;
+    const matches = (item: MonthlyRepeatItem) =>
+      item.value === this._monthlyRepeat;
+    const previous = previousItems.find(matches);
+    // A rule that did not match the previous start date is left as it is
+    if (!previous || !items.length || items.some(matches)) {
+      return;
+    }
+    let item: MonthlyRepeatItem | undefined;
+    if (previous.byday) {
+      const isLast = previous.byday.n === -1;
+      const weekdays = items.filter(({ byday }) => byday);
+      item =
+        weekdays.find(({ byday }) => (byday!.n === -1) === isLast) ??
+        weekdays[0];
+    }
+    // The first item repeats on the day of the month
+    item ??= items[0];
+    this._monthlyRepeat = item.value;
+    this._monthlyRepeatWeekday = item.byday;
+    this._monthday = item.bymonthday;
   }
 
   private _computeRRule() {
