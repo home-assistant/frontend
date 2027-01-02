@@ -37,7 +37,10 @@ import {
   isCustomType,
   stripCustomPrefix,
 } from "../../../../data/lovelace_custom_cards";
-import { showConfirmationDialog } from "../../../../dialogs/generic/show-dialog-box";
+import {
+  showAlertDialog,
+  showConfirmationDialog,
+} from "../../../../dialogs/generic/show-dialog-box";
 import type { HassDialog } from "../../../../dialogs/make-dialog-manager";
 import { DirtyStateProviderMixin } from "../../../../mixins/dirty-state-provider-mixin";
 import {
@@ -49,6 +52,7 @@ import type {
   HomeAssistantInternationalization,
 } from "../../../../types";
 import { showSaveSuccessToast } from "../../../../util/toast-saved-success";
+import { getWsErrorMessage } from "../../../../util/ws-error";
 import "../../badges/hui-badge";
 import { getConfigEntityId } from "../../common/get-config-entity-id";
 import { getBadgeDefaultConfig } from "../get-badge-default-config";
@@ -459,11 +463,25 @@ export class HuiDialogEditBadge
       return;
     }
     this._saving = true;
-    await this._params!.saveBadgeConfig(this._badgeConfig!);
-    this._saving = false;
-    this._markDirtyStateClean();
-    showSaveSuccessToast(this, this._i18n.localize);
-    this.closeDialog();
+    try {
+      await this._params!.saveBadgeConfig(this._badgeConfig!);
+      this._saving = false;
+      this._markDirtyStateClean();
+      showSaveSuccessToast(this, this._i18n.localize);
+      this.closeDialog();
+    } catch (err) {
+      this._saving = false;
+      showAlertDialog(this, {
+        text: this._i18n.localize(
+          "ui.panel.lovelace.editor.edit_badge.saving_failed",
+          {
+            error:
+              getWsErrorMessage(err) ??
+              this._i18n.localize("ui.common.unknown_error"),
+          }
+        ),
+      });
+    }
   }
 
   static get styles(): CSSResultGroup {

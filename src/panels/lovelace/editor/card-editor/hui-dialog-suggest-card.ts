@@ -18,8 +18,10 @@ import type { LovelaceSectionConfig } from "../../../../data/lovelace/config/sec
 import type { LovelaceConfig } from "../../../../data/lovelace/config/types";
 import type { LovelaceViewRawConfig } from "../../../../data/lovelace/config/view";
 import { isStrategyView } from "../../../../data/lovelace/config/view";
+import { showAlertDialog } from "../../../../dialogs/generic/show-dialog-box";
 import { haStyleDialog } from "../../../../resources/styles";
 import type { HomeAssistant } from "../../../../types";
+import { getWsErrorMessage } from "../../../../util/ws-error";
 import "../../cards/hui-card";
 import "../../sections/hui-section";
 import { getViewType } from "../../views/get-view-type";
@@ -279,13 +281,27 @@ export class HuiDialogSuggestCard extends LitElement {
     }
     this._saving = true;
 
-    const newConfig = this._computeNewConfig(
-      this._params.lovelaceConfig,
-      this._params.path
-    );
-    await this._params!.saveConfig(newConfig);
-    this._saving = false;
-    this.closeDialog();
+    try {
+      const newConfig = this._computeNewConfig(
+        this._params.lovelaceConfig,
+        this._params.path
+      );
+      await this._params!.saveConfig(newConfig);
+      this._saving = false;
+      this.closeDialog();
+    } catch (err) {
+      this._saving = false;
+      showAlertDialog(this, {
+        text: this._localize(
+          "ui.panel.lovelace.editor.suggest_card.saving_failed",
+          {
+            error:
+              getWsErrorMessage(err) ??
+              this._localize("ui.common.unknown_error"),
+          }
+        ),
+      });
+    }
   }
 }
 
