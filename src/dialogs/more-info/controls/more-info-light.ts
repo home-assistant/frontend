@@ -10,6 +10,7 @@ import {
 import type { CSSResultGroup, PropertyValues } from "lit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import { hs2basicColorName } from "../../../common/color/basic-color-name";
 import { consume } from "../../../common/decorators/consume";
 import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 import { fireEvent, type HASSDomEvent } from "../../../common/dom/fire_event";
@@ -25,14 +26,21 @@ import {
   type ExtEntityRegistryEntry,
 } from "../../../data/entity/entity_registry";
 import { forwardHaptic } from "../../../data/haptics";
-import type { LightEntity } from "../../../data/light";
+import type {
+  LightControl,
+  LightControlValue,
+  LightEntity,
+  LightRequestStatus,
+} from "../../../data/light";
 import {
+  lightControlValue,
   LightColorMode,
   LightEntityFeature,
   lightSupportsBrightness,
   lightSupportsColor,
   lightSupportsColorMode,
   lightSupportsFavoriteColors,
+  lightValueReached,
 } from "../../../data/light";
 import "../../../state-control/ha-state-control-toggle";
 import "../../../state-control/light/ha-state-control-light-brightness";
@@ -44,8 +52,6 @@ import "../components/lights/light-color-rgb-picker";
 import "../components/lights/light-color-temp-picker";
 import { moreInfoControlStyle } from "../components/more-info-control-style";
 import type { HaDropdownSelectEvent } from "../../../components/ha-dropdown";
-
-type MainControl = "brightness" | "color_temp" | "color";
 
 @customElement("more-info-light")
 class MoreInfoLight extends LitElement {
@@ -69,7 +75,13 @@ class MoreInfoLight extends LitElement {
 
   @state() private _effect?: string;
 
-  @state() private _mainControl: MainControl = "brightness";
+  @state() private _mainControl: LightControl = "brightness";
+
+  @state() private _drag?: LightControlValue;
+
+  @state() private _request?: LightControlValue;
+
+  @state() private _requestStatus?: LightRequestStatus;
 
   private _renderEffectIcon = (value: string) =>
     html`<ha-attribute-icon
@@ -77,6 +89,18 @@ class MoreInfoLight extends LitElement {
       attribute="effect"
       .attributeValue=${value}
     ></ha-attribute-icon>`;
+
+  protected willUpdate(changedProps: PropertyValues<this>): void {
+    super.willUpdate(changedProps);
+    if (
+      changedProps.has("stateObj") &&
+      changedProps.get("stateObj")?.entity_id !== this.stateObj?.entity_id
+    ) {
+      this._drag = undefined;
+      this._request = undefined;
+      this._requestStatus = undefined;
+    }
+  }
 
   protected updated(changedProps: PropertyValues<this>): void {
     if (changedProps.has("stateObj")) {
@@ -103,19 +127,88 @@ class MoreInfoLight extends LitElement {
     });
   }
 
-  private _changeMainControl(control: MainControl) {
+  private _changeMainControl(control: LightControl) {
+    if (control === this._mainControl) {
+      return;
+    }
     this._mainControl = control;
+    this._drag = undefined;
+    this._request = undefined;
+    this._requestStatus = undefined;
     fireEvent(this, "light-main-control-changed", { control });
   }
 
-  private get _stateOverride() {
-    if (this.stateObj?.attributes.brightness) {
-      return this._formatters.formatEntityAttributeValue(
-        this.stateObj!,
-        "brightness"
+  private _handleControlChanged(
+    ev: HASSDomEvent<HASSDomEvents["light-control-changed"]>
+  ) {
+    ev.stopPropagation();
+    this._drag = ev.detail.drag;
+    this._request = ev.detail.request;
+    this._requestStatus = ev.detail.status;
+  }
+
+  private _formatValue(value: LightControlValue): string {
+    if ("hs_color" in value) {
+      const [hue, saturation] = value.hs_color;
+      return this._localize(
+        `ui.dialogs.more_info_control.light.color_names.${hs2basicColorName([hue, saturation / 100])}`
       );
     }
-    return undefined;
+    const [attribute, attributeValue] = Object.entries(value)[0];
+    return this._formatters.formatEntityAttributeValue(
+      this.stateObj!,
+      attribute,
+      attributeValue
+    );
+  }
+
+  // The state when the light is not using the selected control, like the color
+  // temperature of a light that is showing a color
+  private _currentText(value: LightControlValue | undefined): string {
+    return value
+      ? this._formatValue(value)
+      : this._formatters.formatEntityState(this.stateObj!);
+  }
+
+  // The big value stays on the picked value until the light reports it, so it
+  // doesn't jump back while the light responds. Only a light that is late shows
+  // its current value, with the requested one below.
+  private _header(stateObj: LightEntity): {
+    text: string;
+    hint?: string;
+    accent?: boolean;
+  } {
+    const current = lightControlValue(stateObj, this._mainControl);
+    const currentText = this._currentText(current);
+    const reached =
+      current && this._request && lightValueReached(current, this._request);
+    const picked = this._drag ?? (reached ? undefined : this._request);
+    if (!picked) {
+      return { text: currentText };
+    }
+    const pickedText = this._formatValue(picked);
+    if (this._drag || this._requestStatus === "sent") {
+      return {
+        text: pickedText,
+        // "On" says nothing about the value that is being picked
+        hint:
+          current || stateObj.state !== "on"
+            ? this._localize("ui.dialogs.more_info_control.light.currently", {
+                value: currentText,
+              })
+            : undefined,
+        accent: true,
+      };
+    }
+    if (this._requestStatus === "settling" || pickedText === currentText) {
+      return { text: pickedText };
+    }
+    return {
+      text: currentText,
+      hint: this._localize("ui.dialogs.more_info_control.light.requested", {
+        value: pickedText,
+      }),
+    };
   }
 
   protected render() {
@@ -151,12 +244,19 @@ class MoreInfoLight extends LitElement {
           )))
     );
 
+    const header = this._header(this.stateObj);
+
     return html`
       <ha-more-info-state-header
         .stateObj=${this.stateObj}
-        .stateOverride=${this._stateOverride}
+        .stateOverride=${header.text}
+        .changedTextOverride=${header.hint}
+        .stateAccent=${header.accent ?? false}
       ></ha-more-info-state-header>
-      <div class="controls">
+      <div
+        class="controls"
+        @light-control-changed=${this._handleControlChanged}
+      >
         ${
           !supportsBrightness
             ? html`
@@ -416,7 +516,7 @@ declare global {
   }
 
   interface HASSDomEvents {
-    "light-main-control-changed": { control: MainControl };
+    "light-main-control-changed": { control: LightControl };
   }
 
   interface HTMLElementEventMap {
