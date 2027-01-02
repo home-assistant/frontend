@@ -9,11 +9,31 @@ export const formatNumericDuration = (
   locale: FrontendLocaleData,
   duration: HaDurationData
 ) => {
-  const d = duration.days || 0;
-  const h = duration.hours || 0;
-  const m = duration.minutes || 0;
-  const s = duration.seconds || 0;
-  const ms = duration.milliseconds || 0;
+  // Numbers in YAML can be quoted
+  let d = Number(duration.days) || 0;
+  let h = Number(duration.hours) || 0;
+  let m = Number(duration.minutes) || 0;
+  let s = Number(duration.seconds) || 0;
+  const ms = Number(duration.milliseconds) || 0;
+
+  // Milliseconds on their own keep their unit, otherwise they are a fraction
+  // of the seconds
+  if (ms > 0 && (d > 0 || h > 0 || m > 0 || s > 0)) {
+    s = round(s + ms / 1000, 3);
+  }
+  // Carry what does not fit in a unit to the next one that is shown
+  if (s >= 60 && (d > 0 || h > 0 || m > 0)) {
+    m += Math.floor(s / 60);
+    s = round(s % 60, 6);
+  }
+  if (m >= 60 && (d > 0 || h > 0)) {
+    h += Math.floor(m / 60);
+    m %= 60;
+  }
+  if (h >= 24 && d > 0) {
+    d += Math.floor(h / 24);
+    h %= 24;
+  }
 
   if (d > 0) {
     return `${Intl.NumberFormat(locale.language, {
