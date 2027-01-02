@@ -95,6 +95,7 @@ Extends `ha-row-item`. See its record. Only the differences from the parent are 
 `[review]`
 
 - Extends `HaRowItem` and adds list registration, a default role and focus styles.
+- The list sets the row's place in its roving tabindex with `setRovingTabIndex()`. By default it sets `tabindex` on the host. Subclasses whose inner control takes focus override it.
 - Theme-facing custom properties are public API.
 
 ## 4. Usage

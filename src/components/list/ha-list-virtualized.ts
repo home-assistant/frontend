@@ -35,6 +35,17 @@ export interface HaListVirtualizedItem {
   [key: string]: unknown;
 }
 
+// Rows are usually list items, which may put the tab stop on an inner control
+const setRowTabIndex = (el: HTMLElement, tabIndex: 0 | -1 | undefined) => {
+  if (el instanceof HaListItemBase) {
+    el.setRovingTabIndex(tabIndex);
+  } else if (tabIndex === undefined) {
+    el.removeAttribute("tabindex");
+  } else {
+    el.tabIndex = tabIndex;
+  }
+};
+
 /**
  * @element ha-list-virtualized
  * @extends {HaListBase}
@@ -228,10 +239,10 @@ export class HaListVirtualized extends HaListBase {
         const rowIndex = index + this.rangeStart;
         // Like the base list, keep other rows focusable by click
         if (!this.isFocusable(rowIndex)) {
-          el.removeAttribute("tabindex");
+          setRowTabIndex(el, undefined);
           return;
         }
-        el.tabIndex = rowIndex === tabStopIndex ? 0 : -1;
+        setRowTabIndex(el, rowIndex === tabStopIndex ? 0 : -1);
         if (focusItem && rowIndex === this.activeItemIndex) {
           el.focus();
         }
@@ -264,7 +275,7 @@ export class HaListVirtualized extends HaListBase {
     Array.from(this.virtualizerElement.children).forEach((child, index) => {
       const el = child as HTMLElement;
       const active = index + this.rangeStart === this.activeItemIndex;
-      el.removeAttribute("tabindex");
+      setRowTabIndex(el, undefined);
       el.toggleAttribute("active", active);
       if (active && reveal) {
         el.scrollIntoView({ block: "nearest" });

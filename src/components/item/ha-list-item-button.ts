@@ -1,6 +1,6 @@
-import type { CSSResultGroup, TemplateResult } from "lit";
+import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { css, html } from "lit";
-import { customElement, property, query } from "lit/decorators";
+import { customElement, property, query, state } from "lit/decorators";
 import { ifDefined } from "lit/directives/if-defined";
 import { keyed } from "lit/directives/keyed";
 import { isInteractiveElement } from "../../common/dom/is-interactive-element";
@@ -13,9 +13,19 @@ import { HaListItemBase } from "./ha-list-item-base";
  *
  * @summary
  * Interactive list row. Renders an inner `<a>` when `href` is set, otherwise
- * a `<button>`. The full row is the hit target. When placed in a list using
- * roving tabindex, the host is the tab stop and the inner element carries
- * `tabindex="-1"`. For a non-interactive row, use `ha-list-item-base`.
+ * a `<button>`. The full row is the hit target. The inner element takes
+ * keyboard focus, so screen readers announce it as a button or link with its
+ * state. In a list using roving tabindex, the list's tab stop is set on the
+ * inner element of the active row, and that host has no `tabindex`. The other
+ * rows have `tabindex="-1"` on the host, which takes them out of the Tab order
+ * with everything in them. The host delegates focus, so focusing it, also with
+ * the native `focus()`, focuses the inner element. `aria-label`,
+ * `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on the host are
+ * also set on the inner element, so they are announced when it has focus. The
+ * elements that `aria-describedby` on the host points to, like a tooltip, are
+ * set on the inner element as `ariaDescribedByElements`, because an ID can't
+ * point out of the shadow root. For a non-interactive row, use
+ * `ha-list-item-base`.
  *
  * Only the headline and supporting text are rendered inside the `<a>` or
  * `<button>`, and its hit area is stretched over the whole row. The `start`
@@ -24,6 +34,8 @@ import { HaListItemBase } from "./ha-list-item-base";
  * stretched hit area, except for icons, badges, plain text and empty dividers
  * without `tabindex`, so clicks and hover on those reach the row. To keep such
  * an element clickable on its own, like a drag handle, give it `z-index: 1`.
+ * The `start` slot follows the `<a>` or `<button>` in the DOM and is shown
+ * before it, so Tab and focus reach the row before a control in that slot.
  *
  * Subclasses customize the row with `_renderStart()`, `_renderContent()` and
  * `_renderEnd()`. `_renderInner()` is not used.
@@ -39,6 +51,12 @@ import { HaListItemBase } from "./ha-list-item-base";
  */
 @customElement("ha-list-item-button")
 export class HaListItemButton extends HaListItemBase {
+  // Focus on the host, also from the native focus(), goes to the inner control
+  static override shadowRootOptions: ShadowRootInit = {
+    ...HaListItemBase.shadowRootOptions,
+    delegatesFocus: true,
+  };
+
   public override interactive = true;
 
   @property({ type: String }) public href?: string;
@@ -49,10 +67,64 @@ export class HaListItemButton extends HaListItemBase {
 
   @property({ type: String }) public download?: string;
 
+  // ARIA set on the row also goes on the inner control, which takes focus
+  @property({ type: String, attribute: "aria-label", reflect: false })
+  public override ariaLabel: string | null = null;
+
+  @property({ type: String, attribute: "aria-current", reflect: false })
+  public override ariaCurrent: string | null = null;
+
+  @property({ type: String, attribute: "aria-expanded", reflect: false })
+  public override ariaExpanded: string | null = null;
+
+  @property({ type: String, attribute: "aria-keyshortcuts", reflect: false })
+  public override ariaKeyShortcuts: string | null = null;
+
+  @property({ type: String, attribute: "aria-describedby", reflect: false })
+  public ariaDescribedBy: string | null = null;
+
   @query("#item") private _item?: HTMLElement;
+
+  // The list's roving tabindex, set on the inner control
+  @state() private _rovingTabIndex?: 0 | -1;
 
   public override activate(): void {
     this._item?.click();
+  }
+
+  public override setRovingTabIndex(tabIndex: 0 | -1 | undefined): void {
+    // A negative tabindex on the host takes the row out of the Tab order with
+    // everything in it, including slotted controls. So only the other rows get
+    // one, and the active row keeps its inner control in the Tab order.
+    if (tabIndex === -1) {
+      this.tabIndex = -1;
+    } else {
+      this.removeAttribute("tabindex");
+    }
+    this._rovingTabIndex = tabIndex;
+  }
+
+  public override focus(options?: FocusOptions): void {
+    if (this._item) {
+      this._item.focus(options);
+      return;
+    }
+    this.updateComplete.then(() => this._item?.focus(options));
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (!this._item) {
+      return;
+    }
+    // An ID on the inner control can't point out of this shadow root, so the
+    // described elements, like a tooltip next to the row, are set as references
+    const root = this.getRootNode() as Document | ShadowRoot;
+    const described = (this.ariaDescribedBy ?? "")
+      .split(/\s+/)
+      .map((id) => (id ? root.getElementById(id) : null))
+      .filter((element): element is HTMLElement => element !== null);
+    this._item.ariaDescribedByElements = described.length ? described : null;
   }
 
   protected override render(): TemplateResult {
@@ -60,10 +132,12 @@ export class HaListItemButton extends HaListItemBase {
   }
 
   protected _renderBase(content: TemplateResult): TemplateResult {
-    // The ripple binds to #item on connect, so render it after the control and
-    // recreate it with the control
+    // The control comes before the start slot, so Tab and focus reach it before
+    // controls placed there. CSS shows the start slot first. The ripple binds to
+    // #item on connect, so render it after the control and recreate it with the
+    // control
     return html`<div part="base" class="base" @click=${this._handleBaseClick}>
-      ${this._renderStart()}${this._renderControl(content)}${keyed(
+      ${this._renderControl(content)}${this._renderStart()}${keyed(
         `${this.href !== undefined}-${this.interactive}`,
         this._renderRipple()
       )}${this._renderEnd()}
@@ -81,8 +155,13 @@ export class HaListItemButton extends HaListItemBase {
         target=${ifDefined(this.target)}
         rel=${ifDefined(this.rel)}
         download=${ifDefined(this.download)}
-        tabindex="-1"
+        tabindex=${this._rovingTabIndex ?? -1}
+        ha-list-item-control
         aria-disabled=${this.disabled ? "true" : "false"}
+        aria-label=${ifDefined(this.ariaLabel ?? undefined)}
+        aria-current=${ifDefined(this.ariaCurrent ?? undefined)}
+        aria-expanded=${ifDefined(this.ariaExpanded ?? undefined)}
+        aria-keyshortcuts=${ifDefined(this.ariaKeyShortcuts ?? undefined)}
       >
         ${content}
       </a>`;
@@ -93,7 +172,12 @@ export class HaListItemButton extends HaListItemBase {
       id="item"
       type="button"
       ?disabled=${this.disabled}
-      tabindex="-1"
+      tabindex=${this._rovingTabIndex ?? -1}
+      ha-list-item-control
+      aria-label=${ifDefined(this.ariaLabel ?? undefined)}
+      aria-current=${ifDefined(this.ariaCurrent ?? undefined)}
+      aria-expanded=${ifDefined(this.ariaExpanded ?? undefined)}
+      aria-keyshortcuts=${ifDefined(this.ariaKeyShortcuts ?? undefined)}
     >
       ${content}
     </button>`;
@@ -141,6 +225,10 @@ export class HaListItemButton extends HaListItemBase {
       .base {
         isolation: isolate;
       }
+      /* The start slot follows the control in the DOM, but is shown before it */
+      .base > .start {
+        order: -1;
+      }
       .control {
         display: flex;
         align-items: center;
@@ -168,9 +256,12 @@ export class HaListItemButton extends HaListItemBase {
       .control:focus-visible {
         outline: none;
       }
-      .control:focus-visible::before {
-        outline: var(--ha-list-item-focus-width) solid var(--ha-color-focus);
-        outline-offset: var(--ha-list-item-focus-offset);
+      /* The inner control has focus, so show the row's focus style */
+      .base:has(> .control:focus-visible) {
+        outline-color: var(--ha-color-focus);
+        background-color: var(--ha-list-item-focus-background);
+        animation: ha-list-item-focus-in var(--ha-animation-duration-normal)
+          ease-in;
       }
       /*
        * Slotted content is painted above the hit area, so it can be clicked.

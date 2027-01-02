@@ -167,9 +167,19 @@ Non-interactive list row. Host role is `listitem`. Inherits everything from
 ### `<ha-list-item-button>`
 
 Interactive row. Renders an inner `<a>` when `href` is set, otherwise a
-`<button>`. The full row is the hit target. When placed inside a list using
-roving tabindex, the host is the tab stop and the inner element carries
-`tabindex="-1"`.
+`<button>`. The full row is the hit target. The inner element takes keyboard
+focus, so screen readers announce it as a button or link with its state. Inside
+a list using roving tabindex, the list's tab stop is on the inner element of
+the active row, and that host has no `tabindex`. The other rows have
+`tabindex="-1"` on the host, so they and the controls in their slots stay out of
+the Tab order. The host delegates focus, so focusing it focuses the inner
+element. Outside a list, the inner element has `tabindex="-1"`.
+
+`aria-label`, `aria-current`, `aria-expanded` and `aria-keyshortcuts` set on
+the host are also set on the inner element, so they are announced when it has
+focus. For example, the reorder shortcuts of sortable rows. The elements that
+`aria-describedby` on the host points to, like an `ha-tooltip` with
+`association="description"`, also describe the inner element.
 
 Only the headline and supporting text are inside the `<a>` or `<button>`; its
 hit area is stretched over the whole row. The `start` and `end` slots sit next
@@ -179,6 +189,9 @@ the hit area so they can be clicked, except icons, badges, `span`s and empty
 `div`s (dividers), which let clicks and hover through to the row. A focusable
 element (with `tabindex`) is always raised. To keep another element clickable
 on its own, like a drag handle, give it `z-index: 1` in the consumer's styles.
+The `start` slot comes after the `<a>` or `<button>` in the DOM and is shown
+before it, so Tab and focus reach the row before a control in that slot, like a
+play button.
 
 Subclasses customize the row by overriding `_renderStart()`,
 `_renderContent()` and `_renderEnd()`. `_renderInner()` is not used.
