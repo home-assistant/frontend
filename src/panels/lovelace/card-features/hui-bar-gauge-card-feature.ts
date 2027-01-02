@@ -29,7 +29,7 @@ export const supportsBarGaugeCardFeature = (
   return supportsBarGaugeCardFeatureFromState(stateObj);
 };
 
-const severityMap = {
+export const severityMap = {
   red: "var(--error-color)",
   green: "var(--success-color)",
   yellow: "var(--warning-color)",

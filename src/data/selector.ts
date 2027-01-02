@@ -462,6 +462,9 @@ export interface NumberSelector {
     // Shown instead of the browser's native message when the value fails
     // min/max/step constraint validation.
     validation_message?: string;
+    // Frontend only: a color shown as a swatch at the start of the field in
+    // box mode. Core does not know this option.
+    color_swatch?: string;
   } | null;
 }
 

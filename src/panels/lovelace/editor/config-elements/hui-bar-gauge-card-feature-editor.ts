@@ -6,6 +6,7 @@ import { fireEvent } from "../../../../common/dom/fire_event";
 import type { LocalizeFunc } from "../../../../common/translations/localize";
 import "../../../../components/ha-form/ha-form";
 import type { HaFormSchema } from "../../../../components/ha-form/types";
+import { severityMap } from "../../card-features/hui-bar-gauge-card-feature";
 import type {
   BarGaugeCardFeatureConfig,
   LovelaceCardFeatureContext,
@@ -70,15 +71,33 @@ const SCHEMA = [
     schema: [
       {
         name: "green",
-        selector: { number: { mode: "box", step: "any" } },
+        selector: {
+          number: {
+            mode: "box",
+            step: "any",
+            color_swatch: severityMap.green,
+          },
+        },
       },
       {
         name: "yellow",
-        selector: { number: { mode: "box", step: "any" } },
+        selector: {
+          number: {
+            mode: "box",
+            step: "any",
+            color_swatch: severityMap.yellow,
+          },
+        },
       },
       {
         name: "red",
-        selector: { number: { mode: "box", step: "any" } },
+        selector: {
+          number: {
+            mode: "box",
+            step: "any",
+            color_swatch: severityMap.red,
+          },
+        },
       },
     ],
   },

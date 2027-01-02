@@ -1,6 +1,7 @@
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators";
+import { renderColorBadge } from "../../common/color/render-color-badge";
 import { fireEvent } from "../../common/dom/fire_event";
 import type { NumberSelector } from "../../data/selector";
 import { isSafari } from "../../util/is_safari";
@@ -86,6 +87,10 @@ export class HaNumberSelector extends LitElement {
         unit;
     }
 
+    // The swatch is only shown in box mode: in slider mode the field is a
+    // narrow value box next to the slider.
+    const colorSwatch = isBox ? this.selector.number?.color_swatch : undefined;
+
     return html`
       ${
         this.label && !isBox
@@ -138,6 +143,13 @@ export class HaNumberSelector extends LitElement {
           .withoutSpinButtons=${!isBox}
           @input=${this._handleInputChange}
         >
+          ${
+            colorSwatch
+              ? html`<span class="color" slot="start" aria-hidden="true">
+                  ${renderColorBadge(colorSwatch)}
+                </span>`
+              : nothing
+          }
           ${unit ? html`<span slot="end">${unit}</span>` : nothing}
         </ha-input>
       </div>
@@ -189,6 +201,9 @@ export class HaNumberSelector extends LitElement {
     }
     ha-input.single {
       flex: 1;
+    }
+    .color {
+      display: flex;
     }
   `;
 }
