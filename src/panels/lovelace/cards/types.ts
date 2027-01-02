@@ -284,6 +284,10 @@ export interface GasFlowSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "gas-flow-sankey";
 }
 
+export interface HeatFlowSankeyCardConfig extends EnergyCardSankeyConfig {
+  type: "heat-flow-sankey";
+}
+
 export interface WaterFlowSankeyCardConfig extends EnergyCardSankeyConfig {
   type: "water-flow-sankey";
 }
@@ -291,6 +295,7 @@ export interface WaterFlowSankeyCardConfig extends EnergyCardSankeyConfig {
 export type ResourceFlowSankeyCardConfig =
   | EnergyResourceFlowSankeyCardConfig
   | GasFlowSankeyCardConfig
+  | HeatFlowSankeyCardConfig
   | WaterFlowSankeyCardConfig;
 
 export interface EnergyCardDevicesGraphConfig extends EnergyCardConfig {

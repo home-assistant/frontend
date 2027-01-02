@@ -12667,6 +12667,10 @@
               "name": "Heat Sankey graph",
               "description": "This card shows the distribution of heat consumption in your home on a Sankey graph."
             },
+            "heat-flow-sankey": {
+              "name": "Heat flow Sankey graph",
+              "description": "This card shows the real-time flow of heat in your home."
+            },
             "energy-solar-consumed-gauge": {
               "name": "Solar consumed gauge",
               "description": "This card shows how much of the solar energy was used by your home and was not exported to the grid.",

@@ -40,6 +40,7 @@ const cardConfigStruct = assign(
       literal("water-flow-sankey"),
       literal("gas-flow-sankey"),
       literal("heat-sankey"),
+      literal("heat-flow-sankey"),
       literal("energy-resource-sankey"),
       literal("energy-resource-flow-sankey"),
     ]),
