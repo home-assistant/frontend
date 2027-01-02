@@ -8,6 +8,7 @@ import "../../components/item/ha-list-item-button";
 import "../../components/list/ha-list-base";
 import { DialogMixin } from "../dialog-mixin";
 import type { ListItem, ListItemsDialogParams } from "./show-list-items-dialog";
+import type { HaListBase } from "../../components/list/ha-list-base";
 
 @customElement("dialog-list-items")
 export class ListItemsDialog extends DialogMixin<ListItemsDialogParams>(
@@ -22,6 +23,21 @@ export class ListItemsDialog extends DialogMixin<ListItemsDialogParams>(
     item.action();
   }
 
+  private _handleTab(ev: KeyboardEvent) {
+    if (ev.key !== "Tab" || !this.params?.tabNavigation) {
+      return;
+    }
+    const list = ev.currentTarget as HaListBase;
+    const last = list.items.length - 1;
+    const index = list.getActiveItemIndex();
+    if (ev.shiftKey ? index <= 0 : index >= last) {
+      list.setActiveItemIndex(ev.shiftKey ? last : 0);
+      return;
+    }
+    ev.preventDefault();
+    list.moveActiveItem(ev.shiftKey ? "previous" : "next");
+  }
+
   protected render() {
     if (!this.params) {
       return nothing;
@@ -29,7 +45,7 @@ export class ListItemsDialog extends DialogMixin<ListItemsDialogParams>(
 
     return html`
       <ha-adaptive-dialog open header-title=${this.params.title ?? " "}>
-        <ha-list-base>
+        <ha-list-base @keydown=${this._handleTab}>
           ${this.params.items.map(
             (item) => html`
               <ha-list-item-button

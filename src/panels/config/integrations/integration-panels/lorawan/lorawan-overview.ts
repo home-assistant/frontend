@@ -22,12 +22,13 @@ import "../../../../../components/ha-spinner";
 import "../../../../../components/ha-svg-icon";
 import "../../../../../components/item/ha-list-item-button";
 import "../../../../../components/list/ha-list-nav";
-import { connectionContext } from "../../../../../data/context";
+import { connectionContext, uiContext } from "../../../../../data/context";
 import type { LoRaWANDevices } from "../../../../../data/lorawan";
 import { subscribeLoRaWANDevices } from "../../../../../data/lorawan";
 import "../../../../../layouts/hass-subpage";
 import { panelIsReady } from "../../../../../layouts/panel-ready";
 import { haLora } from "../../../../../resources/ha-icons";
+import { renderAddShortcutTooltip } from "../../../../../mixins/keyboard-shortcut-mixin";
 
 @customElement("lorawan-overview")
 export class LoRaWANOverview extends LitElement {
@@ -35,6 +36,10 @@ export class LoRaWANOverview extends LitElement {
   @state() private _snapshot?: LoRaWANDevices;
   @state() private _error = false;
   @state() @consumeLocalize() private _localize!: LocalizeFunc;
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
+
   @consume({ context: connectionContext, subscribe: true })
   private _connection!: ContextType<typeof connectionContext>;
   private _unsubscribe?: Promise<UnsubscribeFunc>;
@@ -79,6 +84,7 @@ export class LoRaWANOverview extends LitElement {
     >
       <ha-button
         slot="fab"
+        id="fab"
         size="l"
         @click=${this._addDevice}
         .disabled=${!snapshot?.connections.length}
@@ -86,6 +92,7 @@ export class LoRaWANOverview extends LitElement {
         <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
         ${this._localize("ui.panel.config.lorawan.add_device")}
       </ha-button>
+      ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       <div class="container">
         ${this._error ? html`<ha-alert alert-type="error">${this._localize("ui.panel.config.lorawan.overview.load_error")}<ha-button slot="action" appearance="plain" @click=${this._subscribe}>${this._localize("ui.common.retry")}</ha-button></ha-alert>` : nothing}
         ${!snapshot && !this._error ? html`<ha-spinner></ha-spinner>` : nothing}

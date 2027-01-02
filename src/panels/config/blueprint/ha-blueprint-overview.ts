@@ -62,6 +62,7 @@ import {
   configContext,
   formattersContext,
   statesContext,
+  uiContext,
 } from "../../../data/context";
 import { showScriptEditor } from "../../../data/script";
 import { findRelated } from "../../../data/search";
@@ -78,6 +79,7 @@ import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { showToast } from "../../../util/toast";
 import { configSections } from "../config-sections";
 import { showAddBlueprintDialog } from "./show-dialog-import-blueprint";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
 
 const BARE_PATH = "/config/blueprint";
 const DASHBOARD_PATH = `${BARE_PATH}/dashboard`;
@@ -155,6 +157,10 @@ class HaBlueprintOverview extends LitElement {
     transform: (value) => value?.config?.version,
   })
   private _haVersion?: string;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -502,10 +508,16 @@ class HaBlueprintOverview extends LitElement {
           .disabled=${this._usageCountsLoading || !this._selected.length}
           @click=${this._removeSelected}
         ></ha-assist-chip>
-        <ha-button slot="fab" size="l" @click=${this._addBlueprintClicked}>
+        <ha-button
+          slot="fab"
+          id="fab"
+          size="l"
+          @click=${this._addBlueprintClicked}
+        >
           <ha-svg-icon slot="start" .path=${mdiDownload}></ha-svg-icon>
           ${this._localize("ui.panel.config.blueprint.overview.add_blueprint")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

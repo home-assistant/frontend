@@ -2,6 +2,7 @@ import { mdiPlus } from "@mdi/js";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
+import type { ContextType } from "@lit/context";
 import { consume } from "../../../common/decorators/consume";
 import { stringCompare } from "../../../common/string/compare";
 import "../../../components/ha-button";
@@ -15,6 +16,7 @@ import {
   apiContext,
   configContext,
   internationalizationContext,
+  uiContext,
 } from "../../../data/context";
 import type { Person } from "../../../data/person";
 import {
@@ -43,6 +45,9 @@ import {
   loadPersonDetailDialog,
   showPersonDetailDialog,
 } from "./show-dialog-person-detail";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 
 @customElement("ha-config-person")
 export class HaConfigPerson extends LitElement {
@@ -57,6 +62,12 @@ export class HaConfigPerson extends LitElement {
   @state()
   @consume({ context: internationalizationContext, subscribe: true })
   private _i18n!: HomeAssistantInternationalization;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   @consume({
@@ -177,10 +188,11 @@ export class HaConfigPerson extends LitElement {
               : nothing
           }
         </ha-config-section>
-        <ha-button slot="fab" size="l" @click=${this._createPerson}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._createPerson}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${localize("ui.panel.config.person.add_person")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage>
     `;
   }

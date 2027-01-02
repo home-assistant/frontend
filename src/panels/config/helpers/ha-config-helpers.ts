@@ -176,6 +176,8 @@ import { getAvailableAssistants } from "../voice-assistants/expose/available-ass
 import { isHelperDomain, type HelperDomain } from "./const";
 import { showHelperDetailDialog } from "./show-dialog-helper-detail";
 import { computeDomain } from "../../../common/entity/compute_domain";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 function equalHelperEntity(
   a: HassEntityState,
@@ -239,6 +241,8 @@ export class HaConfigHelpers extends LitElement {
   })
   private _hassConfig!: HomeAssistant["config"];
 
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
   @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: ContextType<typeof registriesContext>;
@@ -258,6 +262,9 @@ export class HaConfigHelpers extends LitElement {
     transform: (value) => value?.dockedSidebar,
   })
   private _dockedSidebar?: HomeAssistantUI["dockedSidebar"];
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state()
   @consume({ context: statesContext, subscribe: true })
@@ -977,10 +984,11 @@ export class HaConfigHelpers extends LitElement {
         <ha-integration-overflow-menu
           slot="toolbar-icon"
         ></ha-integration-overflow-menu>
-        <ha-button slot="fab" size="l" @click=${this._createHelper}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._createHelper}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.helpers.picker.create_helper")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

@@ -44,6 +44,7 @@ import {
   apiContext,
   configContext,
   connectionContext,
+  uiContext,
 } from "../../../data/context";
 import type { Tag, TagScannedEvent, UpdateTagParams } from "../../../data/tag";
 import {
@@ -64,6 +65,7 @@ import { documentationUrlForVersion } from "../../../util/documentation-url";
 import { configSections } from "../config-sections";
 import { showTagDetailDialog } from "./show-dialog-tag-detail";
 import "./tag-image";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
 
 export interface TagRowData extends Tag {
   display_name: string;
@@ -111,6 +113,10 @@ export class HaConfigTags extends LitElement {
     transform: ({ connection }) => connection,
   })
   private _connection?: Connection;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   private _unsubTagScanned?: Promise<UnsubscribeFunc>;
 
@@ -330,10 +336,11 @@ export class HaConfigTags extends LitElement {
           .disabled=${!this._selected.length}
           @click=${this._removeSelected}
         ></ha-assist-chip>
-        <ha-button slot="fab" size="l" @click=${this._addTag}>
+        <ha-button slot="fab" id="fab" size="l" @click=${this._addTag}>
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._localize("ui.panel.config.tag.add_tag")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

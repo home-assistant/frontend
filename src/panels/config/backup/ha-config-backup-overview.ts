@@ -35,6 +35,7 @@ import {
   apiContext,
   configContext,
   internationalizationContext,
+  uiContext,
 } from "../../../data/context";
 import "../../../layouts/hass-subpage";
 import { haStyle } from "../../../resources/styles";
@@ -51,6 +52,9 @@ import { showBackupOnboardingDialog } from "./dialogs/show-dialog-backup_onboard
 import { showGenerateBackupDialog } from "./dialogs/show-dialog-generate-backup";
 import { showNewBackupDialog } from "./dialogs/show-dialog-new-backup";
 import { showUploadBackupDialog } from "./dialogs/show-dialog-upload-backup";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 
 @customElement("ha-config-backup-overview")
 class HaConfigBackupOverview extends LitElement {
@@ -65,6 +69,12 @@ class HaConfigBackupOverview extends LitElement {
     transform: ({ config }) => isComponentLoaded(config, "hassio"),
   })
   private _isHassio!: boolean;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
@@ -359,6 +369,7 @@ class HaConfigBackupOverview extends LitElement {
 
         <ha-button
           slot="fab"
+          id="fab"
           size="l"
           .loading=${backupInProgress}
           @click=${this._newBackup}
@@ -366,6 +377,7 @@ class HaConfigBackupOverview extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.panel.config.backup.overview.new_backup")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-subpage>
     `;
   }

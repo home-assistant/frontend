@@ -14,6 +14,8 @@ export interface ListItem {
 export interface ListItemsDialogParams {
   title?: string;
   items: ListItem[];
+  /** Tab and Shift+Tab move between the items instead of leaving the list */
+  tabNavigation?: boolean;
 }
 
 export const loadListItemsDialog = () => import("./dialog-list-items");

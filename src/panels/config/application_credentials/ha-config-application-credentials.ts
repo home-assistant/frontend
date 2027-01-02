@@ -3,6 +3,7 @@ import type { PropertyValues } from "lit";
 import { css, html, LitElement } from "lit";
 import { customElement, property, query, state } from "lit/decorators";
 import memoizeOne from "memoize-one";
+import type { ContextType } from "@lit/context";
 import { DataTableSettingsController } from "../../../common/controllers/data-table-settings-controller";
 import { consume } from "../../../common/decorators/consume";
 import { storage } from "../../../common/decorators/storage";
@@ -31,7 +32,11 @@ import {
   deleteApplicationCredential,
   fetchApplicationCredentials,
 } from "../../../data/application_credential";
-import { apiContext, internationalizationContext } from "../../../data/context";
+import {
+  apiContext,
+  internationalizationContext,
+  uiContext,
+} from "../../../data/context";
 import { domainToName } from "../../../data/integration";
 import {
   showAlertDialog,
@@ -46,6 +51,8 @@ import type {
 } from "../../../types";
 import { configSections } from "../config-sections";
 import { showAddApplicationCredentialDialog } from "./show-dialog-add-application-credential";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
 
 @customElement("ha-config-application-credentials")
 export class HaConfigApplicationCredentials extends LitElement {
@@ -55,6 +62,12 @@ export class HaConfigApplicationCredentials extends LitElement {
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: HomeAssistantApi;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @state() public _applicationCredentials: ApplicationCredential[] = [];
 
@@ -258,12 +271,18 @@ export class HaConfigApplicationCredentials extends LitElement {
                 `
           }
         </div>
-        <ha-button slot="fab" size="l" @click=${this._addApplicationCredential}>
+        <ha-button
+          slot="fab"
+          id="fab"
+          size="l"
+          @click=${this._addApplicationCredential}
+        >
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize(
             "ui.panel.config.application_credentials.picker.add_application_credential"
           )}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage-data-table>
       <ha-dropdown
         id="overflow-menu"

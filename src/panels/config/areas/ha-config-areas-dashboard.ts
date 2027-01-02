@@ -47,6 +47,7 @@ import {
   apiContext,
   internationalizationContext,
   registriesContext,
+  uiContext,
 } from "../../../data/context";
 import type { FloorRegistryEntry } from "../../../data/floor_registry";
 import {
@@ -72,6 +73,9 @@ import {
 } from "./show-dialog-area-registry-detail";
 import { showAreasFloorsOrderDialog } from "./show-dialog-areas-floors-order";
 import { showFloorRegistryDetailDialog } from "./show-dialog-floor-registry-detail";
+import { renderAddShortcutTooltip } from "../../../mixins/keyboard-shortcut-mixin";
+import { consumeLocalize } from "../../../common/decorators/consume-context-entry";
+import type { LocalizeFunc } from "../../../common/translations/localize";
 
 const UNASSIGNED_FLOOR = "__unassigned__";
 
@@ -96,6 +100,12 @@ export class HaConfigAreasDashboard extends LitElement {
   @state()
   @consume({ context: registriesContext, subscribe: true })
   private _registries!: HomeAssistantRegistries;
+
+  @state() @consumeLocalize() private _localize!: LocalizeFunc;
+
+  @state()
+  @consume({ context: uiContext, subscribe: true })
+  private _ui!: ContextType<typeof uiContext>;
 
   @consume({ context: apiContext, subscribe: true })
   private _api!: ContextType<typeof apiContext>;
@@ -343,6 +353,7 @@ export class HaConfigAreasDashboard extends LitElement {
           <ha-svg-icon slot="start" .path=${mdiPlus}></ha-svg-icon>
           ${this._i18n.localize("ui.common.add")}
         </ha-button>
+        ${renderAddShortcutTooltip(this._ui.enableShortcuts, this._localize, "fab")}
       </hass-tabs-subpage>
     `;
   }
@@ -570,6 +581,7 @@ export class HaConfigAreasDashboard extends LitElement {
 
   private _showAddDialog() {
     showListItemsDialog(this, {
+      tabNavigation: true,
       title: this._i18n.localize(
         "ui.panel.config.areas.picker.add_dialog.title"
       ),
