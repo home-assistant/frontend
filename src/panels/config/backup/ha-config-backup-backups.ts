@@ -97,6 +97,7 @@ import { bytesToString } from "../../../util/bytes-to-string";
 import { showGenerateBackupDialog } from "./dialogs/show-dialog-generate-backup";
 import { showNewBackupDialog } from "./dialogs/show-dialog-new-backup";
 import { showUploadBackupDialog } from "./dialogs/show-dialog-upload-backup";
+import { confirmBackupLocation } from "./helper/confirm_backup_location";
 import { downloadBackup } from "./helper/download_backup";
 
 interface BackupRow extends DataTableRowData, BackupContent {
@@ -687,23 +688,33 @@ class HaConfigBackupBackups extends LitElement {
       return;
     }
 
-    if (type === "manual") {
-      const params = await showGenerateBackupDialog(this, {
-        cloudStatus: this.cloudStatus,
-      });
+    try {
+      if (type === "manual") {
+        const params = await showGenerateBackupDialog(this, {
+          cloudStatus: this.cloudStatus,
+        });
 
-      if (!params) {
-        return;
+        if (!params) {
+          return;
+        }
+
+        await generateBackup(this._api.callWS, params);
+      } else if (type === "automatic") {
+        if (!(await confirmBackupLocation(this, this._i18n.localize, config))) {
+          return;
+        }
+        await generateBackupWithAutomaticSettings(this._api.callWS);
       }
-
-      await generateBackup(this._api.callWS, params);
-      fireEvent(this, "ha-refresh-backup-info");
+    } catch (err: any) {
+      showAlertDialog(this, {
+        title: this._i18n.localize(
+          "ui.panel.config.backup.overview.create_backup_failed"
+        ),
+        text: extractApiErrorMessage(err, this._i18n.localize),
+      });
       return;
     }
-    if (type === "automatic") {
-      await generateBackupWithAutomaticSettings(this._api.callWS);
-      fireEvent(this, "ha-refresh-backup-info");
-    }
+    fireEvent(this, "ha-refresh-backup-info");
   }
 
   private _showBackupDetails(ev: CustomEvent): void {
