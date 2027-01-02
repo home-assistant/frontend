@@ -45,6 +45,8 @@ import type {
   JinjaArgType,
   HassArgHoverContext,
 } from "../resources/jinja_ha_completions";
+import type { HaYamlCompletionContext } from "../resources/yaml_ha_completions";
+import type { YamlFieldSchema } from "../resources/yaml_field_schema";
 import type {
   HomeAssistant,
   HomeAssistantFormatters,
@@ -134,6 +136,12 @@ export class HaCodeEditor extends ReactiveElement {
   @property({ attribute: false }) public testing = false;
 
   @property({ type: String }) public placeholder?: string;
+
+  /**
+   * Describes the fields of the YAML document. In YAML mode, the editor then
+   * completes keys and values, and shows what a key is for on hover.
+   */
+  @property({ attribute: false }) public yamlFieldSchema?: YamlFieldSchema;
 
   @state() private _value = "";
 
@@ -241,6 +249,26 @@ export class HaCodeEditor extends ReactiveElement {
       this._loadedCodeMirror.setDiagnostics(this.codemirror.state, diagnostics)
     );
   }
+
+  private _yamlCompletionContext = (): HaYamlCompletionContext => ({
+    schema: this.mode === "yaml" ? this.yamlFieldSchema : undefined,
+    localize: this._i18n?.localize,
+    language: this._i18n?.language,
+    states: this._states,
+    entityCompletions: () => this._getEntityCompletions(),
+    deviceCompletions: () =>
+      this._registries ? this._getDevices(this._registries.devices) : [],
+    areaCompletions: () =>
+      this._registries ? this._getAreas(this._registries.areas) : [],
+    floorCompletions: () =>
+      this._registries ? this._getFloors(this._registries.floors) : [],
+    labelCompletions: () => (this._labels ? this._getLabels(this._labels) : []),
+    formatEntityState: (stateObj, value) =>
+      this._formatters?.formatEntityState(stateObj, value) ?? value ?? "",
+    formatEntityAttributeName: (stateObj, attribute) =>
+      this._formatters?.formatEntityAttributeName(stateObj, attribute) ??
+      attribute,
+  });
 
   public connectedCallback() {
     super.connectedCallback();
@@ -473,12 +501,26 @@ export class HaCodeEditor extends ReactiveElement {
           ),
         { hoverTime: 300 }
       ),
+      this._loadedCodeMirror.hoverTooltip(
+        (view, pos) =>
+          this.mode === "yaml" && this.yamlFieldSchema
+            ? this._loadedCodeMirror!.haYamlHoverSource(view, pos, {
+                schema: this.yamlFieldSchema,
+                localize: this._i18n?.localize,
+                hassContext: this._hassArgHoverContext(),
+              })
+            : null,
+        { hoverTime: 300 }
+      ),
       ...(this.placeholder ? [placeholder(this.placeholder)] : []),
     ];
 
     if (!this.readOnly) {
       const completionSources: CompletionSource[] = [
         this._loadedCodeMirror.haJinjaCompletionSource,
+        this._loadedCodeMirror.haYamlCompletionSource(
+          this._yamlCompletionContext
+        ),
       ];
       if (this.autocompleteEntities) {
         completionSources.push(this._entityCompletions.bind(this));
@@ -490,6 +532,8 @@ export class HaCodeEditor extends ReactiveElement {
         this._loadedCodeMirror.autocompletion({
           override: completionSources,
           maxRenderedOptions: 10,
+          // Open the value completions right after a key is picked.
+          activateOnCompletion: (completion) => completion.type === "yaml-key",
         }),
         this._loadedCodeMirror.closeBrackets(),
         this._loadedCodeMirror.closeBracketsOverride,
@@ -1656,6 +1700,19 @@ export class HaCodeEditor extends ReactiveElement {
       if (jinjaEntityResult !== undefined) {
         return jinjaEntityResult;
       }
+    }
+
+    // The YAML field schema knows better which values fit here.
+    if (
+      this.mode === "yaml" &&
+      this.yamlFieldSchema &&
+      this._loadedCodeMirror!.yamlSchemaCompletesValue(
+        context.state,
+        context.pos,
+        this.yamlFieldSchema
+      )
+    ) {
+      return null;
     }
 
     // Check for YAML mode and entity-related fields

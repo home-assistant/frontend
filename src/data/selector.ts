@@ -165,6 +165,12 @@ export type AutomationBehaviorConditionMode = "all" | "any";
 export type AutomationBehavior =
   AutomationBehaviorTriggerMode | AutomationBehaviorConditionMode;
 
+export const AUTOMATION_TRIGGER_BEHAVIORS: readonly AutomationBehaviorTriggerMode[] =
+  ["each", "first", "all"];
+
+export const AUTOMATION_CONDITION_BEHAVIORS: readonly AutomationBehaviorConditionMode[] =
+  ["any", "all"];
+
 export interface AutomationBehaviorSelector {
   automation_behavior: {
     mode: "trigger" | "condition";

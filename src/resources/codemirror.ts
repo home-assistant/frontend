@@ -87,6 +87,11 @@ export {
   JINJA_FUNCTION_ARG_TYPES,
 } from "./jinja_ha_completions";
 export type { HassArgHoverContext, JinjaArgType } from "./jinja_ha_completions";
+export {
+  haYamlCompletionSource,
+  haYamlHoverSource,
+  yamlSchemaCompletesValue,
+} from "./yaml_ha_completions";
 export { closePercentBrace };
 
 export const langCompartment = new Compartment();

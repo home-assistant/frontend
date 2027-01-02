@@ -8,21 +8,15 @@ import type {
 } from "../../common/translations/localize";
 import type {
   AutomationBehavior,
-  AutomationBehaviorConditionMode,
   AutomationBehaviorSelector,
-  AutomationBehaviorTriggerMode,
+} from "../../data/selector";
+import {
+  AUTOMATION_CONDITION_BEHAVIORS,
+  AUTOMATION_TRIGGER_BEHAVIORS,
 } from "../../data/selector";
 import "../ha-input-helper-text";
 import "../ha-select-box";
 import type { SelectBoxOption } from "../ha-select-box";
-
-const TRIGGER_BEHAVIORS: AutomationBehaviorTriggerMode[] = [
-  "each",
-  "first",
-  "all",
-];
-
-const CONDITION_BEHAVIORS: AutomationBehaviorConditionMode[] = ["any", "all"];
 
 @customElement("ha-selector-automation_behavior")
 export class HaSelectorAutomationBehavior extends LitElement {
@@ -78,9 +72,11 @@ export class HaSelectorAutomationBehavior extends LitElement {
     `;
   }
 
-  private _behaviors(): AutomationBehavior[] {
+  private _behaviors(): readonly AutomationBehavior[] {
     const mode = this.selector.automation_behavior?.mode;
-    return mode === "condition" ? CONDITION_BEHAVIORS : TRIGGER_BEHAVIORS;
+    return mode === "condition"
+      ? AUTOMATION_CONDITION_BEHAVIORS
+      : AUTOMATION_TRIGGER_BEHAVIORS;
   }
 
   private _localizeOption(
