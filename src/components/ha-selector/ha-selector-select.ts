@@ -50,6 +50,8 @@ export class HaSelectSelector extends LitElement {
 
   @property() public value?: string | string[];
 
+  @property({ attribute: false }) public placeholder?: string | string[];
+
   @property() public label?: string;
 
   @property() public helper?: string;
@@ -86,6 +88,7 @@ export class HaSelectSelector extends LitElement {
       this.localizeValue,
       this._i18n
     );
+    const shownValue = this._shownValue;
 
     if (
       !this.selector.select?.multiple &&
@@ -97,7 +100,7 @@ export class HaSelectSelector extends LitElement {
         ${this.label ? html`<span class="label">${this.label}</span>` : nothing}
         <ha-select-box
           .options=${options}
-          .value=${this.value as string | undefined}
+          .value=${shownValue as string | undefined}
           .disabled=${this.disabled}
           @value-changed=${this._selectChanged}
           .maxColumns=${this.selector.select?.box_max_columns}
@@ -116,7 +119,7 @@ export class HaSelectSelector extends LitElement {
           <ha-radio-group
             .label=${this.label}
             .disabled=${this.disabled}
-            .value=${this.value}
+            .value=${shownValue}
             @change=${this._radioChanged}
           >
             ${options.map(
@@ -134,7 +137,7 @@ export class HaSelectSelector extends LitElement {
         `;
       }
       const value =
-        !this.value || this.value === "" ? [] : ensureArray(this.value);
+        !shownValue || shownValue === "" ? [] : ensureArray(shownValue);
       return html`
         <div class="checkbox-list">
           ${this.label} ${this._renderHelper()}
@@ -156,7 +159,7 @@ export class HaSelectSelector extends LitElement {
 
     if (this.selector.select?.multiple) {
       const value =
-        !this.value || this.value === "" ? [] : ensureArray(this.value);
+        !shownValue || shownValue === "" ? [] : ensureArray(shownValue);
 
       const addLabel = this._i18n.localize("ui.common.add");
 
@@ -245,7 +248,7 @@ export class HaSelectSelector extends LitElement {
           .disabled=${this.disabled}
           .required=${this.required}
           .getItems=${this._getItems(options)}
-          .value=${typeof this.value === "string" ? this.value : undefined}
+          .value=${typeof shownValue === "string" ? shownValue : undefined}
           .valueRenderer=${this._customValueRenderer(options)}
           @value-changed=${this._comboBoxValueChanged}
           allow-custom-value
@@ -262,7 +265,7 @@ export class HaSelectSelector extends LitElement {
           .disabled=${this.disabled}
           .required=${this.required}
           .getItems=${this._getSearchItems(options)}
-          .value=${this._pickerValue(options)}
+          .value=${this._pickerValue(options, shownValue)}
           .valueRenderer=${this._valueRenderer(options)}
           .searchKeys=${SEARCH_KEYS}
           @value-changed=${this._searchPickerChanged}
@@ -274,8 +277,8 @@ export class HaSelectSelector extends LitElement {
       <ha-select
         .label=${this.label ?? ""}
         .value=${
-          ["string", "number"].includes(typeof this.value)
-            ? (this.value as string | number)
+          ["string", "number"].includes(typeof shownValue)
+            ? (shownValue as string | number)
             : ""
         }
         .helper=${this.helper ?? ""}
@@ -287,6 +290,13 @@ export class HaSelectSelector extends LitElement {
       >
       </ha-select>
     `;
+  }
+
+  // A disabled field shows the default it gets once it is enabled. An editable
+  // field only shows its own value, so a default that isn't saved can't be
+  // mistaken for a selected option.
+  private get _shownValue() {
+    return this.value ?? (this.disabled ? this.placeholder : undefined);
   }
 
   private _renderHelper() {
@@ -367,8 +377,10 @@ export class HaSelectSelector extends LitElement {
       }))
   );
 
-  private _pickerValue(options: SelectOption[]): string | undefined {
-    const value = this.value as string | number | undefined;
+  private _pickerValue(
+    options: SelectOption[],
+    value: string | number | string[] | undefined
+  ): string | undefined {
     if (typeof value !== "string" && typeof value !== "number") {
       return undefined;
     }
