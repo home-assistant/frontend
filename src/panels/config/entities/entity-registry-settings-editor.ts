@@ -58,6 +58,7 @@ import {
   STREAM_TYPE_HLS,
   updateCameraPrefs,
 } from "../../../data/camera";
+import type { CoverOpeningDirection } from "../../../data/cover";
 import type { ConfigEntry } from "../../../data/config_entries";
 import { deleteConfigEntry } from "../../../data/config_entries";
 import {
@@ -168,6 +169,11 @@ const PRECISIONS = [0, 1, 2, 3, 4, 5, 6];
 
 const DEFAULT_DEVICE_CLASS = "default";
 
+const DEFAULT_OPENING_DIRECTION = "default";
+
+// Covers that the more-info dialog draws opening to a side
+const SIDEWAYS_COVER_DEVICE_CLASSES = ["curtain", "gate"];
+
 const DEVICE_CLASS_ICON_STATES: Record<string, string> = {
   cover: "open",
   binary_sensor: "on",
@@ -197,6 +203,7 @@ export interface EntitySettingsState {
   windSpeedUnit: string | null | undefined;
   switchAsDomain: string;
   switchAsInvert: boolean;
+  openingDirection: CoverOpeningDirection | null;
 }
 
 interface DeviceClassOption {
@@ -336,6 +343,9 @@ export class EntityRegistrySettingsEditor extends LitElement {
   @state() private _switchAsInvert: EntitySettingsState["switchAsInvert"] =
     false;
 
+  @state()
+  private _openingDirection: EntitySettingsState["openingDirection"] = null;
+
   @state() private _areaId?: string | null;
 
   @state() private _labels?: string[] | null;
@@ -439,6 +449,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
       this._calendarColor = this.entry.options?.calendar?.color;
     }
 
+    if (domain === "cover") {
+      this._openingDirection = this._storedOpeningDirection;
+    }
+
     if (domain === "device_tracker") {
       this._associatedZone =
         this.entry.options?.device_tracker?.associated_zone ?? "zone.home";
@@ -521,6 +535,7 @@ export class EntityRegistrySettingsEditor extends LitElement {
         windSpeedUnit: this._wind_speed_unit,
         switchAsDomain: this._switchAsDomain,
         switchAsInvert: this._switchAsInvert,
+        openingDirection: this._openingDirection,
       },
       "entity-registry"
     );
@@ -824,6 +839,32 @@ export class EntityRegistrySettingsEditor extends LitElement {
             : nothing
       }
       ${this._renderDeviceClassSelect(domain)}
+      ${
+        domain === "cover" && this._opensSideways
+          ? html`
+              <ha-select
+                .label=${this._i18n.localize(
+                  "ui.dialogs.entity_registry.editor.opening_direction.label"
+                )}
+                .helper=${this._i18n.localize(
+                  "ui.dialogs.entity_registry.editor.opening_direction.helper"
+                )}
+                .value=${this._openingDirection ?? DEFAULT_OPENING_DIRECTION}
+                .disabled=${this.disabled}
+                @selected=${this._openingDirectionChanged}
+                .options=${(
+                  [DEFAULT_OPENING_DIRECTION, "left", "right"] as const
+                ).map((direction) => ({
+                  value: direction,
+                  label: this._i18n.localize(
+                    `ui.dialogs.entity_registry.editor.opening_direction.${direction}`
+                  ),
+                }))}
+              >
+              </ha-select>
+            `
+          : nothing
+      }
       ${
         domain === "number" &&
         this._effectiveDeviceClass &&
@@ -1449,6 +1490,16 @@ export class EntityRegistrySettingsEditor extends LitElement {
       }
     }
     if (
+      domain === "cover" &&
+      this._openingDirection !== this._storedOpeningDirection
+    ) {
+      params.options_domain = domain;
+      params.options = {
+        ...this.entry.options?.cover,
+        opening_direction: this._openingDirection ?? undefined,
+      };
+    }
+    if (
       domain === "device_tracker" &&
       this._associatedZone !== undefined &&
       (this.entry.options?.device_tracker?.associated_zone ?? "zone.home") !==
@@ -1689,6 +1740,10 @@ export class EntityRegistrySettingsEditor extends LitElement {
   private _deviceClassChanged(ev: HaSelectSelectEvent): void {
     const value = ev.detail.value;
     this._deviceClass = value === DEFAULT_DEVICE_CLASS ? null : value;
+    if (!this._opensSideways) {
+      // Drop a side picked while the select was shown.
+      this._openingDirection = this._storedOpeningDirection;
+    }
   }
 
   private _unitChanged(ev: HaSelectSelectEvent): void {
@@ -1756,6 +1811,25 @@ export class EntityRegistrySettingsEditor extends LitElement {
 
   private _switchAsInvertChanged(ev): void {
     this._switchAsInvert = ev.target.checked;
+  }
+
+  private get _opensSideways(): boolean {
+    return SIDEWAYS_COVER_DEVICE_CLASSES.includes(
+      this._effectiveDeviceClass ?? ""
+    );
+  }
+
+  private get _storedOpeningDirection(): EntitySettingsState["openingDirection"] {
+    return this.entry.options?.cover?.opening_direction ?? null;
+  }
+
+  private _openingDirectionChanged(
+    ev: HaSelectSelectEvent<
+      CoverOpeningDirection | typeof DEFAULT_OPENING_DIRECTION
+    >
+  ): void {
+    const value = ev.detail.value;
+    this._openingDirection = value === DEFAULT_OPENING_DIRECTION ? null : value;
   }
 
   private _useDeviceAreaChanged(ev): void {

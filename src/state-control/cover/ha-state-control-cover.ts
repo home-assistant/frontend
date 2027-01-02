@@ -211,6 +211,17 @@ export class HaStateControlCover extends LitElement {
     return mainWindow.document.dir === "rtl";
   }
 
+  /** Horizontal covers are drawn opening left. Without a known side, they follow the reading direction. */
+  private _mirrored(shape: CoverShape): boolean {
+    if (!isHorizontal(shape)) {
+      return false;
+    }
+    const direction = this.stateObj.attributes.opening_direction;
+    return direction === "left" || direction === "right"
+      ? direction === "right"
+      : this._isRtl;
+  }
+
   private get _canSetValue(): boolean {
     return coverSupportsSetValue(this.stateObj, this.mode);
   }
@@ -418,7 +429,7 @@ export class HaStateControlCover extends LitElement {
     }
     let x = ((ev.clientX - rect.left) / rect.width) * VIEWBOX_SIZE;
     const y = ((ev.clientY - rect.top) / rect.height) * VIEWBOX_SIZE;
-    if (isHorizontal(shape) && this._isRtl) {
+    if (this._mirrored(shape)) {
       x = VIEWBOX_SIZE - x;
     }
     return shape.valueAt(x, y);
@@ -591,7 +602,12 @@ export class HaStateControlCover extends LitElement {
 
   private _keyStep(ev: KeyboardEvent): number | undefined {
     const step = ev.shiftKey ? 10 : 1;
-    const horizontalSign = this._isRtl ? -1 : 1;
+    const shape = this._shape;
+    // Horizontal covers move the handle the way the arrow points; others follow the reading direction.
+    const rightIncreases = isHorizontal(shape)
+      ? this._mirrored(shape)
+      : !this._isRtl;
+    const horizontalSign = rightIncreases ? 1 : -1;
     switch (ev.key) {
       case "ArrowUp":
         return step;
@@ -781,7 +797,7 @@ export class HaStateControlCover extends LitElement {
       tiltOpenness: this._drawnTiltOpenness(),
       wave: this._wave,
     });
-    const flip = isHorizontal(shape) && this._isRtl;
+    const flip = this._mirrored(shape);
     const movingHintAngle = this._movingHintAngle(shape);
     const value = Math.round(this._drag?.value ?? this._handleGoal(mode));
     const slider = interactive && this._canSetValue;

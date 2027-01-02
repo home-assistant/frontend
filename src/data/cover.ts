@@ -12,6 +12,9 @@ export const DEFAULT_COVER_FAVORITE_POSITIONS = [0, 25, 75, 100];
 
 export type CoverControlMode = "position" | "tilt";
 
+/** Direction a cover moves when it opens, as seen from inside. */
+export type CoverOpeningDirection = "up" | "down" | "left" | "right";
+
 export type CoverAction = "open" | "close" | "stop";
 
 export type CoverCommand =
@@ -239,6 +242,7 @@ interface CoverEntityAttributes extends HassEntityStateAttributeBase {
   closed_tilt_positions?: number[];
   tilt_start_angle?: number;
   tilt_end_angle?: number;
+  opening_direction?: CoverOpeningDirection;
   supported_speeds?: string[];
 }
 
