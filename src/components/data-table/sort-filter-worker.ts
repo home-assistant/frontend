@@ -20,6 +20,11 @@ export interface FilterKeyConfig {
   filterKey?: string;
 }
 
+const normalizeSearchText = (text: string): string =>
+  stripDiacritics(text.toLowerCase())
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"');
+
 const getSearchableValue = (value: any, filterKey?: string): string => {
   if (value == null) {
     return "";
@@ -36,10 +41,10 @@ const getSearchableValue = (value: any, filterKey?: string): string => {
     const stringValues = value
       .filter((item) => item != null && typeof item !== "object")
       .map(String);
-    return stripDiacritics(stringValues.join(" ").toLowerCase());
+    return normalizeSearchText(stringValues.join(" "));
   }
 
-  return stripDiacritics(String(value).toLowerCase());
+  return normalizeSearchText(String(value));
 };
 
 /** Filters rows using exact substring matching (all terms must match). */
@@ -143,7 +148,7 @@ const filterRows = (
 ) => {
   let rows = values[0].map((_, index) => index);
 
-  const normalizedFilter = stripDiacritics(filter.toLowerCase().trim());
+  const normalizedFilter = normalizeSearchText(filter.trim());
 
   if (normalizedFilter) {
     const terms = normalizedFilter.split(/\s+/);
